@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using WebTools.Desktop;
 
+GitIsolation.ClearInheritedEnvironment();
 if (await AlertCommands.Run(args) is { } alertExit) { Environment.ExitCode = alertExit; return; }
 var port = int.TryParse(Environment.GetEnvironmentVariable("WEBTOOLS_COMPANION_PORT"), out var configuredPort) ? configuredPort : CompanionAccess.Port;
 using var instance = new Mutex(true, "Local\\WebTools.Companion." + port, out var first);
