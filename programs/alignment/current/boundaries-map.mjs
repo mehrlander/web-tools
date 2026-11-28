@@ -11,10 +11,10 @@
 //   node programs/alignment/current/boundaries-map.mjs --check  exit 1 if either is stale,
 //        an entity id is unknown, or a path is missing from a checkout that is present
 //
-// A path in mehrlander/home is checked against a clone beside this checkout
-// (../home) when one exists, and skipped when none does.
+// A path in mehrlander/home uses sibling home-main when that directory exists,
+// otherwise sibling home. Paths are skipped when neither checkout exists.
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, statSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, writeCsv } from '../../../node/build/registries-load.mjs';
@@ -25,7 +25,17 @@ const FILE = path.join(here, 'boundaries.csv');
 const COLS = ['item', 'label', 'group', 'path', 'project', 'program', 'named_by', 'proposed', 'basis'];
 export const ENTITIES = ['text', 'skill-lab', 'strategic-writing', 'local-models', 'content', 'discovery', 'sessions', 'alignment'];
 
-const checkouts = { 'mehrlander/web-tools': hub, 'mehrlander/home': path.resolve(hub, '../home') };
+export function homeCheckout(hubRoot) {
+  const preferred = path.resolve(hubRoot, '../home-main');
+  try {
+    if (statSync(preferred).isDirectory()) return preferred;
+  } catch (error) {
+    if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error;
+  }
+  return path.resolve(hubRoot, '../home');
+}
+
+const checkouts = { 'mehrlander/web-tools': hub, 'mehrlander/home': homeCheckout(hub) };
 const programs = JSON.parse(readFileSync(path.join(hub, '.web-tools.json'), 'utf8')).programs || [];
 
 export function projectOf(loc) {
@@ -57,13 +67,15 @@ const fresh = rows.map(r => {
   return want;
 });
 
-if (process.argv.includes('--check')) {
-  if (problems.length) { problems.forEach(p => console.error(p)); process.exit(1); }
-  console.log(`boundaries map: ${rows.length} rows current`);
-} else {
-  writeFileSync(FILE, writeCsv(fresh, COLS));
-  const left = problems.filter(p => !/ (project|program) is /.test(p));
-  left.forEach(p => console.error(p));
-  console.log(`boundaries map: wrote ${fresh.length} rows`);
-  if (left.length) process.exit(1);
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  if (process.argv.includes('--check')) {
+    if (problems.length) { problems.forEach(p => console.error(p)); process.exit(1); }
+    console.log(`boundaries map: ${rows.length} rows current`);
+  } else {
+    writeFileSync(FILE, writeCsv(fresh, COLS));
+    const left = problems.filter(p => !/ (project|program) is /.test(p));
+    left.forEach(p => console.error(p));
+    console.log(`boundaries map: wrote ${fresh.length} rows`);
+    if (left.length) process.exit(1);
+  }
 }
