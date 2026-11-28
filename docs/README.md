@@ -12,7 +12,7 @@ must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-24 by a skill, 45 by a page or component. The remaining 45 are
+24 by a skill, 69 by a page or component. The remaining 21 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -28,24 +28,24 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`aims-reading.csv`](aims-reading.csv) — the guided reading list Overview/Purpose offers a new reader
 - [`aims.json`](aims.json) — the mission sentence the estate's material serves; its goals and reading list moved to the two aims CSVs
 - [`app-routes.csv`](app-routes.csv) — the app's own destinations: every address, what it is for, and which files draw it
-- [`artifacts.md`](artifacts.md) *(orphan)* — Claude Code artifacts and the link-choice matrix
+- [`artifacts.md`](artifacts.md) — Claude Code artifacts and the link-choice matrix
 - [`code-layers.md`](code-layers.md) — the code layers and the admission rule that sorts a new file into one of them
 - [`column-primitives.md`](column-primitives.md) — the column primitives: which of four roles a column plays in its row (id, label, locator, value), the role axis and its crossing with position
 - [`components.csv`](components.csv) — the components registry: every Alpine component file, the names it registers, what it says it is, and what loads and mounts it
 - [`delivery.json`](delivery.json) *(measured)* — historical snapshots of the retired injection routes and an unshipped proposal; current content routes are in Map / Harness / Context
-- [`doc-growth.md`](doc-growth.md) *(orphan)* — the doc-growth chart: what it plots, how to generate its data file for a repo, and what makes the chart misleading
+- [`doc-growth.md`](doc-growth.md) — the doc-growth chart: what it plots, how to generate its data file for a repo, and what makes the chart misleading
 - [`docs.csv`](docs.csv) — the documentation registry: what each file under docs/ is, on four axes
 - [`estate-span.md`](estate-span.md) *(measured)* — what the hub knows about the rest of the estate: the outbound/inbound asymmetry, the three shapes a governed area takes, and the 2026-08-20 measurement behind the span column
 - [`harness.csv`](harness.csv) — the harness registry: every script under node/, python/ and the platform folders (.githooks/, .github/workflows/, .claude/, skills/hooks/), its role, and how it is invoked
-- [`headless-vendoring.md`](headless-vendoring.md) *(orphan)* — building with CDN libraries and rendering headless where the CDNs are blocked
-- [`inbound.md`](inbound.md) *(measured, orphan)* — the inbound map: how work reaches a session, the push-versus-pull split across the estate's channels, and the one channel an outside agent can reach
-- [`ios-haptics.md`](ios-haptics.md) *(orphan)* — whether a web page can fire iPhone haptics on its own gesture: measured, and no
+- [`headless-vendoring.md`](headless-vendoring.md) — building with CDN libraries and rendering headless where the CDNs are blocked
+- [`inbound.md`](inbound.md) *(measured)* — the inbound map: how work reaches a session, the push-versus-pull split across the estate's channels, and the one channel an outside agent can reach
+- [`ios-haptics.md`](ios-haptics.md) — whether a web page can fire iPhone haptics on its own gesture: measured, and no
 - [`ios-sheet-drags.md`](ios-sheet-drags.md) — why a drag inside a sheet-presented in-app browser dismisses the sheet, and the two fixes, measured on device
 - [`kits.csv`](kits.csv) — the kits registry: every module on the kit shelf, its namespace, its own headline, and who loads it
 - [`loader.md`](loader.md) — the loader contract: the canonical head block, gh.load, the toss channels and the selection, timing rules, and the load-build duality
 - [`manifest-fields.csv`](manifest-fields.csv) — the field registry for root .web-tools.json: every key's type, consumer, and effect
 - [`manifest.md`](manifest.md) — the .web-tools.json manifest: the file's contract and the registry machinery (config cache, errands, proposals, editing from the shell)
-- [`pdf-structure.md`](pdf-structure.md) *(orphan)* — recovering structure from a PDF in the browser: what the kit does and honestly does not
+- [`pdf-structure.md`](pdf-structure.md) — recovering structure from a PDF in the browser: what the kit does and honestly does not
 - [`portable.csv`](portable.csv) — the portable set: what travels to another repo, and how a consumer takes it
 - [`properties.csv`](properties.csv) — every column of every registry: what it means, how it arises, and what it may hold
 - [`registries.csv`](registries.csv) — every registry the estate declares: its file, target, scope, and gate
@@ -59,16 +59,16 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`showing.md`](showing.md) — the frame behind the Showing tab: what ?use= and a 🥏 toss each reach, what resists preview, and how subjects and kinds are typed
 - [`stage.md`](stage.md) — the stage: bench and Saved, intake, the walkable preview and diff, Out, save-as-surface, and the #stage= link grammar
 - [`tests.csv`](tests.csv) — the test registry: every check's test count, names, method and runner
-- [`text-content.md`](text-content.md) *(measured, orphan)* — the estate's authored text: whether the data files holding it are organized, and how much never reached one
+- [`text-content.md`](text-content.md) *(measured)* — the estate's authored text: whether the data files holding it are organized, and how much never reached one
 - [`text-fields.csv`](text-fields.csv) — the names a prose-bearing CSV column or JSON key may take
-- [`text-tools.md`](text-tools.md) *(orphan)* — the FAB's Text tab: why it exists, why the join is the path rather than a term, and an assessment of what it is not
+- [`text-tools.md`](text-tools.md) — the FAB's Text tab: why it exists, why the join is the path rather than a term, and an assessment of what it is not
 - [`themes.csv`](themes.csv) *(measured)* — the duplication graph as committed data: every pair of markdown files sharing at least three ten-word windows, weighted, with the repeated passages themselves. Clusters of it are the Map view's themes, and which clusters exist is a function of the weight threshold, so the payload carries every edge and the reader carries the dial
 - [`tools.csv`](tools.csv) — which pages the Tools view shows, and the icon each is given
 - [`vocabularies.csv`](vocabularies.csv) — what each value of a closed domain means, one row per value
 - [`direct-to-main.csv`](direct-to-main.csv) — the writers that commit straight to main, and the paths each one owns
 - [`assistant-branches.csv`](assistant-branches.csv) — branches whose author is declared by a row, not read off a prefix or trailer, with the basis for each claim
 - [`subjects.csv`](subjects.csv) — the object types: what is on screen, what carries each, and how the address gives it away
-- [`annotation.md`](annotation.md) *(orphan)* — annotating a document: the standoff format, the audit page, the pass, and the edit rules, for any vocabulary
+- [`annotation.md`](annotation.md) — annotating a document: the standoff format, the audit page, the pass, and the edit rules, for any vocabulary
 - [`run-methods.csv`](run-methods.csv) — how a person runs an errand's script: the machines each method allows and how its output returns
 - [`csv-census.md`](csv-census.md) — the per-repository tracked-CSV inventory: adoption, index measurements and Map reading
 - [`locators.md`](locators.md) — locators: the kinds, the container-and-part canonical form, inbound lookup, and how a reference is tested (broken or changed, follow or pin, the hash cascade, verdicts, cost tiers)
@@ -76,7 +76,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`map-tabs.csv`](map-tabs.csv) — the Map view's per-address descriptions and the longer account of each tab
 - [`context-sources.csv`](context-sources.csv) — the context registry: everything that enters a session, where it is defined, how it arrives, and who can change it
 - [`context-topics.csv`](context-topics.csv) — the topics two or more context sources speak to, each with a verdict on whether the overlap is by design
-- [`context.md`](context.md) *(orphan)* — where a context-registry row goes, how topics and tally join it, and what the gate checks
+- [`context.md`](context.md) — where a context-registry row goes, how topics and tally join it, and what the gate checks
 - [`showing-consolidation.md`](showing-consolidation.md) *(record, orphan)* — the 2026-09-27 to 09-29 plan and evidence log for selecting versions in a toss: scenarios, the frame-versus-top-mode comparison, the harness evidence, and the experiment ids (E1 to E12) that tests and code comments cite
 - [`outposts.md`](outposts.md) — outposts: places outside git that hold estate material, and the four parts every one is held by (declared, observed, check, upkeep)
 - [`outposts.csv`](outposts.csv) — the outposts registry: each place outside git that holds estate material, with its declaration, observation, check, record, outpost protocol and upkeep
@@ -90,8 +90,8 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`house-policies.md`](house-policies.md) — the house policies: one entry per policy, each a preference with its h: name and what backs it
 - [`css-baseline.csv`](css-baseline.csv) *(measured)* — the CSS baseline: the most unexempt hand-written CSS declarations each file may carry, a ratchet on the house rule against vanilla CSS
 - [`hook-events.csv`](hook-events.csv) — every event Claude Code accepts a hook on, with the summary its /hooks menu gives
-- [`source-bundles.md`](source-bundles.md) *(orphan)* — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
-- [`probes.md`](probes.md) *(orphan)* — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
+- [`source-bundles.md`](source-bundles.md) — the shared source-bundle convention: what a bundle is, its README frontmatter, the two tables and how a repository declares them
+- [`probes.md`](probes.md) — what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks
 - [`CONVERSATION.md`](CONVERSATION.md) — the conversation rules: the chat-handoff mechanics every reply uses
 - [`intents.csv`](intents.csv) — what you might want done, each as a path through the Set diagram from what starts it to where it lands
 - [`icon-families.csv`](icon-families.csv) — the icon families: each set of icons the estate has settled on, the file that declares its members, and the passage that discusses them
@@ -100,20 +100,20 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`credentials.csv`](credentials.csv) — the credentials writers commit with, one row each: its kind, the venue that holds it and whose name its commits carry
 - [`machines.csv`](machines.csv) — the machines work runs on, one row per machine: what each is and what work there reaches
 - [`machines.md`](machines.md) *(measured)* — dated observations about the machines docs/machines.csv lists: what each product needs to keep running, and where unattended work fits
-- [`formats.csv`](formats.csv) *(orphan)* — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
+- [`formats.csv`](formats.csv) — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
 
 ## docs/envelopes/
 
-- [`README.md`](envelopes/README.md) *(orphan)* — the content-envelope family: members, shared grammar, and the sibling decision
+- [`README.md`](envelopes/README.md) — the content-envelope family: members, shared grammar, and the sibling decision
 - [`chat-results.md`](envelopes/chat-results.md) — the chat-results envelope contract
-- [`data-view.md`](envelopes/data-view.md) *(orphan)* — the data-view envelope contract
+- [`data-view.md`](envelopes/data-view.md) — the data-view envelope contract
 - [`shorter.md`](envelopes/shorter.md) — the shorter envelope contract: a document and a shortening to adjudicate
-- [`surface.md`](envelopes/surface.md) *(orphan)* — the surface format contract
-- [`workbook-extract.md`](envelopes/workbook-extract.md) *(orphan)* — the workbook-extract envelope contract: sheet readings and individual modeled objects
+- [`surface.md`](envelopes/surface.md) — the surface format contract
+- [`workbook-extract.md`](envelopes/workbook-extract.md) — the workbook-extract envelope contract: sheet readings and individual modeled objects
 - [`approval.md`](envelopes/approval.md) — the approval envelope: a surface that asks for a decision, and the verdict a commit gate resolves
 - [`passage-reading.md`](envelopes/passage-reading.md) — the passage-reading envelope contract: one passage read sentence by sentence
 - [`audit.md`](envelopes/audit.md) — the audit envelope contract: a document's units, each with a label from a declared vocabulary and a verdict
-- [`inspection.md`](envelopes/inspection.md) *(orphan)* — the inspection envelope contract: what an AI process made from an input, each item anchored in it, for a note or a verdict apiece
+- [`inspection.md`](envelopes/inspection.md) — the inspection envelope contract: what an AI process made from an input, each item anchored in it, for a note or a verdict apiece
 - [`user-call.md`](envelopes/user-call.md) — the user-call envelope contract: a question for the owner, its kinds, answers and a documentation call's critic review
 
 ## docs/envelopes/schemas/
@@ -131,13 +131,13 @@ marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/environment/
 
-- [`README.md`](environment/README.md) *(orphan)* — the environment docs' front door, and their update discipline
+- [`README.md`](environment/README.md) — the environment docs' front door, and their update discipline
 - [`capabilities.md`](environment/capabilities.md) *(measured)* — what the sandbox can run and reach
 - [`container.md`](environment/container.md) *(measured)* — what the box is and what persists across sessions
 - [`extending.md`](environment/extending.md) — the Claude Code component model, the hooks this repo and its plugin run, the settings they depend on, and the plugin's context cost
 - [`testing.md`](environment/testing.md) *(measured)* — how to test HTML and JS in the sandbox
-- [`antigravity-local.md`](environment/antigravity-local.md) *(measured, orphan)* — the Antigravity local host environment: daemon runtime, SQLite storage, and brain workspace
-- [`harness-comparison.md`](environment/harness-comparison.md) *(measured, orphan)* — structural comparison of the Claude Code cloud harness and Antigravity local harness
+- [`antigravity-local.md`](environment/antigravity-local.md) *(measured)* — the Antigravity local host environment: daemon runtime, SQLite storage, and brain workspace
+- [`harness-comparison.md`](environment/harness-comparison.md) *(measured)* — structural comparison of the Claude Code cloud harness and Antigravity local harness
 - [`lifetimes.json`](environment/lifetimes.json) *(measured)* — the Map view's Lifetimes data: what each event does to each layer a web session runs on, every effect citing container.md
 
 ## docs/favicons/
@@ -150,12 +150,12 @@ marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/github/
 
-- [`README.md`](github/README.md) *(orphan)* — the github folder's front door: renderer, git treatment, MCP routing, surfacing
+- [`README.md`](github/README.md) — the github folder's front door: renderer, git treatment, MCP routing, surfacing
 - [`github-surfacing.md`](github/github-surfacing.md) — GitHub-native surfaces for exposing work: branches, compares, drafts, permalinks
 - [`markdown.md`](github/markdown.md) — what GitHub's static renderer turns markdown into
 - [`mcp-server-routing.md`](github/mcp-server-routing.md) *(record, orphan)* — two GitHub MCP servers at once: the 2026-07-15 observation, superseded
-- [`mcp.md`](github/mcp.md) *(measured, orphan)* — what the MCP layer does to a call and to the text it carries: which server answers, the 150-character write threshold, the HTML-stripping readback
-- [`post-merge-branch-mutation.md`](github/post-merge-branch-mutation.md) *(orphan)* — why a merged branch stops being a live workspace: merged means closed
+- [`mcp.md`](github/mcp.md) *(measured)* — what the MCP layer does to a call and to the text it carries: which server answers, the 150-character write threshold, the HTML-stripping readback
+- [`post-merge-branch-mutation.md`](github/post-merge-branch-mutation.md) — why a merged branch stops being a live workspace: merged means closed
 
 ## docs/glossary/
 
