@@ -82,11 +82,11 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # Main's observed suite took 570 seconds in run 46173042390, leaving too
-    # little time for the repository checks under a ten-minute job limit.
-    # Observed and preflight runs share a twenty-minute ceiling; ordinary
-    # branch and PR runs retain ten minutes to bound an unfinished event loop.
-    timeout-minutes: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && 20 || 10 }}
+    # Main's observed suite took 570 seconds in run 46173042390. PR run
+    # 46184956755 took 593 seconds overall, including 48 for repository checks.
+    # Allow twelve minutes for ordinary checks and twenty for observed or
+    # preflight runs while still bounding an unfinished event loop.
+    timeout-minutes: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && 20 || 12 }}
     steps:
       - uses: actions/checkout@v5
         with:

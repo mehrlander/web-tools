@@ -237,7 +237,7 @@ test('test discovery includes nested suite files and excludes browser scripts an
   assert.deepEqual(testFiles(root), ['node/test/nested/a.test.mjs', 'node/test/z.test.mjs']);
 });
 
-test('CI gives observed runs full history and 20 minutes while ordinary branch checks stay shallow at 10 minutes', () => {
+test('CI gives observed runs full history and 20 minutes while ordinary branch checks stay shallow at 12 minutes', () => {
   const workflow = yaml.load(readFileSync(new URL('../../.github/workflows/test.yml', import.meta.url), 'utf8'));
   const job = workflow.jobs.test;
   const checkouts = job.steps.filter(step => step.uses?.startsWith('actions/checkout@'));
@@ -256,13 +256,13 @@ test('CI gives observed runs full history and 20 minutes while ordinary branch c
   };
   const contexts = [
     ['main push', 'push', 'refs/heads/main', {}, '0', 20, true],
-    ['branch push', 'push', 'refs/heads/codex/example', {}, '1', 10, false],
-    ['pull request', 'pull_request', 'refs/pull/123/merge', {}, '1', 10, false],
+    ['branch push', 'push', 'refs/heads/codex/example', {}, '1', 12, false],
+    ['pull request', 'pull_request', 'refs/pull/123/merge', {}, '1', 12, false],
     ['manual observation', 'workflow_dispatch', 'refs/heads/codex/example', { observe: true }, '0', 20, true],
     ['manual preflight', 'workflow_dispatch', 'refs/heads/codex/example', { preflight: true }, '1', 20, false],
-    ['manual ordinary run', 'workflow_dispatch', 'refs/heads/codex/example', {}, '1', 10, false],
+    ['manual ordinary run', 'workflow_dispatch', 'refs/heads/codex/example', {}, '1', 12, false],
     ['manual main run', 'workflow_dispatch', 'refs/heads/main', {}, '0', 20, true],
-    ['pull request with main ref', 'pull_request', 'refs/heads/main', {}, '1', 10, false],
+    ['pull request with main ref', 'pull_request', 'refs/heads/main', {}, '1', 12, false],
   ];
   for (const [label, event_name, ref, inputs, depth, minutes, observed] of contexts) {
     const github = { event_name, ref };
