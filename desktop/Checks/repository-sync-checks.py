@@ -10,6 +10,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -129,7 +130,8 @@ class RepositorySyncChecks(unittest.TestCase):
             self.assert_blocked('fetch-stale')
 
     def test_unknown_and_active_activity_never_expire_into_idle(self):
-        for reason in ('active-session', 'activity-uncertain', 'activity-unavailable'):
+        for reason in ('active-session', 'activity-uncertain', 'activity-unavailable',
+                       'activity-process-unavailable', 'activity-provider-unavailable'):
             self.assert_blocked(reason, activity_probe=lambda _p, _profile, reason=reason: {'allow': False, 'reason': reason})
         self.assert_blocked('activity-uncertain', activity_probe=lambda _p, _profile: {'allow': False, 'reason': 'a private path'})
 
@@ -138,6 +140,34 @@ class RepositorySyncChecks(unittest.TestCase):
             command('-C', self.local, 'update-ref', 'refs/remotes/origin/main', self.base_head)
             return {'allow': True}
         self.assert_blocked('refs-changed', activity_probe=changed)
+
+    def test_unreadable_remote_ref_at_every_checkpoint_never_merges(self):
+        real_git = self.git
+        for checkpoint in (1, 2, 3):
+            with self.subTest(checkpoint=checkpoint):
+                self.calls = []
+                self.source['checkedAt'] = datetime.now(timezone.utc).isoformat()
+                seen = [0]
+                def unavailable(path, *args, **kwargs):
+                    if args == ('rev-parse', '--verify', 'refs/remotes/origin/main^{commit}'):
+                        seen[0] += 1
+                        if seen[0] == checkpoint:
+                            self.calls.append(args)
+                            return None
+                    return real_git(path, *args, **kwargs)
+                self.git = unavailable
+                self.assert_blocked('refs-unavailable')
+                self.assertEqual(seen[0], checkpoint)
+
+    def test_remote_ref_requires_a_valid_sha_before_comparing(self):
+        for value in (None, '', 'not a SHA', self.target + '\n', 123):
+            with self.subTest(value=value):
+                with self.assertRaises(sync.Blocked) as blocked:
+                    sync._remote_ref(self.local, 'main', self.target, lambda *_args: value)
+                self.assertEqual(blocked.exception.reason, 'refs-unavailable')
+        with self.assertRaises(sync.Blocked) as changed:
+            sync._remote_ref(self.local, 'main', self.target, lambda *_args: self.base_head)
+        self.assertEqual(changed.exception.reason, 'refs-changed')
 
     def test_branch_changed_during_activity_probe(self):
         def changed(_path, _profile):
@@ -328,7 +358,29 @@ class ActivityChecks(unittest.TestCase):
     def test_absent_provider_stores_are_not_unreadable_installed_stores(self):
         self.assertEqual(self.probe(), {'allow': True, 'reason': None})
         (self.profile / '.codex').mkdir()
-        self.assertEqual(self.probe()['reason'], 'activity-unavailable')
+        self.assertEqual(self.probe()['reason'], 'activity-provider-unavailable')
+
+    def test_active_provider_does_not_start_process_inspection(self):
+        self.codex(events=[{'type': 'task_started', 'turn_id': 'working'}])
+        with patch.object(activity, '_cli_processes', side_effect=AssertionError('Process probe must not run')):
+            self.assertEqual(self.probe(), {'allow': False, 'reason': 'active-session'})
+
+    def test_idle_provider_evidence_still_requires_fresh_process_inspection(self):
+        with patch.object(activity, '_cli_processes', return_value='activity-process-unavailable') as process:
+            self.assertEqual(self.probe(), {'allow': False, 'reason': 'activity-process-unavailable'})
+            process.return_value = None
+            self.assertTrue(self.probe()['allow'])
+            self.assertEqual(process.call_count, 2)
+
+    def test_provider_read_failure_is_distinct_and_does_not_expose_diagnostics(self):
+        with patch.object(activity, '_codex', side_effect=sqlite3.Error('private path and provider diagnostics')):
+            with patch.object(activity, '_cli_processes', side_effect=AssertionError('Process probe must not run')):
+                result = self.probe()
+        self.assertEqual(result, {'allow': False, 'reason': 'activity-provider-unavailable'})
+        self.assertNotIn('private', json.dumps(result))
+
+    def test_unavailable_profile_keeps_legacy_boundary_reason(self):
+        self.assertEqual(activity.probe(self.target, self.profile / 'missing')['reason'], 'activity-unavailable')
 
     def test_codex_stale_unfinished_turn_blocks_and_completed_turn_clears(self):
         rollout = self.codex(events=[{'type': 'task_started', 'turn_id': 'a'}])
@@ -363,7 +415,7 @@ class ActivityChecks(unittest.TestCase):
         path = self.codex()
         self.assertEqual(self.probe()['reason'], 'activity-uncertain')
         path.write_text('{"type":"event_msg"', encoding='utf-8')
-        self.assertEqual(self.probe()['reason'], 'activity-unavailable')
+        self.assertEqual(self.probe()['reason'], 'activity-provider-unavailable')
 
     def test_archived_codex_threads_do_not_block(self):
         self.codex(events=[{'type': 'task_started'}], archived=1)
@@ -462,7 +514,7 @@ class ActivityChecks(unittest.TestCase):
         path = root / 'conversation_summaries.db'
         with database(path) as conn:
             conn.execute('CREATE TABLE conversation_summaries(workspace_uris TEXT,status TEXT)')
-        self.assertEqual(self.probe()['reason'], 'activity-unavailable')
+        self.assertEqual(self.probe()['reason'], 'activity-provider-unavailable')
 
     def test_gemini_old_terminal_record_does_not_need_historical_scope(self):
         root = self.profile / '.gemini' / 'antigravity'
@@ -566,27 +618,101 @@ class ActivityChecks(unittest.TestCase):
         sync._activity(self.target, self.profile, lambda path, profile: seen.append((path, profile)) or {'allow': True}, state)
         self.assertEqual(seen, [(self.target, self.profile)])
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows argv and CIM boundary')
-    def test_process_guard_parses_modes_and_never_prompt_substrings(self):
-        with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, 'idle\n', '')) as mocked:
-            self.assertIsNone(self.original_cli())
-            script = mocked.call_args.args[0][-1]
-        def quote(value):
-            return "'" + value.replace("'", "''") + "'"
+
+class ProcessEvidenceChecks(unittest.TestCase):
+    @staticmethod
+    def row(name='codex.exe', line='fixture', executable='C:\\fixture\\process.exe'):
+        return {'Name': name, 'CommandLine': line, 'ExecutablePath': executable}
+
+    def test_modes_and_initial_script_arguments_control_classification(self):
         cases = [
-            ('codex.exe', '"C:\\fixture\\codex.exe" -c "setting=value" app-server', 'idle'),
-            ('codex.exe', '"C:\\fixture\\codex.exe" -c a=b --config c=d exec-server', 'idle'),
-            ('codex.exe', '"C:\\fixture\\codex.exe" app-server', 'idle'),
-            ('codex.exe', '"C:\\fixture\\codex.exe" exec "codex.exe app-server"', 'cli'),
-            ('codex.exe', '"C:\\fixture\\codex.exe" --unknown app-server', 'unknown'),
-            ('node.exe', 'node.exe C:\\fixture\\node_modules\\@google\\gemini-cli\\dist\\index.js --prompt hello', 'cli'),
-            ('node.exe', 'node.exe C:\\fixture\\safe.js "C:\\node_modules\\@google\\gemini-cli\\dist\\index.js"', 'idle')]
-        lines = ['function Get-CimInstance { param($ClassName,$Filter,$OperationTimeoutSec) $global:CompanionFixture }', '$check = {' + script + '}']
-        for name, line, _expected in cases:
-            lines.append('$global:CompanionFixture=[pscustomobject]@{Name=' + quote(name) + ';CommandLine=' + quote(line) + ";ExecutablePath='C:\\fixture\\process.exe'}; & $check")
-        result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', '\n'.join(lines)], capture_output=True, encoding='utf-8', errors='replace', timeout=20)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.split(), [row[2] for row in cases])
+            ('codex.exe', ['codex.exe', '-c', 'setting=value', 'app-server'], None),
+            ('codex.exe', ['codex.exe', '-c', 'a=b', '--config', 'c=d', 'exec-server'], None),
+            ('codex.exe', ['codex.exe', '--config=a=b', 'mcp-server'], None),
+            ('codex.exe', ['codex.exe', 'exec', 'codex.exe app-server'], 'activity-uncertain'),
+            ('codex.exe', ['codex.exe', '--unknown', 'app-server'], 'activity-process-unavailable'),
+            ('codex.exe', ['codex.exe', '-c'], 'activity-process-unavailable'),
+            ('node.exe', ['node.exe', r'C:\fixture\node_modules\@google\gemini-cli\dist\index.js', '--prompt', 'hello'], 'activity-uncertain'),
+            ('bun.exe', ['bun.exe', r'C:\fixture\node_modules\@anthropic-ai\claude-code\cli.JS'], 'activity-uncertain'),
+            ('node.exe', ['node.exe', r'C:\fixture\safe.js', r'C:\node_modules\@google\gemini-cli\dist\index.js'], None),
+            ('node.exe', ['node.exe', r'C:\fixture\safe.js', '--prompt', r'C:\node_modules\@anthropic-ai\claude-code\cli.js'], None)]
+        for name, tokens, expected in cases:
+            with self.subTest(name=name, tokens=tokens):
+                with patch.object(activity, '_windows_argv', return_value=tokens):
+                    self.assertEqual(activity._processes_reason([self.row(name)]), expected)
+
+    def test_direct_vendor_binaries_and_missing_process_fields_remain_conservative(self):
+        self.assertEqual(activity._processes_reason([self.row('gemini.exe')]), 'activity-uncertain')
+        self.assertEqual(activity._processes_reason([self.row('gemini.exe', None)]), 'activity-process-unavailable')
+        self.assertIsNone(activity._processes_reason([self.row('claude.exe')]))
+        self.assertEqual(activity._processes_reason([self.row('claude.exe', executable=r'C:\fixture\.local\bin\claude.exe')]), 'activity-uncertain')
+        self.assertEqual(activity._processes_reason([self.row('claude.exe', executable=None)]), 'activity-process-unavailable')
+        self.assertEqual(activity._processes_reason([self.row('codex.exe', None)]), 'activity-process-unavailable')
+        self.assertEqual(activity._processes_reason([self.row('gemini.exe'), self.row('codex.exe', None)]), 'activity-uncertain')
+
+    def test_malformed_or_oversized_process_records_never_establish_idle(self):
+        cases = [None, {}, [None], [{}], [self.row('unexpected.exe')],
+                 [dict(self.row(), CommandLine=123)], [dict(self.row(), ExecutablePath=[])],
+                 [dict(self.row(), CommandLine='a\0b')],
+                 [dict(self.row(), CommandLine='x' * (activity.MAX_PROCESS_CHARS + 1))],
+                 [self.row()] * (activity.MAX_PROCESS_ROWS + 1)]
+        for rows in cases:
+            with self.subTest(case=type(rows).__name__):
+                with self.assertRaises(activity.EvidenceError):
+                    activity._processes_reason(rows)
+        self.assertIsNone(activity._processes_reason([]))
+
+    def test_process_command_failures_and_output_limits_have_distinct_reason(self):
+        results = [None, subprocess.CompletedProcess([], 1, '[]'),
+                   subprocess.CompletedProcess([], 0, 'not JSON'),
+                   subprocess.CompletedProcess([], 0, 'null'),
+                   subprocess.CompletedProcess([], 0, '{}'),
+                   subprocess.CompletedProcess([], 0, '[' * 2000 + '0' + ']' * 2000),
+                   subprocess.CompletedProcess([], 0, ' ' * (activity.MAX_PROCESS_BYTES + 1)),
+                   subprocess.CompletedProcess([], 0, '\ud800')]
+        with patch.object(activity, 'os', SimpleNamespace(name='nt')):
+            for result in results:
+                with self.subTest(result_type=type(result).__name__):
+                    with patch.object(activity, 'run_bounded', return_value=result):
+                        self.assertEqual(activity._cli_processes(), 'activity-process-unavailable')
+            for error in (OSError('private process diagnostic'), subprocess.TimeoutExpired('private command', 15)):
+                with patch.object(activity, 'run_bounded', side_effect=error):
+                    self.assertEqual(activity._cli_processes(), 'activity-process-unavailable')
+            with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, '[]')) as bounded:
+                self.assertIsNone(activity._cli_processes())
+                self.assertEqual(bounded.call_args.kwargs['timeout'], 15)
+                self.assertEqual(bounded.call_args.kwargs['max_output'], activity.MAX_PROCESS_BYTES)
+
+    def test_unreadable_windows_arguments_do_not_become_idle(self):
+        row = self.row()
+        with patch.object(activity, 'os', SimpleNamespace(name='nt')):
+            with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, json.dumps([row]))):
+                with patch.object(activity, '_windows_argv', side_effect=activity.EvidenceError):
+                    self.assertEqual(activity._cli_processes(), 'activity-process-unavailable')
+
+    @unittest.skipUnless(os.name == 'nt', 'Native Windows argument parsing')
+    def test_native_argument_parser_round_trips_quotes_spaces_and_backslashes(self):
+        cases = [
+            [r'C:\Program Files\codex.exe', '-c', 'setting=value', 'app-server'],
+            ['node.exe', r'C:\with spaces\node_modules\@google\gemini-cli\index.js', '--prompt', 'hello "quoted" world'],
+            ['node.exe', 'trailing\\', 'slash\\"quote', '', 'café']]
+        for tokens in cases:
+            with self.subTest(tokens=tokens):
+                self.assertEqual(activity._windows_argv(subprocess.list2cmdline(tokens)), tokens)
+        with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, json.dumps([
+                self.row(line=subprocess.list2cmdline(cases[0]))]))):
+            self.assertIsNone(activity._cli_processes())
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows PowerShell JSON boundary')
+    def test_cim_empty_result_is_an_explicit_json_array(self):
+        with patch.object(activity, 'run_bounded', return_value=subprocess.CompletedProcess([], 0, '[]')) as bounded:
+            self.assertIsNone(activity._cli_processes())
+            script = bounded.call_args.args[0][-1]
+        fixture = 'function Get-CimInstance { param($ClassName,$Filter,$OperationTimeoutSec) @() }\n' + script
+        result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', fixture],
+                                capture_output=True, encoding='utf-8', errors='replace', timeout=25)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout), [])
 
 
 if __name__ == '__main__':
