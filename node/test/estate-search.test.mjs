@@ -502,6 +502,76 @@ test('clip: one line of context around the first case-insensitive hit', () => {
   assert.ok(c.length < 130);
 });
 
+test('sessions: indexed capped hits need no topic row, record fetch, or invented metadata', async () => {
+  ES.reset(); READ_CALLS = [];
+  const S = window.RepoSessionsCache, X = window.SessionIndex;
+  const recent = 'a'.repeat(16), older = 'b'.repeat(16);
+  const rows = Array.from({ length: S.ROW_CAP }, (_, i) => ({
+    id: i.toString(16).padStart(8, '0'), day: '2026-11-28', started: '2026-11-28T00:00:00Z',
+  }));
+  const capped = {
+    [S.pathOf({ id: recent, day: '2026-11-01' })]: 'c'.repeat(40),
+    [S.pathOf({ id: older, day: '2026-10-01' })]: 'd'.repeat(40),
+    'sessions/2026/13/2026-13-01-eeeeeeeeeeeeeeee.json': 'e'.repeat(40),
+    'sessions/2026/11/2026-10-01-ffffffffffffffff.json': 'f'.repeat(40),
+    'sessions/evidence/aaaaaaaa.json': 'a'.repeat(40),
+  };
+  FILES = {
+    'state/sessions.json': { rows, capped, cappedV: S.ROW_V },
+    'state/sessions-index/2026-11.json': X.buildShard({ [recent]: X.tokens('overflowneedle') }),
+    'state/sessions-index/2026-10.json': X.buildShard({ [older]: X.tokens('overflowneedle') }),
+  };
+  const options = { q: 'overflowneedle', registry: REGISTRY, token: 'tkn', summaries: false };
+  const current = await ES.sessions(options);
+  assert.deepEqual([...current.hits.map(h => h.id)], [recent]);
+  assert.equal(current.searched, S.ROW_CAP + 1);
+  assert.equal(current.fromAll, '2026-10');
+  assert.ok(!READ_CALLS.includes('state/sessions-index/2026-10.json'));
+  const all = await ES.sessions({ ...options, older: true });
+  assert.deepEqual([...all.hits.map(h => h.id)], [recent, older]);
+  assert.equal(all.searched, S.ROW_CAP + 2);
+  assert.deepEqual(Object.keys(all.lightRows[0]).sort(), ['day', 'id', 'light', 'path', 'sha']);
+  assert.ok(all.hits.every(h => h.onDiscussion && !h.onRow && h.light));
+  assert.equal(all.lightRows[0].assistant, undefined);
+  assert.equal(all.lightRows[0].kind, undefined);
+  assert.equal(all.lightRows[0].started, undefined);
+  assert.ok(READ_CALLS.every(name => name.startsWith('state/')));
+});
+
+test('sessions: rich rows win over the capped frontier and missing older shards remain explicit', async () => {
+  ES.reset(); READ_CALLS = [];
+  const S = window.RepoSessionsCache, X = window.SessionIndex;
+  const id = 'a'.repeat(16), older = 'b'.repeat(16);
+  FILES = {
+    'state/sessions.json': { rows: [{ id, day: '2026-11-01', title: 'Known title' }], capped: {
+      [S.pathOf({ id, day: '2026-11-01' })]: 'c'.repeat(40),
+      [S.pathOf({ id: older, day: '2026-10-01' })]: 'd'.repeat(40),
+    } },
+    'state/sessions-index/2026-11.json': X.buildShard({ [id]: X.tokens('overflowneedle') }),
+  };
+  const result = await ES.sessions({ q: 'overflowneedle', registry: REGISTRY, token: 'tkn', older: true });
+  assert.deepEqual([...result.hits.map(h => h.id)], [id]);
+  assert.equal(result.hits[0].title, 'Known title');
+  assert.equal(result.hits[0].light, undefined);
+  assert.equal(result.lightRows.length, 0);
+  assert.deepEqual([...result.missing], ['2026-10']);
+  assert.equal(result.searched, 1, 'a missing overflow shard is not counted as searched prose');
+});
+
+test('sessions: the capped source path supplies the date while topics only enrich its light row', async () => {
+  ES.reset();
+  const S = window.RepoSessionsCache, X = window.SessionIndex, id = 'a'.repeat(16);
+  FILES = {
+    'state/sessions.json': { rows: [], capped: { [S.pathOf({ id, day: '2026-10-01' })]: 'b'.repeat(40) } },
+    'state/session-topics.json': { sessions: { [id]: { day: '2026-11-01', title: 'Known topic name' } } },
+    'state/sessions-index/2026-10.json': X.buildShard({ [id]: X.tokens('overflowneedle') }),
+  };
+  const result = await ES.sessions({ q: 'overflowneedle', registry: REGISTRY, token: 'tkn', older: true });
+  assert.equal(result.hits[0].day, '2026-10-01');
+  assert.equal(result.hits[0].path, S.pathOf({ id, day: '2026-10-01' }));
+  assert.equal(result.hits[0].title, 'Known topic name');
+});
+
 // ── The chats lane ──────────────────────────────────────────────────────────
 // The sessions lane's opposite number: it matches what a SUMMARY says about a
 // chat rather than what a record quotes, so it reads about 10 MB of monthly
