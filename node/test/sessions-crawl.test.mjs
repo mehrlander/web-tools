@@ -163,6 +163,46 @@ test('a Lenovo record, named by a 16-character id, reaches the search index', as
   assert.deepEqual([...said], ['991771759e3098e9']);
 });
 
+test('a packed record reaches prose search without retaining or inflating its evidence payload', async () => {
+  const original = record(1, { format: 'local-conversation/2', assistant: 'codex',
+    prompts: [{ text: 'A vermilion packed conversation' }],
+    replies: [{ text: 'The owner conversation stays available' }],
+    evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'], original_bytes: 900,
+      compressed_bytes: 100, sha256: 'a'.repeat(64), payload: 'intact-archive-payload' } });
+  const s = store([original]);
+  let projected = false;
+  await s.pass({ S: { ...S, recordForCache(record) {
+    const projection = S.recordForCache(record);
+    assert.ok(record.evidence_encoding.payload);
+    assert.equal('payload' in projection.evidence_encoding, false);
+    projected = true;
+    return projection;
+  } } });
+  assert.ok(projected);
+  assert.equal(original.evidence_encoding.payload, 'intact-archive-payload');
+  assert.equal(s.files[S.CACHE_PATH].doc.rows[0].docShell, null);
+  const shard = Object.entries(s.files).find(([p]) => p.startsWith('state/sessions-index/'));
+  assert.deepEqual([...X.search([shard[1].doc], 'vermilion')], [original.short]);
+});
+
+test('chunk assets are excluded from session discovery and owner text needs no chunk reads', async () => {
+  const asset = 'sessions/evidence/' + 'a'.repeat(64) + '.json';
+  const original = record(2, { format: 'local-conversation/2', assistant: 'codex',
+    prompts: [{ text: 'A copper owner conversation' }],
+    evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'], original_bytes: 900,
+      compressed_bytes: 100, sha256: 'b'.repeat(64),
+      chunks: [{ path: asset, sha256: 'c'.repeat(64), bytes: 100, blob: 'd'.repeat(40) }] } });
+  const s = store([original]);
+  s.tree.push({ path: asset, type: 'blob', sha: 'sidecar-blob' });
+  const result = await s.pass();
+  assert.equal(result.total, 1);
+  assert.equal(result.reads, 1);
+  assert.equal(result.doc.rows.length, 1);
+  assert.equal(result.doc.rows[0].docShell, null);
+  const shard = Object.entries(s.files).find(([p]) => p.startsWith('state/sessions-index/'));
+  assert.deepEqual([...X.search([shard[1].doc], 'copper')], [original.short]);
+});
+
 test('a pass over an unmoved store reads nothing and writes nothing', async () => {
   const s = store(Array.from({ length: 30 }, (_, i) => record(i)));
   await s.pass();

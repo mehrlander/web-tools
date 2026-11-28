@@ -61,6 +61,8 @@ jobs:
         run: python desktop/Checks/local-session-store-checks.py
       - name: Check local session collection
         run: python desktop/Checks/local-session-collect-checks.py
+      - name: Check lossless local session evidence storage
+        run: python desktop/Checks/local-session-codec-checks.py
       - name: Check local file evidence
         run: python desktop/Checks/local-file-checks.py
       - name: Check Lenovo inventory
