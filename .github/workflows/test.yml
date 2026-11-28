@@ -82,18 +82,18 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # The suite runs in about 100 seconds, so ten minutes is slack rather than a
-    # budget. It exists because the failure it catches is not a slow test, it is
-    # a test that never ENDS: `node --test` waits on the event loop, so one
-    # jsdom component left un-destroyed (the State view starts a 60s interval to
-    # age its rows) keeps the runner alive after every assertion has passed.
-    # Measured 2026-08-22 on PR #472, where exactly that left the check sitting
-    # in_progress and, with no timeout here, it would have run to GitHub's
-    # six-hour default before reporting. Ten minutes turns six wasted hours into
-    # a fast red, and a red is what a hung suite should be.
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe) && 20 || 10 }}
+    # Main's observed suite took 570 seconds in run 46173042390, leaving too
+    # little time for the repository checks under a ten-minute job limit.
+    # Observed and preflight runs share a twenty-minute ceiling; ordinary
+    # branch and PR runs retain ten minutes to bound an unfinished event loop.
+    timeout-minutes: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && 20 || 10 }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Choosing files from prior observations requires their source commit
+          # and ancestry. Ordinary checks keep a shallow checkout.
+          fetch-depth: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe)) && '0' || '1' }}
+          filter: blob:none
 
       # 22, not 20, and not by preference: `node --test` only expands a glob
       # pattern from 22 on, so on 20 the test script looks for a directory
