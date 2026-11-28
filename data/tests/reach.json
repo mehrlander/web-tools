@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "aec970e73ea4dace9c78b2af220a4eb0f04756d3",
-    "head_sha": "aec970e73ea4dace9c78b2af220a4eb0f04756d3",
+    "checkout_sha": "f4ef76c1965854e8a515c6e49edba9ef0f400a36",
+    "head_sha": "f4ef76c1965854e8a515c6e49edba9ef0f400a36",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-11-28T21:05:03.302Z",
+  "finished_at": "2026-11-28T21:36:07.280Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5429,6 +5429,7 @@
         "node/test/tending-view.test.mjs",
         "node/test/term-marks.test.mjs",
         "node/test/test-observer.test.mjs",
+        "node/test/test-selection.test.mjs",
         "node/test/tests-registry.test.mjs",
         "node/test/text-collection.test.mjs",
         "node/test/text-fields-registry.test.mjs",
@@ -34654,6 +34655,8 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        ".github/workflows/test.yml",
+        "node/repo-root.mjs",
         "node/test/test-selection.test.mjs",
         "node/testing/records.mjs",
         "node/testing/select.mjs"
