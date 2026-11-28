@@ -4,37 +4,87 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Work channels: current and proposed</title>
-<style>
-:root{color-scheme:light;--ink:#203247;--muted:#596b7f;--line:#d9e2eb;--paper:#fff;--wash:#f4f7fa;--auto:#18765c;--manual:#9a5b0c;--proposal:#285ccc;--missing:#717b88;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);font-size:16px;line-height:1.45}
-*{box-sizing:border-box}body{margin:0}button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;color:inherit;cursor:pointer}a{color:var(--proposal);text-underline-offset:3px}button:focus-visible,a:focus-visible{outline:3px solid #7aa2f5;outline-offset:4px}button:focus:not(:focus-visible){outline:none}
-.chrome{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);padding:18px 28px 14px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}.identity{margin-right:auto}h1{font-size:22px;line-height:1.2;margin:0 0 3px;font-weight:650}.stamp,.eyebrow,.step-name,.state-tag,.foot,.legend{font-size:12px;color:var(--muted)}.stamp{display:flex;gap:10px;flex-wrap:wrap}.switch{display:flex;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--wash)}.switch button{border:0;background:transparent;padding:8px 18px;border-radius:7px;min-height:42px}.switch button[aria-pressed=true]{background:var(--ink);color:white}.chrome-link{font-size:14px}
-main{padding:22px 28px 30px}.map-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.map-intro h2{font-size:17px;font-weight:600;margin:0}.legend{display:flex;gap:16px;flex-wrap:wrap}.legend span{display:flex;align-items:center;gap:6px}.key{width:23px;height:0;border-top:2px solid var(--auto)}.key.manual{border-color:var(--manual)}.key.proposed{border-top:2px dashed var(--proposal)}.key.missing{border-top:2px dotted var(--missing)}
-.column-head,.lane{display:grid;grid-template-columns:144px repeat(4,minmax(0,1fr));column-gap:22px}.column-head{margin-bottom:6px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}.column-head span{padding-left:14px}.column-head span:first-child{padding-left:0}.lane{position:relative;align-items:center;min-height:98px;padding:14px 0;border-bottom:1px solid var(--line)}.lane:before{content:"";position:absolute;inset:0 -12px;z-index:-1;border-radius:8px;background:transparent}.lane.selected:before{background:var(--wash)}.agent{align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0;border:0;background:none;text-align:left;gap:4px}.agent-name{font-weight:650;display:flex;gap:8px;align-items:center}.agent-name:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.25}.selected .agent-name:before{background:var(--proposal);opacity:1}.state-tag{white-space:normal}.state-tag.auto{color:var(--auto)}.state-tag.manual{color:var(--manual)}.state-tag.proposed{color:var(--proposal)}
-.step{position:relative;min-width:0;min-height:65px;background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:3px}.step:not(:last-child):after{content:"→";position:absolute;left:100%;width:23px;text-align:center;color:var(--muted);font-size:20px;top:50%;transform:translateY(-50%)}.step.changed{border:1px dashed var(--proposal);background:#f3f6ff}.step.manual{border-color:#d9b980;background:#fffaf1}.step.unmapped{border-style:dotted;color:var(--missing)}.step-name{display:none}.step-label{line-height:1.3}.step-sub{font-size:12px;color:var(--muted)}.step.changed:not(:last-child):after{color:var(--proposal)}
-.detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;padding-top:22px}.detail-head{display:flex;gap:10px;align-items:baseline;margin-bottom:12px;flex-wrap:wrap}.detail h2{font-size:19px;margin:0;font-weight:650}.detail h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px}.facts{padding:0;margin:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px}.facts li{padding:5px 9px;border-radius:5px;background:var(--wash);font-size:14px}.detail .route-line{font-size:16px;line-height:1.55;margin:12px 0 0}.route-line.changed{color:var(--proposal)}.sources{display:flex;flex-direction:column;gap:7px;font-size:14px}.source-link{display:flex;align-items:baseline;gap:10px}.source-kind{font-size:11px;text-transform:uppercase;letter-spacing:.04em;min-width:80px;color:var(--muted)}.not-run{margin-top:14px;font-size:12px;color:var(--muted)}.bottom{margin-top:24px;border-top:1px solid var(--line);padding-top:14px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}.foot{display:flex;gap:14px;flex-wrap:wrap}.snapshot{font-size:12px;color:var(--muted)}
-.lane[data-tone=auto] .step:not(:last-child):after{color:var(--auto)}.step.manual:not(:last-child):after{color:var(--manual)}.lane[data-tone=proposed] .step:not(:last-child):after{color:var(--proposal);content:"⇢"}
-@media(min-width:1500px){.chrome{padding-left:4vw;padding-right:4vw}main{padding-left:4vw;padding-right:4vw}.column-head,.lane{grid-template-columns:180px repeat(4,minmax(0,1fr));column-gap:34px}.step:not(:last-child):after{width:35px}}
-@media(max-width:720px){.chrome{padding:12px 16px 10px;gap:10px}.identity{width:100%}h1{font-size:21px}.stamp{font-size:11px}.switch{flex:1}.switch button{flex:1;padding:7px 12px;min-height:40px}.chrome-link{font-size:12px}main{padding:16px}.map-intro{display:block;margin-bottom:8px}.map-intro h2{font-size:16px;margin-bottom:9px}.legend{gap:12px;font-size:11px}.column-head{display:none}.lane{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:10px;row-gap:9px;padding:13px 0;min-height:125px}.lane:before{inset:0 -8px}.agent{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px}.agent-name{font-size:16px}.state-tag{font-size:11px;text-align:right}.step{min-height:76px;padding:7px 6px;gap:4px;justify-content:flex-start;border-radius:5px}.step-name{display:block;font-size:10px;letter-spacing:.02em}.step-label{font-size:14px;overflow-wrap:normal}.step-sub{display:none}.step:not(:last-child):after{width:11px;font-size:14px}.detail{grid-template-columns:1fr;gap:20px;padding-top:18px}.detail h2{font-size:18px}.facts{gap:6px}.facts li{font-size:13px}.detail .route-line{font-size:15px}.sources{font-size:13px}.source-kind{min-width:75px}.bottom{margin-top:20px}.foot{gap:12px;font-size:11px}}
-@media(max-width:720px){.step-label{font-size:16px}.step-name{font-size:11px}}
-@media(prefers-reduced-motion:no-preference){.step,.lane:before{transition:background .18s,border-color .18s}.state-tag{transition:color .18s}}
-@media print{.chrome{position:static}.chrome-link,.switch{display:none}.detail{break-inside:avoid}.lane{break-inside:avoid}}
-</style>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
 </head>
-<body>
-<header class="chrome">
-  <div class="identity"><h1>How work reaches an assistant</h1><div class="stamp"><span>Estate work channels</span><span>24 November 2026</span></div></div>
-  <div class="switch" role="group" aria-label="Compare work channels" data-at="state-switch"><button type="button" data-state="current" aria-pressed="true">Current</button><button type="button" data-state="proposed" aria-pressed="false">Proposed</button></div>
-  <a class="chrome-link" href="https://mehrlander.github.io/web-tools/app/?view=map&amp;tab=set">Existing map ↗</a>
+<body class="bg-base-100 text-base-content" x-data="channels()" @popstate.window="fromAddress()">
+<header class="sticky top-0 z-10 flex flex-wrap items-center gap-2.5 md:gap-5 border-b border-base-300 bg-base-100 px-4 pt-3 pb-2.5 md:px-7 md:pt-4 md:pb-3.5 min-[1500px]:px-[4vw] print:static">
+  <div class="w-full md:w-auto md:mr-auto">
+    <h1 class="text-xl font-semibold leading-tight">How work reaches an assistant</h1>
+    <div class="flex flex-wrap gap-2.5 text-xs text-base-content/70"><span>Estate work channels</span><span>24 November 2026</span></div>
+  </div>
+  <div class="join flex-1 md:flex-none print:hidden" role="group" aria-label="Compare work channels" data-at="state-switch">
+    <template x-for="s in ['current','proposed']" :key="s">
+      <button type="button" class="btn join-item flex-1 md:flex-none md:px-5" :class="state === s ? 'btn-neutral' : 'btn-ghost bg-base-200'" :data-state="s" :aria-pressed="String(state === s)" @click="setState(s)" x-text="s === 'current' ? 'Current' : 'Proposed'"></button>
+    </template>
+  </div>
+  <a class="link link-primary text-xs md:text-sm print:hidden" href="https://mehrlander.github.io/web-tools/app/?view=map&amp;tab=set">Existing map ↗</a>
 </header>
-<main>
-  <div class="map-intro"><h2 id="view-label">Recorded setup</h2><div class="legend"><span><i class="key"></i>Automatic</span><span><i class="key manual"></i>Owner pickup</span><span><i class="key proposed"></i>Proposed</span><span><i class="key missing"></i>Not mapped</span></div></div>
-  <div class="column-head" aria-hidden="true"><span>Assistant</span><span>01 · Request</span><span>02 · Wake</span><span>03 · Run</span><span>04 · Return</span></div>
-  <div id="routes" data-at="route-map" aria-label="Assistant work routes"></div>
-  <section class="detail" aria-label="Selected route details" data-at="route-detail">
-    <div><div class="detail-head"><h2 id="detail-title"></h2><span class="state-tag" id="detail-state"></span></div><ul class="facts" id="facts"></ul><div class="route-line" id="route-note"></div></div>
-    <div><h3>Evidence and prerequisites</h3><div class="sources" id="sources"></div><div class="not-run" id="evidence-note"></div></div>
+<main class="px-4 pt-4 pb-7 md:px-7 md:pt-5 min-[1500px]:px-[4vw]">
+  <div class="mb-2 md:mb-4 md:flex md:items-center md:justify-between md:gap-3">
+    <h2 class="mb-2 md:mb-0 text-base font-semibold" id="view-label" x-text="state === 'current' ? 'Recorded setup' : 'Proposed connections'"></h2>
+    <div class="flex flex-wrap gap-3 md:gap-4 text-xs text-base-content/70">
+      <span class="flex items-center gap-1.5"><i class="w-6 border-t-2 border-emerald-700"></i>Automatic</span>
+      <span class="flex items-center gap-1.5"><i class="w-6 border-t-2 border-amber-700"></i>Owner pickup</span>
+      <span class="flex items-center gap-1.5"><i class="w-6 border-t-2 border-dashed border-blue-700"></i>Proposed</span>
+      <span class="flex items-center gap-1.5"><i class="w-6 border-t-2 border-dotted border-slate-500"></i>Not mapped</span>
+    </div>
+  </div>
+  <div class="hidden md:grid grid-cols-[9rem_repeat(4,minmax(0,1fr))] gap-x-[22px] min-[1500px]:grid-cols-[11rem_repeat(4,minmax(0,1fr))] min-[1500px]:gap-x-[34px] mb-1.5 text-xs uppercase tracking-widest text-base-content/70" aria-hidden="true">
+    <span>Assistant</span>
+    <template x-for="(stage, i) in model.stages" :key="stage"><span class="pl-3.5" x-text="'0' + (i + 1) + ' · ' + stage"></span></template>
+  </div>
+  <div id="routes" data-at="route-map" aria-label="Assistant work routes" @keydown.arrow-down.prevent="step(1)" @keydown.arrow-up.prevent="step(-1)">
+    <template x-for="agent in model.agents" :key="agent.id">
+      <div class="grid grid-cols-4 gap-x-2.5 gap-y-2 items-center min-h-32 md:min-h-24 py-3.5 -mx-2 px-2 md:-mx-3 md:px-3 rounded-lg border-b border-base-300 transition-colors motion-reduce:transition-none break-inside-avoid md:grid-cols-[9rem_repeat(4,minmax(0,1fr))] md:gap-x-[22px] min-[1500px]:grid-cols-[11rem_repeat(4,minmax(0,1fr))] min-[1500px]:gap-x-[34px]"
+           :class="agent.id === selected && 'bg-base-200'" :data-agent="agent.id" :data-tone="agent[state].tone">
+        <button type="button" class="col-span-full md:col-span-1 self-stretch flex items-baseline justify-between gap-2.5 md:flex-col md:items-start md:justify-center md:gap-1 text-left cursor-pointer rounded focus:outline-none focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-blue-400"
+                :data-select="agent.id" :aria-pressed="String(agent.id === selected)" :aria-label="'Inspect ' + agent.name + ' route'" @click="select(agent.id)">
+          <span class="flex items-center gap-2 font-semibold"><span class="size-2 rounded-full" :class="agent.id === selected ? 'bg-blue-700' : 'bg-base-content/20'"></span><span x-text="agent.name"></span></span>
+          <span class="text-xs text-right md:text-left transition-colors motion-reduce:transition-none" :class="toneText[agent[state].tone]" x-text="agent[state].status"></span>
+        </button>
+        <template x-for="(s, i) in agent[state].steps" :key="i">
+          <div class="relative min-w-0 self-stretch min-h-20 md:min-h-16 flex flex-col justify-start md:justify-center gap-1 rounded md:rounded-lg border px-1.5 py-2 md:px-3 md:py-2.5 transition-colors motion-reduce:transition-none"
+               :class="stepClass(agent[state], i)" :data-stage="model.stages[i].toLowerCase()">
+            <span class="md:hidden text-xs text-base-content/70" x-text="model.stages[i]"></span>
+            <span class="leading-snug" x-text="s[0]"></span>
+            <span class="hidden md:block text-xs text-base-content/70" x-text="s[1]"></span>
+            <span x-show="i < 3" aria-hidden="true" class="absolute left-full top-1/2 -translate-y-1/2 w-2.5 md:w-[22px] min-[1500px]:w-[34px] text-center text-sm md:text-xl" :class="arrowClass(agent[state], i)" x-text="agent[state].tone === 'proposed' ? '⇢' : '→'"></span>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+  <section class="grid grid-cols-1 gap-5 pt-4 md:grid-cols-2 md:gap-8 md:pt-5 break-inside-avoid" aria-label="Selected route details" data-at="route-detail">
+    <div>
+      <div class="mb-3 flex flex-wrap items-baseline gap-2.5">
+        <h2 class="text-lg font-semibold" id="detail-title" x-text="agent.name"></h2>
+        <span class="text-xs" :class="toneText[route.tone]" id="detail-state" x-text="route.status"></span>
+      </div>
+      <ul class="flex flex-wrap gap-1.5 md:gap-2" id="facts">
+        <template x-for="f in route.facts" :key="f"><li class="rounded bg-base-200 px-2 py-1 text-sm" x-text="f"></li></template>
+      </ul>
+      <div class="mt-3 leading-relaxed" :class="state === 'proposed' && route.tone === 'proposed' && 'text-blue-700'" id="route-note" x-text="route.note"></div>
+    </div>
+    <div>
+      <h3 class="mb-2 text-xs uppercase tracking-widest text-base-content/70">Evidence and prerequisites</h3>
+      <div class="flex flex-col gap-2 text-sm" id="sources">
+        <template x-for="[kind, label, url] in route.sources" :key="url">
+          <div class="flex items-baseline gap-2.5"><span class="min-w-20 text-xs uppercase tracking-wide text-base-content/70" x-text="kind"></span><a class="link link-primary" :href="url" x-text="label + ' ↗'"></a></div>
+        </template>
+      </div>
+      <div class="mt-3.5 text-xs text-base-content/70" id="evidence-note" x-text="route.evidence"></div>
+    </div>
   </section>
-  <footer class="bottom"><div class="foot"><a href="https://github.com/mehrlander/web-tools/blob/main/docs/run-methods.csv">Recorded run methods ↗</a><a href="https://github.com/mehrlander/web-tools/blob/main/docs/inbound.md">Inbound channels ↗</a><a id="source-page" href="https://github.com/mehrlander/web-tools/blob/codex/work-channels/docs/prototypes/work-channels.html">Page source ↗</a></div><span class="snapshot">Evidence snapshot · no tasks dispatched</span></footer>
+  <footer class="mt-5 md:mt-6 flex flex-wrap justify-between gap-3 border-t border-base-300 pt-3.5 text-xs text-base-content/70">
+    <div class="flex flex-wrap gap-3 md:gap-3.5">
+      <a class="link link-primary" href="https://github.com/mehrlander/web-tools/blob/main/docs/run-methods.csv">Recorded run methods ↗</a>
+      <a class="link link-primary" href="https://github.com/mehrlander/web-tools/blob/main/docs/inbound.md">Inbound channels ↗</a>
+      <a class="link link-primary" id="source-page" href="https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/work-channels.html">Page source ↗</a>
+    </div>
+    <span>Evidence snapshot · no tasks dispatched</span>
+  </footer>
 </main>
 <script type="application/json" id="route-model">
 {
@@ -58,50 +108,46 @@ main{padding:22px 28px 30px}.map-intro{display:flex;align-items:center;justify-c
 }
 </script>
 <script>
-(() => {
+function channels() {
   const model = JSON.parse(document.getElementById('route-model').textContent);
-  const params = new URLSearchParams(location.search);
-  let state = params.get('state') === 'proposed' ? 'proposed' : 'current';
-  let selected = model.agents.some(a => a.id === params.get('agent')) ? params.get('agent') : 'codex';
-  const root = document.getElementById('routes');
-  const make = (tag, cls, value) => { const el = document.createElement(tag); if (cls) el.className = cls; if (value !== undefined) el.textContent = value; return el; };
-  function draw(updateAddress = false) {
-    document.querySelectorAll('[data-state]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.state === state)));
-    document.getElementById('view-label').textContent = state === 'current' ? 'Recorded setup' : 'Proposed connections';
-    root.replaceChildren();
-    for (const agent of model.agents) {
-      const route = agent[state];
-      const lane = make('div', 'lane' + (agent.id === selected ? ' selected' : ''));
-      lane.dataset.agent = agent.id; lane.dataset.tone = route.tone;
-      const button = make('button', 'agent'); button.type = 'button'; button.dataset.select = agent.id;
-      button.setAttribute('aria-pressed', String(agent.id === selected)); button.setAttribute('aria-label', 'Inspect ' + agent.name + ' route');
-      button.append(make('span', 'agent-name', agent.name), make('span', 'state-tag ' + route.tone, route.status));
-      lane.append(button);
-      route.steps.forEach((step, i) => {
-        const cls = 'step' + ((route.changed || []).includes(i) ? ' changed' : '') + ((route.manual || []).includes(i) ? ' manual' : '') + ((route.unmapped || []).includes(i) ? ' unmapped' : '');
-        const node = make('div', cls); node.dataset.stage = model.stages[i].toLowerCase();
-        node.append(make('span', 'step-name', model.stages[i]), make('span', 'step-label', step[0]), make('span', 'step-sub', step[1]));
-        lane.append(node);
-      });
-      root.append(lane);
+  const ids = model.agents.map(a => a.id);
+  const read = () => {
+    const q = new URLSearchParams(location.search);
+    return { state: q.get('state') === 'proposed' ? 'proposed' : 'current', selected: ids.includes(q.get('agent')) ? q.get('agent') : 'codex' };
+  };
+  const has = (list, i) => (list || []).includes(i);
+  return {
+    model, ...read(),
+    toneText: { auto: 'text-emerald-700', manual: 'text-amber-700', proposed: 'text-blue-700', missing: 'text-slate-500' },
+    get agent() { return model.agents.find(a => a.id === this.selected); },
+    get route() { return this.agent[this.state]; },
+    init() { this.$nextTick(() => { document.body.dataset.ready = '1'; }); },
+    stepClass(r, i) {
+      if (has(r.changed, i)) return 'border-dashed border-blue-700 bg-blue-50';
+      if (has(r.manual, i)) return 'border-amber-300 bg-amber-50';
+      if (has(r.unmapped, i)) return 'border-dotted border-base-300 bg-base-100 text-slate-500';
+      return 'border-base-300 bg-base-100';
+    },
+    arrowClass(r, i) {
+      if (has(r.changed, i) || r.tone === 'proposed') return 'text-blue-700';
+      if (has(r.manual, i)) return 'text-amber-700';
+      return r.tone === 'auto' ? 'text-emerald-700' : 'text-base-content/60';
+    },
+    write() {
+      if (location.protocol === 'about:' || location.protocol === 'blob:') return;
+      const url = new URL(location.href);
+      url.searchParams.set('state', this.state); url.searchParams.set('agent', this.selected);
+      history.replaceState(null, '', url);
+    },
+    fromAddress() { Object.assign(this, read()); },
+    setState(s) { this.state = s; this.write(); },
+    select(id) { this.selected = id; this.write(); this.$nextTick(() => document.querySelector(`[data-select="${id}"]`).focus({ preventScroll: true })); },
+    step(d) {
+      if (!document.activeElement?.closest('[data-select]')) return;
+      this.select(ids[(ids.indexOf(this.selected) + d + ids.length) % ids.length]);
     }
-    const agent = model.agents.find(a => a.id === selected), route = agent[state];
-    document.getElementById('detail-title').textContent = agent.name;
-    const badge = document.getElementById('detail-state'); badge.className = 'state-tag ' + route.tone; badge.textContent = route.status;
-    const facts = document.getElementById('facts'); facts.replaceChildren(...route.facts.map(f => make('li', '', f)));
-    const note = document.getElementById('route-note'); note.textContent = route.note; note.className = 'route-line' + (state === 'proposed' && route.tone === 'proposed' ? ' changed' : '');
-    const sources = document.getElementById('sources'); sources.replaceChildren();
-    route.sources.forEach(([kind, label, url]) => { const row = make('div', 'source-link'); const a = make('a', '', label + ' ↗'); a.href = url; row.append(make('span', 'source-kind', kind), a); sources.append(row); });
-    document.getElementById('evidence-note').textContent = route.evidence;
-    if (updateAddress && location.protocol !== 'about:' && location.protocol !== 'blob:') { const url = new URL(location.href); url.searchParams.set('state', state); url.searchParams.set('agent', selected); history.replaceState(null, '', url); }
-    document.body.dataset.ready = '1';
-  }
-  document.querySelectorAll('[data-state]').forEach(button => button.addEventListener('click', () => { state = button.dataset.state; draw(true); }));
-  root.addEventListener('click', event => { const button = event.target.closest('[data-select]'); if (!button) return; selected = button.dataset.select; draw(true); root.querySelector('[data-select="' + selected + '"]').focus({preventScroll:true}); });
-  root.addEventListener('keydown', event => { if (!['ArrowDown','ArrowUp'].includes(event.key)) return; const button = event.target.closest('[data-select]'); if (!button) return; event.preventDefault(); const at = model.agents.findIndex(a => a.id === selected); selected = model.agents[(at + (event.key === 'ArrowDown' ? 1 : 3)) % 4].id; draw(true); root.querySelector('[data-select="' + selected + '"]').focus({preventScroll:true}); });
-  window.addEventListener('popstate', () => { const q = new URLSearchParams(location.search); state = q.get('state') === 'proposed' ? 'proposed' : 'current'; selected = model.agents.some(a => a.id === q.get('agent')) ? q.get('agent') : 'codex'; draw(); });
-  draw();
-})();
+  };
+}
 </script>
 </body>
 </html>
