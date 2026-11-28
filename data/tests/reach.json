@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "3b1caf194aefc3b710986dfe50b98e4167c3a14c",
-    "head_sha": "3b1caf194aefc3b710986dfe50b98e4167c3a14c",
+    "checkout_sha": "aec970e73ea4dace9c78b2af220a4eb0f04756d3",
+    "head_sha": "aec970e73ea4dace9c78b2af220a4eb0f04756d3",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-11-28T18:05:21.153Z",
+  "finished_at": "2026-11-28T21:05:03.302Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -2188,7 +2188,24 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "node/test/boundaries-map.test.mjs"
+        ".web-tools.json",
+        "docs/QUALIFIED-WRITING.md",
+        "docs/source-bundles.md",
+        "lib/kits/csv.js",
+        "node/build/kit-shim.mjs",
+        "node/build/registries-load.mjs",
+        "node/repo-root.mjs",
+        "node/test/boundaries-map.test.mjs",
+        "pages/skill-lab.html",
+        "pages/text-lab.html",
+        "programs/alignment/current/boundaries-map.mjs",
+        "programs/alignment/current/boundaries.csv",
+        "python/doc-overlap.py",
+        "python/duplicated-claims.py",
+        "skills/doc-audit",
+        "skills/outlining",
+        "skills/source-anchoring",
+        "skills/succinct-text"
       ],
       "directories": [],
       "missing": [],
