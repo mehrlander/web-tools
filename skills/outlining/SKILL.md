@@ -1,11 +1,9 @@
 ---
 name: outlining
-description: "Use when asked to outline a document, lay out its structure or pull its key points; to assess a document's premise, scope, organization or flow before rewriting; to inventory the claims a text makes, presupposed ones included, before editing or fact-checking it; to read a reply, document or transcript as the questions it answers, for a question margin or to see what a conversation settled and left open; or to judge whether a document is too detailed or too thin. Settles the unit, grain and dimension, then produces entries tied to the source and checks their coverage."
+description: "Use when asked to outline a document, lay out its structure or pull its key points; to inventory the claims a text makes, presupposed ones included, before editing or fact-checking it; to read a reply, document or transcript as the questions it answers, for a question margin or to see what a conversation settled and left open; or to judge whether a document is too detailed or too thin. Also use to assess a document, or an edit to one, for its higher-order concerns: premise, scope, audience, level of detail, flow, organization and placement. Settles the unit, grain and dimension, then produces entries tied to the source and checks their coverage."
 ---
 
 # Outlining
-
-An outline makes a document's content and relationships inspectable. It can recover what the document says or assess how its parts serve the reader's task. Family: text processing.
 
 ## Goal and outputs
 
@@ -17,8 +15,6 @@ Produce an outline of a document to match the intended use. Phase one settles th
 
 An outline succeeds on fidelity (each entry says what its source says), completeness (nothing matching the criteria is dropped), consistency (the same calls throughout, grain and dimension held steady) and validity (the criteria capture what the use needed).
 
-For a diagnosis of premise, scope, organization or flow, read [`diagnosis.md`](diagnosis.md). That use produces a functional outline and structural findings before any rewrite. For an ordinary outline, follow the process below.
-
 ## Key insights
 
 - **Dimension.** Structural traces what the document is: its headings, order and layout. Semantic traces what it means. Hierarchy can follow either.
@@ -27,7 +23,7 @@ For a diagnosis of premise, scope, organization or flow, read [`diagnosis.md`](d
 
 ## Process
 
-1. **Survey (phase one).** Build the profile, then propose the entry criteria (unit, grain, dimension) for the user to approve or adjust: a line for a short source, a plan for a long one. A measurement, compared across readers or documents, fixes the criteria in advance and skips the approval.
+1. **Survey (phase one).** Build the profile, then propose the entry criteria (unit, grain, dimension) for the user to approve or adjust: a line for a short source, a plan for a long one. For a measurement compared across readers or documents, or for an assessment ([`assessment.md`](assessment.md)), fix the criteria in advance and skip the approval.
 2. **Produce the outline and crosswalk (phase two).** Emit entries at the chosen grain, each with its source span; the spans are the crosswalk. Leave out material that matches no criterion. A long source can fan out along the splits the profile found and be merged; step 3 checks the result whatever the strategy.
 3. **Check coverage.** Emit the regions that match the criteria but reach no entry.
 4. **Check validity.** Emit the discards the intent wanted. Any such discard means the criteria were too narrow: back to phase one.
@@ -36,9 +32,9 @@ For a diagnosis of premise, scope, organization or flow, read [`diagnosis.md`](d
 
 | File | Read when |
 | --- | --- |
-| [`diagnosis.md`](diagnosis.md) | assessing a document's premise, scope, hierarchy, sequence or relationship to neighboring documents; proposing an opening that states its purpose |
-| [`examples/claude.md`](examples/claude.md) | a worked diagnosis is useful: a repository entry point with local rules and links to topical owners |
 | [`claims.md`](claims.md) | the unit is a claim: its types, the existence threshold, grain, the output format |
 | [`questions.md`](questions.md) | the unit is a question: grain by paragraph or exchange, the provenance mark, answers that stand alone, the open-loop filter |
 | [`tree.md`](tree.md) | measuring depth: building the tree, placing claims, reading depth |
 | [`ladders.md`](ladders.md) | placing claims on a genre ladder and reading the rung counts |
+| [`assessment.md`](assessment.md) | the use is an assessment: the dimensions, the procedure, a test per dimension, the outputs |
+| [`examples/claude.md`](examples/claude.md) | checking placement: an example of delegated ownership and a pointer's reading condition |
