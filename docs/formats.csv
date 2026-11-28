@@ -28,6 +28,7 @@ note,skills/notes/SKILL.md,none,no,none,skills/notes/note.py,no,,"one short, sig
 passage-reading/1,docs/envelopes/passage-reading.md,docs/envelopes/schemas/passage-reading-v1.schema.json,no,format,skills/passage-reading/SKILL.md,yes,passage-reading,"a passage read sentence by sentence, with each sentence's references, terms and claims"
 peek/1,lib/kits/peek.js,none,no,format,lib/kits/peek.js,no,,"the element under the pointer and the elements that contain it, copied out"
 session-record,mehrlander/web-tools-private:sessions/README.md,none,no,schema,mehrlander/web-tools-private:sessions/tools/record.py,no,,"a Claude Code session's prompts, replies and tool counts; its schema is an integer version, 17 from record.py, with no format id"
+sessions-crawl-result/1,node/sessions-crawl.mjs,none,no,format,node/sessions-crawl.mjs,no,,"one bounded session cache pass: source reads, deferred work, completion and the relative paths written for publication"
 shorter/1,docs/envelopes/shorter.md,none,no,kind,pages/audit-render.html,yes,shorter,"a document and, optionally, a shortening of it to adjudicate against it"
 stage,docs/stage.md,none,no,none,lib/alpineComponents/stage.js,yes,,"a fileset in transit as a #stage= link, with local text items carried as gzipped JSON"
 stage/1,docs/envelopes/surface.md,none,no,profile,none,no,,"a saved stage as a surface, each item a target; nothing writes one"

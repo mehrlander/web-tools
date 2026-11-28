@@ -104,7 +104,7 @@ lib/kits/session-export.js,sessionExport,"a session as a list of exchanges, plus
 lib/kits/session-index.js,SessionIndex,"a token index over what sessions SAID, so the exhaustive pass stops costing the whole store.",419,no,no,9,yes
 lib/kits/session-render.js,sessionRender,a session record as a readable conversation.,1758,no,no,5,yes
 lib/kits/session-usage.js,SessionUsage,a session record as what each prompt cost and how much context it left behind.,256,no,no,5,yes
-lib/kits/sessions-crawl.js,SessionsCrawl,"The sessions crawl as a kit: the pass that folds the per-session records under sessions/ in the private registry into state/sessions.json, its phone copy…",222,no,no,1,yes
+lib/kits/sessions-crawl.js,SessionsCrawl,"The sessions crawl as a kit: the pass that folds the per-session records under sessions/ in the private registry into state/sessions.json, its phone copy…",232,no,no,1,yes
 lib/kits/shortcut-evidence.js,ShortcutEvidence,the device's return channel read as outpost evidence.,176,no,no,2,yes
 lib/kits/shorter-payload.js,ShorterPayload,Reading a shorter toss.,76,no,no,1,yes
 lib/kits/source-peek.js,SourcePeek,the hover card behind an exact-file GitHub jump-over.,740,yes,yes,13,yes
