@@ -302,11 +302,50 @@ check(branchPanel().textContent.includes('In sync')&&branchPanel().textContent.i
  &&branchPanel().textContent.includes('was held')&&!branchPanel().textContent.includes('was updated automatically'),
  'Tapping the existing repository icon shows current comparison and protection separately without an update claim.');
 click('[data-sync-strip]');
-for(const reason of ['activity-unavailable','activity-uncertain','invalid-source','identity-changed','refs-changed','history-unavailable','fetch-stale','no-default-worktree','ambiguous-default-worktree','constructor','new-unknown-reason']){
+for(const reason of ['activity-unavailable','activity-process-unavailable','activity-provider-unavailable','activity-uncertain','invalid-source','identity-changed','refs-unavailable','refs-changed','history-unavailable','fetch-stale','no-default-worktree','ambiguous-default-worktree','constructor','new-unknown-reason']){
  repo.mainSync={state:'blocked',reason,folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
  check(syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'&&!syncStrip().querySelector('[data-sync-count="protected"]')
   &&syncPanel().querySelector('[data-sync-group="attention"]')&&primaryIcon().classList.contains('text-amber-700')&&!syncPanel().textContent.includes('native code'),
   'An uncertain, unavailable, invalid or unfamiliar check stays in Needs attention: '+reason);
+}
+const readingCases=[['refs-unavailable','Git references could not be read','reading Git references'],
+ ['activity-process-unavailable','Windows process activity could not be read','reading process activity'],
+ ['activity-provider-unavailable','session activity records could not be read','reading session activity records']];
+for(const [reason,explanation,retry] of readingCases)for(const state of ['blocked','failed']){
+ c.tracked=state==='blocked'?comp('current',0,0,'main'):comp('behind',0,4,'main');
+ repo.mainSync={state,reason,folder:c.name,checkedAt:syncChecked,updatedAt:null,
+  error:'PRIVATE_READING_ERROR',command:'PRIVATE_READING_COMMAND',environment:'PRIVATE_READING_ENVIRONMENT'};await poll();
+ const attention=syncPanel().querySelector('[data-sync-group="attention"]');
+ check(syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'&&!syncStrip().querySelector('[data-sync-count="protected"]')
+  &&attention?.textContent.includes(explanation)&&attention.textContent.includes('A later scheduled check can retry '+retry)
+  &&primaryIcon().classList.contains('text-amber-700')&&!syncPanel().querySelector('details,summary,[aria-expanded]'),
+  'A '+state+' '+reason+' reading retains one attention count, specific fixed wording, retry guidance and a flat popup even with a current comparison.');
+ const readingLink=attention.querySelector('[data-folder]');readingLink.focus();setTop(160);await poll();
+ check(panelOpen()&&syncPanel().textContent.includes(explanation)&&doc.activeElement.dataset.focus===readingLink.dataset.focus&&position()===160,
+  'The '+reason+' explanation and focused folder link persist during polling without scrolling.');
+ click(`[data-branch-signal="${key}"]`);
+ const accessibleDetail=primaryIcon().getAttribute('aria-label'),tooltip=indicator('behind')?.getAttribute('data-title-tip');
+ check(branchPanel().textContent.includes(explanation)&&accessibleDetail.includes(explanation)
+  &&(state==='blocked'||tooltip?.includes(explanation))&&!/PRIVATE_READING_|Git was unavailable|timed out/.test(branchPanel().textContent+accessibleDetail+(tooltip||''))
+  &&(reason!=='refs-unavailable'||!branchPanel().textContent.includes('references changed')),
+  'The '+reason+' branch popup, accessible label and available comparison tooltip use the fixed reading explanation without private diagnostics or an unobserved change.');
+ click('[data-sync-strip]');
+ check(!/PRIVATE_READING_|Git was unavailable|timed out/.test(syncPanel().textContent),
+  'The '+reason+' sync popup ignores raw diagnostic, command and environment fields.');
+}
+c.tracked=comp('current',0,0,'main');
+repo.mainSync={state:'blocked',reason:'refs-changed',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
+check(syncPanel().textContent.includes('Git references changed during the check')&&!syncPanel().textContent.includes('Git references could not be read'),
+ 'A confirmed different Git reference remains distinct from an unavailable Git reference reading.');
+repo.mainSync={...repo.mainSync,reason:'activity-unavailable'};await poll();
+check(syncPanel().textContent.includes('session activity could not be checked')&&syncPanel().textContent.includes('retry reading session activity')
+ &&!syncPanel().textContent.includes('Windows process activity could not be read')&&!syncPanel().textContent.includes('session activity records could not be read'),
+ 'A legacy unavailable activity reason keeps its general explanation without inventing a failed reading stage.');
+for(const reason of ['constructor','tostring','refs-unavailable-private-diagnostic']){
+ repo.mainSync={...repo.mainSync,reason};await poll();
+ check(syncPanel().textContent.includes('a safe update could not be confirmed')&&!syncPanel().textContent.includes(reason)&&!syncPanel().textContent.includes('native code')
+  &&syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'&&!syncStrip().querySelector('[data-sync-count="protected"]'),
+  'An unknown or prototype reading reason keeps fixed generic wording and one attention count: '+reason);
 }
 repo.mainSync={state:'failed',reason:'index-flags',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
 check(syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'&&!syncStrip().querySelector('[data-sync-count="protected"]'),
