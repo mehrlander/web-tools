@@ -29,7 +29,11 @@ QUIET_SECONDS = 60
 CONFIRMATION_FILE = 'owner-confirmed-idle.json'
 MAX_CONFIRMATIONS = 64
 MAX_CONFIRMATION_BYTES = 65_536
-REASONS = frozenset(('active-session', 'activity-unavailable', 'activity-uncertain'))
+MAX_PROCESS_ROWS = 1024
+MAX_PROCESS_CHARS = 32_768
+MAX_PROCESS_BYTES = 1_048_576
+REASONS = frozenset(('active-session', 'activity-unavailable', 'activity-uncertain',
+                     'activity-process-unavailable', 'activity-provider-unavailable'))
 
 
 class EvidenceError(Exception):
@@ -589,77 +593,111 @@ def _claude(profile, target, budget):
     return None
 
 
+def _windows_argv(line):
+    if os.name != 'nt' or not isinstance(line, str) or not line.strip() or '\0' in line or len(line) > MAX_PROCESS_CHARS:
+        raise EvidenceError()
+    import ctypes
+    from ctypes import wintypes
+    shell = ctypes.WinDLL('shell32', use_last_error=True)
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    parse = shell.CommandLineToArgvW
+    parse.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    parse.restype = ctypes.POINTER(wintypes.LPWSTR)
+    free = kernel.LocalFree
+    free.argtypes = [wintypes.HLOCAL]
+    free.restype = wintypes.HLOCAL
+    count = ctypes.c_int()
+    pointer = parse(line, ctypes.byref(count))
+    if not pointer:
+        raise EvidenceError()
+    try:
+        if not 1 <= count.value <= 4096:
+            raise EvidenceError()
+        return [pointer[index] for index in range(count.value)]
+    finally:
+        free(ctypes.cast(pointer, wintypes.HLOCAL))
+
+
+def _processes_reason(rows):
+    if not isinstance(rows, list) or len(rows) > MAX_PROCESS_ROWS:
+        raise EvidenceError()
+    unknown, cli = False, False
+    known = {'node.exe', 'bun.exe', 'codex.exe', 'gemini.exe', 'claude.exe'}
+    script = re.compile(r'(?:^|[\\/])(?:@google[\\/]gemini-cli|@anthropic-ai[\\/]claude-code)[\\/].*\.(?:js|mjs|cjs)$', re.I)
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {'Name', 'CommandLine', 'ExecutablePath'}:
+            raise EvidenceError()
+        name, line, executable = row['Name'], row['CommandLine'], row['ExecutablePath']
+        if not isinstance(name, str) or name.casefold() not in known:
+            raise EvidenceError()
+        for value in (line, executable):
+            if value is not None and (not isinstance(value, str) or '\0' in value or len(value) > MAX_PROCESS_CHARS):
+                raise EvidenceError()
+        name = name.casefold()
+        if name == 'codex.exe':
+            if not line:
+                unknown = True
+                continue
+            tokens, index = _windows_argv(line), 1
+            while index < len(tokens):
+                if tokens[index] in ('-c', '--config'):
+                    if index + 1 >= len(tokens):
+                        unknown = True
+                        break
+                    index += 2
+                elif tokens[index].startswith('--config='):
+                    index += 1
+                else:
+                    break
+            if index >= len(tokens) or tokens[index].startswith('-'):
+                unknown = True
+            elif tokens[index] not in ('app-server', 'mcp-server', 'exec-server'):
+                cli = True
+        elif name == 'gemini.exe':
+            if not line:
+                unknown = True
+            else:
+                cli = True
+        elif name == 'claude.exe':
+            if not executable or not line:
+                unknown = True
+            elif re.search(r'[\\/](?:\.local[\\/]bin|@anthropic-ai[\\/]claude-code)[\\/]', executable, re.I):
+                cli = True
+        elif line:
+            # Inspect initial script arguments only, never later prompt text.
+            tokens = _windows_argv(line)
+            for token in tokens[1:8]:
+                if script.search(token):
+                    cli = True
+                    break
+                if not token.startswith('-'):
+                    break
+        else:
+            unknown = True
+    return 'activity-uncertain' if cli else 'activity-process-unavailable' if unknown else None
+
+
 def _cli_processes():
     if os.name != 'nt':
-        # The installed companion is Windows-only. Do not silently infer idle on
-        # an unsupported host; portable tests inject this boundary explicitly.
-        return 'activity-unavailable'
+        return 'activity-process-unavailable'
+    # CIM returns metadata only. Parse arguments in this process, avoiding a
+    # fresh C# compiler invocation on every unattended safety check.
     script = r'''
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
 try {
-  if(-not ('CompanionArgv' -as [type])) { Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class CompanionArgv {
-  [DllImport("shell32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
-  static extern IntPtr CommandLineToArgvW(string line, out int count);
-  [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr pointer);
-  public static string[] Parse(string line) {
-    int count; IntPtr pointer=CommandLineToArgvW(line,out count);
-    if(pointer==IntPtr.Zero || count<1 || count>4096) throw new Exception();
-    try {
-      var result=new string[count];
-      for(int i=0;i<count;i++) result[i]=Marshal.PtrToStringUni(Marshal.ReadIntPtr(pointer,i*IntPtr.Size));
-      return result;
-    } finally { LocalFree(pointer); }
-  }
-}
-'@
-  }
-  $unknown=$false; $cli=$false
-  $rows=Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='bun.exe' OR Name='codex.exe' OR Name='gemini.exe' OR Name='claude.exe'" -OperationTimeoutSec 3
-  foreach($row in $rows) {
-    $name=$row.Name.ToLowerInvariant(); $line=$row.CommandLine; $exe=$row.ExecutablePath
-    if($name -eq 'codex.exe') {
-      if(-not $line) { $unknown=$true }
-      else {
-        $tokens=[CompanionArgv]::Parse($line); $i=1
-        while($i -lt $tokens.Count) {
-          if($tokens[$i] -eq '-c' -or $tokens[$i] -eq '--config') {
-            if($i+1 -ge $tokens.Count) { $unknown=$true; break }; $i+=2
-          } elseif($tokens[$i].StartsWith('--config=')) { $i++ }
-          else { break }
-        }
-        if($i -ge $tokens.Count -or $tokens[$i].StartsWith('-')) { $unknown=$true }
-        elseif($tokens[$i] -notin @('app-server','mcp-server','exec-server')) { $cli=$true }
-      }
-    } elseif($name -eq 'gemini.exe') {
-      if(-not $line) { $unknown=$true } else { $cli=$true }
-    } elseif($name -eq 'claude.exe') {
-      if(-not $exe -or -not $line) { $unknown=$true }
-      elseif($exe -match '[\\/](?:\.local[\\/]bin|@anthropic-ai[\\/]claude-code)[\\/]') { $cli=$true }
-    } elseif($line) {
-      # Restrict inspection to initial executable/script arguments, not a prompt
-      # that merely mentions an installed package.
-      $tokens=[CompanionArgv]::Parse($line)
-      for($i=1; $i -lt [Math]::Min($tokens.Count,8); $i++) {
-        $token=$tokens[$i]
-        if($token -match '(?:^|[\\/])(?:@google[\\/]gemini-cli|@anthropic-ai[\\/]claude-code)[\\/].*\.(?:js|mjs|cjs)$') { $cli=$true; break }
-        if(-not $token.StartsWith('-')) { break }
-      }
-    } else { $unknown=$true }
-  }
-  if($cli) {'cli'} elseif($unknown) {'unknown'} else {'idle'}
-} catch { 'unknown' }
+  $rows=@(Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='bun.exe' OR Name='codex.exe' OR Name='gemini.exe' OR Name='claude.exe'" -OperationTimeoutSec 3 | Select-Object Name,CommandLine,ExecutablePath)
+  ConvertTo-Json -InputObject $rows -Compress -Depth 3
+} catch { 'null' }
 '''
     try:
         result = run_bounded(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script],
-                             timeout=8, max_output=4096)
-        if result is None or result.returncode != 0 or result.stdout.strip() not in ('idle', 'cli', 'unknown'):
-            return 'activity-unavailable'
-        return {'idle': None, 'cli': 'activity-uncertain', 'unknown': 'activity-unavailable'}[result.stdout.strip()]
-    except (OSError, subprocess.TimeoutExpired):
-        return 'activity-unavailable'
+                             timeout=15, max_output=MAX_PROCESS_BYTES)
+        if result is None or result.returncode != 0 or not isinstance(result.stdout, str) or len(result.stdout.encode('utf-8')) > MAX_PROCESS_BYTES:
+            return 'activity-process-unavailable'
+        return _processes_reason(json.loads(result.stdout))
+    except (EvidenceError, OSError, ValueError, TypeError, UnicodeError, RecursionError, subprocess.TimeoutExpired):
+        return 'activity-process-unavailable'
 
 
 def probe(path, profile=None, *, state=None):
@@ -671,14 +709,17 @@ def probe(path, profile=None, *, state=None):
     try:
         if not profile.is_dir():
             return _result('activity-unavailable')
+        budget = [0]
+        for provider in (_codex, _gemini, _claude):
+            try:
+                reason = provider(profile, target, budget, state) if provider is _codex else provider(profile, target, budget)
+            except (EvidenceError, OSError, ValueError, TypeError, sqlite3.Error):
+                return _result('activity-provider-unavailable')
+            if reason:
+                return _result('activity-provider-unavailable' if reason == 'activity-unavailable' else reason)
         reason = _cli_processes()
         if reason:
             return _result(reason)
-        budget = [0]
-        for provider in (_codex, _gemini, _claude):
-            reason = provider(profile, target, budget, state) if provider is _codex else provider(profile, target, budget)
-            if reason:
-                return _result(reason)
     except (EvidenceError, OSError, ValueError, TypeError, sqlite3.Error):
         return _result('activity-unavailable')
     return _result()
