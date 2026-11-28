@@ -127,13 +127,46 @@ document.addEventListener('alpine:init', () => {
 
     get variants() { return this.F?.variants || []; },
     get both() { return this.variants.length > 1 && !this.v; },
+    // Compare: the two versions as two maps, one above the other, on shared
+    // columns, so a step both have sits in one column in both and a step one
+    // lacks leaves a gap in the other. No change colors; a changed step or
+    // branch carries a book mark that opens what the change does.
+    get cmp() { return this.v === 'compare' && this.variants.length > 1; },
+    pickedV: '',   // in Compare, the version whose map the selected step was picked from
+    gutters: [],   // in Compare, the loop lanes under each map
     get vis() { return this.F ? this.F.steps.filter(s => this.shows(s)) : []; },
     get n() { return this.vis.length; },
     get step() { return this.vis[this.cur]; },
-    shows(s) { return !this.v || !s.in || s.in.includes(this.v); },
+    shows(s) { return !this.v || this.cmp || !s.in || s.in.includes(this.v); },
     inV(x, v) { return !v || !x.in || x.in.includes(v); },
     // The versions the reader is looking at: one, both, or none for a flow with none.
-    active() { return this.v ? [this.v] : (this.variants.length ? this.variants.map(x => x.id) : [null]); },
+    active() {
+      if (this.cmp) return [this.cardV()];
+      return this.v ? [this.v] : (this.variants.length ? this.variants.map(x => x.id) : [null]);
+    },
+    // In Compare, the version the card reads: the map the step was picked
+    // from where it is in that version, else the version it is in.
+    cardV() {
+      const s = this.step, ids = this.variants.map(x => x.id);
+      if (s && this.pickedV && this.inV(s, this.pickedV)) return this.pickedV;
+      return [...ids].reverse().find(id => !s || this.inV(s, id)) || ids[0];
+    },
+    // The maps drawn: one, or in Compare one per version.
+    get blocks() { return this.cmp ? this.variants.map(x => x.id) : [null]; },
+    // Each node drawn, with the map it sits in.
+    get cells() {
+      return this.blocks.flatMap((blk, bi) => this.vis.map((s, i) => ({ s, i, blk, bi })).filter(c => !c.blk || this.inV(c.s, c.blk)));
+    },
+    nodeKey(s, blk) { return blk ? s.id + '@' + blk : s.id; },
+    // The node of a step on the map, the first one in Compare.
+    nodeEl(id) {
+      const m = this.$refs.map;
+      return m?.querySelector(`[data-step="${CSS.escape(id)}"]`) || m?.querySelector(`[data-step^="${CSS.escape(id)}@"]`);
+    },
+    // Whether a step or exit changed between the versions, and what the change does.
+    changedNote(x) { return x?.change?.gloss && ((x.in && x.in.length < this.variants.length) || Array.isArray(x.gloss)) ? x.change.gloss : ''; },
+    // In Compare, a map's row for its title and for lane k.
+    laneRow(bi, k) { return this.cmp ? bi * (this.F.actors.length + 1) + 2 + k : k + 1; },
     hue(vid) { return HUE[this.variants.findIndex(x => x.id === vid)] || null; },
     // Shared, changed, or one version's own; only drawn when both show.
     status(s) {
@@ -181,8 +214,9 @@ document.addEventListener('alpine:init', () => {
       if (this.F.repo) this.repo = this.F.repo;
       document.title = this.F.title || 'Flow';
       const v = param('v');
-      this.v = this.variants.some(x => x.id === v) ? v : (this.variants.length === 1 ? this.variants[0].id : '');
+      this.v = this.variants.some(x => x.id === v) || (v === 'compare' && this.variants.length > 1) ? v : (this.variants.length === 1 ? this.variants[0].id : '');
       this.o = param('o') === 'v' ? 'v' : 'h';
+      if (this.cmp) { this._o = this.o; this.o = 'h'; }
       this.cur = this.indexOf(param('step'));
       this.$nextTick(() => this.build());
       window.addEventListener('keydown', e => {
@@ -195,7 +229,7 @@ document.addEventListener('alpine:init', () => {
         if (to == null) return;
         e.preventDefault();
         this.go(to);
-        if (inMap) this.$nextTick(() => this.$refs.map.querySelector(`[data-step="${CSS.escape(this.step.id)}"]`)?.focus({ preventScroll: true }));
+        if (inMap) this.$nextTick(() => this.nodeEl(this.step.id)?.focus({ preventScroll: true }));
       });
       // Back after an exit taken: the address names the step to return to.
       window.addEventListener('popstate', () => {
@@ -282,18 +316,19 @@ document.addEventListener('alpine:init', () => {
       if (!this.F) return '';
       const L = this.F.actors.length;
       return this.o === 'h'
-        ? `grid-template-columns: 5.5rem repeat(${this.n}, max-content); grid-template-rows: repeat(${L}, auto); margin-bottom: ${this.gutter ? this.gutter * 12 + 8 : 0}px`
+        ? `grid-template-columns: 5.5rem repeat(${this.n}, max-content); grid-template-rows: repeat(${this.cmp ? 2 * (L + 1) : L}, auto); margin-bottom: ${this.gutter ? this.gutter * 12 + 8 : 0}px`
         : `grid-template-columns: repeat(${L}, minmax(5rem, 1fr)); grid-template-rows: 1.25rem; max-width: ${L * 16}rem; margin-right: ${this.gutter ? this.gutter * 12 + 8 : 0}px`;
     },
-    bandStyle(k) {
+    bandStyle(k, bi = 0) {
       return (this.o === 'h'
-        ? `grid-row: ${k + 1}; grid-column: 2 / span ${this.n}; margin-right: -0.75rem;`
+        ? `grid-row: ${this.laneRow(bi, k)}; grid-column: 2 / span ${this.n}; margin-right: -0.75rem;`
         : `grid-row: 2 / span ${this.n}; grid-column: ${k + 1}; margin-bottom: -0.75rem;`) + ` background: ${this.LANE_BG}`;
     },
-    headStyle(k) { return this.o === 'h' ? `grid-row: ${k + 1}; grid-column: 1` : `grid-row: 1; grid-column: ${k + 1}`; },
-    nodeAt(s, i) { return this.o === 'h' ? `grid-row: ${this.col(s)}; grid-column: ${i + 2}; ` : `grid-row: ${i + 2}; grid-column: ${this.col(s)}; `; },
+    headStyle(k, bi = 0) { return this.o === 'h' ? `grid-row: ${this.laneRow(bi, k)}; grid-column: 1` : `grid-row: 1; grid-column: ${k + 1}`; },
+    nodeAt(s, i, bi = 0) { return this.o === 'h' ? `grid-row: ${this.laneRow(bi, this.col(s) - 1)}; grid-column: ${i + 2}; ` : `grid-row: ${i + 2}; grid-column: ${this.col(s)}; `; },
     setV(v) {
       if (v === this.v) return;
+      if (v === 'compare') { this._o = this.o; this.o = 'h'; } else if (this.cmp && this._o) this.o = this._o;
       const id = this.step?.id;
       this.v = v;
       this.cur = this.vis.findIndex(s => s.id === id);
@@ -307,6 +342,14 @@ document.addEventListener('alpine:init', () => {
       if (this.o === 'v') p.push('o=v');
       if (this.step) p.push('step=' + encodeURIComponent(this.step.id));
       try { history[push ? 'pushState' : 'replaceState'](history.state, '', '#' + p.join('&')); } catch (e) {}
+    },
+    // A node tapped: in Compare, the map it sits in decides the card's
+    // reading, so a tap on the same step in the other map redraws the card.
+    pick(c) {
+      const again = c.i === this.cur && this.pickedV !== (c.blk || '');
+      this.pickedV = c.blk || '';
+      this.go(c.i);
+      if (again && this.deck) this.render(c.i, this.deck.track.children[c.i]);
     },
     // A step to a neighbour slides the card and scrolls the map smoothly; a jump cuts.
     go(i, o = {}) {
@@ -330,14 +373,14 @@ document.addEventListener('alpine:init', () => {
     // either side, and with lanes across it is centred so the steps on both sides show.
     reveal() {
       this.$nextTick(() => {
-        this.$refs.map.querySelector(`[data-step="${CSS.escape(this.step?.id || '')}"]`)
+        this.nodeEl(this.step?.id || '')
           ?.scrollIntoView({ block: 'nearest', inline: this.o === 'h' ? 'center' : 'nearest', behavior: calm() ? 'auto' : 'smooth' });
       });
     },
 
     // Every edge the map draws: the path each version takes from step to step,
     // and each exit that is not that path.
-    edges() {
+    edges(vids = this.active()) {
       const vis = this.vis, out = new Map();
       const add = (i, j, vid, kind, label) => {
         const k = `${i}>${j}>${kind}>${kind === 'next' ? '' : label}`;
@@ -351,7 +394,7 @@ document.addEventListener('alpine:init', () => {
         for (let j = i + 1; j < vis.length; j++) if (this.inV(vis[j], vid)) return j;
         return -1;
       };
-      vis.forEach((s, i) => this.active().forEach(vid => {
+      vis.forEach((s, i) => vids.forEach(vid => {
         if (!this.inV(s, vid)) return;
         const j = next(i, vid);
         if (j >= 0) add(i, j, vid, 'next');
@@ -374,100 +417,116 @@ document.addEventListener('alpine:init', () => {
       const H_ = this.o === 'h';
       const gx0 = grid.offsetLeft + grid.offsetWidth + 10;   // lanes down: loops run in a gutter at the right
       const gy0 = grid.offsetTop + grid.offsetHeight + 10;   // lanes across: in a gutter below
-      const all = this.active().filter(Boolean);
+      let all = this.active().filter(Boolean);
       const paint = e => {
         const one = all.length > 1 && e.vids.size === 1 ? this.hue([...e.vids][0]) : null;
         return { stroke: one ? one.stroke : 'color-mix(in oklab, var(--color-base-content) 45%, transparent)', dash: one ? one.dash : '' };
       };
-      let s = '', lane = 0;
+      let s = '';
       const pills = [];
       // One arrowhead per line color, filled with that color: Safari draws a
       // marker's context-stroke as black.
       const heads = new Map();
       const arrow = c => { if (!heads.has(c)) heads.set(c, 'flow-arrow-' + heads.size); return heads.get(c); };
-      const edges = this.edges();
-      // Edges sharing a node fan out along its edge, so no two meet it at one
-      // point: forward edges along its bottom and top, ordered by the other
-      // end's x; loops along its right side.
-      const fan = new Map();
-      const slot = (key, e, order) => { if (!fan.has(key)) fan.set(key, []); fan.get(key).push({ e, order }); };
-      edges.forEach(e => {
-        const a = box(this.vis[e.i].id), b = box(this.vis[e.j].id);
-        if (!a || !b) return;
-        e.a = a; e.b = b;
-        if (H_) {
-          if (e.kind === 'loop') { slot('b' + e.i, e, -b.x); slot('b' + e.j, e, -a.x); }
-          else { slot('r' + e.i, e, b.y + b.h / 2); slot('l' + e.j, e, a.y + a.h / 2); }
-        } else if (e.kind === 'loop') { slot('r' + e.i, e, b.y); slot('r' + e.j, e, a.y); }
-        else { slot('b' + e.i, e, b.x + b.w / 2); slot('t' + e.j, e, a.x + a.w / 2); }
-      });
-      const off = (key, e, gap) => {
-        const list = (fan.get(key) || []).sort((p, q) => p.order - q.order);
-        const k = list.findIndex(x => x.e === e);
-        return k < 0 ? 0 : (k - (list.length - 1) / 2) * gap;
+      // One layer per map: in Compare, each version's edges on its own map,
+      // its loops in a gutter under it; otherwise the one map.
+      const bandBottom = bi => {
+        const bands = [...map.querySelectorAll(`[data-band^="${bi}-"]`)];
+        return bands.length ? Math.max(...bands.map(el => el.offsetTop + el.offsetHeight)) : grid.offsetTop + grid.offsetHeight;
       };
-      edges.forEach(e => {
-        const a = e.a, b = e.b;
-        if (!a || !b) return;
-        const p = paint(e);
-        let d, first = 0;
-        if (H_ && e.kind === 'loop') {
-          // Down from the source's foot to the gutter under the lanes, back along it, up into the target's foot.
-          const gy = gy0 + lane++ * 12, r = 8;
-          const x1 = a.x + a.w / 2 + off('b' + e.i, e, 10), y1 = a.y + a.h;
-          const x2 = b.x + b.w / 2 + off('b' + e.j, e, 10), y2 = b.y + b.h + 2;
-          const back = x2 < x1 ? -1 : 1;
-          d = `M${x1} ${y1} V${gy - r} Q${x1} ${gy} ${x1 + back * r} ${gy} H${x2 - back * r} Q${x2} ${gy} ${x2} ${gy - r} V${y2}`;
-          first = (gy - r - y1) + Math.abs(x2 - x1) / 2;   // a loop's label tries the middle of its run along the gutter
-        } else if (H_) {
-          // A curve from the source's right side to the target's left. Where a
-          // step between them sits across its way, the edge dips to a channel
-          // just under every such step, runs along it, and rises back.
-          const x1 = a.x + a.w, y1 = a.y + a.h / 2 + off('r' + e.i, e, 8);
-          const x2 = b.x - 2, y2 = b.y + b.h / 2 + off('l' + e.j, e, 8);
-          const lo = Math.min(y1, y2) - 6, hi = Math.max(y1, y2) + 6;
-          const block = this.vis.slice(e.i + 1, e.j).map(x => box(x.id)).filter(m => m && m.y < hi && m.y + m.h > lo);
-          if (block.length) {
-            const Y = Math.max(...block.map(m => m.y + m.h)) + 10;
-            const xa = Math.min(...block.map(m => m.x)), xb = Math.max(...block.map(m => m.x + m.w));
-            d = `M${x1} ${y1} C${(x1 + xa) / 2} ${y1} ${(x1 + xa) / 2} ${Y} ${xa} ${Y} H${xb} C${(xb + x2) / 2} ${Y} ${(xb + x2) / 2} ${y2} ${x2} ${y2}`;
+      const layers = this.cmp
+        ? this.variants.map((x, bi) => ({ vids: [x.id], key: id => id + '@' + x.id, gy0: bandBottom(bi) + 10, lane: 0 }))
+        : [{ vids: this.active(), key: id => id, gy0, lane: 0 }];
+      for (const L of layers) {
+        const bx = id => box(L.key(id));
+        all = L.vids.filter(Boolean);
+        const edges = this.edges(L.vids);
+        // Edges sharing a node fan out along its edge, so no two meet it at one
+        // point: forward edges along its bottom and top, ordered by the other
+        // end's x; loops along its right side.
+        const fan = new Map();
+        const slot = (key, e, order) => { if (!fan.has(key)) fan.set(key, []); fan.get(key).push({ e, order }); };
+        edges.forEach(e => {
+          const a = bx(this.vis[e.i].id), b = bx(this.vis[e.j].id);
+          if (!a || !b) return;
+          e.a = a; e.b = b;
+          if (H_) {
+            if (e.kind === 'loop') { slot('b' + e.i, e, -b.x); slot('b' + e.j, e, -a.x); }
+            else { slot('r' + e.i, e, b.y + b.h / 2); slot('l' + e.j, e, a.y + a.h / 2); }
+          } else if (e.kind === 'loop') { slot('r' + e.i, e, b.y); slot('r' + e.j, e, a.y); }
+          else { slot('b' + e.i, e, b.x + b.w / 2); slot('t' + e.j, e, a.x + a.w / 2); }
+        });
+        const off = (key, e, gap) => {
+          const list = (fan.get(key) || []).sort((p, q) => p.order - q.order);
+          const k = list.findIndex(x => x.e === e);
+          return k < 0 ? 0 : (k - (list.length - 1) / 2) * gap;
+        };
+        edges.forEach(e => {
+          const a = e.a, b = e.b;
+          if (!a || !b) return;
+          const p = paint(e);
+          let d, first = 0;
+          if (H_ && e.kind === 'loop') {
+            // Down from the source's foot to the gutter under the lanes, back along it, up into the target's foot.
+            const gy = L.gy0 + L.lane++ * 12, r = 8;
+            const x1 = a.x + a.w / 2 + off('b' + e.i, e, 10), y1 = a.y + a.h;
+            const x2 = b.x + b.w / 2 + off('b' + e.j, e, 10), y2 = b.y + b.h + 2;
+            const back = x2 < x1 ? -1 : 1;
+            d = `M${x1} ${y1} V${gy - r} Q${x1} ${gy} ${x1 + back * r} ${gy} H${x2 - back * r} Q${x2} ${gy} ${x2} ${gy - r} V${y2}`;
+            first = (gy - r - y1) + Math.abs(x2 - x1) / 2;   // a loop's label tries the middle of its run along the gutter
+          } else if (H_) {
+            // A curve from the source's right side to the target's left. Where a
+            // step between them sits across its way, the edge dips to a channel
+            // just under every such step, runs along it, and rises back.
+            const x1 = a.x + a.w, y1 = a.y + a.h / 2 + off('r' + e.i, e, 8);
+            const x2 = b.x - 2, y2 = b.y + b.h / 2 + off('l' + e.j, e, 8);
+            const lo = Math.min(y1, y2) - 6, hi = Math.max(y1, y2) + 6;
+            const block = this.vis.slice(e.i + 1, e.j).map(x => bx(x.id)).filter((m, k, arr) => true).filter(m => m && m.y < hi && m.y + m.h > lo);
+            if (block.length) {
+              const Y = Math.max(...block.map(m => m.y + m.h)) + 10;
+              const xa = Math.min(...block.map(m => m.x)), xb = Math.max(...block.map(m => m.x + m.w));
+              d = `M${x1} ${y1} C${(x1 + xa) / 2} ${y1} ${(x1 + xa) / 2} ${Y} ${xa} ${Y} H${xb} C${(xb + x2) / 2} ${Y} ${(xb + x2) / 2} ${y2} ${x2} ${y2}`;
+            } else {
+              const mx = (x1 + x2) / 2;
+              d = `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+            }
+          } else if (e.kind === 'loop') {
+            // Out of the source's right side, up the gutter with rounded turns, into the target's right side.
+            const gx = gx0 + L.lane++ * 12, r = 8;
+            const o1 = off('r' + e.i, e, 6);
+            const y1 = a.y + a.h / 2 + o1, y2 = b.y + b.h / 2 + off('r' + e.j, e, 6);
+            const up = y2 < y1 ? -1 : 1;
+            d = `M${a.x + a.w} ${y1} H${gx - r} Q${gx} ${y1} ${gx} ${y1 + up * r} V${y2 - up * r} Q${gx} ${y2} ${gx - r} ${y2} H${b.x + b.w + 2}`;
+            first = (gx - r - a.x - a.w) / 2;   // a loop's label tries the stretch leaving its step first
           } else {
-            const mx = (x1 + x2) / 2;
-            d = `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+            // A curve from the source's foot to the target's head. Where a step
+            // between them sits across its way, the edge curves out to a channel
+            // just right of every such step, runs down it, and curves back in.
+            const x1 = a.x + a.w / 2 + off('b' + e.i, e, 10), y1 = a.y + a.h;
+            const x2 = b.x + b.w / 2 + off('t' + e.j, e, 10), y2 = b.y - 2;
+            const lo = Math.min(x1, x2) - 6, hi = Math.max(x1, x2) + 6;
+            const block = this.vis.slice(e.i + 1, e.j).map(x => bx(x.id)).filter((m, k, arr) => true).filter(m => m && m.x < hi && m.x + m.w > lo);
+            if (block.length) {
+              const X = Math.max(...block.map(m => m.x + m.w)) + 12 + Math.abs(off('b' + e.i, e, 6));
+              const ya = Math.min(...block.map(m => m.y)), yb = Math.max(...block.map(m => m.y + m.h));
+              d = `M${x1} ${y1} C${x1} ${(y1 + ya) / 2} ${X} ${(y1 + ya) / 2} ${X} ${ya} V${yb} C${X} ${(yb + y2) / 2} ${x2} ${(yb + y2) / 2} ${x2} ${y2}`;
+            } else {
+              const my = (y1 + y2) / 2;
+              d = `M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}`;
+            }
           }
-        } else if (e.kind === 'loop') {
-          // Out of the source's right side, up the gutter with rounded turns, into the target's right side.
-          const gx = gx0 + lane++ * 12, r = 8;
-          const o1 = off('r' + e.i, e, 6);
-          const y1 = a.y + a.h / 2 + o1, y2 = b.y + b.h / 2 + off('r' + e.j, e, 6);
-          const up = y2 < y1 ? -1 : 1;
-          d = `M${a.x + a.w} ${y1} H${gx - r} Q${gx} ${y1} ${gx} ${y1 + up * r} V${y2 - up * r} Q${gx} ${y2} ${gx - r} ${y2} H${b.x + b.w + 2}`;
-          first = (gx - r - a.x - a.w) / 2;   // a loop's label tries the stretch leaving its step first
-        } else {
-          // A curve from the source's foot to the target's head. Where a step
-          // between them sits across its way, the edge curves out to a channel
-          // just right of every such step, runs down it, and curves back in.
-          const x1 = a.x + a.w / 2 + off('b' + e.i, e, 10), y1 = a.y + a.h;
-          const x2 = b.x + b.w / 2 + off('t' + e.j, e, 10), y2 = b.y - 2;
-          const lo = Math.min(x1, x2) - 6, hi = Math.max(x1, x2) + 6;
-          const block = this.vis.slice(e.i + 1, e.j).map(x => box(x.id)).filter(m => m && m.x < hi && m.x + m.w > lo);
-          if (block.length) {
-            const X = Math.max(...block.map(m => m.x + m.w)) + 12 + Math.abs(off('b' + e.i, e, 6));
-            const ya = Math.min(...block.map(m => m.y)), yb = Math.max(...block.map(m => m.y + m.h));
-            d = `M${x1} ${y1} C${x1} ${(y1 + ya) / 2} ${X} ${(y1 + ya) / 2} ${X} ${ya} V${yb} C${X} ${(yb + y2) / 2} ${x2} ${(yb + y2) / 2} ${x2} ${y2}`;
-          } else {
-            const my = (y1 + y2) / 2;
-            d = `M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}`;
-          }
-        }
-        s += `<path d="${d}" fill="none" stroke="${p.stroke}" stroke-width="1.5"${p.dash ? ` stroke-dasharray="${p.dash}"` : ''} marker-end="url(#${arrow(p.stroke)})"/>`;
-        e.labels.forEach(l => pills.push({ d, first, label: l.label, hue: all.length > 1 ? this.hue(l.vid) : null, stroke: p.stroke }));
-      });
-      s += this.bubbles(pills, this.vis.map(x => box(x.id)).filter(Boolean));
-      // The loops' lanes widen the map's right margin, which moves the grid: draw again.
-      if (lane !== this.gutter) { this.gutter = lane; this.$nextTick(() => this.draw()); }
+          s += `<path d="${d}" fill="none" stroke="${p.stroke}" stroke-width="1.5"${p.dash ? ` stroke-dasharray="${p.dash}"` : ''} marker-end="url(#${arrow(p.stroke)})"/>`;
+          e.labels.forEach(l => pills.push({ d, first, label: l.label, hue: all.length > 1 ? this.hue(l.vid) : null, stroke: p.stroke }));
+        });
+      }
+      s += this.bubbles(pills, [...map.querySelectorAll('[data-step]')].map(el => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })));
+      // The loops' lanes widen the map's margin, and in Compare the space
+      // between the maps, which moves the grid: draw again.
+      const lane = layers[layers.length - 1].lane, gutters = layers.map(L => L.lane);
+      if (lane !== this.gutter || gutters.join() !== this.gutters.join()) { this.gutter = lane; this.gutters = gutters; this.$nextTick(() => this.draw()); }
+      const gyEnd = layers[layers.length - 1].gy0;
       const W = H_ ? Math.max(map.clientWidth, grid.offsetLeft + grid.offsetWidth + 12) : Math.max(map.clientWidth, gx0 + lane * 12);
-      const H = H_ ? Math.max(map.clientHeight, gy0 + lane * 12) : map.scrollHeight;
+      const H = H_ ? Math.max(map.clientHeight, gyEnd + lane * 12) : map.scrollHeight;
       const defs = [...heads].map(([c, id]) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`).join('');
       this.svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="absolute left-0 top-0 pointer-events-none" aria-hidden="true"><defs>${defs}</defs>${s}</svg>`;
     },
@@ -522,6 +581,32 @@ document.addEventListener('alpine:init', () => {
     // A step's card holds only what the map does not show: the step's
     // sentence (each version's where they differ), its branches, and its
     // files as links. Its name, lane and version are on the map above.
+    // A change's background behind a book mark (kits/call-marks.js), opening
+    // in a tip under its host (kits/panel-tip.js), as a documentation call's
+    // edit carries it.
+    bookEl(text, host) {
+      if (!text) return null;
+      const b = h('button', 'inline-grid place-items-center opacity-60 hover:opacity-100');
+      b.type = 'button'; b.setAttribute('aria-label', 'Background'); b.dataset.flowTip = '';
+      b.innerHTML = window.CallMarks?.svg('background', { size: 15 }) || '';
+      let panel = null, fade = 0, wired = null;
+      const close = () => { clearTimeout(fade); wired?.detach?.(); if (panel) panel.parentNode?.removeChild(panel); panel = null; };
+      const open = hover => {
+        if (panel) { clearTimeout(fade); if (!hover && !panel._hover) close(); else if (!hover) panel._hover = false; return; }
+        panel = h('div', 'absolute left-0 top-full mt-1 z-30 w-80 max-w-[calc(100vw-2rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
+        panel._hover = hover;
+        panel.append(inline(h('p'), text));
+        panel.addEventListener('click', ev => { ev.stopPropagation(); close(); });
+        panel.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && panel?._hover) fade = setTimeout(close, 220); });
+        host.append(panel);
+        if (window.PanelTip) wired = window.PanelTip.wire(panel, { onClose: close, except: ['[data-flow-tip]'], stale: 'geometry' });
+      };
+      b.addEventListener('click', ev => { ev.stopPropagation(); open(false); });
+      b.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') open(true); });
+      b.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && panel?._hover) fade = setTimeout(() => { if (!panel?.matches(':hover')) close(); }, 220); });
+      return b;
+  },
+
     render(i, el) {
       el.replaceChildren();
       const s = this.vis[i];
@@ -536,28 +621,7 @@ document.addEventListener('alpine:init', () => {
       // a tip under it, by a hover where the pointer can hover and a tap
       // anywhere; a tap on the tip, a tap elsewhere, Escape or the next
       // scroll closes it (kits/panel-tip.js).
-      const book = (text, host) => {
-        if (!text) return null;
-        const b = h('button', 'inline-grid place-items-center opacity-60 hover:opacity-100');
-        b.type = 'button'; b.setAttribute('aria-label', 'Background'); b.dataset.flowTip = '';
-        b.innerHTML = window.CallMarks?.svg('background', { size: 15 }) || '';
-        let panel = null, fade = 0, wired = null;
-        const close = () => { clearTimeout(fade); wired?.detach?.(); if (panel) panel.parentNode?.removeChild(panel); panel = null; };
-        const open = hover => {
-          if (panel) { clearTimeout(fade); if (!hover && !panel._hover) close(); else if (!hover) panel._hover = false; return; }
-          panel = h('div', 'absolute left-0 top-full mt-1 z-30 w-80 max-w-[calc(100vw-2rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
-          panel._hover = hover;
-          panel.append(inline(h('p'), text));
-          panel.addEventListener('click', ev => { ev.stopPropagation(); close(); });
-          panel.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && panel?._hover) fade = setTimeout(close, 220); });
-          host.append(panel);
-          if (window.PanelTip) wired = window.PanelTip.wire(panel, { onClose: close, except: ['[data-flow-tip]'], stale: 'geometry' });
-        };
-        b.addEventListener('click', ev => { ev.stopPropagation(); open(false); });
-        b.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') open(true); });
-        b.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && panel?._hover) fade = setTimeout(() => { if (!panel?.matches(':hover')) close(); }, 220); });
-        return b;
-      };
+      const book = (text, host) => this.bookEl(text, host);
 
 
       // The step's sentence. Seen as a change, every changed step's sentence
@@ -587,7 +651,7 @@ document.addEventListener('alpine:init', () => {
           c.style.paddingTop = '0.75rem';   // room under the pills on the top edge
           slot.replaceChildren(c, pill);
         }).catch(() => {});
-      } else root.append(inline(h('p'), gloss(this.v || this.variants[0]?.id)));
+      } else root.append(inline(h('p'), gloss(this.cmp ? this.cardV() : (this.v || this.variants[0]?.id))));
 
       // The branches the reader can take from here, one row each.
       const exits = (s.exits || []).filter(x => this.active().some(vid => this.inV(x, vid)) && this.vis.some(y => y.id === x.to));
@@ -606,7 +670,7 @@ document.addEventListener('alpine:init', () => {
           b.append(t);
           // A changed branch's background, behind a book mark on its label.
           let wrap = null;
-          if (hue && x.change?.gloss) {
+          if ((hue || this.cmp) && this.changedNote(x)) {
             wrap = h('div', 'relative');
             lab.append(h('span', 'mx-0.5 h-3 w-px bg-current opacity-25'), book(x.change.gloss, wrap));
             wrap.append(b);
@@ -650,7 +714,7 @@ document.addEventListener('alpine:init', () => {
       <i class="ph ph-flow-arrow text-xl"></i>
       <h1 class="font-semibold text-lg truncate" x-text="F ? F.title : 'Flow'"></h1>
       <span x-show="F" class="flex items-center gap-2 text-sm text-base-content/70 tabular-nums">
-<nav x-show="F" aria-label="Lanes" class="join shrink-0">
+<nav x-show="F && !cmp" aria-label="Lanes" class="join shrink-0">
       <button type="button" class="btn btn-xs join-item" :class="o === 'h' ? 'btn-neutral' : 'btn-ghost'" @click="setO('h')" aria-label="Lanes across"><i class="ph ph-rows text-sm"></i></button>
       <button type="button" class="btn btn-xs join-item" :class="o === 'v' ? 'btn-neutral' : 'btn-ghost'" @click="setO('v')" aria-label="Lanes down"><i class="ph ph-columns text-sm"></i></button>
     </nav>
@@ -663,6 +727,9 @@ document.addEventListener('alpine:init', () => {
       <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="!v ? 'btn-neutral' : 'btn-ghost'" @click="setV('')">
         Changes <span class="tabular-nums opacity-70" x-text="count('')"></span>
       </button>
+      <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="v === 'compare' ? 'btn-neutral' : 'btn-ghost'" @click="setV('compare')">
+        <i class="ph ph-rows"></i> Compare
+      </button>
       <template x-for="(x, k) in variants" :key="x.id">
         <button type="button" class="btn btn-xs rounded-full shrink-0 gap-1" :class="v === x.id ? 'btn-neutral' : 'btn-ghost'" @click="setV(x.id)">
           <span class="inline-block w-3 h-3 rounded-full border-2" :class="k ? 'border-success' : 'border-error/70 border-dashed'"></span>
@@ -673,7 +740,7 @@ document.addEventListener('alpine:init', () => {
   </header>
 
   <main x-ref="main" class="min-h-0 min-w-0 grid grid-cols-[minmax(0,1fr)]"
-        :style="`grid-template-rows: ${mapH ? mapH + 'px' : 'minmax(0,2fr)'} auto minmax(0,3fr)`">
+        :style="`grid-template-rows: ${mapH ? mapH + 'px' : cmp ? 'minmax(0,3fr)' : 'minmax(0,2fr)'} auto minmax(0,${cmp ? 2 : 3}fr)`">
     <div x-show="err" class="px-4 py-3 text-error" x-text="err"></div>
     <div x-show="!F && !err" class="grid place-items-center"><span class="loading loading-dots loading-lg text-primary"></span></div>
 
@@ -682,25 +749,44 @@ document.addEventListener('alpine:init', () => {
       <div x-show="o === 'v'" class="sticky top-0 z-[5] h-[2.75rem] -mb-[2.75rem] bg-base-100"></div>
       <div x-ref="grid" class="grid" :class="o === 'h' ? 'w-max gap-x-6 gap-y-3 p-3 pl-0' : 'gap-x-3 gap-y-6 px-3 pb-3'" :style="gridStyle">
         <!-- Each lane is a band the height of its steps, headed above by a medallion and a name, so who does a step is read from where it sits. -->
-        <template x-for="(a, k) in (F ? F.actors : [])" :key="'band-' + a.id">
-          <div class="rounded-box" :style="bandStyle(k)"></div>
+        <template x-for="(blk, bi) in blocks" :key="'blk-' + bi + v">
+          <div class="contents">
+            <!-- In Compare, each map is titled with its version, and the first
+                 map's loops run in the space above the second's title. -->
+            <template x-if="cmp">
+              <div class="sticky left-0 z-10 self-end text-xs font-semibold uppercase tracking-wide text-base-content/60 pl-3"
+                   :style="`grid-row: ${laneRow(bi, -1)}; grid-column: 1 / span 3; padding-top: ${bi ? (gutters[0] || 0) * 12 + 18 : 0}px`"
+                   x-text="variants[bi]?.label"></div>
+            </template>
+            <template x-for="(a, k) in (F ? F.actors : [])" :key="'band-' + bi + a.id">
+              <div class="rounded-box" :data-band="bi + '-' + k" :style="bandStyle(k, bi)"></div>
+            </template>
+          </div>
         </template>
+        <template x-for="(blk, bi) in blocks" :key="'heads-' + bi + v">
+          <div class="contents">
         <template x-for="(a, k) in (F ? F.actors : [])" :key="a.id">
           <div class="sticky z-10 bg-base-100 grid justify-items-center content-center text-base-content/80"
-               :class="o === 'h' ? 'left-0 self-stretch -my-1.5 py-1.5 px-1' : 'top-0 self-start h-[2.75rem]'" :style="headStyle(k) + (o === 'h' && k === F.actors.length - 1 && gutter ? `; margin-bottom: -${gutter * 12 + 14}px; padding-bottom: ${gutter * 12 + 20}px` : '')">
+               :class="o === 'h' ? 'left-0 self-stretch -my-1.5 py-1.5 px-1' : 'top-0 self-start h-[2.75rem]'" :style="headStyle(k, bi) + (o === 'h' && k === F.actors.length - 1 && (gutters[bi] ?? gutter) ? `; margin-bottom: -${(gutters[bi] ?? gutter) * 12 + 14}px; padding-bottom: ${(gutters[bi] ?? gutter) * 12 + 20}px` : '')">
             <span class="grid place-items-center size-7 rounded-full bg-base-100 border shadow-sm"
                   :class="step?.actor === a.id ? 'border-primary text-primary ring-2 ring-primary/30' : 'border-base-300'"><i class="ph text-lg" :class="a.icon"></i></span>
             <span class="text-xs font-semibold leading-tight text-center px-1" :class="step?.actor === a.id ? 'text-primary' : ''" x-text="a.label"></span>
           </div>
         </template>
-        <template x-for="(s, i) in vis" :key="s.id + v">
-          <button type="button" :data-step="s.id" @click="go(i)" :aria-current="i === cur ? 'step' : null"
+          </div>
+        </template>
+        <template x-for="c in cells" :key="nodeKey(c.s, c.blk) + v">
+          <button type="button" x-data="{ get s() { return c.s }, get i() { return c.i }, get bi() { return c.bi } }"
+                  :data-step="nodeKey(c.s, c.blk)" @click="pick(c)" :aria-current="c.i === cur ? 'step' : null"
                   class="relative z-[1] scroll-my-20 scroll-mx-24 justify-self-center w-fit text-left rounded-box border px-2 py-1.5 text-sm leading-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5"
-                  :class="nodeClass(i) + (o === 'h' ? ' self-center max-w-[10rem]' : ' max-w-full')" :style="nodeAt(s, i) + nodeStyle(i)">
+                  :class="nodeClass(i) + (o === 'h' ? ' self-center max-w-[10rem]' : ' max-w-full')" :style="nodeAt(s, i, bi) + nodeStyle(i)">
             <span class="tabular-nums text-xs opacity-60 pt-px" x-text="i + 1"></span>
             <span class="grid">
               <span :class="status(s).k === 'only' ? status(s).hue.strike : ''" x-text="s.label"></span>
-              <span x-show="files(s).length" class="flex gap-0.5 mt-0.5">
+              <span x-show="files(s).length || (cmp && changedNote(s))" class="flex gap-0.5 mt-0.5">
+                <template x-if="cmp && changedNote(s)">
+                  <span class="inline-flex" x-init="$el.append(bookEl(changedNote(s), $el.closest('[data-step]')))"></span>
+                </template>
                 <template x-for="f in files(s)" :key="f.k">
                   <i class="ph text-sm" :class="f.icon + ' ' + f.color" :data-peek="f.addr" :aria-label="f.name"></i>
                 </template>
