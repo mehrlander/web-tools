@@ -49,6 +49,11 @@ test('the default skill\'s vendored docs match docs/', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'vendor-docs --check failed');
 });
 
+test('docs/house-policies.md and skills/peeves/peeves.md match their lists', () => {
+  const r = check(['node/build/lists-md.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'lists-md --check failed');
+});
+
 test('the h plugin\'s skills match docs/house-policies.md', () => {
   const r = check(['node/build/policy-skills.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'policy-skills --check failed');
@@ -102,6 +107,12 @@ test('docs/themes.csv matches the corpus the theme graph is read from', () => {
   const r = spawnSync('python3', ['python/duplicated-claims.py', '--emit', 'docs/themes.csv', '--check'],
                       { cwd: repoRoot, encoding: 'utf8' });
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'themes-graph --check failed');
+});
+
+test('docs/glossary/stats.csv matches the glossary and the prose it counts', () => {
+  const r = spawnSync('python3', ['python/glossary-stats.py', '--emit', 'docs/glossary/stats.csv', '--check'],
+                      { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'glossary-stats --check failed');
 });
 
 test('data/comments/web-tools.json matches the comment blocks in the code', () => {
