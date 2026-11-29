@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "aa5b1a54ec38691d0994dfbb6986ee2035dec3cb",
-    "head_sha": "aa5b1a54ec38691d0994dfbb6986ee2035dec3cb",
+    "checkout_sha": "68ade705ffb901bc2f14536fe1b96da413f71fb3",
+    "head_sha": "68ade705ffb901bc2f14536fe1b96da413f71fb3",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-11-28T23:10:10.817Z",
+  "finished_at": "2026-11-29T00:07:05.631Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -7330,6 +7330,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -12388,6 +12389,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -17328,6 +17330,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -20608,6 +20611,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -23010,6 +23014,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -26593,6 +26598,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -28384,6 +28390,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -29386,6 +29393,31 @@
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/session-main-turns.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
+    },
+    {
+      "path": "node/test/session-overflow-search.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/alpineComponents/estate.js",
+        "lib/gh-api.js",
+        "lib/kits/closing-state.js",
+        "lib/kits/repo-sessions-cache.js",
+        "lib/kits/traffic.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/session-overflow-search.test.mjs"
       ],
       "directories": [],
       "missing": [],
@@ -32188,6 +32220,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -35119,6 +35152,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
@@ -36644,6 +36678,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
