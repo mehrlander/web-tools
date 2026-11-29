@@ -125,7 +125,7 @@
         ".githooks/",
         "plugins/",
         "skills/agents/",
-        "skills/default/",
+        "skills/default/SKILL.md",
         "skills/tend/",
         "skills/user-calls/",
         "skills/claude-errands/",
