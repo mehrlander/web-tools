@@ -164,6 +164,7 @@ delete repo.mainSync;await poll();
 check(requests.filter(r=>r.method==='POST').length===postCount,'Observing automatic-update metadata never initiates a manual fetch or update action.');
 
 const syncStrip=()=>doc.querySelector('[data-sync-strip]');
+const syncFace=()=>syncStrip()?.querySelector('.truncate')?.textContent;
 const syncPanel=()=>doc.querySelector('[data-popup="sync:all"]');
 const phase=value=>doc.querySelector(`[data-sync-phase="${value}"][data-sync-key="${repoKey}"]`);
 const queuedAt=new Date(Date.now()-180000).toISOString(),startedAt=new Date(Date.now()-120000).toISOString(),finishedAt=new Date(Date.now()-60000).toISOString();
@@ -206,10 +207,17 @@ check(panelOpen()&&syncPanel().getAttribute('role')==='region'&&syncPanel().getA
  'The compact strip opens one focused panel separating queue, scan and folder-observation information.');
 check(!/%|\bETA\b/i.test(syncPanel().textContent),'The rolling queue reports no percentage or invented completion estimate.');
 data.sync=sync({active:job({mode:'update',startedAt})});await poll();
-check(phase('checking')&&!phase('queued')&&panelOpen()&&syncPanel().textContent.includes('project')&&!/was updated automatically/i.test(syncPanel().textContent),
- 'An active automatic attempt is shown as checking, without claiming that the folder has been updated.');
-check(/checking|automatic|update/i.test(phase('checking').getAttribute('aria-label')||'')&&(phase('checking').getAttribute('aria-label')||'').includes('project'),
- 'The per-repository phase has a touch and accessible explanation naming its repository.');
+check(phase('checking')&&!phase('queued')&&panelOpen()&&/^Background · project · \d+[sm]$/.test(syncFace())
+ &&syncPanel().textContent.includes('Background GitHub check')&&!/was updated automatically/i.test(syncPanel().textContent),
+ 'An active automatic attempt has a compact background label with its repository and elapsed time, without claiming the folder was updated.');
+check(/^Background GitHub check for project · \d+[sm]$/.test(syncStrip().getAttribute('aria-label')||'')
+ &&syncStrip().getAttribute('data-title-tip')===syncStrip().getAttribute('aria-label')
+ &&phase('checking').getAttribute('aria-label')==='Background GitHub check for project'
+ &&phase('checking').getAttribute('data-title-tip')===phase('checking').getAttribute('aria-label'),
+ 'The automatic strip and repository icon give matching accessible and hover explanations of background work.');
+check(syncPanel().textContent.includes('Checks continue while this page is closed.')
+ &&!syncStrip().textContent.includes('page is closed'),
+ 'The existing sync popup explains that checks continue with the page closed without adding prose to the compact face.');
 syncStrip().focus();setTop(160);await poll();
 check(panelOpen()&&doc.activeElement===syncStrip()&&position()===160,'Live queue polling preserves the open sync panel, trigger focus and reading position.');
 // JSDOM has no layout: model a tall popup whose native scroll range depends on
@@ -249,9 +257,18 @@ try{
 }
 const jsonBefore304=repositoryJsonReads;repositoryStatus=304;await poll();
 check(phase('checking')&&panelOpen()&&repositoryJsonReads===jsonBefore304
+ &&/^Background · project · \d+[sm]$/.test(syncFace())&&syncStrip().getAttribute('aria-label').startsWith('Background GitHub check for project')
  &&requests.filter(r=>r.path==='/api/v1/repositories').at(-1).headers['If-None-Match']==='"fixture-repositories"',
- 'A successful 304 heartbeat retains current in-memory progress without reading a nonexistent response body.');
+ 'A successful 304 heartbeat retains the active background label and in-memory progress without reading a nonexistent response body.');
 repositoryStatus=200;
+data.sync=sync({active:job({startedAt})});await poll();
+check(/^Checking project · \d+[sm]$/.test(syncFace())&&!syncFace().includes('Background')
+ &&syncStrip().getAttribute('aria-label')===syncFace()&&syncStrip().getAttribute('data-title-tip')===syncFace()
+ &&phase('checking').getAttribute('aria-label')==='Checking GitHub for project'
+ &&phase('checking').getAttribute('data-title-tip')===phase('checking').getAttribute('aria-label')
+ &&syncPanel().textContent.includes('Manual GitHub check')&&!syncPanel().textContent.includes('Background GitHub check')
+ &&panelOpen()&&position()===160,
+ 'An active manual check keeps Checking wording across its compact face, accessible label, tooltip and open popup without scrolling.');
 const checked=job({startedAt,finishedAt,outcome:'checked'});data.sync=sync({awaitingObservation:[checked],lastCompleted:checked});await poll();
 check(phase('awaiting')&&!phase('checking')&&!phase('queued')&&panelOpen()&&/awaiting|waiting for.*(?:reading|observation)/i.test(syncPanel().textContent),
  'A finished check awaiting the next folder reading remains distinct from an executing job.');
