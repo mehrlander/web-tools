@@ -92,8 +92,8 @@
     const value=checkout?.tracked,known=value&&['current','ahead','behind','diverged'].includes(value.state)
       &&typeof value.branch==='string'&&value.branch.length>0&&Number.isSafeInteger(value.ahead)&&value.ahead>=0&&Number.isSafeInteger(value.behind)&&value.behind>=0
       &&({current:value.ahead===0&&value.behind===0,ahead:value.ahead>0&&value.behind===0,behind:value.ahead===0&&value.behind>0,diverged:value.ahead>0&&value.behind>0})[value.state];
-    const current=Boolean(known&&value.state==='current');
-    return {known:Boolean(known),current,text:known?'Last comparison with GitHub '+value.branch+': '+(current?'current':value.ahead.toLocaleString()+' ahead · '+value.behind.toLocaleString()+' behind')+'.':'GitHub comparison unavailable.'};
+    const current=Boolean(known&&value.state==='current'),pending=Boolean(checkout?.branch&&['not-checked','fetch-needed'].includes(value?.state));
+    return {known:Boolean(known),current,pending,text:known?'Last comparison with GitHub '+value.branch+': '+(current?'current':value.ahead.toLocaleString()+' ahead · '+value.behind.toLocaleString()+' behind')+'.':pending?'GitHub comparison not yet available.':'GitHub comparison unavailable.'};
   }
   function syncJob(value,phase){
     if(!value||typeof value!=='object'||!/^[a-f0-9]{24}$/.test(value.key)||!['check','update'].includes(value.mode)||!utc(value.queuedAt))return null;
@@ -185,16 +185,17 @@
   }
   function comparison(value,key,compact=false){
     const checkout=checkoutFor(key.split(':')[0]),repo=checkout&&repoFor(checkout),update=mainSyncDetail(repo,checkout),upstream=checkout?.upstream?.startsWith('origin/')?checkout.upstream.slice(7):'',age=checkAge(repo)+(repo?.notice?' '+repo.notice:'')+(upstream&&upstream!==value?.branch?' Configured upstream: GitHub '+upstream+'.':'')+(update?.folder?' '+update.text:'');
-    const warning=tip=>`<span data-commit="${key}:state" tabindex="0" data-title-tip="${escape(tip)}" aria-label="${escape(tip)}" class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center text-amber-700">${icons.warning}</span>`;
-    if(compact&&repo?.notice)return warning(age);
-    if(compact&&value?.ahead===0&&value?.behind===0)return '';
-    if(Number.isInteger(value?.ahead)&&Number.isInteger(value?.behind))return `<span class="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium tabular-nums">${['ahead','behind'].filter(direction=>!compact||value[direction]).map(direction=>{
+    const status=comparisonStatus({branch:checkout?.branch,tracked:value}),target='GitHub '+(value?.branch||'tracking branch');
+    const tip=({'no-upstream':'No tracked GitHub branch is configured.','unrelated-history':`The local branch and ${target} have separate commit histories.`,'incomplete-history':`Limited history prevents comparison with ${target}.`,'remote-missing':`${target} was absent at the last check.`,'not-checked':`${target} has not been checked.`,'fetch-needed':`Check GitHub to compare with ${target}.`})[value?.state]||`Could not compare with ${target}.`;
+    const signal=(tip,pending=false)=>`<span data-commit="${key}:state" tabindex="0" data-title-tip="${escape(tip)}" aria-label="${escape(tip)}" class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center ${pending?'text-stone-500':'text-amber-700'}">${icons[pending?'queue':'warning']}</span>`;
+    if(repo?.notice&&(compact||status.pending))return signal(age);
+    if(status.pending)return signal(tip+' '+age,true);
+    if(compact&&status.current)return '';
+    if(status.known)return `<span class="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium tabular-nums">${['ahead','behind'].filter(direction=>!compact||value[direction]).map(direction=>{
       const n=value[direction],label=compact&&n>=1000?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(n).toLowerCase():n.toLocaleString(),tip=`${n.toLocaleString()} ${n===1?'commit':'commits'} ${direction==='ahead'?'ahead of':'behind'} GitHub ${value.branch||'tracking branch'}. ${age}`;
       return `<span data-commit="${key}:${direction}" tabindex="0" data-title-tip="${escape(tip)}" aria-label="${escape(tip)}" class="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center gap-0.5 ${n?direction==='ahead'?'text-[color:var(--color-success,#047857)]':'text-amber-700':'text-stone-500'}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3" aria-hidden="true"><path d="${direction==='ahead'?'M8 13V3m-4 4 4-4 4 4':'M8 3v10m-4-4 4 4 4-4'}"/></svg><span aria-hidden="true">${label}</span></span>`;
     }).join('')}</span>`;
-    const target='GitHub '+(value?.branch||'tracking branch');
-    const tip=({'no-upstream':'No tracked GitHub branch is configured.','unrelated-history':`The local branch and ${target} have separate commit histories.`,'incomplete-history':`Limited history prevents comparison with ${target}.`,'remote-missing':`${target} was absent at the last check.`,'not-checked':`${target} has not been checked.`,'fetch-needed':`Check GitHub to compare with ${target}.`})[value?.state]||`Could not compare with ${target}.`;
-    return warning(tip+' '+age);
+    return signal(tip+' '+age);
   }
   function branchControl(checkout,asRepository=false){
     const meta=checkout.branchStatus||{},state=asRepository?'main':meta.state||'unknown';
@@ -202,9 +203,10 @@
     const open=popup?.type==='branch'&&popup.key===checkout.key,repo=repoFor(checkout),url=safeUrl(repo),update=mainSyncDetail(repo,checkout);
     const href=url&&Number.isInteger(meta.number)&&meta.number>0&&meta.url===url+'/pull/'+meta.number?meta.url:null;
     const detail=state==='snapshot'?'Detached copy of GitHub '+(checkout.main?.branch||'default branch')+'.':state==='review'?meta.pullRequestState==='merged'?'The PR merged; local history still needs review.':meta.pullRequestState==='closed'?'The PR closed without merging.':'No pull request found for this branch.':'';
-    const comparison=comparisonStatus(checkout),sync=comparison.known?comparison.current?'In sync':checkout.tracked.ahead.toLocaleString()+' ahead · '+checkout.tracked.behind.toLocaleString()+' behind':'Comparison unavailable';
-    const stale=repo?.notice||!utc(repo?.checkedAt)||Date.now()-Date.parse(repo.checkedAt)>600000;
-    const iconTone=asRepository?(update?.attention||stale||!comparison.current||checkout.tracked.branch!==checkout.branch?'text-amber-700':'text-emerald-700'):kind[1];
+    const comparison=comparisonStatus(checkout),sync=comparison.known?comparison.current?'In sync':checkout.tracked.ahead.toLocaleString()+' ahead · '+checkout.tracked.behind.toLocaleString()+' behind':comparison.pending?'Not yet compared':'Comparison unavailable';
+    const attention=Boolean(update?.attention||repo?.notice||(!comparison.known&&!comparison.pending)||(!comparison.pending&&checkout.tracked.branch!==checkout.branch));
+    const neutral=comparison.pending||(update?.protected&&!comparison.current);
+    const iconTone=asRepository?(attention?'text-amber-700':neutral?'text-stone-500':comparison.current?'text-emerald-700':'text-amber-700'):kind[1];
     const label=kind[2]+' for '+checkout.branch+' in '+checkout.name+(asRepository?'. '+comparison.text:'')+(update?'. '+(update.protected?'Protected. ':'')+update.text:'');
     return `<span class="relative inline-flex shrink-0 ${asRepository?'self-stretch items-center':''}"><button data-branch-signal="${checkout.key}" data-focus="${checkout.key}:branch" aria-label="${escape(label)}" aria-expanded="${open}" aria-haspopup="true" aria-controls="branch-${checkout.key}" class="inline-flex ${asRepository?'min-h-10 w-6':'size-5'} ${iconTone} shrink-0 items-center justify-center ${open?'rounded bg-stone-100 ring-1 ring-current':''}">${icons[asRepository?'repository':kind[0]]}</button>`
       +`<span id="branch-${checkout.key}" data-popup="branch:${checkout.key}" ${open?'':'hidden'} role="region" aria-label="Branch status for ${escape(checkout.name)}" class="absolute left-0 ${asRepository?'top-10':'top-6'} z-30 block w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-normal leading-5 shadow-lg"><span class="block font-medium ${kind[1]}">${kind[2]}</span>`
@@ -242,10 +244,10 @@
   }
   function tools(checkout){
     if(!checkout)return '';
-    const repo=repoFor(checkout),url=safeUrl(repo),working=busy(repo),stale=repo?.notice||!repo?.checkedAt||Date.now()-Date.parse(repo.checkedAt)>600000;
+    const repo=repoFor(checkout),url=safeUrl(repo),working=busy(repo),attention=Boolean(repo?.notice);
     const branch=checkout.tracked.branch&&checkout.tracked.state!=='remote-missing'?checkout.tracked.branch:null;
     const href=url&&(branch?url+'/tree/'+encodeURIComponent(branch):url);
-    return `<div class="relative flex shrink-0 items-center">${syncSignal(repo,checkout)}${status(checkout)}${url?`<button data-menu="${checkout.key}" data-focus="${checkout.key}:menu" aria-label="Actions for ${escape(checkout.name)}" aria-haspopup="menu" aria-expanded="${popup?.type==='menu'&&popup.key===checkout.key}" aria-controls="menu-${checkout.key}" class="flex min-h-10 w-10 shrink-0 items-center justify-center ${stale?'text-amber-700':'text-stone-500'} ${popup?.type==='menu'&&popup.key===checkout.key?'rounded-md bg-stone-100':''}">${icons.more}</button><div id="menu-${checkout.key}" data-popup="menu:${checkout.key}" ${popup?.type==='menu'&&popup.key===checkout.key?'':'hidden'} role="menu" aria-label="Actions for ${escape(checkout.name)}" class="absolute right-1 top-10 z-30 w-48 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white p-1 shadow-lg"><button role="menuitem" data-fetch="${repo.key}" data-anchor="${checkout.key}" data-focus="${checkout.key}:fetch" ${fresh()&&!sending&&!working?'':'disabled'} class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-sky-800 hover:bg-stone-50 disabled:text-stone-400">${icons.refresh}Check GitHub</button><a role="menuitem" data-github="${checkout.key}" data-focus="${checkout.key}:github" href="${href}" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-sky-800 hover:bg-stone-50">${icons.external}Open on GitHub</a></div>`:''}${statusPanel(checkout)}${resultPanel(checkout.key)}</div>`;
+    return `<div class="relative flex shrink-0 items-center">${syncSignal(repo,checkout)}${status(checkout)}${url?`<button data-menu="${checkout.key}" data-focus="${checkout.key}:menu" aria-label="Actions for ${escape(checkout.name)}" aria-haspopup="menu" aria-expanded="${popup?.type==='menu'&&popup.key===checkout.key}" aria-controls="menu-${checkout.key}" class="flex min-h-10 w-10 shrink-0 items-center justify-center ${attention?'text-amber-700':'text-stone-500'} ${popup?.type==='menu'&&popup.key===checkout.key?'rounded-md bg-stone-100':''}">${icons.more}</button><div id="menu-${checkout.key}" data-popup="menu:${checkout.key}" ${popup?.type==='menu'&&popup.key===checkout.key?'':'hidden'} role="menu" aria-label="Actions for ${escape(checkout.name)}" class="absolute right-1 top-10 z-30 w-48 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white p-1 shadow-lg"><button role="menuitem" data-fetch="${repo.key}" data-anchor="${checkout.key}" data-focus="${checkout.key}:fetch" ${fresh()&&!sending&&!working?'':'disabled'} class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-sky-800 hover:bg-stone-50 disabled:text-stone-400">${icons.refresh}Check GitHub</button><a role="menuitem" data-github="${checkout.key}" data-focus="${checkout.key}:github" href="${href}" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-sky-800 hover:bg-stone-50">${icons.external}Open on GitHub</a></div>`:''}${statusPanel(checkout)}${resultPanel(checkout.key)}</div>`;
   }
   function resultPanel(key){return popup?.type==='result'&&popup.key===key?`<div data-popup="result:${key}" role="status" class="absolute right-1 top-10 z-30 w-52 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-600 shadow-lg">${escape(message)}</div>`:'';}
   function rootTools(){
