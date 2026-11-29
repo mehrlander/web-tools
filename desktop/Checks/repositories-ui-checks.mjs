@@ -112,6 +112,7 @@ click('[data-file-filter=all]');await poll();check(doc.querySelector('[data-file
 click('[data-folder=""]');await flush();
 let release;hold=new Promise(r=>{release=r;});click(`[data-menu="${key}"]`);click(`[data-focus="${key}:fetch"]`);click('[data-fetch=all]');
 check(requests.filter(r=>r.method==='POST').length===1,'Overlapping taps cannot queue duplicate checks.');
+check(doc.querySelector('[data-fetch=all]').getAttribute('aria-busy')==='true'&&doc.querySelector('[data-fetch=all] .animate-spin'),'An explicit check gives immediate busy feedback while its request is pending.');
 const request=requests.find(r=>r.method==='POST');check(request.path==='/api/v1/repositories/'+repoKey+'/fetch'&&request.headers['X-WebTools-Action']==='1'&&!request.body,'The check reuses the discovered repository key and existing deliberate-action header.');
 release();hold=null;await flush();check(doc.querySelector('[role=status][data-popup]')?.textContent==='GitHub check queued.'&&doc.querySelector('[data-fetch=all] .animate-spin'),'A queued check has quiet action feedback and a real progress icon.');
 data.refreshing=[];await poll();postStatus=500;click('[data-fetch=all]');await flush();check(doc.querySelector('[role=status][data-popup]')?.textContent==='GitHub check unavailable.','A failed manual check reports its result without claiming the local folder changed.');
@@ -174,6 +175,21 @@ const sync=changes=>({active:null,queued:[],awaitingObservation:[],lastCompleted
 const panelOpen=()=>syncPanel()&&!syncPanel().hidden;
 const running=()=>doc.querySelector('[data-sync-phase],[data-sync-strip] [class*="animate-spin"]');
 const syncPosts=requests.filter(r=>r.method==='POST').length;
+click('#local-observed');data.refreshing=[repoKey];
+for(const automatic of [sync({queued:[job({mode:'update'})]}),sync({active:job({mode:'update',startedAt})}),sync({awaitingObservation:[job({mode:'update',startedAt,finishedAt,outcome:'checked'})]}),sync({scanning:true,scanStartedAt:startedAt})]){
+ data.sync=automatic;await poll();
+ check(row()&&syncFace()==='Repository status'&&!panelOpen()&&!doc.querySelector('[data-sync-phase],#repositories [class*="animate-spin"],#repositories [class*="animate-pulse"]')
+  &&syncStrip().getAttribute('aria-label')==='Repository status'&&doc.querySelector('[data-fetch=all]').getAttribute('aria-busy')==='false',
+  'Routine queued checks, active checks, awaited readings and folder scans retain readable rows with a quiet status control.');
+}
+data.sync=sync({active:job({mode:'update',startedAt}),scanning:true,scanStartedAt:startedAt});await poll();
+const clock=w.Date.now,quietVersion=w.NowRepositories.version(),quietRow=row();
+try{
+ const advanced=clock()+61000;w.Date.now=()=>advanced;
+ w.NowLocalFiles.render(data,'',true,{root:'gh'});
+ check(w.NowRepositories.version()===quietVersion&&row()===quietRow,
+  'Advancing background elapsed time leaves the quiet render key and existing folder rows unchanged while status details are closed.');
+}finally{w.Date.now=clock;}
 click('#local-observed');data.refreshing=[];data.observedAt=new Date(Date.now()-600000).toISOString();
 data.sync=sync({queued:[job()],scanning:true,scanStartedAt:startedAt});await poll();
 check(syncStrip()&&syncStrip().dataset.focus==='all:sync'&&phase('queued')&&!phase('checking')&&doc.querySelector('[data-fetch=all]').disabled,
@@ -207,17 +223,27 @@ check(panelOpen()&&syncPanel().getAttribute('role')==='region'&&syncPanel().getA
  'The compact strip opens one focused panel separating queue, scan and folder-observation information.');
 check(!/%|\bETA\b/i.test(syncPanel().textContent),'The rolling queue reports no percentage or invented completion estimate.');
 data.sync=sync({active:job({mode:'update',startedAt})});await poll();
-check(phase('checking')&&!phase('queued')&&panelOpen()&&/^Background · project · \d+[sm]$/.test(syncFace())
+check(!phase('checking')&&!phase('queued')&&panelOpen()&&syncFace()==='Repository status'
  &&syncPanel().textContent.includes('Background GitHub check')&&!/was updated automatically/i.test(syncPanel().textContent),
- 'An active automatic attempt has a compact background label with its repository and elapsed time, without claiming the folder was updated.');
-check(/^Background GitHub check for project · \d+[sm]$/.test(syncStrip().getAttribute('aria-label')||'')
+ 'The requested sync panel shows an active automatic attempt while the default status control stays quiet.');
+check(syncStrip().getAttribute('aria-label')==='Repository status'
  &&syncStrip().getAttribute('data-title-tip')===syncStrip().getAttribute('aria-label')
- &&phase('checking').getAttribute('aria-label')==='Background GitHub check for project'
- &&phase('checking').getAttribute('data-title-tip')===phase('checking').getAttribute('aria-label'),
- 'The automatic strip and repository icon give matching accessible and hover explanations of background work.');
+ &&/Checking\d+[sm]/.test(syncPanel().textContent)&&!doc.querySelector('#repositories [class*="animate-spin"],#repositories [class*="animate-pulse"]'),
+ 'Automatic elapsed time remains in the requested detail panel without animated controls or repeated row badges.');
 check(syncPanel().textContent.includes('Checks continue while this page is closed.')
  &&!syncStrip().textContent.includes('page is closed'),
  'The existing sync popup explains that checks continue with the page closed without adding prose to the compact face.');
+data.sync=sync({active:job({startedAt})});await poll();
+check(phase('checking')&&doc.querySelector('[data-fetch=all]').getAttribute('aria-busy')==='true'&&doc.querySelector('[data-fetch=all] .animate-spin')
+ &&!phase('checking').className.includes('animate'),
+ 'A manual check keeps root busy feedback and a static row control while the requested details remain open.');
+const detailedVersion=w.NowRepositories.version(),detailedText=syncPanel().textContent;
+try{
+ const advanced=clock()+61000;w.Date.now=()=>advanced;
+ w.NowLocalFiles.render(data,'',true,{root:'gh'});
+ check(w.NowRepositories.version()!==detailedVersion&&syncPanel().textContent!==detailedText&&syncPanel().textContent.includes('Manual GitHub check'),
+  'The requested progress panel continues to update manual elapsed time.');
+}finally{w.Date.now=clock;}
 syncStrip().focus();setTop(160);await poll();
 check(panelOpen()&&doc.activeElement===syncStrip()&&position()===160,'Live queue polling preserves the open sync panel, trigger focus and reading position.');
 // JSDOM has no layout: model a tall popup whose native scroll range depends on
@@ -257,18 +283,19 @@ try{
 }
 const jsonBefore304=repositoryJsonReads;repositoryStatus=304;await poll();
 check(phase('checking')&&panelOpen()&&repositoryJsonReads===jsonBefore304
- &&/^Background · project · \d+[sm]$/.test(syncFace())&&syncStrip().getAttribute('aria-label').startsWith('Background GitHub check for project')
+ &&syncFace()==='Repository status'&&syncStrip().getAttribute('aria-label')==='Repository status'
+ &&syncPanel().textContent.includes('Manual GitHub check')
  &&requests.filter(r=>r.path==='/api/v1/repositories').at(-1).headers['If-None-Match']==='"fixture-repositories"',
- 'A successful 304 heartbeat retains the active background label and in-memory progress without reading a nonexistent response body.');
+ 'A successful 304 heartbeat retains quiet status and the requested in-memory progress without reading a nonexistent response body.');
 repositoryStatus=200;
 data.sync=sync({active:job({startedAt})});await poll();
-check(/^Checking project · \d+[sm]$/.test(syncFace())&&!syncFace().includes('Background')
+check(syncFace()==='Repository status'
  &&syncStrip().getAttribute('aria-label')===syncFace()&&syncStrip().getAttribute('data-title-tip')===syncFace()
  &&phase('checking').getAttribute('aria-label')==='Checking GitHub for project'
  &&phase('checking').getAttribute('data-title-tip')===phase('checking').getAttribute('aria-label')
  &&syncPanel().textContent.includes('Manual GitHub check')&&!syncPanel().textContent.includes('Background GitHub check')
  &&panelOpen()&&position()===160,
- 'An active manual check keeps Checking wording across its compact face, accessible label, tooltip and open popup without scrolling.');
+ 'An active manual check keeps a neutral status button and explicit manual wording in its row control and open popup without scrolling.');
 const checked=job({startedAt,finishedAt,outcome:'checked'});data.sync=sync({awaitingObservation:[checked],lastCompleted:checked});await poll();
 check(phase('awaiting')&&!phase('checking')&&!phase('queued')&&panelOpen()&&/awaiting|waiting for.*(?:reading|observation)/i.test(syncPanel().textContent),
  'A finished check awaiting the next folder reading remains distinct from an executing job.');
@@ -420,10 +447,13 @@ try{
  const cw=cacheDom.window;let cacheTimer=0;
  cw.setTimeout=()=>++cacheTimer;cw.clearTimeout=()=>{};cw.scrollTo=()=>{};cw.AbortController=AbortController;cw.matchMedia=()=>({matches:false});
  cw.localStorage.setItem('web-tools-repositories-snapshot',JSON.stringify({...data,observedAt:at,refreshing:[repoKey]}));
- cw.fetch=async path=>path.startsWith('/api/v1/files')?{ok:true,status:200,json:async()=>listing(new URL(path,cw.location).searchParams.get('path'))}:new Promise(()=>{});
+ cw.localStorage.setItem('web-tools-files-root',JSON.stringify(listing('')));
+ const coldRequests=[];cw.fetch=async path=>{coldRequests.push(path);return new Promise(()=>{});};
  cw.eval(read('../../lib/kits/title-tip.js'));cw.eval(read('../phone/local-files.js'));cw.eval(read('../phone/repositories.js'));cw.eval(read('../../lib/kits/swipe-deck.js'));cw.eval(read('../phone/views.js'));await flush();
- check(cw.document.querySelector('[data-checkout]')&&!cw.document.querySelector('[data-sync-phase],[data-sync-strip] [class*="animate-spin"]'),
-  'A cold load may show cached folders but never trusts a persisted active job or busy key before a live response.');
+ check(cw.document.querySelector('[data-checkout]')&&!cw.document.querySelector('[data-sync-phase],#repositories [class*="animate-spin"],#repositories [class*="animate-pulse"]')
+  &&!cw.document.querySelector('#local-results').textContent.includes('Reading')&&cw.document.querySelector('#local-observed').textContent.startsWith('Saved')
+  &&coldRequests.includes('/api/v1/repositories')&&coldRequests.includes('/api/v1/files?path='),
+  'A cold load displays saved folders immediately while both live APIs are held, with honest saved status and no restored busy state.');
 }finally{cacheDom.window.close();}
 let releaseSuspended,releaseResumed;
 repositoryGates.push(new Promise(resolve=>{releaseSuspended=resolve;}));w.dispatchEvent(new w.Event('online'));await flush();
