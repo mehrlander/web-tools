@@ -6,7 +6,7 @@ Assess a document or an edit to one, before [`doc-audit`](../doc-audit/SKILL.md)
 
 ## The dimensions
 
-| Dimension | Also called | The question |
+| Dimension | Alternatively | The question |
 | --- | --- | --- |
 | Premise | thesis, rationale | What situation does the document answer, and what should its reader come away able to do? |
 | Scope | charge, mandate, remit, coverage | What does the document cover, and what does it leave to other documents? |
