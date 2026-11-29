@@ -46,11 +46,11 @@ Discovery also ran a synthetic test: one record growing from 1 MB to 17 MB over 
 
 ### What the cost is
 
-Measured: the rewrites cost little in stored bytes. Discovery's packed history (3.3 GB) is about the size of the tree (3.0 GB), and its whole-rewrite push was 74.5 KiB. This proposal packed two successive versions of one record (below): the second version cost 34.7 KB as a delta against a 14.0 MB file.
+Measured: the rewrites cost little in stored bytes. Discovery's packed history is about the size of its tree (first table above), and its whole-rewrite push was small (second table). The gzip measurement below shows the same for one record: its second version packed as a small delta.
 
-Measured: the cost shows in object counts and in fetch and clone time. A pull 23 commits behind received about 297,000 objects, and index-pack ran for over ten minutes. In the synthetic test, a fresh clone took 10.0 s for whole rewrites against 1.3 s for shards.
+Measured: the cost shows in object counts and in fetch and clone time, as the pull and clone rows of the two tables show.
 
-Inferred, not measured: index-pack rebuilds each received delta into a full blob to hash it. A 35 KB delta of a 14 MB record would then cost 14 MB of rebuilding and hashing on the receiving side, which fits the clone and fetch times above. This proposal did not establish why 23 commits carried about 297,000 objects.
+Inferred, not measured: index-pack rebuilds each received delta into a full blob to hash it. A small delta of a large record would then cost the record's full size in rebuilding and hashing. That cost fits the clone and fetch times above. This proposal did not establish why 23 commits carried that many objects.
 
 ### The store as measured for this proposal
 
@@ -66,9 +66,17 @@ Readings of 2026-11-29 at `origin/main` commit [`435bbacc`](https://github.com/m
 
 Of the 1,990 records, 125 are over 10 MB and 8 are over 50 MB. The 8 over 50 MB are Claude Code records; the largest Lenovo record is 31.1 MB.
 
-Discovery's 2,596 matches the count of all files under `sessions/` (not only JSON records) at commit [`2da7c9b5`](https://github.com/mehrlander/web-tools-private/commit/2da7c9b5fde32b2287d3e32bb37f52f63b0da192), 18:57 UTC on 2026-11-28; 2,231 of those files are JSON. That set measures 2.93 GB (2.73 GiB), and the tree 3.15 GB (2.94 GiB); Discovery's sizes are close to the GiB values (inferred: Discovery reported GiB). After that commit, the Lenovo's "Capture local session evidence" commits raised its records from 734 files and 0.03 GB to 1,130 files and 2.00 GB, which accounts for most of the difference.
+Discovery's 2,596 matches the count of all files under `sessions/` at commit [`2da7c9b5`](https://github.com/mehrlander/web-tools-private/commit/2da7c9b5fde32b2287d3e32bb37f52f63b0da192), 18:57 UTC on 2026-11-28. That count includes non-JSON files; 2,231 of the files are JSON.
 
-In the 24 hours before `435bbacc`, `main` took 777 commits: 317 were `sync.sh` commits ("sessions: …") and 99 were Lenovo captures. The record [`2026-11-26-28cc5a0f`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/2026/11/2026-11-26-28cc5a0f.json) was published 92 times in that window and is now 14.1 MB. The Lenovo record checked, the largest, changed in two commits.
+At that commit, the `sessions/` files measure 2.93 GB (2.73 GiB) and the tree 3.15 GB (2.94 GiB). Discovery's sizes are close to the GiB values. This proposal infers that Discovery reported GiB.
+
+After that commit, the Lenovo's "Capture local session evidence" commits added records. The Lenovo's records grew from 734 files and 0.03 GB to 1,130 files and 2.00 GB. That growth accounts for most of the difference.
+
+In the 24 hours before `435bbacc`, `main` took 777 commits. Of those, 317 were `sync.sh` commits ("sessions: …") and 99 were Lenovo captures.
+
+In the same window, the record [`2026-11-26-28cc5a0f`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/2026/11/2026-11-26-28cc5a0f.json) was published 92 times. It is now 14.1 MB.
+
+The largest Lenovo record changed in two commits.
 
 The largest record, [`2026-10-22-be83ffa6`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/2026/10/2026-10-22-be83ffa6.json), is 103.6 MB (98.8 MiB). GitHub refuses a push that adds a file over 100 MiB. The app reads a record through the git blobs API, which [`lib/gh-transfer.js`](https://github.com/mehrlander/web-tools/blob/main/lib/gh-transfer.js) says serves files up to about 100 MB. A whole-file record past that size could not be published or opened.
 
@@ -117,20 +125,20 @@ The list comes from searching both repositories' `main` for record paths and rec
 
 Each Stop writes one shard; the head lists the shards.
 
-- **Writer.** `record.py` keeps building the whole record in the stage, and the sidecar writers keep reading it there. A new step compares that record with the shards already published, using the row keys in `CARRIED`, and writes the remaining rows as the next shard. A row whose key was published before but whose content changed, such as a background agent's entry, goes into the new shard, and the later copy wins. `sync.sh` publishes the head and the new shard in place of the whole record.
-- **Readers.** One function per language reads the head and its shards and assembles the object readers get today: one in JavaScript in `session-brief.js`, also used by `estate.js` and `sessions-crawl.js`, and one in Python in `sessions/tools/`, also used by `doc-reads.py` and `topic-context.py`. Readers that compare a blob id with `source_blob` compare the head's blob id, which changes at each Stop as the record's does now.
+- **Writer.** `record.py` keeps building the whole record in the stage. The sidecar writers keep reading it there. A new step compares that record with the published shards by the `CARRIED` row keys. It writes the remaining rows as the next shard. A published row whose content changed, such as a background agent's entry, goes into the new shard; the later copy wins. `sync.sh` publishes the head and the new shard in place of the whole record.
+- **Readers.** One assembling function per language, JavaScript and Python, reads the head and its shards. It returns the object readers get today. The readers in the table above that open record content call it. Readers that compare a blob id with `source_blob` compare the head's blob id. That id changes at each Stop, as the record's does now.
 - **Existing records.** They stay whole (see the completion step).
-- **Cost.** Discovery's synthetic test measured this option: equal push size, a fresh clone in 1.3 s against 10.0 s, and a catch-up fetch of 3.5 MB against 20 MB.
+- **Cost.** Discovery's synthetic test measured this option (second table under "The problem").
 
 ### Rejected
 
-- **(b) Records in a separate repository.** Each recording session would need a second repository attached with push access, and each saved `#gh=mehrlander/web-tools-private@main:sessions/…` link would break, while the new repository would still take whole rewrites.
+- **(b) Records in a separate repository.** Each recording session would need a second repository attached with push access. Saved `#gh=mehrlander/web-tools-private@main:sessions/…` links would break. The new repository would still take whole rewrites.
 - **(c) Shards in a separate repository.** It carries (b)'s breakage for a gain that (a) followed by (b) later would also reach.
-- **(d) Whole files, pushed less often or gzipped.** `SESSIONS_SYNC_SECS` already sets the gap between pushes (default 1 s); `on-stop.sh` notes that a container is reclaimed without warning and that what was never pushed is lost. Gzip measured worse (below).
+- **(d) Whole files, pushed less often or gzipped.** `SESSIONS_SYNC_SECS` already sets the gap between pushes (default 1 s). [`on-stop.sh`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/on-stop.sh) notes that a container is reclaimed without warning and that what was never pushed is lost. Gzip measured worse (below).
 
 ### The gzip measurement
 
-Two successive published versions of `2026-11-26-28cc5a0f` (commits `80c9b6ff` and `435bbacc`), 14.0 MB and 14.1 MB, each written with `git hash-object` into an empty repository and packed with `git pack-objects --window=10 --depth=50`:
+Two successive published versions of `2026-11-26-28cc5a0f` (commits [`80c9b6ff`](https://github.com/mehrlander/web-tools-private/commit/80c9b6ff33a242aecdba2f860e455aa1f673a057) and [`435bbacc`](https://github.com/mehrlander/web-tools-private/commit/435bbacc7383f0734809ed15d1b67abe735fa128)), 14.0 MB and 14.1 MB, were each written with `git hash-object` into an empty repository. They were packed with `git pack-objects --window=10 --depth=50`:
 
 | Pack contents | Plain JSON | `gzip -9` |
 | --- | --- | --- |
@@ -142,7 +150,7 @@ Git stored the plain second version as a 35 KB delta. It could not delta the gzi
 
 ## Recommendation
 
-Option (a). Discovery's synthetic test is the one measurement that compares formats directly, and it measured shards. Each shard holds one Stop's rows, which keeps files well under GitHub's 100 MiB limit. The head keeps the record's address, which keeps saved links working. Moving shards that are never rewritten to another repository later, if (b) is ever wanted, is simpler than moving whole records.
+Option (a). Discovery's synthetic test is the one measurement that compares formats directly. It measured shards. Each shard holds one Stop's rows. That keeps files well under GitHub's 100 MiB limit. The head keeps the record's address. Saved links keep working. If (b) is ever wanted, shards that are never rewritten are simpler to move than whole records.
 
 ### Layout
 
@@ -154,7 +162,7 @@ Option (a). Discovery's synthetic test is the one measurement that compares form
 
 At 317 `sync.sh` commits a day, shards add about 317 tree entries a day to a tree of 7,177. GitHub truncates a recursive tree read past 100,000 entries, and `session-brief.js`, `sessions-crawl.js` and other estate readers list web-tools-private that way. At that rate the tree reaches 100,000 entries in about 290 days (inferred from one day's rate).
 
-Decision: once a head's `ended` is more than seven days old and no Stop has touched it since, a compaction step in [`activity-cache.yml`](https://github.com/mehrlander/web-tools/blob/main/.github/workflows/activity-cache.yml) merges that session's shards into shards of up to 10 MB each and rewrites the head's list. Reason: the job already reads each changed record on an hourly pass, and a 10 MB bound brings the entry count back to about one per 10 MB of record, close to today's one per session. Compaction writes each session's rows once more, a one-time cost of about S per session.
+Decision: compact a session's shards once its head's `ended` is more than seven days old and no Stop has touched it since. A step in [`activity-cache.yml`](https://github.com/mehrlander/web-tools/blob/main/.github/workflows/activity-cache.yml) merges the shards into files of up to 10 MB each. It then rewrites the head's list. Reason: the job already reads each changed record on an hourly pass. The 10 MB bound brings the entry count back to about one per 10 MB of record. That is close to today's one per session. Compaction writes each session's rows once more, a one-time cost of about S per session.
 
 ### Partial reads
 
@@ -176,4 +184,4 @@ Decision: the Lenovo writer keeps whole records. Reason: its records are capture
 
 After completion, the readers' whole-file path stays. Its dependents are the 860 Claude Code records written before stage 3, the 1,130 Lenovo records, and the Lenovo and Antigravity writers.
 
-Old records are not converted. Converting would add a sharded copy of each to history without removing the whole versions already there. It would also change each converted head's blob id, which would mark its topics companion stale and queue a new Gemini summary for each of the 860 records.
+Old records are not converted. Converting would add a sharded copy of each to history. The whole versions already in history would stay. Converting would also change each converted head's blob id. Each changed id would mark that record's topics companion stale. Gemini would then summarize each of the 860 records again.
