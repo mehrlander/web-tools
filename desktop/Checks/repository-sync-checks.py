@@ -208,6 +208,13 @@ class RepositorySyncChecks(unittest.TestCase):
         (self.local / 'base.txt').write_text('hidden edit', encoding='utf-8')
         self.assert_blocked('index-flags')
 
+    def test_sparse_checkout_is_identified_before_its_skip_worktree_flags(self):
+        command('-C', self.local, 'config', 'core.sparseCheckout', 'true')
+        command('-C', self.local, 'update-index', '--skip-worktree', 'base.txt')
+        (self.local / 'base.txt').unlink()
+        self.assertIn('S base.txt', command('-C', self.local, 'ls-files', '-v'))
+        self.assert_blocked('sparse-checkout')
+
     def test_local_commits_are_not_rebased_or_discarded(self):
         command('-C', self.local, 'commit', '--allow-empty', '-m', 'local commit')
         before = self.head()
