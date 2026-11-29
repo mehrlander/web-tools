@@ -1,8 +1,6 @@
-# Process improvement
+# Process improvement cases
 
-Use a process map to decide what to change, then compare the result with the starting condition. This guide connects the estate's existing maps, diagram methods and process experiments. The estate is the owner's repositories and the work organized through them.
-
-Alignment keeps the connections between cases and resources. The program that owns a process keeps its operating instructions and decides how an accepted change enters practice.
+The [process-improvement skill](../../skills/process-improvement/SKILL.md) provides the reusable method. This index keeps cases from the owner's repositories, their source evidence, proposed trials and adoption decisions. Alignment maintains the connections; each process's program maintains its operating instructions.
 
 ## Cases
 
@@ -12,32 +10,6 @@ Alignment keeps the connections between cases and resources. The program that ow
 | [Critic review](#critic-review) | Can reviews stay traceable with less repetition? Test approved review changes on similar document edits. |
 
 Both cases have visualizations. Their proposed process changes still need trials; a completed visualization does not establish an operational gain.
-
-## Choose a view
-
-| Reader's question | Useful view | Existing example or method |
-| --- | --- | --- |
-| Who hands work to whom? | Actor lanes with explicit handoffs | [Work channels](../../docs/prototypes/work-channels.html) |
-| What happens next, including a return or retry? | Steps, branches and loops | [Flow](https://github.com/mehrlander/web-tools/pull/1463), proposed reusable viewer |
-| What would change? | Current and proposed views at the same level of detail | [Flow's stacked Compare view](https://mehrlander.github.io/web-tools/pages/toss-render.html?top#gh=mehrlander/web-tools@356b884642e4:pages/flow.html#v=compare) on its branch |
-| What belongs where? | Ownership matrix or dependency map | [Text boundaries](current/boundaries.html) |
-| Which representation communicates the subject? | Competing concepts with a reader's selection | [Design Sprint](../../skills/design-sprint/SKILL.md) |
-| Which production method gives useful results? | Shared tasks, visible outputs and explicit grading | [Diagram-method bake-off](https://github.com/mehrlander/web-tools-private/pull/228), under review |
-| Where does time accumulate across delivery? | Flow with measured work time, waiting time and volume | [Value-stream mapping](https://www.lean.org/lexicon-terms/value-stream-mapping/) |
-
-Use [page design loop](../../skills/page-design-loop/SKILL.md) to inspect and revise a page's information structure. Use the proposed [Inspection extension](https://github.com/mehrlander/web-tools/pull/1488) to compare visual outputs with their shared input and judgments. A method comparison and a choice among finished concepts answer different questions.
-
-## Work through a change
-
-1. **Name the problem and decision.** Identify the reader, the process boundary and the outcome that matters. Identify the program responsible for changing the process.
-2. **Describe the starting condition.** Link the process instructions, records and map. Distinguish observed runs, implemented code, documented provider capabilities and proposed connections.
-3. **Draw the proposed change.** Keep actors and step detail comparable with the starting view. State why the change should affect the named outcome.
-4. **Try one bounded change.** Record the input, the route actually taken, the observations and any failed attempts. Compare similar work and keep the measure's definition consistent.
-5. **Decide from the result.** Record whether to adopt, revise or stop the change, with the reason and evidence. When adopting, update the owning program's instructions and the maintained current map.
-
-The [Testing program](../testing/README.md) supplies an existing example of measures and a bounded trial of a process change.
-
-The [current-map contract](current/README.md) applies when a case becomes a maintained Alignment map. A dated exhibit remains a snapshot until its facts have data and a repeatable check. Keep proposals in [future/](future/).
 
 ## Work channels
 
@@ -83,4 +55,5 @@ The [Flow comparison](https://mehrlander.github.io/web-tools/pages/toss-render.h
 - [The estate's pages](current/pages.md) and [Text boundaries](current/boundaries.html) describe structure and ownership. Those maps help locate a process without asserting a sequence or a performance problem.
 - [Documentation kinds](https://github.com/mehrlander/web-tools-private/pull/227) explores classification. The [document-audit process](https://github.com/mehrlander/home/blob/main/projects/text/doc-audit/process/index.html) explores reusable steps and selectable recipes.
 - The [Library](https://github.com/mehrlander/home/blob/main/projects/library/README.md) keeps outside studies. Its [Bertin and Mackinlay applications study](https://github.com/mehrlander/home/blob/main/projects/library/2026-10-16-what-bertin-and-mackinlay-say-about-expressing-content.md) addresses how visual form expresses relationships.
-- Lean Enterprise Institute's [value-stream mapping](https://www.lean.org/lexicon-terms/value-stream-mapping/) connects current and target flows across delivery. Its [Plan, Do, Check, Act cycle](https://www.lean.org/lexicon-terms/pdca/) connects a proposed change to a trial, measured result and decision about future practice. The case procedure above adapts those ideas to the estate's work; the two initial diagrams are process comparisons, without a measured value-stream analysis.
+- The [diagram-skills survey](https://github.com/mehrlander/web-tools-private/pull/228) retains example diagrams and run records. Its ranks were produced by model graders and do not independently establish method value. The proposed [Inspection extension](https://github.com/mehrlander/web-tools/pull/1488) presents visual outputs with their shared input and commentary.
+- The [Testing program](../testing/README.md) keeps measures and a bounded trial of a process change.
