@@ -92,7 +92,7 @@ if not pointer:
 # action needs. The repo name is included, unlike invoke-default's directive,
 # because here it is not a term the reader lacks context for; it is the
 # argument to the clone.
-print(f"Invoke /portable:sessions now so this session is recorded; it attaches "
+print(f"Invoke /portable:session-logging now so this session is recorded; it attaches "
       f"and clones {pointer} beside the project root.")
 PY
 exit 0
