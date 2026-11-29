@@ -66,6 +66,38 @@ test('a static style="" counts; an interpolated one is computed geometry and doe
   });
 });
 
+test('a style argument in serialized R source is not an HTML attribute', () => {
+  const source = 'actionButton(inputId = "remove", style = "color: #dc3545;")';
+  withFile('window.ARCHIVE = ' + JSON.stringify({ code: source }) + ';', (f) => {
+    assert.deepEqual(counts(run([f]).out), { total: 0, block: 0, inline: 0, exempt: 0 });
+  }, 'data.js');
+});
+
+test('escaped HTML attributes in JavaScript still count, including after a quoted angle bracket', () => {
+  withFile(String.raw`const view = "<button title=\"1 > 0\" style=\"color:#123456;padding:1rem\">Remove</button>";`, (f) => {
+    assert.deepEqual(counts(run([f]).out), { total: 2, block: 0, inline: 2, exempt: 0 });
+  }, 'view.js');
+});
+
+test('style-looking text outside a tag or inside a title attribute does not count', () => {
+  withFile(`<div title="example <button style='color:red'>" style="padding:0"></div>
+    <p>style="color:blue"</p><section style="color:green"`, (f) => {
+    assert.deepEqual(counts(run([f]).out), { total: 1, block: 0, inline: 1, exempt: 0 });
+  });
+});
+
+test('HTML rendered through an iframe srcdoc retains its inline declarations', () => {
+  withFile(`<iframe srcdoc="<html><body style='color:red'><p style='margin:0'>Example</p></body></html>"></iframe>`, (f) => {
+    assert.deepEqual(counts(run([f]).out), { total: 2, block: 0, inline: 2, exempt: 0 });
+  });
+});
+
+test('percent-encoded SVG in a CSS data URI retains its inline declaration', () => {
+  withFile(`<style>.help{background-image:url("data:image/svg+xml,%3Csvg%3E%3ctext style='isolation:isolate'%3EHelp%3C/text%3E%3C/svg%3E")}</style>`, (f) => {
+    assert.deepEqual(counts(run([f]).out), { total: 2, block: 1, inline: 1, exempt: 0 });
+  });
+});
+
 test('exempt() covers the next rule; exempt-all() covers the rest of the stylesheet', () => {
   withFile([
     '<style>',

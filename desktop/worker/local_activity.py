@@ -21,6 +21,7 @@ import lenovo_inventory as inventory
 import local_sessions
 import local_session_store as session_store
 import local_session_collect as session_collect
+import local_session_codec as session_codec
 import repositories
 
 TARGET = 'state/local-work.json'
@@ -154,7 +155,9 @@ def replace_files(repository, base, files):
     """Rewrite only named leaves, preserving all other tree entries."""
     changes = {}
     for path, body in files.items():
-        if not re.fullmatch(r'(?:state/local-work\.json|sessions/\d{4}/\d{2}/\d{4}-\d{2}-\d{2}-[0-9a-f]+\.json)', path):
+        if session_codec.is_chunk_path(path):
+            session_codec.validate_chunk_file(path, body)
+        elif not re.fullmatch(r'(?:state/local-work\.json|sessions/\d{4}/\d{2}/\d{4}-\d{2}-\d{2}-[0-9a-f]+\.json)', path):
             raise ValueError('Unapproved capture destination')
         branch = changes
         parts = path.split('/')
@@ -185,6 +188,8 @@ def replace_files(repository, base, files):
                 existing[key] = b'040000 tree ' + sha.encode() + b'\t' + key
             else:
                 if old and not old.startswith(b'100644 blob '): raise ValueError('Capture destination is not a file')
+                if old and session_codec.is_chunk_path(value) and old.split(b'\t')[0].split()[2].decode() != blobs[value]:
+                    raise ValueError('Existing evidence sidecar identity differs')
                 existing[key] = b'100644 blob ' + blobs[value].encode() + b'\t' + key
         return inventory.text(repository, 'mktree', '-z', data=b'\0'.join(existing.values()) + b'\0')
     return rewrite(base, changes)
@@ -238,9 +243,15 @@ def publish(repository, files, branch, subject):
                       '--no-write-fetch-head', '--refmap=', 'origin', f'+refs/heads/{branch}:refs/remotes/origin/{branch}')
         base = inventory.text(repository, 'rev-parse', f'refs/remotes/origin/{branch}')
         candidates = []
+        def load_chunk(descriptor):
+            if descriptor['path'] in files:
+                return files[descriptor['path']]
+            return inventory.git(repository, 'cat-file', 'blob', descriptor['blob'])
         for path, body in files.items():
-            if path.startswith('sessions/'):
-                value = json.loads(body)
+            if session_codec.is_chunk_path(path):
+                session_codec.validate_chunk_file(path, body)
+            elif path.startswith('sessions/'):
+                value = session_codec.decode(body, load_chunk=load_chunk)
                 if value.get('format') == local_sessions.FORMAT:
                     if path != local_sessions.record_path(value):
                         raise ValueError('Candidate path does not match its session identity')
@@ -251,8 +262,8 @@ def publish(repository, files, branch, subject):
             # cannot erase evidence published since this pass began.
             for path, _ in candidates:
                 additions.pop(path)
-            additions.update({path: session_store.encode(record) for path, record in
-                              session_store.reconcile(repository, base, candidates, inventory.git)})
+            for path, record in session_store.reconcile(repository, base, candidates, inventory.git):
+                additions.update(session_codec.archive_files(path, record))
         tree = replace_files(repository, base, additions)
         if tree == inventory.text(repository, 'rev-parse', base + '^{tree}'): return 'unchanged'
         commit = inventory.text(repository, 'commit-tree', tree, '-p', base,

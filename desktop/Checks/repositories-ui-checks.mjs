@@ -98,8 +98,8 @@ click('#local-observed');check(menu().hidden,'An outside tap dismisses the menu.
 indicator('behind').focus();setTop(160);await poll();check(doc.activeElement.dataset.commit===key+':files:behind'&&doc.querySelector('#wt-title-tip').hasAttribute('data-open')&&position()===160,'Count tooltips keep their anchor and focus during polling.');
 doc.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
 repo.checkedAt=new Date(Date.now()-900000).toISOString();await poll();
-check(row().querySelector('[data-menu]').classList.contains('text-amber-700')&&indicator('behind').getAttribute('data-title-tip').includes('15m ago'),'An older GitHub check appears as an amber action icon, with its age in the arrow detail.');
-repo.notice='Last GitHub check unavailable.';await poll();check(indicator('behind').getAttribute('data-title-tip').includes(repo.notice),'Failed check context remains available without a row banner.');
+check(row().querySelector('[data-menu]').classList.contains('text-stone-500')&&!row().querySelector('[data-menu]').classList.contains('text-amber-700')&&indicator('behind').getAttribute('data-title-tip').includes('15m ago'),'An older GitHub check keeps its age in the arrow detail without turning the action menu into a warning.');
+repo.notice='Last GitHub check unavailable.';await poll();check(indicator('behind').getAttribute('data-title-tip').includes(repo.notice)&&row().querySelector('[data-menu]').classList.contains('text-amber-700'),'A failed check retains its warning and explanatory detail independently of check age.');
 repo.url='javascript:alert(1)';await poll();check(!row().querySelector('[data-menu],a'),'An unsafe GitHub origin cannot create an action or link.');
 repo.url='https://github.com/fixture/project';repo.notice=null;repo.checkedAt=at;await poll();
 w.history.replaceState(null,'','#view=repositories&checkout='+key);w.dispatchEvent(new w.HashChangeEvent('hashchange'));await flush();
@@ -112,6 +112,7 @@ click('[data-file-filter=all]');await poll();check(doc.querySelector('[data-file
 click('[data-folder=""]');await flush();
 let release;hold=new Promise(r=>{release=r;});click(`[data-menu="${key}"]`);click(`[data-focus="${key}:fetch"]`);click('[data-fetch=all]');
 check(requests.filter(r=>r.method==='POST').length===1,'Overlapping taps cannot queue duplicate checks.');
+check(doc.querySelector('[data-fetch=all]').getAttribute('aria-busy')==='true'&&doc.querySelector('[data-fetch=all] .animate-spin'),'An explicit check gives immediate busy feedback while its request is pending.');
 const request=requests.find(r=>r.method==='POST');check(request.path==='/api/v1/repositories/'+repoKey+'/fetch'&&request.headers['X-WebTools-Action']==='1'&&!request.body,'The check reuses the discovered repository key and existing deliberate-action header.');
 release();hold=null;await flush();check(doc.querySelector('[role=status][data-popup]')?.textContent==='GitHub check queued.'&&doc.querySelector('[data-fetch=all] .animate-spin'),'A queued check has quiet action feedback and a real progress icon.');
 data.refreshing=[];await poll();postStatus=500;click('[data-fetch=all]');await flush();check(doc.querySelector('[role=status][data-popup]')?.textContent==='GitHub check unavailable.','A failed manual check reports its result without claiming the local folder changed.');
@@ -133,10 +134,10 @@ repo.mainSync={...repo.mainSync,state:'current',updatedAt:null};await poll();
 check(branchPanel().textContent.includes('was current at the automatic check')&&!branchPanel().textContent.includes('was updated automatically'),
  'An already-current folder is distinguished from an observed automatic update.');
 repo.mainSync={...repo.mainSync,state:'blocked',reason:'active-session'};c.tracked=comp('behind',0,4,'main');await poll();
-check(primaryIcon().classList.contains('text-amber-700')&&indicator('behind').textContent==='4'
+check(primaryIcon().classList.contains('text-stone-500')&&indicator('behind').textContent==='4'
  &&indicator('behind').getAttribute('data-title-tip').includes('session activity was detected')&&indicator('behind').getAttribute('aria-label').includes('Automatic check')
  &&branchPanel().textContent.includes('Automatic update of project was held')&&!row().querySelector('[data-menu]').classList.contains('text-amber-700'),
- 'A protected folder with a behind comparison retains its amber repository icon and comparison counts without changing GitHub-check freshness.');
+ 'A protected folder with a behind comparison uses a neutral repository icon while retaining its comparison counts and GitHub-check freshness.');
 repo.mainSync={...repo.mainSync,state:'failed',reason:'update-unavailable'};await poll();
 check(primaryIcon().classList.contains('text-amber-700')&&branchPanel().textContent.includes('update result could not be confirmed'),
  'An unconfirmed update reports a separate failed outcome without claiming success.');
@@ -164,6 +165,7 @@ delete repo.mainSync;await poll();
 check(requests.filter(r=>r.method==='POST').length===postCount,'Observing automatic-update metadata never initiates a manual fetch or update action.');
 
 const syncStrip=()=>doc.querySelector('[data-sync-strip]');
+const syncFace=()=>syncStrip()?.querySelector('.truncate')?.textContent;
 const syncPanel=()=>doc.querySelector('[data-popup="sync:all"]');
 const phase=value=>doc.querySelector(`[data-sync-phase="${value}"][data-sync-key="${repoKey}"]`);
 const queuedAt=new Date(Date.now()-180000).toISOString(),startedAt=new Date(Date.now()-120000).toISOString(),finishedAt=new Date(Date.now()-60000).toISOString();
@@ -173,6 +175,21 @@ const sync=changes=>({active:null,queued:[],awaitingObservation:[],lastCompleted
 const panelOpen=()=>syncPanel()&&!syncPanel().hidden;
 const running=()=>doc.querySelector('[data-sync-phase],[data-sync-strip] [class*="animate-spin"]');
 const syncPosts=requests.filter(r=>r.method==='POST').length;
+click('#local-observed');data.refreshing=[repoKey];
+for(const automatic of [sync({queued:[job({mode:'update'})]}),sync({active:job({mode:'update',startedAt})}),sync({awaitingObservation:[job({mode:'update',startedAt,finishedAt,outcome:'checked'})]}),sync({scanning:true,scanStartedAt:startedAt})]){
+ data.sync=automatic;await poll();
+ check(row()&&syncFace()==='Repository status'&&!panelOpen()&&!doc.querySelector('[data-sync-phase],#repositories [class*="animate-spin"],#repositories [class*="animate-pulse"]')
+  &&syncStrip().getAttribute('aria-label')==='Repository status'&&doc.querySelector('[data-fetch=all]').getAttribute('aria-busy')==='false',
+  'Routine queued checks, active checks, awaited readings and folder scans retain readable rows with a quiet status control.');
+}
+data.sync=sync({active:job({mode:'update',startedAt}),scanning:true,scanStartedAt:startedAt});await poll();
+const clock=w.Date.now,quietVersion=w.NowRepositories.version(),quietRow=row();
+try{
+ const advanced=clock()+61000;w.Date.now=()=>advanced;
+ w.NowLocalFiles.render(data,'',true,{root:'gh'});
+ check(w.NowRepositories.version()===quietVersion&&row()===quietRow,
+  'Advancing background elapsed time leaves the quiet render key and existing folder rows unchanged while status details are closed.');
+}finally{w.Date.now=clock;}
 click('#local-observed');data.refreshing=[];data.observedAt=new Date(Date.now()-600000).toISOString();
 data.sync=sync({queued:[job()],scanning:true,scanStartedAt:startedAt});await poll();
 check(syncStrip()&&syncStrip().dataset.focus==='all:sync'&&phase('queued')&&!phase('checking')&&doc.querySelector('[data-fetch=all]').disabled,
@@ -206,10 +223,27 @@ check(panelOpen()&&syncPanel().getAttribute('role')==='region'&&syncPanel().getA
  'The compact strip opens one focused panel separating queue, scan and folder-observation information.');
 check(!/%|\bETA\b/i.test(syncPanel().textContent),'The rolling queue reports no percentage or invented completion estimate.');
 data.sync=sync({active:job({mode:'update',startedAt})});await poll();
-check(phase('checking')&&!phase('queued')&&panelOpen()&&syncPanel().textContent.includes('project')&&!/was updated automatically/i.test(syncPanel().textContent),
- 'An active automatic attempt is shown as checking, without claiming that the folder has been updated.');
-check(/checking|automatic|update/i.test(phase('checking').getAttribute('aria-label')||'')&&(phase('checking').getAttribute('aria-label')||'').includes('project'),
- 'The per-repository phase has a touch and accessible explanation naming its repository.');
+check(!phase('checking')&&!phase('queued')&&panelOpen()&&syncFace()==='Repository status'
+ &&syncPanel().textContent.includes('Background GitHub check')&&!/was updated automatically/i.test(syncPanel().textContent),
+ 'The requested sync panel shows an active automatic attempt while the default status control stays quiet.');
+check(syncStrip().getAttribute('aria-label')==='Repository status'
+ &&syncStrip().getAttribute('data-title-tip')===syncStrip().getAttribute('aria-label')
+ &&/Checking\d+[sm]/.test(syncPanel().textContent)&&!doc.querySelector('#repositories [class*="animate-spin"],#repositories [class*="animate-pulse"]'),
+ 'Automatic elapsed time remains in the requested detail panel without animated controls or repeated row badges.');
+check(syncPanel().textContent.includes('Checks continue while this page is closed.')
+ &&!syncStrip().textContent.includes('page is closed'),
+ 'The existing sync popup explains that checks continue with the page closed without adding prose to the compact face.');
+data.sync=sync({active:job({startedAt})});await poll();
+check(phase('checking')&&doc.querySelector('[data-fetch=all]').getAttribute('aria-busy')==='true'&&doc.querySelector('[data-fetch=all] .animate-spin')
+ &&!phase('checking').className.includes('animate'),
+ 'A manual check keeps root busy feedback and a static row control while the requested details remain open.');
+const detailedVersion=w.NowRepositories.version(),detailedText=syncPanel().textContent;
+try{
+ const advanced=clock()+61000;w.Date.now=()=>advanced;
+ w.NowLocalFiles.render(data,'',true,{root:'gh'});
+ check(w.NowRepositories.version()!==detailedVersion&&syncPanel().textContent!==detailedText&&syncPanel().textContent.includes('Manual GitHub check'),
+  'The requested progress panel continues to update manual elapsed time.');
+}finally{w.Date.now=clock;}
 syncStrip().focus();setTop(160);await poll();
 check(panelOpen()&&doc.activeElement===syncStrip()&&position()===160,'Live queue polling preserves the open sync panel, trigger focus and reading position.');
 // JSDOM has no layout: model a tall popup whose native scroll range depends on
@@ -249,9 +283,19 @@ try{
 }
 const jsonBefore304=repositoryJsonReads;repositoryStatus=304;await poll();
 check(phase('checking')&&panelOpen()&&repositoryJsonReads===jsonBefore304
+ &&syncFace()==='Repository status'&&syncStrip().getAttribute('aria-label')==='Repository status'
+ &&syncPanel().textContent.includes('Manual GitHub check')
  &&requests.filter(r=>r.path==='/api/v1/repositories').at(-1).headers['If-None-Match']==='"fixture-repositories"',
- 'A successful 304 heartbeat retains current in-memory progress without reading a nonexistent response body.');
+ 'A successful 304 heartbeat retains quiet status and the requested in-memory progress without reading a nonexistent response body.');
 repositoryStatus=200;
+data.sync=sync({active:job({startedAt})});await poll();
+check(syncFace()==='Repository status'
+ &&syncStrip().getAttribute('aria-label')===syncFace()&&syncStrip().getAttribute('data-title-tip')===syncFace()
+ &&phase('checking').getAttribute('aria-label')==='Checking GitHub for project'
+ &&phase('checking').getAttribute('data-title-tip')===phase('checking').getAttribute('aria-label')
+ &&syncPanel().textContent.includes('Manual GitHub check')&&!syncPanel().textContent.includes('Background GitHub check')
+ &&panelOpen()&&position()===160,
+ 'An active manual check keeps a neutral status button and explicit manual wording in its row control and open popup without scrolling.');
 const checked=job({startedAt,finishedAt,outcome:'checked'});data.sync=sync({awaitingObservation:[checked],lastCompleted:checked});await poll();
 check(phase('awaiting')&&!phase('checking')&&!phase('queued')&&panelOpen()&&/awaiting|waiting for.*(?:reading|observation)/i.test(syncPanel().textContent),
  'A finished check awaiting the next folder reading remains distinct from an executing job.');
@@ -351,19 +395,47 @@ repo.mainSync={state:'failed',reason:'index-flags',folder:c.name,checkedAt:syncC
 check(syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'&&!syncStrip().querySelector('[data-sync-count="protected"]'),
  'A failed outcome stays in Needs attention even when its reason also names a known protection guard.');
 repo.mainSync={state:'blocked',reason:'index-flags',folder:c.name,checkedAt:syncChecked,updatedAt:null};
-for(const comparison of [comp('unrelated-history',0,0,'main'),comp('not-checked',0,0,'main'),comp('current',null,null,'main'),comp('current',0,1,'main'),comp('current',-1,0,'main')]){
+for(const comparison of [comp('unrelated-history',0,0,'main'),comp('no-upstream',null,null,null),comp('remote-missing',null,null,'main'),comp('current',null,null,'main'),comp('current',0,1,'main'),comp('current',-1,0,'main')]){
  c.tracked=comparison;await poll();
  check(primaryIcon().classList.contains('text-amber-700')&&syncPanel().querySelector('[data-sync-group="protected"]').textContent.includes('GitHub comparison unavailable.')
-  &&!primaryIcon().getAttribute('aria-label').includes('main: current.'),
+  &&indicator('state')?.classList.contains('text-amber-700')&&!primaryIcon().getAttribute('aria-label').includes('main: current.'),
   'Protection does not turn an unknown, unrelated or inconsistent comparison into a current claim: '+JSON.stringify(comparison));
 }
+for(const state of ['not-checked','fetch-needed'])for(const counts of [[null,null],[0,0]]){
+ c.tracked=comp(state,...counts,'main');await poll();
+ check(primaryIcon().classList.contains('text-stone-500')&&indicator('state')?.classList.contains('text-stone-500')
+  &&indicator('state').querySelector('circle')&&!indicator('state').classList.contains('text-amber-700')
+  &&syncPanel().querySelector('[data-sync-group="protected"]').textContent.includes('GitHub comparison not yet available.')
+  &&!indicator('ahead')&&!indicator('behind')&&!primaryIcon().getAttribute('aria-label').includes('main: current.'),
+  'A known branch awaiting comparison uses one static neutral clock without claiming current counts: '+state+' '+JSON.stringify(counts));
+}
+const beforeUnavailableBranch=structuredClone(other);
+other.branch='';other.tracked=comp('not-checked',null,null,'main');await poll();
+check(doc.querySelector(`[data-commit="${otherKey}:files:state"]`)?.classList.contains('text-amber-700'),
+ 'Missing local branch metadata retains its warning even when the comparison has not been checked.');
+Object.assign(other,beforeUnavailableBranch);
+c.tracked=comp('not-checked',null,null,'main');repo.notice='Last GitHub check unavailable.';await poll();
+check(primaryIcon().classList.contains('text-amber-700')&&indicator('state')?.classList.contains('text-amber-700')
+ &&indicator('state').getAttribute('data-title-tip').includes(repo.notice)&&row().querySelector('[data-menu]').classList.contains('text-amber-700'),
+ 'A real failed GitHub check overrides the neutral pending-comparison state without hiding its cause.');
+repo.notice=null;
 c.tracked=comp('behind',0,4,'main');await poll();
-check(primaryIcon().classList.contains('text-amber-700')&&indicator('behind').textContent==='4'
+check(primaryIcon().classList.contains('text-stone-500')&&indicator('behind').textContent==='4'&&indicator('behind').classList.contains('text-amber-700')
  &&syncPanel().querySelector('[data-sync-group="protected"]').textContent.includes('0 ahead · 4 behind'),
- 'A protected folder can still be behind, and its numeric warning and detailed comparison remain visible.');
+ 'A protected folder can still be behind: the folder remains neutral while its numeric warning and detailed comparison remain visible.');
 c.tracked=comp('current',0,0,'main');repo.checkedAt=new Date(Date.now()-900000).toISOString();await poll();
-check(primaryIcon().classList.contains('text-amber-700')&&syncPanel().textContent.includes('GitHub checked 15m ago'),
- 'A protected folder retains the stale-check warning even when its last comparison was current.');
+check(primaryIcon().classList.contains('text-emerald-700')&&row().querySelector('[data-menu]').classList.contains('text-stone-500')
+ &&syncPanel().textContent.includes('GitHub checked 15m ago')&&!syncStrip().querySelector('[data-sync-count="attention"]'),
+ 'An older successful comparison stays current and protected, with its age in details and no invented warning.');
+repo.mainSync={state:'current',reason:null,folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
+check(primaryIcon().classList.contains('text-emerald-700')&&row().querySelector('[data-menu]').classList.contains('text-stone-500')
+ &&branchPanel().textContent.includes('GitHub checked 15m ago')&&!syncStrip().querySelector('[data-sync-count="attention"]'),
+ 'An older successful comparison without a protection hold also stays current with a neutral action menu.');
+repo.mainSync={state:'failed',reason:'fetch-failed',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
+check(primaryIcon().classList.contains('text-amber-700')&&syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'
+ &&syncPanel().textContent.includes('the GitHub check failed'),
+ 'A genuine automatic GitHub failure stays amber and counted even when retained comparisons were current.');
+repo.mainSync={state:'blocked',reason:'index-flags',folder:c.name,checkedAt:syncChecked,updatedAt:null};
 repo.checkedAt=at;
 const mixedReasons=['fetch-failed','fetch-failed','fetch-failed','active-session','active-session','active-session','index-flags','index-flags','activity-unavailable','local-changes'];
 const mixedRepositories=mixedReasons.map((reason,index)=>{
@@ -403,10 +475,13 @@ try{
  const cw=cacheDom.window;let cacheTimer=0;
  cw.setTimeout=()=>++cacheTimer;cw.clearTimeout=()=>{};cw.scrollTo=()=>{};cw.AbortController=AbortController;cw.matchMedia=()=>({matches:false});
  cw.localStorage.setItem('web-tools-repositories-snapshot',JSON.stringify({...data,observedAt:at,refreshing:[repoKey]}));
- cw.fetch=async path=>path.startsWith('/api/v1/files')?{ok:true,status:200,json:async()=>listing(new URL(path,cw.location).searchParams.get('path'))}:new Promise(()=>{});
+ cw.localStorage.setItem('web-tools-files-root',JSON.stringify(listing('')));
+ const coldRequests=[];cw.fetch=async path=>{coldRequests.push(path);return new Promise(()=>{});};
  cw.eval(read('../../lib/kits/title-tip.js'));cw.eval(read('../phone/local-files.js'));cw.eval(read('../phone/repositories.js'));cw.eval(read('../../lib/kits/swipe-deck.js'));cw.eval(read('../phone/views.js'));await flush();
- check(cw.document.querySelector('[data-checkout]')&&!cw.document.querySelector('[data-sync-phase],[data-sync-strip] [class*="animate-spin"]'),
-  'A cold load may show cached folders but never trusts a persisted active job or busy key before a live response.');
+ check(cw.document.querySelector('[data-checkout]')&&!cw.document.querySelector('[data-sync-phase],#repositories [class*="animate-spin"],#repositories [class*="animate-pulse"]')
+  &&!cw.document.querySelector('#local-results').textContent.includes('Reading')&&cw.document.querySelector('#local-observed').textContent.startsWith('Saved')
+  &&coldRequests.includes('/api/v1/repositories')&&coldRequests.includes('/api/v1/files?path='),
+  'A cold load displays saved folders immediately while both live APIs are held, with honest saved status and no restored busy state.');
 }finally{cacheDom.window.close();}
 let releaseSuspended,releaseResumed;
 repositoryGates.push(new Promise(resolve=>{releaseSuspended=resolve;}));w.dispatchEvent(new w.Event('online'));await flush();

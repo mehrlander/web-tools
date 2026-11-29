@@ -123,7 +123,7 @@ const csvs = {
   'docs/docs.csv': 'path,status\ndocs/envelopes/README.md,living\ndocs/envelopes/approval.md,living\ndocs/envelopes/audit.md,\ndocs/APP.md,living\n',
   'pages/pages.csv': 'top,label,thumb,href\n' + Array.from({ length: 5 }, (_, i) => `main,p${i},thumbs/p${i}.png,p${i}.html`).join('\n') + '\n',
   'skills/manifest.csv': 'name,group,description\nbake-page,web,Bakes a page.\ncaveman,prose,Says less.\ndefault,session,The conventions.\n'
-    + 'sessions,session,Logs the session.\ntasks,session,Runs the tracker.\n',
+    + 'session-logging,session,Sets up session logging.\ntasks,session,Runs the tracker.\n',
   'docs/agents.csv': 'id,kind,path,icon,role\nportable:closer,definition,skills/agents/closer.md,skills/agents/icons/closer.svg,Weighs the findings.\n'
     + 'portable:owner-proxy,definition,skills/agents/owner-proxy.md,,Gives the owner\'s view.\ngold-set:reader,inline,skills/gold-set/SKILL.md,,Labels rows.\n',
   'docs/context-sources.csv': 'id,arrives\n' + ['hook', 'hook', 'hook', 'instructions', 'install', 'message', 'none', 'settings', 'skill', 'tool']
@@ -369,7 +369,7 @@ test('Programs breaks a registry down, packs tiles in order, counts the columns 
   const g = window.Programs.groups(skills, { by: 'group', icons: { session: 'ph-terminal-window' } });
   assert.deepEqual([...g.groups.map(x => [x.key, x.n, x.icon])], [['session', 3, 'ph-terminal-window'], ['prose', 1, ''], ['web', 1, '']],
     'all of them, ties by name, none summed as the rest');
-  assert.deepEqual([...g.groups[0].rows.map(r => r.name)], ['default', 'sessions', 'tasks']);
+  assert.deepEqual([...g.groups[0].rows.map(r => r.name)], ['default', 'session-logging', 'tasks']);
   assert.deepEqual([g.total, g.of], [5, 5]);
   const named = window.Programs.groups(window.Csv.rows(csvs['docs/agents.csv']), { by: 'kind', only: ['definition', 'retired'], labels: { definition: 'agents' } });
   assert.deepEqual([...named.groups.map(x => [x.label, x.n])], [['agents', 2], ['retired', 0]]);
@@ -635,14 +635,14 @@ test('a run of groups panels draws one row of chips that open their rows, and a 
   assert.equal(data.chartTip.body.sourceTip, 'Open skills/manifest.csv', 'the registry, peeked from beside the title');
   const items = [...tip.querySelectorAll('[data-chart-tip-item]')];
   assert.deepEqual(items.map(li => li.querySelector('button').textContent + ' | ' + li.querySelector('p').textContent),
-    ['default | The conventions.', 'sessions | Logs the session.', 'tasks | Runs the tracker.'], 'the registry\'s order');
+    ['default | The conventions.', 'session-logging | Sets up session logging.', 'tasks | Runs the tracker.'], 'the registry\'s order');
   assert.ok(items[0].querySelector('button').classList.contains('font-semibold'), 'a name in bold');
   assert.ok(items[0].querySelector('p').classList.contains('line-clamp-2'), 'its text two lines at most');
   assert.equal(items[0].dataset.file, 'skills/default/SKILL.md', 'the file the declaration\'s template names');
   const opened = [], was = window.open;
   window.open = u => { opened.push(u); };
   try { items[1].querySelector('button').click(); await tick(3); } finally { window.open = was; }
-  assert.deepEqual(opened, ['https://github.com/' + hub + '/blob/codex/program-preview/skills/sessions/SKILL.md'],
+  assert.deepEqual(opened, ['https://github.com/' + hub + '/blob/codex/program-preview/skills/session-logging/SKILL.md'],
     'a name opens its file as the charter does: the deck, or GitHub without it');
   assert.equal(data.chartTip, null, 'and the panel-tip closes');
 

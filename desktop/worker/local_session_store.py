@@ -16,6 +16,7 @@ import re
 import sqlite3
 
 import local_sessions
+import local_session_codec as codec
 
 ROW_LISTS = ('prompts', 'replies', 'calls', 'injected', 'thinking', 'responses',
              'attachments', 'events', 'usage_ledger', 'tool_results', 'turns',
@@ -64,8 +65,10 @@ def union(prior, current, collection=''):
     return sorted(rows.values(), key=order), carried
 
 
-def merge(prior, current):
+def merge(prior, current, load_chunk=None):
     """Union durable evidence, keeping current source classifications intact."""
+    current = codec.decode(current, load_chunk=load_chunk)
+    prior = codec.decode(prior, load_chunk=load_chunk) if prior is not None else None
     if not prior:
         return deepcopy(current)
     if identity(prior) != identity(current) or prior.get('short') != current.get('short'):
@@ -234,13 +237,14 @@ def summary(path, record):
             'parent': record.get('parent'), 'path': path, 'repos': record.get('repos') or []}
 
 
-def stage(records, state):
+def stage(records, state, load_chunk=None):
     """Save evidence outside the checkout before attempting publication."""
     found = []
     # This database belongs to the collector, separate from provider stores.
     # BEGIN IMMEDIATE serializes the read/union/write across worker processes.
     with closing(connect(state)) as conn:
         for path, current in records:
+            current = codec.decode(current, load_chunk=load_chunk)
             if path != local_sessions.record_path(current):
                 raise ValueError('Candidate path does not match its session identity')
             with conn:
@@ -250,7 +254,7 @@ def stage(records, state):
                 if collision and tuple(collision) != identity(current):
                     raise ValueError('Captured join key belongs to another staged session')
                 previous = conn.execute('select body,body_digest from captured where provider=? and session_id=?', identity(current)).fetchone()
-                record = merge(json.loads(previous[0]) if previous else None, current)
+                record = merge(json.loads(previous[0]) if previous else None, current, load_chunk=load_chunk)
                 recalculate(record)
                 body = encode(record)
                 if not previous or previous[0] != body or not previous[1]:
@@ -268,7 +272,7 @@ def summaries(state):
         return [json.loads(row[0]) for row in conn.execute('select summary from captured where summary is not null')]
 
 
-def pending(state, max_records=16, max_bytes=32 * 1024 * 1024):
+def pending(state, max_records=16, max_bytes=32 * 1024 * 1024, load_chunk=None):
     """Yield bounded publication batches, closing the read before networking.
 
     A single large record travels alone. Collection limits never discard any
@@ -285,7 +289,7 @@ def pending(state, max_records=16, max_bytes=32 * 1024 * 1024):
                     (after, max_records)):
                 if batch and size + len(body) > max_bytes:
                     break
-                record = json.loads(body)
+                record = codec.decode(body, load_chunk=load_chunk)
                 batch.append((local_sessions.record_path(record), record, sha or hashlib.sha256(body).hexdigest()))
                 size += len(body)
                 after = rowid
@@ -332,7 +336,8 @@ def prior_records(repository, revision, records, git):
             raise ValueError('Captured source blob unavailable')
         size = int(header[2])
         position = end + 1
-        value = json.loads(bodies[position:position + size])
+        value = codec.decode(bodies[position:position + size],
+                             load_chunk=lambda descriptor: git(repository, 'cat-file', 'blob', descriptor['blob']))
         position += size + 1
         key = identity(value)
         if local_sessions.record_path(value) != path:

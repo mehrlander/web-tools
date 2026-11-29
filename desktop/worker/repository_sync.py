@@ -179,11 +179,11 @@ def _clean(path, git):
     flags = git(path, 'ls-files', '-v', '-z', strip=False, timeout=20)
     if flags is None:
         raise Blocked('git-unavailable')
-    if any(row and (row[0] == 'S' or row[0].islower()) for row in flags.split('\x00')):
-        raise Blocked('index-flags')
     sparse = git(path, 'config', '--bool', 'core.sparseCheckout')
     if sparse == 'true':
         raise Blocked('sparse-checkout')
+    if any(row and (row[0] == 'S' or row[0].islower()) for row in flags.split('\x00')):
+        raise Blocked('index-flags')
 
 
 def _remote_ref(path, branch, target, git):

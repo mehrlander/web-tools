@@ -7,14 +7,19 @@ namespace WebTools.Desktop;
 public sealed class RepositoryRefreshSchedule
 {
     private readonly object gate = new();
+    private readonly TimeProvider clock;
     private readonly Dictionary<string, long?> busy = [];
     private readonly Dictionary<string, RepositorySyncJob> jobs = [];
     private RepositorySyncJob? lastCompleted;
     private DateTimeOffset? scanStartedAt;
+    private DateTimeOffset nextAutomaticFetch = DateTimeOffset.MinValue;
+    private bool automaticPass;
     private long generation;
     private readonly Channel<bool> wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) {
         SingleReader = true, FullMode = BoundedChannelFullMode.DropWrite
     });
+
+    public RepositoryRefreshSchedule(TimeProvider? clock = null) => this.clock = clock ?? TimeProvider.System;
 
     public IReadOnlyList<string> BusyKeys { get { lock (gate) return busy.Keys.ToList(); } }
     public RepositorySyncProgress Progress => Observe().Sync;
@@ -32,8 +37,19 @@ public sealed class RepositoryRefreshSchedule
     {
         lock (gate) {
             if (!busy.TryAdd(key, null)) return false;
-            jobs[key] = new(key, updateMain ? "update" : "check", DateTimeOffset.UtcNow);
+            jobs[key] = new(key, updateMain ? "update" : "check", clock.GetUtcNow());
             return true;
+        }
+    }
+
+    public IReadOnlyList<string> TryQueueAutomatic(IEnumerable<string> keys)
+    {
+        lock (gate) {
+            if (automaticPass || busy.Count != 0 || clock.GetUtcNow() < nextAutomaticFetch) return [];
+            var queued = new List<string>();
+            foreach (var key in keys) if (TryQueue(key, updateMain: true)) queued.Add(key);
+            automaticPass = queued.Count != 0;
+            return queued;
         }
     }
 
@@ -42,7 +58,7 @@ public sealed class RepositoryRefreshSchedule
         lock (gate) {
             if (!jobs.TryGetValue(key, out var job) || job.StartedAt.HasValue || job.FinishedAt.HasValue
                 || jobs.Values.Any(j => j.StartedAt.HasValue && !j.FinishedAt.HasValue)) return false;
-            jobs[key] = job with { StartedAt = DateTimeOffset.UtcNow };
+            jobs[key] = job with { StartedAt = clock.GetUtcNow() };
             return true;
         }
     }
@@ -63,7 +79,7 @@ public sealed class RepositoryRefreshSchedule
         lock (gate) {
             if (!busy.TryGetValue(key, out var completed) || completed.HasValue) return;
             busy[key] = ++generation;
-            jobs[key] = lastCompleted = jobs[key] with { FinishedAt = DateTimeOffset.UtcNow, Outcome = FetchOutcome(output) };
+            jobs[key] = lastCompleted = jobs[key] with { FinishedAt = clock.GetUtcNow(), Outcome = FetchOutcome(output) };
         }
         wake.Writer.TryWrite(true);
     }
@@ -76,7 +92,7 @@ public sealed class RepositoryRefreshSchedule
     public IReadOnlyDictionary<string, long> BeginScan()
     {
         lock (gate) {
-            scanStartedAt = DateTimeOffset.UtcNow;
+            scanStartedAt = clock.GetUtcNow();
             return busy.Where(p => p.Value.HasValue).ToDictionary(p => p.Key, p => p.Value.GetValueOrDefault());
         }
     }
@@ -88,11 +104,19 @@ public sealed class RepositoryRefreshSchedule
 
     public void Published(IReadOnlyDictionary<string, long> started)
     {
-        lock (gate) foreach (var (key, observed) in started)
-            if (busy.TryGetValue(key, out var completed) && completed == observed) {
-                busy.Remove(key);
-                jobs.Remove(key);
+        lock (gate) {
+            foreach (var (key, observed) in started)
+                if (busy.TryGetValue(key, out var completed) && completed == observed) {
+                    busy.Remove(key);
+                    jobs.Remove(key);
+                }
+            // Start the quiet interval only after the whole pass is visible.
+            // Early publications must not requeue repositories still in that pass.
+            if (automaticPass && busy.Count == 0) {
+                automaticPass = false;
+                nextAutomaticFetch = clock.GetUtcNow().AddMinutes(5);
             }
+        }
     }
 
     public async Task WaitForScan(TimeSpan interval, CancellationToken stop)
@@ -148,6 +172,15 @@ public sealed class RepositoryReader
             var added = false;
             foreach (var group in groups) if (refresh.TryQueue(group.Key, updateMain)) { requests.Writer.TryWrite(new(group.Key, updateMain)); added = true; }
             return added ? 202 : 409;
+        }
+    }
+
+    private void RequestAutomaticFetch()
+    {
+        lock (gate) {
+            if (latest is null) return;
+            var keys = latest.Repositories.Where(r => r.Url is not null).Select(r => r.Key);
+            foreach (var key in refresh.TryQueueAutomatic(keys)) requests.Writer.TryWrite(new(key, true));
         }
     }
 
@@ -283,7 +316,6 @@ public sealed class RepositoryReader
         var fetching = FetchLoop(stop);
         Task fileSampling = Task.CompletedTask;
         var observed = false;
-        var nextFetch = DateTimeOffset.MinValue;
         try {
             do {
                 var published = await Scan(stop);
@@ -294,10 +326,7 @@ public sealed class RepositoryReader
                     // visible before either metadata walk can compete with it.
                     fileSampling = FilesLoop(stop);
                 }
-                if (observed && DateTimeOffset.UtcNow >= nextFetch) {
-                    RequestFetch("all", updateMain: true);
-                    nextFetch = DateTimeOffset.UtcNow.AddMinutes(5);
-                }
+                if (observed) RequestAutomaticFetch();
                 await refresh.WaitForScan(TimeSpan.FromSeconds(10), stop);
             } while (!stop.IsCancellationRequested);
         } catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
