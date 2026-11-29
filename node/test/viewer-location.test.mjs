@@ -14,15 +14,18 @@ const { window } = makeWindow({
 const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/alpineComponents/viewer.js']);
 const show = (id, file, origin) => Object.assign(Alpine.$data(window.document.getElementById(id)), { file, content: '# T\n', mode: 'raw', origin });
 
-test('the line reads repository, ref and folder, with the branch for a pinned commit', () => {
+test('the line names the folder while the full address retains the branch and commit', () => {
   const d = show('asks', 'app/reversions/README.md', { repo: 'mehrlander/budget-drs', ref: 'd9706d517712', branch: 'codex/fund-reversions' });
-  assert.equal(d.locationLine, 'budget-drs@codex/fund-reversions · app/reversions');
+  assert.equal(d.locationLine, 'app/reversions');
   assert.equal(d.fullAddress, 'mehrlander/budget-drs@codex/fund-reversions@d9706d517712:app/reversions/README.md');
+  d.origin = { repo: 'mehrlander/budget-drs', ref: 'main' };
+  assert.equal(d.locationLine, 'app/reversions', 'changing the version preserves the visible location');
+  assert.equal(d.fullAddress, 'mehrlander/budget-drs@main:app/reversions/README.md');
 });
 
 test('a file at the root of a branch has no folder to name', () => {
   const d = show('asks', 'README.md', { repo: 'mehrlander/home', ref: 'main' });
-  assert.equal(d.locationLine, 'home@main');
+  assert.equal(d.locationLine, '');
   assert.equal(d.fullAddress, 'mehrlander/home@main:README.md');
 });
 
