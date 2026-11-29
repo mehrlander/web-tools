@@ -156,3 +156,4 @@ denied=false;await poll();click('[data-view=now]');
 check(doc.querySelector('#panel-files').inert,'Leaving Files returns to the selected main view.');
 check(requests.every(r=>!r.method||r.method==='GET'),'Browsing only issues read requests.');
 console.log(`${checks} explorer routing, filtering, refresh and privacy checks passed.`);dom.window.close();
+await import('./workspace-layout-ui-checks.mjs');

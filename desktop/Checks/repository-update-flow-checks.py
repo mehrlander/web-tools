@@ -360,7 +360,7 @@ class FreshFetchChecks(unittest.TestCase):
         if args[0] == 'fetch': return '' if self.fetch_ok else None
         raise AssertionError('Unexpected Git command: ' + repr(args))
 
-    def update(self, entries, source, state, git):
+    def update(self, entries, source, state, git, *, root=None):
         self.assertEqual(entries, [self.entry])
         self.assertEqual(source['tips']['main'], TARGET)
         self.assertIsNone(source['notice'])

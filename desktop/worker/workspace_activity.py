@@ -16,12 +16,14 @@ import re
 import sqlite3
 import stat
 import subprocess
+import time
 from urllib.parse import unquote, urlsplit
 
 from repository_process import run_bounded
 
 
 MAX_ROWS = 1024
+MAX_CATALOG_SCAN = 65_536
 MAX_FILES = 1024
 MAX_TAIL = 64 * 1024
 MAX_TOTAL_READ = 16 * 1024 * 1024
@@ -116,12 +118,30 @@ def _connection(path):
         raise EvidenceError() from None
 
 
-def _rows(path, table, columns, where='1=1'):
+def _rows(path, table, columns, where='1=1', *, target=None):
     try:
         with closing(_connection(path)) as conn:
             known = {row[1] for row in conn.execute('PRAGMA table_info(' + table + ')')}
             if not set(columns).issubset(known):
                 raise EvidenceError()
+            if target is not None:
+                normalized = _path(target)
+                if normalized is None or 'cwd' not in known:
+                    raise EvidenceError()
+                deadline, examined = time.monotonic() + 2, [0]
+
+                def relevant(value):
+                    examined[0] += 1
+                    if examined[0] > MAX_CATALOG_SCAN or time.monotonic() > deadline:
+                        raise EvidenceError()
+                    scope = _path(value)
+                    # Unknown scopes remain relevant, so malformed metadata
+                    # cannot turn a blocked repository into an idle one.
+                    return scope is None or _overlap(normalized, scope)
+
+                conn.create_function('workspace_scope', 1, relevant)
+                conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
+                where = '(' + where + ') AND workspace_scope(cwd)'
             rows = conn.execute('SELECT ' + ','.join(columns) + ' FROM ' + table + ' WHERE ' + where + ' LIMIT ?', (MAX_ROWS + 1,)).fetchall()
             if len(rows) > MAX_ROWS:
                 raise EvidenceError()
@@ -255,7 +275,7 @@ def _since(path, root, offset, budget):
         raise EvidenceError() from None
 
 
-def _catalog(root):
+def _catalog(root, target=None):
     databases = list(root.glob('state_*.sqlite'))
     if len(databases) > 32:
         raise EvidenceError()
@@ -271,7 +291,7 @@ def _catalog(root):
         requested.append(modified)
     if {'source', 'thread_source'}.issubset(columns):
         requested.extend(('source', 'thread_source'))
-    rows = _rows(database, 'threads', requested, 'archived=0')
+    rows = _rows(database, 'threads', requested, 'archived=0', target=target)
     records = []
     for values in rows:
         row = dict(zip(requested, values))
@@ -412,7 +432,7 @@ def _codex(profile, target, budget, state=None):
     if not root.exists():
         return None
     relevant_rows = []
-    for row in _catalog(root):
+    for row in _catalog(root, target=target):
         # Exclude only the exact read-only internal approval role.
         if _guardian(row):
             continue

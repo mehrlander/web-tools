@@ -14,6 +14,7 @@ public sealed class ActivityCollector
     private readonly SessionLinkRunner sessionLinks = new();
     private ErrandReader? reader;
     private string root = "";
+    private string privateRepository = "";
     private DateTimeOffset processesChecked;
     private List<ApplicationSignal> applications = [];
     private DaemonSignal daemon = new("unknown", "Checking the worker process.", null);
@@ -36,9 +37,11 @@ public sealed class ActivityCollector
             do {
                 try {
                     var settings = UserSettings.Load();
-                    if (reader is null || root != settings.RepositoriesRoot) {
+                    var repository = settings.PrivateRepositoryPath;
+                    if (reader is null || root != settings.RepositoriesRoot || privateRepository != repository) {
                         root = settings.RepositoriesRoot;
-                        Volatile.Write(ref reader, new ErrandReader(Path.Combine(root, "web-tools-private")));
+                        privateRepository = repository;
+                        Volatile.Write(ref reader, new ErrandReader(privateRepository));
                         processesChecked = default;
                     }
                     var active = reader;
@@ -48,7 +51,7 @@ public sealed class ActivityCollector
                         HasLocalOutput = Directory.Exists(LenovoSignals.Outbox(j.Id)) }).ToList() };
                     var now = DateTimeOffset.UtcNow;
                     if (now - processesChecked > TimeSpan.FromSeconds(10)) {
-                        daemon = LenovoSignals.Daemon(Path.Combine(root, "web-tools-private"));
+                        daemon = LenovoSignals.Daemon(privateRepository);
                         applications = LenovoSignals.Applications();
                         processesChecked = now;
                     }
