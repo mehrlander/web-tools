@@ -7,8 +7,8 @@
 <title>Toss Render</title>
 
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🥏</text></svg>">
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link data-toss-equipment="theme" href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
+<script data-toss-equipment="utilities" src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
 
 <!--
   toss-render.html — full-viewport render of HTML that GitHub Pages isn't
@@ -1330,19 +1330,103 @@ document.addEventListener('click',function(e){
   // are ids, text: or css: (the kit's header). Only when asked: a fragment with
   // no look key leaves the page byte for byte as it was, and a failed fetch
   // leaves it as it was too, since a page without its marker still renders.
-  async function withLook(text, frag, lib) {
+  // Top-mode pages have no shell to supply the FAB. A plain page gets the
+  // same loader boot as any Web Tools page; gh-boot owns the FAB and Alpine.
+  // Keep this optional: a failed equipment load must leave the page and its
+  // walkthrough usable. A page that boots itself remains responsible for its
+  // own boot sequence.
+  async function lookEquipment(lib, load = src => import(src)) {
+    try {
+      if (window.__pageBoot) { try { await window.__pageBoot; } catch (e) {} }
+      if (document.documentElement.hasAttribute('data-no-fab') || document.body?.hasAttribute('data-no-fab') ||
+          document.querySelector('[x-data^="fab"]') || window.gh?.load) return;
+      await load('https://mehrlander.github.io/web-tools/lib/entry.js?ref=' + encodeURIComponent(lib || 'main'));
+    } catch (e) { console.warn('Walkthrough equipment failed to load; the page remains usable.', e); }
+  }
+
+  // DaisyUI's full bundle includes its own global reset. Use its official
+  // chunk manifest to keep the same components and palette without changing
+  // a plain page's headings, margins or root colours. One combined stylesheet
+  // keeps the manifest's imports from becoming dozens of browser requests.
+  async function lookThemeHref(href) {
+    const source = new URL(href);
+    const pkg = source.pathname.match(/(?:^|\/)npm\/daisyui@[^/,]+/i)?.[0].replace(/^\//, '');
+    if (!pkg) throw new Error('The shell theme does not name a DaisyUI package.');
+    const manifest = source.origin + '/' + pkg + '/chunks.css';
+    const cache = lookThemeHref.cache || (lookThemeHref.cache = new Map());
+    if (!cache.has(manifest)) cache.set(manifest, (async () => {
+      const res = await fetch(manifest);
+      if (!res.ok) throw new Error('DaisyUI chunks could not be read (HTTP ' + res.status + ').');
+      const css = await res.text();
+      const paths = [...css.matchAll(/@import\s+url\(\s*["']?([^\s"'()]+)["']?\s*\)\s*;/gi)].map(m => m[1]);
+      const keep = paths.filter(p => /^(?:components|utilities|colors)\/[\w.-]+\.css$/.test(p) ||
+        p === 'base/properties.css' || p === 'base/svg.css');
+      if (!keep.some(p => p.startsWith('components/'))) throw new Error('DaisyUI chunks contain no components.');
+      return source.origin + '/combine/' + ['themes.css', ...keep].map(p => pkg + '/' + p).join(',');
+    })());
+    return cache.get(manifest);
+  }
+
+  async function withLook(text, frag, lib, top = false, source = text) {
     if (!/(?:^|&)(?:show|tap|walkthrough|steps|intro)=/.test(frag || '')) return text;
+    // Match scripts, so a source link or a paragraph about a bundle is not a
+    // second boot. Inline pre-builds expose gh or __ghBlobBoot themselves.
+    // Inspect the page before the address prelude: its selection can name a
+    // loader or bundle as data without the page actually loading that file.
+    const scripts = source.match(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi) || [];
+    const boots = scripts.some(s => /(?:lib\/(?:entry|gh-api)\.js|dist\/(?:app|web-tools)\.js|window\.(?:__ghBlobBoot|gh)\s*=)/.test(s));
+    const ownsFab = /\bx-data\s*=\s*["']\s*fab(?:\s*\(|\s*["'])/.test(source);
+    const optedOut = /<(?:html|body)\b[^>]*\bdata-no-fab(?:\s|=|>)/i.test(source);
+    let tags = '';
+    if (top && !boots && !ownsFab && !optedOut) {
+      // The shell's stack, kept in one place above. A plain page may already
+      // bring one half of it; keep that copy and add only the missing half.
+      try {
+        let equipment = '';
+        for (const asset of document.querySelectorAll('head [data-toss-equipment]')) {
+          const theme = asset.dataset.tossEquipment === 'theme';
+          const present = theme
+            ? /<link\b[^>]*\bhref\s*=\s*["'][^"']*daisyui/i.test(source)
+            : /<script\b[^>]*\bsrc\s*=\s*["'][^"']*@tailwindcss\/browser/i.test(source);
+          if (present) continue;
+          if (theme) {
+            const link = asset.cloneNode(true);
+            link.href = await lookThemeHref(asset.href);
+            equipment += link.outerHTML;
+          } else {
+            // An explicit import prevents the browser compiler from adding
+            // Tailwind's default import, which includes its global preflight.
+            // Create the non-CSS input through the DOM: document.write's
+            // preload scanner otherwise requests these virtual imports from
+            // the page's base URL before Tailwind can consume them.
+            const config = '@layer theme, base, components, utilities;' +
+              '@import "tailwindcss/theme.css" layer(theme);@import "tailwindcss/utilities.css" layer(utilities);';
+            const init = '(function(){var s=document.createElement("style");s.type="text/tailwindcss";' +
+              's.textContent=' + JSON.stringify(config) + ';document.head.appendChild(s);}());';
+            equipment += '<script>' + escapeClose(init, 'script') + '<\/script>' + asset.outerHTML;
+          }
+        }
+        const boot = lookEquipment.toString() + '\nlookEquipment(' + JSON.stringify(lib || 'main') + ');';
+        tags = equipment + '<script type="module">' + escapeClose(boot, 'script') + '<\/script>';
+      } catch (e) {
+        // The compact walkthrough remains available with its own exit when
+        // its optional styling stack cannot be supplied without a reset.
+        console.warn('Walkthrough equipment styles could not be loaded; keeping the page unchanged.', e);
+      }
+    }
     // Loading a kit, not naming it: a page that links to look.js's source must
     // still get the kit. A second copy would be harmless (look.js defers to
     // the first), so the test errs toward fetching.
     const LOOK = /<script\b[^>]*\bsrc\s*=\s*["'][^"']*kits\/look\.js|gh\.load\(\s*["']kits\/look\.js|window\.Look\s*=(?!=)/;
     const LAND = /<script\b[^>]*\bsrc\s*=\s*["'][^"']*kits\/land\.js|gh\.load\(\s*["']kits\/land\.js|window\.Land\s*=(?!=)/;
-    if (LOOK.test(text)) return text;
-    const want = (LAND.test(text) ? [] : ['lib/kits/land.js']).concat('lib/kits/look.js');
-    let kits;
-    try { kits = await Promise.all(want.map(p => ghText('mehrlander', 'web-tools', lib, p))); }
-    catch (e) { return text; }
-    const tags = kits.map(src => '<script>' + escapeClose(src, 'script') + '<\/script>').join('');
+    if (!LOOK.test(text)) {
+      const want = (LAND.test(text) ? [] : ['lib/kits/land.js']).concat('lib/kits/look.js');
+      try {
+        const kits = await Promise.all(want.map(p => ghText('mehrlander', 'web-tools', lib, p)));
+        tags += kits.map(src => '<script>' + escapeClose(src, 'script') + '<\/script>').join('');
+      } catch (e) { /* the page and any equipment boot still run */ }
+    }
+    if (!tags) return text;
     const end = text.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
     return end === -1 ? text + tags : text.slice(0, end) + tags + text.slice(end);
   }
@@ -1517,7 +1601,7 @@ document.addEventListener('click',function(e){
     if (TOP && topHidden().some(k => k !== 'top' && param(k))) {
       topAddressInQuery(pageFrag);
       // withLook runs on addressHtml's output: addressHtml writes its prelude at the first <head> or <html> in its text.
-      return writeTop(await withLook(addressHtml(baked, { ...opts, top: { addr, repo: repoKey, path } }), pageFrag, lib));
+      return writeTop(await withLook(addressHtml(baked, { ...opts, top: { addr, repo: repoKey, path } }), pageFrag, lib, true, baked));
     }
     showTrusted(await withLook(addressHtml(baked, opts), pageFrag, lib),
       'Toss · ' + name + (ref ? '@' + ref : '') + '/' + path, addr, pageFrag);
