@@ -11,7 +11,7 @@ Making the container smaller (clone shape, cleanup, a size report) belongs to th
 | Term | Meaning here |
 | --- | --- |
 | Discovery | the [Discovery program](https://github.com/mehrlander/web-tools/blob/main/programs/discovery/README.md), the owner's research program; its [standing session](https://claude.ai/code/session_01Ug8CX8xBZW2Tc9WYVN3zPH) took the measurements credited to it below |
-| stage | `/tmp/sessions-stage`, a folder outside the checkout where `record.py` writes the record before it is published (`SESSIONS_STAGE` overrides it) |
+| stage | `/tmp/sessions-stage`, a folder outside the checkout where [`record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py) writes the record before it is published (`SESSIONS_STAGE` overrides it) |
 | sidecar | a file beside the record that a writer derives from the same transcript, under `sessions/reading/`, `sessions/compactions/` or `sessions/usage/` |
 | topics companion | a model's summary of one record, written to `sessions/topics/` on the `background` branch by [`poll_followup.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/poll_followup.py); it stores the blob id of the record it summarized as `source_blob` |
 | `CARRIED` | the table in [`record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py) that gives each row list (`calls`, `prompts`, `replies` and the rest) a key; a row read twice under one key is kept once |
@@ -59,7 +59,7 @@ Readings of 2026-11-29 at `origin/main` commit [`435bbacc`](https://github.com/m
 | Set | Files | Size |
 | --- | --- | --- |
 | Records matching `sessions/YYYY/MM/<day>-<short>.json` | 1,990 | 4.84 GB |
-| of which an 8-character short id (Claude Code records from `record.py`, by naming) | 860 | 2.84 GB |
+| of which an 8-character short id (Claude Code records from [`record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py), by naming) | 860 | 2.84 GB |
 | of which a 16-character short id (Codex 953, Gemini 177, read from each file's `assistant` field) | 1,130 | 2.00 GB |
 | Lenovo evidence chunks under `sessions/evidence/` | 37 | 0.72 GB |
 | The whole tree | 7,177 | 5.86 GB |
@@ -72,7 +72,7 @@ At that commit, the `sessions/` files measure 2.93 GB (2.73 GiB) and the tree 3.
 
 After that commit, the Lenovo's "Capture local session evidence" commits added records. The Lenovo's records grew from 734 files and 0.03 GB to 1,130 files and 2.00 GB. That growth accounts for most of the difference.
 
-In the 24 hours before `435bbacc`, `main` took 777 commits. Of those, 317 were `sync.sh` commits ("sessions: …") and 99 were Lenovo captures.
+In the 24 hours before [`435bbacc`](https://github.com/mehrlander/web-tools-private/commit/435bbacc7383f0734809ed15d1b67abe735fa128), `main` took 777 commits. Of those, 317 were [`sync.sh`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/sync.sh) commits ("sessions: …") and 99 were Lenovo captures.
 
 In the same window, the record [`2026-11-26-28cc5a0f`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/2026/11/2026-11-26-28cc5a0f.json) was published 92 times. It is now 14.1 MB.
 
@@ -92,7 +92,7 @@ The largest record, [`2026-10-22-be83ffa6`](https://github.com/mehrlander/web-to
 | [`local_sessions.py`](https://github.com/mehrlander/web-tools/blob/main/desktop/worker/local_sessions.py), [`local_session_codec.py`](https://github.com/mehrlander/web-tools/blob/main/desktop/worker/local_session_codec.py) | Lenovo Codex and Gemini records; evidence chunks in `sessions/evidence/` | Lenovo capture commits |
 | [`import_antigravity.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/import_antigravity.py) | Antigravity records, schema 12 | by hand |
 
-The three sidecar writers read the record from the stage. The evidence chunks from [web-tools#1461](https://github.com/mehrlander/web-tools/pull/1461) (landed through [web-tools#1521](https://github.com/mehrlander/web-tools/pull/1521)) and [web-tools-private#234](https://github.com/mehrlander/web-tools-private/pull/234) move the bulk of a large Lenovo record into separate files. They apply to the Lenovo writer, not to `record.py`.
+The three sidecar writers read the record from the stage. The evidence chunks from [web-tools#1461](https://github.com/mehrlander/web-tools/pull/1461) (landed through [web-tools#1521](https://github.com/mehrlander/web-tools/pull/1521)) and [web-tools-private#234](https://github.com/mehrlander/web-tools-private/pull/234) move the bulk of a large Lenovo record into separate files. They apply to the Lenovo writer, not to [`record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py).
 
 ## Readers
 
@@ -101,7 +101,7 @@ The list comes from searching both repositories' `main` for record paths and rec
 | Reader | Reads |
 | --- | --- |
 | [`session-brief.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/session-brief.js) | one record by path; record list by recursive tree read |
-| [`session.html`](https://github.com/mehrlander/web-tools/blob/main/pages/session.html), [`turn.html`](https://github.com/mehrlander/web-tools/blob/main/pages/turn.html) | through `session-brief.js` |
+| [`session.html`](https://github.com/mehrlander/web-tools/blob/main/pages/session.html), [`turn.html`](https://github.com/mehrlander/web-tools/blob/main/pages/turn.html) | through [`session-brief.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/session-brief.js) |
 | [`turn-views.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/turn-views.js) | one turn, cut from the whole record |
 | [`standing.html`](https://github.com/mehrlander/web-tools/blob/main/pages/standing.html), [`CloudSessions.cs`](https://github.com/mehrlander/web-tools/blob/main/desktop/Core/CloudSessions.cs) | record path, for a link |
 | [`estate.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/estate.js) | one record by path (Sessions view) |
@@ -125,7 +125,7 @@ The list comes from searching both repositories' `main` for record paths and rec
 
 Each Stop writes one shard; the head lists the shards.
 
-- **Writer.** `record.py` keeps building the whole record in the stage. The sidecar writers keep reading it there. A new step compares that record with the published shards by the `CARRIED` row keys. It writes the remaining rows as the next shard. A published row whose content changed, such as a background agent's entry, goes into the new shard; the later copy wins. `sync.sh` publishes the head and the new shard in place of the whole record.
+- **Writer.** [`record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py) keeps building the whole record in the stage. The sidecar writers keep reading it there. A new step compares that record with the published shards by the `CARRIED` row keys. It writes the remaining rows as the next shard. A published row whose content changed, such as a background agent's entry, goes into the new shard; the later copy wins. [`sync.sh`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/sync.sh) publishes the head and the new shard in place of the whole record.
 - **Readers.** One assembling function per language, JavaScript and Python, reads the head and its shards. It returns the object readers get today. The readers in the table above that open record content call it. Readers that compare a blob id with `source_blob` compare the head's blob id. That id changes at each Stop, as the record's does now.
 - **Existing records.** They stay whole (see the completion step).
 - **Cost.** Discovery's synthetic test measured this option (second table under "The problem").
@@ -138,7 +138,7 @@ Each Stop writes one shard; the head lists the shards.
 
 ### The gzip measurement
 
-Two successive published versions of `2026-11-26-28cc5a0f` (commits [`80c9b6ff`](https://github.com/mehrlander/web-tools-private/commit/80c9b6ff33a242aecdba2f860e455aa1f673a057) and [`435bbacc`](https://github.com/mehrlander/web-tools-private/commit/435bbacc7383f0734809ed15d1b67abe735fa128)), 14.0 MB and 14.1 MB, were each written with `git hash-object` into an empty repository. They were packed with `git pack-objects --window=10 --depth=50`:
+Two successive published versions of [`2026-11-26-28cc5a0f`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/2026/11/2026-11-26-28cc5a0f.json) (commits [`80c9b6ff`](https://github.com/mehrlander/web-tools-private/commit/80c9b6ff33a242aecdba2f860e455aa1f673a057) and [`435bbacc`](https://github.com/mehrlander/web-tools-private/commit/435bbacc7383f0734809ed15d1b67abe735fa128)), 14.0 MB and 14.1 MB, were each written with `git hash-object` into an empty repository. They were packed with `git pack-objects --window=10 --depth=50`:
 
 | Pack contents | Plain JSON | `gzip -9` |
 | --- | --- | --- |
@@ -146,7 +146,7 @@ Two successive published versions of `2026-11-26-28cc5a0f` (commits [`80c9b6ff`]
 | both versions | 3,011,646 bytes | 5,911,274 bytes |
 | cost of the second version | 34,723 bytes | 2,972,084 bytes |
 
-Git stored the plain second version as a 35 KB delta. It could not delta the gzipped second version, which cost 2.97 MB, about 86 times as much.
+Git stored the plain second version as a delta. It could not delta the gzipped second version, which cost about 86 times as much (table above).
 
 ## Recommendation
 
@@ -160,25 +160,25 @@ Option (a). Discovery's synthetic test is the one measurement that compares form
 
 ### Tree size
 
-At 317 `sync.sh` commits a day, shards add about 317 tree entries a day to a tree of 7,177. GitHub truncates a recursive tree read past 100,000 entries, and `session-brief.js`, `sessions-crawl.js` and other estate readers list web-tools-private that way. At that rate the tree reaches 100,000 entries in about 290 days (inferred from one day's rate).
+At 317 [`sync.sh`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/sync.sh) commits a day, shards add about 317 tree entries a day to a tree of 7,177. GitHub truncates a recursive tree read past 100,000 entries, and [`session-brief.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/session-brief.js), [`sessions-crawl.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/sessions-crawl.js) and other estate readers list web-tools-private that way. At that rate the tree reaches 100,000 entries in about 290 days (inferred from one day's rate).
 
 Decision: compact a session's shards once its head's `ended` is more than seven days old and no Stop has touched it since. A step in [`activity-cache.yml`](https://github.com/mehrlander/web-tools/blob/main/.github/workflows/activity-cache.yml) merges the shards into files of up to 10 MB each. It then rewrites the head's list. Reason: the job already reads each changed record on an hourly pass. The 10 MB bound brings the entry count back to about one per 10 MB of record. That is close to today's one per session. Compaction writes each session's rows once more, a one-time cost of about S per session.
 
 ### Partial reads
 
-Decision: `turn.html` keeps reading the assembled record. Reason: a turn's rows can depend on shards outside its time window, through `same_as` values and through rows a later shard replaced. A read of the window's shards alone could then show stale or incomplete rows.
+Decision: [`turn.html`](https://github.com/mehrlander/web-tools/blob/main/pages/turn.html) keeps reading the assembled record. Reason: a turn's rows can depend on shards outside its time window, through `same_as` values and through rows a later shard replaced. A read of the window's shards alone could then show stale or incomplete rows.
 
 ### The Lenovo writer
 
-Decision: the Lenovo writer keeps whole records. Reason: its records are captured after the session rather than at each Stop. The largest, at 31.1 MB, changed in two commits, and its bulk already sits in evidence chunks.
+Decision: the Lenovo writer keeps whole records. Reason: its records are captured after the session rather than at each Stop. Its records change rarely, as the counts above show, and their bulk already sits in evidence chunks.
 
 ## Migration
 
 1. **Readers.** Add the assembling function in JavaScript and in Python, with a test that a record split into shards assembles to the same object. Point the readers above that open record content at it. A file with no `shards` field is read whole, as today.
-2. **Writer behind a setting.** Add the shard step to `on-stop.sh` behind an environment variable, for sessions with no record on `main` yet. A test checks at each Stop that the published head and shards assemble to the stage's record. Pass: 50 Stops across at least three sessions with the check passing at each Stop.
-3. **On for new sessions.** Turn the setting on by default. A session keeps the format it started with. A session running an older `on-stop.sh` keeps writing whole records, which the stage 1 readers read.
+2. **Writer behind a setting.** Add the shard step to [`on-stop.sh`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/on-stop.sh) behind an environment variable, for sessions with no record on `main` yet. A test checks at each Stop that the published head and shards assemble to the stage's record. Pass: 50 Stops across at least three sessions with the check passing at each Stop.
+3. **On for new sessions.** Turn the setting on by default. A session keeps the format it started with. A session running an older [`on-stop.sh`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/on-stop.sh) keeps writing whole records, which the stage 1 readers read.
 4. **Completion.** Seven days after stage 3, check:
-   - Pass: no Claude Code record whose `started` is after the stage 3 commit is a whole file. Fail: find the checkout running the older `on-stop.sh` and update it, then restart the seven days.
+   - Pass: no Claude Code record whose `started` is after the stage 3 commit is a whole file. Fail: find the checkout running the older [`on-stop.sh`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/on-stop.sh) and update it, then restart the seven days.
    - Pass: in a shallow clone like Discovery's, a fetch 23 commits behind completes in under one minute, against Discovery's ten minutes. Fail: turn the setting off, report the measures, and revisit the inferred cost explanation above.
    - Record commits per day, history added per day and the tree's entry count, for comparison with the figures above.
 
