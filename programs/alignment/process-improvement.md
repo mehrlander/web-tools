@@ -30,7 +30,7 @@ The [four-stage visualization](../../docs/prototypes/work-channels.html) compare
 
 **Proposed change:** connect a Codex wake mechanism to existing ticket pickup and return. Claude can follow the same investigation. Grok first needs recipient support as well as wake and return adapters.
 
-**First trial:** after a connection can start Codex from a queued ticket, compare one owner-started ticket with one automatically started ticket of similar scope. Use `open_to: ["codex"]` so Gemini cannot claim the test request. Each ticket makes a narrow, reversible fixture edit and ends in a draft PR. Trace the request through its claim to the result naming that PR. The pair checks the connection; a performance comparison needs repeated comparable requests.
+**First trial:** after a connection can start Codex from a queued ticket, compare one owner-started ticket with one automatically started ticket of similar scope. Use `open_to: ["codex"]` so Gemini cannot claim the test request. Each ticket makes a narrow, reversible fixture edit and ends in a draft PR. Trace the request through its claim to the result naming that PR. The pair checks the connection.
 
 Record request-to-claim time, claim-to-result time and owner prompts per completed request. Count failures, cancellations, duplicate executions and claims without a terminal result. Prefer a route that reduces owner prompts while preserving a traceable result and recovery from failure.
 

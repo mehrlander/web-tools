@@ -7,7 +7,7 @@ description: "Assess an existing workflow, compare current and proposed operatio
 
 ## Premise
 
-Support for understanding and improving recurring work across people, tools and records. Read the process at the boundary of the outcome the user wants: a change to one step can move waiting or rework to another step.
+Understand and improve recurring work across people, tools and records. Include the steps, waits and rework that affect the user's outcome: a change to one step can move waiting or rework to another step.
 
 ## Goal and output
 
