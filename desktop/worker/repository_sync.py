@@ -19,9 +19,10 @@ import workspace_activity
 REASONS = frozenset((
     'fetch-failed', 'update-unavailable', 'fetch-stale', 'invalid-source',
     'no-default-worktree', 'ambiguous-default-worktree', 'identity-changed',
-    'refs-changed', 'git-unavailable', 'git-operation', 'updater-busy',
+    'refs-changed', 'refs-unavailable', 'git-unavailable', 'git-operation', 'updater-busy',
     'local-changes', 'index-flags', 'sparse-checkout', 'local-commits',
     'history-unavailable', 'active-session', 'activity-unavailable',
+    'activity-process-unavailable', 'activity-provider-unavailable',
     'activity-uncertain', 'merge-failed', 'verification-failed',
     'post-update-changes', 'ignored-collision'))
 MAX_ENTRIES = 256
@@ -185,6 +186,14 @@ def _clean(path, git):
         raise Blocked('sparse-checkout')
 
 
+def _remote_ref(path, branch, target, git):
+    observed = git(path, 'rev-parse', '--verify', 'refs/remotes/origin/' + branch + '^{commit}')
+    if not isinstance(observed, str) or not SHA.fullmatch(observed):
+        raise Blocked('refs-unavailable')
+    if observed != target:
+        raise Blocked('refs-changed')
+
+
 def _activity(path, profile, activity_probe, state=None):
     try:
         result = activity_probe(path, profile) if activity_probe is not None else workspace_activity.probe(path, profile, state=state)
@@ -256,8 +265,7 @@ def sync_default(entries, source, state, git, *, profile=None, activity_probe=No
         initial = _identity(entry, branch, git)
         with _lock(state, initial['common']):
             _operations(initial, branch)
-            if git(path, 'rev-parse', '--verify', 'refs/remotes/origin/' + branch + '^{commit}') != target:
-                raise Blocked('refs-changed')
+            _remote_ref(path, branch, target, git)
             _clean(path, git)
             if initial['head'] == target:
                 result.update(state='current', reason=None)
@@ -272,8 +280,7 @@ def sync_default(entries, source, state, git, *, profile=None, activity_probe=No
             latest = _identity(entry, branch, git)
             if latest != initial:
                 raise Blocked('identity-changed')
-            if git(path, 'rev-parse', '--verify', 'refs/remotes/origin/' + branch + '^{commit}') != target:
-                raise Blocked('refs-changed')
+            _remote_ref(path, branch, target, git)
             _operations(latest, branch)
             _clean(path, git)
             _ignored(path, initial['head'], target, git)
@@ -285,8 +292,7 @@ def sync_default(entries, source, state, git, *, profile=None, activity_probe=No
             final = _identity(entry, branch, git)
             if final != initial:
                 raise Blocked('identity-changed')
-            if git(path, 'rev-parse', '--verify', 'refs/remotes/origin/' + branch + '^{commit}') != target:
-                raise Blocked('refs-changed')
+            _remote_ref(path, branch, target, git)
             _operations(final, branch)
             mutation_started = True
             merged = git(path, '-c', 'merge.autoStash=false', '-c', 'submodule.recurse=false', 'merge',

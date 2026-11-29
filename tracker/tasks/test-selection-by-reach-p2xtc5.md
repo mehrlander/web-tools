@@ -2,7 +2,6 @@
 id: test-selection-by-reach-p2xtc5
 title: Run the tests affected by a change, and measure their time
 status: in-progress
-session: codex/test-cost-and-selection
 opened: 2026-11-13
 project: testing
 size: L
@@ -27,7 +26,7 @@ The [command guide](../../docs/environment/testing.md#choose-which-tests-to-reru
 
 ## Who decides whether the tests are enough
 
-Selecting files answers which existing tests to rerun. The [Testing program](../../programs/testing/README.md) organizes the project's checking rules, evidence and ongoing work. An agent takes the program's manager role by following its [instructions](../../programs/testing/manager.md), then assesses the intended behavior, the results the tests actually check, and any missing cases or separately run checks. A developer or coding agent working on the change supplies that context and follows the program's procedures.
+Selecting files answers which existing tests to rerun. The [Testing program](../../programs/testing/README.md) organizes the project's checking rules, evidence and ongoing work. The program's [standing Testing session](https://claude.ai/code/session_01Ug8CX8pNWnUqVDjwo1PrRi) coordinates this pilot and follows the [manager instructions](../../programs/testing/manager.md) to assess the intended behavior, the results the tests actually check, and any missing cases or separately run checks. A developer or coding agent working on the change supplies that context and follows the program's procedures.
 
 A recorded file read does not establish that the test checks the behavior being changed. The [assertion audit](https://github.com/mehrlander/web-tools/pull/1405) addressed that separate question by deliberately breaking behavior and checking whether the tests detected the break. The selection tool builds on those tests and the descriptions of what each test is supposed to check.
 
@@ -53,7 +52,11 @@ The Map shows the last recorded time and links to the run record; a view of past
 
 Tests can run at the same time. Adding their individual times counts overlapping periods more than once, so that sum is neither the time a person waits for the whole run nor a measure of processor work. The reports must keep those quantities separate.
 
-CI currently downloads only the newest code version. If the saved record names an earlier version that CI has not downloaded, the tool proposes all tests. The trial must distinguish that fallback from a useful smaller proposal and compare the saved records where both code versions are available. Any change to download more history needs its added time measured. Full-run capture and publication still work.
+A [controlled experiment on November 24](https://github.com/mehrlander/web-tools/actions/runs/45451295074) compared full and smaller runs of the same code, with the same installed software on one Linux computer. The two smaller runs selected 137 of 473 test files and averaged 118.19 seconds against 499.97 seconds for the later full control: 76.36% less elapsed time, including selection preparation and cleanup. Previewing the selection added 1.201 seconds, leaving a 76.12% reduction. The [private experiment records](https://github.com/mehrlander/web-tools-private/tree/background/data/tests/experiments/2026-11/45451295074-1) retain the setup, results and independent checks.
+
+The experiment changed only spacing inside an existing CSV test, preserving its assertions. The selected files were close to the minimum group already required by the procedure, making this a favorable cost example. Real behavior changes still need the 20-revision trial below. The [benchmark branch](https://github.com/mehrlander/web-tools/tree/codex/measure-test-savings) remains an experiment; its manual measurement workflow was intentionally left out of `main`.
+
+Earlier observed CI runs lacked the version history needed for comparisons. The [history and time-limit repair](https://github.com/mehrlander/web-tools/pull/1529) requests that history for recorded runs and gives those runs up to 20 minutes to finish the suite and subsequent repository checks. The [observed preflight](https://github.com/mehrlander/web-tools/actions/runs/46190703296) passed the full suite, checked that the actual checkout was not shallow, and completed the remaining repository checks. Ordinary pull-request and branch test jobs retain shallow history and use a 12-minute limit. The earlier PR job passed in 593 seconds, leaving only seven seconds under its previous limit. The selector should still recommend the entire suite when shared testing infrastructure changes; compare later compatible revisions during the trial.
 
 During a trial across 20 varied code revisions, keep `npm run preflight` before each pull request and retain full CI runs. That command prepares the project and runs the full `npm test` collection; other required checks still apply. Compare the proposed smaller runs with those full runs. The Testing program reviews the results before proposing changes to the normal checking instructions. Collect observations during full runs that are already needed.
 
@@ -88,3 +91,5 @@ The investigation also found repeated startup cost: many tests load jsdom, a lib
 - 2026-11-23: Codex claimed the task and implemented the draft in [web-tools#1443](https://github.com/mehrlander/web-tools/pull/1443). The current approach keeps full verification, retains tests whose file access is uncertain, separates elapsed time from processor work, and leaves final instruction wording for review. First publication, the 20-revision trial, historical slow-run inspection and the separate startup experiment remain to be completed or assessed.
 
 - 2026-11-24: The owner approved the final wording. [web-tools#1443](https://github.com/mehrlander/web-tools/pull/1443) merged after full integrated CI passed. Main run [45351776949](https://github.com/mehrlander/web-tools/actions/runs/45351776949) recorded all 473 test files in 501.50 seconds of suite elapsed time, with no observation errors. Public delivery was automatic; private delivery used the local publishing command after the missing credential was found. All stored files matched the saved CI record and expected publishing output. The task remains in progress for automatic private delivery, the 20-revision evaluation including history fallbacks, past slow-run inspection and the separate measured startup experiment.
+
+- 2026-11-28: Linked the controlled experiment and registered standing Testing coordinator. The bounded worker branch codex/testing-observation-history delivered the history and time-limit repair in [web-tools#1529](https://github.com/mehrlander/web-tools/pull/1529), after the observed full preflight passed. Cleared the completed implementation branch claim. Keep the task open for the 20 varied revisions, review of always-included checks and whether tests check the intended behavior, automatic private delivery, past slow-run inspection and the separate startup experiment.
