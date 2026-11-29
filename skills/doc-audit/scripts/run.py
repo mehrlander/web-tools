@@ -16,7 +16,7 @@
     run.py provenance <sessions-store> "<phrase>" ["<phrase>" ...]
         the owner's recorded prompts that share the most of a phrase's
         distinctive words, for a phrase a reader would cut, rarer words
-        counting for more. <sessions-store> is the checkout the sessions skill
+        counting for more. <sessions-store> is the checkout the session-logging skill
         attaches. Words match by stem, so a rewording of the phrase can still
         find the prompt; a prompt relayed from outside the session (it has an
         `origin`) is not the owner's and is skipped. The hits are candidates:

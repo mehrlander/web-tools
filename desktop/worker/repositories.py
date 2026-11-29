@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 from repository_process import GIT_EXECUTABLE, run_bounded
 from repository_cache import discover_cached, load_comparisons, save_comparisons, load_legacy, MAX_COMMITS
 
+REMOTE_DISCOVERY_TIMEOUT_SECONDS = 60
+
 
 def stamp():
     return datetime.now(timezone.utc).isoformat()
@@ -62,9 +64,12 @@ def git(path, *args, timeout=20, strip=True):
                               *[part for url in sorted(github_urls) for part in ('-c', 'http.' + url + '.followRedirects=false')],
                               '-c', 'http.https://github.com/.extraheader=',
                               '--config-env=http.https://github.com/.extraheader=' + auth_name]
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
         result = run_bounded([GIT_EXECUTABLE, '--no-optional-locks', '-c', 'core.fsmonitor=false',
                                  '-c', 'credential.interactive=never', *authentication, '-C', str(path), *args],
-                                env=env, timeout=deadline - time.monotonic())
+                                env=env, timeout=remaining)
         return (result.stdout.strip() if strip else result.stdout) if result is not None and result.returncode == 0 else None
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
         return None
@@ -411,7 +416,7 @@ def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
         upstream = status['upstream'] or ''
         if upstream.startswith('origin/'):
             branches.add(upstream[7:])
-    refs = git(entries[0]['path'], 'ls-remote', '--symref', url, 'HEAD', *['refs/heads/' + b for b in sorted(branches)], timeout=25)
+    refs = git(entries[0]['path'], 'ls-remote', '--symref', url, 'HEAD', *['refs/heads/' + b for b in sorted(branches)], timeout=REMOTE_DISCOVERY_TIMEOUT_SECONDS)
     if refs is None:
         source['notice'] = 'GitHub check failed. Showing the last successful comparison.'
         if update_main: failed_main_sync(entries, source, 'fetch-failed')

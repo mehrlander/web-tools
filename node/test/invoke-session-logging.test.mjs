@@ -1,4 +1,4 @@
-// skills/hooks/invoke-sessions.sh — the SessionStart directive that
+// skills/hooks/invoke-session-logging.sh: the SessionStart directive that
 // fires when a session should be recorded and its store is not checked out.
 //
 // The failure this guards was measured on 2026-09-21: a task-spawned session
@@ -19,11 +19,11 @@ import path from 'node:path';
 import os from 'node:os';
 import { repoRoot } from './bootstrap.mjs';
 
-const HOOK = path.join(repoRoot, 'skills/hooks/invoke-sessions.sh');
+const HOOK = path.join(repoRoot, 'skills/hooks/invoke-session-logging.sh');
 
 // Fixtures go INSIDE one temp root, never beside it: the hook scans the
 // project root's siblings on purpose.
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'invoke-sessions-'));
+const tmp = mkdtempSync(path.join(os.tmpdir(), 'invoke-session-logging-'));
 const build = (name, repos) => {
   const root = path.join(tmp, name);
   for (const [repo, files] of Object.entries(repos)) {
@@ -48,7 +48,7 @@ const STORE = { '.web-tools.json': '{"sessions":"sessions"}', 'sessions/tools/on
 test('a pointer with no store checked out gets the directive', () => {
   const root = build('pointer-only', { home: POINTER });
   const out = run(root);
-  assert.match(out, /^Invoke \/portable:sessions now/, 'the directive leads, so it survives a truncated preview');
+  assert.match(out, /^Invoke \/portable:session-logging now/, 'the directive leads, so it survives a truncated preview');
   assert.match(out, /so this session is recorded/, 'says what invoking gets');
   assert.match(out, /owner\/store/, 'and names the one fact the action needs');
 });
@@ -114,9 +114,9 @@ test('the plugin registers it as its OWN SessionStart entry, not inside the disp
   const hooks = JSON.parse(readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
   const entries = hooks.hooks.SessionStart;
   const commands = entries.map(e => e.hooks.map(h => h.command).join(' '));
-  const mine = commands.filter(c => c.includes('invoke-sessions.sh'));
+  const mine = commands.filter(c => c.includes('invoke-session-logging.sh'));
   assert.equal(mine.length, 1, 'registered exactly once');
-  assert.equal(commands.filter(c => c.includes('session-dispatch.sh') && c.includes('invoke-sessions.sh')).length,
+  assert.equal(commands.filter(c => c.includes('session-dispatch.sh') && c.includes('invoke-session-logging.sh')).length,
     0, 'it does not share an entry with the dispatcher, so it does not share a budget');
   assert.match(mine[0], /\$\{CLAUDE_PLUGIN_ROOT\}/, 'addressed through the plugin root, like its siblings');
   // invoke-default and topic-context also fire on compact, to give again what

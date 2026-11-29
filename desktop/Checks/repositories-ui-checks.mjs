@@ -98,8 +98,8 @@ click('#local-observed');check(menu().hidden,'An outside tap dismisses the menu.
 indicator('behind').focus();setTop(160);await poll();check(doc.activeElement.dataset.commit===key+':files:behind'&&doc.querySelector('#wt-title-tip').hasAttribute('data-open')&&position()===160,'Count tooltips keep their anchor and focus during polling.');
 doc.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
 repo.checkedAt=new Date(Date.now()-900000).toISOString();await poll();
-check(row().querySelector('[data-menu]').classList.contains('text-amber-700')&&indicator('behind').getAttribute('data-title-tip').includes('15m ago'),'An older GitHub check appears as an amber action icon, with its age in the arrow detail.');
-repo.notice='Last GitHub check unavailable.';await poll();check(indicator('behind').getAttribute('data-title-tip').includes(repo.notice),'Failed check context remains available without a row banner.');
+check(row().querySelector('[data-menu]').classList.contains('text-stone-500')&&!row().querySelector('[data-menu]').classList.contains('text-amber-700')&&indicator('behind').getAttribute('data-title-tip').includes('15m ago'),'An older GitHub check keeps its age in the arrow detail without turning the action menu into a warning.');
+repo.notice='Last GitHub check unavailable.';await poll();check(indicator('behind').getAttribute('data-title-tip').includes(repo.notice)&&row().querySelector('[data-menu]').classList.contains('text-amber-700'),'A failed check retains its warning and explanatory detail independently of check age.');
 repo.url='javascript:alert(1)';await poll();check(!row().querySelector('[data-menu],a'),'An unsafe GitHub origin cannot create an action or link.');
 repo.url='https://github.com/fixture/project';repo.notice=null;repo.checkedAt=at;await poll();
 w.history.replaceState(null,'','#view=repositories&checkout='+key);w.dispatchEvent(new w.HashChangeEvent('hashchange'));await flush();
@@ -134,10 +134,10 @@ repo.mainSync={...repo.mainSync,state:'current',updatedAt:null};await poll();
 check(branchPanel().textContent.includes('was current at the automatic check')&&!branchPanel().textContent.includes('was updated automatically'),
  'An already-current folder is distinguished from an observed automatic update.');
 repo.mainSync={...repo.mainSync,state:'blocked',reason:'active-session'};c.tracked=comp('behind',0,4,'main');await poll();
-check(primaryIcon().classList.contains('text-amber-700')&&indicator('behind').textContent==='4'
+check(primaryIcon().classList.contains('text-stone-500')&&indicator('behind').textContent==='4'
  &&indicator('behind').getAttribute('data-title-tip').includes('session activity was detected')&&indicator('behind').getAttribute('aria-label').includes('Automatic check')
  &&branchPanel().textContent.includes('Automatic update of project was held')&&!row().querySelector('[data-menu]').classList.contains('text-amber-700'),
- 'A protected folder with a behind comparison retains its amber repository icon and comparison counts without changing GitHub-check freshness.');
+ 'A protected folder with a behind comparison uses a neutral repository icon while retaining its comparison counts and GitHub-check freshness.');
 repo.mainSync={...repo.mainSync,state:'failed',reason:'update-unavailable'};await poll();
 check(primaryIcon().classList.contains('text-amber-700')&&branchPanel().textContent.includes('update result could not be confirmed'),
  'An unconfirmed update reports a separate failed outcome without claiming success.');
@@ -395,19 +395,47 @@ repo.mainSync={state:'failed',reason:'index-flags',folder:c.name,checkedAt:syncC
 check(syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'&&!syncStrip().querySelector('[data-sync-count="protected"]'),
  'A failed outcome stays in Needs attention even when its reason also names a known protection guard.');
 repo.mainSync={state:'blocked',reason:'index-flags',folder:c.name,checkedAt:syncChecked,updatedAt:null};
-for(const comparison of [comp('unrelated-history',0,0,'main'),comp('not-checked',0,0,'main'),comp('current',null,null,'main'),comp('current',0,1,'main'),comp('current',-1,0,'main')]){
+for(const comparison of [comp('unrelated-history',0,0,'main'),comp('no-upstream',null,null,null),comp('remote-missing',null,null,'main'),comp('current',null,null,'main'),comp('current',0,1,'main'),comp('current',-1,0,'main')]){
  c.tracked=comparison;await poll();
  check(primaryIcon().classList.contains('text-amber-700')&&syncPanel().querySelector('[data-sync-group="protected"]').textContent.includes('GitHub comparison unavailable.')
-  &&!primaryIcon().getAttribute('aria-label').includes('main: current.'),
+  &&indicator('state')?.classList.contains('text-amber-700')&&!primaryIcon().getAttribute('aria-label').includes('main: current.'),
   'Protection does not turn an unknown, unrelated or inconsistent comparison into a current claim: '+JSON.stringify(comparison));
 }
+for(const state of ['not-checked','fetch-needed'])for(const counts of [[null,null],[0,0]]){
+ c.tracked=comp(state,...counts,'main');await poll();
+ check(primaryIcon().classList.contains('text-stone-500')&&indicator('state')?.classList.contains('text-stone-500')
+  &&indicator('state').querySelector('circle')&&!indicator('state').classList.contains('text-amber-700')
+  &&syncPanel().querySelector('[data-sync-group="protected"]').textContent.includes('GitHub comparison not yet available.')
+  &&!indicator('ahead')&&!indicator('behind')&&!primaryIcon().getAttribute('aria-label').includes('main: current.'),
+  'A known branch awaiting comparison uses one static neutral clock without claiming current counts: '+state+' '+JSON.stringify(counts));
+}
+const beforeUnavailableBranch=structuredClone(other);
+other.branch='';other.tracked=comp('not-checked',null,null,'main');await poll();
+check(doc.querySelector(`[data-commit="${otherKey}:files:state"]`)?.classList.contains('text-amber-700'),
+ 'Missing local branch metadata retains its warning even when the comparison has not been checked.');
+Object.assign(other,beforeUnavailableBranch);
+c.tracked=comp('not-checked',null,null,'main');repo.notice='Last GitHub check unavailable.';await poll();
+check(primaryIcon().classList.contains('text-amber-700')&&indicator('state')?.classList.contains('text-amber-700')
+ &&indicator('state').getAttribute('data-title-tip').includes(repo.notice)&&row().querySelector('[data-menu]').classList.contains('text-amber-700'),
+ 'A real failed GitHub check overrides the neutral pending-comparison state without hiding its cause.');
+repo.notice=null;
 c.tracked=comp('behind',0,4,'main');await poll();
-check(primaryIcon().classList.contains('text-amber-700')&&indicator('behind').textContent==='4'
+check(primaryIcon().classList.contains('text-stone-500')&&indicator('behind').textContent==='4'&&indicator('behind').classList.contains('text-amber-700')
  &&syncPanel().querySelector('[data-sync-group="protected"]').textContent.includes('0 ahead · 4 behind'),
- 'A protected folder can still be behind, and its numeric warning and detailed comparison remain visible.');
+ 'A protected folder can still be behind: the folder remains neutral while its numeric warning and detailed comparison remain visible.');
 c.tracked=comp('current',0,0,'main');repo.checkedAt=new Date(Date.now()-900000).toISOString();await poll();
-check(primaryIcon().classList.contains('text-amber-700')&&syncPanel().textContent.includes('GitHub checked 15m ago'),
- 'A protected folder retains the stale-check warning even when its last comparison was current.');
+check(primaryIcon().classList.contains('text-emerald-700')&&row().querySelector('[data-menu]').classList.contains('text-stone-500')
+ &&syncPanel().textContent.includes('GitHub checked 15m ago')&&!syncStrip().querySelector('[data-sync-count="attention"]'),
+ 'An older successful comparison stays current and protected, with its age in details and no invented warning.');
+repo.mainSync={state:'current',reason:null,folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
+check(primaryIcon().classList.contains('text-emerald-700')&&row().querySelector('[data-menu]').classList.contains('text-stone-500')
+ &&branchPanel().textContent.includes('GitHub checked 15m ago')&&!syncStrip().querySelector('[data-sync-count="attention"]'),
+ 'An older successful comparison without a protection hold also stays current with a neutral action menu.');
+repo.mainSync={state:'failed',reason:'fetch-failed',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
+check(primaryIcon().classList.contains('text-amber-700')&&syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'
+ &&syncPanel().textContent.includes('the GitHub check failed'),
+ 'A genuine automatic GitHub failure stays amber and counted even when retained comparisons were current.');
+repo.mainSync={state:'blocked',reason:'index-flags',folder:c.name,checkedAt:syncChecked,updatedAt:null};
 repo.checkedAt=at;
 const mixedReasons=['fetch-failed','fetch-failed','fetch-failed','active-session','active-session','active-session','index-flags','index-flags','activity-unavailable','local-changes'];
 const mixedRepositories=mixedReasons.map((reason,index)=>{
