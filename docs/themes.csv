@@ -76,6 +76,7 @@ docs/CONVERSATION.md,docs/house-policies.md,5,,https github com mehrlander web t
 README.md,lib/kits/README.md,5,,the kits tab https mehrlander github io web tools app view map tab kits,10,228
 skills/load-skill/SKILL.md,skills/web-tools-app/SKILL.md,4,,mcp github get file contents with owner mehrlander repo web tools path;invocable in sessions started from a branch that contains it,10,228
 skills/html-style/references/mechanics.md,skills/look-markers/SKILL.md,4,,html https github com mehrlander web tools blob main lib kits demos;js https github com mehrlander web tools blob main lib,10,228
+programs/sessions/record-format.md,skills/tend/SKILL.md,4,,py https github com mehrlander web tools private blob main sessions tools;js https github com mehrlander web tools blob main lib,10,228
 programs/discovery/manager.md,skills/tend/SKILL.md,4,,json https github com mehrlander web tools private blob background state;readme md https github com mehrlander web tools private blob main,10,228
 programs/alignment/current/pages.md,programs/alignment/future/pages.md,4,,html https github com mehrlander wa bills blob main wsl api data;github com mehrlander wa bills blob main wsl api tools,10,228
 lib/kits/README.md,node/README.md,4,,load and build are one contract in docs loader md docs loader md,10,228
@@ -89,6 +90,7 @@ skills/design-sprint/SKILL.md,skills/html-style/SKILL.md,3,,https github com meh
 skills/agents/house-style-critic.md,skills/agents/peeves-critic.md,3,true,do not rewrite name the fix in one clause only where the,10,228
 python/swarm/bold.md,python/swarm/dome.md,3,,write json lines to the output path one edit per line;run the check command and fix every line it reports,10,228
 programs/alignment/manager.md,skills/tend/SKILL.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,228
+programs/alignment/manager.md,programs/sessions/record-format.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,228
 programs/alignment/current/pages.md,skills/look-markers/SKILL.md,3,,html https github com mehrlander web tools blob main lib kits demos,10,228
 programs/alignment/current/pages.md,skills/html-style/references/mechanics.md,3,,html https github com mehrlander web tools blob main lib kits demos,10,228
 pages/drop/fills-concepts/3-reactive-surface/PROMPT.md,pages/drop/fills-concepts/CATALOG.md,3,,aic 2 html aic kimi html collection browser html collection browser 2,10,228
@@ -101,6 +103,7 @@ docs/environment/capabilities.md,docs/github/README.md,3,,mcp layer does to a ca
 docs/environment/capabilities.md,docs/environment/extending.md,3,,sessionstart hooks a per hook size ceiling and where the cut lands,10,228
 docs/envelopes/approval.md,docs/envelopes/surface.md,3,,schemas profiles approval v1 schema json schemas profiles approval v1 schema json,10,228
 docs/TRACKER.md,skills/tasks/SKILL.md,3,,entry to restamp a fact add a new entry that corrects it,10,228
+docs/CONVERSATION.md,programs/sessions/record-format.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,228
 docs/CONVERSATION.md,programs/alignment/manager.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,228
 desktop/README.md,skills/tend/SKILL.md,3,,readme md https github com mehrlander web tools private blob main;https github com mehrlander web tools private blob background state,10,228
 desktop/README.md,programs/discovery/manager.md,3,,readme md https github com mehrlander web tools private blob main;https github com mehrlander web tools private blob background state,10,228
