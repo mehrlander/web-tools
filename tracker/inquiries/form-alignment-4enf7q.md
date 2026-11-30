@@ -13,6 +13,7 @@ opened: 2026-11-30
 ## Positions
 - [web-tools#1580](https://github.com/mehrlander/web-tools/pull/1580), on `claude/docs/docs.forms`: splits forms into display forms and call forms. Held for wording under the call `a9612d47-docs-forms`; open, not merged.
 - The [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), 2026-11-30 16:21Z: rename the `inquiry/1` envelope to `questionnaire/1` and `pages/inquiry.html` to `questionnaire.html`, since the forms README already names that answer kind "questionnaire". "Inquiry" would then keep the tracker sense, the user-call tree's `inquiry` field and the glossary's plain sense.
+- The Sessions standing session, 2026-11-30 16:52Z, after reading `pages/inquiry.html`: the page was built to launch Apple Shortcuts links (its comments: "This page exists to launch such links"; pasted screenshots are "the reason this belongs in a browser rather than in a shortcut"). Its one feature no other call form has is a step list: an action to run, an expected result, and an observed answer with a screenshot. Proposed: fold that into user calls as a steps kind and retire `inquiry/1` and `pages/inquiry.html`; the alternatives are a rename to a Shortcuts run sheet, or retiring it outright.
 
 ## Decisions
 
