@@ -7011,6 +7011,9 @@ function app(){ return {
     // view: `?app=budget-drs` is a complete address and would otherwise parse
     // to null and land on the estate.
     if (!p.has('repo') && !p.has('file') && !p.has('view') && !p.has('app')) return null;
+    // ?view=waiting is the Calls view's name until 2026-11-30, read as calls
+    // so an old link opens it and is rewritten.
+    if (p.get('view') === 'waiting') p.set('view', 'calls');
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
              // A row to land on in the file: ?col=<header>&row=<value>. Every
@@ -7019,9 +7022,7 @@ function app(){ return {
              // `?app=` names its own route, so it implies view=app: the dispatch
              // in routeFromUrl keys on url.view, and a short address that named
              // no view would find no row to open and fall through to the estate.
-             // ?view=waiting is the Calls view's name until 2026-11-30, read
-             // as calls so an old link opens it and is rewritten.
-             view: (p.get('view') === 'waiting' ? 'calls' : p.get('view')) || (p.has('app') ? 'app' : null),
+             view: p.get('view') || (p.has('app') ? 'app' : null),
              path: p.get('path') || '',
              app: p.get('app') || '', on: p.get('on') || '',
              project: p.get('project') || '', tab: p.get('tab') || '',
