@@ -17,7 +17,7 @@ public static class LocalSummaryRunner
                     RedirectStandardOutput = true, RedirectStandardError = true
                 };
                 foreach (var arg in new[] { "-u", script, "--profile", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    "--state", Path.Combine(UserSettings.DataDirectory, "work"), "--repo", Path.Combine(UserSettings.Load().RepositoriesRoot, "web-tools-private") })
+                    "--state", Path.Combine(UserSettings.DataDirectory, "work"), "--repo", UserSettings.Load().PrivateRepositoryPath })
                     start.ArgumentList.Add(arg);
                 using var process = Process.Start(start);
                 if (process is null) return;

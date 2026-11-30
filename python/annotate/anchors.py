@@ -49,6 +49,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parent.parent))
 from reanchor import CTX, resolve  # noqa: E402
 from segment import units as segment_units  # noqa: E402
 from repo_address import parse as parse_address  # noqa: E402
+from web_tools_workspace_paths import discover_checkouts, estate_root  # noqa: E402
 
 
 def file_address(about):
@@ -90,7 +91,7 @@ def slug_of(d):
 def checkouts(root):
     """owner/repo -> checkout, for this repo and its siblings."""
     out = {}
-    for d in sorted([root, *root.parent.iterdir()]):
+    for d in [root, *discover_checkouts(estate_root(root))]:
         if d.is_dir() and (d / ".git").exists():
             s = slug_of(d)
             if s and s not in out:

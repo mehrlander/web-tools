@@ -49,17 +49,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check local work evidence and summaries
-        run: |
-          python desktop/Checks/work-summary-checks.py
-          python desktop/Checks/local-activity-checks.py
-          python desktop/Checks/local-file-checks.py
-          python desktop/Checks/lenovo-inventory-checks.py
-          python desktop/Checks/folder-explorer-checks.py
+      - name: Check local work summaries
+        run: python desktop/Checks/work-summary-checks.py
+      - name: Check local activity evidence
+        run: python desktop/Checks/local-activity-checks.py
+      - name: Check Codex session evidence
+        run: python desktop/Checks/codex-session-checks.py
+      - name: Check Gemini session evidence
+        run: python desktop/Checks/gemini-session-checks.py
+      - name: Check local session store
+        run: python desktop/Checks/local-session-store-checks.py
+      - name: Check local session collection
+        run: python desktop/Checks/local-session-collect-checks.py
+      - name: Check lossless local session evidence storage
+        run: python desktop/Checks/local-session-codec-checks.py
+      - name: Check local file evidence
+        run: python desktop/Checks/local-file-checks.py
+      - name: Check Lenovo inventory
+        run: python desktop/Checks/lenovo-inventory-checks.py
+      - name: Check folder exploration
+        run: python desktop/Checks/folder-explorer-checks.py
       - name: Check real Git fetch and update integration
         run: python desktop/Checks/repository-checks.py
       - name: Check repository observation caching
         run: python desktop/Checks/repository-cache-checks.py
+      - name: Check mixed workspace layouts
+        run: python desktop/Checks/workspace-layout-checks.py
+      - name: Check preservation-first workspace relocation
+        run: python desktop/Checks/workspace-migration-checks.py
+      - name: Check linked checkout family preflight and Git repair fixtures
+        run: python desktop/Checks/workspace-family-checks.py
+      - name: Check scoped activity evidence
+        run: python desktop/Checks/workspace-activity-scope-checks.py
+      - name: Check public CLI workspace paths
+        run: python desktop/Checks/public-workspace-path-checks.py
       - name: Check automatic default-folder update safety
         run: python desktop/Checks/repository-sync-checks.py
       - name: Check fresh-fetch authorization and update results

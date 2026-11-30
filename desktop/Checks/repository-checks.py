@@ -1,4 +1,5 @@
 """Exercise real Git graphs and fetches against isolated local bare repositories."""
+from contextlib import ExitStack
 import importlib.util
 import json
 import os
@@ -85,6 +86,21 @@ class RepositoryChecks(unittest.TestCase):
 
     def fetch(self):
         self.assertTrue(repos.fetch_repository(self.root, self.state, self.repo_key))
+
+    def test_nested_fetch_targets_only_validated_relative_checkout(self):
+        container = self.root / 'project'
+        container.mkdir()
+        moved = container / 'main'
+        self.local.rename(moved)
+        self.local = moved
+        self.remote_commit()
+        self.assertTrue(repos.fetch_repository(self.root, self.state, self.repo_key, ['project/main']))
+        row = self.row()
+        self.assertEqual((row['name'], row['path'], row['displayName']), ('project/main', 'project/main', 'main'))
+        self.assertEqual((row['tracked']['ahead'], row['tracked']['behind']), (0, 1))
+        before = self.cmd('-C', str(self.local), 'rev-parse', 'refs/remotes/origin/main')
+        self.assertFalse(repos.fetch_repository(self.root, self.state, self.repo_key, ['../writer']))
+        self.assertEqual(self.cmd('-C', str(self.local), 'rev-parse', 'refs/remotes/origin/main'), before)
 
     def test_no_network_check_is_not_reported_as_current(self):
         self.assertEqual(self.row()['tracked']['state'], 'not-checked')
@@ -320,6 +336,74 @@ class RepositoryMetadataChecks(unittest.TestCase):
         response = SimpleNamespace(returncode=0, stdout='{"data":{"repository":{"b0":{"nodes":[]}}}}')
         with patch.object(repos.shutil, 'which', return_value='gh'), patch.object(repos.subprocess, 'run', return_value=response):
             self.assertEqual(repos.pull_requests('fixture/project', {'feature/work'}), {'feature/work': None})
+
+
+class RemoteDiscoveryDeadlineChecks(unittest.TestCase):
+    def setUp(self):
+        self.clock = 100.0
+        self.authentication_seconds = 15.0
+        self.lookup_seconds = 30.0
+        self.calls = []
+        self.tip = 'b' * 40
+        self.repo_key = repos.key('fixture/project')
+        self.entry = {'path': Path('fixture-main'), 'repo': 'fixture/project',
+                      'common': 'fixture-store', 'key': self.repo_key}
+        self.source = {'checkedAt': 'prior-success', 'defaultBranch': 'main', 'tips': {'main': 'a' * 40}}
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.object(repos, 'discover', return_value=[self.entry]))
+        stack.enter_context(patch.object(repos, 'status_rows', return_value=[{'branch': 'main', 'upstream': 'origin/main'}]))
+        stack.enter_context(patch.object(repos, 'read_source', return_value=self.source))
+        self.writer = stack.enter_context(patch.object(repos, 'write_source'))
+        stack.enter_context(patch.object(repos, 'pull_requests', return_value=None))
+        stack.enter_context(patch.object(repos.shutil, 'which', return_value='fixture-gh'))
+        stack.enter_context(patch.object(repos, 'GIT_EXECUTABLE', 'fixture-git'))
+        stack.enter_context(patch.object(repos.time, 'monotonic', side_effect=lambda: self.clock))
+        stack.enter_context(patch.object(repos, 'run_bounded', side_effect=self.process))
+
+    def process(self, argv, **kwargs):
+        self.calls.append({'argv': list(argv), 'timeout': kwargs['timeout']})
+        if argv[0] == 'fixture-gh':
+            self.clock += self.authentication_seconds
+            return SimpleNamespace(returncode=0, stdout='fixture_token\n')
+        if 'ls-remote' in argv:
+            seconds = self.lookup_seconds
+            if seconds > kwargs['timeout']:
+                self.clock += max(0, kwargs['timeout'])
+                return None
+            self.clock += seconds
+            reply = f'ref: refs/heads/main\tHEAD\n{self.tip}\tHEAD\n{self.tip}\trefs/heads/main\n'
+        else:
+            reply = ''
+        return SimpleNamespace(returncode=0, stdout=reply)
+
+    def fetch(self):
+        return repos.fetch_repository(Path('.'), Path('fixture-state'), self.repo_key)
+
+    def test_slow_authenticated_discovery_uses_one_finite_allowance(self):
+        self.assertTrue(self.fetch())
+        lookup = next(call for call in self.calls if 'ls-remote' in call['argv'])
+        self.assertEqual(self.calls[0]['timeout'], 60)
+        self.assertEqual(lookup['timeout'], 45)
+        self.assertEqual(self.authentication_seconds + lookup['timeout'], 60)
+        self.assertEqual(sum('ls-remote' in call['argv'] for call in self.calls), 1)
+        self.assertIsNone(self.writer.call_args.args[2]['notice'])
+
+    def test_discovery_timeout_retains_the_last_success_without_fetching(self):
+        self.lookup_seconds = 90
+        self.assertFalse(self.fetch())
+        self.assertEqual(self.clock, 160)
+        self.assertEqual(self.source['checkedAt'], 'prior-success')
+        self.assertEqual(self.source['tips'], {'main': 'a' * 40})
+        self.assertIn('failed', self.writer.call_args.args[2]['notice'])
+        self.assertFalse(any('fetch' in call['argv'] for call in self.calls))
+
+    def test_exhausted_authentication_does_not_start_git_or_reset_the_deadline(self):
+        self.authentication_seconds = 60
+        self.assertFalse(self.fetch())
+        self.assertEqual(self.clock, 160)
+        self.assertEqual([call['argv'][0] for call in self.calls], ['fixture-gh'])
+        self.assertEqual(self.source['checkedAt'], 'prior-success')
 
 
 if __name__ == '__main__':

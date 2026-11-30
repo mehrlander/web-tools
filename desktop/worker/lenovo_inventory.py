@@ -11,6 +11,7 @@ import time
 from urllib.parse import urlsplit
 
 from local_files import linked
+from repository_process import GIT_EXECUTABLE
 
 TARGET = 'state/lenovo-files.tsv'
 INTERVAL = 15 * 60
@@ -30,7 +31,7 @@ def git(repository, *args, data=None, allowed=(0,)):
     gh = shutil.which('gh') if args and args[0] in ('fetch', 'push', 'ls-remote') else None
     authentication = ['-c', 'credential.helper=', '-c',
                       'credential.helper=!' + shlex.quote(gh.replace('\\', '/')) + ' auth git-credential'] if gh else []
-    result = subprocess.run(['git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.longpaths=true',
+    result = subprocess.run([GIT_EXECUTABLE, '--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.longpaths=true',
                              '-c', 'maintenance.auto=false', *authentication, '-C', str(repository), *args],
                             input=data, capture_output=True, env=env, timeout=120)
     if result.returncode not in allowed:
@@ -167,7 +168,12 @@ def collect(root):
             rows.append([relative, 'collapsed', checkout.classification(path) if checkout else 'none', None, None, '', ''])
             return None, None
         if directory and ((path / '.git').is_dir() or (path / '.git').is_file()):
-            checkout = Checkout(path)
+            try:
+                checkout = Checkout(path)
+            except (InventoryError, OSError, subprocess.TimeoutExpired, UnicodeError):
+                # Without the index, descendants cannot be classified safely.
+                rows.append([relative, 'checkout', 'unavailable', None, None, '', ''])
+                return None, None
             checkouts.append(checkout)
         kind = 'checkout' if directory and checkout and checkout.path == path else 'folder' if directory else 'file'
         state = checkout.classification(path) if checkout else 'none'
@@ -256,12 +262,23 @@ def replace_file(repository, base, blob):
     return text(repository, 'mktree', '-z', data=b'\0'.join(root.values()) + b'\0')
 
 
-def publish(root, repository=None, build=collect, clock=time.time):
-    repository = Path(repository) if repository else Path(root) / 'web-tools-private'
+def publish(root, repository=None, build=collect, clock=time.time, *, state=None):
+    from workspace_layout import resolve_repository, maintenance_reason, load_layout
+    def available():
+        # Avoid committing a partial folder census while any family is moving.
+        layout = load_layout(root, state)
+        return layout['valid'] and not layout['maintenance']
+    if not available():
+        return {'state': 'unavailable', 'path': TARGET, 'reason': maintenance_reason(root, state, 'mehrlander/web-tools-private') or 'workspace-maintenance'}
+    repository = Path(repository) if repository else resolve_repository(root, 'web-tools-private')
+    if repository is None:
+        raise InventoryError('Private inventory destination unavailable')
     if not approved_origin(repository):
         raise InventoryError('Private inventory destination unavailable')
     body = summary = None
     for attempt in range(4):
+        if not available():
+            return {**(summary or {}), 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
         try:
             git(repository, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-auto-maintenance',
                 '--no-write-fetch-head', 'origin', '+refs/heads/background:refs/remotes/origin/background')
@@ -276,6 +293,8 @@ def publish(root, repository=None, build=collect, clock=time.time):
                 return {'state': 'throttled', 'path': TARGET, 'retryAt': int(changed) + INTERVAL}
         if body is None:
             body, summary = build(root)
+        if not available():
+            return {**(summary or {}), 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
         blob = text(repository, 'hash-object', '--stdin', data=body)
         if blob == old:
             return {**summary, 'state': 'unchanged', 'path': TARGET}
@@ -286,6 +305,8 @@ def publish(root, repository=None, build=collect, clock=time.time):
         if not re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', commit):
             raise InventoryError('Inventory commit unavailable')
         try:
+            if not available():
+                return {**summary, 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
             git(repository, 'push', '--quiet', 'origin', commit + ':refs/heads/background')
             return {**summary, 'state': 'published', 'path': TARGET, 'commit': commit}
         except InventoryError:

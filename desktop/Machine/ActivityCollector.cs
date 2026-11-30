@@ -14,6 +14,7 @@ public sealed class ActivityCollector
     private readonly SessionLinkRunner sessionLinks = new();
     private ErrandReader? reader;
     private string root = "";
+    private string privateRepository = "";
     private DateTimeOffset processesChecked;
     private List<ApplicationSignal> applications = [];
     private DaemonSignal daemon = new("unknown", "Checking the worker process.", null);
@@ -22,6 +23,8 @@ public sealed class ActivityCollector
     public CollectedActivity? Latest => Volatile.Read(ref latest);
     public string? Error => Volatile.Read(ref error);
     public (int Status, int RetryAfterSeconds) RequestSync() => Volatile.Read(ref reader)?.RequestRetry() ?? (503, 0);
+    // Raised after each completed scan, on the scan's own two-second cadence.
+    public event Action<CollectedActivity>? Observed;
 
     public async Task Run(CancellationToken stop)
     {
@@ -34,9 +37,11 @@ public sealed class ActivityCollector
             do {
                 try {
                     var settings = UserSettings.Load();
-                    if (reader is null || root != settings.RepositoriesRoot) {
+                    var repository = settings.PrivateRepositoryPath;
+                    if (reader is null || root != settings.RepositoriesRoot || privateRepository != repository) {
                         root = settings.RepositoriesRoot;
-                        Volatile.Write(ref reader, new ErrandReader(Path.Combine(root, "web-tools-private")));
+                        privateRepository = repository;
+                        Volatile.Write(ref reader, new ErrandReader(privateRepository));
                         processesChecked = default;
                     }
                     var active = reader;
@@ -46,7 +51,7 @@ public sealed class ActivityCollector
                         HasLocalOutput = Directory.Exists(LenovoSignals.Outbox(j.Id)) }).ToList() };
                     var now = DateTimeOffset.UtcNow;
                     if (now - processesChecked > TimeSpan.FromSeconds(10)) {
-                        daemon = LenovoSignals.Daemon(Path.Combine(root, "web-tools-private"));
+                        daemon = LenovoSignals.Daemon(privateRepository);
                         applications = LenovoSignals.Applications();
                         processesChecked = now;
                     }
@@ -61,8 +66,11 @@ public sealed class ActivityCollector
                     var snapshot = new LenovoSnapshot(activity, daemon, applications, LenovoSignals.Places(root),
                         LenovoSignals.Downloads(), Environment.MachineName, settings.SeenThrough, current,
                         watch.Elapsed.TotalMilliseconds, cloud, events, updates, usage.Latest, sessionLinks.GeminiInstance);
-                    Volatile.Write(ref latest, new(now, snapshot, active.SyncMilliseconds));
+                    var collected = new CollectedActivity(now, snapshot, active.SyncMilliseconds);
+                    Volatile.Write(ref latest, collected);
                     Volatile.Write(ref error, null);
+                    // An observer's failure never marks the scan as failed.
+                    try { Observed?.Invoke(collected); } catch { }
                 } catch { Volatile.Write(ref error, "The latest local activity scan failed. Showing the last observation."); }
             } while (await timer.WaitForNextTickAsync(stop));
         } catch (OperationCanceledException) when (stop.IsCancellationRequested) { }

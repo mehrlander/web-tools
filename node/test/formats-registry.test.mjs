@@ -77,7 +77,9 @@ test('a versioned id names the key its documents write it under', () => {
 // both ways, so an entry cannot outlive the fixture it excuses.
 const NOT_FORMATS = {
   'git-change/99': 'node/test/git-change.test.mjs gives a reader an unknown version',
+  'local-evidence-gzip/2': 'desktop/Checks/local-session-codec-checks.py gives a reader an unknown evidence version',
   'other/1': 'node/test/errands.test.mjs pastes an envelope that is not an errand result',
+  'unknown/1': 'node/test/session-evidence.test.mjs gives a reader an unknown evidence format',
 };
 // Derived copies of other files' text, which would only repeat what their sources write.
 const DERIVED = ['dist/', 'data/comments/'];

@@ -14,8 +14,12 @@ import subprocess
 import time
 from urllib.parse import urlsplit
 
-from repository_process import run_bounded
+from repository_process import GIT_EXECUTABLE, run_bounded
 from repository_cache import discover_cached, load_comparisons, save_comparisons, load_legacy, MAX_COMMITS
+from workspace_layout import (discover_checkouts, checkout_relative, checkout_identity,
+                              display_name, maintenance_reason, valid_relative)
+
+REMOTE_DISCOVERY_TIMEOUT_SECONDS = 60
 
 
 def stamp():
@@ -62,9 +66,12 @@ def git(path, *args, timeout=20, strip=True):
                               *[part for url in sorted(github_urls) for part in ('-c', 'http.' + url + '.followRedirects=false')],
                               '-c', 'http.https://github.com/.extraheader=',
                               '--config-env=http.https://github.com/.extraheader=' + auth_name]
-        result = run_bounded(['git', '--no-optional-locks', '-c', 'core.fsmonitor=false',
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        result = run_bounded([GIT_EXECUTABLE, '--no-optional-locks', '-c', 'core.fsmonitor=false',
                                  '-c', 'credential.interactive=never', *authentication, '-C', str(path), *args],
-                                env=env, timeout=deadline - time.monotonic())
+                                env=env, timeout=remaining)
         return (result.stdout.strip() if strip else result.stdout) if result is not None and result.returncode == 0 else None
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
         return None
@@ -90,17 +97,14 @@ def github_name(remote):
 
 
 def discover(root, folders=None):
-    try:
-        candidates = root.iterdir() if folders is None else (root / name for name in folders if Path(name).name == name and name not in ('.', '..'))
-        paths = sorted(p for p in candidates if p.is_dir() and not p.is_symlink() and p.resolve().parent == root.resolve() and (p / '.git').exists())[:256]
-    except OSError:
-        return []
+    root = Path(root)
+    paths = discover_checkouts(root, folders)
     def identify(path):
         name = github_name(git(path, 'config', '--get', 'remote.origin.url'))
         layout = git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir', '--absolute-git-dir')
         parts = layout.splitlines() if layout else []
         common = parts[0] if parts else str(path)
-        return {'path': path, 'repo': name, 'common': common, 'gitdir': parts[1] if len(parts) == 2 else None,
+        return {'path': path, '_root': root, 'repo': name, 'common': common, 'gitdir': parts[1] if len(parts) == 2 else None,
                 'key': key(name.lower() if name else str(path.resolve()).lower())}
     with ThreadPoolExecutor(max_workers=4) as pool:
         return list(pool.map(identify, paths))
@@ -108,8 +112,11 @@ def discover(root, folders=None):
 
 def local_status(entry, activity=False):
     path = entry['path']
+    root = entry.get('_root', path.parent)
+    relative = checkout_relative(root, path) or path.name[:256]
     details = ('--ignored=matching', '--show-stash') if activity else ()
-    row = {'key': key(str(path.resolve()).lower()), 'name': path.name[:256], 'branch': '', 'upstream': None,
+    row = {'key': checkout_identity(root, path, entry.get('_state')), 'name': relative,
+           'path': relative, 'displayName': display_name(relative), 'branch': '', 'upstream': None,
            'changed': None, 'untracked': None, 'conflicts': None, 'head': None}
     if activity: row.update(ignored=None, stashes=None)
     if entry.get('_snapshotUnavailable') is True:
@@ -292,8 +299,7 @@ def main_sync_observation(source, rows):
     if not isinstance(value, dict) or value.get('state') not in ('current', 'updated', 'blocked', 'failed'):
         return None
     folder, reason = value.get('folder'), value.get('reason')
-    if folder is not None and (not isinstance(folder, str) or not folder or len(folder) > 256
-                               or folder in ('.', '..') or any(c in folder for c in '/\\\r\n\0')):
+    if folder is not None and not valid_relative(folder):
         return None
     if reason is not None and (not isinstance(reason, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,63}', reason)):
         return None
@@ -326,6 +332,10 @@ def main_sync_observation(source, rows):
 
 
 def record_main_sync(entries, source, result):
+    if result.get('reason') in ('workspace-maintenance', 'workspace-layout-unavailable'):
+        source['mainSync'] = result
+        source.pop('mainSyncBasis', None)
+        return
     rows = status_rows(entries)
     current = next((row for row in rows if row['name'] == result.get('folder')), None)
     default = source.get('defaultBranch')
@@ -345,6 +355,10 @@ def failed_main_sync(entries, source, reason):
 
 def snapshot(root, state):
     entries = discover_cached(root, state, discover)
+    for entry in entries:
+        entry.update(_root=Path(root), _state=Path(state))
+        if not entry.get('repo'):
+            entry['key'] = checkout_identity(root, entry['path'], state)
     legacy = load_legacy(state)
     def observe(entry):
         row = local_status(entry)
@@ -367,7 +381,7 @@ def snapshot(root, state):
     groups, sources = {}, {}
     with ThreadPoolExecutor(max_workers=4) as pool:
         for entry, row, source in pool.map(observe, entries):
-            group = groups.setdefault(entry['key'], {'key': entry['key'], 'name': entry['repo'] or entry['path'].name,
+            group = groups.setdefault(entry['key'], {'key': entry['key'], 'name': entry['repo'] or checkout_relative(root, entry['path']) or entry['path'].name,
                 'url': 'https://github.com/' + entry['repo'] if entry['repo'] else None,
                 'checkedAt': source.get('checkedAt'), 'attemptedAt': source.get('attemptedAt'),
                 'notice': source.get('notice'), 'checkouts': []})
@@ -385,7 +399,24 @@ def snapshot(root, state):
 def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
     if not isinstance(repo_key, str) or not re.fullmatch(r'[0-9a-f]{24}', repo_key):
         return False
+    if folders is not None and (not isinstance(folders, (list, tuple)) or any(not valid_relative(name) for name in folders)):
+        return False
+    def maintenance():
+        reason = maintenance_reason(root, state, repo_key)
+        if reason and update_main:
+            source = read_source(state, repo_key)
+            previous = source.get('mainSync')
+            previous = previous if isinstance(previous, dict) else {}
+            source['mainSync'] = {'state': 'blocked', 'reason': reason, 'folder': None,
+                                  'checkedAt': stamp(), 'updatedAt': previous.get('updatedAt')}
+            source.pop('mainSyncBasis', None)
+            write_source(state, repo_key, source)
+        return reason
+    if maintenance():
+        return False
     entries = [entry for entry in discover(root, folders) if entry['key'] == repo_key and entry['repo']]
+    for entry in entries:
+        entry['_state'] = Path(state)
     if not entries:
         if update_main:
             source = read_source(state, repo_key)
@@ -411,7 +442,7 @@ def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
         upstream = status['upstream'] or ''
         if upstream.startswith('origin/'):
             branches.add(upstream[7:])
-    refs = git(entries[0]['path'], 'ls-remote', '--symref', url, 'HEAD', *['refs/heads/' + b for b in sorted(branches)], timeout=25)
+    refs = git(entries[0]['path'], 'ls-remote', '--symref', url, 'HEAD', *['refs/heads/' + b for b in sorted(branches)], timeout=REMOTE_DISCOVERY_TIMEOUT_SECONDS)
     if refs is None:
         source['notice'] = 'GitHub check failed. Showing the last successful comparison.'
         if update_main: failed_main_sync(entries, source, 'fetch-failed')
@@ -450,6 +481,8 @@ def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
         if entry['common'] in seen:
             continue
         seen.add(entry['common'])
+        if maintenance():
+            return False
         # Explicit destinations are remote-tracking refs only. Configured
         # fetch refspecs, tags, submodules, pruning and maintenance are excluded.
         result = git(entry['path'], 'fetch', '--no-tags', '--no-prune', '--no-prune-tags', '--no-write-fetch-head', '--no-recurse-submodules',
@@ -462,7 +495,7 @@ def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
         if success:
             try:
                 from repository_sync import sync_default
-                record_main_sync(entries, source, sync_default(entries, source, state, git))
+                record_main_sync(entries, source, sync_default(entries, source, state, git, root=root))
             except (ImportError, OSError, ValueError, TypeError, subprocess.TimeoutExpired):
                 failed_main_sync(entries, source, 'update-unavailable')
         else:
@@ -485,6 +518,8 @@ def main():
     mode.add_argument('--local-files', action='store_true')
     mode.add_argument('--publish-lenovo-files', dest='publish_lenovo_files', action='store_true')
     args = parser.parse_args()
+    if args.checkout and any(not valid_relative(name) for name in args.checkout):
+        parser.error('--checkout requires a supported root-relative checkout path')
     if args.update_main and not args.fetch_key:
         parser.error('--update-main requires --fetch')
     if args.publish_lenovo_files:
@@ -496,7 +531,7 @@ def main():
         except (InventoryError, OSError, ValueError, subprocess.TimeoutExpired):
             activity = {'state': 'unavailable'}
         try:
-            value = publish(args.root)
+            value = publish(args.root, state=args.state)
         except (InventoryError, OSError, ValueError, subprocess.TimeoutExpired):
             value = {'state': 'unavailable', 'path': 'state/lenovo-files.tsv'}
         value['activity'] = activity
@@ -504,7 +539,10 @@ def main():
         return
     if args.local_files:
         from local_files import inventories
-        print(json.dumps(inventories(discover(args.root), git, key)))
+        entries = discover(args.root)
+        for entry in entries:
+            entry['_state'] = args.state
+        print(json.dumps(inventories(entries, git, key)))
     elif args.fetch_key:
         if not re.fullmatch(r'[a-f0-9]{24}', args.fetch_key):
             raise SystemExit(2)

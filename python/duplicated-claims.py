@@ -58,8 +58,8 @@ from pathlib import Path
 SHINGLE = 10        # words per window
 SHARED_MIN = 3      # shared windows before a pair is reported
 
-# .claude/ is harness configuration, task files quote the docs they scope, and
-# archive/ preserves retired projects whose exports contain copies of their
+# .claude/ is harness configuration, task and inquiry files quote the docs they
+# scope, and archive/ preserves retired projects whose exports contain copies of their
 # own docs by construction (restatement there is the record, not the rot).
 # outside/ holds pinned copies of skills other people wrote
 # (docs/upstream-skills.csv), so its prose is not the estate's to deduplicate.
@@ -68,7 +68,8 @@ SHARED_MIN = 3      # shared windows before a pair is reported
 # "Projects and research"): prompts rendered from one template and model files
 # written to one method repeat each other by design, as archive/ does.
 EXCLUDE_PREFIXES = (
-    ".claude/", "tracker/tasks/", "archive/", "outside/", "plugins/h/", "research/",
+    ".claude/", "tracker/tasks/", "tracker/inquiries/", "archive/", "outside/",
+    "plugins/h/", "research/",
 )
 # Generated projections inherit their sources' text by construction.
 EXCLUDE_PATHS = {
