@@ -17,7 +17,7 @@ A process is a recurring question or duty the program answers for; [`manager.md`
 | Process | Starts when |
 | --- | --- |
 | Prior work | a session or the owner asks what existing probes, explorations and gathered source files already establish on a subject before starting a new investigation |
-| Bake-off | a session or the owner asks which of several skills, tools or methods to adopt for a task, or how one method performs across varied subjects |
+| Bake-off | a session or the owner wants several skills, tools or methods run on the same task, or one method run on varied subjects, to compare what they produce |
 | Research inventory | a session or the owner asks for a list of the probes, explorations or scour and wayback runs that exist |
 
 ## Measures
