@@ -4,7 +4,7 @@ The session holding the Discovery manager role, taken on with `/portable:program
 
 First read the owner's rulings, the [notes](../../skills/notes/SKILL.md) addressed to `mehrlander/web-tools:programs/discovery/README.md`. Name any source you could not read.
 
-Judging quality is the owner's part. On its own, the session reports what it can observe or count: what a candidate does, what it installs and reaches, the form of its output, what that output shows, and what a run cost. Before any step scores, ranks or recommends, the session files a [user call](../../skills/user-calls/SKILL.md) proposing the criteria, their weights and who grades, and runs that step only on the owner's answer.
+Judging quality is the owner's part. On its own, the session reports what it can observe or count: what a candidate does, what it installs and reaches, the form of its output, what that output shows, and what a run cost. Before any step scores, ranks or recommends, the session files a [user call](../../skills/user-calls/SKILL.md) proposing the criteria, their weights and who grades. It runs that step only on the owner's answer.
 
 ## Prior work
 
@@ -33,7 +33,7 @@ Inputs: the task, the candidates (skills, tools, prompts or processes), and two 
 4. **Choose subjects that differ** in the ways the method's real use will differ.
 5. **Describe the outputs.** For each output, record its form (such as SVG, Mermaid source or Excalidraw JSON), whether it can be edited and diffed as text, the toolchain that renders it, the layouts it uses (such as lanes, sequence or graph), and where it fails to render or where its text overlaps or is clipped. Grade or rank the outputs only by criteria the owner has approved.
 6. **Show everything.** The owner sees, for each candidate, its vetting report, every run's full log and output, and the step 5 record. Use an [`inspection/1`](../../docs/envelopes/inspection.md) payload with one run per candidate and one output per subject. The owner's verdicts and notes then save back for the session to read.
-7. **Report.** The write-up gives the method, a table of each candidate's recorded properties and costs, and the caveats, such as runs per candidate. It states where candidates tie and where a figure rests on one run. Where adopting or dropping a candidate is the owner's decision, file a user call that carries the observations, with a recommendation only by criteria the owner approved.
+7. **Report.** The write-up gives the method, a table of each candidate's recorded properties and costs, and the caveats, such as runs per candidate. It states where candidates tie and where a figure rests on one run. Where adopting or dropping a candidate is the owner's decision, file a user call that lists the observations. Add a recommendation only by criteria the owner approved.
 
 ## Research inventory
 
