@@ -18,8 +18,8 @@ alone mean other things here.
 
 Whenever a reply would locate something on a page in words, send the link and
 let the reply say what to notice. Send a walkthrough, even of one step, with
-`intro=<one line>` naming what the reader is reviewing; the page opens on that
-card. A step is `show`, or `tap` when the reader should press it. Where no route
+`intro=<one line>`, the line the page opens on, naming what the reader is
+reviewing. A step is `show`, or `tap` when the reader should press it. Where no route
 below reaches the page, say it in words.
 
 To step through several documents in one link, open the first on the
