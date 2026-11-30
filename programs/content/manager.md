@@ -6,7 +6,7 @@ First read the owner's rulings, the [notes](../../skills/notes/SKILL.md) address
 
 ## Rule placement
 
-A session brings this process before adding prose to a living file, as the house policy [What earns space (`h:critical`)](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=critical) requires. Inputs: the candidate statement or page path. This process locates existing owners and duplicates; wording edits and page reviews go to the reviewers [the README](README.md#reviewers) names. Read three sources:
+A session brings this process before adding prose to a living file, as the house policy [What earns space (`h:critical`)](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=critical) requires. Inputs: the candidate statement or page path. This process locates existing owners and duplicates; wording edits and page reviews go to the reviewers [the README](README.md#reviewers) names. Send a question about which document owns a topic to the Ownership process in [Alignment's manager brief](../alignment/manager.md). Read three sources:
 
 - **Rule owners:** [`house-policies.json`](../../lists/house-policies.json), [`QUALIFIED-WRITING.md`](../../docs/QUALIFIED-WRITING.md), [`peeves.json`](../../lists/peeves.json) and [`html-style`](../../skills/html-style/SKILL.md).
 - **Overlap and growth records:** [`themes.csv`](../../docs/themes.csv), [`matches.csv`](../../data/doc-overlap/matches.csv) and [`data/doc-growth/`](../../data/doc-growth/) record passages repeated across Markdown files and word-count growth over time.
@@ -17,3 +17,7 @@ Return one line for each existing owner, duplicate passage, or codebook entry th
 ```
 <owner | duplicate | coded unit | uncoded> · <repo:path> · <policy id, peeve id, or unit code> · <what that entry already states or checks>
 ```
+
+## Pending sign-off
+
+The owner or a session brings this process to see which documentation wording waits on approval. Inputs: a file, or none for every open call. For a file, run [`doc-route.py`](../../skills/hooks/doc-route.py) on its path; it names the branches and open documentation calls that hold the file. For every open call, run [`user-call.py`](../../skills/user-calls/user-call.py) `held`, which lists them by branch. Report a call as stale when its branch no longer exists or its pull request has merged or closed; do not close it.
