@@ -275,24 +275,28 @@ test('the path row is a picker, and a picked file is a request to render it', as
   const picker = await awaitPicker(d);
   assert.ok(picker, 'pathPicker mounted inside the render tab');
 
-  // ROOTS: this repo at the ref on display, first and carrying its ref, then
-  // every other repo the token can see, at their default branch.
+  // Repository browsing uses default branches, independently of the ref on display.
   window.GH = class {
     constructor(o) { this.repo = o.repo; }
-    async repos() { return [{ full_name: 'mehrlander/home' }, { full_name: 'mehrlander/web-tools' }]; }
+    async repos() { return [
+      { full_name: 'mehrlander/home', default_branch: 'trunk' },
+      { full_name: 'mehrlander/web-tools', default_branch: 'main' },
+    ]; }
   };
   const roots = await d.pickerRoots();
   assert.deepEqual([...roots].map(r => r.repo), ['mehrlander/web-tools', 'mehrlander/home'],
     'this repo leads, and is not repeated');
-  assert.equal(roots[0].ref, 'claude/thing');
-  assert.equal(roots[1].ref, '', 'another repo opens at its default branch');
+  assert.equal(roots[0].ref, 'main');
+  assert.equal(roots[1].ref, 'trunk', 'another repo opens at its own default branch');
   // The owner is dropped only because it matches this page's.
-  assert.equal(roots[0].label, 'web-tools @ claude/thing');
+  assert.equal(roots[0].label, 'web-tools');
   assert.equal(roots[1].label, 'home');
 
   // No token, no listing: the current repo alone, not an error.
   window.GH = class { constructor(o) { this.repo = o.repo; } async repos() { throw new Error('401'); } };
-  assert.equal((await d.pickerRoots()).length, 1);
+  const fallback = await d.pickerRoots();
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].ref, 'HEAD', 'unavailable metadata cannot inherit the displayed branch');
 
   assert.equal(d.pickerOpen, false);
   d.togglePicker();
@@ -327,12 +331,11 @@ test('the path row is a picker, and a picked file is a request to render it', as
   // list, and the list should still be there on the far side.
   assert.equal(handed.length, 1, 'a pick hands the drawer forward');
 
-  // Repository browsing can cross repos; its other roots have
-  // none, and this page's branch does not exist in mehrlander/home, so
-  // stamping it would address a 404 with nothing saying why. A bare repo:path
-  // is the grammar's word for "the default branch".
+  // A callback without metadata still opens the repository's default branch.
   await d.renderRepoPicked({ repo: 'mehrlander/home', ref: '', path: 'README.md' });
-  assert.match(went.pop(), /#data=mehrlander\/home:README\.md$/);
+  assert.match(went.pop(), /#data=mehrlander\/home@HEAD:README\.md$/);
+  await d.renderRepoPicked({ path: 'README.md' });
+  assert.match(went.pop(), /#data=mehrlander\/web-tools@HEAD:README\.md$/);
   assert.equal(d.renderTarget('mehrlander/home', '', 'p.html', true).url,
     RENDERER + '#gh=mehrlander/home:p.html');
   assert.match(d.renderTarget('mehrlander/home', '', 'p.html', true).title, /default branch/);
@@ -342,9 +345,14 @@ test('the file picker stays inside the repository and exact pin while repository
   const previousGH = window.GH, reads = [];
   window.GH = class {
     constructor(options = {}) { Object.assign(this, options); }
-    async repos() { return [{ full_name: 'mehrlander/web-tools' }, { full_name: 'mehrlander/home' }]; }
+    static refFor() { return 'aaaaaaa11111'; }
+    async repos() { return [
+      { full_name: 'mehrlander/web-tools', default_branch: 'main' },
+      { full_name: 'mehrlander/home', default_branch: 'trunk' },
+    ]; }
     async req(path) {
       reads.push({ repo: this.repo, ref: this.ref, path });
+      if (path.startsWith('/repos/')) return { default_branch: this.repo === 'mehrlander/home' ? 'trunk' : 'main' };
       return { tree: [
         { type: 'blob', path: 'README.md' },
         { type: 'blob', path: 'docs/current.md' },
@@ -387,10 +395,27 @@ test('the file picker stays inside the repository and exact pin while repository
     await until(() => repoPicker.tree.length === 2, 'the separate repository list');
     assert.equal(d.repoPickerOpen, true);
     assert.equal(d.pickerOpen, false);
+    assert.deepEqual([...repoPicker.tree].map(node => node.name), ['web-tools', 'home']);
+    await repoPicker.choose(repoPicker.tree.find(node => node.repo === 'mehrlander/web-tools'));
+    assert.equal(repoPicker.scope[0].ref, 'main');
+    assert.ok(reads.some(read => read.repo === 'mehrlander/web-tools' && read.ref === 'main'
+      && read.path === 'git/trees/main?recursive=1'), 'the current repository tree ignores the selected pin');
+    await repoPicker.choose(repoPicker.children().find(node => node.name === 'README.md'));
+    await until(() => targets.length, 'the current repository default-branch navigation');
+    assert.equal(targets.pop().addr, 'mehrlander/web-tools@main:README.md');
+    assert.equal(d.viewingRef, 'aaaaaaa11111', 'repository browsing does not change the file picker context before navigation');
+    assert.equal(filePicker.scope[0].ref, 'aaaaaaa11111');
+    assert.equal(d.repoPickerOpen, false);
+
+    repoPicker.jump(0);
+    d.toggleRepoPicker();
     await repoPicker.choose(repoPicker.tree.find(node => node.repo === 'mehrlander/home'));
+    assert.equal(repoPicker.scope[0].ref, 'trunk');
+    assert.ok(reads.some(read => read.repo === 'mehrlander/home' && read.ref === 'trunk'
+      && read.path === 'git/trees/trunk?recursive=1'), 'a foreign repository uses its own custom default branch');
     await repoPicker.choose(repoPicker.children().find(node => node.name === 'README.md'));
     await until(() => targets.length, 'the repository picker file navigation');
-    assert.equal(targets.pop().addr, 'mehrlander/home:README.md');
+    assert.equal(targets.pop().addr, 'mehrlander/home@trunk:README.md');
     assert.equal(d.repoPickerOpen, false);
 
     d.ref = 'bbbbbbb22222';
@@ -407,6 +432,47 @@ test('the file picker stays inside the repository and exact pin while repository
     assert.equal(movedPicker.tree.length, 1);
     assert.equal(movedPicker.scope[0].ref, 'bbbbbbb22222');
     assert.ok(reads.some(read => read.repo === 'mehrlander/home' && read.path === 'git/trees/bbbbbbb22222?recursive=1'));
+  } finally { window.GH = previousGH; }
+});
+
+test('repository browsing resolves missing listing metadata and otherwise reads HEAD without the selected pin', async () => {
+  const previousGH = window.GH, reads = [];
+  let metadataAvailable = true;
+  window.GH = class {
+    constructor(options = {}) { Object.assign(this, options); }
+    static refFor() { return 'aaaaaaa11111'; }
+    async repos() { throw new Error('account listing unavailable'); }
+    async req(path) {
+      reads.push({ repo: this.repo, ref: this.ref, path });
+      if (path === '/repos/another/custom') {
+        if (metadataAvailable) return { default_branch: 'release' };
+        throw new Error('repository metadata unavailable');
+      }
+      assert.match(path, /^git\/trees\/(release|HEAD)\?recursive=1$/);
+      return { tree: [{ type: 'blob', path: 'README.md' }] };
+    }
+  };
+  try {
+    for (const expectedRef of ['release', 'HEAD']) {
+      metadataAvailable = expectedRef === 'release';
+      const d = await mountFab('data-repo="another/custom" data-path="README.md"');
+      d.viaToss = true; d.ref = 'aaaaaaa11111'; d.subjectBranch = 'codex/example'; d.defaultBranch = 'main';
+      d.open = true;
+      const picker = await awaitPicker(d, null, 'repoPicker');
+      const targets = spy(d, 'goTarget');
+      d.toggleRepoPicker();
+      await until(() => picker.tree.length === 1, 'the default repository root without an account listing');
+      assert.equal(picker.tree[0].name, 'custom');
+      assert.equal(picker.tree[0].ref, expectedRef);
+      await picker.choose(picker.tree[0]);
+      assert.ok(reads.some(read => read.repo === 'another/custom' && read.ref === expectedRef
+        && read.path === 'git/trees/' + expectedRef + '?recursive=1'));
+      await picker.choose(picker.children().find(node => node.name === 'README.md'));
+      await until(() => targets.length, 'the default repository navigation without an account listing');
+      assert.equal(targets.pop().addr, 'another/custom@' + expectedRef + ':README.md');
+      assert.equal(d.viewingRef, 'aaaaaaa11111');
+    }
+    assert.ok(reads.some(read => read.path === '/repos/another/custom'), 'the current repository metadata is read directly');
   } finally { window.GH = previousGH; }
 });
 

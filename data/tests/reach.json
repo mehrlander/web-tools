@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "5705b7be2e0b4e1ed96fdba329f5bc3e5404ed71",
-    "head_sha": "5705b7be2e0b4e1ed96fdba329f5bc3e5404ed71",
+    "checkout_sha": "082d5e076e2be79081422873f67f6f60e9ab935b",
+    "head_sha": "082d5e076e2be79081422873f67f6f60e9ab935b",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-11-30T20:42:09.711Z",
+  "finished_at": "2026-11-30T21:27:28.942Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -9161,6 +9161,7 @@
         "skills/tend",
         "skills/tree",
         "skills/user-calls",
+        "skills/user-calls/__pycache__",
         "skills/userscripts",
         "skills/wayback",
         "skills/web-tools-app",
