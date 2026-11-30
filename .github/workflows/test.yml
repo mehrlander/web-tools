@@ -199,7 +199,10 @@ jobs:
         if: ${{ steps.observations.outcome == 'success' }}
         continue-on-error: true
         env:
-          REGISTRY_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          # The crawl token is the fallback, as in activity-cache.yml and
+          # scheduled-tasks.yml; the owner chose one broad token over a narrow
+          # second one that would leave the broad one able to write anyway.
+          REGISTRY_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN || secrets.ESTATE_CRAWL_TOKEN }}
         run: |
           if [ -n "$REGISTRY_WRITE_TOKEN" ]; then
             node node/testing/publish.mjs node/.test-observations/run.json
