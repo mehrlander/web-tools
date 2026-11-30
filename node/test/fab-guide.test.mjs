@@ -17,7 +17,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 // Replace a method and record its calls. The assertion is the point: stubbing
 // by plain assignment CREATES a missing method, so a test can pass against code
@@ -257,13 +257,8 @@ test('the github mark is a menu over the ref on display, with the file rows firs
 // path-picker.js, so it lands a tick after `open` rather than with it.
 // Waiting for it is the honest assertion; a fixed tick count would be a
 // guess that goes stale the next time the gate moves.
-async function awaitPicker(d, host) {
-  for (let i = 0; i < 40; i++) {
-    if (d._picker && d._picker()) return d._picker();
-    if (host && host.querySelector('[x-data^="pathPicker"]')) return true;
-    await tick(1);
-  }
-  return null;
+async function awaitPicker(d, host, name = 'picker') {
+  return until(() => d._picker && d._picker(name), 'the mounted ' + name);
 }
 
 test('the path row is a picker, and a picked file is a request to render it', async () => {
@@ -332,15 +327,87 @@ test('the path row is a picker, and a picked file is a request to render it', as
   // list, and the list should still be there on the far side.
   assert.equal(handed.length, 1, 'a pick hands the drawer forward');
 
-  // ACROSS REPOS the ref must not carry over: the picker's other roots have
+  // Repository browsing can cross repos; its other roots have
   // none, and this page's branch does not exist in mehrlander/home, so
   // stamping it would address a 404 with nothing saying why. A bare repo:path
   // is the grammar's word for "the default branch".
-  d.renderPicked({ repo: 'mehrlander/home', ref: '', path: 'README.md' });
+  await d.renderRepoPicked({ repo: 'mehrlander/home', ref: '', path: 'README.md' });
   assert.match(went.pop(), /#data=mehrlander\/home:README\.md$/);
   assert.equal(d.renderTarget('mehrlander/home', '', 'p.html', true).url,
     RENDERER + '#gh=mehrlander/home:p.html');
   assert.match(d.renderTarget('mehrlander/home', '', 'p.html', true).title, /default branch/);
+});
+
+test('the file picker stays inside the repository and exact pin while repository browsing stays separate', async () => {
+  const previousGH = window.GH, reads = [];
+  window.GH = class {
+    constructor(options = {}) { Object.assign(this, options); }
+    async repos() { return [{ full_name: 'mehrlander/web-tools' }, { full_name: 'mehrlander/home' }]; }
+    async req(path) {
+      reads.push({ repo: this.repo, ref: this.ref, path });
+      return { tree: [
+        { type: 'blob', path: 'README.md' },
+        { type: 'blob', path: 'docs/current.md' },
+        { type: 'blob', path: 'docs/next.md' },
+      ] };
+    }
+  };
+  try {
+    const d = await mountFab('data-repo="mehrlander/web-tools" data-path="docs/current.md"');
+    d.viaToss = true; d.ref = 'aaaaaaa11111'; d.subjectBranch = 'codex/example'; d.defaultBranch = 'main';
+    d.open = true;
+    const filePicker = await awaitPicker(d);
+    const repoPicker = await awaitPicker(d, null, 'repoPicker');
+    const targets = spy(d, 'goTarget');
+    d.togglePicker();
+    await until(() => filePicker.scope.length === 2 && !filePicker.loading, 'the file folder at the pinned commit');
+    assert.equal(filePicker.tree.length, 1);
+    assert.equal(filePicker.scope[0].repo, 'mehrlander/web-tools');
+    assert.equal(filePicker.scope[0].ref, 'aaaaaaa11111');
+    assert.equal(filePicker.scope[1].name, 'docs');
+    assert.equal(filePicker.floor, 1);
+    assert.ok(reads.some(read => read.repo === 'mehrlander/web-tools' && read.ref === 'aaaaaaa11111'
+      && read.path === 'git/trees/aaaaaaa11111?recursive=1'));
+    filePicker.jump(0);
+    assert.equal(filePicker.scope.length, 1, 'the file picker cannot climb into the repository list');
+    await filePicker.choose(filePicker.children().find(node => node.name === 'docs'));
+    await filePicker.choose(filePicker.children().find(node => node.name === 'next.md'));
+    await until(() => targets.length, 'the selected file navigation');
+    assert.equal(targets.pop().addr, 'mehrlander/web-tools@codex/example@aaaaaaa11111:docs/next.md');
+    assert.equal(d.pickerOpen, false);
+
+    await d.renderPicked({ repo: 'mehrlander/home', ref: 'aaaaaaa11111', path: 'README.md' });
+    await d.renderPicked({ repo: 'mehrlander/web-tools', ref: 'codex/example', path: 'README.md' });
+    assert.equal(targets.length, 0, 'a file pick cannot change repository or replace the pin with its live branch');
+    assert.equal(d.frameRef, 'aaaaaaa11111');
+
+    d.togglePicker();
+    assert.equal(d.pickerOpen, true);
+    d.toggleRepoPicker();
+    await until(() => repoPicker.tree.length === 2, 'the separate repository list');
+    assert.equal(d.repoPickerOpen, true);
+    assert.equal(d.pickerOpen, false);
+    await repoPicker.choose(repoPicker.tree.find(node => node.repo === 'mehrlander/home'));
+    await repoPicker.choose(repoPicker.children().find(node => node.name === 'README.md'));
+    await until(() => targets.length, 'the repository picker file navigation');
+    assert.equal(targets.pop().addr, 'mehrlander/home:README.md');
+    assert.equal(d.repoPickerOpen, false);
+
+    d.ref = 'bbbbbbb22222';
+    const nextPicker = await until(() => { const picker = d._picker(); return picker && picker !== filePicker && picker; }, 'a fresh file picker after the pin changes');
+    d.togglePicker();
+    await until(() => nextPicker.scope[0]?.ref === 'bbbbbbb22222' && !nextPicker.loading, 'the new pinned file tree');
+    assert.equal(nextPicker.tree.length, 1);
+    assert.ok(reads.some(read => read.path === 'git/trees/bbbbbbb22222?recursive=1'));
+
+    d.repo = 'mehrlander/home';
+    const movedPicker = await until(() => { const picker = d._picker(); return picker && picker !== nextPicker && picker; }, 'a fresh file picker after the repository changes');
+    d.togglePicker();
+    await until(() => movedPicker.scope[0]?.repo === 'mehrlander/home' && !movedPicker.loading, 'the new repository file tree');
+    assert.equal(movedPicker.tree.length, 1);
+    assert.equal(movedPicker.scope[0].ref, 'bbbbbbb22222');
+    assert.ok(reads.some(read => read.repo === 'mehrlander/home' && read.path === 'git/trees/bbbbbbb22222?recursive=1'));
+  } finally { window.GH = previousGH; }
 });
 
 test('inside a toss a pick re-addresses in place, by page or by route', async () => {
@@ -405,8 +472,9 @@ test('a real tap on the trigger opens the tree and leaves it open', async () => 
   await tick(3);
   await awaitPicker(d, host);
 
-  const trigger = host.querySelector('button[class*="group/id"]');
-  assert.ok(trigger, 'the repo/path block is one trigger');
+  const trigger = [...host.querySelector('[data-render-file]').querySelectorAll('button')]
+    .find(button => /togglePicker\(\)/.test(button.getAttribute('@click.stop') || ''));
+  assert.ok(trigger, 'the file row opens its scoped picker');
 
   trigger.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   await tick(3);
