@@ -27,7 +27,7 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 
 ## Process
 
-1. **Choose the vehicle.** Use a subagent (Agent tool) for a read, a review or a search whose conclusion the caller needs this turn and that needs no branch. Use a worker session (`create_session`) for work that needs a branch or a PR, runs long, or would fill the caller's context. Name a cheaper model only for a broad sweep or a labeling batch.
+1. **Choose a subagent or a worker session.** Use a subagent (Agent tool) for a read, a review or a search whose conclusion the caller needs this turn and that needs no branch. Use a worker session (`create_session`) for work that needs a branch or a PR, runs long, or would fill the caller's context. Name a cheaper model only for a broad sweep or a labeling batch.
 2. **Draft** the brief in the order above.
 3. **Replace restatements.** For each rule in the draft, find the document that states it and link that document instead: the [house policies](../../docs/house-policies.md), cited as `h:<key>`; [CONVERSATION.md](../../docs/CONVERSATION.md) for the PR guide and closing states; [doc-craft](../doc-craft/SKILL.md) and [user-calls](../user-calls/SKILL.md) for documentation; the repository's `CLAUDE.md` for setup, the commit hook and tests. Where no document states a rule, keep the rule and report it to the caller as a gap.
 4. **Hand over.** Send the brief. For a worker session, set `tags` to `program:<name>`, and record its session id in the record from part 8.
