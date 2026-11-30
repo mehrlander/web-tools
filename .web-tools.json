@@ -141,19 +141,10 @@
         "docs/machines.csv",
         "skills/screenshot-review/",
         "skills/show-diff/",
-        "docs/forms/",
-        "docs/envelopes/",
         "docs/subjects.csv",
         "pages/branch.html",
         "pages/session.html",
         "pages/standing.html",
-        "pages/approve.html",
-        "pages/data-view.html",
-        "pages/shorter.html",
-        "pages/chat-results.html",
-        "pages/passage-reader.html",
-        "pages/audit-render.html",
-        "pages/inquiry.html",
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/session-brief.js",
         "lib/alpineComponents/waiting.js",
@@ -185,10 +176,6 @@
       ],
       "areas": [
         { "name": "Reply", "icon": "ph-chat-circle-text", "panels": [{ "kind": "measure" }] },
-        { "name": "Forms", "icon": "ph-cards", "panels": [
-          { "kind": "gallery", "registry": "data/ui-units/codes.csv", "where": { "axis": "^answer$" }, "label": "name", "icon": "icon" },
-          { "kind": "gallery", "registry": "docs/docs.csv", "where": { "path": "^docs/envelopes/(?!README)[^/]+\\.md$" }, "label": "path" }
-        ] },
         { "name": "Resources", "icon": "ph-toolbox", "panels": [
           { "kind": "groups", "registry": "skills/manifest.csv", "by": "group", "label": "name", "text": "description", "file": "skills/{name}/SKILL.md",
             "icons": { "session": "ph-terminal-window", "prose": "ph-pen-nib", "web": "ph-browser", "documents": "ph-files", "device": "ph-device-mobile", "windows": "ph-windows-logo" } },
@@ -315,7 +302,7 @@
     {
       "name": "content",
       "label": "Content",
-      "scope": "writing rules, docs, pages and how they are shown",
+      "scope": "material made for a reader: writing, docs, pages, the forms they follow and the links that show them",
       "icon": "programs/content/icon.svg",
       "emoji": "🌱",
       "session": "session_01Ug8CX8EkCAFrqStmn38YoP",
@@ -334,7 +321,20 @@
         "python/showing.py",
         "python/look-link.py",
         "pages/toss-render.html",
-        "skills/look-markers/"
+        "skills/look-markers/",
+        "docs/routes-kinds.csv",
+        "docs/routes-modes.csv",
+        "docs/routes-paste.csv",
+        "docs/routes-routes.csv",
+        "docs/forms/",
+        "docs/envelopes/",
+        "pages/approve.html",
+        "pages/data-view.html",
+        "pages/shorter.html",
+        "pages/chat-results.html",
+        "pages/passage-reader.html",
+        "pages/audit-render.html",
+        "pages/inquiry.html"
       ],
       "measures": [
         "mehrlander/web-tools-private@background:state/render-links.json"
@@ -373,6 +373,10 @@
         { "name": "Showing", "panels": [
           { "kind": "measure" },
           { "kind": "gallery", "registry": "docs/showing-mechanisms.csv", "label": "label", "glyph": "glyph" }
+        ] },
+        { "name": "Forms", "icon": "ph-cards", "panels": [
+          { "kind": "gallery", "registry": "data/ui-units/codes.csv", "where": { "axis": "^answer$" }, "label": "name", "icon": "icon" },
+          { "kind": "gallery", "registry": "docs/docs.csv", "where": { "path": "^docs/envelopes/(?!README)[^/]+\\.md$" }, "label": "path" }
         ] }
       ]
     },
