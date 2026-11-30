@@ -2,6 +2,7 @@
 id: doc-staging-9v46bw
 title: Stage documentation edits by topic, file, or declared scope
 status: open
+lead: session_01Ug8CXBmQVnVaWGyFNK64DZ
 initiative: process-structures
 opened: 2026-11-30
 ---
@@ -25,3 +26,4 @@ Doc-craft holds an edit to a governed document until the owner approves its word
 
 ## Progress log
 - 2026-11-30: Opened by the [Alignment standing session](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H) from the three sessions' records, as the first inquiry. Next: assign a lead and send it this record.
+- 2026-11-30: Lead assigned: [Lead: documentation-staging inquiry](https://claude.ai/code/session_01Ug8CXBmQVnVaWGyFNK64DZ), a fresh session, since Discovery and Sessions each hold a position. The owner allows landing PRs while the inquiry is open, and the inquiry stays open after they merge until the owner closes it.
