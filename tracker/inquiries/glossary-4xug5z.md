@@ -1,0 +1,31 @@
+---
+id: glossary-4xug5z
+title: Keep an estate glossary of terms, their senses and their usage
+status: open
+initiative: clarify-terminology
+opened: 2026-11-30
+---
+# Keep an estate glossary of terms, their senses and their usage
+
+Goal: one glossary for the estate (the owner's repositories), listing each term with its senses and usage counts, shown in the Map view's Glossary tab, with a format document that states what earns an entry.
+
+The sessions below are named as [Sessions program](https://github.com/mehrlander/web-tools/blob/main/programs/sessions/README.md) records name them: a standing session runs one program over many days, and a worker is a session a standing session starts for one job.
+
+## Positions
+- The [Alignment standing session](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H): proposed and built the glossary, and filed its two documentation calls.
+- The worker [land stalled code B](https://claude.ai/code/session_01Ug8CX8swpLkkLWyBEnZCc7), 2026-11-28: landed the glossary's code and moved its documentation onto a held branch.
+
+## Decisions
+- Approved: [⚖️ Add a Glossary row to the Alignment program's Areas table?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c145e062-alignment-glossary-row.json) (closed).
+- Open: [⚖️ Keep the new glossary format document as written?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c145e062-glossary-readme.json). The call names `claude/glossary` as its branch; the README now sits on `claude/docs-glossary`.
+
+## Landing
+- [web-tools#1483](https://github.com/mehrlander/web-tools/pull/1483): the glossary data and the Map tab. Merged 2026-11-28.
+- [web-tools#1557](https://github.com/mehrlander/web-tools/pull/1557): adds the term "inquiry". Merged 2026-11-30.
+- [web-tools#1526](https://github.com/mehrlander/web-tools/pull/1526): `docs/glossary/README.md`, held for wording. Open draft; CI passes.
+- [web-tools#1569](https://github.com/mehrlander/web-tools/pull/1569): Alignment's folder branch for `programs/alignment/`, which holds the Glossary row. Open draft; CI fails.
+
+## Progress log
+- 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
+- 2026-11-30: Root cause of web-tools#1569's failing check: the test `programs-manifest.test.mjs` reports that `programs/alignment/README.md` links `../../docs/glossary/README.md`, a file only web-tools#1526 holds. Until the glossary README is on `main`, Alignment's charter cannot merge alone. Sent to the Alignment standing session.
+- 2026-11-30: Next: the owner rules on the glossary README call; then web-tools#1526 merges before web-tools#1569, or Alignment moves the README onto its folder branch.
