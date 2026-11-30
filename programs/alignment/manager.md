@@ -44,11 +44,17 @@ Inputs: a property, with or without a target, or a topic. The rule, one owner pe
 - **A topic:** the `subject` column of [`docs.csv`](../../docs/docs.csv) gives each document's topic in one line. The owner is the document whose `subject` covers the topic and whose `status` is `living` or `measured`. A row with an empty `status` does not own a topic.
 - **The ownership test:** `node --test` [`node/test/properties-registry.test.mjs`](../../node/test/properties-registry.test.mjs) fails for any target with two nonblank values for one property.
 
-Return one line for each declaring registry, the owner for the caller's target first. `owns` marks the registry holding the caller's target; `other targets` marks one whose scope does not cover it; `inherits` names the registry it takes descriptions from:
+Return one line for each declaring registry, the owner for the caller's target first:
 
 ```
 <property> · <registry> · owns | other targets | inherits <registry> · <mode> · <scope, shortened>
 ```
+
+The third field is one of these:
+
+- `owns`: the registry holds the caller's target.
+- `other targets`: the registry's scope does not cover it.
+- `inherits <registry>`: the registry takes its descriptions from the one named.
 
 Then say whether the test passed. Where two registries hold a value for one target, say so and give the resolution [`registries.md`](../../docs/registries.md) states.
 
@@ -67,4 +73,4 @@ Return one line for each item, grouped by source:
 vendored | prose · <file, or the pair> · <state, or the shared count and sample> · <the date the source was read>
 ```
 
-Give the `checked_at` of `state/vendored.json`, which is a cache.
+The date for a vendored copy is the file's `checked_at`, since the file is a cache.
