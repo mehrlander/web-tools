@@ -587,19 +587,29 @@
       <input data-note value="${esc(s.note)}" placeholder="Note" aria-label="Note" class="input input-xs pointer-coarse:input-sm min-w-0 flex-1 max-sm:text-base"></span>
       </div></div>`;
   }
-  // A run's card for the open assignment: its tabs over one pane and the
-  // footer; the shared input is its blocks for the assignment.
-  function lineupHTML(r, big) {
-    if (!r) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, mdBlocksHTML(blocksFor(P.source.blocks)))}</div>`;
+  // A run's tabs for the open assignment, those it has content for, and the
+  // open one.
+  function tabsOf(r) {
     const o = outOf(r.id, A.id), bs = blocksFor(r.source.blocks);
     const have = { diagram: !!o.picture, report: !!o.text?.trim(), input: bs.length > 0 };
-    const tabs = ATABS.filter(t => have[t.id]), on = have[atab] ? atab : tabs[0]?.id;
-    const bar = `<div class="flex-none px-3 pt-2.5"><div role="tablist" aria-label="${esc(r.title)}"
-        class="tabs tabs-box tabs-xs pointer-coarse:tabs-sm flex-nowrap bg-base-200 p-0.5 w-fit max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      ${tabs.map(t => `<button type="button" role="tab" data-atab="${t.id}" aria-selected="${t.id === on}"
-          class="tab flex-nowrap gap-1.5 whitespace-nowrap ${t.id === on ? 'tab-active' : ''}"><i class="ph ${t.icon}"></i>${t.label}</button>`).join('')}
-    </div></div>`;
-    const pane = on === 'diagram' ? `<div class="min-h-0 flex-1 p-3 pt-2">${fitHTML(r, o)}</div>`
+    const tabs = ATABS.filter(t => have[t.id]);
+    return { o, bs, tabs, on: have[atab] ? atab : tabs[0]?.id };
+  }
+  // The tabs as an icon join, the repo dialog's (repo.js): in the card's
+  // head row in the strip, over the pane in the deck, whose head is its own.
+  const tabJoin = r => {
+    const { tabs, on } = tabsOf(r);
+    return tabs.length < 2 ? '' : `<div class="join flex-none" role="tablist" aria-label="${esc(A.label)}">${tabs.map(t => `<button type="button" role="tab" data-atab="${t.id}"
+        aria-selected="${t.id === on}" aria-label="${t.label}" data-title-tip="${t.label}"
+        class="btn btn-xs pointer-coarse:btn-sm btn-square join-item ${t.id === on ? 'btn-primary btn-active' : 'btn-ghost'}"><i class="ph ${t.icon} text-base"></i></button>`).join('')}</div>`;
+  };
+  // A run's card for the open assignment: one pane over the footer; the
+  // shared input is its blocks for the assignment.
+  function lineupHTML(r, big) {
+    if (!r) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, mdBlocksHTML(blocksFor(P.source.blocks)))}</div>`;
+    const { o, bs, on } = tabsOf(r);
+    const bar = big ? `<div class="flex flex-none px-3 pt-2.5">${tabJoin(r)}</div>` : '';
+    const pane = on === 'diagram' ? `<div class="min-h-0 flex-1 p-2.5">${fitHTML(r, o)}</div>`
       : on === 'report' ? paneScroll(big, mdHTML(o.text))
       : on === 'input' ? paneScroll(big, mdBlocksHTML(bs)) : '<div class="flex-1"></div>';
     return `<div data-arun="${esc(r.id)}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${bar}${pane}${footHTML(r, o)}</div>`;
@@ -620,7 +630,7 @@
     f.innerHTML = `<span class="shrink-0 text-xs font-medium text-base-content/60">Subject</span>
       <div class="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Subject">
       ${LINEUP.map(a => `<button type="button" role="radio" data-asg="${esc(a.id)}" aria-checked="${a === A}" data-title-tip="${esc(a.title)}"
-        class="btn btn-sm shrink-0 rounded-full ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>`;
+        class="btn btn-xs shrink-0 rounded-full px-2.5 ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>`;
   }
 
   // Every run's pictures as one deck, run by run, at the one tapped, each
@@ -840,6 +850,11 @@
       wide: P.versions ? 'grid-cols-[minmax(0,280px)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,340px)_minmax(0,1fr)]',
       listMax: 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
       name: id => ({ title: runOf(id)?.title || 'Shared input' }),
+      // A lineup's card tabs sit in the head row, before the counter.
+      ...(LINEUP ? { head: ({ i, n, tight, id }) => {
+        const h = linkedSwiper.head({ title: runOf(id)?.title || 'Shared input' }, i, n, 'output', { deck: true, tight });
+        return runOf(id) ? h.replace('</h2>', '</h2>' + tabJoin(runOf(id))) : h;
+      } } : {}),
       body: (id, el, out) => fill(el, runOf(id), outOf(id, out), false),
       onPick: (id, via, out) => { sel = id; selOut = out ?? null; paintOut(sel, selOut); },
       deck: openDeck,
@@ -853,9 +868,9 @@
       const vt = e.target.closest('[data-vtab]');
       if (vt) return pickVtab(vt);
       const at = e.target.closest('[data-atab]');
-      if (at) { atab = at.dataset.atab; return redrawLineup(); }
+      if (at) { atab = at.dataset.atab; redrawLineup(); return swiper.paint(); }
       const ag = e.target.closest('[data-asg]');
-      if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); return redrawLineup(); }
+      if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawLineup(); return swiper.paint(); }
       const f = e.target.closest('[data-fold]');
       if (f) return openFold(f);
       const v = e.target.closest('[data-verdict]'), item = e.target.closest('[data-item]');
