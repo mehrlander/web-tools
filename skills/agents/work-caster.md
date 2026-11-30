@@ -1,6 +1,6 @@
 ---
 name: work-caster
-description: Chooses who receives a piece of delegated work, a subagent or a worker session, and writes the brief that recipient starts from. It follows the work-caster skill from a context that does not share the caller's. Summon it before starting a worker session, or a subagent for a search or a review. Give it the owner's request, the goal and what the caller already knows. Returns the brief with any gaps and questions, and does not start the worker.
+description: Chooses who receives a piece of delegated work, a subagent or a worker session, and writes the brief that recipient starts from. It follows the work-caster skill from a context that does not share the caller's. Use it before starting a worker session, or a subagent for a search or a review. Give it the owner's request, the goal and what the caller already knows. Returns the brief with any gaps and questions, and does not start the worker.
 tools: Read, Grep, Glob
 model: sonnet
 skills:
