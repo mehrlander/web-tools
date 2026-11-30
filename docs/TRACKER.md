@@ -206,7 +206,7 @@ closed: YYYY-MM-DD     # set when closed or dropped
 - <user call or owner message>: <what was settled>
 
 ## Landing
-- PR <n> or task <id>: <what it carries>
+- PR <n> or task <id>: <what it changes>
 
 ## Progress log
 ```

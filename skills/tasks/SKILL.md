@@ -199,8 +199,8 @@ Any running session can be assigned. To reassign, edit `lead:`.
 
 Before working a question, look in `tracker/inquiries/` for an open inquiry on
 it. A session with a position sends it to the lead. Where no lead is set, the
-session adds its position under `## Positions`. In neither case does it act on
-the question alone.
+session adds its position under `## Positions`. It does not open a PR on the
+question while the inquiry is open.
 
 The lead keeps the record. It reconciles the positions and puts the decision to
 the owner as a user call
