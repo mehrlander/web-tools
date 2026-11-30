@@ -6,11 +6,16 @@ The optional state manifest preserves checkout identities across verified moves
 and stops writers while a repository family is being moved.
 """
 import hashlib
+import copy
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+if __package__:
+    from . import workspace_writer as _writer
+else:
+    import workspace_writer as _writer
 
 MAX_CHECKOUTS = 256
 MAX_CHILDREN = 4096
@@ -20,17 +25,7 @@ REPOSITORY = re.compile(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}')
 
 
 def valid_relative(value):
-    """Accept only the supported checkout shapes, using portable path segments."""
-    if not isinstance(value, str) or not value or len(value) > 768 or '\\' in value:
-        return False
-    parts = value.split('/')
-    if any(not part or part in ('.', '..') or len(part) > 256
-           or any(ord(c) < 32 or c in ':\\' for c in part)
-           or part.endswith((' ', '.')) for part in parts):
-        return False
-    if any(part.casefold() == '_archive' or part.startswith('.workspace-migration-') for part in parts):
-        return False
-    return len(parts) == 1 or len(parts) == 2 and parts[1] == 'main' or len(parts) == 3 and parts[1] == 'worktrees'
+    return _writer.valid_relative(value)
 
 
 def _plain(path):
@@ -137,42 +132,109 @@ def _normal(path):
     return os.path.normcase(str(Path(path).resolve())).casefold()
 
 
+LayoutError = _writer.LayoutError
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def validate_layout_document(root, value):
+    return _writer.validate_layout_document(root, value)
+
+
+def load_layout_document(root, state):
+    return _writer.load_layout_document(root, state)
+
+
 def load_layout(root, state):
-    """Missing state is legacy. Existing invalid state never authorizes writes."""
-    empty = {'valid': True, 'aliases': {}, 'maintenance': {}}
-    if state is None:
-        return empty
-    path = Path(state) / 'workspace-layout.json'
+    """Legacy projection; unsupported or corrupt state never authorizes writes."""
     try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return empty
-    except OSError:
-        return {**empty, 'valid': False}
+        value = load_layout_document(root, state)
+        return {**value, 'valid': True, 'maintenance': {repo.casefold(): record for repo, record in value['maintenance'].items()}}
+    except LayoutError:
+        return {'valid': False, 'aliases': {}, 'maintenance': {}}
+
+
+def _foreign_layout(value, family_id, repository, owned_aliases):
+    value = copy.deepcopy(value)
+    for field in ('schemaVersion', 'writerProtocol', 'rootIdentity'):
+        value.pop(field, None)
+    value.setdefault('families', {}).pop(family_id, None)
+    for path in owned_aliases:
+        value['aliases'].pop(path, None)
+    value['maintenance'].pop(repository, None)
+    return value
+
+
+def prepare_family_layout_patch(root, layout, family_record, aliases, *, store_identity, owner):
+    store_key, identity_for = _writer.store_key, _writer.store_identity
+    layout = validate_layout_document(root, layout)
+    family_id = store_key(store_identity)
+    repository = family_record.get('repository') if isinstance(family_record, dict) else None
+    if (not isinstance(family_record, dict) or not isinstance(owner, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:-]{15,127}', owner)
+            or not isinstance(aliases, dict) or family_record.get('storeIdentity') != store_identity):
+        raise LayoutError('workspace-layout-unavailable')
+    before_family = copy.deepcopy(layout.get('families', {}).get(family_id))
+    owned = set(aliases)
+    if before_family:
+        owned.update(member['path'] for member in before_family['members'] if member['role'] != 'protected-original-anchor')
+    before = {path: layout['aliases'].get(path) for path in sorted(owned)}
+    after = {path: aliases.get(path) for path in sorted(owned)}
+    candidate = copy.deepcopy(layout)
+    candidate.update(schemaVersion=2, writerProtocol=1, rootIdentity=identity_for(root))
+    candidate.setdefault('families', {})[family_id] = copy.deepcopy(family_record)
+    for path, original in after.items():
+        candidate['aliases'].pop(path, None)
+        if original is not None:
+            candidate['aliases'][path] = original
+    validate_layout_document(root, candidate)
+    patch = {'kind': 'workspace-family-layout-patch', 'schemaVersion': 1, 'familyId': family_id,
+             'repository': repository, 'owner': owner, 'storeIdentity': copy.deepcopy(store_identity),
+             'beforeFamily': before_family, 'afterFamily': copy.deepcopy(family_record),
+             'beforeAliases': before, 'afterAliases': after,
+             'beforeHeader': {key: copy.deepcopy(layout[key]) for key in ('schemaVersion', 'writerProtocol', 'rootIdentity') if key in layout},
+             'foreignDigest': _digest(_foreign_layout(layout, family_id, repository, owned))}
+    patch['digest'] = _digest(patch)
+    return patch
+
+
+def apply_family_layout_patch(root, current_layout, patch, *, owner, reverse=False):
+    current = validate_layout_document(root, current_layout)
     try:
-        if (not _plain(path.parent) or not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)
-                or getattr(info, 'st_file_attributes', 0) & 0x400 or info.st_size > MAX_MANIFEST_BYTES):
-            raise ValueError()
-        with path.open('rb') as stream:
-            raw = stream.read(MAX_MANIFEST_BYTES + 1)
-        value = json.loads(raw.decode('utf-8'))
-        if (len(raw) > MAX_MANIFEST_BYTES or not isinstance(value, dict) or type(value.get('schemaVersion')) is not int
-                or value['schemaVersion'] != 1 or not isinstance(value.get('recordedRoot'), str)
-                or not Path(value['recordedRoot']).is_absolute() or _normal(value['recordedRoot']) != _normal(root)):
-            raise ValueError()
-        aliases, maintenance = value.get('aliases'), value.get('maintenance')
-        if not isinstance(aliases, dict) or len(aliases) > MAX_ALIASES or not isinstance(maintenance, dict) or len(maintenance) > MAX_CHECKOUTS:
-            raise ValueError()
-        if any(not valid_relative(new) or not valid_relative(old) for new, old in aliases.items()):
-            raise ValueError()
-        if len({old.casefold() for old in aliases.values()}) != len(aliases):
-            raise ValueError()
-        if any(not isinstance(repo, str) or not REPOSITORY.fullmatch(repo) or not isinstance(record, dict) or not record
-               for repo, record in maintenance.items()):
-            raise ValueError()
-        return {'valid': True, 'aliases': aliases, 'maintenance': {repo.casefold(): record for repo, record in maintenance.items()}}
-    except (OSError, ValueError, TypeError, UnicodeError):
-        return {**empty, 'valid': False}
+        unsigned = {key: value for key, value in patch.items() if key != 'digest'}
+        if (patch['kind'] != 'workspace-family-layout-patch' or patch['schemaVersion'] != 1
+                or patch['digest'] != _digest(unsigned) or patch['owner'] != owner):
+            raise LayoutError('workspace-layout-unavailable')
+        family_id, repository = patch['familyId'], patch['repository']
+        before, after = ('after', 'before') if reverse else ('before', 'after')
+        own_aliases = patch[before + 'Aliases']
+        if _digest(_foreign_layout(current, family_id, repository, own_aliases)) != patch['foreignDigest']:
+            raise LayoutError('workspace-layout-unavailable')
+        hold = current['maintenance'].get(repository)
+        if hold is not None and (hold.get('owner') != owner or hold.get('familyId', family_id) != family_id):
+            raise LayoutError('workspace-layout-unavailable')
+        if (current.get('families', {}).get(family_id) == patch[after + 'Family']
+                and all(current['aliases'].get(path) == expected for path, expected in patch[after + 'Aliases'].items())):
+            return current
+        if (current.get('families', {}).get(family_id) != patch[before + 'Family']
+                or any(current['aliases'].get(path) != expected for path, expected in own_aliases.items())):
+            raise LayoutError('workspace-layout-unavailable')
+        result = copy.deepcopy(current)
+        result.update(schemaVersion=2, writerProtocol=1, rootIdentity=_writer.store_identity(root))
+        result.setdefault('families', {}).pop(family_id, None)
+        if patch[after + 'Family'] is not None:
+            result['families'][family_id] = copy.deepcopy(patch[after + 'Family'])
+        for path, original in patch[after + 'Aliases'].items():
+            result['aliases'].pop(path, None)
+            if original is not None:
+                result['aliases'][path] = original
+        if reverse and patch['beforeHeader']['schemaVersion'] == 1:
+            result.pop('families', None); result.pop('writerProtocol', None); result.pop('rootIdentity', None)
+            result['schemaVersion'] = 1
+        return validate_layout_document(root, result)
+    except (KeyError, TypeError, ValueError):
+        raise LayoutError('workspace-layout-unavailable') from None
 
 
 def checkout_identity(root, path, state=None):
