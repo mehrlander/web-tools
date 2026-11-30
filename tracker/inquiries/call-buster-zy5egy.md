@@ -1,37 +1,27 @@
 ---
 id: call-buster-zy5egy
-title: Dissolve the owner's open calls before they reach the owner
+title: Dissolve calls and move forward
 status: open
+lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
+program: sessions
+origin: session_01Ug8CX8pNWnUqVDjwo1PrRi
 initiative: process-structures
 opened: 2026-11-30
 branch: claude/call-buster-inquiry
 ---
-# Dissolve the owner's open calls before they reach the owner
+# Dissolve calls and move forward
 
-Goal: settle what a call-buster skill and agent would do. Two records queue decisions and actions for the owner: [user calls](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md) and [errands](https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md#errands-errandsrequests--errandsresults). A call-buster reads both and tries to show that an item does not need the owner. A call may be unnecessary, already answered, moot, or answerable from evidence. This record surveys a sample of the open queue. The skill and the agent come later.
+Goal: settle what a call-buster skill and agent would do. Its job is to find where work toward a goal only appears blocked: a call, an errand or a pending step that waits on the owner, or on anyone, when evidence already settles it. Two records queue such items for the owner: [user calls](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md) and [errands](https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md#errands-errandsrequests--errandsresults). This record surveys a sample of both. The skill and the agent come later.
 
-The sessions below are named as [Sessions program](https://github.com/mehrlander/web-tools/blob/main/programs/sessions/README.md) records name them: a standing session runs one program over many days, and a worker is a session a standing session starts for one job.
+The sessions below are named as [Sessions program](https://github.com/mehrlander/web-tools/blob/main/programs/sessions/README.md) records name them: a standing session runs one program over many days, and a worker is a session a standing session starts for one job. The inquiry's `lead` is the Sessions standing session, its `program` is Sessions, and its `origin` is the Testing standing session, where the owner raised it.
 
 ## The question
 
 Of the calls and errands open on 2026-11-30, how many need the owner at all? For those that do not, what check would have shown it, and could an agent run that check before the owner sees the call?
 
-## The case that prompted it
+## The case study that prompted it
 
-The errand [`registry-write-token-2026-11-30`](https://github.com/mehrlander/web-tools-private/blob/background/errands/requests/registry-write-token-2026-11-30.json) asked the owner to create a fine-grained GitHub token, `REGISTRY_WRITE_TOKEN`, that writes only to web-tools-private, and to store it as an Actions secret in web-tools. The token was first asked for in session [87617fa7](https://github.com/mehrlander/web-tools-private/blob/main/sessions/2026/09/2026-09-19-87617fa7.json) on 2026-09-19, which already offered one broad token as an alternative. `REGISTRY_WRITE_TOKEN` appears in 100 session records in web-tools-private's `sessions/` between then and 2026-11-30.
-
-- [`activity-cache.yml`](https://github.com/mehrlander/web-tools/blob/main/.github/workflows/activity-cache.yml) and [`scheduled-tasks.yml`](https://github.com/mehrlander/web-tools/blob/main/.github/workflows/scheduled-tasks.yml) already ran on `ESTATE_CRAWL_TOKEN`, a broad token the owner had made, and their commits landed in web-tools-private.
-- Only [`test.yml`](https://github.com/mehrlander/web-tools/blob/main/.github/workflows/test.yml) lacked a fallback to it.
-- The narrow token's purpose was least privilege. That purpose was void while the broad token kept write access and the same jobs held it.
-
-[web-tools#1588](https://github.com/mehrlander/web-tools/pull/1588) added the one-line fallback and merged on 2026-11-30.
-
-Four things went wrong, and each is a check an agent can run:
-
-1. The call asked for a new credential when an existing one already served.
-2. The protection it bought was nominal.
-3. The errand did not state the cost of not acting. That cost was small: without either token, the test record stays a 30-day workflow artifact instead of a private record. Every pattern below should report the same cost.
-4. The request was not compared with its sibling workflows. A read of them would have shown `ESTATE_CRAWL_TOKEN` already writing to web-tools-private.
+[The registry write token](https://github.com/mehrlander/web-tools-private/blob/claude/case-studies/research/case-studies/2026-11-30-registry-write-token.md), a credential requested for ten weeks that an existing token already covered. Its lesson is the last row of the patterns table below. The case also showed one check that belongs to every pattern: what happens if the owner never answers.
 
 ## Survey
 
@@ -76,7 +66,7 @@ The sample was drawn toward candidates: older items, items whose pull request ha
 | Shipped without the answer | 5, 6 | The call's pull request merged with the session's own choice, the shipped thing is unchanged, and the call is weeks old. The check states "keep it" as the default answer. |
 | Recurring duplicate | 4 | Group open items by source and reason. A group with one cause needs one item, or a fix to the filer. |
 | Partly answered by later work | 7 | Check each item of a list call against main. |
-| An existing means already serves | the token case | For a request to create a credential, a secret, a machine or a tool, search for one already in use by sibling code, and ask whether the new one would protect anything the old one leaves open. |
+| An existing resource already serves | [the registry write token](https://github.com/mehrlander/web-tools-private/blob/claude/case-studies/research/case-studies/2026-11-30-registry-write-token.md) | For a request to create a credential, a secret, a machine or a tool, search for one already in use by sibling code, and ask whether the new one would protect anything the old one leaves open. |
 
 Rows 12 to 15 match no pattern. In rows 13 to 15 the call's pull request had merged, yet the call was live. Documentation is staged on its own `claude/docs/*` branch, apart from the code. A call-buster must check the call's `file` ref, not the pull request's state.
 
@@ -95,8 +85,8 @@ Rows 12 to 15 match no pattern. In rows 13 to 15 the call's pull request had mer
 
 **How it is invoked.**
 
-- **Before filing.** [`user-call.py`](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/user-call.py) `add` and the errand filers ([`agent_errand.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/agent_errand.py), [`capture_news.py`](https://github.com/mehrlander/web-tools-private/blob/main/captures/tools/capture_news.py)) run the checks on the new item. A dissolvable item is not filed, and the session gets the evidence. A recurring duplicate is merged into the open item. Filing time is the cheapest point for a check, and a sibling-workflow check there would have stopped the token errand.
-- **As a sweep.** The Testing standing session, or a scheduled task, runs the checks over the whole open queue, for example daily, and files the one batch call above.
+- **Before filing.** [`user-call.py`](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/user-call.py) `add` and the errand filers ([`agent_errand.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/agent_errand.py), [`capture_news.py`](https://github.com/mehrlander/web-tools-private/blob/main/captures/tools/capture_news.py)) run the checks on the new item. A dissolvable item is not filed, and the session gets the evidence. A recurring duplicate is merged into the open item. Filing time is the cheapest point for a check. There, the last pattern's check would have stopped the errand in [the registry write token](https://github.com/mehrlander/web-tools-private/blob/claude/case-studies/research/case-studies/2026-11-30-registry-write-token.md).
+- **As a sweep.** The Sessions standing session, or a scheduled task, runs the checks over the whole open queue, for example daily, and files the one batch call above.
 - **On demand.** The owner, or a session about to hand over a call, summons the agent on one call.
 
 ## Settled by the survey
@@ -121,3 +111,4 @@ Rows 12 to 15 match no pattern. In rows 13 to 15 the call's pull request had mer
 
 ## Progress log
 - 2026-11-30: Opened by a worker of the Testing standing session, with the survey above. Next: the owner answers the open question, then the skill and the agent are drafted.
+- 2026-11-30: The owner retitled the inquiry, since a blocked step need not be the owner's, and named Sessions its lead program. The registry write token moved to a case study under the new [`docs/case-studies.md`](https://github.com/mehrlander/web-tools/blob/claude/call-buster-inquiry/docs/case-studies.md) format.

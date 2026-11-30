@@ -103,7 +103,9 @@ without losing the original findings or requiring a new name for every method.
 The Map's Research view offers two entrances: **[Probes](probes.md)** test our tools,
 workflows, data, or assumptions, often by building something and trying it;
 **Exploration** gathers information from outside sources. These describe the
-inquiry's main direction. A mixed inquiry can stay together. Words such as
+inquiry's main direction. A [case study](case-studies.md) is a short account of a
+finished episode, kept as the evidence a document links instead of recounting
+it; the Probes entrance lists case studies. A mixed inquiry can stay together. Words such as
 experiment, benchmark, instrument, and lab remain ordinary descriptions, not
 additional filing categories.
 
