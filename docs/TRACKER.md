@@ -82,7 +82,7 @@ Rules: high-signal only (skip "might be related"); one line per pointer; groomin
 
 Calibrate `size` to the session, the real unit of execution: **XS** folds into another task's pass, **S** is one session with room to spare, **M** is one full session, **L** is several, **XL** is a project. **`?`** means not specifiable yet, which is a state rather than a magnitude: the task needs a design pass before it can be sized, and saying so is more useful than guessing. Treat **XL as a smell** rather than a value, since a task that large is usually several outcomes under one title and wants a phase carved off; the `tasks` skill's rule against fragmenting one outcome runs both directions.
 
-`awaiting` is free text and cleared by hand. When an open [user call](envelopes/user-call.md) holds the decision, the line names it: `awaiting: user-call <call id>`. The Web Tools app's Board then links the task to that call in the [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls). The call names the task back as a `task` link ([`user-call.py`](../skills/user-calls/user-call.py)).
+`awaiting` is free text and cleared by hand. Its natural values carry colons ("awaiting: OFM ruling: candidate 1"); the parser splits on the first colon, so they survive. When an open [user call](envelopes/user-call.md) holds the decision, the line names it: `awaiting: user-call <call id>`. The Web Tools app's Board then links the task to that call in the [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls). The call names the task back as a `task` link (checked by [`user-call.py`](../skills/user-calls/user-call.py)).
 
 **Task id.** The `id` is a filing handle: it names the task file (`<id>.md`). Mint it as a short interpretable slug plus a random suffix, `<slug>-<rrrrrr>`, mirroring how a working branch is named (`fn-data-tracker-assessment-npjxbj`). The slug is a few lowercase hyphen-separated words drawn from the title, kept under about 40 characters, so a directory listing reads as a table of contents and a `depends-on` reference reads as a phrase. The six-character base36 suffix is what keeps two sessions filing at the same moment from colliding. Do not use a sequential integer (see Conflicts). The slug is frozen at filing: it is a handle, not a live summary, so if the title later changes, leave the filename and `id` as they are.
 
@@ -183,7 +183,7 @@ The board generator does not read `assessments/`, the board does not render them
 
 ## Inquiries
 
-An inquiry is one question that several sessions hold positions on. Its record lets each session find the others' positions and the session that leads it. The file follows the task id scheme and frontmatter syntax and commits to `main` as a task file does. The board generator ignores it.
+An inquiry is one question that several sessions hold positions on. Its record holds each session's position and names the lead, if any. The file follows the task id scheme and frontmatter syntax and commits to `main` as a task file does. The board generator ignores it.
 
 ```markdown
 ---
