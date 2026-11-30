@@ -30,6 +30,8 @@
         "./file-retrieval",
         "./scour",
         "./gold-set",
+        "./term-explorer",
+        "./work-farmer",
         "./facets",
         "./apple-shortcuts-actions",
         "./session-logging",
@@ -90,7 +92,9 @@
         "./agents/source-historian.md",
         "./agents/novice-reader.md",
         "./agents/counterexample-hunter.md",
-        "./agents/closer.md"
+        "./agents/closer.md",
+        "./agents/term-explorer.md",
+        "./agents/work-farmer.md"
       ],
       "keywords": [
         "conventions",
