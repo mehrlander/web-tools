@@ -19,7 +19,6 @@ function fixture(run) {
 }
 
 test('container main is selected before legacy checkouts', () => fixture((root, checkout) => {
-  checkout('private');
   checkout('private-main');
   const expected = checkout('private/main');
   assert.equal(findRepositoryCheckout(path.join(root, 'public'), 'private'), expected);
@@ -33,8 +32,10 @@ test('legacy default checkout is selected before a feature clone', () => fixture
 
 test('a task nested beneath a container can find another repository', () => fixture((root, checkout) => {
   const expected = checkout('private/main', true);
-  const task = checkout('public/worktrees/task', true);
-  assert.equal(findRepositoryCheckout(task, 'private'), expected);
+  for (const name of ['task', 'main']) {
+    const task = checkout('public/worktrees/' + name, true);
+    assert.equal(findRepositoryCheckout(task, 'private'), expected);
+  }
 }));
 
 test('plain containers are not returned as checkouts', () => fixture((root) => {
@@ -69,6 +70,13 @@ test('an embedded clone does not replace the workspace dependency', () => fixtur
   checkout('public/private');
   const expected = checkout('private/main');
   assert.equal(findRepositoryCheckout(source, 'private'), expected);
+}));
+
+test('a legacy checkout cannot masquerade as a plain repository container', () => fixture((root, checkout) => {
+  checkout('private');
+  checkout('private/main');
+  const expected = checkout('private-main');
+  assert.equal(findRepositoryCheckout(path.join(root, 'public'), 'private'), expected);
 }));
 
 test('repository identifiers cannot inject path traversal', () => {

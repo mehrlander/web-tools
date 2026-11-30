@@ -9,10 +9,11 @@ function workspaceStart(from) {
   for (let depth = 0; depth < 12; depth++) {
     if (existsSync(path.join(directory, '.git'))) {
       const parent = path.dirname(directory), container = path.dirname(parent);
+      if (path.basename(parent) === 'worktrees' && !existsSync(path.join(parent, '.git'))
+          && !existsSync(path.join(container, '.git')))
+        return path.dirname(container);
       if (path.basename(directory) === 'main' && !existsSync(path.join(parent, '.git')))
         return container;
-      if (path.basename(parent) === 'worktrees' && !existsSync(path.join(container, '.git')))
-        return path.dirname(container);
       return parent;
     }
     const parent = path.dirname(directory);
@@ -41,5 +42,8 @@ export function repositoryCandidates(from, repository) {
 }
 
 export function findRepositoryCheckout(from, repository) {
-  return repositoryCandidates(from, repository).find(candidate => existsSync(path.join(candidate, '.git'))) || null;
+  const candidates = repositoryCandidates(from, repository), leaf = repository.split('/').at(-1);
+  return candidates.find(candidate => existsSync(path.join(candidate, '.git'))
+    && !(path.basename(candidate) === 'main' && path.basename(path.dirname(candidate)) === leaf
+      && existsSync(path.join(path.dirname(candidate), '.git')))) || null;
 }
