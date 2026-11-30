@@ -2421,12 +2421,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </div>
     </div>
 
-    <!-- The Waiting view: what waits on the owner, the open user calls and the
-         Text collection's proposed edits by file (lib/alpineComponents/waiting.js,
+    <!-- The Calls view (once Waiting): the open user calls, one tab per kind,
+         documentation calls first (lib/alpineComponents/waiting.js,
          lib/kits/user-calls.js). Lazy-mounted like Proposals. The pane does not
-         scroll: the view is two containers that split its height, a list over
-         a strip of detail cards, and each scrolls inside itself. -->
-    <div x-show="view==='waiting'" data-pane="waiting" class="h-full overflow-hidden">
+         scroll: the view is two containers that split its height, a list
+         beside or over a strip of detail cards, and each scrolls inside itself. -->
+    <div x-show="view==='calls'" data-pane="calls" class="h-full overflow-hidden">
       <div class="h-full px-3 py-3 lg:p-6">
         <template x-if="waitingSeen">
           <div x-data="waiting()" class="h-full"></div>
@@ -2904,6 +2904,7 @@ function app(){ return {
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
   waitingCall: new URLSearchParams(location.search).get('call') || '',
+  waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -6834,8 +6835,11 @@ function app(){ return {
       } },
     { key: 'tools',     open(){ this.goTools(); } },
     { key: 'proposals', open(){ this.goProposals(); } },
-    { key: 'waiting',   open(u){ this.goWaiting(u.call); },
-      stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); } },
+    // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
+    // decision, merge, other) and the call in view (`call`). ?view=waiting,
+    // its name until 2026-11-30, is read as calls (urlParams).
+    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || ''); },
+      stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab); } },
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
@@ -7007,6 +7011,9 @@ function app(){ return {
     // view: `?app=budget-drs` is a complete address and would otherwise parse
     // to null and land on the estate.
     if (!p.has('repo') && !p.has('file') && !p.has('view') && !p.has('app')) return null;
+    // ?view=waiting is the Calls view's name until 2026-11-30, read as calls
+    // so an old link opens it and is rewritten.
+    if (p.get('view') === 'waiting') p.set('view', 'calls');
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
              // A row to land on in the file: ?col=<header>&row=<value>. Every
@@ -7551,11 +7558,10 @@ function app(){ return {
       // learn twice.
       { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goSessions() },
-      // Waiting: the owner's queue, user calls and proposed edits. Standing
-      // with a token, since proposed edits are rarely none and counting them
-      // costs the Text collection; the badge is the open user calls.
-      ...(this.hasToken() || this.waitingCount || this.view === 'waiting'
-        ? [{ view: 'waiting', icon: 'ph-tray', label: 'Waiting', badge: this.waitingCount, go: () => this.goWaiting() }]
+      // Calls: the owner's queue of user calls. Standing with a token; the
+      // badge is the open user calls.
+      ...(this.hasToken() || this.waitingCount || this.view === 'calls'
+        ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting() }]
         : []),
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
@@ -7719,12 +7725,15 @@ function app(){ return {
   },
   // The Proposals view: pending cross-repo edits awaiting the user's confirm.
   goProposals(){ this.proposalsSeen = true; this.view = 'proposals'; this.syncUrl(); },
-  // With a call id, Waiting opens on that call: a mounted view hears the
-  // event, one mounting reads waitingCall when its list lands.
-  goWaiting(call){
+  // The Calls view. With a call id it opens on that call: a mounted view
+  // hears the event, one mounting reads waitingCall when its list lands. A
+  // tab names one of its tabs; an unknown one is Docs.
+  goWaiting(call, tab){
     if (call) this.waitingCall = call;
-    this.waitingSeen = true; this.view = 'waiting'; this.syncUrl();
+    if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
+    this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
+    if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
   },
   // A task held by an open user call says so in its awaiting line,
   // `awaiting: user-call <id>` (docs/TRACKER.md), and the board links it.
