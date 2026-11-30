@@ -17,3 +17,7 @@ Return one line for each open call, answered-but-unmerged call, or awaiting task
 ```
 <waiting | answered-unmerged | stale-closed> · <call id or task id> · <kind> · <pull request or branch> · <date created> · <session id[:8]>
 ```
+
+## Session survey
+
+Follow [`survey.md`](survey.md), which defines the survey's inputs, output and grading.
