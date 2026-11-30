@@ -16,12 +16,16 @@ import re
 import sqlite3
 import stat
 import subprocess
+import time
 from urllib.parse import unquote, urlsplit
 
 from repository_process import run_bounded
 
 
 MAX_ROWS = 1024
+MAX_CATALOG_SCAN = 65_536
+MAX_GEMINI_PROFILES = 32
+MAX_GEMINI_ENTRIES = 1024
 MAX_FILES = 1024
 MAX_TAIL = 64 * 1024
 MAX_TOTAL_READ = 16 * 1024 * 1024
@@ -32,7 +36,7 @@ MAX_CONFIRMATION_BYTES = 65_536
 MAX_PROCESS_ROWS = 1024
 MAX_PROCESS_CHARS = 32_768
 MAX_PROCESS_BYTES = 1_048_576
-REASONS = frozenset(('active-session', 'activity-unavailable', 'activity-uncertain',
+REASONS = frozenset(('active-session', 'worker-active', 'worker-settling', 'activity-unavailable', 'activity-uncertain',
                      'activity-process-unavailable', 'activity-provider-unavailable'))
 
 
@@ -116,12 +120,30 @@ def _connection(path):
         raise EvidenceError() from None
 
 
-def _rows(path, table, columns, where='1=1'):
+def _rows(path, table, columns, where='1=1', *, target=None):
     try:
         with closing(_connection(path)) as conn:
             known = {row[1] for row in conn.execute('PRAGMA table_info(' + table + ')')}
             if not set(columns).issubset(known):
                 raise EvidenceError()
+            if target is not None:
+                normalized = _path(target)
+                if normalized is None or 'cwd' not in known:
+                    raise EvidenceError()
+                deadline, examined = time.monotonic() + 2, [0]
+
+                def relevant(value):
+                    examined[0] += 1
+                    if examined[0] > MAX_CATALOG_SCAN or time.monotonic() > deadline:
+                        raise EvidenceError()
+                    scope = _path(value)
+                    # Unknown scopes remain relevant, so malformed metadata
+                    # cannot turn a blocked repository into an idle one.
+                    return scope is None or _overlap(normalized, scope)
+
+                conn.create_function('workspace_scope', 1, relevant)
+                conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
+                where = '(' + where + ') AND workspace_scope(cwd)'
             rows = conn.execute('SELECT ' + ','.join(columns) + ' FROM ' + table + ' WHERE ' + where + ' LIMIT ?', (MAX_ROWS + 1,)).fetchall()
             if len(rows) > MAX_ROWS:
                 raise EvidenceError()
@@ -255,7 +277,7 @@ def _since(path, root, offset, budget):
         raise EvidenceError() from None
 
 
-def _catalog(root):
+def _catalog(root, target=None):
     databases = list(root.glob('state_*.sqlite'))
     if len(databases) > 32:
         raise EvidenceError()
@@ -271,7 +293,7 @@ def _catalog(root):
         requested.append(modified)
     if {'source', 'thread_source'}.issubset(columns):
         requested.extend(('source', 'thread_source'))
-    rows = _rows(database, 'threads', requested, 'archived=0')
+    rows = _rows(database, 'threads', requested, 'archived=0', target=target)
     records = []
     for values in rows:
         row = dict(zip(requested, values))
@@ -412,7 +434,7 @@ def _codex(profile, target, budget, state=None):
     if not root.exists():
         return None
     relevant_rows = []
-    for row in _catalog(root):
+    for row in _catalog(root, target=target):
         # Exclude only the exact read-only internal approval role.
         if _guardian(row):
             continue
@@ -480,43 +502,114 @@ def _time(value):
         return None
 
 
-def _gemini(profile, target, _budget):
+def _gemini_profiles(profile):
     marker = profile / '.gemini'
-    if not marker.exists():
-        return None
-    root = marker / 'antigravity'
-    database = root / 'conversation_summaries.db'
-    if not database.exists():
+    try:
+        info = marker.lstat()
+    except FileNotFoundError:
+        return []
+    if not stat.S_ISDIR(info.st_mode) or _reparse(marker):
         raise EvidenceError()
-    _safe_file(database, root)
-    rows = _rows(database, 'conversation_summaries', ('workspace_uris', 'status', 'not_fully_idle', 'killed', 'last_modified_time'))
+    roots = []
+    with os.scandir(marker) as entries:
+        for index, entry in enumerate(entries):
+            if index >= MAX_GEMINI_ENTRIES:
+                raise EvidenceError()
+            name = entry.name.casefold()
+            if name != 'antigravity' and not name.startswith('antigravity-worker'):
+                continue
+            root = Path(entry.path)
+            info = root.lstat()
+            if _reparse(root):
+                raise EvidenceError()
+            if not stat.S_ISDIR(info.st_mode):
+                if name == 'antigravity' or not stat.S_ISREG(info.st_mode):
+                    raise EvidenceError()
+                continue
+            roots.append(root)
+            if len(roots) > MAX_GEMINI_PROFILES:
+                raise EvidenceError()
+    if not roots:
+        raise EvidenceError()
+    return sorted(roots, key=lambda root: (root.name.casefold() != 'antigravity', root.name.casefold()))
+
+
+def _gemini_rows(database, now, scan):
+    columns = ('workspace_uris', 'status', 'not_fully_idle', 'killed', 'last_modified_time')
+    try:
+        with closing(_connection(database)) as conn:
+            conn.set_progress_handler(lambda: int(time.monotonic() > scan['deadline']), 1000)
+            known = {row[1] for row in conn.execute('PRAGMA table_info(conversation_summaries)')}
+            if not set(columns).issubset(known):
+                raise EvidenceError()
+
+            def unfinished(status, busy, killed, modified):
+                scan['examined'] += 1
+                if scan['examined'] > MAX_CATALOG_SCAN or time.monotonic() > scan['deadline']:
+                    raise EvidenceError()
+                if killed in (1, True):
+                    return False
+                at = _time(modified)
+                return not (status == 'CASCADE_RUN_STATUS_IDLE' and busy in (0, False)
+                            and killed in (0, False) and at is not None and now - at >= QUIET_SECONDS)
+
+            # Filter durable idle history before the unfinished-evidence cap.
+            # The predicate still counts every inspected row against one shared
+            # scan/time budget across all installed Gemini profiles.
+            conn.create_function('gemini_unfinished', 4, unfinished)
+            rows = conn.execute('SELECT ' + ','.join(columns) + ' FROM conversation_summaries '
+                                'WHERE gemini_unfinished(status,not_fully_idle,killed,last_modified_time) LIMIT ?',
+                                (MAX_ROWS - scan['matched'] + 1,)).fetchall()
+            scan['matched'] += len(rows)
+            if scan['matched'] > MAX_ROWS or time.monotonic() > scan['deadline']:
+                raise EvidenceError()
+            return rows
+    except sqlite3.Error:
+        raise EvidenceError() from None
+
+
+def _gemini(profile, target, _budget):
+    roots = _gemini_profiles(profile)
     now = datetime.now(timezone.utc).timestamp()
-    for workspaces, status, busy, killed, modified in rows:
-        if killed in (1, True):
-            continue
-        # A durable terminal/idle record need not have a usable historical
-        # workspace serialization. Unknown scope still blocks unfinished work.
-        at = _time(modified)
-        if status == 'CASCADE_RUN_STATUS_IDLE' and busy in (0, False) and killed in (0, False) and at is not None and QUIET_SECONDS <= now - at:
-            continue
-        try:
-            scopes = json.loads(workspaces) if isinstance(workspaces, str) else workspaces
-        except ValueError:
-            scopes = None
-        if isinstance(scopes, str):
-            scopes = [scopes]
-        relevant = _scope(target, scopes) if isinstance(scopes, list) else None
-        if relevant is False:
-            continue
-        if relevant is None or busy not in (0, 1, False, True) or killed not in (0, False):
+    scan = {'deadline': time.monotonic() + 2, 'examined': 0, 'matched': 0}
+    worker_reason = None
+    for root in roots:
+        database = _safe_file(root / 'conversation_summaries.db', root)
+        worker = root.name.casefold() != 'antigravity'
+        for workspaces, status, busy, killed, modified in _gemini_rows(database, now, scan):
+            # A headless worker's workspace URIs may describe its launch
+            # context rather than the folder an errand is using. They cannot
+            # exclude any target from unfinished worker activity.
+            if worker:
+                at = _time(modified)
+                if (busy not in (0, 1, False, True) or killed not in (0, False)
+                        or at is None or at > now
+                        or status not in ('CASCADE_RUN_STATUS_IDLE', 'CASCADE_RUN_STATUS_RUNNING')):
+                    return 'activity-uncertain'
+                if status == 'CASCADE_RUN_STATUS_RUNNING' or busy:
+                    worker_reason = 'worker-active'
+                elif now - at < QUIET_SECONDS:
+                    worker_reason = worker_reason or 'worker-settling'
+                else:
+                    return 'activity-uncertain'
+                continue
+            try:
+                scopes = json.loads(workspaces) if isinstance(workspaces, str) else workspaces
+            except ValueError:
+                scopes = None
+            if isinstance(scopes, str):
+                scopes = [scopes]
+            relevant = _scope(target, scopes) if isinstance(scopes, list) else None
+            if relevant is False:
+                continue
+            if relevant is None or busy not in (0, 1, False, True) or killed not in (0, False):
+                return 'activity-uncertain'
+            if status == 'CASCADE_RUN_STATUS_RUNNING' or busy:
+                return 'active-session'
+            # Remaining idle rows are recent or have an unusable timestamp;
+            # only the SQL predicate can establish their durable quiet state.
             return 'activity-uncertain'
-        if status == 'CASCADE_RUN_STATUS_RUNNING' or busy:
-            return 'active-session'
-        if status != 'CASCADE_RUN_STATUS_IDLE':
-            return 'activity-uncertain'
-        if at is None or now - at < QUIET_SECONDS:
-            return 'activity-uncertain'
-    return None
+    return worker_reason
 
 
 def _files(root, pattern):

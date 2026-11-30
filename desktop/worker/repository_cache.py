@@ -147,10 +147,11 @@ def _global_inputs():
 
 
 def _basis(root, path):
-    if not _plain(root) or not _plain(path) or path.resolve().parent != root.resolve():
+    from workspace_layout import checkout_relative
+    if not _plain(root) or not _plain(path) or not checkout_relative(root, path):
         raise ValueError()
     gitdir, common = _layout(path)
-    inputs = {root, path, path / '.git', gitdir, common, gitdir / 'commondir',
+    inputs = {root, path, *(root / parent for parent in path.relative_to(root).parents), path / '.git', gitdir, common, gitdir / 'commondir',
               common / 'config', common / 'config.worktree', gitdir / 'config.worktree', *_global_inputs()}
     signatures = [[_normal(item), _stamp(item)] for item in sorted(inputs, key=lambda item: _normal(item))]
     if any(value is None for _name, value in signatures):
@@ -197,20 +198,18 @@ def _write(path, value):
 def discover_cached(root, state, fresh_discover):
     """Only snapshot() calls this. Every miss returns a fresh result, never stale."""
     root, state = Path(root), Path(state)
-    try:
-        paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
-                       and path.resolve().parent == root.resolve() and (path / '.git').exists())[:256]
-    except OSError:
-        return []
+    from workspace_layout import discover_checkouts, checkout_relative, checkout_identity
+    paths = discover_checkouts(root)
 
     def identify(path):
+        relative = checkout_relative(root, path)
         broken = _broken_layout(path)
         if broken is True:
-            return {'path': path, 'repo': None, 'common': str(path), 'gitdir': None,
-                    'key': _key(str(path.resolve()).lower()), '_snapshotUnavailable': True}
+            return {'path': path, '_root': root, '_state': state, 'repo': None, 'common': str(path), 'gitdir': None,
+                    'key': checkout_identity(root, path, state), '_snapshotUnavailable': True}
         if broken is None:
-            return next((entry for entry in fresh_discover(root, [path.name]) if Path(entry['path']) == path), None)
-        target = state / 'repository-discovery' / (_key(_normal(root) + '\0' + path.name) + '.json')
+            return next((entry for entry in fresh_discover(root, [relative]) if Path(entry['path']) == path), None)
+        target = state / 'repository-discovery' / (_key(_normal(root) + '\0' + relative) + '.json')
         now, before = time.time(), None
         try:
             before = _basis(root, path)
@@ -220,11 +219,11 @@ def discover_cached(root, state, fresh_discover):
                     and 0 < record['createdAt'] <= now and now - record['createdAt'] < TTL_SECONDS and record.get('basis') == before
                     and isinstance(record.get('repo'), str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}', record['repo'])
                     and record.get('key') == _key(record['repo'].lower())):
-                return {'path': path, 'repo': record['repo'], 'common': before['common'],
+                return {'path': path, '_root': root, '_state': state, 'repo': record['repo'], 'common': before['common'],
                         'gitdir': before['gitdir'], 'key': record['key']}
         except (OSError, ValueError, TypeError):
             pass
-        entries = fresh_discover(root, [path.name])
+        entries = fresh_discover(root, [relative])
         entry = next((entry for entry in entries if Path(entry['path']) == path), None)
         if entry is None:
             return None

@@ -22,9 +22,12 @@
     repository:svg('<path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2V5Zm0 12h16M8 3v14"/>'),
     more:svg('<circle cx="12" cy="5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="19" r="1" fill="currentColor"/>'),
     external:svg('<path d="M14 4h6v6M20 4 10 14M10 4H5v16h15V14"/>')};
+  const {validPath,checkoutPath,checkoutLabel}=window.NowLocalFiles;
   const valid=value=>value?.schemaVersion===1&&Number.isFinite(Date.parse(value.observedAt))&&Array.isArray(value.repositories)&&value.repositories.length<=256
     &&Array.isArray(value.refreshing)&&value.repositories.every(r=>/^[a-f0-9]{24}$/.test(r.key)&&typeof r.name==='string'&&Array.isArray(r.checkouts)&&r.checkouts.length<=256
-      &&r.checkouts.every(c=>/^[a-f0-9]{24}$/.test(c.key)&&typeof c.name==='string'&&typeof c.branch==='string'&&c.tracked&&window.NowLocalFiles.valid(c.localFiles,c.key)));
+      &&r.checkouts.every(c=>/^[a-f0-9]{24}$/.test(c.key)&&typeof c.name==='string'&&checkoutPath(c)&&validPath(checkoutPath(c))
+        &&(c.displayName==null||typeof c.displayName==='string'&&c.displayName&&!/[\\/\u0000-\u001f]/.test(c.displayName))
+        &&typeof c.branch==='string'&&c.tracked&&window.NowLocalFiles.valid(c.localFiles,c.key)));
   let data,progress=null,active=false,connected=false,pending=false,timer,staleTimer,etag='',failed=false,denied=false,sending='',message='',selected='',selectedRoot='downloads',selectedFile='',popup=null;
   let pollController,liveEpoch=0;
   const manualChecks=new Set();
@@ -59,25 +62,29 @@
     'local-commits':'the local branch had commits outside the fetched default branch',
     'history-unavailable':'the commit history could not be compared',
     'active-session':'session activity was detected in the folder',
+    'worker-active':'a Gemini worker is active',
+    'worker-settling':'the Gemini worker quiet period is not complete',
     'activity-unavailable':'session activity could not be checked',
     'activity-process-unavailable':'Windows process activity could not be read',
     'activity-provider-unavailable':'session activity records could not be read',
     'activity-uncertain':'session activity could not be matched confidently',
+    'workspace-maintenance':'the workspace layout is being maintained',
+    'workspace-layout-unavailable':'the workspace layout could not be validated',
     'fetch-failed':'the GitHub check failed',
     'update-unavailable':'the update result could not be confirmed',
     'merge-failed':'the update command did not finish successfully',
     'verification-failed':'the resulting checkout could not be verified',
     'post-update-changes':'local changes were detected after the update'
   };
-  const protectedReasons=new Set(['active-session','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy']);
+  const protectedReasons=new Set(['active-session','worker-active','worker-settling','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy','workspace-maintenance']);
   function mainSyncDetail(repo,checkout){
     const value=repo?.mainSync;
     if(!value||!['current','updated','blocked','failed'].includes(value.state)||!utc(value.checkedAt)
       ||value.updatedAt!=null&&!utc(value.updatedAt)||value.reason!=null&&(typeof value.reason!=='string'||!/^[a-z][a-z0-9-]{0,63}$/.test(value.reason)))return null;
     const folder=value.folder;
-    if(folder!=null&&(typeof folder!=='string'||!folder.length||folder.length>256||/[\\/\u0000-\u001f:]/.test(folder)||['.','..'].includes(folder)))return null;
+    if(folder!=null&&(!folder||!validPath(folder)))return null;
     const defaultBranch=checkout?.main?.branch,onDefault=checkout&&checkout.branch!=='(detached)'&&(checkout.branch===defaultBranch||!defaultBranch&&checkout.branchStatus?.state==='main');
-    if(folder!=null&&(folder!==checkout?.name||!onDefault))return null;
+    if(folder!=null&&(folder!==checkoutPath(checkout)||!onDefault))return null;
     if(folder==null&&['current','updated'].includes(value.state))return null;
     const subject=folder?'Default folder '+folder:'Repository automatic update',action=folder?'Automatic update of '+folder:'Repository automatic update';
     const reason=Object.hasOwn(mainSyncReasons,value.reason)?mainSyncReasons[value.reason]:'a safe update could not be confirmed';
@@ -121,7 +128,7 @@
   function syncHealth(){
     const health={attention:[],protected:[]};
     for(const repo of data?.repositories||[]){
-      const checkout=repo.mainSync?.folder?repo.checkouts.find(row=>row.name===repo.mainSync.folder):repo.checkouts[0];
+      const checkout=repo.mainSync?.folder?repo.checkouts.find(row=>checkoutPath(row)===repo.mainSync.folder):repo.checkouts[0];
       const detail=mainSyncDetail(repo,checkout);
       if(detail?.attention||detail?.protected)health[detail.protected?'protected':'attention'].push({repo,checkout,detail});
     }
@@ -129,6 +136,8 @@
   }
   const syncGuidance={
     'active-session':'Finish the active work before the next automatic check.',
+    'worker-active':'A later scheduled check can retry after the Gemini worker finishes.',
+    'worker-settling':'A later scheduled check can retry after the Gemini worker quiet period finishes.',
     'activity-uncertain':'Review session activity before updating this folder.',
     'activity-unavailable':'A later scheduled check can retry reading session activity.',
     'activity-process-unavailable':'A later scheduled check can retry reading process activity. If the warning continues, review Windows process access on the Lenovo.',
@@ -141,6 +150,8 @@
     'sparse-checkout':'Review the sparse checkout before updating.',
     'git-operation':'Let the current Git operation finish; a later scheduled check can retry.',
     'updater-busy':'Let the current automatic check finish.',
+    'workspace-maintenance':'The scheduled check can retry after workspace maintenance finishes.',
+    'workspace-layout-unavailable':'Review the workspace layout before the next automatic update.',
     'fetch-failed':'A later scheduled check can retry. If failures continue, review GitHub access on the Lenovo.',
     'git-unavailable':'Check Git on the Lenovo, then let the scheduled check retry.',
     'no-default-worktree':'Keep a clean default-branch folder available for automatic updates.',
@@ -151,7 +162,7 @@
   function syncFolder(repo,checkout,label,focus){
     const target=checkout||repo?.checkouts.find(row=>row.branch===row.main?.branch)||repo?.checkouts[0];
     if(!target)return `<span class="min-w-0 break-words">${escape(label)}</span>`;
-    return `<a data-folder="${escape(target.name)}" data-focus="${escape(focus)}" href="${escape(folderRoute(target.name,'gh'))}" class="min-w-0 break-words text-emerald-800 underline decoration-emerald-200 underline-offset-2">${escape(label)}</a>`;
+    return `<a data-folder="${escape(checkoutPath(target))}" data-focus="${escape(focus)}" href="${escape(folderRoute(checkoutPath(target),'gh'))}" class="min-w-0 break-words text-emerald-800 underline decoration-emerald-200 underline-offset-2">${escape(label)}</a>`;
   }
   function syncPanel(){
     if(popup?.type!=='sync')return '';
@@ -207,10 +218,10 @@
     const attention=Boolean(update?.attention||repo?.notice||(!comparison.known&&!comparison.pending)||(!comparison.pending&&checkout.tracked.branch!==checkout.branch));
     const neutral=comparison.pending||(update?.protected&&!comparison.current);
     const iconTone=asRepository?(attention?'text-amber-700':neutral?'text-stone-500':comparison.current?'text-emerald-700':'text-amber-700'):kind[1];
-    const label=kind[2]+' for '+checkout.branch+' in '+checkout.name+(asRepository?'. '+comparison.text:'')+(update?'. '+(update.protected?'Protected. ':'')+update.text:'');
+    const label=kind[2]+' for '+checkout.branch+' in '+checkoutLabel(checkout)+(asRepository?'. '+comparison.text:'')+(update?'. '+(update.protected?'Protected. ':'')+update.text:'');
     return `<span class="relative inline-flex shrink-0 ${asRepository?'self-stretch items-center':''}"><button data-branch-signal="${checkout.key}" data-focus="${checkout.key}:branch" aria-label="${escape(label)}" aria-expanded="${open}" aria-haspopup="true" aria-controls="branch-${checkout.key}" class="inline-flex ${asRepository?'min-h-10 w-6':'size-5'} ${iconTone} shrink-0 items-center justify-center ${open?'rounded bg-stone-100 ring-1 ring-current':''}">${icons[asRepository?'repository':kind[0]]}</button>`
-      +`<span id="branch-${checkout.key}" data-popup="branch:${checkout.key}" ${open?'':'hidden'} role="region" aria-label="Branch status for ${escape(checkout.name)}" class="absolute left-0 ${asRepository?'top-10':'top-6'} z-30 block w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-normal leading-5 shadow-lg"><span class="block font-medium ${kind[1]}">${kind[2]}</span>`
-      +(asRepository?`<span class="block font-medium text-stone-800">${escape(checkout.name)}</span><span class="block text-stone-600">${escape(checkout.branch)}</span>`:'')
+      +`<span id="branch-${checkout.key}" data-popup="branch:${checkout.key}" ${open?'':'hidden'} role="region" aria-label="Branch status for ${escape(checkoutLabel(checkout))}" class="absolute left-0 ${asRepository?'top-10':'top-6'} z-30 block w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-normal leading-5 shadow-lg"><span class="block font-medium ${kind[1]}">${kind[2]}</span>`
+      +(asRepository?`<span class="block font-medium text-stone-800">${escape(checkoutLabel(checkout))}</span><span class="block text-stone-600">${escape(checkout.branch)}</span>`:'')
       +(meta.title?`<span class="mt-1 block text-stone-700">${escape(meta.title)}</span>`:'')
       +(href?`<a href="${href}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-8 items-center gap-1 text-sky-800">PR ${meta.number}${icons.external}</a>`:'')
       +(detail?`<span class="block text-stone-600">${escape(detail)}</span>`:'')
@@ -226,7 +237,7 @@
     const compact=n=>n<1000?n.toLocaleString():new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(n).toLowerCase();
     const metric=(kind,icon,n,label,tone,partial=false)=>{
       const open=popup?.type==='status'&&popup.key===checkout.key&&popup.metric===kind;
-      return `<button data-signal="${checkout.key}" data-metric="${kind}" data-focus="${checkout.key}:signal:${kind}" aria-label="${escape(label+' in '+checkout.name)}" aria-haspopup="true" aria-expanded="${open}" aria-controls="status-${checkout.key}" class="inline-flex min-h-10 min-w-7 shrink-0 items-center justify-center gap-0.5 px-0.5 ${open?'rounded-md bg-stone-100':''} ${tone} [&>svg]:size-3.5">${icon}${n===null?'':`<span aria-hidden="true" class="text-[11px] font-medium tabular-nums">${partial?'≥':''}${compact(n)}</span>`}</button>`;
+      return `<button data-signal="${checkout.key}" data-metric="${kind}" data-focus="${checkout.key}:signal:${kind}" aria-label="${escape(label+' in '+checkoutLabel(checkout))}" aria-haspopup="true" aria-expanded="${open}" aria-controls="status-${checkout.key}" class="inline-flex min-h-10 min-w-7 shrink-0 items-center justify-center gap-0.5 px-0.5 ${open?'rounded-md bg-stone-100':''} ${tone} [&>svg]:size-3.5">${icon}${n===null?'':`<span aria-hidden="true" class="text-[11px] font-medium tabular-nums">${partial?'≥':''}${compact(n)}</span>`}</button>`;
     };
     return [
       changed||conflicts?metric('changed',conflicts?icons.warning:icons.changes,changed||conflicts,(changed||conflicts).toLocaleString()+' changed tracked '+((changed||conflicts)===1?'file':'files')+(conflicts?'; '+conflicts.toLocaleString()+' '+(conflicts===1?'conflict':'conflicts'):''),conflicts?'text-red-700':'text-amber-700'):'',
@@ -240,14 +251,14 @@
     const local=checkout.localFiles,entries=local?.entries||[],ignored=entries.filter(e=>e.gitState==='ignored'),untracked=entries.filter(e=>e.gitState==='untracked');
     const inventoryCount=rows=>{const folders=rows.filter(e=>e.kind==='folder').length,files=rows.length-folders;return [folders?count(folders,'folder'):'',files?count(files,'file'):''].filter(Boolean).join(', ');};
     const link=(state,label)=>`<button data-inventory="${checkout.key}:${state}" data-focus="${checkout.key}:${state}" class="flex min-h-9 w-full items-center justify-between gap-3 text-left text-xs text-emerald-800"><span>${escape(label)}</span><span aria-hidden="true">›</span></button>`;
-    return `<div id="status-${checkout.key}" data-popup="status:${checkout.key}" ${popup?.type==='status'&&popup.key===checkout.key?'':'hidden'} role="region" aria-label="Local status for ${escape(checkout.name)}" class="absolute right-1 top-10 z-30 w-56 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-lg">${checkout.conflicts?`<p class="py-1 text-xs font-medium text-red-700">${count(checkout.conflicts,'conflict')}</p>`:''}${checkout.changed?`<p class="py-1 text-xs text-amber-800">${checkout.changed.toLocaleString()} changed tracked ${checkout.changed===1?'file':'files'}</p>`:''}${local?.state==='unavailable'?'<p class="py-1 text-xs text-amber-700">Local inventory unavailable</p>':''}${checkout.changed===null||checkout.untracked===null?'<p class="py-1 text-xs text-stone-500">Local status unavailable</p>':''}${checkout.untracked||untracked.length?link('untracked',checkout.untracked?checkout.untracked.toLocaleString()+' untracked '+(checkout.untracked===1?'file':'files'):'Untracked · '+inventoryCount(untracked)):''}${ignored.length?link('ignored','Ignored · '+(local.partial?'≥ ':'')+inventoryCount(ignored)):''}${entries.length?`<p class="border-t border-stone-100 pt-1 text-[10px] text-stone-500">${local.partial?'Partial inventory · ':''}${escape(ago(local.observedAt))}</p>`:''}</div>`;
+    return `<div id="status-${checkout.key}" data-popup="status:${checkout.key}" ${popup?.type==='status'&&popup.key===checkout.key?'':'hidden'} role="region" aria-label="Local status for ${escape(checkoutLabel(checkout))}" class="absolute right-1 top-10 z-30 w-56 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-lg">${checkout.conflicts?`<p class="py-1 text-xs font-medium text-red-700">${count(checkout.conflicts,'conflict')}</p>`:''}${checkout.changed?`<p class="py-1 text-xs text-amber-800">${checkout.changed.toLocaleString()} changed tracked ${checkout.changed===1?'file':'files'}</p>`:''}${local?.state==='unavailable'?'<p class="py-1 text-xs text-amber-700">Local inventory unavailable</p>':''}${checkout.changed===null||checkout.untracked===null?'<p class="py-1 text-xs text-stone-500">Local status unavailable</p>':''}${checkout.untracked||untracked.length?link('untracked',checkout.untracked?checkout.untracked.toLocaleString()+' untracked '+(checkout.untracked===1?'file':'files'):'Untracked · '+inventoryCount(untracked)):''}${ignored.length?link('ignored','Ignored · '+(local.partial?'≥ ':'')+inventoryCount(ignored)):''}${entries.length?`<p class="border-t border-stone-100 pt-1 text-[10px] text-stone-500">${local.partial?'Partial inventory · ':''}${escape(ago(local.observedAt))}</p>`:''}</div>`;
   }
   function tools(checkout){
     if(!checkout)return '';
     const repo=repoFor(checkout),url=safeUrl(repo),working=busy(repo),attention=Boolean(repo?.notice);
     const branch=checkout.tracked.branch&&checkout.tracked.state!=='remote-missing'?checkout.tracked.branch:null;
     const href=url&&(branch?url+'/tree/'+encodeURIComponent(branch):url);
-    return `<div class="relative flex shrink-0 items-center">${syncSignal(repo,checkout)}${status(checkout)}${url?`<button data-menu="${checkout.key}" data-focus="${checkout.key}:menu" aria-label="Actions for ${escape(checkout.name)}" aria-haspopup="menu" aria-expanded="${popup?.type==='menu'&&popup.key===checkout.key}" aria-controls="menu-${checkout.key}" class="flex min-h-10 w-10 shrink-0 items-center justify-center ${attention?'text-amber-700':'text-stone-500'} ${popup?.type==='menu'&&popup.key===checkout.key?'rounded-md bg-stone-100':''}">${icons.more}</button><div id="menu-${checkout.key}" data-popup="menu:${checkout.key}" ${popup?.type==='menu'&&popup.key===checkout.key?'':'hidden'} role="menu" aria-label="Actions for ${escape(checkout.name)}" class="absolute right-1 top-10 z-30 w-48 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white p-1 shadow-lg"><button role="menuitem" data-fetch="${repo.key}" data-anchor="${checkout.key}" data-focus="${checkout.key}:fetch" ${fresh()&&!sending&&!working?'':'disabled'} class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-sky-800 hover:bg-stone-50 disabled:text-stone-400">${icons.refresh}Check GitHub</button><a role="menuitem" data-github="${checkout.key}" data-focus="${checkout.key}:github" href="${href}" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-sky-800 hover:bg-stone-50">${icons.external}Open on GitHub</a></div>`:''}${statusPanel(checkout)}${resultPanel(checkout.key)}</div>`;
+    return `<div class="relative flex shrink-0 items-center">${syncSignal(repo,checkout)}${status(checkout)}${url?`<button data-menu="${checkout.key}" data-focus="${checkout.key}:menu" aria-label="Actions for ${escape(checkoutLabel(checkout))}" aria-haspopup="menu" aria-expanded="${popup?.type==='menu'&&popup.key===checkout.key}" aria-controls="menu-${checkout.key}" class="flex min-h-10 w-10 shrink-0 items-center justify-center ${attention?'text-amber-700':'text-stone-500'} ${popup?.type==='menu'&&popup.key===checkout.key?'rounded-md bg-stone-100':''}">${icons.more}</button><div id="menu-${checkout.key}" data-popup="menu:${checkout.key}" ${popup?.type==='menu'&&popup.key===checkout.key?'':'hidden'} role="menu" aria-label="Actions for ${escape(checkoutLabel(checkout))}" class="absolute right-1 top-10 z-30 w-48 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white p-1 shadow-lg"><button role="menuitem" data-fetch="${repo.key}" data-anchor="${checkout.key}" data-focus="${checkout.key}:fetch" ${fresh()&&!sending&&!working?'':'disabled'} class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-sky-800 hover:bg-stone-50 disabled:text-stone-400">${icons.refresh}Check GitHub</button><a role="menuitem" data-github="${checkout.key}" data-focus="${checkout.key}:github" href="${href}" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-sky-800 hover:bg-stone-50">${icons.external}Open on GitHub</a></div>`:''}${statusPanel(checkout)}${resultPanel(checkout.key)}</div>`;
   }
   function resultPanel(key){return popup?.type==='result'&&popup.key===key?`<div data-popup="result:${key}" role="status" class="absolute right-1 top-10 z-30 w-52 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-600 shadow-lg">${escape(message)}</div>`:'';}
   function rootTools(){
@@ -305,8 +316,10 @@
     const params=new URLSearchParams(location.hash.slice(1));if(!['files','repositories'].includes(params.get('view')))return;
     // Existing folder, file and checkout links predate named roots and mean gh.
     const legacy=params.get('view')==='repositories'||['folder','file','checkout','filter'].some(key=>params.has(key));
-    const root=params.get('root')||(legacy?'gh':'downloads'),file=params.get('file')||'',key=params.get('checkout');
-    const next=file?file.split('/').slice(0,-1).join('/'):params.get('folder')??(root==='gh'?checkoutFor(key)?.name:null)??'';
+    const root=params.get('root')||(legacy?'gh':'downloads'),requestedFile=params.get('file')||'',key=params.get('checkout');
+    const file=validPath(requestedFile)?requestedFile:'';
+    const requestedFolder=params.get('folder')??(root==='gh'?checkoutPath(checkoutFor(key)):null)??'';
+    const next=file?file.split('/').slice(0,-1).join('/'):validPath(requestedFolder)?requestedFolder:'';
     if(next!==selected||root!==selectedRoot||file!==selectedFile){
       if(!enter)positions.set(routeKey(),scrollPosition());
       selected=next;selectedRoot=root;selectedFile=file;popup=null;window.TitleTip?.close();
@@ -325,11 +338,13 @@
     return '#'+params;
   }
   function openFolder(path,filter='all',root=selectedRoot){
+    if(!validPath(path))return;
     if(!selectedFile&&path===selected&&root===selectedRoot&&filter===window.NowLocalFiles.filter()){refresh();return;}
     const hash=folderRoute(path,root,filter);
     history.pushState({localFiles:true,filesBack:location.hash},'',hash);route();
   }
   function openFile(path){
+    if(!path||!validPath(path))return;
     const params=new URLSearchParams({view:'files',root:selectedRoot});params.set('file',path);
     history.pushState({localFiles:true,filesBack:location.hash},'','#'+params);route();
   }
@@ -360,7 +375,7 @@
     const params=new URLSearchParams(hash.replace(/^#/,''));
     const legacy=params.get('view')==='repositories'||['folder','file','checkout','filter'].some(key=>params.has(key));
     const root=params.get('root')||(legacy?'gh':'downloads');
-    const folder=params.get('folder')??(root==='gh'?checkoutFor(params.get('checkout'))?.name:null)??'';
+    const folder=params.get('folder')??(root==='gh'?checkoutPath(checkoutFor(params.get('checkout'))):null)??'';
     return ['files','repositories'].includes(params.get('view'))&&root===selectedRoot&&!params.get('file')&&folder===path;
   }
   function back(){
@@ -380,7 +395,7 @@
     if(button?.dataset.signal){const key=button.dataset.signal,metric=button.dataset.metric;setPopup(popup?.type==='status'&&popup.key===key&&popup.metric===metric?null:'status',key,false,metric);return;}
     if(button?.dataset.fetch&&!button.disabled){fetchRepo(button.dataset.fetch,button.dataset.anchor);return;}
     if(button?.dataset.github){setPopup(null);return;}
-    if(button?.dataset.inventory){const [key,filter]=button.dataset.inventory.split(':');const c=checkoutFor(key);if(c){setPopup(null);openFolder(c.name,filter);}return;}
+    if(button?.dataset.inventory){const [key,filter]=button.dataset.inventory.split(':');const c=checkoutFor(key);if(c){setPopup(null);openFolder(checkoutPath(c),filter);}return;}
     if(event.target.closest('#repository-back')){back();return;}
     const folder=event.target.closest('[data-folder]');if(folder){popup=null;openFolder(folder.dataset.folder);return;}
     const file=event.target.closest('[data-file]');if(file){popup=null;openFile(file.dataset.file);return;}
@@ -405,10 +420,10 @@
   try{const prior=JSON.parse(localStorage.getItem('web-tools-repositories-snapshot'));if(valid(prior)){data={...prior,refreshing:[]};delete data.sync;}}catch{}
   function context(){
     if(selectedRoot!=='gh')return null;
-    const checkout=data?.repositories.flatMap(r=>r.checkouts).filter(c=>selected===c.name||selected.startsWith(c.name+'/')).sort((a,b)=>b.name.length-a.name.length)[0];
+    const checkout=data?.repositories.flatMap(r=>r.checkouts).filter(c=>selected===checkoutPath(c)||selected.startsWith(checkoutPath(c)+'/')).sort((a,b)=>checkoutPath(b).length-checkoutPath(a).length)[0];
     const repo=checkout&&repoFor(checkout),url=safeUrl(repo);
     if(!url)return null;
-    const comparison=checkout.tracked,path=selected.slice(checkout.name.length).replace(/^\//,'');
+    const comparison=checkout.tracked,path=selected.slice(checkoutPath(checkout).length).replace(/^\//,'');
     const established=comparison?.branch&&['current','ahead','behind','diverged','incomplete-history','fetch-needed','unrelated-history','unavailable'].includes(comparison.state);
     const ref=established?comparison.branch:null;
     const localOnly=(checkout.localFiles?.entries||[]).some(entry=>{
