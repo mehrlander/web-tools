@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Session survey</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔭</text></svg>">
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+
+<!--
+  session-survey.html: one run of the Sessions survey (form survey/1) as a
+  list over a strip of cards (html-style rule 11, kits/linked-swiper.js).
+
+    #src=owner/repo[@ref]:surveys/sessions/<date>/survey.json[&by=workstream|initiative|area][&item=I12]
+
+  The survey file is written beside its survey.md. Read through the viewer's
+  stored token, since surveys live in the private store, as user-call.html
+  reads a call. ?use=<ref> pins the lib chain to a ref.
+
+  The list gives the next steps first, then the items in groups. `by` picks
+  the grouping: a workstream is the items joined by the survey's connections
+  (an item with none is grouped by its session); initiative and area are the
+  item's own fields. The grading control on a card is for display only and
+  saves nothing.
+-->
+<script>
+  window.__depsReady = new Promise(r => { window.__depsDone = r; });
+</script>
+<script type="module">
+  const bootFailed = (e) => {
+    document.body?.removeAttribute('x-cloak');
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.className = 'm-8 rounded-lg border border-base-300 bg-base-100 p-4 text-sm';
+    box.textContent = 'This page could not start: ' + (e?.message || e);
+    document.body?.replaceChildren(box);
+  };
+  try {
+    const ref = new URLSearchParams(location.search).get('use');
+    if (ref) {
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+    try {
+      for (const k of ['kits/swipe-deck.js', 'kits/drag-splitter.js', 'kits/linked-swiper.js', 'kits/title-tip.js']) await gh.load(k);
+    } finally { window.__depsDone(); }
+  } catch (e) {
+    bootFailed(e);
+    throw e;
+  }
+</script>
+</head>
+<body class="fixed inset-0 grid grid-rows-[auto_auto_minmax(0,1fr)] bg-base-200 text-base-content [&[x-cloak]]:hidden" x-data="surveyPage()" x-cloak>
+  <header class="flex min-w-0 items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-2">
+    <i class="ph ph-binoculars text-xl text-primary"></i>
+    <h1 class="min-w-0 truncate text-base font-bold">Session survey</h1>
+    <span class="flex-none whitespace-nowrap font-mono text-xs text-base-content/60" x-text="day"></span>
+    <div class="ml-auto flex flex-none items-center gap-3 font-mono text-xs tabular-nums" x-show="s">
+      <span class="max-sm:hidden" data-title-tip="Sessions admitted / left out by the budget"><i class="ph ph-chat-circle-dots"></i> <span x-text="s && s.admitted"></span><span class="text-base-content/50" x-text="s && ' +' + s.left_out"></span></span>
+      <span class="max-sm:hidden" data-title-tip="Basis: checked against a primary source"><i class="ph ph-seal-check"></i> <span x-text="s && s.bases.checked"></span></span>
+      <span class="max-sm:hidden" data-title-tip="Basis: the topic reading alone"><i class="ph ph-book-open"></i> <span x-text="s && s.bases.reading"></span></span>
+      <span class="text-error max-sm:hidden" data-title-tip="Basis: contradicted by a primary source"><i class="ph ph-warning"></i> <span x-text="s && s.bases.contradicted"></span></span>
+      <a class="cursor-pointer text-base hover:text-primary" :href="mdUrl" target="_blank" rel="noopener" aria-label="survey.md" data-title-tip="survey.md"><i class="ph ph-file-text"></i></a>
+    </div>
+  </header>
+
+  <div class="flex min-w-0 items-center gap-2 overflow-x-auto border-b border-base-300 bg-base-100 px-4 py-1.5 [scrollbar-width:none]" x-show="s">
+    <span class="flex-none text-xs text-base-content/60">Group</span>
+    <template x-for="g in GROUPINGS" :key="g.key">
+      <button type="button" class="btn btn-xs flex-none gap-1 rounded-full" :class="by === g.key ? 'btn-primary' : 'btn-ghost border-base-300'"
+              :aria-pressed="by === g.key" @click="group(g.key)">
+        <i class="ph" :class="g.icon"></i><span x-text="g.label"></span>
+        <span class="font-mono tabular-nums opacity-70" x-text="groupCount(g.key)"></span>
+      </button>
+    </template>
+  </div>
+
+  <main class="min-h-0 p-2 sm:p-3">
+    <div x-show="!src" class="p-8 text-center text-sm text-base-content/60">
+      <code class="text-xs">#src=owner/repo[@ref]:surveys/sessions/&lt;date&gt;/survey.json</code>
+    </div>
+    <div x-show="src && !s && !error" class="flex items-center gap-2 p-8 text-sm text-base-content/60">
+      <span class="loading loading-spinner loading-sm"></span><span x-text="src"></span>
+    </div>
+    <div x-show="error" role="alert" class="flex flex-wrap items-center gap-2 rounded-lg border border-base-300 bg-base-100 p-4 text-sm">
+      <i class="ph ph-warning text-error"></i><span x-text="error"></span>
+      <button type="button" class="btn btn-xs btn-outline" @click="window.ghAuth?.prompt('Paste a GitHub token for private repos and branches.')">
+        <i class="ph ph-key"></i> Token
+      </button>
+    </div>
+    <div id="root" class="h-full">
+      <div id="list" data-part="list" role="listbox" aria-label="Survey"></div>
+      <div id="detail" data-part="detail"></div>
+    </div>
+  </main>
+
+<script>
+  // Everything the list and the cards draw from survey.json, kept apart from
+  // the DOM so the node test can read it: rows in list order, by grouping.
+  function surveyModel(s, initiatives = []) {
+    const items = new Map(s.items.map(i => [i.id, i]));
+    const steps = new Map(s.next_steps.map(n => [n.id, n]));
+    const num = id => +String(id).slice(1);
+    const byNum = (a, b) => num(a) - num(b);
+    // Workstreams: the items the connections join, as connected parts.
+    const up = new Map();
+    const find = x => { while (up.get(x) !== x) { up.set(x, up.get(up.get(x))); x = up.get(x); } return x; };
+    for (const c of s.connections) for (const id of c.items) if (!up.has(id)) up.set(id, id);
+    for (const c of s.connections) for (const id of c.items.slice(1)) up.set(find(id), find(c.items[0]));
+    const parts = new Map();
+    for (const id of up.keys()) { const r = find(id); if (!parts.has(r)) parts.set(r, []); parts.get(r).push(id); }
+    const conns = id => s.connections.filter(c => c.items.includes(id));
+    const workstreams = [...parts.values()].map(ids => {
+      ids.sort(byNum);
+      const cs = s.connections.filter(c => c.items.some(i => ids.includes(i)));
+      return { key: 'w:' + ids[0], icon: 'ph-graph', name: cs.map(c => c.label).join(' · '), tip: cs.map(c => c.id + ' ' + c.label).join(' · '), ids };
+    }).sort((a, b) => b.ids.length - a.ids.length || byNum(a.ids[0], b.ids[0]));
+    const loose = new Map();
+    for (const i of s.items) if (!up.has(i.id)) { if (!loose.has(i.session)) loose.set(i.session, []); loose.get(i.session).push(i.id); }
+    const bySession = [...loose].map(([sess, ids]) => ({ key: 's:' + sess, icon: 'ph-chat-circle-dots', name: sess, tip: 'Unconnected items of session ' + sess, ids, muted: true }));
+    const initName = new Map(initiatives.map(r => [r.key, r]));
+    const keyed = (field, icon, order, none) => {
+      const m = new Map();
+      for (const i of s.items) { const k = i[field] ?? null; if (!m.has(k)) m.set(k, []); m.get(k).push(i.id); }
+      const ks = [...m.keys()].sort((a, b) => (a === null) - (b === null) || order(a, b, m));
+      return ks.map(k => ({ key: field + ':' + k, icon, name: k === null ? none : (field === 'initiative' ? initName.get(k)?.name || k : k),
+        tip: field === 'initiative' && k ? initName.get(k)?.gloss || '' : '', ids: m.get(k), muted: k === null }));
+    };
+    const initOrder = (a, b) => {
+      const ia = initiatives.findIndex(r => r.key === a), ib = initiatives.findIndex(r => r.key === b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a).localeCompare(String(b));
+    };
+    const groups = {
+      workstream: [...workstreams, ...bySession],
+      initiative: keyed('initiative', 'ph-flag', initOrder, 'No initiative'),
+      area: keyed('area', 'ph-folder-simple', (a, b, m) => m.get(b).length - m.get(a).length || a.localeCompare(b), 'No area'),
+    };
+    // What an id is tied to: an item's connected items and the steps that
+    // close it, a step's items. A row tied to the picked one is marked.
+    const ties = id => {
+      if (steps.has(id)) return steps.get(id).closes;
+      const t = new Set();
+      for (const c of conns(id)) for (const x of c.items) if (x !== id) t.add(x);
+      for (const n of s.next_steps) if (n.closes.includes(id)) t.add(n.id);
+      return [...t];
+    };
+    const order = by => [...s.next_steps.map(n => n.id), ...groups[by].flatMap(g => g.ids)];
+    return { items, steps, groups, conns, ties, order, closedBy: id => s.next_steps.filter(n => n.closes.includes(id)) };
+  }
+
+  // The few marks a survey's Markdown cells hold: links and code spans.
+  function surveyMd(t) {
+    const e = window.esc;
+    return e(String(t || ''))
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, a, u) => `<a class="link link-primary" href="${u}" target="_blank" rel="noopener">${a}</a>`)
+      .replace(/`([^`]+)`/g, '<code class="rounded bg-base-200 px-1 font-mono text-[0.9em]">$1</code>');
+  }
+  const surveyPlain = t => String(t || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/`([^`]+)`/g, '$1');
+
+  // Icons and words for the row chips, one place for list and card.
+  const SURVEY_MARK = {
+    waits: {
+      owner: { icon: 'ph-user', word: 'Owner' },
+      session: { icon: 'ph-robot', word: 'Session' },
+      outside: { icon: 'ph-globe', word: 'Outside' },
+      nothing: { icon: 'ph-check-circle', word: 'Nothing', cls: 'text-base-content/50' },
+    },
+    basis: {
+      checked: { icon: 'ph-seal-check', word: 'Checked' },
+      reading: { icon: 'ph-book-open', word: 'Reading' },
+      contradicted: { icon: 'ph-warning', word: 'Contradicted', cls: 'text-error' },
+    },
+    kind: {
+      duplicate: { icon: 'ph-copy', word: 'Duplicate' },
+      'same target': { icon: 'ph-crosshair', word: 'Same target' },
+      supersedes: { icon: 'ph-arrow-bend-up-right', word: 'Supersedes' },
+      blocks: { icon: 'ph-prohibit', word: 'Blocks' },
+    },
+    link: { pr: 'ph-git-pull-request', call: 'ph-scales', task: 'ph-check-square' },
+    grade: [
+      { key: 'right', icon: 'ph-check', word: 'Right' },
+      { key: 'stale', icon: 'ph-hourglass-medium', word: 'Stale' },
+      { key: 'wrong', icon: 'ph-x', word: 'Wrong' },
+    ],
+  };
+
+  function surveyPage() {
+    const e = s => window.esc(s);
+    const M = SURVEY_MARK;
+    const STALE = 5;   // days: an age at or past this is marked
+    let swiper = null, deck = null, model = null, deckIds = [];
+    const grades = new Map();   // shown only; nothing is saved
+    return {
+      GROUPINGS: [
+        { key: 'workstream', label: 'Workstream', icon: 'ph-graph' },
+        { key: 'initiative', label: 'Initiative', icon: 'ph-flag' },
+        { key: 'area', label: 'Area', icon: 'ph-folder-simple' },
+      ],
+      src: '', s: null, _inits: null, error: '', by: 'workstream', sel: '', day: '', mdUrl: '',
+      async init() {
+        await window.__depsReady;
+        const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        const q = new URLSearchParams(location.search);
+        this.src = h.get('src') || q.get('src') || '';
+        if (['workstream', 'initiative', 'area'].includes(h.get('by'))) this.by = h.get('by');
+        this.sel = h.get('item') || '';
+        if (!this.src) return;
+        const a = window.RepoAddress.parse(this.src);
+        if (!a || !a.path) { this.error = 'Not a survey address: ' + this.src; return; }
+        const gh = (repo, ref) => new window.GH({ token: window.TOKEN, repo, ref });
+        let s;
+        try { s = JSON.parse((await gh(a.repo, a.ref || 'main').get(a.path)).text); }
+        catch (err) { this.error = `${a.repo}:${a.path} could not be read (${err.status || err.message || err})`; return; }
+        let inits = [];
+        try { inits = this.csv((await gh('mehrlander/web-tools', 'main').get('docs/aims-initiatives.csv')).text); } catch {}
+        this.load(s, inits, a);
+      },
+      // The file, given: the test calls this with a fixture.
+      load(s, inits = [], a = null) {
+        model = surveyModel(s, inits);
+        this._inits = new Map(inits.map(r => [r.key, r.name]));
+        this.day = String(s.at || '').slice(0, 10);
+        if (a) this.mdUrl = window.RepoAddress.github.blob(a.repo, a.ref || 'main', a.path.replace(/[^/]+$/, s.source || 'survey.md'));
+        if (!model.items.has(this.sel) && !model.steps.has(this.sel)) this.sel = s.next_steps[0]?.id || s.items[0]?.id || '';
+        this.s = s;
+        this.$nextTick(() => this.mount());
+      },
+      csv(text) {
+        const rows = String(text).trim().split(/\r?\n/).map(l => [...l.matchAll(/("([^"]*(?:""[^"]*)*)"|[^,]*)(,|$)/g)]
+          .slice(0, -1).map(m => (m[2] !== undefined ? m[2].replace(/""/g, '"') : m[1])));
+        const [head, ...body] = rows;
+        return body.map(r => Object.fromEntries(head.map((k, i) => [k, r[i] ?? ''])));
+      },
+      groupCount(key) { return model && this.s ? model.groups[key].length : ''; },
+      group(key) {
+        if (this.by === key) return;
+        this.by = key;
+        this.address();
+        this.drawList();
+        swiper?.mount();
+        this.marks();
+      },
+      address() {
+        const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        h.set('by', this.by);
+        if (this.sel) h.set('item', this.sel);
+        history.replaceState(null, '', '#' + h.toString().replace(/%3A/gi, ':').replace(/%2F/gi, '/').replace(/%40/gi, '@'));
+      },
+
+      // ── The list ─────────────────────────────────────────────────────────
+      groupHead(icon, name, n, tip, muted) {
+        return `<div class="sticky top-0 z-10 flex items-center gap-1.5 border-b border-base-300 bg-base-200 px-2.5 py-1 text-xs font-semibold${muted ? ' text-base-content/60' : ''}"`
+          + (tip ? ` data-title-tip="${e(tip)}"` : '') + `><i class="ph ${icon} flex-none"></i><span class="min-w-0 truncate">${e(name)}</span>`
+          + `<span class="ml-auto flex-none font-mono font-normal tabular-nums text-base-content/60">${n}</span></div>`;
+      },
+      chip(mark, text, extra = '') {
+        return `<span class="inline-flex flex-none items-center gap-0.5 ${mark.cls || 'text-base-content/70'}${extra}" data-title-tip="${e(text || mark.word)}"`
+          + ` aria-label="${e(text || mark.word)}"><i class="ph ${mark.icon}"></i></span>`;
+      },
+      age(n) {
+        return `<span class="w-7 flex-none text-right font-mono text-xs tabular-nums ${n >= STALE ? 'text-warning' : 'text-base-content/60'}"`
+          + ` data-title-tip="${n} days since the state changed">${n}d</span>`;
+      },
+      row(id, inner) {
+        return `<div role="option" tabindex="-1" data-row="${e(id)}" aria-selected="false"`
+          + ` class="flex cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-1.5 text-sm hover:bg-base-200 aria-selected:bg-primary/10`
+          + ` data-linked:shadow-[inset_3px_0_0_var(--color-primary)] data-hot:bg-primary/10">${inner}</div>`;
+      },
+      itemRow(i) {
+        return this.row(i.id, `<span class="w-8 flex-none font-mono text-xs text-base-content/60">${e(i.id)}</span>`
+          + `<span class="min-w-0 flex-1 truncate">${e(i.item)}</span>`
+          + this.chip(M.waits[i.waits_on], 'Waits on ' + i.waits_on_text)
+          + this.chip(M.basis[i.basis]) + this.age(i.age));
+      },
+      stepRow(n) {
+        const who = /owner/.test(n.who) ? M.waits.owner : M.waits.session;
+        return this.row(n.id, `<span class="w-8 flex-none font-mono text-xs text-base-content/60">${e(n.id)}</span>`
+          + this.chip(who, n.who)
+          + `<span class="min-w-0 flex-1 truncate">${e(surveyPlain(n.action))}</span>`
+          + `<span class="flex-none font-mono text-xs tabular-nums text-base-content/60" data-title-tip="Closes ${e(n.closes.join(', '))}">→${n.closes.length}</span>`);
+      },
+      drawList() {
+        const s = this.s;
+        let html = this.groupHead('ph-list-checks', 'Next steps', s.next_steps.length) + s.next_steps.map(n => this.stepRow(n)).join('');
+        for (const g of model.groups[this.by]) html += this.groupHead(g.icon, g.name, g.ids.length, g.tip, g.muted) + g.ids.map(id => this.itemRow(model.items.get(id))).join('');
+        document.getElementById('list').innerHTML = html;
+      },
+      // Rows tied to the picked one carry data-linked (html-style rule 16).
+      marks() {
+        const tied = new Set(model.ties(this.sel));
+        for (const r of document.querySelectorAll('#list [data-row]')) r.toggleAttribute('data-linked', tied.has(r.dataset.row));
+      },
+
+      // ── The cards ────────────────────────────────────────────────────────
+      goto(id) {
+        const t = model.items.get(id) || model.steps.get(id);
+        return `<button type="button" data-goto="${e(id)}" class="btn btn-sm btn-ghost h-auto min-h-7 max-w-full justify-start gap-1.5 border-base-300 py-0.5 text-left text-sm font-normal">`
+          + `<span class="flex-none font-mono text-xs text-base-content/60">${e(id)}</span>`
+          + `<span class="min-w-0 truncate">${e(t ? surveyPlain(t.item || t.action) : id)}</span></button>`;
+      },
+      label(icon, text) {
+        return `<div class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-base-content/60"><i class="ph ${icon}"></i>${e(text)}</div>`;
+      },
+      badge(icon, text, href, cls = '') {
+        const inner = `<i class="ph ${icon}"></i><span class="truncate">${e(text)}</span>`;
+        return href
+          ? `<a class="badge badge-outline max-w-full cursor-pointer gap-1 hover:text-primary ${cls}" href="${e(href)}" target="_blank" rel="noopener">${inner}</a>`
+          : `<span class="badge badge-ghost max-w-full gap-1 ${cls}">${inner}</span>`;
+      },
+      card(id) {
+        if (model.steps.has(id)) return this.stepCard(model.steps.get(id));
+        const i = model.items.get(id);
+        if (!i) return '';
+        const w = M.waits[i.waits_on], b = M.basis[i.basis];
+        const facts = `<div class="flex flex-wrap items-center gap-x-4 gap-y-1">`
+          + `<span class="inline-flex items-center gap-1 ${w.cls || ''}"><i class="ph ${w.icon}"></i>${e(i.waits_on_text)}</span>`
+          + `<span class="inline-flex items-center gap-1 ${b.cls || ''}"><i class="ph ${b.icon}"></i>${e(b.word)}</span>`
+          + `<span class="inline-flex items-center gap-1 font-mono tabular-nums ${i.age >= STALE ? 'text-warning' : ''}"><i class="ph ph-clock"></i>${i.age}d</span></div>`;
+        const where = `<div class="flex flex-wrap items-center gap-1.5">`
+          + this.badge('ph-chat-circle-dots', i.session, i.session_url)
+          + (i.area ? this.badge('ph-folder-simple', i.area) : '')
+          + (i.initiative ? this.badge('ph-flag', this.initName(i.initiative)) : '')
+          + (i.initiative_basis === 'tracker' && i.initiative_source ? this.badge('ph-check-square', 'tracker', window.RepoAddress.github.blob('mehrlander/web-tools', 'main', i.initiative_source)) : '')
+          + `</div>`;
+        const links = i.links.length ? `<div class="flex flex-wrap gap-1.5">` + i.links.map(l => this.badge(M.link[l.kind] || 'ph-link', l.label, l.url)).join('') + `</div>` : '';
+        const cs = model.conns(id).map(c => {
+          const k = M.kind[c.kind] || { icon: 'ph-link', word: c.kind };
+          return `<div class="flex flex-col gap-1 rounded-lg border border-base-300 p-2">`
+            + `<div class="flex items-center gap-1.5"><i class="ph ${k.icon}"></i><span class="font-mono text-xs text-base-content/60">${e(c.id)}</span>`
+            + `<span class="font-semibold">${e(k.word)}</span></div>`
+            + `<div>${surveyMd(c.target)}</div>`
+            + `<div class="flex flex-wrap gap-1">${c.items.filter(x => x !== id).map(x => this.goto(x)).join('')}</div></div>`;
+        }).join('');
+        const steps = model.closedBy(id).map(n => this.goto(n.id)).join('');
+        return `<div class="flex flex-1 flex-col gap-3 text-sm" data-card="${e(id)}">`
+          + where + facts
+          + `<p class="leading-6">${surveyMd(i.state)}</p>` + links
+          + (cs ? this.label('ph-graph', 'Connections') + cs : '')
+          + (steps ? this.label('ph-list-checks', 'Next steps') + `<div class="flex flex-col items-start gap-1">${steps}</div>` : '')
+          + this.grader(id) + `</div>`;
+      },
+      stepCard(n) {
+        const who = /owner/.test(n.who) ? M.waits.owner : M.waits.session;
+        return `<div class="flex flex-1 flex-col gap-3 text-sm" data-card="${e(n.id)}">`
+          + `<div class="flex items-center gap-1.5"><i class="ph ${who.icon}"></i>${e(n.who)}</div>`
+          + `<p class="leading-6">${surveyMd(n.action)}</p>`
+          + this.label('ph-arrow-right', 'Closes')
+          + `<div class="flex flex-col items-start gap-1">${n.closes.map(x => this.goto(x)).join('')}</div>` + this.grader(n.id) + `</div>`;
+      },
+      grader(id) {
+        const g = grades.get(id) || '';
+        return `<div class="sticky bottom-0 mt-auto flex max-sm:static flex-wrap items-center gap-2 border-t border-base-200 bg-base-100 py-2" data-grade-for="${e(id)}">`
+          + `<span class="text-xs font-semibold text-base-content/60">Grade</span><div class="join">`
+          + M.grade.map(x => `<button type="button" data-grade="${x.key}" aria-pressed="${g === x.key}"`
+            + ` class="btn btn-xs join-item gap-1 aria-pressed:bg-neutral aria-pressed:text-neutral-content"><i class="ph ${x.icon}"></i>${x.word}</button>`).join('')
+          + `</div><span class="text-xs text-base-content/50">not saved</span></div>`;
+      },
+      initName(k) { return this._inits?.get(k) || k; },
+      name(id) {
+        const i = model.items.get(id), n = model.steps.get(id);
+        return { code: id, title: i ? i.item : n ? surveyPlain(n.action) : id };
+      },
+
+      // ── The strip and the takeover ───────────────────────────────────────
+      mount() {
+        if (!window.linkedSwiper) return;
+        this.drawList();
+        const root = document.getElementById('root');
+        swiper = window.linkedSwiper.attach({
+          root, list: document.getElementById('list'), detail: document.getElementById('detail'),
+          key: 'row', noun: 'item', dragSplitter: 'session-survey', stackBelow: 760, listMax: 'max-h-[40dvh]', slim: true,
+          // A card's end scrolls clear of the floating panel button on a phone.
+          // The card ends in its grading footer, so the slide and its inner
+          // wrapper are columns the card can fill to the lower edge, as the
+          // Lists view's snag cards are (estate.js listDetail).
+          slidePad: 'flex flex-col px-3.5 pt-2 max-sm:pb-[calc(var(--fab-bottom,1.5rem)+3rem)]', innerClass: 'flex w-full flex-1 flex-col',
+          ids: () => model.order(this.by), sel: () => this.sel,
+          name: id => this.name(id),
+          body: id => this.card(id),
+          onPick: (id, via) => {
+            this.sel = id;
+            this.address();
+            this.marks();
+            const at = deck ? deckIds.indexOf(id) : -1;
+            if (deck && via !== 'deck' && at >= 0 && deck.deck.active() !== at) deck.deck.go(at, 'instant');
+          },
+          deck: () => this.takeover(),
+        });
+        this.marks();
+        // One listener for every card, in the strip or the takeover.
+        if (!this._wired) {
+          this._wired = true;
+          // A card's link to another item marks that item's row while hovered
+          // or focused (html-style rule 16).
+          const hot = (ev, on) => {
+            const g = ev.target.closest?.('[data-goto]');
+            if (g) document.querySelector(`#list [data-row="${g.dataset.goto}"]`)?.toggleAttribute('data-hot', on);
+          };
+          for (const [t, on] of [['mouseover', true], ['mouseout', false], ['focusin', true], ['focusout', false]])
+            document.addEventListener(t, ev => hot(ev, on));
+          document.addEventListener('click', ev => {
+            const go = ev.target.closest('[data-goto]');
+            if (go) { ev.preventDefault(); for (const r of document.querySelectorAll('#list [data-hot]')) r.removeAttribute('data-hot'); swiper.pick(go.dataset.goto, 'follow'); return; }
+            const gb = ev.target.closest('[data-grade]');
+            if (gb) {
+              const box = gb.closest('[data-grade-for]'), id = box.dataset.gradeFor;
+              grades.set(id, grades.get(id) === gb.dataset.grade ? '' : gb.dataset.grade);
+              for (const b of document.querySelectorAll(`[data-grade-for="${id}"] [data-grade]`))
+                b.setAttribute('aria-pressed', String(grades.get(id) === b.dataset.grade));
+            }
+          });
+        }
+      },
+      takeover() {
+        if (deck || !window.swipeDeck?.open) return;
+        deckIds = model.order(this.by);
+        deck = window.swipeDeck.open({
+          count: deckIds.length, start: Math.max(0, deckIds.indexOf(this.sel)), title: 'Session survey ' + this.day, icon: 'ph-binoculars',
+          index: i => ({ title: deckIds[i] + ' ' + this.name(deckIds[i]).title }),
+          render: (i, el) => { el.innerHTML = `<h2 class="mb-3 text-lg font-bold"><span class="mr-2 font-mono text-sm text-base-content/60">${e(deckIds[i])}</span>${e(this.name(deckIds[i]).title)}</h2>` + this.card(deckIds[i]); },
+          onSlide: i => swiper.pick(deckIds[i], 'deck'),
+          onClose: () => { deck = null; },
+        });
+      },
+    };
+  }
+
+</script>
+</body>
+</html>
