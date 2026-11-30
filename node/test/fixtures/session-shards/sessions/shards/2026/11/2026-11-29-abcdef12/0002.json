@@ -1,0 +1,1 @@
+{"format":"sharded/1","session_id":"abcdef12-0000-0000-0000-000000000000","seq":2,"level":0,"ops":{"prompts":[{"at":1,"del":0,"rows":[{"at":"2026-11-29T00:00:05.000Z","n":5,"text":"second ask"}]}],"calls":[{"at":3,"del":0,"rows":[{"at":"2026-11-29T00:00:06.000Z","n":6,"text":"Read d"}]}]}}

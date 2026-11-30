@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "d1e66e84aa1ceafe195a50458476687b986fe930",
-    "head_sha": "d1e66e84aa1ceafe195a50458476687b986fe930",
+    "checkout_sha": "fac99184e4ef1872774e7405f86403f841e9a1cc",
+    "head_sha": "fac99184e4ef1872774e7405f86403f841e9a1cc",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-11-30T00:11:48.245Z",
+  "finished_at": "2026-11-30T00:24:44.498Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -37434,7 +37434,13 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/toss-ref-channels.test.mjs",
