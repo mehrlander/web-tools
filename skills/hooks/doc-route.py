@@ -53,11 +53,13 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER_PREFIX = "claude/docs/"
 STAGING_REFS = "refs/remotes/origin/claude/docs"
 ESCAPE = "Doc-branch-approved"
+FETCH_EVERY = 6 * 3600
 RULES = "https://github.com/mehrlander/web-tools/blob/main/"
 REVIEW = RULES + "skills/doc-craft/SKILL.md#review"
 
@@ -314,7 +316,11 @@ def hook():
     """PreToolUse: the first edit of a document in a session is held back once,
     with the route as the reason, so the guidance arrives before the edit lands
     (PreToolUse context otherwise arrives with the tool's result). Later edits
-    pass, with the route again when the branch is wrong."""
+    pass, with the route again when the branch is wrong. The mark that says a
+    document was seen lives in the temp folder, so a cloud session resumed on a
+    new container is held back once more per document. An edit made through
+    Bash (sed, a heredoc) never reaches this hook; the commit gate, which asks
+    the same route, is the backstop for those."""
     try:
         data = json.load(sys.stdin)
         path = (data.get("tool_input") or {}).get("file_path") or ""
@@ -336,8 +342,8 @@ def hook():
         os.makedirs(os.path.dirname(mark), exist_ok=True)
         open(mark, "w").close()
         out = {"permissionDecision": "deny",
-               "permissionDecisionReason": "Read this route before the first edit of the document, then retry "
-                                           "(the retry passes):\n" + msg}
+               "permissionDecisionReason": "Not a refusal: doc-route held this edit once to show its route. "
+                                           "Read the route, then retry the edit unchanged; the retry passes.\n" + msg}
     elif r["exit"]:
         out = {"additionalContext": msg}
     else:
@@ -405,16 +411,27 @@ def pushed(before, after):
 
 
 def fetch():
-    """Detached, so a session start does not wait on it."""
-    root = (git(".", "rev-parse", "--show-toplevel") or "").strip()
-    if not root:
-        return 0
-    # A shallow clone gets 30 days of history, which gives most staging refs a
-    # merge base; a full clone is not made shallow.
-    depth = "--shallow-since=30.days.ago" if (git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true" else ""
-    cmd = (f"git -C {json.dumps(root)} fetch -q {depth} origin main '+refs/heads/claude/docs*:{STAGING_REFS}*' 2>/dev/null")
-    subprocess.Popen(["bash", "-c", cmd], start_new_session=True,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """Detached, so a session start does not wait on it, and at most once per
+    FETCH_EVERY seconds, since a cloud session resumes on every wake. It can
+    collide with the session's own fetch on the shallow file or a ref lock; that
+    fetch then fails once, and the next one succeeds."""
+    try:
+        root = (git(".", "rev-parse", "--show-toplevel") or "").strip()
+        if not root:
+            return 0
+        stamp = os.path.join(root, (git(root, "rev-parse", "--git-path", "doc-route-fetch") or "").strip())
+        if os.path.exists(stamp) and time.time() - os.path.getmtime(stamp) < FETCH_EVERY:
+            return 0
+        open(stamp, "w").close()
+        # A shallow clone gets 30 days of history, which gives most staging refs
+        # a merge base; a full clone is not made shallow.
+        shallow = (git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true"
+        subprocess.Popen(["git", "-C", root, "fetch", "-q", *(["--shallow-since=30.days.ago"] if shallow else []),
+                          "origin", "main", f"+refs/heads/claude/docs*:{STAGING_REFS}*"],
+                         start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass     # a session start never fails on this
     return 0
 
 

@@ -192,7 +192,7 @@ test('the hook holds back the first edit of a document once, with the route, the
     const first = s.hook(DOC);
     assert.equal(first.status, 0);
     assert.equal(first.json.permissionDecision, 'deny');
-    assert.match(first.json.permissionDecisionReason, /Read this route before the first edit/);
+    assert.match(first.json.permissionDecisionReason, /^Not a refusal: doc-route held this edit once/);
     assert.match(first.json.permissionDecisionReason, /docs\/guide\.md is documentation/);
     assert.equal(s.hook(DOC).json, null, 'the retry passes silently on a right branch');
     assert.equal(s.hook(DOC, 's2').json.permissionDecision, 'deny', 'another session hears it');
