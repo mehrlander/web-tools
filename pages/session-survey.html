@@ -225,7 +225,7 @@
         model = surveyModel(s, inits);
         this._inits = new Map(inits.map(r => [r.key, r.name]));
         this.day = String(s.at || '').slice(0, 10);
-        if (a) this.mdUrl = `https://github.com/${a.repo}/blob/${a.ref || 'main'}/${a.path.replace(/[^/]+$/, s.source || 'survey.md')}`;
+        if (a) this.mdUrl = window.RepoAddress.github.blob(a.repo, a.ref || 'main', a.path.replace(/[^/]+$/, s.source || 'survey.md'));
         if (!model.items.has(this.sel) && !model.steps.has(this.sel)) this.sel = s.next_steps[0]?.id || s.items[0]?.id || '';
         this.s = s;
         this.$nextTick(() => this.mount());
@@ -325,7 +325,7 @@
           + this.badge('ph-chat-circle-dots', i.session, i.session_url)
           + (i.area ? this.badge('ph-folder-simple', i.area) : '')
           + (i.initiative ? this.badge('ph-flag', this.initName(i.initiative)) : '')
-          + (i.initiative_basis === 'tracker' && i.initiative_source ? this.badge('ph-check-square', 'tracker', `https://github.com/mehrlander/web-tools/blob/main/${i.initiative_source}`) : '')
+          + (i.initiative_basis === 'tracker' && i.initiative_source ? this.badge('ph-check-square', 'tracker', window.RepoAddress.github.blob('mehrlander/web-tools', 'main', i.initiative_source)) : '')
           + `</div>`;
         const links = i.links.length ? `<div class="flex flex-wrap gap-1.5">` + i.links.map(l => this.badge(M.link[l.kind] || 'ph-link', l.label, l.url)).join('') + `</div>` : '';
         const cs = model.conns(id).map(c => {
