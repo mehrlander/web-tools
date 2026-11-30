@@ -85,7 +85,7 @@ Leave out a slot the content would leave empty, such as a footer for a single it
 
 **10. Build tooltips from the kits.** Prefer text on the page. Do not use a `title`: touch screens and screenshots omit it. One line the page implies is a **title-tip** ([`kits/title-tip.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/title-tip.js)); anything tapped, scrolled, or sourced is a **panel-tip** ([`kits/panel-tip.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/panel-tip.js)), opened from an icon beside its figure. Do not use daisyUI's `tooltip`, `data-tip`, or `cursor-help`. See [`references/mechanics.md`](references/mechanics.md#title-tips-and-panel-tips).
 
-**11. Keep the list visible while browsing details.** Use [Linked Swiper](https://github.com/mehrlander/web-tools/blob/main/lib/kits/linked-swiper.js) to pair the list with swipeable cards that follow its selection. Closing the takeover (rule 4) returns to the last item viewed.
+**11. Keep the list visible while browsing details.** Pair the list with swipeable cards that follow its selection, using the Linked Swiper in the table above. Closing the takeover (rule 4) returns to the last item viewed.
 
 **12. No modal dialogs or accordions.** Use a panel-tip, a strip under the list (rule 11), or the Swipe Deck takeover (rule 4) instead.
 
