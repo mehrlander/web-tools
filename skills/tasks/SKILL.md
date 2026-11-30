@@ -199,14 +199,14 @@ Any running session can be assigned. To reassign, edit `lead:`.
 
 Before working a question, look in `tracker/inquiries/` for an open inquiry on
 it. A session with a position sends it to the lead. Where no lead is set, the
-session adds its position under `## Positions`. It does not open a PR on the
-question while the inquiry is open.
+session adds its position under `## Positions`. It opens a PR on the question
+only when the lead or the owner asks for one.
 
 The lead keeps the record. It reconciles the positions and puts the decision to
 the owner as a user call
 ([`user-calls`](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md)).
-It records the answer under `## Decisions`, and closes the inquiry once the PRs
-under `## Landing` have merged.
+It records each answer under `## Decisions` and each resulting PR under
+`## Landing`, and closes the inquiry when the owner says it is done.
 
 ## Assess the tracker
 

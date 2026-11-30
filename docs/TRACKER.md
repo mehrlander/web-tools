@@ -189,7 +189,7 @@ An inquiry is one question that several sessions hold positions on. Its record l
 ---
 id: <slug>-<rrrrrr>
 title: <the question, short>
-status: open | decided | closed | dropped
+status: open | closed | dropped
 lead: <session id>     # optional; the session assigned to lead it
 initiative: <key>      # optional; a key in docs/aims-initiatives.csv
 opened: YYYY-MM-DD
@@ -211,7 +211,7 @@ closed: YYYY-MM-DD     # set when closed or dropped
 ## Progress log
 ```
 
-`open` means positions are still being gathered. `decided` means the owner has settled the question and its landing PRs are still open. `closed` means they have merged. `dropped` means the question was set aside. An inquiry usually ends in tasks and PRs, listed under `## Landing`. [`node/test/tracker-inquiries.test.mjs`](../node/test/tracker-inquiries.test.mjs) checks each file against this template.
+An inquiry stays `open` while positions, decisions and landing PRs accrue, including after those PRs merge. The owner closes it, as `closed` when the question is settled to their satisfaction or `dropped` when it is set aside. [`node/test/tracker-inquiries.test.mjs`](../node/test/tracker-inquiries.test.mjs) checks each file against this template.
 
 ## Conflicts
 
