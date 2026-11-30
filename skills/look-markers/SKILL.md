@@ -24,7 +24,7 @@ below reaches the page, say it in words.
 
 To step through several documents in one link, open the first on the
 [data-view page](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html)
-as `pages/data-view.html?src=<owner>/<repo>@<ref>:<path>`, and give each step its
+as `pages/data-view.html?src=<owner>/<repo>@<ref>:<path>`. Give each step its
 document's address there, with `!text:<heading>`. The data route (🥏 `#data=`)
 does not reach a second document.
 
