@@ -12,10 +12,10 @@ description: >-
   "add a task", "file a task", "make a tracker task", "claim a task", "check
   the tracker", "what's on the board", "regenerate the board", "close task X",
   "assess the tracker", "refine the tracker", "groom the tracker", "clean up
-  the backlog", "audit the tasks", or "prune stale tasks", or when a follow-up
-  needs to survive across sessions. Owns the tracker's operations and filing
-  rules; the default skill loads the conventions for PR bodies and surfacing
-  links, so route those there.
+  the backlog", "audit the tasks", "prune stale tasks", "open an inquiry", or
+  "assign a lead", or when a follow-up needs to survive across sessions. Owns
+  the tracker's operations and filing rules; the default skill loads the
+  conventions for PR bodies and surfacing links, so route those there.
 ---
 
 # tasks
@@ -186,6 +186,22 @@ branch, and a final log line citing branch and delivery PR. Close when the
 branch work is complete, not at merge: nothing updates a task at merge time,
 so a close deferred to merge never happens. Close each task as it finishes and
 report the close in your reply.
+
+## Open and lead an inquiry
+
+Open an inquiry (`docs/TRACKER.md`, Inquiries) when two or more sessions hold
+positions on one question, or when the owner names one. Opening one needs the
+owner's assent, as filing a task does (rule 2 above). A lead is optional, for
+an inquiry the owner wants coordinated: set `lead:` to a session id and send
+that session a brief naming the record. Any running session can be assigned.
+To reassign, edit `lead:`.
+
+Before working a question, look for an open record in `tracker/inquiries/`. A
+session with a position on one sends it to the lead, or adds it under
+`## Positions` where no lead is set, rather than acting on the question alone.
+The lead keeps the record: it reconciles the positions, puts the decision to
+the owner as a user call, records it under `## Decisions`, and closes the
+inquiry once what lands it has merged.
 
 ## Assess the tracker
 

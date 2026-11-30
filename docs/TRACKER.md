@@ -8,11 +8,12 @@ Prose style: no em dashes. Use colons, commas, semicolons, or new sentences.
 
 ## The model
 
-Three kinds of file, all on `main`:
+Four kinds of file, all on `main`:
 
 - `tasks/<id>.md`: one file per task, the source of truth.
 - `board.md`, with `board.csv` and `board-tags.csv` beside it: rollups generated from the task files, never hand-edited.
 - `assessments/YYYY-MM-DD.json`: optional dated assessment records, authored judgment about the tracker as a whole (see Assessment and refinement below).
+- `inquiries/<id>.md`: optional, one file per inquiry (see Inquiries below).
 
 Feature work follows GitHub flow on a branch as usual. Tracker changes operate in Real-time mode: task files, assessment records, and the generated rollups are committed directly to `main` and pushed to GitHub as you go, which is what makes the tracker shared. That path is the standing exception to an instruction to keep commits on the feature branch, and nothing else about a repo's branch or PR flow changes; the skill carries the push recipe.
 
@@ -179,6 +180,38 @@ Everything else is an open, authored section, the record-level analogue of an op
 **Do not copy what the task files and `board.csv` already carry.** Titles, statuses, sizes, and logs live in the tasks; the record cites ids and states judgment about them. `basis` may carry the open counts as read (`onDeck`, `inProgress`, `blocked`) to fix the scale of what was assessed; that is an anchor, not data for a consumer.
 
 The board generator does not read `assessments/`, the board does not render them, and no gate owns them: an authored record has no source to be held to. What is checked is only the identity and the four required keys (web-tools: `node/test/tracker-assessments.test.mjs`).
+
+## Inquiries
+
+An inquiry is one question that several sessions hold positions on. Its record lets each session find the others' positions and the session that leads it. The file follows the task id scheme and frontmatter syntax and commits to `main` the same way. The board generator ignores it.
+
+```markdown
+---
+id: <slug>-<rrrrrr>
+title: <the question, short>
+status: open | decided | closed | dropped
+lead: <session id>     # optional; the session assigned to lead it
+initiative: <key>      # optional; a key in docs/aims-initiatives.csv
+opened: YYYY-MM-DD
+closed: YYYY-MM-DD     # set when closed or dropped
+---
+# <title>
+
+<the question, and where it arose>
+
+## Positions
+- <session>, [<date>](<turn link>): <the position, in a line>
+
+## Decisions
+- <user call or owner turn>: <what was settled>
+
+## Landing
+- PR <n>: <what it carries>
+
+## Progress log
+```
+
+`decided` means the owner has settled the question and what lands it is still open; `closed` means it has landed. Its outcome is usually tasks and PRs, listed under `## Landing`. [`node/test/tracker-inquiries.test.mjs`](../node/test/tracker-inquiries.test.mjs) holds each file to this shape.
 
 ## Conflicts
 
