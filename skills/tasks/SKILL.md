@@ -200,8 +200,8 @@ Before working a question, look for an open record in `tracker/inquiries/`. A
 session with a position on one sends it to the lead, or adds it under
 `## Positions` where no lead is set, rather than acting on the question alone.
 The lead keeps the record: it reconciles the positions, puts the decision to
-the owner as a user call, records it under `## Decisions`, and closes the
-inquiry once what lands it has merged.
+the owner as a user call (the `user-calls` skill), records it under
+`## Decisions`, and closes the inquiry once its landing PRs have merged.
 
 ## Assess the tracker
 
