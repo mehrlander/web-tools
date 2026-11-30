@@ -21,7 +21,7 @@ REASONS = frozenset((
     'no-default-worktree', 'ambiguous-default-worktree', 'identity-changed',
     'refs-changed', 'refs-unavailable', 'git-unavailable', 'git-operation', 'updater-busy',
     'local-changes', 'index-flags', 'sparse-checkout', 'local-commits',
-    'history-unavailable', 'active-session', 'activity-unavailable',
+    'history-unavailable', 'active-session', 'worker-active', 'worker-settling', 'activity-unavailable',
     'activity-process-unavailable', 'activity-provider-unavailable',
     'activity-uncertain', 'merge-failed', 'verification-failed',
     'post-update-changes', 'ignored-collision', 'workspace-maintenance', 'workspace-layout-unavailable'))

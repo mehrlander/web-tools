@@ -62,6 +62,8 @@
     'local-commits':'the local branch had commits outside the fetched default branch',
     'history-unavailable':'the commit history could not be compared',
     'active-session':'session activity was detected in the folder',
+    'worker-active':'a Gemini worker is active',
+    'worker-settling':'the Gemini worker quiet period is not complete',
     'activity-unavailable':'session activity could not be checked',
     'activity-process-unavailable':'Windows process activity could not be read',
     'activity-provider-unavailable':'session activity records could not be read',
@@ -74,7 +76,7 @@
     'verification-failed':'the resulting checkout could not be verified',
     'post-update-changes':'local changes were detected after the update'
   };
-  const protectedReasons=new Set(['active-session','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy','workspace-maintenance']);
+  const protectedReasons=new Set(['active-session','worker-active','worker-settling','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy','workspace-maintenance']);
   function mainSyncDetail(repo,checkout){
     const value=repo?.mainSync;
     if(!value||!['current','updated','blocked','failed'].includes(value.state)||!utc(value.checkedAt)
@@ -134,6 +136,8 @@
   }
   const syncGuidance={
     'active-session':'Finish the active work before the next automatic check.',
+    'worker-active':'A later scheduled check can retry after the Gemini worker finishes.',
+    'worker-settling':'A later scheduled check can retry after the Gemini worker quiet period finishes.',
     'activity-uncertain':'Review session activity before updating this folder.',
     'activity-unavailable':'A later scheduled check can retry reading session activity.',
     'activity-process-unavailable':'A later scheduled check can retry reading process activity. If the warning continues, review Windows process access on the Lenovo.',

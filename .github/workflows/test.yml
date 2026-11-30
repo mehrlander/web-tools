@@ -163,6 +163,8 @@ jobs:
         run: python3 desktop/Checks/workspace-migration-checks.py
       - name: Check scoped activity evidence
         run: python3 desktop/Checks/workspace-activity-scope-checks.py
+      - name: Check public CLI workspace paths
+        run: python3 desktop/Checks/public-workspace-path-checks.py
 
   publish-observations:
     needs: test

@@ -228,3 +228,81 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     assert.deepEqual([d.x, d.y], [-50, -60], 'back to where it stood before the walkthrough');
   } finally { window.Look = was; slot.remove(); root.removeAttribute('data-look-open'); host.remove(); }
 });
+
+test('a slot announcement finds a later or replaced toss subject and releases it when the walk ends', async () => {
+  const { d, host } = await mountFab();
+  const frames = [];
+  const was = window.__tossFrame;
+  const subject = (left) => {
+    const frame = doc.createElement('iframe');
+    doc.body.append(frame);
+    frames.push(frame);
+    frame.getBoundingClientRect = () => ({ left: 10, top: 20 });
+    const child = frame.contentDocument;
+    child.body.innerHTML = '<div data-look="dock"><div data-look-fab-slot></div></div>';
+    child.querySelector('[data-look-fab-slot]').getBoundingClientRect = () => ({ left, top: 600, width: 28, height: 28 });
+    child.documentElement.setAttribute('data-look-open', '');
+    window.__tossFrame = frame;
+    return child;
+  };
+  const announce = () => window.dispatchEvent(new window.CustomEvent('look:slot'));
+  try {
+    const first = subject(100);
+    announce(); await tick(3);
+    assert.equal(d._lookDoc, first, 'the host reads a subject created after its observers');
+    assert.equal(d.docked, true);
+    assert.deepEqual({ ...d.lookSlot }, { left: 104, top: 614 }, 'the frame offset is included');
+
+    const second = subject(200);
+    announce(); await tick(3);
+    assert.equal(d._lookDoc, second, 'the announcement reads the replacement document');
+    assert.deepEqual({ ...d.lookSlot }, { left: 204, top: 614 });
+
+    second.documentElement.removeAttribute('data-look-open');
+    announce(); await tick(3);
+    assert.equal(d._lookDoc, null);
+    assert.equal(d.docked, false, 'ending the subject walk returns the launcher');
+
+    host.remove(); await tick(3);
+    let reads = 0;
+    d.tuckDocs = () => { reads++; return []; };
+    announce();
+    assert.equal(reads, 0, 'destroy removes the host-window listener');
+  } finally {
+    host.remove();
+    window.__tossFrame = was;
+    frames.forEach(frame => frame.remove());
+  }
+});
+
+test('a launcher joining a focused note leaves the editor visible, focused and selected', async () => {
+  const { d, host } = await mountFab();
+  const panel = doc.createElement('div');
+  panel.dataset.look = 'dock';
+  panel.innerHTML = '<div data-look-fab-slot></div><textarea>Keep writing this note</textarea>';
+  doc.body.append(panel);
+  const field = panel.querySelector('textarea');
+  const slot = panel.querySelector('[data-look-fab-slot]');
+  slot.getBoundingClientRect = () => ({ left: 100, top: 600, width: 28, height: 28 });
+  let entryReads = 0, morphs = 0;
+  panel.getAnimations = () => { entryReads++; return [{ finished: new Promise(() => {}) }]; };
+  d._morph = () => { morphs++; };
+  try {
+    field.focus();
+    field.setSelectionRange(5, 12);
+    d._lookDoc = doc;
+    const joining = d._dockInto(doc);
+    assert.equal(panel.style.visibility, '', 'the editor is never hidden while attaching');
+    await joining;
+    assert.equal(d.docked, true, 'the launcher still takes its place');
+    assert.equal(entryReads, 0, 'attachment does not wait on entry animation while typing');
+    assert.equal(morphs, 0, 'attachment does not hide the editor behind a morph');
+    assert.equal(doc.activeElement, field);
+    assert.equal(panel.querySelector('textarea'), field, 'the editor DOM is retained');
+    assert.equal(field.value, 'Keep writing this note');
+    assert.deepEqual([field.selectionStart, field.selectionEnd], [5, 12]);
+  } finally {
+    d._lookWatch(null);
+    host.remove(); panel.remove();
+  }
+});

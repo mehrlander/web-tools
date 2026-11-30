@@ -11,6 +11,7 @@ _Generated from tasks/. Do not hand-edit._
 - 🎫 [Retire `shell`, and name the parts instead of the collection](tasks/retire-shell-name-the-parts-r152bt.md) · M
 
 ## In progress
+- 🎫 [Shard session records](tasks/shard-session-records-k7q2vd.md) · L (`https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a`)
 - 🎫 [Run the tests affected by a change, and measure their time](tasks/test-selection-by-reach-p2xtc5.md) · L
 
 ## Blocked
