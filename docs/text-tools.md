@@ -94,5 +94,4 @@ that appends its edits with the author `Ollama <model>`. Proposals are filed
 there by `projects/text/tools/propose.py`. Web Tools displays both, and applies
 proposals in one place: Dictate's file mode (`pages/dictate.html`), opened with
 `&proposed`, stages a file's queued proposals as change cards and applies only
-the ones the reader confirms. The app's Waiting view lists every file with a
-proposal Dictate would stage.
+the ones the reader confirms.
