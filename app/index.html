@@ -2421,12 +2421,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </div>
     </div>
 
-    <!-- The Waiting view: what waits on the owner, the open user calls and the
-         Text collection's proposed edits by file (lib/alpineComponents/waiting.js,
+    <!-- The Calls view (once Waiting): the open user calls, one tab per kind,
+         documentation calls first (lib/alpineComponents/waiting.js,
          lib/kits/user-calls.js). Lazy-mounted like Proposals. The pane does not
-         scroll: the view is two containers that split its height, a list over
-         a strip of detail cards, and each scrolls inside itself. -->
-    <div x-show="view==='waiting'" data-pane="waiting" class="h-full overflow-hidden">
+         scroll: the view is two containers that split its height, a list
+         beside or over a strip of detail cards, and each scrolls inside itself. -->
+    <div x-show="view==='calls'" data-pane="calls" class="h-full overflow-hidden">
       <div class="h-full px-3 py-3 lg:p-6">
         <template x-if="waitingSeen">
           <div x-data="waiting()" class="h-full"></div>
@@ -2904,7 +2904,7 @@ function app(){ return {
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
   waitingCall: new URLSearchParams(location.search).get('call') || '',
-  waitingTab: '', // 'docs' while Waiting's Docs tab is open (&tab=docs)
+  waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -2927,7 +2927,6 @@ function app(){ return {
   hubManifest: null,
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
-  docsSeen: false, // mount the Docs pane (held documentation) on its first visit, and keep it
   usageSeen: false, // mount the Usage pane on its first visit, and keep it
   tendingTab: '',   // '' (Open) | 'settled'
   tendingItem: '',  // a finding's note id, when a link names one
@@ -6836,9 +6835,12 @@ function app(){ return {
       } },
     { key: 'tools',     open(){ this.goTools(); } },
     { key: 'proposals', open(){ this.goProposals(); } },
-    // `tab=docs` opens Waiting's Docs tab, the held documentation edits.
-    { key: 'waiting',   open(u){ this.goWaiting(u.call, u.tab || ''); },
-      stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); if (this.waitingTab === 'docs') p.set('tab', 'docs'); } },
+    // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
+    // decision, merge, other) and the call in view (`call`). ?view=waiting,
+    // its name until 2026-11-30, opens it and is rewritten to ?view=calls.
+    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || ''); },
+      stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab); } },
+    { key: 'waiting', open(u){ this.goWaiting(u.call, u.tab || ''); } },
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
@@ -6852,8 +6854,6 @@ function app(){ return {
     // Usage: where token spending goes across the sessions, an Activity pill.
     // Its five readings are pills inside the pane, with no address.
     { key: 'usage', open(){ this.goUsage(); } },
-    // Docs: the documentation edits held for sign-off, an Activity pill.
-    { key: 'docs', open(){ this.goDocs(); } },
     // The Search view's address carries the ran search (sq + friends, stamped
     // from searchSeed, which the view updates on each run) AND the file open in
     // it (sfile, an owner/repo[@ref]:path address), so the screen can be shared
@@ -7481,7 +7481,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'docs', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7554,13 +7554,12 @@ function app(){ return {
       // ?view=branches resolves to Branches, and the pill row leads with
       // Sessions, since a chip that moves is a target a reader has to
       // learn twice.
-      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'docs', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goSessions() },
-      // Waiting: the owner's queue, user calls and proposed edits. Standing
-      // with a token, since proposed edits are rarely none and counting them
-      // costs the Text collection; the badge is the open user calls.
-      ...(this.hasToken() || this.waitingCount || this.view === 'waiting'
-        ? [{ view: 'waiting', icon: 'ph-tray', label: 'Waiting', badge: this.waitingCount, go: () => this.goWaiting() }]
+      // Calls: the owner's queue of user calls. Standing with a token; the
+      // badge is the open user calls.
+      ...(this.hasToken() || this.waitingCount || this.view === 'calls'
+        ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting() }]
         : []),
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
@@ -7724,14 +7723,15 @@ function app(){ return {
   },
   // The Proposals view: pending cross-repo edits awaiting the user's confirm.
   goProposals(){ this.proposalsSeen = true; this.view = 'proposals'; this.syncUrl(); },
-  // With a call id, Waiting opens on that call: a mounted view hears the
-  // event, one mounting reads waitingCall when its list lands.
+  // The Calls view. With a call id it opens on that call: a mounted view
+  // hears the event, one mounting reads waitingCall when its list lands. A
+  // tab names one of its tabs; an unknown one is Docs.
   goWaiting(call, tab){
     if (call) this.waitingCall = call;
-    if (tab !== undefined) this.waitingTab = tab === 'docs' ? 'docs' : '';
-    this.waitingSeen = true; this.view = 'waiting'; this.syncUrl();
+    if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
+    this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
-    if (this.waitingTab === 'docs') document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: 'docs' } }));
+    if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
   },
   // A task held by an open user call says so in its awaiting line,
   // `awaiting: user-call <id>` (docs/TRACKER.md), and the board links it.
@@ -8031,8 +8031,6 @@ function app(){ return {
   // Usage reads the session store's usage extracts itself, on its first
   // visit; mounted then and kept (usageSeen), as Compactions is.
   goUsage(){ this.estateSeen = true; this.usageSeen = true; this.view = 'usage'; this.syncUrl(); },
-  // Docs reads the open documentation calls itself, on its first visit.
-  goDocs(){ this.estateSeen = true; this.docsSeen = true; this.view = 'docs'; this.syncUrl(); },
   // `repo` is a filter a Repos card or a branch row hands in, deliberately not
   // stamped: it narrows a reading, and a shared link should open the whole set.
   goTending(opts = {}){

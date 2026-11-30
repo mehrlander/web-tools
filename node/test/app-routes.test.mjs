@@ -212,7 +212,10 @@ test('the two sub-tab encodings, counted', () => {
   //
   // 10 to 11 on 2026-11-30: Activity gained Docs (?view=docs), the
   // documentation edits held for sign-off, a list of records after Compactions.
-  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 11 to 10 on 2026-11-30: Activity's Docs tab moved into the Calls view
+  // (once Waiting) as its default tab, addressed as &tab= there.
+  assert.equal(flattened, 10, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
