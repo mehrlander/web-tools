@@ -189,19 +189,24 @@ report the close in your reply.
 
 ## Open and lead an inquiry
 
-Open an inquiry (`docs/TRACKER.md`, Inquiries) when two or more sessions hold
-positions on one question, or when the owner names one. Opening one needs the
-owner's assent, as filing a task does (rule 2 above). A lead is optional, for
-an inquiry the owner wants coordinated: set `lead:` to a session id and send
-that session a brief naming the record. Any running session can be assigned.
-To reassign, edit `lead:`.
+Open an
+[inquiry](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md#inquiries)
+when two or more sessions hold positions on one question, or when the owner
+names one. Opening an inquiry needs the owner's assent, as filing a task does
+(rule 2 above). A lead is optional, for an inquiry the owner wants coordinated:
+set `lead:` to a session id and send that session a brief naming the record.
+Any running session can be assigned. To reassign, edit `lead:`.
 
-Before working a question, look for an open record in `tracker/inquiries/`. A
-session with a position on one sends it to the lead, or adds it under
-`## Positions` where no lead is set, rather than acting on the question alone.
-The lead keeps the record: it reconciles the positions, puts the decision to
-the owner as a user call (the `user-calls` skill), records it under
-`## Decisions`, and closes the inquiry once its landing PRs have merged.
+Before working a question, look in `tracker/inquiries/` for an open inquiry on
+it. A session with a position sends it to the lead. Where no lead is set, the
+session adds its position under `## Positions`. In neither case does it act on
+the question alone.
+
+The lead keeps the record. It reconciles the positions and puts the decision to
+the owner as a user call
+([`user-calls`](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md)).
+It records the answer under `## Decisions`, and closes the inquiry once the PRs
+under `## Landing` have merged.
 
 ## Assess the tracker
 

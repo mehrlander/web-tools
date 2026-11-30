@@ -200,18 +200,18 @@ closed: YYYY-MM-DD     # set when closed or dropped
 <the question, and where it arose>
 
 ## Positions
-- <session>, [<date>](<turn link>): <the position, in a line>
+- <session>, [<date>](<link to the session turn>): <the position, in a line>
 
 ## Decisions
-- <user call or owner turn>: <what was settled>
+- <user call or owner message>: <what was settled>
 
 ## Landing
-- PR <n>: <what it carries>
+- PR <n> or task <id>: <what it carries>
 
 ## Progress log
 ```
 
-`open` means positions are still being gathered. `decided` means the owner has settled the question and its landing PRs are still open. `closed` means they have merged. `dropped` means the question was set aside. An inquiry usually ends in tasks and PRs, listed under `## Landing`. [`node/test/tracker-inquiries.test.mjs`](../node/test/tracker-inquiries.test.mjs) holds each file to this shape.
+`open` means positions are still being gathered. `decided` means the owner has settled the question and its landing PRs are still open. `closed` means they have merged. `dropped` means the question was set aside. An inquiry usually ends in tasks and PRs, listed under `## Landing`. [`node/test/tracker-inquiries.test.mjs`](../node/test/tracker-inquiries.test.mjs) checks each file against this template.
 
 ## Conflicts
 
