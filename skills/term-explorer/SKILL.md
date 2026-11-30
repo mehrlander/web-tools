@@ -1,85 +1,34 @@
 ---
 name: term-explorer
-description: "Find and weigh candidate names for a concept: sweep wording from several fields, check each candidate against the estate glossary and the files that already use it, then recommend one name. Use when a session or the owner asks what to call something, offers names to compare, renames a concept, or is about to put a new category name into a registry column, a file name or a document sessions read."
+description: "Find and weigh candidate names for a concept, check each against the glossary of the owner's repositories and the files that use it, and recommend one. Use when a session or the owner asks what to call something, compares names, renames a concept, or is about to name a new category in a registry column, a file name or a document sessions read."
 ---
 
 # term-explorer
 
 ## Premise
 
-A concept that needs a name usually gets the first plausible word, and the cost
-shows later: the word already means something else in the estate (the owner's
-repositories), a second name grows beside it, or a metaphor hides what the
-thing is. The owner's peeves name these faults: P10 (term loading), P12 (one
-name per thing), P13 (literal names) and P66 (list synonyms). The estate
-glossary, [`docs/glossary/`](../../docs/glossary/), records each term of art
-with its senses, so a candidate can be checked rather than guessed. The
-house policy [h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt) asks that a
-new category name bound for a registry column, a file name or a document go to
-the owner first; this skill prepares that question.
+A concept often gets the first plausible word as its name. That word may already mean something else in the owner's repositories (the estate). A second name may then grow beside the first. A metaphor may hide what the thing is. The owner's naming peeves record these faults: P10, P12, P13 and P66 in [peeves.csv](../peeves/peeves.csv). The estate [glossary](../../docs/glossary/) lists each term of art with its senses, so a candidate can be checked against it. The house policy on readings, [h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt), asks that a new category name go to the owner before it enters a registry column, a file name or a document; this skill's report is the material for that question.
 
-The [`term-explorer`](../agents/term-explorer.md) agent runs this skill from a
-fresh context. A session may also run it in place.
+The [`term-explorer`](../agents/term-explorer.md) agent runs this skill from a fresh context.
 
 ## Goal and output
 
 A report in four parts, in this order:
 
-1. **The concept**, in one sentence that names no candidate: what the thing is,
-   what it is not, and where the name will appear (a file name, a column, a
-   label, prose).
-2. **Candidates**, a table with one row per candidate and the columns
-   Candidate, For and Against. For names the field the term comes from and
-   what it says about the concept; Against names what it gets wrong and its
-   collisions.
-3. **Collisions**, each with its evidence: a glossary sense (`term`, `sense`,
-   `home`), a file that uses the word in another sense, or a peeve.
-4. **Recommendation**: one name, the reason in one clause, and the runner-up
-   with what would make it the better choice.
+1. **Recommendation**: one name and the reason in one clause, then the runner-up and what would make it the better choice. Where the name is bound for a registry column, a file name or a document, end with the question for the owner.
+2. **The concept**, in one sentence that names no candidate: what the thing is, what it is not, and where the name will appear.
+3. **Candidates**, a table of 5 to 10 rows with the columns Candidate, For and Against. For gives the field the term comes from and what it says about the concept. Against gives what it gets wrong and its collisions.
+4. **Collisions**, each with its evidence: a glossary row (`term`, `sense`, `home`), a file and line that uses the word in another sense, or a peeve id.
 
 ## Process
 
-1. **State the concept.** Write the sentence for part 1. List the distinctions
-   the name must carry: one of a kind or one of several, a process or its
-   product, a file or what the file describes, a judgment or a measurement.
-   When the caller cannot say which side of a distinction holds, the report
-   says so and asks; a name cannot settle it.
-2. **Sweep.** Collect candidates from at least four fields, chosen for the
-   concept: plain English, the field's own standard term (library science,
-   software engineering, law, statistics, editing), the platform's own
-   vocabulary (Claude Code, GitHub, Git), and the estate's existing terms.
-   Include the caller's candidates. Aim for 8 to 15.
+1. **State the concept.** Write the sentence for part 2. List the distinctions the name must carry, such as one of a kind or one of several, a process or its product, a file or what the file describes. Where the caller cannot say which side of a distinction holds, stop and ask the caller which.
+2. **Sweep.** Collect candidates from at least four fields chosen for the concept: plain English, the field's own standard term (library science, software engineering, law, statistics, editing), the platform's vocabulary (Claude Code, GitHub, Git), and the estate's existing terms. Include the caller's candidates. A session running this skill in place may give this step to a subagent on the haiku model and keep steps 3 to 5 for itself.
 3. **Check each candidate.**
-   - In `docs/glossary/terms.csv` and `senses.csv`: an existing term with a
-     sense in another domain is a collision; a `retired` sense names its
-     successor in `replaced_by`.
-   - In the files, with `grep -rliw '<term>'` over web-tools and the checkouts
-     beside it, skipping `node_modules/` and `dist/`: read three hits and say
-     which sense each uses.
-   - In `skills/peeves/peeves.csv`: the naming peeves above, and P11's retired
-     words.
-   - In history, with `git log -S '<term>' --oneline` in the checkout: a name
-     tried for this concept before and retired, and the reason it was retired.
-   - For a file name or id: the name already given to the same thing elsewhere,
-     such as a skill, an agent, a registry or a page of the same name.
-4. **Weigh.** Prefer, in order: a name the estate already uses for this
-   concept; a standard term whose ordinary sense matches; a plain descriptive
-   phrase. Rule out a name with a live collision, a metaphor where a literal
-   word exists, and a second name for a concept that has one.
-5. **Report**, in the shape above.
-
-## Key insights
-
-- **Reuse before coining.** When the concept already has a name in the estate,
-  the recommendation is that name, and the report says where it is defined.
-- **A collision needs a quote.** Name the file and the sense it uses; a
-  feeling that a word "sounds like" something else is not a collision.
-- **Shades are the work.** Two candidates that both fit differ on some axis,
-  such as sole versus one of several, or defensible versus distinctive. Name
-  the axis in the For and Against cells.
-- **The sweep is wide; the judgment is narrow.** A session running this skill
-  in place may give step 2 to a subagent on a cheaper model. Steps 3 and 4 need
-  the glossary and the files read, not recalled.
-- **The report recommends; the owner names.** A name bound for a registry
-  column, a file name or a document goes to the owner as a question, with this
-  report as its material.
+   - In [terms.csv](../../docs/glossary/terms.csv) and [senses.csv](../../docs/glossary/senses.csv): a sense in another domain is a collision, and a `retired` sense names its successor in `replaced_by`.
+   - In the files, with `grep -rliw '<term>'` over web-tools and the repository checkouts beside it, skipping `node_modules/` and `dist/`: read three hits and give the sense each uses.
+   - In history, with `git log -S '<term>' --oneline`: a name tried for this concept before, and why it was dropped.
+   - In [peeves.csv](../peeves/peeves.csv): the rows with area `naming`.
+   - For a file name or an id: a skill, agent, registry or page that already has the name.
+4. **Weigh.** Prefer, in order: a name the estate already uses for this concept, with where it is defined; a standard term whose ordinary sense matches; a plain descriptive phrase. Rule out a name with a collision, a metaphor where a literal word exists, and a second name for a concept that has one. Where two candidates both fit, name the axis that separates them, such as sole or one of several, in their For and Against cells.
+5. **Report** in the order above.
