@@ -1,10 +1,10 @@
 // toss-routed-subject.test.mjs — under a routed toss, WHICH FILE is the subject.
 //
-// #data=mehrlander/home:CLAUDE.md resolves onto address mode by fetching
-// pages/data-view.html and handing it the envelope, so showAddress stamps the
+// #inspection=mehrlander/home:CLAUDE.md resolves onto address mode by fetching
+// pages/inspection.html and handing it the envelope, so showAddress stamps the
 // renderer as the subject. That is true of the document it mounted and false of
 // what the viewer is looking at, and the drawer around the frame duly reported
-// "mehrlander/web-tools · pages/data-view.html" over a markdown file from
+// "mehrlander/web-tools · pages/inspection.html" over a markdown file from
 // another repo. showRoute now re-stamps with the envelope's own address.
 //
 // The functions are LIFTED from the page and run, not re-implemented: the
@@ -81,7 +81,7 @@ function harness({ routes, fail, query = '' } = {}) {
       win, doc,
       { replaceState() {} },
       { id: 'the-frame' },
-      routes || { data: { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/data-view.html' } },
+      routes || { inspection: { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/inspection.html' } },
       class { constructor(type) { this.type = type; } },
       // The real showAddress stamps the document it fetched and mounted. Keeping
       // that here is the point: the re-stamp has to overwrite it, and a stub
@@ -140,25 +140,25 @@ test('anything that is not an address reads as null rather than half-parsing', (
 
 test('a routed toss leaves the FILE as the subject, with the app as via', async () => {
   const h = harness();
-  await h.showRoute('data', 'mehrlander/home:CLAUDE.md');
+  await h.showRoute('inspection', 'mehrlander/home:CLAUDE.md');
 
   // The address that was fetched is still the renderer, carrying the envelope.
   assert.equal(h.log.addresses[0],
-    'mehrlander/web-tools@main:pages/data-view.html?src=mehrlander%2Fhome%3ACLAUDE.md');
+    'mehrlander/web-tools@main:pages/inspection.html?src=mehrlander%2Fhome%3ACLAUDE.md');
 
   // Two stamps land, in this order, and the second is the one that stands.
   // Order is the whole contract: showAddress stamps on its way out, so a
   // re-stamp above it would be silently overwritten.
   assert.deepEqual(h.log.subjects.map(s => s.path),
-    ['pages/data-view.html', 'CLAUDE.md']);
+    ['pages/inspection.html', 'CLAUDE.md']);
   assert.deepEqual(h.log.events, ['toss-subject', 'toss-subject'],
     'the drawer is told both times, so it re-adopts rather than keeping the first');
   assert.deepEqual(h.window.__tossSubject, {
     repo: 'mehrlander/home',
     ref: '',
     path: 'CLAUDE.md',
-    route: 'data',
-    via: { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/data-view.html' },
+    route: 'inspection',
+    via: { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/inspection.html' },
   });
   assert.equal(h.window.__tossFrame.id, 'the-frame', 'the frame still comes along');
 });
@@ -166,39 +166,39 @@ test('a routed toss leaves the FILE as the subject, with the app as via', async 
 test('a pinned envelope stamps its commit as the ref and its branch beside it', async () => {
   // The FAB reads the branch to tell whether it has moved past the commit.
   const h = harness();
-  await h.showRoute('data', 'mehrlander/home@claude/x@1014b1897601:CLAUDE.md');
+  await h.showRoute('inspection', 'mehrlander/home@claude/x@1014b1897601:CLAUDE.md');
   assert.equal(h.window.__tossSubject.ref, '1014b1897601');
   assert.equal(h.window.__tossSubject.branch, 'claude/x');
   const bare = harness();
-  await bare.showRoute('data', 'mehrlander/home@main:CLAUDE.md');
+  await bare.showRoute('inspection', 'mehrlander/home@main:CLAUDE.md');
   assert.ok(!('branch' in bare.window.__tossSubject), 'an unpinned subject carries no branch');
 });
 
 test('a bare address keeps its empty ref, which the grammar reads as the default branch', async () => {
   const h = harness();
-  await h.showRoute('data', 'mehrlander/home:CLAUDE.md');
+  await h.showRoute('inspection', 'mehrlander/home:CLAUDE.md');
   assert.equal(h.window.__tossSubject.ref, '',
     'stamping main here would name a branch that may not exist in that repo');
 
   const at = harness();
-  await at.showRoute('data', 'mehrlander/web-tools@claude/a-b-c:tracker/board.md');
+  await at.showRoute('inspection', 'mehrlander/web-tools@claude/a-b-c:tracker/board.md');
   assert.equal(at.window.__tossSubject.ref, 'claude/a-b-c');
   assert.equal(at.window.__tossSubject.via.ref, 'main', 'the app is read at its own ref');
 });
 
 test('the title names the file being read, not the app reading it', async () => {
   const h = harness();
-  await h.showRoute('data', 'mehrlander/web-tools@claude/a-b-c:tracker/board.md');
+  await h.showRoute('inspection', 'mehrlander/web-tools@claude/a-b-c:tracker/board.md');
   assert.equal(h.log.titles.pop(), 'Toss · board.md @ claude/a-b-c');
 });
 
 test('a trailing frag is the renderer\'s, and never reaches the subject path', async () => {
   const h = harness();
-  await h.showRoute('data', 'mehrlander/home:data/rows.csv#item=2');
+  await h.showRoute('inspection', 'mehrlander/home:data/rows.csv#item=2');
   assert.match(h.log.addresses[0], /#item=2$/, 'the frag rides the address');
   assert.equal(h.window.__tossSubject.path, 'data/rows.csv', 'and not the subject');
   assert.equal(await h.link()(), 'https://mehrlander.github.io/web-tools/pages/toss-render.html' +
-    '#data=mehrlander/home:data/rows.csv#item=2',
+    '#inspection=mehrlander/home:data/rows.csv#item=2',
     'copy-toss-link re-emits the pretty route form, not the resolved #gh=');
 });
 
@@ -212,7 +212,7 @@ test('an unknown route says so and stamps nothing', async () => {
 
 test('a failed fetch leaves no subject rather than a file that never rendered', async () => {
   const h = harness({ fail: true });
-  await h.showRoute('data', 'mehrlander/home:CLAUDE.md');
+  await h.showRoute('inspection', 'mehrlander/home:CLAUDE.md');
   assert.equal(h.window.__tossSubject, null,
     'the re-stamp must not invent a subject showAddress declined to mount');
   assert.deepEqual(h.log.titles, [], 'and the tab is not retitled for it either');
@@ -223,9 +223,9 @@ test('the renderer ?lib= picks the viewer page ref, and the subject keeps the fi
   // it too; the envelope's own @ref is untouched, and `via` names the viewer
   // version that actually rendered.
   const h = harness({ query: '?lib=claude/viewer' });
-  await h.showRoute('data', 'mehrlander/home@claude/data:rows.csv');
-  assert.match(h.log.addresses[0], /^mehrlander\/web-tools@claude\/viewer:pages\/data-view\.html\?src=/);
+  await h.showRoute('inspection', 'mehrlander/home@claude/inspection:rows.csv');
+  assert.match(h.log.addresses[0], /^mehrlander\/web-tools@claude\/viewer:pages\/inspection\.html\?src=/);
   const s = h.window.__tossSubject;
-  assert.equal(s.ref, 'claude/data');
+  assert.equal(s.ref, 'claude/inspection');
   assert.equal(s.via.ref, 'claude/viewer');
 });

@@ -28,7 +28,8 @@ PRODUCER_SCRIPTS = frozenset(('poll_followup.py', 'watch_scan.py', 'schedule_run
                               'gemini_followup.py', 'errand_runner.py'))
 PUBLIC_WRITERS = frozenset(('repositories.py', 'repository_sync.py', 'lenovo_inventory.py',
                             'local_activity.py', 'local_session_backfill.py', 'local_session_store.py',
-                            'workspace_writer.py', 'workspace_migration.py', 'workspace_family_migration.py'))
+                            'workspace_writer.py', 'workspace_migration.py', 'workspace_family_migration.py',
+                            'workspace_tasks.py'))
 REQUIRED_WORKERS = ('workspace_writer.py', 'workspace_layout.py', 'repositories.py',
                     'repository_sync.py', 'lenovo_inventory.py', 'local_activity.py',
                     'repository_process.py', 'workspace_migration_runtime.py',

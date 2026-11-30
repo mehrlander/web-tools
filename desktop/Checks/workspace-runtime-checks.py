@@ -140,10 +140,13 @@ class RuntimeChecks(unittest.TestCase):
         for line in ('python -mREPOSITORIES --fetch all', 'python -c"import local_activity"'):
             row['CommandLine'] = line
             self.assertBlocked('public-worker-still-active', runtime._public_workers, [row], self.witness)
-        for script in ('workspace_writer.py', 'workspace_family_migration.py', 'workspace_migration.py'):
+        for script in ('workspace_writer.py', 'workspace_family_migration.py', 'workspace_migration.py', 'workspace_tasks.py'):
             for argument in (script, str(self.base / 'old-package' / script)):
                 row['CommandLine'] = 'python ' + shlex.quote(argument)
                 self.assertBlocked('public-worker-still-active', runtime._public_workers, [row], self.witness)
+        for line in ('python -m workspace_tasks create', 'python -c"import workspace_tasks"'):
+            row['CommandLine'] = line
+            self.assertBlocked('public-worker-still-active', runtime._public_workers, [row], self.witness)
 
     def test_unattributed_git_is_not_drained_by_protocol_locks(self):
         current = {'pid': os.getpid(), 'creationFiletime': '100', 'image': 'python.exe'}

@@ -22,7 +22,7 @@ lib/kits/content-index.js,ContentIndex,"a word index over the estate's Markdown,
 lib/kits/content-registry.js,ContentRegistry,"the epistemic content registry, read in the browser.",111,no,no,5,yes
 lib/kits/crawl-runs.js,CrawlRuns,The `runs` ring: the few facts about a crawl that its output cannot show.,89,no,no,2,yes
 lib/kits/csv.js,Csv,"CSV, small and shared.",68,no,no,14,yes
-lib/kits/data-payload.js,DataPayload,Reading a data toss.,190,no,no,4,yes
+lib/kits/data-payload.js,DataPayload,Reading a data toss.,190,no,no,3,yes
 lib/kits/data-shelf.js,dataShelf,shelf record schema + helpers.,73,no,no,1,yes
 lib/kits/deck-host.js,deckHost,"the host half of swipe-deck's placement contract, for a page that has no host of its own.",291,no,yes,3,yes
 lib/kits/dictate-handoff.js,dictateHandoff,carry a draft from a composer on a page to the dictation page.,78,no,no,2,yes
@@ -32,7 +32,7 @@ lib/kits/doc-growth.js,DocGrowth,"a repository's markdown over time, as one bubb
 lib/kits/doc-index.js,DocIndex,"every estate repo's Markdown, with word counts, kept in the private registry so the Map's Docs tab can read the constellation's documentation in one fetch.",140,no,no,3,yes
 lib/kits/dock-split.js,dockSplit,the drag-splitter's former path.,10,no,no,2,no
 lib/kits/docx.js,docxKit,"WordprocessingML (.docx) preparation: what a Word file has to have done to it before a browser renderer draws it faithfully, and what it knows about itself…",512,no,no,1,yes
-lib/kits/dom-shot.js,DomShot,render a live DOM node to a PNG in the browser.,218,no,no,1,yes
+lib/kits/dom-shot.js,DomShot,render a live DOM node to a PNG in the browser.,224,no,no,1,yes
 lib/kits/drag-splitter.js,dragSplitter,"the drag-splitter: the line a reader drags to resize two adjoining areas, after WPF's GridSplitter.",270,no,yes,21,yes
 lib/kits/errands.js,Errands,one record for everything a session needs a person's browser to do.,524,no,no,8,yes
 lib/kits/estate-search.js,EstateSearch,"The estate's search calls, in one place, with one cache.",684,no,no,9,yes
@@ -87,7 +87,7 @@ lib/kits/read-aloud.js,readAloud,"markdown reduced to what is worth hearing, and
 lib/kits/record-deck.js,recordDeck,"a table's records, read one at a time.",337,no,no,5,yes
 lib/kits/redact.js,Redact,"cover parts of an image with labelled boxes, crop it, and prove the covered pixels are gone before it is copied out.",585,no,no,1,yes
 lib/kits/repo-activity-cache.js,RepoActivityCache,Activity aggregate for the web-tools ecosystem.,236,no,no,7,yes
-lib/kits/repo-address.js,RepoAddress,"The `owner/repo[@ref]:path` address, in one place.",234,yes,no,31,yes
+lib/kits/repo-address.js,RepoAddress,"The `owner/repo[@ref]:path` address, in one place.",234,yes,no,30,yes
 lib/kits/repo-checks.js,RepoChecks,"Declared staleness checks for a repo, evaluated on sight.",319,no,no,3,yes
 lib/kits/repo-config-cache.js,RepoConfigCache,Config aggregate + history + alignment grade for the web-tools ecosystem.,120,no,no,3,yes
 lib/kits/repo-mark.js,RepoMark,"a repository's mark, resolved from its manifest and drawn one way wherever a repository is named.",220,yes,no,6,yes
