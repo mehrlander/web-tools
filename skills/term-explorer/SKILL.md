@@ -7,7 +7,7 @@ description: "Find and weigh candidate names for a concept, check each against t
 
 ## Premise
 
-A concept often gets the first plausible word as its name. That word may already mean something else in the owner's repositories (the estate). A second name may then grow beside the first. A metaphor may hide what the thing is. The owner's naming peeves record these faults: P10, P12, P13 and P66 in [peeves.csv](../peeves/peeves.csv). The estate [glossary](../../docs/glossary/) lists each term of art with its senses. A candidate can be checked against it. The house policy on readings, [h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt), asks that a new category name go to the owner before it enters a registry column, a file name or a document; this skill's report is the material for that question.
+A concept often gets the first plausible word as its name. That word may already mean something else in the owner's repositories (the estate). A second name may then grow beside the first. A metaphor may hide what the thing is. The owner's naming peeves record these faults: P10, P12, P13 and P66 in [peeves.csv](../peeves/peeves.csv). The estate [glossary](../../docs/glossary/) lists each term of art with its senses. A candidate can be checked against it. The house policy on readings, [h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt), asks that a new category name go to the owner before it enters a registry column, a file name or a document. This skill's report is the material for that question.
 
 The [`term-explorer`](../agents/term-explorer.md) agent runs this skill from a fresh context.
 
@@ -16,7 +16,7 @@ The [`term-explorer`](../agents/term-explorer.md) agent runs this skill from a f
 A report in four parts, in this order:
 
 1. **Recommendation**: one name and the reason in one clause, then the runner-up and what would make it the better choice. Where the name is bound for a registry column, a file name or a document, end with the question for the owner.
-2. **The concept**, in one sentence that names no candidate: what the thing is, what it is not, and where the name will appear.
+2. **The concept**, in one sentence: what the thing is, where it ends, and where the name will appear.
 3. **Candidates**, a table of 5 to 10 rows with the columns Candidate, For and Against. For gives the field the term comes from and what it says about the concept. Against gives what it gets wrong and its collisions.
 4. **Collisions**, each with its evidence: a glossary row (`term`, `sense`, `home`), a file and line that uses the word in another sense, or a peeve id.
 

@@ -13,9 +13,9 @@ The [`work-farmer`](../agents/work-farmer.md) agent drafts a brief from a fresh 
 
 ## Goal and output
 
-One brief, ready to pass as the `prompt` of `create_session` or of the Agent tool, with these parts in this order. Setup that the startup hooks or the repository's `CLAUDE.md` already direct, such as `/portable:default` and `npm run setup`, needs no part. Leave out a part that would say nothing.
+One brief, ready to pass as the `prompt` of `create_session` or of the Agent tool, with these parts in this order. Setup that the startup hooks or the repository's `CLAUDE.md` already direct, such as `/portable:default` and `npm run setup`, needs no part. Include only the parts the work needs.
 
-1. **Who and to whom.** "You are a worker for the <program> program's standing session (<session id>)." For a worker session, also an `append_system_prompt`: a one-off worker, not a standing session, that does not message the owner.
+1. **Who and to whom.** "You are a worker for the <program> program's standing session (<session id>)." For a worker session, also an `append_system_prompt` telling the worker that it does one job and reports only to the standing session.
 2. **Report.** When to report (drafts, blocked, done), by `send_message` to the session id, and what the caller needs back. Nobody reads a worker session's own chat.
 3. **The ask**, in the owner's words, quoted, with its time in UTC. Where the caller has no quote, say so in the brief rather than paraphrase.
 4. **Goal**, in one sentence naming the resulting capability.
