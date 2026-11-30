@@ -322,7 +322,7 @@ if(folderLink){
  check(panelOpen()&&syncPanel().contains(doc.activeElement)&&(!focusKey||doc.activeElement.dataset.focus===focusKey)&&position()===160,
   'A focused protected-folder link stays inside its open panel during polling without scrolling.');
 }
-const beforeHealth=structuredClone(c),protectedCases=['active-session','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy'];
+const beforeHealth=structuredClone(c),protectedCases=['active-session','worker-active','worker-settling','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy'];
 c.branch='main';c.upstream='origin/main';c.tracked=comp('current',0,0,'main');c.main=comp('current',0,0,'main');c.branchStatus={state:'main'};
 for(const reason of protectedCases){
  repo.mainSync={state:'blocked',reason,folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
@@ -331,6 +331,26 @@ for(const reason of protectedCases){
   &&primaryIcon().classList.contains('text-emerald-700')&&primaryIcon().getAttribute('aria-label').includes('Protected.'),
   'An aligned folder stays current and separately protected for the explicit guard: '+reason);
 }
+for(const folder of [c.name,null]){
+ repo.mainSync={state:'blocked',reason:'worker-active',folder,checkedAt:syncChecked,updatedAt:null};await poll();
+ const protectedGroup=syncPanel().querySelector('[data-sync-group="protected"]'),shield=syncStrip().querySelector('[data-sync-count="protected"]');
+ check(shield?.textContent==='1'&&shield.classList.contains('text-stone-500')&&shield.querySelector('path[d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"]')
+  &&!syncStrip().querySelector('[data-sync-count="attention"]')&&primaryIcon().classList.contains('text-emerald-700')
+  &&protectedGroup?.textContent.includes('was held: a Gemini worker is active.')&&!/was blocked|failed/.test(protectedGroup.textContent),
+  'An active Gemini worker holds a healthy automatic update with one neutral shield and no attention warning, with '+(folder?'a selected folder.':'repository-wide scope.'));
+ check(protectedGroup.textContent.includes('A later scheduled check can retry after the Gemini worker finishes.')
+  &&primaryIcon().getAttribute('aria-label').includes('a Gemini worker is active')
+  &&!/activity (?:was )?detected|worker (?:is )?active (?:in|within)\b/i.test(protectedGroup.textContent+' '+primaryIcon().getAttribute('aria-label')),
+  'The Gemini worker hold offers a retry after completion without claiming activity was detected in the selected folder.');
+}
+repo.mainSync={state:'blocked',reason:'worker-settling',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
+const settlingGroup=syncPanel().querySelector('[data-sync-group="protected"]'),settlingShield=syncStrip().querySelector('[data-sync-count="protected"]');
+check(settlingShield?.textContent==='1'&&settlingShield.classList.contains('text-stone-500')
+ &&!syncStrip().querySelector('[data-sync-count="attention"]')&&primaryIcon().classList.contains('text-emerald-700')
+ &&settlingGroup?.textContent.includes('was held: the Gemini worker quiet period is not complete.')
+ &&settlingGroup.textContent.includes('A later scheduled check can retry after the Gemini worker quiet period finishes.')
+ &&!/worker is active|worker is running|activity (?:was )?detected|was blocked|failed/.test(settlingGroup.textContent+' '+primaryIcon().getAttribute('aria-label')),
+ 'An idle Gemini worker awaiting its quiet period stays protected with a neutral shield and useful retry guidance without claiming the worker is running.');
 check(!syncStrip().textContent.includes('protected')&&!syncStrip().textContent.includes('attention')
  &&syncStrip().querySelector('[data-sync-count="protected"]').getAttribute('aria-hidden')==='true'
  &&/1 protected/.test(syncStrip().getAttribute('aria-label'))&&!syncPanel().querySelector('details,summary,[aria-expanded]'),

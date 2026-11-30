@@ -231,7 +231,7 @@ globalThis.window = win;
 for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/kits/csv.js',
                     'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
                     'lib/kits/session-index.js', 'lib/kits/crawl-runs.js',
-                    'lib/kits/sessions-crawl.js']) {
+                    'lib/kits/session-record.js', 'lib/kits/sessions-crawl.js']) {
   new Function('window', readFileSync(path.join(root, file), 'utf8'))(win);
 }
 const { RepoSessionsCache: S, SessionIndex: X, CrawlRuns, SessionsCrawl: C } = win;

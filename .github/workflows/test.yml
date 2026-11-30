@@ -157,6 +157,16 @@ jobs:
 
       - name: Check repository observation caching
         run: python3 desktop/Checks/repository-cache-checks.py
+      - name: Check mixed workspace layouts
+        run: python3 desktop/Checks/workspace-layout-checks.py
+      - name: Check preservation-first workspace relocation
+        run: python3 desktop/Checks/workspace-migration-checks.py
+      - name: Check linked checkout family preflight and Git repair fixtures
+        run: python3 desktop/Checks/workspace-family-checks.py
+      - name: Check scoped activity evidence
+        run: python3 desktop/Checks/workspace-activity-scope-checks.py
+      - name: Check public CLI workspace paths
+        run: python3 desktop/Checks/public-workspace-path-checks.py
 
   publish-observations:
     needs: test

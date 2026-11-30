@@ -17,7 +17,7 @@ public static class UsageArchiveRunner
                     RedirectStandardOutput = true, RedirectStandardError = true
                 };
                 foreach (var argument in new[] { "-u", script, "--once", "--state", UserSettings.DataDirectory,
-                    "--session-repo", Path.Combine(UserSettings.Load().RepositoriesRoot, "web-tools-private") })
+                    "--session-repo", UserSettings.Load().PrivateRepositoryPath })
                     start.ArgumentList.Add(argument);
                 using var process = Process.Start(start);
                 if (process is null) return;

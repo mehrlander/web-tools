@@ -87,6 +87,21 @@ class RepositoryChecks(unittest.TestCase):
     def fetch(self):
         self.assertTrue(repos.fetch_repository(self.root, self.state, self.repo_key))
 
+    def test_nested_fetch_targets_only_validated_relative_checkout(self):
+        container = self.root / 'project'
+        container.mkdir()
+        moved = container / 'main'
+        self.local.rename(moved)
+        self.local = moved
+        self.remote_commit()
+        self.assertTrue(repos.fetch_repository(self.root, self.state, self.repo_key, ['project/main']))
+        row = self.row()
+        self.assertEqual((row['name'], row['path'], row['displayName']), ('project/main', 'project/main', 'main'))
+        self.assertEqual((row['tracked']['ahead'], row['tracked']['behind']), (0, 1))
+        before = self.cmd('-C', str(self.local), 'rev-parse', 'refs/remotes/origin/main')
+        self.assertFalse(repos.fetch_repository(self.root, self.state, self.repo_key, ['../writer']))
+        self.assertEqual(self.cmd('-C', str(self.local), 'rev-parse', 'refs/remotes/origin/main'), before)
+
     def test_no_network_check_is_not_reported_as_current(self):
         self.assertEqual(self.row()['tracked']['state'], 'not-checked')
         self.assertEqual(self.row()['main']['state'], 'not-checked')
