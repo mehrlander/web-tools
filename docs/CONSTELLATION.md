@@ -93,6 +93,16 @@ charter and where its material accumulates; the files it governs stay where they
 sit, declared under `programs` in `.web-tools.json`. A session takes on its
 manager role through `/portable:programs <name>`.
 
+A process organizes recurring work: what starts or paces it, the steps it
+follows, what it produces and, where useful, how to tell that it is working.
+Processes nest. Whether some work is one process or several depends on what
+the division helps someone do, so a process is split wherever separating its
+parts is useful. A program is a process with a charter, governed files and a
+standing manager session. Its charter's Processes table lists its sub-processes,
+and its `manager.md` gives each one's steps. A sub-process that accumulates
+material can gain a folder under its program's, and any process can gain a
+charter and a manager session and become a program.
+
 Research keeps a question together with what was tried or gathered, the
 findings, and the material that lets someone inspect them. It lives outside
 `docs/`, in web-tools-private's `research/` or inside the project it serves,
