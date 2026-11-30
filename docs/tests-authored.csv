@@ -485,7 +485,7 @@ node/test/toss-top-mode.test.mjs,behavior,"The renderer's top mode: the page rea
 node/test/toss-top-probe.mjs,behavior,"What a page gains and loses when the renderer replaces itself with it instead of framing it: title, own FAB and its ref, lib ref, and a view switch across a reload; experiment E6 of docs/showing-consolidation.md, Chromium half."
 node/test/toss-width.mjs,behavior,"A page tossed at a forced width really is laid out at it, in both directions, and the pointer type it cannot fake stays untouched."
 node/test/tracker-assessments.test.mjs,gate,Every tracker/assessments/ record keeps the dated filename and the four tracker-assessment/1 required keys.
-node/test/tracker-inquiries.test.mjs,behavior,
+node/test/tracker-inquiries.test.mjs,gate,"An inquiry record that drifts from the TRACKER.md template: an id that does not match its filename, a missing title, an unknown status, a malformed lead, a closed or dropped record without closed:, an em dash, a section after the progress log, or an initiative docs/aims-initiatives.csv does not name."
 node/test/tracker-tasks.test.mjs,gate,"Two rules TRACKER.md states about task files and nothing enforced: no em dashes, and a Related pointer is a path that exists. Without it a grooming pass rewrites a live path into a dead one and adds the em dashes the same document forbids, as one did on 2026-09-17."
 node/test/traffic-states.mjs,behavior,"The three size states against a controlled server: disclosed, undisclosed, and cached."
 node/test/traffic.test.mjs,behavior,"Size accounting: a cache hit is not free, an undisclosed figure is not zero, and no total absorbs what it could not measure."
