@@ -31,7 +31,7 @@
         "./scour",
         "./gold-set",
         "./term-explorer",
-        "./work-farmer",
+        "./work-caster",
         "./facets",
         "./apple-shortcuts-actions",
         "./session-logging",
@@ -94,7 +94,7 @@
         "./agents/counterexample-hunter.md",
         "./agents/closer.md",
         "./agents/term-explorer.md",
-        "./agents/work-farmer.md"
+        "./agents/work-caster.md"
       ],
       "keywords": [
         "conventions",

@@ -18,7 +18,7 @@ skill,/portable:scour,skills/scour/SKILL.md,scour,,plugin
 skill,/portable:wayback,skills/wayback/SKILL.md,wayback,,plugin
 skill,/portable:gold-set,skills/gold-set/SKILL.md,gold-set,,plugin
 skill,/portable:term-explorer,skills/term-explorer/SKILL.md,term-explorer,,plugin
-skill,/portable:work-farmer,skills/work-farmer/SKILL.md,work-farmer,,plugin
+skill,/portable:work-caster,skills/work-caster/SKILL.md,work-caster,,plugin
 skill,/portable:facets,skills/facets/SKILL.md,facets,,plugin
 skill,/portable:apple-shortcuts-actions,skills/apple-shortcuts-actions/SKILL.md,apple-shortcuts-actions,,plugin
 skill,/portable:tend,skills/tend/SKILL.md,tend,,plugin
@@ -90,7 +90,7 @@ agent,,skills/agents/novice-reader.md,Novice reader,,plugin
 agent,,skills/agents/counterexample-hunter.md,Counterexample hunter,,plugin
 agent,,skills/agents/closer.md,Closer,,plugin
 agent,,skills/agents/term-explorer.md,Term explorer,,plugin
-agent,,skills/agents/work-farmer.md,Work farmer,,plugin
+agent,,skills/agents/work-caster.md,Work caster,,plugin
 dir,,skills,Plugin source,"the portable plugin's source tree: every skill it carries and the hook bundle, also served as static files that load-skill fetches",plugin
 script,,skills/tasks/build-board.py,build-board.py,regenerate a tracker's board.md from task frontmatter; ships inside the plugin,plugin
 script,,skills/in-flight/in-flight.py,in-flight.py,classify a branch estate into live / merged / unrelated / undecidable and reconcile tracker claims against it; ships inside the plugin,plugin

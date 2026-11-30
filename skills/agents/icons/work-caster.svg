@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="work-farmer agent">
-  <title>work-farmer agent</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="work-caster agent">
+  <title>work-caster agent</title>
   <desc>A page with an arrow leaving it, for the agent that writes the brief a worker session or subagent starts from. Drawn on the project icons' box and rules (home's projects/*/icon.svg): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
   <g fill="#0891b2">
     <path fill-rule="evenodd" d="M3 4 H17 V28 H3 Z M6 8 V11 H14 V8 Z M6 14 V17 H14 V14 Z M6 20 V23 H11 V20 Z"/>

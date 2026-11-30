@@ -1,15 +1,15 @@
 ---
-name: work-farmer
+name: work-caster
 description: "Write the brief for delegated work, a worker session started with create_session or a subagent started with the Agent tool: the goal, the owner's words, what is ruled out, the documents to read, the record it serves, branch and PR rules, authority, and the report back. Use when a session, a standing session above all, is about to hand work to another session or a subagent, or when asked to draft or review such a brief."
 ---
 
-# work-farmer
+# work-caster
 
 ## Premise
 
 A worker session or a subagent knows only what its brief gives it. A rule the brief restates from memory can differ from the document that states it. A standing session runs one [program](../../docs/CONSTELLATION.md#projects-and-research) over many days and briefs a worker for each job. Those briefs repeat the same rules, such as holding documentation for the owner's approval ([doc-craft, Review](../doc-craft/SKILL.md#review)). This skill sets the order of a brief's parts. It replaces each repeated rule with a link.
 
-The [`work-farmer`](../agents/work-farmer.md) agent drafts a brief from a fresh context. Its draft shows what a reader without the caller's context needs.
+The [`work-caster`](../agents/work-caster.md) agent drafts a brief from a fresh context. Its draft shows what a reader without the caller's context needs.
 
 ## Goal and output
 

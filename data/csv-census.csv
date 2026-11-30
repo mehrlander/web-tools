@@ -20,7 +20,7 @@ data/ui-units/shots.csv,27,8,5023,"[""unit"",""query"",""script"",""click"",""fo
 data/ui-units/signals.csv,199,26,26665,"[""file"",""repo"",""lines"",""deck_open"",""deck_core"",""deck_drill"",""deck_entry"",""record_deck"",""file_deck"",""dock_split"",""source_peek"",""land"",""row_menu"",""sheet_modal"",""title_tip"",""panel_tip"",""tabulator"",""viewer"",""daisy_modal"",""tablist"",""alpine_xdata"",""inner_html"",""kits"",""hand_snap"",""hand_divider"",""hand_overlay""]"
 data/ui-units/units.csv,207,30,74433,"[""unit"",""as_of"",""at"",""repo"",""app_ring"",""ring_basis"",""host"",""kind"",""group"",""view"",""tab"",""label"",""address"",""files"",""attribution"",""listed"",""reachable"",""deck_open"",""deck_core"",""deck_drill"",""deck_entry"",""record_deck"",""file_deck"",""dock_split"",""source_peek"",""tabulator"",""alpine_xdata"",""inner_html"",""kits"",""hand""]"
 docs/account-skills.csv,44,4,3594,"[""name"",""want"",""twin"",""note""]"
-docs/agents.csv,20,11,5327,"[""id"",""kind"",""team"",""path"",""icon"",""anchor"",""model"",""tools"",""preloads"",""memory"",""role""]"
+docs/agents.csv,20,11,5368,"[""id"",""kind"",""team"",""path"",""icon"",""anchor"",""model"",""tools"",""preloads"",""memory"",""role""]"
 docs/aims-goals.csv,5,3,374,"[""key"",""name"",""gloss""]"
 docs/aims-initiatives.csv,5,3,839,"[""key"",""name"",""gloss""]"
 docs/aims-reading.csv,5,4,372,"[""repo"",""path"",""private"",""gloss""]"
