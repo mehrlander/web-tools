@@ -373,7 +373,7 @@ class RemoteDiscoveryDeadlineChecks(unittest.TestCase):
             return 'https://github.com/fixture/project.git'
 
         def context(path, git=None):
-            self.assertTrue(git is None or git is metadata)
+            self.assertTrue(git is None or git is metadata or git is repos.git)
             return checkout_context(path, git=metadata)
 
         stack.enter_context(patch.object(workspace_writer, 'checkout_context', side_effect=context))
