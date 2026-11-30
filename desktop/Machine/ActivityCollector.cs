@@ -41,7 +41,11 @@ public sealed class ActivityCollector
                     if (reader is null || root != settings.RepositoriesRoot || privateRepository != repository) {
                         root = settings.RepositoriesRoot;
                         privateRepository = repository;
-                        Volatile.Write(ref reader, new ErrandReader(privateRepository));
+                        var selectedRoot = root;
+                        var selectedRepository = privateRepository;
+                        Volatile.Write(ref reader, new ErrandReader(privateRepository,
+                            guardedFetch: branch => WorkspaceWriter.FetchActivityAsync(selectedRoot,
+                                UserSettings.DataDirectory, selectedRepository, branch, stop)));
                         processesChecked = default;
                     }
                     var active = reader;
