@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "66642a193754547512d124ccf58de76909bce3ea",
-    "head_sha": "66642a193754547512d124ccf58de76909bce3ea",
+    "checkout_sha": "bf6525a3ad91e9ee6c28031b646be9a5cabead4e",
+    "head_sha": "bf6525a3ad91e9ee6c28031b646be9a5cabead4e",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-11-30T09:01:12.235Z",
+  "finished_at": "2026-11-30T09:15:57.638Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -25535,6 +25535,7 @@
         "docs/docs.csv",
         "docs/envelopes",
         "docs/envelopes/README.md",
+        "docs/envelopes/inspection.md",
         "docs/environment/extending.md",
         "docs/environment/testing.md",
         "docs/forms",
@@ -25582,6 +25583,7 @@
         "pages/chat-results.html",
         "pages/data-view.html",
         "pages/inquiry.html",
+        "pages/news/news.html",
         "pages/pages.csv",
         "pages/passage-reader.html",
         "pages/session.html",
