@@ -43,7 +43,8 @@ LINK = re.compile(r"\[([^\]]*)\]\((https://[^)\s]+)\)")
 
 
 def git(cwd, *args):
-    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
     return r.stdout.strip() if r.returncode == 0 else None
 
 
@@ -67,7 +68,7 @@ def active(root):
 
 def showing(checkout):
     r = subprocess.run([sys.executable, str(SHOWING), "--root", str(checkout)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     text = r.stdout.strip() or ("CANNOT TELL: showing.py failed here: " + r.stderr.strip()[-300:])
     rows = text.splitlines()
     return [l for l in rows if not NOTE.match(l)], [l for l in rows if NOTE.match(l)]
@@ -163,4 +164,6 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     main()

@@ -149,6 +149,9 @@ class PublicCliGitChecks(unittest.TestCase):
             env = {key: value for key, value in os.environ.items()
                    if not key.startswith('GIT_CONFIG') and key not in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
                    'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES')}
+            # showing.py emits UTF-8 symbols even when Windows defaults to a
+            # legacy code page. The parent CLI must decode and emit them too.
+            env.update(PYTHONUTF8='0', PYTHONIOENCODING='cp1252')
             def run(*args, cwd=checkout):
                 result = subprocess.run([str(arg) for arg in args], cwd=cwd, env=env, capture_output=True,
                                         text=True, encoding='utf-8', timeout=30)
