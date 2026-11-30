@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "766a95fbf56c63f25b7f21fa3343d2aa659dcdae",
-    "head_sha": "766a95fbf56c63f25b7f21fa3343d2aa659dcdae",
+    "checkout_sha": "49e12b01c5d61cb799803c371a6c931b1b83f7fb",
+    "head_sha": "49e12b01c5d61cb799803c371a6c931b1b83f7fb",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-11-30T04:11:17.672Z",
+  "finished_at": "2026-11-30T04:30:33.841Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5489,6 +5489,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -7480,6 +7481,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -12562,6 +12564,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -13191,6 +13194,7 @@
       "files": [
         "docs/CONSTELLATION.md",
         "docs/CONVERSATION.md",
+        "docs/TRACKER.md",
         "docs/csv-census.md",
         "docs/envelopes/user-call.md",
         "docs/forms/README.md",
@@ -17538,6 +17542,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -20869,6 +20874,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -23305,6 +23311,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -26922,6 +26929,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -28724,6 +28732,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -32628,6 +32637,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -35570,6 +35580,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -37105,6 +37116,7 @@
         "node/test/toss-top-probe.mjs",
         "node/test/toss-width.mjs",
         "node/test/tracker-assessments.test.mjs",
+        "node/test/tracker-inquiries.test.mjs",
         "node/test/tracker-tasks.test.mjs",
         "node/test/traffic-states.mjs",
         "node/test/traffic.test.mjs",
@@ -37775,6 +37787,32 @@
       ],
       "directories": [
         "tracker/assessments"
+      ],
+      "missing": [],
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
+    },
+    {
+      "path": "node/test/tracker-inquiries.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "docs/aims-initiatives.csv",
+        "lib/gh-api.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/tracker-inquiries.test.mjs",
+        "tracker/inquiries",
+        "tracker/inquiries/doc-staging-9v46bw.md"
+      ],
+      "directories": [
+        "tracker/inquiries"
       ],
       "missing": [],
       "opaque": [],
