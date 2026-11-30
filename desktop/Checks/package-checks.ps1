@@ -20,20 +20,50 @@ function Put([string]$Path, [string]$Text) {
     $null = New-Item -ItemType Directory -Path (Split-Path -Parent $Path) -Force
     [System.IO.File]::WriteAllText($Path, $Text, [System.Text.UTF8Encoding]::new($false))
 }
-function Package([string]$Name, [bool]$Usage) {
+function Package([string]$Name, [bool]$Usage, [string]$Version = '26') {
     $root = Join-Path $fixtureRoot $Name
     Put (Join-Path $root 'WebTools.Desktop.exe') 'fixture desktop apphost, never executed'
     Put (Join-Path $root 'companion/WebTools.Companion.exe') 'unchanged fixture companion apphost, never executed'
     Put (Join-Path $root 'companion/WebTools.Companion.dll') ('fixture companion implementation ' + $Name)
-    Put (Join-Path $root 'companion/phone/views.js') "const interfaceVersion = '26';"
+    Put (Join-Path $root 'companion/phone/views.js') "const interfaceVersion = '$Version';"
     $html = '<button data-view="now">Now</button>'
     if ($Usage) { $html += '<button data-view="usage">Usage</button><script src="/phone-usage.js"></script><link rel="stylesheet" href="/phone-usage.css"><script src="/usage-view.js"></script><script src="/recent-usage.js"></script>' }
     Put (Join-Path $root 'companion/phone/index.html') $html
     foreach ($asset in @('phone-usage.js', 'phone-usage.css', 'usage-view.js', 'recent-usage.js')) { Put (Join-Path $root ('companion/phone/' + $asset)) 'fixture Usage asset' }
+    if ([version]::Parse($Version + $(if ($Version -notmatch '\.') { '.0' } else { '' })) -ge [version]'26.24') {
+        foreach ($worker in Get-WebToolsRequiredWorkspaceWorkers) {
+            Put (Join-Path $root ('worker/' + $worker)) ('fixture worker ' + $worker)
+            Put (Join-Path $root ('companion/worker/' + $worker)) ('fixture worker ' + $worker)
+        }
+    }
     return $root
 }
 function Stamp([string]$Root, [bool]$Dirty = $false) { return Write-WebToolsBuildInfo -PackageRoot $Root -SourceCommit $commit -SourceDirty $Dirty }
 try {
+    $runtimeSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../worker/workspace_migration_runtime.py') -Raw
+    $requiredDefinition = [regex]::Match($runtimeSource, '(?s)\bREQUIRED_WORKERS\s*=\s*\((?<members>.*?)\)')
+    Check $requiredDefinition.Success 'The runtime declares an inspectable required-worker contract.'
+    $runtimeWorkers = @([regex]::Matches($requiredDefinition.Groups['members'].Value, '[''"](?<name>[^''"]+\.py)[''"]') | ForEach-Object { $_.Groups['name'].Value })
+    Check (($runtimeWorkers | Sort-Object) -join ',' -ceq ((Get-WebToolsRequiredWorkspaceWorkers | Sort-Object) -join ',')) 'Package preflight and runtime require the same workspace worker names.'
+    $priorProtocol = Package 'prior-protocol' $true '26.23'
+    $priorState = Stamp $priorProtocol
+    Check ($priorState.Valid -and !$priorState.WorkspaceProtocolRequired) 'The preserved 26.23 baseline remains valid without the newly required root workers.'
+    $workspace = Package 'workspace-protocol' $true '26.24'
+    $workspaceState = Stamp $workspace
+    Check ($workspaceState.Valid -and $workspaceState.WorkspaceProtocolRequired -and $workspaceState.WorkspaceWorkersValid) 'A workspace-capable package contains identical desktop and companion workers.'
+    $taskWorker = Join-Path $workspace 'worker/workspace_tasks.py'
+    Remove-Item -LiteralPath $taskWorker
+    Throws { Assert-WebToolsInstall -CandidateRoot $workspace -InstalledRoot $priorProtocol } 'workspace worker.*workspace_tasks.py' 'A valid DLL stamp cannot hide a missing desktop task worker.'
+    Put $taskWorker 'different fixture task worker'
+    Throws { Assert-WebToolsInstall -CandidateRoot $workspace -InstalledRoot $priorProtocol } 'worker copies differ.*workspace_tasks.py' 'A mismatched desktop worker is rejected before installation.'
+    Remove-Item -LiteralPath $taskWorker
+    Remove-Item -LiteralPath (Join-Path $workspace 'companion/worker/workspace_tasks.py')
+    Throws { Assert-WebToolsInstall -CandidateRoot $workspace -InstalledRoot $priorProtocol } 'workspace worker.*workspace_tasks.py' 'Both required copies being absent is not parity.'
+    foreach ($relative in @('worker/workspace_tasks.py', 'companion/worker/workspace_tasks.py')) { Put (Join-Path $workspace $relative) 'fixture worker workspace_tasks.py' }
+    $preservedExtra = Join-Path $workspace 'companion/worker/laptop_inventory.py'
+    Put $preservedExtra 'preserved unused legacy fixture, never executed'
+    $extraHash = (Get-FileHash -LiteralPath $preservedExtra -Algorithm SHA256).Hash
+    Check ((Get-WebToolsPackageState $workspace).Valid -and (Get-FileHash -LiteralPath $preservedExtra -Algorithm SHA256).Hash -ceq $extraHash) 'Preflight preserves a companion-only legacy worker without rejecting or rewriting it.'
     $usage = Package 'usage' $true
     $state = Stamp $usage $true
     Check ($state.Valid -and $state.SourceCommit -ceq $commit -and $state.InterfaceVersion -ceq '26' -and $state.SourceDirty -eq $true -and $state.UsageInterface -eq $true) 'A complete Usage package records its source and interface identity.'

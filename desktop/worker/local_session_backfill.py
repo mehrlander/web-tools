@@ -168,6 +168,7 @@ def main():
     parser.add_argument('--root', type=Path, required=True, help='GitHub checkout estate')
     parser.add_argument('--profile', type=Path, default=Path.home())
     parser.add_argument('--store', type=Path, help='Existing captured-session checkout; read through Git objects')
+    parser.add_argument('--state', type=Path, help='Companion state directory; required when publishing')
     parser.add_argument('--revision', default='origin/main', help='Prior record revision, frozen once at startup')
     parser.add_argument('--out', type=Path, required=True, help='Private candidate directory outside the provider stores')
     parser.add_argument('--provider', choices=('all', 'codex', 'gemini'), default='all')
@@ -177,8 +178,18 @@ def main():
     args = parser.parse_args()
     if args.publish and not args.store:
         parser.error('--publish requires --store')
+    if args.publish and not args.state:
+        parser.error('--publish requires --state')
     if args.limit is not None and args.limit < 1:
         parser.error('--limit must be positive')
+    if args.publish:
+        from workspace_writer import mutation_lease
+        with mutation_lease(args.root, args.state, args.store) as (lease, _context):
+            return _run(args, lease=lease)
+    return _run(args)
+
+
+def _run(args, *, lease=None):
     output = args.out.resolve()
     for folder in (args.profile / '.codex', args.profile / '.gemini'):
         if output == folder.resolve() or output.is_relative_to(folder.resolve()):
@@ -195,7 +206,8 @@ def main():
         published = 0
         for batch in store.pending(args.out / 'publication'):
             local_activity.publish(args.store, {p: store.encode(r) for p, r, _ in batch},
-                                   'main', 'Backfill local session evidence')
+                                   'main', 'Backfill local session evidence', root=args.root,
+                                   state=args.state, dispatch=lease.dispatch, lease=lease)
             store.acknowledge(args.out / 'publication', batch)
             published += len(batch)
         report['published'] = published
