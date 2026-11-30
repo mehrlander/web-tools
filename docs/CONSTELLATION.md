@@ -95,18 +95,16 @@ manager role through `/portable:programs <name>`.
 
 A process organizes recurring work: what starts or paces it, the steps it
 follows, what it produces and, where useful, how to tell that it is working.
-Processes nest, and no fixed level separates a large process from a small one.
-A process is split into sub-processes where its parts are worth handling apart,
-for example when they start differently, produce different things, or will be
-measured or improved separately. Discovery's bake-off, which compares methods by
-their output, is one such part of Discovery.
+Processes nest to any depth. A process is split into sub-processes when its
+parts start differently, produce different things, or will be measured or
+improved separately.
 
 A program is a process with a charter, governed files and a standing manager
 session. Its charter's Processes table lists its sub-processes, and its
-`manager.md` gives each one's steps, as in
-[Discovery's](../programs/discovery/manager.md). A sub-process that accumulates
-material can gain its own folder inside the program's folder. Any process can
-gain a charter and a manager session, and it is then a program.
+`manager.md` gives each one's steps, as
+[Discovery's manager.md](../programs/discovery/manager.md) does. A sub-process
+that accumulates material can gain its own folder inside the program's folder.
+Any process can gain a charter and a manager session, and it is then a program.
 
 Research keeps a question together with what was tried or gathered, the
 findings, and the material that lets someone inspect them. It lives outside
