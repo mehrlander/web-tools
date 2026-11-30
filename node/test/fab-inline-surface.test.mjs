@@ -12,21 +12,31 @@ const announce = (value) => {
   window.dispatchEvent(new window.CustomEvent('toss-subject'));
 };
 
-test('Render puts the complete branch selection above identity without redundant captions', async () => {
+test('Render orders repository above version and keeps the file inside its selected version', async () => {
   announce(subject);
   fab.open = true;
   fab.activeTab = 'render';
   await until(() => el.querySelector('[data-ref-pin]'), 'the pinned commit row');
   const bar = el.querySelector('[data-ref-bar]'), identity = el.querySelector('[data-render-identity]');
-  assert.ok(bar.compareDocumentPosition(identity) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  const version = el.querySelector('[data-render-version]'), file = el.querySelector('[data-render-file]');
+  assert.ok(identity.compareDocumentPosition(version) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(version.contains(bar));
+  assert.ok(version.contains(file));
+  assert.ok(bar.compareDocumentPosition(file) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.match(identity.textContent, /mehrlander\/home/);
+  assert.doesNotMatch(identity.className, /bg-warning/);
+  assert.match(file.textContent, /docs\/a\.md/);
   assert.match(bar.textContent, /codex\/example/);
   assert.match(bar.textContent, /@aaaaaaa/);
   assert.equal(el.querySelector('[x-text="subjectHead"]'), null);
   assert.equal(el.querySelector('[x-show="subjectVia"]'), null);
   assert.doesNotMatch(identity.textContent, /shown through|data-view\.html/);
-  assert.ok(identity.querySelector('button[aria-label="GitHub links"]'));
-  const picker = [...identity.querySelectorAll('button')].find(b => b.getAttribute('@click.stop') === 'subjectLocal || togglePicker()');
-  assert.ok(picker, 'the repository/path identity still opens the picker');
+  const repoPicker = [...identity.querySelectorAll('button')].find(b => /toggleRepoPicker\(\)/.test(b.getAttribute('@click.stop') || ''));
+  const filePicker = [...file.querySelectorAll('button')].find(b => /togglePicker\(\)/.test(b.getAttribute('@click.stop') || ''));
+  assert.ok(repoPicker, 'the repository has its own browse control');
+  assert.ok(filePicker, 'the file opens its scoped picker');
+  assert.notEqual(repoPicker, filePicker);
+  assert.ok(el.querySelector('button[aria-label="GitHub links"]'));
   assert.ok(el.querySelector('[data-ref-toggle]'));
   assert.ok(el.querySelector('[data-ref-unpin]'));
   fab.open = false;
@@ -123,10 +133,15 @@ test('inline subjects scope Inspect, Text and Take captures to content while ret
 
 test('local clipboard content keeps its identity without a version block or caption', async () => {
   announce({ local: true, label: 'Pasted markdown', path: '', route: 'data', via: subject.via });
-  await until(() => el.querySelector('[data-ref-bar]').parentElement.style.display === 'none', 'the hidden local version block');
+  await until(() => el.querySelector('[data-render-version]')?.style.display === 'none', 'the hidden local version block');
   assert.equal(fab.subjectLocal, true);
   assert.equal(fab.repo, '');
   assert.match(el.querySelector('[data-render-identity]').textContent, /Pasted markdown/);
+  const repoControl = [...el.querySelector('[data-render-identity]').querySelectorAll('button')]
+    .find(button => /toggleRepoPicker\(\)/.test(button.getAttribute('@click.stop') || ''));
+  assert.ok(repoControl);
+  repoControl.click();
+  assert.equal(fab.repoPickerOpen, false, 'local content cannot open repository browsing');
   assert.equal(el.querySelector('[x-text="subjectHead"]'), null);
   announce(null);
 });

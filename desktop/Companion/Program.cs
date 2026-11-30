@@ -21,6 +21,9 @@ builder.Logging.ClearProviders();
 builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, port));
 var app = builder.Build();
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+var workspaceWitness = WorkspaceRuntimeWitness.Capture(UserSettings.Load().RepositoriesRoot,
+    UserSettings.DataDirectory, port);
+workspaceWitness.Publish();
 // Alerts ride the collector's scans; the daemon reading inside each snapshot is refreshed every ten seconds.
 var alerts = new AlertMonitor(UserSettings.DataDirectory, new GmailAlertSender(), AlertLog.Write);
 var alertPhoneUrl = CompanionAccess.Load().PhoneUrl;
@@ -76,6 +79,29 @@ app.Use(async (context, next) => {
 
 app.MapGet("/api/v1/desktop", () => collector.Latest is { } activity
     ? Results.Json(activity, json) : Results.StatusCode(503));
+app.MapGet("/api/v1/workspace/protocol", (HttpContext context) => {
+    if (!CompanionAccess.Load().AcceptsLocal(context.Request.Headers.Authorization.ToString())) return Results.StatusCode(403);
+    if (context.Request.QueryString.HasValue) return Results.BadRequest();
+    if (!workspaceWitness.MatchesBindings(UserSettings.Load().RepositoriesRoot, UserSettings.DataDirectory)) return Results.StatusCode(503);
+    return Results.Json(workspaceWitness.Snapshot, json);
+});
+app.MapGet("/api/v1/workspace/probe", async Task<IResult> (HttpContext context) => {
+    if (!CompanionAccess.Load().AcceptsLocal(context.Request.Headers.Authorization.ToString())) return Results.StatusCode(403);
+    var query = context.Request.Query;
+    if (query.Count != 1 || !query.TryGetValue("identity", out var identity) || identity.Count != 1
+        || identity.ToString().Length is < 2 or > 2048) return Results.BadRequest();
+    if (!workspaceWitness.MatchesBindings(UserSettings.Load().RepositoriesRoot, UserSettings.DataDirectory)) return Results.StatusCode(503);
+    try {
+        using var document = JsonDocument.Parse(identity.ToString(), new JsonDocumentOptions { MaxDepth = 8 });
+        if (document.RootElement.ValueKind != JsonValueKind.Object) return Results.BadRequest();
+        var result = await WorkspaceWriter.ProbeAsync(workspaceWitness.Root, workspaceWitness.State,
+            document.RootElement, context.RequestAborted);
+        return Results.Json(new { schemaVersion = 1, protocol = WorkspaceRuntimeWitness.Protocol,
+            witness = workspaceWitness.Snapshot, probe = result }, json);
+    } catch (Exception e) when (e is IOException or JsonException or System.ComponentModel.Win32Exception or OperationCanceledException) {
+        return Results.StatusCode(503);
+    }
+});
 app.MapGet("/api/v1/now", (HttpContext context) => {
     if (collector.Latest is not { } activity) return Results.StatusCode(503);
     var payload = JsonSerializer.SerializeToUtf8Bytes(PhoneActivity.Create(activity.Snapshot, activity.ObservedAt, collector.Error), json);

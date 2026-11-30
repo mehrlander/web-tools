@@ -163,6 +163,14 @@ jobs:
         run: python3 desktop/Checks/workspace-migration-checks.py
       - name: Check linked checkout family preflight and Git repair fixtures
         run: python3 desktop/Checks/workspace-family-checks.py
+      - name: Check family transactions and interrupted recovery
+        run: python3 desktop/Checks/workspace-family-migration-checks.py
+      - name: Check shared writer protocol and runtime adoption
+        run: |
+          python3 desktop/Checks/workspace-writer-checks.py
+          python3 desktop/Checks/workspace-runtime-checks.py
+      - name: Check coordinated task creation and registration
+        run: python3 desktop/Checks/workspace-task-checks.py
       - name: Check scoped activity evidence
         run: python3 desktop/Checks/workspace-activity-scope-checks.py
       - name: Check public CLI workspace paths
@@ -191,7 +199,10 @@ jobs:
         if: ${{ steps.observations.outcome == 'success' }}
         continue-on-error: true
         env:
-          REGISTRY_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          # The crawl token is the fallback, as in activity-cache.yml and
+          # scheduled-tasks.yml; the owner chose one broad token over a narrow
+          # second one that would leave the broad one able to write anyway.
+          REGISTRY_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN || secrets.ESTATE_CRAWL_TOKEN }}
         run: |
           if [ -n "$REGISTRY_WRITE_TOKEN" ]; then
             node node/testing/publish.mjs node/.test-observations/run.json

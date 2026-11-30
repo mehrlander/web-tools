@@ -232,7 +232,7 @@ def publish_snapshot(gh, body, subject):
     raise inventory.InventoryError('Snapshot publication unavailable; no working files changed')
 
 
-def publish(repository, files, branch, subject):
+def _publish(repository, files, branch, subject):
     if branch not in ('main', 'background') or not inventory.approved_origin(repository):
         raise ValueError('Private capture destination unavailable')
     gh = shutil.which('gh')
@@ -276,7 +276,18 @@ def publish(repository, files, branch, subject):
     raise inventory.InventoryError('Publication unavailable; no working files changed')
 
 
-def run(root, state, profile, push=False, legacy=True, limit=32):
+def publish(repository, files, branch, subject, *, root=None, state=None, dispatch=None, lease=None):
+    from workspace_writer import mutation_lease, WriterBlocked
+    if root is None or state is None:
+        raise inventory.InventoryError('Workspace writer state unavailable')
+    try:
+        with mutation_lease(root, state, repository, dispatch=dispatch, lease=lease):
+            return _publish(repository, files, branch, subject)
+    except WriterBlocked as error:
+        raise inventory.InventoryError(error.reason) from None
+
+
+def _run(root, state, profile, push=False, legacy=True, limit=32, *, dispatch=None):
     snapshot, _ = build(root, state, profile, legacy, limit, durable=True)
     encode = session_store.encode
     # Persist locally before any network operation, so a failed publish can retry.
@@ -286,18 +297,32 @@ def run(root, state, profile, push=False, legacy=True, limit=32):
     temporary.replace(state / 'local-work.json')
     result = {'checkouts': len(snapshot['checkouts']), 'sessions': len(snapshot['sessions']), 'observedAt': snapshot['observedAt']}
     if push:
-        repository = root / 'web-tools-private'
+        from workspace_layout import resolve_repository
+        repository = resolve_repository(root, 'web-tools-private')
+        if repository is None:
+            raise inventory.InventoryError('Private capture destination unavailable')
         # Conversations go to the captured store's main, consumed by Sessions.
         # Observation metadata stays with the existing background inventory.
         published = 0
         for batch in session_store.pending(state):
-            outcome = publish(repository, {p: encode(r) for p, r, _ in batch}, 'main', 'Capture local conversations')
+            outcome = publish(repository, {p: encode(r) for p, r, _ in batch}, 'main', 'Capture local conversations',
+                              root=root, state=state, dispatch=dispatch)
             if outcome in ('published', 'unchanged'):
                 session_store.acknowledge(state, batch)
                 published += len(batch)
         result['records'] = published
-        result['snapshot'] = publish(repository, {TARGET: encode(snapshot)}, 'background', 'Observe local work')
+        result['snapshot'] = publish(repository, {TARGET: encode(snapshot)}, 'background', 'Observe local work',
+                                     root=root, state=state, dispatch=dispatch)
     return result
+
+
+def run(root, state, profile, push=False, legacy=True, limit=32):
+    from workspace_writer import dispatch_lease, WriterBlocked
+    try:
+        with dispatch_lease(root, state) as dispatch:
+            return _run(root, state, profile, push, legacy, limit, dispatch=dispatch)
+    except WriterBlocked as error:
+        raise inventory.InventoryError(error.reason) from None
 
 
 def main():
