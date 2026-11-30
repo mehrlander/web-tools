@@ -104,7 +104,8 @@ Directory.CreateDirectory(fixture);
 var remote = Path.Combine(fixture, "remote.git");
 var seed = Path.Combine(fixture, "seed");
 var checkout = Path.Combine(fixture, "checkout");
-async Task Git(string directory, params string[] arguments) => await Commands.Text("git", arguments, directory);
+string[] FixtureGitArguments(string[] arguments) => ["-c", "maintenance.auto=false", "-c", "gc.auto=0", .. arguments];
+async Task Git(string directory, params string[] arguments) => await Commands.Text("git", FixtureGitArguments(arguments), directory);
 async Task CommitFixture() {
     await Git(seed, "add", ".");
     await Git(seed, "commit", "-m", "Update desktop fixture\n\nCo-Authored-By: Codex <codex@openai.com>");
@@ -156,7 +157,7 @@ try {
     var headBefore = await Commands.Text("git", ["rev-parse", "HEAD"], checkout);
     var healthClock = DateTimeOffset.UtcNow;
     var reader = new ErrandReader(checkout, () => healthClock,
-        (arguments, input, timeout) => Commands.Run("git", arguments, checkout, input, timeout));
+        (arguments, input, timeout) => Commands.Run("git", FixtureGitArguments(arguments), checkout, input, timeout));
     var live = await reader.Read(seen, force: true);
     Check(live.Connected && live.Errands.Count == 4, "A real Git object read joins all supported assistant records and skips unknown methods.");
     Check(live.Errands.Single(j => j.Id == "codex-1") is { Provider: "Codex", State: "queued" }
