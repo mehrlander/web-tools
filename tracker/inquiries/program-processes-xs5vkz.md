@@ -26,7 +26,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 ## Landing
 - Sessions: [web-tools#1475](https://github.com/mehrlander/web-tools/pull/1475) closed 2026-11-28; its edits wait in [web-tools#1505](https://github.com/mehrlander/web-tools/pull/1505), open draft, CI passes.
 - Content: [web-tools#1474](https://github.com/mehrlander/web-tools/pull/1474) closed 2026-11-30; its edits moved to the folder branch [web-tools#1568](https://github.com/mehrlander/web-tools/pull/1568), open draft, CI fails.
-- Alignment: [web-tools#1477](https://github.com/mehrlander/web-tools/pull/1477), open draft; the folder branch [web-tools#1569](https://github.com/mehrlander/web-tools/pull/1569), open draft, CI fails.
+- Alignment: [web-tools#1477](https://github.com/mehrlander/web-tools/pull/1477), open draft; the folder branch [web-tools#1569](https://github.com/mehrlander/web-tools/pull/1569), open draft, CI rerunning after the fix below.
 - Discovery: [web-tools#1565](https://github.com/mehrlander/web-tools/pull/1565), folder branch, open draft, CI passes; [web-tools#1551](https://github.com/mehrlander/web-tools/pull/1551), open draft, CI passes.
 
 ## Related
@@ -35,4 +35,5 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
 - 2026-11-30: Root causes of the two failing checks, both in `programs-manifest.test.mjs`: on web-tools#1568, `programs/content/manager.md` links `../../skills/hooks/doc-route.py`, which only web-tools#1564 adds; on web-tools#1569, `programs/alignment/README.md` links `../../docs/glossary/README.md`, which only web-tools#1526 adds. Each folder branch depends on another branch merging first. Sent to Content and Alignment.
-- 2026-11-30: Next: the owner rules on the open calls; Content and Alignment order their merges after web-tools#1564 and web-tools#1526, or drop the forward link until then.
+- 2026-11-30: Alignment moved the Glossary row from web-tools#1569 to web-tools#1526 and refiled `c145e062-alignment-readme` with one edit, the Processes rows. web-tools#1568's dependency on web-tools#1564 remains.
+- 2026-11-30: Next: the owner rules on the open calls; Content merges web-tools#1568 after web-tools#1564, or drops the forward link until then.
