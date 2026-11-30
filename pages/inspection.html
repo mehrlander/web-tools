@@ -545,7 +545,7 @@
   const mdHTML = t => {
     if (!md.has(t)) {
       const h = window.marked && window.GuideRender ? clean(window.GuideRender.render(t).html) : '';
-      md.set(t, h ? `<div class="${window.GuideRender.bodyClass('page')}" style="font-size:inherit;line-height:inherit">${h}</div>`
+      md.set(t, h ? `<div class="${window.GuideRender.bodyClass('page')} [font-size:inherit]! [line-height:inherit]!">${h}</div>`
         : `<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(t)}</p>`);
     }
     return md.get(t);
