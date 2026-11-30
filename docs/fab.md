@@ -10,7 +10,7 @@ The check for newer commits runs when the view changes and when the tab comes ba
 
 ## The FAB sidebar
 
-A tap opens the FAB sidebar on the right, with five tabs (About, Render, Inspect, Traffic, and Text), under a one-line READOUT strip carried on all but Text (what this page load cost, how many calls browsing has added, what is left of the rate limit). The strip is also the way the Traffic tab is found. The sidebar opens on About, which shows what the page in view says about itself through its `about` declaration: what it is and what it reads.
+A tap opens the FAB sidebar on the right, with five tabs: About, Render, Inspect, Traffic and Text. Every tab but Text sits under a one-line READOUT strip that shows what this page load cost, how many calls browsing has added and what is left of the rate limit. The strip is also the way to reach the Traffic tab. The sidebar opens on About, which shows what the page in view says about itself through its `about` declaration: what it is and what it reads.
 
 ## The layer strip
 
