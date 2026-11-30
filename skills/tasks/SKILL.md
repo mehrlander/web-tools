@@ -195,14 +195,12 @@ when two or more sessions hold positions on one question, or when the owner
 names one. Opening an inquiry needs the owner's assent, as filing a task does
 (rule 2 above). A lead is optional, for an inquiry the owner wants coordinated:
 set `lead:` to a session id and send that session a brief naming the record.
-Any running session can be assigned. To reassign, edit `lead:`.
 
 Before working a question, look in the tracker's `inquiries/` folder for an
-open inquiry on it ([the record's
-schema](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md#inquiries)).
-A session with a position sends it to the lead. Where no lead is set, the
-session adds its position under `## Positions`. It opens a PR on the question
-only when the lead or the owner asks for one.
+open inquiry on it. A session with a position sends it to the lead as a
+message. Where no lead is set, the session adds its position under
+`## Positions`. It opens a PR on the question only when the lead or the owner
+asks for one.
 
 The lead keeps the record. It reconciles the positions and puts the decision to
 the owner as a user call
