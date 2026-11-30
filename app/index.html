@@ -2904,6 +2904,7 @@ function app(){ return {
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
   waitingCall: new URLSearchParams(location.search).get('call') || '',
+  waitingTab: '', // 'docs' while Waiting's Docs tab is open (&tab=docs)
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -6835,8 +6836,9 @@ function app(){ return {
       } },
     { key: 'tools',     open(){ this.goTools(); } },
     { key: 'proposals', open(){ this.goProposals(); } },
-    { key: 'waiting',   open(u){ this.goWaiting(u.call); },
-      stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); } },
+    // `tab=docs` opens Waiting's Docs tab, the held documentation edits.
+    { key: 'waiting',   open(u){ this.goWaiting(u.call, u.tab || ''); },
+      stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); if (this.waitingTab === 'docs') p.set('tab', 'docs'); } },
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
@@ -7724,10 +7726,12 @@ function app(){ return {
   goProposals(){ this.proposalsSeen = true; this.view = 'proposals'; this.syncUrl(); },
   // With a call id, Waiting opens on that call: a mounted view hears the
   // event, one mounting reads waitingCall when its list lands.
-  goWaiting(call){
+  goWaiting(call, tab){
     if (call) this.waitingCall = call;
+    if (tab !== undefined) this.waitingTab = tab === 'docs' ? 'docs' : '';
     this.waitingSeen = true; this.view = 'waiting'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
+    if (this.waitingTab === 'docs') document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: 'docs' } }));
   },
   // A task held by an open user call says so in its awaiting line,
   // `awaiting: user-call <id>` (docs/TRACKER.md), and the board links it.
