@@ -21,8 +21,11 @@ export default async function (page) {
   await page.evaluate((name) => { window.TOKEN = 'shot-token'; window.__shell.goProgram(name, 'talk'); }, PROGRAM);
   await page.waitForFunction(`(() => { const x = ${C}; const p = x?.page; return p && x.notesOf(p).state !== 'loading'
     && x.charterOf(p).state !== 'loading'; })()`, null, { timeout: 90000 });
-  if (STEP === 'log') await page.locator('[data-talk-sub="log"]').click();
-  if (STEP === 'new') await page.locator('[data-talk-new]').click();
+  // A DOM click: at phone width the shell's chrome can sit over the controls
+  // as Playwright measures them, and its click then waits out its timeout.
+  const tap = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
+  if (STEP === 'log') await tap('[data-talk-sub="log"]');
+  if (STEP === 'new') await tap('[data-talk-new]');
   await page.waitForTimeout(800);
   await page.evaluate(`(() => { const x = ${C}, p = x.page, n = x.notesOf(p);
     console.log('TALK ' + JSON.stringify({ program: p.name, state: n.state, err: n.err || null, threads: n.rows.length,
