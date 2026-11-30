@@ -16,8 +16,10 @@ Doc-craft holds an edit to a governed document until the owner approves its word
 - The [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), [11/28 17:15Z](https://mehrlander.github.io/web-tools/pages/turn.html#id=28cc5a0f&at=2026-11-28T17:15:00Z): one branch per file. A documentation set, a named group of related files, decides only how the files' user calls are presented together. The [documentation sets survey](https://claude.ai/code/session_01Ug8CX8YYzkDsxZCn9QCvZP) mapped the sets in [web-tools-private PR 232](https://github.com/mehrlander/web-tools-private/pull/232); [233](https://github.com/mehrlander/web-tools-private/pull/233) and [238](https://github.com/mehrlander/web-tools-private/pull/238) are open.
 
 ## Decisions
+- Pending: [⚖️ Stage each held document on its own branch, with the files it must land with?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/b2cefccc-doc-staging.json), filed 2026-11-30. Recommended: per file, widened to files a test or a shared rule couples; a new document stays on its work's branch; hot fix by trailer; documentation sets group the calls, not the branches. [Evidence and the full rule](https://github.com/mehrlander/web-tools-private/blob/main/user-calls/materials/b2cefccc-doc-staging/evidence.md).
 
 ## Landing
+- [PR 1559](https://github.com/mehrlander/web-tools/pull/1559): `user-call.py held` lists per-file branches (`claude/docs/<path>`) as well as per-topic ones, so PRs 1516 and 1517 appear in its list. Code only.
 
 ## Related
 - [`skills/hooks/governing-docs.py`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/governing-docs.py): decides what counts as documentation, and so what a staging branch holds.
@@ -27,3 +29,4 @@ Doc-craft holds an edit to a governed document until the owner approves its word
 ## Progress log
 - 2026-11-30: Opened by the [Alignment standing session](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H) from the three sessions' records, as the first inquiry. Next: assign a lead and send it this record.
 - 2026-11-30: Lead assigned: [Lead: documentation-staging inquiry](https://claude.ai/code/session_01Ug8CXBmQVnVaWGyFNK64DZ), a fresh session, since Discovery and Sessions each hold a position. The owner allows landing PRs while the inquiry is open, and the inquiry stays open after they merge until the owner closes it.
+- 2026-11-30: Lead's first pass. Of 19 open "Docs held:" PRs, 16 stage per topic, 2 per file (the pilot), 1 on a feature branch. Four governed documents sit on two held branches each. Found `held` blind to the pilot's branches; fixed in PR 1559. Asked Discovery and the Sessions standing session one clarifying question each. Filed the user call. Next: fold in their replies, then act on the owner's answer.
