@@ -4,6 +4,7 @@ title: Keep an estate glossary of terms, their senses and their usage
 status: open
 initiative: clarify-terminology
 opened: 2026-11-30
+branch: claude/docs-glossary
 ---
 # Keep an estate glossary of terms, their senses and their usage
 
