@@ -79,7 +79,7 @@ test('on a branch, a modified document passes, with a reminder that the merge wa
   assert.equal(out.status, 0, out.err);
   assert.match(out.err, /documentation changed: docs\/thing\.md/);
   assert.match(out.err, /doc-craft/);
-  assert.match(out.err, /merge only after they approve/);
+  assert.match(out.err, /Merge only after the owner approves the wording/);
 
   // A detached HEAD can be pushed straight to main, so it is held as main is.
   const loose = gate(seed, stage, 'Revise the thing\n', 'detached');
