@@ -8,6 +8,18 @@ void Check(bool condition, string description)
     checks++;
 }
 
+var writerProbe = WorkspaceWriter.Start("root with spaces", "state", null, "probe", null,
+    "{\"scheme\":\"windows-file-id-v1\",\"volume\":\"0000000000000001\",\"fileId\":\"00000000000000000000000000000001\"}");
+Check(writerProbe.ArgumentList.Contains("probe") && writerProbe.ArgumentList.Contains("--store-identity")
+    && !writerProbe.ArgumentList.Contains("--checkout") && !writerProbe.ArgumentList.Contains("--branch"),
+    "The runtime guard probe passes only a typed identity and never dispatches a fetch.");
+Check(!writerProbe.Environment.Keys.Any(key => key.StartsWith("GIT_CONFIG", StringComparison.OrdinalIgnoreCase)
+    || key.Equals("GIT_DIR", StringComparison.OrdinalIgnoreCase) || key.Equals("GIT_WORK_TREE", StringComparison.OrdinalIgnoreCase)),
+    "The guard worker cannot inherit repository redirects or injected Git configuration.");
+var writerFetch = WorkspaceWriter.Start("root", "state", "private/main", "activity-fetch", "background");
+Check(writerFetch.ArgumentList.Contains("--checkout") && writerFetch.ArgumentList.Contains("activity-fetch")
+    && writerFetch.ArgumentList.Contains("background"), "Activity fetches use the shared Python mutation guard.");
+
 var redirected = Path.Combine(Path.GetTempPath(), "redirected downloads", "résult with spaces");
 Check(FileRoots.TryGet("downloads", () => redirected, out var root)
     && root.Id == "downloads" && root.FullPath == Path.GetFullPath(redirected),
