@@ -271,7 +271,7 @@ class PublicationChecks(Fixture):
         original.mkdir()
         self.repo_path = original / 'main'
         moved.rename(self.repo_path)
-        result = inventory.publish(self.root)
+        result = inventory.publish(self.root, state=self.base / 'state')
         self.assertEqual(result['state'], 'published')
         rows = self.git(self.remote, 'show', 'background:' + inventory.TARGET)
         self.assertIn('web-tools-private/main\tcheckout\t', rows)
@@ -283,7 +283,7 @@ class PublicationChecks(Fixture):
         self.git(self.repo_path, 'add', 'staged.txt')
         before = [self.git(self.repo_path, 'rev-parse', 'HEAD'), self.git(self.repo_path, 'ls-files', '--stage')]
         body, _ = inventory.collect(self.root)
-        result = inventory.publish(self.root)
+        result = inventory.publish(self.root, state=self.base / 'state')
         self.assertEqual(result['state'], 'published')
         self.assertEqual(self.git(self.remote, 'show', 'background:' + inventory.TARGET), body.decode().strip())
         self.assertEqual(before, [self.git(self.repo_path, 'rev-parse', 'HEAD'), self.git(self.repo_path, 'ls-files', '--stage')])
@@ -292,23 +292,23 @@ class PublicationChecks(Fixture):
         self.assertIn('Co-Authored-By: Codex <codex@openai.com>', self.git(self.remote, 'log', '-1', '--format=%B', 'background'))
 
     def test_unchanged_inventory_creates_no_commit(self):
-        inventory.publish(self.root)
+        inventory.publish(self.root, state=self.base / 'state')
         before = self.head()
-        result = inventory.publish(self.root, clock=lambda: time.time() + 901)
+        result = inventory.publish(self.root, state=self.base / 'state', clock=lambda: time.time() + 901)
         self.assertEqual(result['state'], 'unchanged')
         self.assertEqual(self.head(), before)
 
     def test_remote_timestamp_throttles_before_scanning(self):
-        inventory.publish(self.root)
+        inventory.publish(self.root, state=self.base / 'state')
         before = self.head()
-        result = inventory.publish(self.root, build=lambda _: self.fail('early scan'))
+        result = inventory.publish(self.root, state=self.base / 'state', build=lambda _: self.fail('early scan'))
         self.assertEqual(result['state'], 'throttled')
         self.assertEqual(self.head(), before)
 
     def test_wrong_origin_is_not_a_publication_destination(self):
         self.git(self.repo_path, 'remote', 'set-url', 'origin', 'https://github.com/other/private.git')
         with self.assertRaises(inventory.InventoryError):
-            inventory.publish(self.root, build=lambda _: self.fail('unapproved destination scanned'))
+            inventory.publish(self.root, state=self.base / 'state', build=lambda _: self.fail('unapproved destination scanned'))
 
     def test_racing_writer_is_preserved_without_force_push(self):
         original = inventory.git
@@ -326,7 +326,7 @@ class PublicationChecks(Fixture):
                     self.git(self.remote, 'update-ref', 'refs/heads/background', commit, parent)
             return original(repository, *args, **kwargs)
         with patch.object(inventory, 'git', side_effect=racing):
-            result = inventory.publish(self.root)
+            result = inventory.publish(self.root, state=self.base / 'state')
         self.assertEqual(result['state'], 'published')
         self.assertEqual(self.git(self.remote, 'show', 'background:other.txt'), 'other worker')
         self.assertTrue(self.git(self.remote, 'show', 'background:' + inventory.TARGET).startswith(inventory.HEADER.strip()))
