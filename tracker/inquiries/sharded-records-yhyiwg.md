@@ -26,6 +26,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
+- 2026-11-30: No key in [`docs/aims-initiatives.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/aims-initiatives.csv) fits; the owner is asked for a new row, `infrastructure-health`, in [⚖️ Add infrastructure-health and decision-rights to aims-initiatives.csv?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/1d2b60e1-initiative-rows.json)
 - 2026-11-30: One stage remains: the completion check, seven days after new sessions started sharded. It has two pass conditions. First, no Claude Code record started since then is a whole file. Second, a fetch 23 commits behind completes in under one minute.
 - 2026-11-30: Early reading of the first condition at web-tools-private [`03c1a14f`](https://github.com/mehrlander/web-tools-private/commit/03c1a14f): three Claude Code records started after 01:49Z, and all three are sharded. The records captured on the Lenovo laptop are whole by design and outside the condition.
 - 2026-11-30: Next: the Sessions standing session runs the completion check on 2026-12-07 and records the result in the task.

@@ -24,5 +24,6 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
+- 2026-11-30: No key in [`docs/aims-initiatives.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/aims-initiatives.csv) fits; the owner is asked for a new row, `infrastructure-health`, in [⚖️ Add infrastructure-health and decision-rights to aims-initiatives.csv?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/1d2b60e1-initiative-rows.json)
 - 2026-11-30: The task lists what remains: 20 varied revisions, a review of the always-included checks, automatic private delivery, a look at past slow runs, and a separate startup experiment. The task names no session.
 - 2026-11-30: Next: the Testing standing session files its four pending decisions as user calls and names a session on the task; the owner then answers them.
