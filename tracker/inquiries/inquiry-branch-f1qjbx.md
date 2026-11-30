@@ -42,3 +42,4 @@ No document says what a branch may hold. The nearest guidance is [h:align](https
   - [test-selection](test-selection-70dgil.md): `codex/test-cost-and-selection` exists, but the owner has not said which session holds the task, so naming its branch would settle that question here.
 
   Observation: of eleven records, the two that fit are the two whose remaining work is one documentation change. Work spread over programs, repositories or merged PRs does not map to one branch. Next: draft the field and the call tag as documentation calls.
+- 2026-11-30: Naming note: commit [`8df0c1b3`](https://github.com/mehrlander/web-tools/commit/8df0c1b3) called the ten records it added "initiative records". They are inquiry records, each keyed to an aims initiative by its `initiative:` field.

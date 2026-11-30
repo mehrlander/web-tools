@@ -1,0 +1,28 @@
+---
+id: form-alignment-4enf7q
+title: Align the kinds of form in docs/forms/README.md
+status: open
+lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
+initiative: clarify-terminology
+opened: 2026-11-30
+---
+# Align the kinds of form in docs/forms/README.md
+
+[`docs/forms/README.md`](https://github.com/mehrlander/web-tools/blob/main/docs/forms/README.md) classifies the estate's forms by the kind of answer each collects. Its row for the answer kind "questionnaire" points to the Inquiry page, [`pages/inquiry.html`](https://github.com/mehrlander/web-tools/blob/main/pages/inquiry.html), which renders an `inquiry/1` envelope. The same word "inquiry" also names a tracker record (this folder), a field in the user-call tree, and a glossary term in its plain sense. The question is how the kinds of form are named and split so that each name means one thing.
+
+## Positions
+- [web-tools#1580](https://github.com/mehrlander/web-tools/pull/1580), on `claude/docs/docs.forms`: splits forms into display forms and call forms. Held for wording under the call `a9612d47-docs-forms`; open, not merged.
+- The [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), 2026-11-30 16:21Z: rename the `inquiry/1` envelope to `questionnaire/1` and `pages/inquiry.html` to `questionnaire.html`, since the forms README already names that answer kind "questionnaire". "Inquiry" would then keep the tracker sense, the user-call tree's `inquiry` field and the glossary's plain sense.
+
+## Decisions
+
+## Landing
+
+## Related
+- [glossary](glossary-4xug5z.md): the glossary's entry for "inquiry".
+- [docs-observability](docs-observability-egsie4.md): records the same name collision as an open question.
+- [`docs/envelopes/schemas/profiles/inquiry-v1.schema.json`](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/schemas/profiles/inquiry-v1.schema.json): its description cites `docs/envelopes/inquiry.md`, which does not exist on `main`.
+- One stored `inquiry/1` payload exists: web-tools-private `inquiries/get-filecontext.json`, dated 2026-08-23, a five-step Shortcuts bisect with no recorded answers, as the Sessions standing session reports.
+
+## Progress log
+- 2026-11-30: Opened by a Sessions worker at the Sessions standing session's request. The owner said at 16:44Z, as that session reports, that alignment inquiries may be a recurring theme (forms, documentation, the glossary).
