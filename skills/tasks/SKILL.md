@@ -14,8 +14,8 @@ description: >-
   "assess the tracker", "refine the tracker", "groom the tracker", "clean up
   the backlog", "audit the tasks", "prune stale tasks", "open an inquiry", or
   "assign a lead", or when a follow-up needs to survive across sessions. Owns
-  the tracker's operations and filing rules; the default skill loads the
-  conventions for PR bodies and surfacing links, so route those there.
+  the tracker's operations and filing rules. PR bodies and surfacing links
+  belong to the default skill.
 ---
 
 # tasks
@@ -197,8 +197,10 @@ names one. Opening an inquiry needs the owner's assent, as filing a task does
 set `lead:` to a session id and send that session a brief naming the record.
 Any running session can be assigned. To reassign, edit `lead:`.
 
-Before working a question, look in `tracker/inquiries/` for an open inquiry on
-it. A session with a position sends it to the lead. Where no lead is set, the
+Before working a question, look in the tracker's `inquiries/` folder for an
+open inquiry on it ([the record's
+schema](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md#inquiries)).
+A session with a position sends it to the lead. Where no lead is set, the
 session adds its position under `## Positions`. It opens a PR on the question
 only when the lead or the owner asks for one.
 
