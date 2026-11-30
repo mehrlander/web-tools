@@ -22,14 +22,20 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 5. **Read**: the documents and policies that govern the work, each as a link with the clause it is for.
 6. **Evidence already checked**, by file and line.
 7. **Scope**: what is out, why, and who holds it (another worker, another program, the owner).
-8. **Record**: the inquiry record or tracker task the work serves, in [`tracker/inquiries/`](../../tracker/inquiries/) or [`tracker/tasks/`](../../tracker/tasks/) ([TRACKER.md](../../docs/TRACKER.md)), and what to log there.
+8. **Record**: the tracker task the work serves, or the inquiry record (one question that several sessions hold positions on), in [`tracker/inquiries/`](../../tracker/inquiries/) or [`tracker/tasks/`](../../tracker/tasks/) ([TRACKER.md](../../docs/TRACKER.md)), and what to log there.
 9. **Branch, PR and authority**: the branch name, the draft PR, and what the worker may merge, close or approve, with the owner's authorization quoted where it exists.
 
 ## Process
 
 1. **Choose a subagent or a worker session.** Use a subagent (Agent tool) for a read, a review or a search whose conclusion the caller needs this turn and that needs no branch. Use a worker session (`create_session`) for work that needs a branch or a PR, runs long, or would fill the caller's context. Name a cheaper model only for a broad sweep or a labeling batch.
 2. **Draft** the brief in the order above.
-3. **Replace restatements.** For each rule in the draft, find the document that states it and link that document instead: the [house policies](../../docs/house-policies.md), cited as `h:<key>`; [CONVERSATION.md](../../docs/CONVERSATION.md) for the PR guide and the closing state a reply ends on; [doc-craft](../doc-craft/SKILL.md) and [user-calls](../user-calls/SKILL.md) for documentation; the repository's `CLAUDE.md` ([web-tools](../../CLAUDE.md)) for setup, the commit hook and tests. Where no document states a rule, keep the rule and report it to the caller as a gap.
+3. **Replace restatements.** For each rule in the draft, link the document that states it instead:
+   - the [house policies](../../docs/house-policies.md), cited as `h:<key>`;
+   - [CONVERSATION.md](../../docs/CONVERSATION.md), for the PR guide and how a reply ends;
+   - [doc-craft](../doc-craft/SKILL.md) and [user-calls](../user-calls/SKILL.md), for documentation;
+   - the repository's `CLAUDE.md` ([web-tools](../../CLAUDE.md)), for setup, the commit hook and tests.
+
+   Where no document states a rule, keep the rule and report it to the caller as a gap.
 4. **Hand over.** Send the brief. For a worker session, set `tags` to `program:<name>`, and record its session id in the record from part 8.
 
 ## Key insights
