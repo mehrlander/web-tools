@@ -31,7 +31,9 @@ PUBLIC_WRITERS = frozenset(('repositories.py', 'repository_sync.py', 'lenovo_inv
                             'workspace_writer.py', 'workspace_migration.py', 'workspace_family_migration.py'))
 REQUIRED_WORKERS = ('workspace_writer.py', 'workspace_layout.py', 'repositories.py',
                     'repository_sync.py', 'lenovo_inventory.py', 'local_activity.py',
-                    'repository_process.py', 'workspace_migration_runtime.py')
+                    'repository_process.py', 'workspace_migration_runtime.py',
+                    'workspace_migration.py', 'workspace_family.py',
+                    'workspace_family_migration.py', 'workspace_tasks.py')
 
 
 class RuntimeBlocked(Exception):

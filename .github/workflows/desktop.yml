@@ -87,6 +87,8 @@ jobs:
         run: |
           python desktop/Checks/workspace-writer-checks.py
           python desktop/Checks/workspace-runtime-checks.py
+      - name: Check coordinated task creation and registration
+        run: python desktop/Checks/workspace-task-checks.py
       - name: Check scoped activity evidence
         run: python desktop/Checks/workspace-activity-scope-checks.py
       - name: Check public CLI workspace paths

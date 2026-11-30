@@ -83,6 +83,14 @@ class RuntimeChecks(unittest.TestCase):
         with patch.object(runtime, '_process_identity', return_value=self.live):
             self.assertBlocked('runtime-worker-copies-differ', runtime._verify_witness, self.witness, self.root, self.state)
 
+    def test_task_lifecycle_support_must_be_part_of_the_running_package(self):
+        for relative in ('worker/workspace_tasks.py', 'companion/worker/workspace_tasks.py'):
+            (self.package / relative).unlink()
+            del self.files[relative]
+        with patch.object(runtime, '_process_identity', return_value=self.live):
+            self.assertBlocked('runtime-worker-copies-differ', runtime._verify_witness,
+                               self.witness, self.root, self.state)
+
     def test_versioned_python_and_legacy_children(self):
         for name in ('python.exe', 'pythonw.exe', 'python3.11.exe', 'pythonw3.11.exe'):
             self.assertTrue(runtime.PYTHON_IMAGE.fullmatch(name))

@@ -473,7 +473,7 @@ def _fetch_repository(root, state, repo_key, folders=None, *, update_main=False,
         if maintenance():
             return False
         from workspace_writer import checkout_context, check_mutation, store_key
-        context = checkout_context(entry['path'])
+        context = checkout_context(entry['path'], git=git)
         check_mutation(root, state, context, writer_leases[store_key(context['identity'])])
         # Explicit destinations are remote-tracking refs only. Configured
         # fetch refspecs, tags, submodules, pruning and maintenance are excluded.
@@ -501,6 +501,10 @@ def _fetch_repository(root, state, repo_key, folders=None, *, update_main=False,
 
 
 def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
+    if not isinstance(repo_key, str) or not re.fullmatch(r'[0-9a-f]{24}', repo_key):
+        return False
+    if folders is not None and (not isinstance(folders, (list, tuple)) or any(not valid_relative(name) for name in folders)):
+        return False
     from contextlib import ExitStack
     from workspace_writer import dispatch_lease, mutation_lease, checkout_context, store_key, WriterBlocked
     try:
@@ -508,11 +512,11 @@ def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
             entries = [entry for entry in discover(root, folders) if entry['key'] == repo_key and entry['repo']]
             contexts = {}
             for entry in entries:
-                context = checkout_context(entry['path'])
+                context = checkout_context(entry['path'], git=git)
                 contexts.setdefault(store_key(context['identity']), context)
             leases = {}
             for key in sorted(contexts):
-                leases[key], _ = held.enter_context(mutation_lease(root, state, contexts[key]['path'], dispatch=dispatch))
+                leases[key], _ = held.enter_context(mutation_lease(root, state, contexts[key]['path'], dispatch=dispatch, git=git))
             return _fetch_repository(root, state, repo_key, folders, update_main=update_main,
                                      writer_leases=leases, dispatch=dispatch)
     except WriterBlocked as error:
