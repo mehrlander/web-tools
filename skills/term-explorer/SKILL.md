@@ -7,28 +7,24 @@ description: "Find and weigh candidate names for a concept, check each against t
 
 ## Premise
 
-A concept often gets the first plausible word as its name. That word may already mean something else in the owner's repositories (the estate). A second name may then grow beside the first. A metaphor may hide what the thing is. The owner's naming peeves record these faults: P10, P12, P13 and P66 in [peeves.csv](../peeves/peeves.csv). The estate [glossary](../../docs/glossary/) lists each term of art with its senses. A candidate can be checked against it.
-
-The [`term-explorer`](../agents/term-explorer.md) agent runs this skill from a fresh context.
+A concept often gets the first plausible word as its name. That word may already mean something else in the owner's repositories, a second name may grow beside the first, or a metaphor may hide what the thing is. The owner's naming peeves record these faults: P10, P13 and P66 in [peeves.csv](../peeves/peeves.csv). The [glossary](https://github.com/mehrlander/web-tools/tree/main/docs/glossary) lists the repositories' terms of art with their senses.
 
 ## Goal and output
 
 A report in four parts, in this order:
 
-1. **Recommendation**: one name and the reason in one clause, then the runner-up and what would make it the better choice. The owner approves a name bound for a registry column, a file name or a document ([h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt)). For such a name, end with the question whether to adopt the recommendation.
-2. **The concept**, in one sentence: what the thing is, where it ends, and where the name will appear.
+1. **Recommendation**: one name and the reason in one clause, then the runner-up and what would make it the better choice. The owner approves a new category name bound for a registry column, a file name or a document sessions read ([h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt)). For such a name, end with the question whether to adopt the recommendation.
+2. **The concept**, the sentence from Process step 1.
 3. **Candidates**, a table of 5 to 10 rows with the columns Candidate, For and Against. For gives the field the term comes from and what it says about the concept. Against gives what it gets wrong and its collisions.
-4. **Collisions**, each with its evidence: a glossary row (`term`, `sense`, `home`), a file and line that uses the word in another sense, or a peeve id.
+4. **Collisions**, each with its evidence: a glossary row (`term`, `sense`, `home`), a file and line that uses the word in another sense, or a peeve id. For a candidate with none, say none was found; the glossary lists few terms, so absence from it does not clear a name.
 
 ## Process
 
-1. **State the concept.** Write the sentence for part 2. List the distinctions the name must carry, such as one of a kind or one of several, a process or its product, a file or what the file describes. Where the caller cannot say which side of a distinction holds, stop and ask the caller which.
-2. **Sweep.** Collect candidates from at least four fields chosen for the concept: plain English, the field's own standard term (library science, software engineering, law, statistics, editing), the platform's vocabulary (Claude Code, GitHub, Git), and the estate's existing terms. Include the caller's candidates. A session running this skill in place may give this step to a subagent on the haiku model and keep steps 3 to 5 for itself.
+1. **State the concept** in one sentence: what the thing is, where it ends, and where the name will appear. List the distinctions the name must carry, such as one of a kind or one of several, a process or its product, a file or what the file describes. Where the caller cannot say which side of a distinction holds, stop and ask the caller which.
+2. **Sweep.** Collect candidates from plain English, the concept's own discipline (library science, software engineering, law, statistics, editing), the platform's vocabulary (Claude Code, GitHub, Git) and the terms the repositories already use. Add the caller's candidates after the sweep, so they do not anchor it.
 3. **Check each candidate.**
-   - In [terms.csv](../../docs/glossary/terms.csv) and [senses.csv](../../docs/glossary/senses.csv): a sense in another domain is a collision, and a `retired` sense names its successor in `replaced_by`.
+   - In the glossary's `terms.csv` and `senses.csv`: a sense in another domain is a collision, and a sense whose `status` is `retired` names its successor in `replaced_by`.
    - In the files, with `grep -rliw '<term>'` over web-tools and the repository checkouts beside it, skipping `node_modules/` and `dist/`: read three hits and give the sense each uses.
-   - In history, with `git log -S '<term>' --oneline`: a name tried for this concept before, and why it was dropped.
-   - In [peeves.csv](../peeves/peeves.csv): the rows with area `naming`.
+   - In history, with `git log -S '<term>' --oneline`: a name tried for this concept before, and why it was dropped. In a shallow clone (`git rev-parse --is-shallow-repository` prints `true`), an empty result shows nothing.
    - For a file name or an id: a skill, agent, registry or page that already has the name.
-4. **Weigh.** Prefer, in order: a name the estate already uses for this concept, with where it is defined; a standard term whose ordinary sense matches; a plain descriptive phrase. Rule out a name with a collision, a metaphor where a literal word exists, and a second name for a concept that has one. Where two candidates both fit, name the axis that separates them, such as sole or one of several, in their For and Against cells.
-5. **Report** in the order above.
+4. **Weigh and report.** Prefer, in order: a name the repositories already use for this concept, with where it is defined; a standard term whose ordinary sense matches; a plain descriptive phrase. Rule out a name with a collision, a metaphor where a literal word exists, and a second name for a concept that has one. Where two candidates both fit, name the axis that separates them in their For and Against cells. Report in the order above.
