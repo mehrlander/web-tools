@@ -77,6 +77,8 @@ jobs:
         run: python desktop/Checks/workspace-layout-checks.py
       - name: Check preservation-first workspace relocation
         run: python desktop/Checks/workspace-migration-checks.py
+      - name: Check linked checkout family preflight and Git repair fixtures
+        run: python desktop/Checks/workspace-family-checks.py
       - name: Check scoped activity evidence
         run: python desktop/Checks/workspace-activity-scope-checks.py
       - name: Check public CLI workspace paths
