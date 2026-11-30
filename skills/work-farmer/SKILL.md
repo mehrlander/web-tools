@@ -22,7 +22,7 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 5. **Read**: the documents and policies that govern the work, each as a link with the clause it is for.
 6. **Evidence already checked**, by file and line.
 7. **Scope**: what is out, why, and who holds it (another worker, another program, the owner).
-8. **Record**: the inquiry record or tracker task the work serves, under `tracker/inquiries/` or `tracker/tasks/` ([TRACKER.md](../../docs/TRACKER.md)), and what to log there.
+8. **Record**: the inquiry record or tracker task the work serves, in [`tracker/inquiries/`](../../tracker/inquiries/) or [`tracker/tasks/`](../../tracker/tasks/) ([TRACKER.md](../../docs/TRACKER.md)), and what to log there.
 9. **Branch, PR and authority**: the branch name, the draft PR, and what the worker may merge, close or approve, with the owner's authorization quoted where it exists.
 
 ## Process

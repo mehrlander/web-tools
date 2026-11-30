@@ -7,7 +7,7 @@ description: "Find and weigh candidate names for a concept, check each against t
 
 ## Premise
 
-A concept often gets the first plausible word as its name. That word may already mean something else in the owner's repositories (the estate). A second name may then grow beside the first. A metaphor may hide what the thing is. The owner's naming peeves record these faults: P10, P12, P13 and P66 in [peeves.csv](../peeves/peeves.csv). The estate [glossary](../../docs/glossary/) lists each term of art with its senses, so a candidate can be checked against it. The house policy on readings, [h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt), asks that a new category name go to the owner before it enters a registry column, a file name or a document; this skill's report is the material for that question.
+A concept often gets the first plausible word as its name. That word may already mean something else in the owner's repositories (the estate). A second name may then grow beside the first. A metaphor may hide what the thing is. The owner's naming peeves record these faults: P10, P12, P13 and P66 in [peeves.csv](../peeves/peeves.csv). The estate [glossary](../../docs/glossary/) lists each term of art with its senses. A candidate can be checked against it. The house policy on readings, [h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt), asks that a new category name go to the owner before it enters a registry column, a file name or a document; this skill's report is the material for that question.
 
 The [`term-explorer`](../agents/term-explorer.md) agent runs this skill from a fresh context.
 
