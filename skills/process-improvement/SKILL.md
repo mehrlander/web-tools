@@ -37,8 +37,8 @@ Use a diagram where its relationships help answer the user's question. Choose th
 
 Use an existing renderer when its view fits. For a page's information structure and presentation, use [page design loop](../page-design-loop/SKILL.md); for competing visual concepts, use [Design Sprint](../design-sprint/SKILL.md). Comparing methods by their outputs is a separate inquiry from choosing a finished concept.
 
-## Cases and further reading
+## Inquiries and further reading
 
-The [Alignment case index](https://github.com/mehrlander/web-tools/blob/main/programs/alignment/process-improvement.md) keeps worked examples, source evidence, proposals and outcomes. Read a relevant case when its process or representation bears on the task. The method can be used without access to a case's private sources.
+A process question that several sessions work on is recorded as an [inquiry](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md#inquiries), with its evidence, decisions and resulting PRs. Look in `tracker/inquiries/` for one on the process at hand.
 
 The [Library](https://github.com/mehrlander/home/blob/main/projects/library/README.md) keeps outside studies, including visual representation theory. Lean Enterprise Institute's [value-stream mapping](https://www.lean.org/lexicon-terms/value-stream-mapping/) and [Plan, Do, Check, Act](https://www.lean.org/lexicon-terms/pdca/) describe current and target flows and the cycle connecting a change to observed results.
