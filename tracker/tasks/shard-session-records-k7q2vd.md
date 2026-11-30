@@ -52,3 +52,6 @@ The completion check has been run and its results recorded here.
 
 ## Progress log
 - 2026-11-29: Owner approved the direction. Filed from #1541. Writer and Python assembler built on web-tools-private `claude/sessions-shards`; readers in progress.
+- 2026-11-30: Stage 1 and 2 merged: writer, Python assembler and Python readers in web-tools-private#243; the app's readers (`lib/kits/session-record.js`) in #1552.
+- 2026-11-30: Stage 3, the pilot, passed. Three sessions (`0a3579b1`, `5311f171`, `e2a048ac`) made 52 publishes; `shards.py verify` matched every head at its own commit, with no whole fallback. Measured on `main`: 5.05 MB of shards and heads written, against 37.7 MB for whole rewrites at the same Stops; each session merged 16 shards and ended with 2 or 3 shard files and a head of about 8.5 KB; prepare took a median of 32 ms, at most 59 ms. Synthetic, for comparison: a replay of one 15.5 MB record over 60 Stops wrote 15.4 MB against about 473 MB. No pilot publish was interrupted, so recovery is tested only in `test-sync-shards.sh`.
+- 2026-11-30: Stage 4 merged in web-tools-private#245: `DEFAULT_FORMAT` is `sharded`. The completion check falls due on 2026-12-07.

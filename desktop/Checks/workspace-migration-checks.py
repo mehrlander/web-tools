@@ -1,5 +1,6 @@
 """Real Git and filesystem migration checks, confined to disposable fixtures."""
 from datetime import datetime, timedelta, timezone
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -47,6 +48,109 @@ def idle(_path, _profile, **_kwargs):
 
 
 class MetadataConsumerChecks(unittest.TestCase):
+    def short_path(self, path):
+        if os.name != 'nt':
+            self.skipTest('Windows 8.3 aliases are platform-specific.')
+        canonical = path.resolve()
+        buffer = ctypes.create_unicode_buffer(32768)
+        length = ctypes.windll.kernel32.GetShortPathNameW(str(canonical), buffer, len(buffer))
+        if not length or length >= len(buffer):
+            self.skipTest('A Windows short alias is unavailable.')
+        short = Path(buffer.value)
+        if str(short).casefold() == str(canonical).casefold():
+            self.skipTest('The fixture volume does not provide a different short alias.')
+        self.assertTrue(short.is_dir())
+        return short
+
+    def test_short_aliases_still_block_external_common_store_and_missing_admin(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-short-alias-consumer-') as temporary:
+            base = self.short_path(Path(temporary))
+            root, admin = base / 'gh', base / 'separate-admin'
+            source, consumer = root / 'project', root / 'consumer'
+            (source / '.git').mkdir(parents=True)
+            consumer.mkdir()
+            admin.mkdir()
+            marker = consumer / '.git'
+            marker.write_text('gitdir: ' + os.path.relpath(admin, consumer) + '\n')
+            (admin / 'commondir').write_text(os.path.relpath(source / '.git', admin) + '\n')
+            self.assertEqual(migration._reference(str(source / '.git'), root),
+                             migration._reference(str(source.resolve() / '.git'), root.resolve()))
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumers(root, source)
+            self.assertEqual(error.exception.reason, 'unregistered-metadata-consumer')
+            target = str(source / '.git' / 'worktrees' / 'unregistered')
+            target = '/mnt/' + target[0].lower() + '/' + target[3:].replace('\\', '/')
+            marker.write_text('gitdir: ' + target + '\n')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumers(root.resolve(), source.resolve())
+            self.assertEqual(error.exception.reason, 'unregistered-metadata-consumer')
+
+    def test_short_alias_journal_parent_reaches_content_validation(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-short-alias-journal-') as temporary:
+            base = self.short_path(Path(temporary))
+            root, state = base / 'gh', base / 'state'
+            root.mkdir()
+            directory = state / 'workspace-migrations'
+            directory.mkdir(parents=True)
+            journal = directory / ('a' * 32 + '.json')
+            journal.write_text('{}')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration.recover_journal(root.resolve(), state, journal, 'codex:fixture-layout-owner')
+            self.assertEqual(error.exception.reason, 'invalid-journal')
+
+    def test_missing_parent_tail_is_normalized_before_state_containment(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-state-tail-') as temporary:
+            root = Path(temporary).resolve() / 'gh'
+            source = root / 'project'
+            source.mkdir(parents=True)
+            state = source / 'missing' / '..' / 'state'
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._validate_context(root, state, 'project')
+            self.assertEqual(error.exception.reason, 'state-inside-checkout')
+            self.assertFalse((source / 'missing').exists())
+            self.assertFalse((source / 'state').exists())
+
+    def test_canceled_regular_file_component_is_not_normalized_away(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-state-file-') as temporary:
+            base = Path(temporary).resolve()
+            root = base / 'gh'
+            root.mkdir()
+            file = base / 'file'
+            file.write_text('preserve')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._validate_context(root, file / '..' / 'state', 'project')
+            self.assertEqual(error.exception.reason, 'directory-unavailable')
+            self.assertEqual(file.read_text(), 'preserve')
+
+    def test_canceled_reparse_component_is_not_normalized_away(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-state-reparse-') as temporary:
+            base = Path(temporary).resolve()
+            root, target, link = base / 'gh', base / 'target', base / 'link'
+            root.mkdir()
+            target.mkdir()
+            try:
+                link.symlink_to(target, target_is_directory=True)
+            except OSError:
+                if os.name != 'nt' or subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(target)],
+                                                   capture_output=True).returncode:
+                    self.skipTest('Fixture symlink and junction creation are unavailable.')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._validate_context(root, link / '..' / 'state', 'project')
+            self.assertEqual(error.exception.reason, 'linked-directory')
+            self.assertFalse((base / 'state').exists())
+
+    def test_journal_outside_guarded_state_directory_is_rejected(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-journal-outside-') as temporary:
+            base = Path(temporary).resolve()
+            root, state = base / 'gh', base / 'state'
+            root.mkdir()
+            (state / 'workspace-migrations').mkdir(parents=True)
+            outside = base / ('a' * 32 + '.json')
+            outside.write_text('{}')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration.recover_journal(root, state, outside, 'codex:fixture-layout-owner')
+            self.assertEqual(error.exception.reason, 'invalid-journal-file')
+
     def test_external_admin_commondir_blocks_shared_anchor(self):
         with tempfile.TemporaryDirectory(prefix='web-tools-metadata-consumer-') as temporary:
             base = Path(temporary)

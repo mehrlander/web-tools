@@ -64,15 +64,48 @@ def _reparse(path):
     return stat.S_ISLNK(value.st_mode) or bool(getattr(value, 'st_file_attributes', 0) & 0x400)
 
 
-def _plain_directory(path):
+def _raw_absolute(path):
     path = Path(path)
+    return path if path.is_absolute() else Path.cwd() / path
+
+
+def _directory_path(path):
+    """Canonicalize aliases only after checking the uncollapsed components.
+
+    Missing tails are allowed, including a missing component followed by '..'.
+    Existing links and files remain forbidden even when '..' cancels them.
+    """
+    path = Path(path)
+    if not path.is_absolute():
+        raise MigrationError('directory-unavailable')
+    cursor = Path(path.anchor)
     try:
-        if not path.is_absolute() or not path.is_dir():
-            raise MigrationError('directory-unavailable')
-        for ancestor in (path, *path.parents):
-            if _reparse(ancestor) or not ancestor.is_dir():
+        for part in ('', *path.parts[1:]):
+            if part == '..':
+                cursor = cursor.parent
+            elif part:
+                cursor /= part
+            try:
+                value = cursor.lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISLNK(value.st_mode) or getattr(value, 'st_file_attributes', 0) & 0x400:
                 raise MigrationError('linked-directory')
-        return path.resolve()
+            if not stat.S_ISDIR(value.st_mode):
+                raise MigrationError('directory-unavailable')
+        # resolve expands Windows 8.3 aliases for existing ancestors, including
+        # when a metadata reference ends in a not-yet-existing admin directory.
+        return Path(os.path.abspath(path)).resolve()
+    except (OSError, ValueError, RuntimeError):
+        raise MigrationError('directory-unavailable') from None
+
+
+def _plain_directory(path):
+    path = _directory_path(path)
+    try:
+        if not path.is_dir():
+            raise MigrationError('directory-unavailable')
+        return path
     except OSError:
         raise MigrationError('directory-unavailable') from None
 
@@ -94,20 +127,19 @@ def _relative(value):
 
 
 def _validate_context(root, state, source):
-    root = _plain_directory(Path(root).absolute())
-    state = Path(state).absolute()
+    root = _plain_directory(_raw_absolute(root))
+    state = _directory_path(_raw_absolute(state))
     if not NAME.fullmatch(source or '') or source in ('.', '..') or source.startswith('.'):
         raise MigrationError('invalid-source-name')
     path = root / source
     # Validate every existing ancestor, including when the state directory has
     # not yet been created. Planning never creates it.
+    if state == path or path in state.parents:
+        raise MigrationError('state-inside-checkout')
     parent = state
     while not parent.exists():
         parent = parent.parent
     _plain_directory(parent)
-    state = state.resolve()
-    if state == path or path in state.parents:
-        raise MigrationError('state-inside-checkout')
     if state.exists():
         _plain_directory(state)
     return root, state, path
@@ -170,7 +202,10 @@ def _reference_path(value, base):
     candidate = Path(value)
     if not candidate.is_absolute():
         candidate = base / candidate
-    return Path(os.path.abspath(candidate))
+    try:
+        return _directory_path(candidate)
+    except MigrationError:
+        raise MigrationError('consumer-evidence-unavailable') from None
 
 
 def _reference(value, base):
@@ -700,12 +735,14 @@ def recover_journal(root, state, journal_file, owner, *, profile=None, activity_
     """
     if not OWNER.fullmatch(owner or ''):
         raise MigrationError('invalid-maintenance-owner')
-    root = _plain_directory(Path(root).absolute())
-    state = _plain_directory(Path(state).absolute())
-    path = Path(journal_file).absolute()
+    root = _plain_directory(_raw_absolute(root))
+    state = _plain_directory(_raw_absolute(state))
+    path = _raw_absolute(journal_file)
     directory = _plain_directory(state / 'workspace-migrations')
-    if path.parent != directory or not re.fullmatch(r'[0-9a-f]{32}\.json', path.name):
+    parent = _plain_directory(path.parent)
+    if parent != directory or not re.fullmatch(r'[0-9a-f]{32}\.json', path.name):
         raise MigrationError('invalid-journal-file')
+    path = parent / path.name
     try:
         if _reparse(path) or not path.is_file() or path.stat().st_size > MAX_STATE_BYTES:
             raise MigrationError('invalid-journal-file')
@@ -811,7 +848,7 @@ def main(argv=None):
         if args.operation == 'plan':
             result = create_plan(args.root, args.state, args.source)
             if args.output:
-                output = Path(args.output).absolute()
+                output = _raw_absolute(args.output)
                 if os.path.lexists(output):
                     raise MigrationError('plan-output-exists')
                 _plain_directory(output.parent)
@@ -819,7 +856,7 @@ def main(argv=None):
                     json.dump(result, stream, ensure_ascii=True, indent=2)
                     stream.write('\n')
         elif args.operation == 'apply':
-            path = Path(args.plan).absolute()
+            path = _raw_absolute(args.plan)
             if not path.is_file() or _reparse(path) or path.stat().st_size > MAX_STATE_BYTES:
                 raise MigrationError('invalid-plan-file')
             plan = json.loads(path.read_text(encoding='utf-8-sig'))
