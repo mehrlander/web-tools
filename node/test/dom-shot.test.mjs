@@ -83,7 +83,7 @@ test('element capture lets the renderer measure the picked node', async () => {
 });
 
 for (const mode of ['viewport', 'page']) {
-  test(mode + ' capture can restrict content to a shared-document surface', async () => {
+  test(`${mode} capture can restrict content to a shared-document surface`, async () => {
     const { window, calls } = boot();
     const doc = window.document, scope = doc.getElementById('subject');
     const drawer = doc.createElement('aside');

@@ -105,6 +105,25 @@ test('a forced width frames the unified host and actual width returns to the dir
   assert.equal(h.calls[0].item, 'second.md');
 });
 
+test('revealing a frame reapplies the requested width after a direct file surface', () => {
+  const dom = new JSDOM('<body><iframe id="frame" class="hidden"></iframe><div id="empty"></div><main id="toss-data"></main></body>');
+  const win = dom.window, doc = win.document;
+  Object.defineProperties(doc.documentElement, {
+    clientWidth: { value: 1280 }, clientHeight: { value: 900 },
+  });
+  win.__tossSurface = { root: doc.getElementById('toss-data') };
+  const run = new Function('window', 'document', `
+    const frame=document.getElementById('frame'), empty=document.getElementById('empty'), dataRoot=document.getElementById('toss-data');
+    const forcedWidth=390, focusFrame=()=>{}, clearDataView=()=>{window.__tossSurface=null;};
+    ${lift('applyWidth')}${lift('reveal')}
+    reveal();`);
+  run(win, doc);
+  assert.equal(doc.getElementById('frame').style.width, '390px');
+  assert.equal(doc.getElementById('frame').classList.contains('hidden'), false);
+  assert.equal(win.__tossWidthNow, 390);
+  assert.equal(doc.body.style.overflow, 'hidden');
+});
+
 
 test('pasted file remounts reuse one canonical gz payload', async () => {
   const h = harness({ name: 'inline.md', spec: null });

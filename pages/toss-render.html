@@ -333,6 +333,7 @@
     clearDataView();
     empty.classList.add('hidden'); empty.classList.remove('flex');
     frame.classList.remove('hidden');
+    applyWidth();
     // The forced-width layout owns the body's overflow, and only while there
     // is a frame under it: the input panel scrolls on its own terms.
     if (window.__tossWidthNow) document.body.style.overflow = 'hidden';
