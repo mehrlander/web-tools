@@ -26,3 +26,19 @@ No document says what a branch may hold. The nearest guidance is [h:align](https
 
 ## Progress log
 - 2026-11-30: Opened by the Sessions standing session at the owner's request. Next: add `branch:` to the existing records where one branch fits, report which records fit and which do not, then draft the field and the call tag as documentation calls.
+- 2026-11-30: Tried the field on the eleven other records, reading each record's open PRs on GitHub at `main` [`a0e2a2d7`](https://github.com/mehrlander/web-tools/commit/a0e2a2d7). The test `tracker-inquiries.test.mjs` accepts an unknown frontmatter key, so it was not changed. Two records fit:
+  - [glossary](glossary-4xug5z.md): `branch: claude/docs-glossary`. The one open branch, web-tools#1526, holds everything left: the glossary README and the Alignment row it needs.
+  - [working-mandate](working-mandate-dc3kp8.md): `branch: claude/docs/skills.default`, web-tools#1576, which now holds the section after web-tools#1562 closed as emptied. Two cautions. The branch is a folder staging branch, so it stops serving one inquiry when another edit to `skills/default/` lands on it. And web-tools#1563 remains open on `claude/working-mandate-compact`, with a base branch whose PR is closed, so its edits need rebasing onto the folder branch.
+
+  Nine records do not fit:
+  - [doc-staging](doc-staging-9v46bw.md): code on two branches (`claude/doc-route`, web-tools#1564; `claude/held-docs-paths`, web-tools#1559) and documents on many folder branches.
+  - [program-processes](program-processes-xs5vkz.md): one folder branch per program, four programs.
+  - [caption-turn-links](caption-turn-links-f3li7v.md): the code merged over five PRs; the remaining edit to `docs/CONVERSATION.md` sits on `claude/docs/docs` (web-tools#1572), a folder branch that holds other inquiries' edits to the same file.
+  - [session-survey](session-survey-i2lak7.md): the form on `claude/sessions-survey` (web-tools#1554), the page on `claude/survey-page` (web-tools#1573), and the trial's data in web-tools-private#246.
+  - [probe-lifecycle](probe-lifecycle-w5ty1b.md): three repositories (web-tools#1468, web-tools-private#226, home#1012). `claude/probe-lifecycle` carries only the web-tools part.
+  - [workspace-families](workspace-families-bcoers.md): the web-tools PRs merged; the open work, web-tools-private#247, is in another repository, and the field names no repository.
+  - [harness-realignment](harness-realignment-p9qrku.md): the goal is met by a merged PR; what remains is closing web-tools#1538 and web-tools-private#241, not carrying work.
+  - [sharded-records](sharded-records-yhyiwg.md): every PR merged; the remaining step is a check on 2026-12-07.
+  - [test-selection](test-selection-70dgil.md): `codex/test-cost-and-selection` exists, but the owner has not said which session holds the task, so naming its branch would settle that question here.
+
+  Observation: of eleven records, the two that fit are the two whose remaining work is one documentation change. Work spread over programs, repositories or merged PRs does not map to one branch. Next: draft the field and the call tag as documentation calls.

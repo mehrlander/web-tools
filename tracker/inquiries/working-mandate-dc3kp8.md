@@ -3,6 +3,7 @@ id: working-mandate-dc3kp8
 title: State a working mandate every session loads
 status: open
 opened: 2026-11-30
+branch: claude/docs/skills.default
 ---
 # State a working mandate every session loads
 
