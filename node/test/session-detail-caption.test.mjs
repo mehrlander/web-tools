@@ -263,7 +263,7 @@ test('the prompt being submitted is counted once, whether or not the transcript 
   const s = scratch();
   try {
     const count = (entries, payload, i) =>
-      Number(/^💬\[(\d+)\]/.exec(caption(s.run(entries, { session_id: 'case-' + i, ...payload })))[1]);
+      Number(/^💬\[(\d+)/.exec(caption(s.run(entries, { session_id: 'case-' + i, ...payload })))[1]);
     assert.equal(count([typed('one'), reply(9000)], { prompt: 'two' }, 0), 2, 'not written yet, as the harness leaves it');
     assert.equal(count([typed('one'), reply(9000), typed('two')], { prompt: ' two\n' }, 1), 2, 'already written');
     assert.equal(count([typed('ok'), reply(9000)], { prompt: 'ok' }, 2), 2, 'the same words as a message already answered');
@@ -283,29 +283,33 @@ const queued = (summary) => '<task-notification>\n<task-type>queued-remote-notif
 const SCHEDULED = 'scheduled trigger (the stored prompt of a routine or task on this account)';
 const GITHUB = 'GitHub activity on a subscribed PR';
 
-test('a turn the owner did not start names what started it, after the count', () => {
+test('a turn the owner did not start folds a glyph for its source into the count', () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];
     const kinds = [
-      [queued(`1 unread notification (${SCHEDULED}: 1)`), 'scheduled task'],
-      [queued(`1 unread notification (${GITHUB}: 1)`), 'PR event'],
-      [queued(`4 unread notifications (${GITHUB}: 4)`), 'PR event'],
-      [queued(`2 unread notifications (${SCHEDULED}: 1, ${GITHUB}: 1)`), 'scheduled task, PR event'],
-      [queued(`3 unread notifications (${GITHUB}: 2, ${SCHEDULED}: 1)`), 'PR event, scheduled task'],
-      [queued('1 unread notification (message from another Claude session: 1)'), 'agent message'],
-      ['<agent-message from="a1">\n[Subagent hand-back] The report follows:\n  Done.', 'agent message'],
-      ['Another Claude session sent a message:\n<agent-message from="a1">\nreport', 'agent message'],
+      [queued(`1 unread notification (${SCHEDULED}: 1)`), ' ◷'],
+      [queued(`1 unread notification (${GITHUB}: 1)`), ' ↯'],
+      [queued(`4 unread notifications (${GITHUB}: 4)`), ' ↯'],
+      [queued(`2 unread notifications (${SCHEDULED}: 1, ${GITHUB}: 1)`), ' ◷↯'],
+      [queued(`3 unread notifications (${GITHUB}: 2, ${SCHEDULED}: 1)`), ' ↯◷'],
+      [queued('1 unread notification (message from another Claude session: 1)'), '🧑‍💼'],
+      [queued(`2 unread notifications (message from another Claude session: 1, ${GITHUB}: 1)`), '🧑‍💼↯'],
+      ['<agent-message from="a1">\n[Subagent hand-back] The report follows:\n  Done.', '🧑‍🔧'],
+      ['Another Claude session sent a message:\n<agent-message from="a1">\n[Subagent hand-back] Done.', '🧑‍🔧'],
+      ['Another Claude session sent a message:\n<agent-message from="a1">\nreport', '🧑‍💼'],
+      ['<cross-session-message from-session="session_01X">\nhello\n</cross-session-message>', '🧑‍💼'],
+      ['<channel source="plugin:slack">\nhello\n</channel>', ' ↯'],
       ['<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Fix the GitHub activity feed" finished</summary>\n</task-notification>',
-        'agent message'],
-      ['<task-notification>\n<task-id>b1</task-id>\n<summary>Background command "npm test" completed (exit code 0)</summary>\n</task-notification>', 'wake'],
-      [queued('1 unread notification (something new: 1)'), 'wake'],
-      [WAKE, 'wake'],
-      ['[SYSTEM] wake', 'wake'],
-      ['<system-reminder>x</system-reminder>', 'wake'],
+        '🧑‍🔧'],
+      ['<task-notification>\n<task-id>b1</task-id>\n<summary>Background command "npm test" completed (exit code 0)</summary>\n</task-notification>', ' ⚑'],
+      [queued('1 unread notification (something new: 1)'), ' ⚑'],
+      [WAKE, ' ⚑'],
+      ['[SYSTEM] wake', ''],
+      ['<system-reminder>x</system-reminder>', ''],
     ];
-    kinds.forEach(([prompt, kind], i) => assert.equal(caption(s.run(entries, { prompt, session_id: 'kind-' + i })),
-      `💬[1](${TURN(ago(5 * MIN), 'kind-' + i)}) ${kind} \`50k\` \`5m\``, prompt.slice(0, 60)));
+    kinds.forEach(([prompt, glyphs], i) => assert.equal(caption(s.run(entries, { prompt, session_id: 'kind-' + i })),
+      `💬[1${glyphs}](${TURN(ago(5 * MIN), 'kind-' + i)}) \`50k\` \`5m\``, prompt.slice(0, 60)));
 
     assert.equal(caption(s.run(entries, { prompt: 'What next?', session_id: 'owner' })),
       `💬[2](${TURN(SUBMIT, 'owner')}) \`50k\` \`5m\``, 'an owner\'s prompt keeps the line as it was');
@@ -446,7 +450,7 @@ test('a Bash call with no caption printed yet prints one', () => {
 test('the owner count is kept, and a run reads only what was appended since', () => {
   const s = scratch();
   try {
-    const count = (out) => Number(/^💬\[(\d+)\]/.exec(caption(out))[1]);
+    const count = (out) => Number(/^💬\[(\d+)/.exec(caption(out))[1]);
     const first = typed('one', ago(2 * HOUR + 30 * MIN));
     assert.equal(count(s.run([first, reply(9000), typed('two'), reply(9000)])), 2);
 
@@ -527,7 +531,7 @@ test('it is registered on both events, through the plugin root', () => {
   for (const entry of [prompt, bash]) assert.match(entry.hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\//);
 });
 
-test('a program\'s standing session leads with its emoji and label, and ‹⋯› links its program', () => {
+test('a program\'s standing session carries no program mark, and ‹⋯› links its program', () => {
   const s = scratch();
   try {
     const programs = path.join(s.dir, 'programs.json');
@@ -538,7 +542,7 @@ test('a program\'s standing session leads with its emoji and label, and ‹⋯�
       { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: programs }))
       .hookSpecificOutput.additionalContext.split('\n')[0];
     const mine = as('cse_01Abc');
-    assert.ok(mine.startsWith(`\`${STAMP}\` 🛡️ Testing 💬[`), mine);
+    assert.ok(mine.startsWith(`\`${STAMP}\` 💬[`), mine);
     assert.ok(mine.endsWith('[`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), mine);
     const other = as('cse_01Xyz');
     assert.ok(!other.includes('Testing'), 'another session carries no program mark');

@@ -2,15 +2,22 @@ using System.Text.Json;
 using WebTools.Desktop;
 
 if (CommandChecks.RunFixture(args)) return;
+if (await GitIsolationChecks.RunFixture(args)) return;
 
 var passed = 0;
 void Check(bool condition, string message) {
     if (!condition) throw new Exception(message);
     Console.WriteLine("PASS " + message); passed++;
 }
+if (args.Contains("--git-isolation-only")) {
+    await GitIsolationChecks.Run(Check);
+    Console.WriteLine($"{passed} focused Git environment checks passed.");
+    return;
+}
 if (args.Contains("--sync-health-only")) {
     await SyncHealthChecks.Run(Check);
     await CommandChecks.Run(Check);
+    await GitIsolationChecks.Run(Check);
     WorkerProcessChecks.Run(Check);
     Console.WriteLine($"{passed} focused health, command and process checks passed.");
     return;
@@ -298,6 +305,7 @@ try {
 SessionChecks.Run(Check);
 WorkerProcessChecks.Run(Check);
 await CommandChecks.Run(Check);
+await GitIsolationChecks.Run(Check);
 await SyncHealthChecks.Run(Check);
 PhoneChecks.Run(Check);
 ContextLinkChecks.Run(Check);
@@ -306,5 +314,6 @@ CheckpointChecks.Run(Check);
 CloudTurnChecks.Run(Check);
 TopicThreadChecks.Run(Check);
 UsageChecks.Run(Check);
+await AlertChecks.Run(Check);
 await ClaudeUsageChecks.Run(Check);
 Console.WriteLine($"{passed} checks passed.");

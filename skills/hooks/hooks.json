@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/invoke-sessions.sh\""
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/invoke-session-logging.sh\""
           }
         ]
       },

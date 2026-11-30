@@ -5,6 +5,7 @@
 // waiting for someone to open the app's Sessions view.
 //
 //   npm run sessions-refresh [-- --dry-run]
+//   node node/sessions-crawl.mjs --git <checkout> --out <files> --result <report> --max-fetch <records>
 //
 // The crawl is lib/kits/sessions-crawl.js, the same file the app loads, so this
 // is a second CALLER and not a second crawler. What is local to this file is
@@ -21,7 +22,7 @@
 // mehrlander/chat-histories; a token that cannot see it leaves every title as
 // the cache already had it, which is the kit's rule for any failed titles read.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoRoot as root } from './repo-root.mjs';
@@ -43,6 +44,37 @@ const gitArg = getArg('--git');
 const gitPath = gitArg ? path.resolve(process.cwd(), gitArg) : null;
 const outArg = getArg('--out');
 const outDir = outArg ? path.resolve(process.cwd(), outArg) : null;
+const resultArg = getArg('--result');
+if (args.some(arg => arg === '--result' || arg.startsWith('--result=')) && (!resultArg || resultArg.startsWith('--')))
+  throw new Error('--result requires a report path.');
+const resultPath = resultArg ? path.resolve(process.cwd(), resultArg) : null;
+if (resultPath) {
+  if (!outDir) throw new Error('--result requires --out.');
+  const relative = path.relative(outDir, resultPath);
+  if (!relative || relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))
+    throw new Error('--result must be outside the cache output directory.');
+  // A failed invocation must not leave an earlier completion signal behind.
+  rmSync(resultPath, { force: true });
+}
+const CACHE_OUTPUT = /^state\/(?:sessions\.json|session-menu\.json|reply-prints\.json|sessions-index\/\d{4}-(?:0[1-9]|1[0-2])\.json)$/;
+const maxFetchArg = getArg('--max-fetch');
+const hasMaxFetch = args.some(arg => arg === '--max-fetch' || arg.startsWith('--max-fetch='));
+if (hasMaxFetch && (!/^[1-9]\d*$/.test(maxFetchArg || '') || !Number.isSafeInteger(Number(maxFetchArg))))
+  throw new Error('--max-fetch requires a positive integer.');
+const maxFetch = hasMaxFetch ? Number(maxFetchArg) : undefined;
+
+function writeResult(result, written) {
+  if (!resultPath) return;
+  const report = { format: 'sessions-crawl-result/1', complete: result.complete,
+    total: result.total, requested: result.requested, read: result.read, deferred: result.deferred,
+    checkpointed: result.checkpointed, written: [...new Set(written)].sort() };
+  mkdirSync(path.dirname(resultPath), { recursive: true });
+  const temporary = resultPath + '.tmp-' + process.pid;
+  try {
+    writeFileSync(temporary, JSON.stringify(report, null, 2) + '\n');
+    renameSync(temporary, resultPath);
+  } finally { rmSync(temporary, { force: true }); }
+}
 
 const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
 const writeToken = process.env.GH_WRITE_TOKEN || token;
@@ -77,7 +109,7 @@ globalThis.window = win;
 for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/kits/csv.js',
                     'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js',
                     'lib/kits/session-index.js', 'lib/kits/crawl-runs.js',
-                    'lib/kits/sessions-crawl.js']) {
+                    'lib/kits/session-record.js', 'lib/kits/sessions-crawl.js']) {
   new Function('window', readFileSync(path.join(root, file), 'utf8'))(win);
 }
 const { RepoSessionsCache: S, SessionIndex: X, CrawlRuns, SessionsCrawl: C } = win;
@@ -125,6 +157,7 @@ try {
   throw e;
 }
 if (!listing.length) {
+  writeResult({ complete: true, total: 0, requested: 0, read: 0, deferred: 0, checkpointed: false }, []);
   console.log('No session records in the registry; nothing to fold.');
   process.exit(0);
 }
@@ -153,6 +186,7 @@ async function readFold(p) {
 }
 const written = [];
 async function saveFold(p, doc, message, base) {
+  if (!CACHE_OUTPUT.test(p)) throw new Error('Unexpected sessions cache output path: ' + p);
   if (dryRun) { written.push(p); return null; }
   if (outDir) {
     const target = path.join(outDir, p);
@@ -169,15 +203,23 @@ async function saveFold(p, doc, message, base) {
   return res;
 }
 
+const failedOutputs = new Set();
 const r = await C.fold({
   reg, S, listing, readFold, saveFold,
   readTitles: () => token ? C.readTitles(new GH({ token, repo: S.TITLES_REPO }), S) : null,
   loadIndex: async () => X,
   runs: CrawlRuns,
+  maxFetch,
+  checkpointProgress: true,
+  onFailure: ({ phase }) => failedOutputs.add(phase),
   // Which venue ran it, so a reader comparing durations in the run ring can
   // see that this one was not a browser: --git is the Lenovo daemon's pass.
   via: gitArg ? 'daemon' : 'ci',
 });
+// The shared browser fold tolerates ancillary failures. A publisher must not
+// certify those outputs, since its source checkpoint may already be current.
+if (failedOutputs.size) throw new Error('Session cache outputs failed: ' + [...failedOutputs].sort().join(', '));
+writeResult(r, written);
 
 console.log(`${r.total} records listed; read ${r.read}${r.deferred ? `, ${r.deferred} deferred to the next pass` : ''}.`);
 if (!written.length) console.log('No material change; nothing to commit.');

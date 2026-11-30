@@ -75,6 +75,47 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    from web_tools_workspace_paths import sibling_checkout as _workspace_sibling_checkout
+except ImportError:
+    # This script is also distributed alone. Keep mixed-layout lookup local.
+    def _workspace_sibling_checkout(source, name):
+        import stat
+        def plain(path):
+            try:
+                return all(stat.S_ISDIR(v.st_mode) and not stat.S_ISLNK(v.st_mode)
+                           and not getattr(v, 'st_file_attributes', 0) & 0x400
+                           for v in (p.lstat() for p in (path, *path.parents)))
+            except OSError:
+                return False
+        def marker(path):
+            try:
+                v = (path / '.git').lstat()
+                return (stat.S_ISREG(v.st_mode) or stat.S_ISDIR(v.st_mode)) and not (
+                    stat.S_ISLNK(v.st_mode) or getattr(v, 'st_file_attributes', 0) & 0x400)
+            except OSError:
+                return False
+        source = Path(source).absolute()
+        boundary = next((p for p in (source, *source.parents) if marker(p) and plain(p)), source)
+        container = None
+        if not any(marker(p) for p in boundary.parents):
+            if boundary.parent.name == 'worktrees':
+                container = boundary.parent.parent
+            elif boundary.name == 'main':
+                container = boundary.parent
+        if container is not None and (not plain(container) or marker(container)):
+            container = None
+        root = container.parent if container else boundary.parent
+        if not isinstance(name, str) or not name or name in ('.', '..') or any(c in name for c in '/\\\0:'):
+            return root / '.workspace-unavailable'
+        if name == (container.name if container else boundary.name):
+            return boundary
+        for candidate in (root / name / 'main', root / (name + '-main'), root / name):
+            if (plain(candidate) and marker(candidate)
+                    and not any(marker(p) for p in candidate.parents if p != root and root in p.parents)):
+                return candidate
+        return root / name
+
 LINK = re.compile(r'(?<!!)\[([^\]]*)\]\(\s*(<[^>]*>|[^)\s]+)')
 FENCE = re.compile(r'^\s*(```|~~~)')
 # Shapes that are documentation of a path, not a path: filename templates and
@@ -114,7 +155,7 @@ def sibling_root(root, name):
     for key in (var, f"{var}_REPO"):
         if key != "HOME" and os.environ.get(key):
             return Path(os.environ[key])
-    return root.parent / name
+    return _workspace_sibling_checkout(root, name)
 
 
 def store_stamp(root, name):
@@ -125,7 +166,7 @@ def store_stamp(root, name):
     stays local: what "current" is cannot be known without the network, and this
     check runs offline by design.
     """
-    base = root if name == root.name else sibling_root(root, name)
+    base = sibling_root(root, name)
     out = subprocess.run(["git", "-C", str(base), "log", "-1", "--format=%h %cs"],
                          capture_output=True, text=True)
     return out.stdout.strip() or None
@@ -166,7 +207,7 @@ def classify(root, owner, src, target):
     m = GH_URL.match(path) or RAW_URL.match(path)
     if m:
         repo, rel = m.group(1), m.group(2)
-        base = root if repo == root.name else sibling_root(root, repo)
+        base = sibling_root(root, repo)
         if not base.exists():
             return ("github", "unverifiable", f"no {repo} checkout")
         return ("github", "ok" if (base / rel).exists() else "dead", f"{repo}:{rel}")

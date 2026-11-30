@@ -40,7 +40,7 @@ from the records, so it belongs in the store, never in a public repo; the
 Lenovo daemon refreshes it there daily (web-tools-private
 sessions/tools/doc_reads.py).
 """
-import argparse, json, posixpath, re, shlex, subprocess, sys, threading, time
+import argparse, hashlib, json, posixpath, re, shlex, subprocess, sys, threading, time
 from collections import defaultdict
 from datetime import date
 
@@ -280,6 +280,57 @@ def in_context(repos, rec):
     return out
 
 
+class ShardError(Exception):
+    pass
+
+
+def assemble(head, read):
+    """The full record of a sharded head (format "sharded/1"), its shards read
+    through `read(path)` -> bytes or None; any other record as read. Mirrors
+    web-tools-private sessions/tools/shards.py (assemble_state, apply_ops,
+    full_record), which owns the format."""
+    if not (isinstance(head, dict) and head.get('format') == 'sharded/1'
+            and isinstance(head.get('shards'), list)):
+        return head
+    state = {}
+    for entry in head['shards']:
+        raw = read(entry['path'])
+        if raw is None:
+            raise ShardError(f"missing shard {entry['path']}")
+        if hashlib.sha256(raw).hexdigest() != entry['sha256']:
+            raise ShardError(f"shard {entry['path']} does not match its sha256")
+        for field, ops in json.loads(raw.decode('utf-8'))['ops'].items():
+            rows = state.setdefault(field, [])
+            for op in ops:
+                at, n = op['at'], op['del']
+                if at < 0 or at + n > len(rows):
+                    raise ShardError(f'op out of range on {field}: at {at} del {n} of {len(rows)}')
+                rows[at:at + n] = op['rows']
+    return {k: head[k] if k in head else state.get(k, []) for k in head['keys']}
+
+
+def shard_reader(store, ref):
+    """Paths at `ref` through a second `cat-file --batch`, opened on first use:
+    the records' batch is already fed in one stream."""
+    proc = None
+
+    def read(path):
+        nonlocal proc
+        if proc is None:
+            proc = subprocess.Popen(['git', '-C', store, 'cat-file', '--batch'],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        proc.stdin.write(f'{ref}:{path}\n'.encode())
+        proc.stdin.flush()
+        header = proc.stdout.readline()
+        if header.endswith(b'missing\n'):
+            return None
+        body = proc.stdout.read(int(header.split()[2]))
+        proc.stdout.read(1)
+        return body
+    read.close = lambda: proc and (proc.stdin.close(), proc.wait())
+    return read
+
+
 def records(store, ref):
     paths = [p for p in git(store, 'ls-tree', '-r', '--name-only', ref, 'sessions').split('\n')
              if RECORD.match(p)]
@@ -292,15 +343,19 @@ def records(store, ref):
         proc.stdin.write(''.join(f'{ref}:{p}\n' for p in paths).encode())
         proc.stdin.close()
     threading.Thread(target=feed, daemon=True).start()
+    shards = shard_reader(store, ref)
     for p in paths:
         header = proc.stdout.readline().split()
         body = proc.stdout.read(int(header[2]))
         proc.stdout.read(1)
         try:
-            yield json.loads(body)
-        except ValueError:
-            print(f'skipped unreadable record {p}', file=sys.stderr)
+            rec = assemble(json.loads(body), shards)
+        except (ValueError, ShardError) as e:
+            print(f'skipped unreadable record {p}: {e}', file=sys.stderr)
+            continue
+        yield rec
     proc.wait()
+    shards.close()
 
 
 def main():

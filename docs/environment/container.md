@@ -150,7 +150,7 @@ The script lives here because the setup script cannot reach a private repo. It
 installs `portable` at user scope, because plugins load at session start and a
 session rooted above the checkouts reads no project settings. It allows
 `mcp__claude-code-remote__add_repo` at user scope too, to let
-[`/portable:sessions`](../../skills/sessions/SKILL.md) add the session archive
+[`/portable:session-logging`](../../skills/session-logging/SKILL.md) add the session archive
 ([web-tools-private](https://github.com/mehrlander/web-tools-private)) in auto
 mode, where the permission classifier can refuse that call when a
 message from another session prompted it. The script then saves its own text,

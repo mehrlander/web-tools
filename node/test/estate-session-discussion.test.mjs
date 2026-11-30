@@ -56,6 +56,13 @@ test('Discussion unions indexed and row matches within the explicit time window'
   assert.deepEqual(ids(data.sessionDeckRows), ['bbbb2222', 'eeee5555']);
 });
 
+test('Discussion reach never excludes the pane metadata when the index reports an empty collection', async () => {
+  const { data } = estate(async () => result([], { searched: 0 }));
+  await data.refreshSessionDiscussion();
+  assert.deepEqual(ids(data.sessionDeckRows), ['bbbb2222', 'eeee5555']);
+  assert.equal(data.sessionQueryCount, '2 of 6');
+});
+
 test('Discussion keeps repo, state, topic and ordered list filters strict in list, table and deck', async () => {
   const { data, window } = estate();
   data.sessionRows_ = data.sessionRows_.map(r => ({ ...r,

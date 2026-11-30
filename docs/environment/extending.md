@@ -16,7 +16,7 @@ Hooks come from three places: git hooks in `.githooks/`, which `npm run setup` a
 | refresh-plugin | `SessionStart` | [`refresh-plugin.sh`](../../skills/hooks/refresh-plugin.sh) | moves `portable` to the tip of web-tools `main`; log at `/tmp/refresh-plugin.log` | `plugin-setup-hooks.test.mjs` |
 | session-dispatch | `SessionStart` | [`session-dispatch.sh`](../../skills/hooks/session-dispatch.sh) | runs every checkout's `.claude/hooks/session-*.sh` | `session-dispatch.test.mjs` |
 | invoke-default | `SessionStart`, also on compact | [`invoke-default.sh`](../../skills/hooks/invoke-default.sh) | tells the session to invoke `/portable:default` when no checkout carries a resolved `@`-import of the conventions; a repo opts out with `"conventions": "optout"` in `.web-tools.json` | `invoke-default.test.mjs` |
-| invoke-sessions | `SessionStart` | [`invoke-sessions.sh`](../../skills/hooks/invoke-sessions.sh) | tells the session to invoke `/portable:sessions` when no session store is checked out | `invoke-sessions.test.mjs` |
+| invoke-session-logging | `SessionStart` | [`invoke-session-logging.sh`](../../skills/hooks/invoke-session-logging.sh) | tells the session to invoke `/portable:session-logging` when no session store is checked out | `invoke-session-logging.test.mjs` |
 | environment-report | `SessionStart` | [`environment-report.sh`](../../skills/hooks/environment-report.sh) | says which setup script built the environment and whether it changed on `main` | `environment-report.test.mjs` |
 | account-skills | `SessionStart` | [`account-skills.py`](../../skills/hooks/account-skills.py) `--hook` | the account's skills against what they should be; silent unless something needs attention | |
 | topic-context | `SessionStart`, also on compact; `UserPromptSubmit` | [`topic-context.py`](../../skills/hooks/topic-context.py) | adds this session's [topics](https://github.com/mehrlander/web-tools-private/blob/main/sessions/topics/README.md), as Gemini summarized them in the session store, with each one's status. Warns when Gemini's topics fall an hour behind the store's records | `topic-context.test.mjs` |
@@ -90,12 +90,12 @@ until the next idle, and a long autonomous run can end its container before it
 idles once. A session with something worth keeping should end a turn
 deliberately.
 
-### SessionStart: the sessions-store directive
+### SessionStart: the session-logging directive
 
 The store name defaults to `mehrlander/web-tools-private` for every consumer of
 the marketplace, so a session with no access to that repo is told to fetch a
 store it cannot reach. The order of the overrides is in the header of
-[`invoke-sessions.sh`](../../skills/hooks/invoke-sessions.sh).
+[`invoke-session-logging.sh`](../../skills/hooks/invoke-session-logging.sh).
 
 ### SessionStart: the environment report
 

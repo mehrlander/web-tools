@@ -139,9 +139,16 @@ def collect(checkout, checkout_key, git, max_entries=96, max_nodes=30000, second
 
 
 def inventories(entries, git, checkout_key):
+    from workspace_layout import checkout_identity, checkout_relative, display_name
     per_checkout = min(96, max(1, 2048 // max(1, len(entries))))
+    def observe(entry):
+        path = entry['path']
+        root = entry.get('_root', path.parent)
+        relative = checkout_relative(root, path) or path.name
+        row = collect(path, checkout_identity(root, path, entry.get('_state')), git, max_entries=per_checkout)
+        row.update(name=relative, path=relative, displayName=display_name(relative))
+        return row
     with ThreadPoolExecutor(max_workers=4) as pool:
-        rows = list(pool.map(lambda e: collect(e['path'], checkout_key(str(e['path'].resolve()).lower()), git,
-                                              max_entries=per_checkout), entries))
+        rows = list(pool.map(observe, entries))
     return {'schemaVersion': 1, 'machineName': os.environ.get('COMPUTERNAME', 'Lenovo'),
             'observedAt': stamp(), 'checkouts': rows}
