@@ -88,10 +88,4 @@ the PR or commit that makes the old text wrong, and it asks for a yes or no.
 [`kits/text-collection.js`](../lib/kits/text-collection.js) reads both and
 joins each proposal onto the variant with the same passage pair.
 
-Variants enter the collection from runs in `mehrlander/home`, including a
-[local-model worker](https://github.com/mehrlander/home/tree/main/projects/text/instruments/variants)
-that appends its edits with the author `Ollama <model>`. Proposals are filed
-there by `projects/text/tools/propose.py`. Web Tools displays both, and applies
-proposals in one place: Dictate's file mode (`pages/dictate.html`), opened with
-`&proposed`, stages a file's queued proposals as change cards and applies only
-the ones the reader confirms.
+Variants enter the collection from runs in `mehrlander/home`, including a [local-model worker](https://github.com/mehrlander/home/tree/main/projects/text/instruments/variants) that appends its edits with the author `Ollama <model>`. Proposals are filed there by `projects/text/tools/propose.py`. Web Tools displays both, and applies proposals in one place: Dictate's file mode (`pages/dictate.html`), opened with `&proposed`, stages a file's queued proposals as change cards. Dictate applies only the ones the reader confirms.
