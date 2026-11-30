@@ -7,7 +7,7 @@ description: "Write the brief for delegated work, a worker session started with 
 
 ## Premise
 
-A worker starts with nothing but its brief. What the brief leaves out, the worker must rediscover or will get wrong. What the brief restates from memory can differ from the document that states it. A standing session runs one [program](../../docs/CONSTELLATION.md#projects-and-research) over many days and briefs a worker for each job. Its briefs repeat the same rules each time: holding documentation for the owner's approval ([doc-craft, Review](../doc-craft/SKILL.md#review)), the no-em-dash rule, and the REST-only limit on `gh`. This skill fixes the order of a brief's parts and replaces those repeated rules with links.
+A worker starts with nothing but its brief. What the brief leaves out, the worker must rediscover or will get wrong. What the brief restates from memory can differ from the document that states it. A standing session runs one [program](../../docs/CONSTELLATION.md#projects-and-research) over many days and briefs a worker for each job. Its briefs repeat the same rules each time, such as holding documentation for the owner's approval ([doc-craft, Review](../doc-craft/SKILL.md#review)). This skill fixes the order of a brief's parts and replaces those repeated rules with links.
 
 The [`work-farmer`](../agents/work-farmer.md) agent drafts a brief from a fresh context. Its draft shows what a reader without the caller's context needs.
 
@@ -34,6 +34,5 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 
 ## Key insights
 
-- **Quote the owner wherever the brief grants authority.** A worker acts only on what it can show the owner said.
 - **Give each worker one goal.** Two jobs that share no files go to two workers.
 - **Link a held document by its branch.** Where the governing document is not yet on main, give the branch with the path.

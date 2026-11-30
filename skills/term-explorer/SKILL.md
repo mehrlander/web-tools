@@ -15,7 +15,7 @@ The [`term-explorer`](../agents/term-explorer.md) agent runs this skill from a f
 
 A report in four parts, in this order:
 
-1. **Recommendation**: one name and the reason in one clause, then the runner-up and what would make it the better choice. Where the name is bound for a registry column, a file name or a document, end with the question for the owner, who approves such names under the house policy [h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt).
+1. **Recommendation**: one name and the reason in one clause, then the runner-up and what would make it the better choice. The owner approves a name bound for a registry column, a file name or a document ([h:salt](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt)). For such a name, end with the question whether to adopt the recommendation.
 2. **The concept**, in one sentence: what the thing is, where it ends, and where the name will appear.
 3. **Candidates**, a table of 5 to 10 rows with the columns Candidate, For and Against. For gives the field the term comes from and what it says about the concept. Against gives what it gets wrong and its collisions.
 4. **Collisions**, each with its evidence: a glossary row (`term`, `sense`, `home`), a file and line that uses the word in another sense, or a peeve id.
