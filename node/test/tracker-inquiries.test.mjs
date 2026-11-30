@@ -11,7 +11,7 @@ import { repoRoot } from './bootstrap.mjs';
 
 const dir = path.join(repoRoot, 'tracker', 'inquiries');
 const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
-const STATUS = new Set(['open', 'decided', 'closed', 'dropped']);
+const STATUS = new Set(['open', 'closed', 'dropped']);
 
 const front = (text) => {
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
