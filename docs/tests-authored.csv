@@ -363,6 +363,7 @@ node/test/session-index.test.mjs,behavior,"An index silently returning fewer ses
 node/test/session-main-turns.test.mjs,behavior,"The sessions row and the swipe deck agree on which assistant turns are the conversation and which are narration folded into the work: two implementations of one rule, held to the same answer so a card cannot fill with turns the deck hides."
 node/test/session-overflow-search.test.mjs,behavior,Indexed archived sessions remain discoverable without inventing metadata or changing the recent-session cache.
 node/test/session-record-hook.test.mjs,behavior,The session recorder finds its declared store even when the project root sits above the checkouts.
+node/test/session-record.test.mjs,behavior,
 node/test/session-render.test.mjs,behavior,"A session record merges into one ordered conversation and groups into cards small enough to page, each classified ask / answer / work / note, which is the one distinction a reader cannot make by eye."
 node/test/session-repos.test.mjs,behavior,"The Repos tab's fold of session rows per repo and its orbit: an owner-qualified and a bare name counted as two repos, a default branch counted as a branch, companions miscounting shared sessions, or a companion with the larger share drawn further from the hub."
 node/test/session-search-browser.mjs,behavior,Opening a search hit must reach its source exchange and preserve each session query through browser history and adjacent sessions.
