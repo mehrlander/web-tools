@@ -59,7 +59,7 @@ A shared `source` has its own entry: the first row of the run list and the first
 
 **Lineup.** The page draws the payload as a lineup when there are two or more runs and every run's outputs are versions with the same two or more `id`s. Each such `id` names an assignment that every run took.
 
-A row of pills under the heading picks the assignment, each pill named by its `id`, and `#asg=<id>` opens one. The selected assignment's `title` stands under the heading.
+A row of pills under the page's heading picks the assignment, each pill named by its `id`, and `#asg=<id>` opens one. The selected assignment's `title` stands under that heading.
 
 Each run's card shows its output for that assignment in up to three views, picked by icon buttons in the card's head row:
 
@@ -67,7 +67,7 @@ Each run's card shows its output for that assignment in up to three views, picke
 - **Report:** the `text` rendered as Markdown.
 - **Input:** the run's `source` blocks for the assignment.
 
-The shared input's card likewise shows only its blocks for the assignment. A block whose `id` contains an assignment's `id` as a whole word, such as `commit-log`, belongs to that assignment; any other block belongs to all of them.
+The shared `source`'s card likewise shows only its blocks for the assignment. A block whose `id` contains an assignment's `id` as a whole word, such as `commit-log`, belongs to that assignment; any other block belongs to all of them.
 
 The output's flair, verdict and note sit in the card's footer. Tapping the picture opens the assignment's pictures, one per run.
 
