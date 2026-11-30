@@ -7,7 +7,7 @@ description: "Write the brief for delegated work, a worker session started with 
 
 ## Premise
 
-A worker starts with nothing but its brief. What the brief leaves out, the worker must rediscover or will get wrong. What the brief restates from memory can differ from the document that states it. A standing session runs one [program](../../docs/CONSTELLATION.md#projects-and-research) over many days and briefs a worker for each job. Its briefs repeat the same rules each time, such as holding documentation for the owner's approval ([doc-craft, Review](../doc-craft/SKILL.md#review)). This skill fixes the order of a brief's parts and replaces those repeated rules with links.
+A worker session or a subagent knows only what its brief gives it. A rule the brief restates from memory can differ from the document that states it. A standing session runs one [program](../../docs/CONSTELLATION.md#projects-and-research) over many days and briefs a worker for each job. Those briefs repeat the same rules, such as holding documentation for the owner's approval ([doc-craft, Review](../doc-craft/SKILL.md#review)). This skill sets the order of a brief's parts. It replaces each repeated rule with a link.
 
 The [`work-farmer`](../agents/work-farmer.md) agent drafts a brief from a fresh context. Its draft shows what a reader without the caller's context needs.
 
@@ -29,10 +29,10 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 
 1. **Choose a subagent or a worker session.** Use a subagent (Agent tool) for a read, a review or a search whose conclusion the caller needs this turn and that needs no branch. Use a worker session (`create_session`) for work that needs a branch or a PR, runs long, or would fill the caller's context. Name a cheaper model only for a broad sweep or a labeling batch.
 2. **Draft** the brief in the order above.
-3. **Replace restatements.** For each rule in the draft, find the document that states it and link that document instead: the [house policies](../../docs/house-policies.md), cited as `h:<key>`; [CONVERSATION.md](../../docs/CONVERSATION.md) for the PR guide and closing states; [doc-craft](../doc-craft/SKILL.md) and [user-calls](../user-calls/SKILL.md) for documentation; the repository's `CLAUDE.md` for setup, the commit hook and tests. Where no document states a rule, keep the rule and report it to the caller as a gap.
+3. **Replace restatements.** For each rule in the draft, find the document that states it and link that document instead: the [house policies](../../docs/house-policies.md), cited as `h:<key>`; [CONVERSATION.md](../../docs/CONVERSATION.md) for the PR guide and the closing state a reply ends on; [doc-craft](../doc-craft/SKILL.md) and [user-calls](../user-calls/SKILL.md) for documentation; the repository's `CLAUDE.md` ([web-tools](../../CLAUDE.md)) for setup, the commit hook and tests. Where no document states a rule, keep the rule and report it to the caller as a gap.
 4. **Hand over.** Send the brief. For a worker session, set `tags` to `program:<name>`, and record its session id in the record from part 8.
 
 ## Key insights
 
 - **Give each worker one goal.** Two jobs that share no files go to two workers.
-- **Link a held document by its branch.** Where the governing document is not yet on main, give the branch with the path.
+- **Link a governing document at its branch when main lacks it.** A document awaiting the owner's approval sits on a branch; give the branch with the path.
