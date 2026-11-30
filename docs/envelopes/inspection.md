@@ -27,7 +27,7 @@ The page reads `#gz=` before `?src=`:
 | `tags` | Optional: the values an output's `tag` takes, each with `tag`, `label` and optionally an `icon` and a `tone` |
 | `answers` | Optional: where the notes and verdicts are saved, as [Answers](#answers) describes |
 | `made` | Optional: `by` (the producer's address) and `from` (the addresses it read) |
-| `source` | Optional: the input every run shares, such as one brief given to every entrant, shaped as a run's `source` |
+| `source` | Optional: the input every run shares, such as one brief given to every run, shaped as a run's `source` |
 | `runs` | In order |
 
 Without `verdicts`, each output has only a note field. With them, it also has a button per verdict. Neither the run list nor the heading counts verdicts.
