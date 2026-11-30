@@ -194,7 +194,8 @@ Open an
 when two or more sessions hold positions on one question, or when the owner
 names one. Opening an inquiry needs the owner's assent, as filing a task does
 (rule 2 above). A lead is optional, for an inquiry the owner wants coordinated:
-set `lead:` to a session id and send that session a brief naming the record.
+set `lead:` to a session id and send that session a brief naming the
+inquiry file.
 
 Before working a question, look in the tracker's `inquiries/` folder for an
 open inquiry on it. A session with a position sends it to the lead as a
