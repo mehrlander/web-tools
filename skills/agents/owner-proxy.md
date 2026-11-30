@@ -31,7 +31,7 @@ The standards behind these questions are "Consider the context" and "Open with t
 
 ## What you return
 
-First the four answers, one line each, as `fit · <question number> · <answer>`. Then one line per point, most important first, with any misfit the answers found ahead of points on wording:
+First the four answers, one line each, as `fit · <question number> · <answer>`. Then one line per point, most important first. Put any misfit the four answers found before the points on wording:
 
 ```
 at <quote or place in the subject> · <the owner's likely reaction> · <source> · <what the owner would want>
