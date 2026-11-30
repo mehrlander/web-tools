@@ -35,6 +35,13 @@
   the run's own input on the last tab; a tap on a picture opens every
   run's pictures as a deck, full size. A payload's shared input leads the list
   and the strip as a card of its own.
+
+  As a lineup, where every run took the same assignments (its outputs share
+  their ids across runs), a row of pills under the header picks one, whose
+  question is the header's subtitle, and every card draws that assignment:
+  tabs for its picture, sized to fit, its text as Markdown, and the run's
+  input for it, over a footer with the output's flair, verdict and note. A
+  block of an input belongs to the assignment its id names, else to all.
 -->
 <script type="module">
   const use = new URLSearchParams(location.search).get('use');
@@ -49,6 +56,7 @@
   await gh.load('kits/gz-payload.js');
   await gh.load('kits/swipe-deck.js');
   await gh.load('kits/title-tip.js');
+  await gh.load('kits/guide-render.js');
   await gh.load('kits/linked-swiper.js');
   await gh.load('alpineComponents/user-call-form.js');
 
@@ -200,6 +208,12 @@
       // rest are quiet.
       r.loud = new Set(r.outputs.flatMap(o => (o.anchors || (o.anchor ? [o.anchor] : [])).map(a => a.block)));
     }
+    // A lineup: as versions, every run holds the same outputs by id, each an
+    // assignment every run took. Named by its id, asked by its title.
+    const sig = r => r.outputs.map(o => o.id).sort().join('\n');
+    p.assignments = p.versions && p.runs.length > 1 && p.runs[0].outputs.length > 1 && p.runs.every(r => sig(r) === sig(p.runs[0]))
+      ? p.runs[0].outputs.map(o => ({ id: o.id, title: o.title || o.id, label: o.id.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase()) }))
+      : null;
     p.verdictOf = Object.fromEntries((p.verdicts || []).map(v => [v.verdict, v]));
     p.tagOf = Object.fromEntries((p.tags || []).map(t => [t.tag, t]));
     // The tags' one width, so every output's text starts at one edge (rule 15).
@@ -264,6 +278,9 @@
   const shared = !!(P?.versions && P.source?.blocks?.length);
   const ids = () => [...(shared ? [SHARED] : []), ...runs().map(r => r.id)];
   const runOf = id => P.runs.find(r => r.id === id);
+  // The lineup's open assignment, from #asg= or the first.
+  const LINEUP = P?.assignments || null;
+  let A = LINEUP && (LINEUP.find(a => a.id === window.UrlParams.get('asg')) || LINEUP[0]);
   const outOf = (run, out) => runOf(run)?.outputs.find(o => o.id === out) || null;
   const tone = v => TONE[P.verdictOf[v]?.tone] || TONE.neutral;
   // A badge's colours: primary on the card's own output, as its tab and the
@@ -276,16 +293,9 @@
     if (own) return 'border-primary bg-primary text-primary-content';
     return v ? tone(v).tag + ' text-base-content' : 'border-transparent bg-base-content/55 text-base-100';
   };
-  // Verdicts are optional: without them an output takes a note alone, and
-  // nothing counts what is judged.
+  // Verdicts are optional: without them an output takes a note alone. The
+  // list and the heading count none of them.
   const judged = !!P?.verdicts?.length;
-  const doneOf = r => r.outputs.filter(o => stateOf(keyOf(r.id, o.id)).verdict).length;
-  // How many outputs have a verdict, of how many: a check and n/m, quiet
-  // while none has one, green once all have (rules 9 and 18).
-  const countCls = (n, m) => 'inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums '
-    + (!n ? 'text-base-content/35' : n === m ? 'text-success' : 'text-base-content/70');
-  const countHTML = (n, m) => `<i class="${n && n === m ? 'ph-fill' : 'ph'} ph-check-circle text-sm"></i><span>${n}/${m}</span>`;
-  const countTip = (n, m) => `${n} of ${m} outputs have a verdict`;
   const noted = (run, out) => !!stateOf(keyOf(run, out)).note?.trim();
   let swiper = null;
 
@@ -295,8 +305,8 @@
     + `${f.icon ? `<i class="ph ${esc(f.icon)}"></i>` : ''}${esc(f.label)}</span>`).join('');
 
   // A row, on one line so the list leaves the input its room: the run's
-  // title (its meta in the tip), its outputs' tabs (the kit draws them in
-  // data-ls-tabs) and, with verdicts, how many have one.
+  // title (its meta in the tip) and its outputs' tabs (the kit draws them in
+  // data-ls-tabs).
   function rowHTML(r) {
     if (r === SHARED) return `<div role="option" tabindex="-1" data-run="${SHARED}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
@@ -304,8 +314,7 @@
     const tip = [r.title, r.meta].filter(Boolean).join(' · ');
     return `<div role="option" tabindex="-1" data-run="${esc(r.id)}" aria-selected="false"
       class="flex min-h-9 cursor-pointer items-center gap-2 border-b border-base-200 px-2.5 py-0.5 outline-none hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] aria-selected:bg-primary/10">
-      <span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span>
-      ${judged ? `<span data-count data-title-tip="${countTip(doneOf(r), r.outputs.length)}" class="min-w-[8ch] justify-end ${countCls(doneOf(r), r.outputs.length)}">${countHTML(doneOf(r), r.outputs.length)}</span>` : ''}</div>`;
+      <span class="min-w-0 flex-1 truncate font-medium" data-title-tip="${esc(tip)}">${esc(r.title)}</span><span data-ls-tabs></span></div>`;
   }
 
   // The tag starts the statement's first line, so a narrow panel's wrapped
@@ -529,10 +538,96 @@
     }
   }
 
+  // ── the lineup ──────────────────────────────────────────────────────────
+  // A text as Markdown, through the Guide Renderer, its HTML cleaned as a
+  // sketch's is; plain text where marked did not load.
+  const md = new Map();
+  const mdHTML = t => {
+    if (!md.has(t)) {
+      const h = window.marked && window.GuideRender ? clean(window.GuideRender.render(t).html) : '';
+      md.set(t, h ? `<div class="${window.GuideRender.bodyClass('page')}" style="font-size:inherit;line-height:inherit">${h}</div>`
+        : `<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(t)}</p>`);
+    }
+    return md.get(t);
+  };
+  // A block belongs to the assignment its id names as a word, else to all.
+  const word = id => new RegExp('(^|[^a-z0-9])' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)', 'i');
+  const blocksFor = bs => bs.filter(b => { const a = LINEUP.find(x => word(x.id).test(b.id)); return !a || a === A; });
+  const mdBlocksHTML = bs => bs.map(b => `<section class="rounded-lg bg-base-300/40 px-3.5 py-2.5">
+        <p class="text-xs font-medium text-base-content/60">${esc(b.label || b.id)}</p>${mdHTML(b.text)}</section>`).join('');
+  const paneScroll = (big, inner) => `<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7'}">
+      <div class="flex flex-col gap-3">${inner}</div></div>`;
+  // The card's tabs, one choice for every card, so a swipe compares like
+  // with like; a card without the open one shows its first.
+  const ATABS = [{ id: 'diagram', label: 'Diagram', icon: 'ph-image' }, { id: 'report', label: 'Report', icon: 'ph-article' }, { id: 'input', label: 'Input', icon: 'ph-file-text' }];
+  let atab = 'diagram';
+  // A picture whole in the room it has, on white; a tap opens it full size.
+  function fitHTML(r, o) {
+    const p = o.picture, alt = esc(`${A.label}: ${r.title}`);
+    const body = p.src ? `<img src="${esc(p.src)}" alt="${alt}" class="block h-full w-full object-contain">`
+      : `<div class="h-full overflow-auto">${p.html}</div>`;
+    return `<button type="button" data-picture="${esc(keyOf(r.id, o.id))}" aria-label="Open ${alt} full size"
+        class="group relative block h-full w-full cursor-pointer rounded-lg border border-base-300 bg-white p-2 hover:border-primary">${body}
+        <i class="ph ph-arrows-out absolute top-1.5 right-1.5 rounded-sm bg-base-100/90 p-0.5 text-base-content/60 group-hover:text-primary"></i></button>`;
+  }
+  // The footer: the output's flair on one line, then its verdict, as icons
+  // whose tips name them, and its note; one row once there is room.
+  function footHTML(r, o) {
+    const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
+    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none border-t border-base-200 px-3 py-1.5">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 ${FAB_ROOM}">
+      ${flair ? `<span class="flex min-w-0 max-w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @2xl:flex-none">${flair}</span>` : ''}
+      <span class="flex min-w-0 flex-1 basis-48 items-center gap-2">
+      ${judged ? `<div class="join shrink-0" role="radiogroup" aria-label="${esc(P.question || 'Verdict')}">${P.verdicts.map(v => {
+        const on = s.verdict === v.verdict;
+        return `<button type="button" role="radio" aria-checked="${on}" aria-label="${esc(v.label || v.verdict)}" data-verdict="${esc(v.verdict)}"
+          data-title-tip-lead="${esc(v.label || v.verdict)}" data-title-tip="${esc(v.gloss || P.question || v.label)}"
+          class="btn btn-xs pointer-coarse:btn-sm join-item px-1.5 ${on ? tone(v.verdict).btn : 'border-base-300 bg-base-100 font-normal'}">${v.icon ? `<i class="ph ${esc(v.icon)}"></i>` : esc(v.label || v.verdict)}</button>`;
+      }).join('')}</div>` : ''}
+      <input data-note value="${esc(s.note)}" placeholder="Note" aria-label="Note" class="input input-xs pointer-coarse:input-sm min-w-0 flex-1 max-sm:text-base"></span>
+      </div></div>`;
+  }
+  // A run's card for the open assignment: its tabs over one pane and the
+  // footer; the shared input is its blocks for the assignment.
+  function lineupHTML(r, big) {
+    if (!r) return `<div data-arun="${SHARED}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${paneScroll(big, mdBlocksHTML(blocksFor(P.source.blocks)))}</div>`;
+    const o = outOf(r.id, A.id), bs = blocksFor(r.source.blocks);
+    const have = { diagram: !!o.picture, report: !!o.text?.trim(), input: bs.length > 0 };
+    const tabs = ATABS.filter(t => have[t.id]), on = have[atab] ? atab : tabs[0]?.id;
+    const bar = `<div class="flex-none px-3 pt-2.5"><div role="tablist" aria-label="${esc(r.title)}"
+        class="tabs tabs-box tabs-xs pointer-coarse:tabs-sm flex-nowrap bg-base-200 p-0.5 w-fit max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      ${tabs.map(t => `<button type="button" role="tab" data-atab="${t.id}" aria-selected="${t.id === on}"
+          class="tab flex-nowrap gap-1.5 whitespace-nowrap ${t.id === on ? 'tab-active' : ''}"><i class="ph ${t.icon}"></i>${t.label}</button>`).join('')}
+    </div></div>`;
+    const pane = on === 'diagram' ? `<div class="min-h-0 flex-1 p-3 pt-2">${fitHTML(r, o)}</div>`
+      : on === 'report' ? paneScroll(big, mdHTML(o.text))
+      : on === 'input' ? paneScroll(big, mdBlocksHTML(bs)) : '<div class="flex-1"></div>';
+    return `<div data-arun="${esc(r.id)}"${big ? ' data-big' : ''} class="flex h-full min-h-0 flex-col">${bar}${pane}${footHTML(r, o)}</div>`;
+  }
+  // Every card showing a lineup drawn again, after a tab or an assignment
+  // changed.
+  const redrawLineup = () => {
+    for (const c of document.querySelectorAll('[data-arun]')) {
+      const id = c.dataset.arun, el = c.parentElement;
+      el.innerHTML = lineupHTML(runOf(id), c.hasAttribute('data-big'));
+    }
+  };
+  // The assignments as pills, one line that scrolls sideways (rule 4).
+  function paintFilter() {
+    const f = $('filter');
+    if (!f || !LINEUP) return;
+    f.classList.replace('hidden', 'flex');
+    f.innerHTML = `<span class="shrink-0 text-xs font-medium text-base-content/60">Subject</span>
+      <div class="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Subject">
+      ${LINEUP.map(a => `<button type="button" role="radio" data-asg="${esc(a.id)}" aria-checked="${a === A}" data-title-tip="${esc(a.title)}"
+        class="btn btn-sm shrink-0 rounded-full ${a === A ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${esc(a.label)}</button>`).join('')}</div>`;
+  }
+
   // Every run's pictures as one deck, run by run, at the one tapped, each
-  // over its words; over an open deck it is a level down.
+  // over its words; over an open deck it is a level down. In a lineup, the
+  // open assignment's pictures alone.
   function openPictures(key) {
-    const all = P.runs.flatMap(r => r.outputs.filter(o => o.picture).map(o => ({ r, o })));
+    const all = P.runs.flatMap(r => r.outputs.filter(o => o.picture && (!A || o.id === A.id)).map(o => ({ r, o })));
     const start = Math.max(0, all.findIndex(x => keyOf(x.r.id, x.o.id) === key));
     const named = ({ r, o }) => ({ title: r.title, subtitle: o.title || 'Output ' + (r.outputs.indexOf(o) + 1) });
     const top = swipeDeck.top();
@@ -541,7 +636,8 @@
       index: i => ({ ...named(all[i]), group: all[i].r.id }),
       render: (i, slide) => {
         const { r, o } = all[i];
-        slide.innerHTML = `<div class="flex flex-col gap-3 text-xl leading-8">${pictureHTML(r, o, true)}<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(o.text)}</p></div>`;
+        slide.innerHTML = A ? pictureHTML(r, o, true)
+          : `<div class="flex flex-col gap-3 text-xl leading-8">${pictureHTML(r, o, true)}<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(o.text)}</p></div>`;
       },
     };
     return top ? swipeDeck.drill(top, opts) : swipeDeck.open(opts);
@@ -549,6 +645,7 @@
 
   // A card already showing the run keeps its input where it was and glides.
   function fill(el, r, o, big) {
+    if (LINEUP) { el.innerHTML = lineupHTML(r, big); return; }
     if (P.versions) { el.innerHTML = r ? versionsHTML(r, big) : scrollHTML(SHARED, big, blocksHTML(P.source.blocks)); return; }
     const was = el.querySelector(':scope > [data-scope]');
     const y = was?.dataset.scope === r.id ? was.querySelector('[data-pane="in"]').scrollTop : null;
@@ -609,11 +706,6 @@
     }
     for (const b of document.querySelectorAll(`mark[data-run="${CSS.escape(run)}"] [data-badge="${CSS.escape(out)}"]`))
       b.className = BADGE + ' ' + badgeTone(run, out, b.closest('[data-flag]')?.dataset.flag === out, b.dataset.role);
-    const count = $('list')?.querySelector(`[data-run="${CSS.escape(run)}"] [data-count]`);
-    if (count) {
-      const n = doneOf(runOf(run)), m = runOf(run).outputs.length;
-      count.className = 'min-w-[8ch] justify-end ' + countCls(n, m); count.innerHTML = countHTML(n, m); count.dataset.titleTip = countTip(n, m);
-    }
     for (const b of document.querySelectorAll(`[data-vnum="${CSS.escape(k)}"]`)) b.className = vnumCls(run, out);
     swiper?.tabs(run);
   }
@@ -661,8 +753,6 @@
   function paintHead() {
     const head = $('head');
     if (!P) { head.innerHTML = `<h1 class="text-lg font-semibold">Inspection</h1>`; return; }
-    const total = P.runs.reduce((a, r) => a + r.outputs.length, 0);
-    const done = P.runs.reduce((a, r) => a + doneOf(r), 0);
     const n = dirtyKeys().length;
     const status = S.saveErr ? `<span class="min-w-0 truncate text-sm text-error" data-title-tip="${esc(S.saveErr)}">${esc(S.saveErr)}</span>`
       : !S.target ? `<span class="text-sm text-base-content/60">Kept in this browser</span>`
@@ -671,16 +761,19 @@
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <i class="ph ph-list-checks shrink-0 text-xl text-primary"></i>
         <h1 class="line-clamp-2 min-w-0 text-lg leading-snug font-semibold" data-title-tip="${esc(P.title || 'Inspection')}">${esc(P.title || 'Inspection')}</h1>
-        ${judged ? `<span data-title-tip="${countTip(done, total)}" class="min-w-[10ch] ${countCls(done, total)}">${countHTML(done, total)}</span>` : ''}
       </div>
       <div class="flex min-w-0 items-center gap-2">${status}
         ${S.target ? `<button type="button" id="save" class="btn btn-sm btn-primary min-w-[6.5rem] shrink-0 gap-1" ${n && !S.saving ? '' : 'disabled'}>
           <i class="ph ph-floppy-disk"></i><span>${S.saving ? 'Saving' : n ? 'Save ' + n : 'Save'}</span></button>` : ''}
       </div>
-      ${P.question ? `<p class="w-full text-sm text-base-content/70">${esc(P.question)}</p>` : ''}`;
+      ${A ? `<p class="w-full truncate text-sm text-base-content/70" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
+        : P.question ? `<p class="w-full text-sm text-base-content/70">${esc(P.question)}</p>` : ''}`;
+    paintFilter();
   }
 
   // ── mount ───────────────────────────────────────────────────────────────
+  // A lineup's texts are Markdown; without marked they show as written.
+  if (LINEUP) try { await window.GuideRender.needMarked(); } catch {}
   paintHead();
   if (!P) {
     $('root').innerHTML = `<p class="p-2 text-error">${esc(S.err)}</p>`;
@@ -741,11 +834,10 @@
           aria: [`Output ${j + 1} of ${n}`, o.tag && (P.tagOf[o.tag]?.label || o.tag), v && (P.verdictOf[v]?.label || v), nt && 'noted'].filter(Boolean).join(', '),
         };
       },
-      // Room for a run's meta beside six tabs, and its count where verdicts
-      // are counted (rule 15).
-      // Versions have no tabs, so a row is its title and count, and the card
-      // keeps the room its outputs share.
-      wide: P.versions ? 'grid-cols-[minmax(0,280px)_minmax(0,1fr)]' : judged ? 'grid-cols-[minmax(0,380px)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,340px)_minmax(0,1fr)]',
+      // Room for a run's meta beside six tabs (rule 15). Versions have no
+      // tabs, so a row is its title, and the card keeps the room its
+      // outputs share.
+      wide: P.versions ? 'grid-cols-[minmax(0,280px)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,340px)_minmax(0,1fr)]',
       listMax: 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
       name: id => ({ title: runOf(id)?.title || 'Shared input' }),
       body: (id, el, out) => fill(el, runOf(id), outOf(id, out), false),
@@ -760,6 +852,10 @@
       if (pic) return openPictures(pic.dataset.picture);
       const vt = e.target.closest('[data-vtab]');
       if (vt) return pickVtab(vt);
+      const at = e.target.closest('[data-atab]');
+      if (at) { atab = at.dataset.atab; return redrawLineup(); }
+      const ag = e.target.closest('[data-asg]');
+      if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); return redrawLineup(); }
       const f = e.target.closest('[data-fold]');
       if (f) return openFold(f);
       const v = e.target.closest('[data-verdict]'), item = e.target.closest('[data-item]');
@@ -795,6 +891,7 @@
 </head>
 <body class="flex h-dvh flex-col gap-2.5 bg-base-200 p-3 max-sm:p-2">
   <header id="head" class="flex flex-none flex-wrap items-center gap-x-3 gap-y-0.5 px-1"></header>
+  <nav id="filter" aria-label="Filter" class="hidden flex-none items-center gap-2 px-1"></nav>
   <main id="root" class="flex min-h-0 flex-auto flex-col gap-2.5"><span class="loading loading-dots loading-md m-auto text-base-content/40"></span></main>
 </body>
 </html>
