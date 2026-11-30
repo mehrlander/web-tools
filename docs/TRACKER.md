@@ -15,7 +15,7 @@ Four kinds of file, all on `main`:
 - `assessments/YYYY-MM-DD.json`: optional dated assessment records, authored judgment about the tracker as a whole (see Assessment and refinement below).
 - `inquiries/<id>.md`: optional, one file per inquiry (see Inquiries below).
 
-Feature work follows GitHub flow on a branch as usual. Tracker changes operate in Real-time mode: task files, assessment records, inquiry files, and the generated rollups are committed directly to `main` and pushed to GitHub as you go, which is what makes the tracker shared. That path is the standing exception to an instruction to keep commits on the feature branch, and nothing else about a repo's branch or PR flow changes; the skill carries the push recipe.
+Feature work follows GitHub flow on a branch as usual. Tracker changes operate in Real-time mode: task files, assessment records, inquiry files, and the generated rollups are committed directly to `main` and pushed to GitHub as you go. That keeps one tracker shared across branches. This path is the standing exception to an instruction to keep commits on the feature branch. The tasks skill gives the push recipe.
 
 Scope a tracker to a workspace, a bounded area you keep coherent across sessions. A repo may have several (nested or sibling), each in its own directory; a repo whose work is coherent uses one.
 
@@ -183,7 +183,7 @@ The board generator does not read `assessments/`, the board does not render them
 
 ## Inquiries
 
-An inquiry is one question that several sessions hold positions on. Its record lets each session find the others' positions and the session that leads it. The file follows the task id scheme and frontmatter syntax and commits to `main` the same way. The board generator ignores it.
+An inquiry is one question that several sessions hold positions on. Its record lets each session find the others' positions and the session that leads it. The file follows the task id scheme and frontmatter syntax and commits to `main` as a task file does. The board generator ignores it.
 
 ```markdown
 ---
