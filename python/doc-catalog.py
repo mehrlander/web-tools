@@ -164,7 +164,7 @@ def link_index(parent, names):
         for f in dp.tracked(root):
             if os.path.splitext(f)[1].lower() not in TEXT_EXT:
                 continue
-            if name == "web-tools-private" and f.startswith("sessions/20"):
+            if name == "web-tools-private" and f.startswith(("sessions/20", "sessions/shards/")):
                 continue
             full = os.path.join(root, f)
             try:
