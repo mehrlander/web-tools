@@ -7,20 +7,20 @@ description: "Write the brief for delegated work, a worker session started with 
 
 ## Premise
 
-A worker session or a subagent knows only what its brief gives it. A rule the brief restates from memory can drift from the document that states it, so the brief links that document instead. Standing sessions, the long-running sessions that manage a [program](https://github.com/mehrlander/web-tools/blob/main/docs/CONSTELLATION.md#projects-and-research), write such briefs most often.
+A worker session or a subagent knows only what its brief gives it. A rule restated from memory can drift from the document that states it.
 
 ## Goal and output
 
-One brief, ready to pass as the `prompt` of `create_session` or of the Agent tool, with these parts in this order. Include only the parts the work needs.
+One brief, ready to pass as the `prompt` of `create_session` or of the Agent tool, with these parts in this order. Leave out a part the work has no content for.
 
-1. **Who and to whom.** "You are a worker for the <program> program's standing session (<session id>)." For a worker session, also an `append_system_prompt` telling the worker that it does one job and reports only to the standing session.
+1. **Who and to whom.** "You are a worker for the <program> program's standing session (<session id>)." A standing session is the long-running session that manages a [program](https://github.com/mehrlander/web-tools/blob/main/docs/CONSTELLATION.md#projects-and-research). For a worker session, also an `append_system_prompt` telling the worker that it does one job and reports only to the standing session.
 2. **Report.** When to report (drafts, blocked, done), by `send_message` to the session id, and what the caller needs back. The caller does not watch the worker's own chat.
 3. **The ask**, in the owner's words, quoted, with its time in UTC. Where the caller has no quote, say so in the brief rather than paraphrase.
 4. **Goal**, in one sentence naming the resulting capability. Give each worker one goal.
-5. **Read**: the documents and policies that govern the work, each as a link with the clause it is for. Where main lacks a governing document, link it on the branch that holds it.
+5. **Read**: the documents and policies that govern the work, each as a link with the clause it is for. Where the repository's main branch lacks a governing document, link it on the branch that holds it.
 6. **Evidence already checked**, by file and line.
 7. **Scope**: what is out, why, and who holds it (another worker, another program, the owner).
-8. **Record**: the tracker task or inquiry the work serves, in `tracker/tasks/` or `tracker/inquiries/`, and what to log there.
+8. **Record**: the tracker task or inquiry the work serves, in the repository's tracker ([TRACKER.md](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md)), and what to log there.
 9. **Branch, PR and authority**: the branch name, the draft PR, and what the worker may merge, close or approve, with the owner's authorization quoted where it exists.
 
 ## Process
@@ -31,7 +31,7 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
    - the [house policies](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md), cited as `h:<key>`;
    - [CONVERSATION.md](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md), for the PR guide and how a reply ends;
    - [doc-craft](../doc-craft/SKILL.md) and [user-calls](../user-calls/SKILL.md), for documentation;
-   - the repository's `CLAUDE.md`, for setup, the commit hook and tests.
+   - the repository's `CLAUDE.md` (in web-tools, [CLAUDE.md](https://github.com/mehrlander/web-tools/blob/main/CLAUDE.md)), for setup, the commit hook and tests.
 
    Where no document states a rule, keep the rule in the brief and tell the owner which rule has no document.
 4. **Hand over.** Send the brief. For a worker session, record its session id in the record from part 8.
