@@ -11,7 +11,6 @@ tab; a program is defined in
 | Area | Covers |
 | --- | --- |
 | Reply | what a reply hands over: its closing state, caption and links, stated in [`CONVERSATION.md`](../../docs/CONVERSATION.md) |
-| Forms | the standard way to show content of a kind: the standing forms in [`docs/forms/`](../../docs/forms/), the envelopes in [`docs/envelopes/`](../../docs/envelopes/README.md), and the Waiting view |
 | Resources | what a session is given to work with: the skills, agents, instructions and settings that reach it, each source listed in [`context-sources.csv`](../../docs/context-sources.csv) |
 | Automation | the hooks and scheduled jobs indexed in [`harness.csv`](../../docs/harness.csv) |
 | Skill Lab | the examples skills are built from, described in home's [`projects/skill-lab/README.md`](https://github.com/mehrlander/home/blob/main/projects/skill-lab/README.md) and shown on the [Skill Lab page](../../pages/skill-lab.html) |
@@ -32,7 +31,6 @@ A process is a recurring question or duty the program answers for;
 | Area | Measure | Working means |
 | --- | --- | --- |
 | Reply | web-tools-private `state/closings.json` on the `background` branch: the closing state each turn ends on, by day | the share of Choice needed closings falls, and a reply whose path is already clear closes on Ready to continue |
-| Forms | none yet; a candidate is the share of form pages classified in the UI codebook (`data/ui-units/`) | a form met mid-session is recognizable by its kind |
 
 ## Reviewers
 
@@ -45,7 +43,8 @@ change to a page also goes to
 ## Not this program's
 
 - How a page looks: the [html-style](../../skills/html-style/SKILL.md) skill.
-- Which link shows a changed page or file, and its measure: the Showing area of the
+- Which link shows a changed page or file, and the standard form for showing
+  content of a kind: the Showing and Forms areas of the
   [Content program](../content/README.md).
 - The prose rules in [`QUALIFIED-WRITING.md`](../../docs/QUALIFIED-WRITING.md) and the
   approval of documentation wording ([doc-craft](../../skills/doc-craft/SKILL.md)).
