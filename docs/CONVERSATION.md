@@ -13,7 +13,7 @@ substituting the current repo in URL templates.
   - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
   - the closing state.
 
-* **Closing state.** Use exactly one, last, understandable without the message it closes, and carrying each link it needs. It sets up what happens next. When work waits on the reader, it names the reader's action, even if the session could otherwise merge. It then ends with `Unblocks: <that work>.`, which on ⚖️ follows `Recommended:`. Otherwise it names the session's next step. Write the glyph at the start of the line, then a bold lead: the name as shown, or for 🔵 the question.
+* **Closing state.** Use exactly one, last, understandable without the message it closes, and carrying each link it needs. It sets up what happens next. When work waits on the reader, it names the reader's action, even if the session could otherwise merge. It then ends with `Unblocks: <that work>.` On ⚖️, that line follows `Recommended:`. Otherwise it names the session's next step. Write the glyph at the start of the line, then a bold lead: the name as shown, or for 🔵 the question.
   - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest. It never instructs the reader. When the next step is to merge the branch, lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
   - 🟡 **Pending:** Waiting on an action or dependency, not on direction.
