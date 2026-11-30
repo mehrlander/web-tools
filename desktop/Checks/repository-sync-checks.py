@@ -106,6 +106,32 @@ class RepositorySyncChecks(unittest.TestCase):
         self.assertEqual(self.run_sync()['updatedAt'], row['updatedAt'])
         self.assertEqual(self.run_sync()['state'], 'current')
 
+    def test_nested_default_folder_retains_relative_sync_observation(self):
+        container = self.root / 'project'
+        container.mkdir()
+        path = container / 'main'
+        self.local.rename(path)
+        self.local = path
+        self.entries = [self.entry(path)]
+        row = self.run_sync(root=self.root)
+        self.assertEqual((row['state'], row['folder']), ('updated', 'project/main'))
+        import repositories
+        source = {**self.source, 'mainSync': row, 'mainSyncBasis': {
+            'defaultBranch': 'main', 'target': self.target, 'branch': 'main', 'head': self.target,
+            'defaultFolders': ['project/main']}}
+        observation = repositories.main_sync_observation(source, [{'name': 'project/main', 'branch': 'main', 'head': self.target}])
+        self.assertEqual(observation['folder'], 'project/main')
+
+    def test_maintenance_published_during_activity_check_prevents_merge(self):
+        self.entries[0]['_root'] = self.root
+        self.state.mkdir()
+        def busy(_path, _profile):
+            (self.state / 'workspace-layout.json').write_text(json.dumps({
+                'schemaVersion': 1, 'recordedRoot': str(self.root.resolve()), 'aliases': {},
+                'maintenance': {'fixture/project': {'owner': 'fixture', 'phase': 'moving'}}}), encoding='utf-8')
+            return {'allow': True}
+        self.assert_blocked('workspace-maintenance', activity_probe=busy)
+
     def test_dirty_tracked_and_untracked_files_stay_untouched(self):
         (self.local / 'base.txt').write_text('owner edit', encoding='utf-8')
         (self.local / 'note.txt').write_text('local only', encoding='utf-8')

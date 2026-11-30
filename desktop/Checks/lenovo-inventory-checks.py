@@ -264,6 +264,19 @@ class PublicationChecks(Fixture):
     def head(self):
         return self.git(self.remote, 'rev-parse', 'background')
 
+    def test_container_private_checkout_is_resolved_and_censused(self):
+        original = self.repo_path
+        moved = self.root / 'private-staging'
+        original.rename(moved)
+        original.mkdir()
+        self.repo_path = original / 'main'
+        moved.rename(self.repo_path)
+        result = inventory.publish(self.root)
+        self.assertEqual(result['state'], 'published')
+        rows = self.git(self.remote, 'show', 'background:' + inventory.TARGET)
+        self.assertIn('web-tools-private/main\tcheckout\t', rows)
+        self.assertNotIn('web-tools-private/main/src/tracked.txt\t', rows)
+
     def test_first_publication_keeps_working_folder_and_index(self):
         (self.repo_path / 'src/tracked.txt').write_bytes(b'dirty working contents')
         (self.repo_path / 'staged.txt').write_bytes(b'staged')

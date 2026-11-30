@@ -73,6 +73,14 @@ jobs:
         run: python desktop/Checks/repository-checks.py
       - name: Check repository observation caching
         run: python desktop/Checks/repository-cache-checks.py
+      - name: Check mixed workspace layouts
+        run: python desktop/Checks/workspace-layout-checks.py
+      - name: Check preservation-first workspace relocation
+        run: python desktop/Checks/workspace-migration-checks.py
+      - name: Check scoped activity evidence
+        run: python desktop/Checks/workspace-activity-scope-checks.py
+      - name: Check public CLI workspace paths
+        run: python desktop/Checks/public-workspace-path-checks.py
       - name: Check automatic default-folder update safety
         run: python desktop/Checks/repository-sync-checks.py
       - name: Check fresh-fetch authorization and update results

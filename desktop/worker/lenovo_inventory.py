@@ -262,12 +262,23 @@ def replace_file(repository, base, blob):
     return text(repository, 'mktree', '-z', data=b'\0'.join(root.values()) + b'\0')
 
 
-def publish(root, repository=None, build=collect, clock=time.time):
-    repository = Path(repository) if repository else Path(root) / 'web-tools-private'
+def publish(root, repository=None, build=collect, clock=time.time, *, state=None):
+    from workspace_layout import resolve_repository, maintenance_reason, load_layout
+    def available():
+        # Avoid committing a partial folder census while any family is moving.
+        layout = load_layout(root, state)
+        return layout['valid'] and not layout['maintenance']
+    if not available():
+        return {'state': 'unavailable', 'path': TARGET, 'reason': maintenance_reason(root, state, 'mehrlander/web-tools-private') or 'workspace-maintenance'}
+    repository = Path(repository) if repository else resolve_repository(root, 'web-tools-private')
+    if repository is None:
+        raise InventoryError('Private inventory destination unavailable')
     if not approved_origin(repository):
         raise InventoryError('Private inventory destination unavailable')
     body = summary = None
     for attempt in range(4):
+        if not available():
+            return {**(summary or {}), 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
         try:
             git(repository, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-auto-maintenance',
                 '--no-write-fetch-head', 'origin', '+refs/heads/background:refs/remotes/origin/background')
@@ -282,6 +293,8 @@ def publish(root, repository=None, build=collect, clock=time.time):
                 return {'state': 'throttled', 'path': TARGET, 'retryAt': int(changed) + INTERVAL}
         if body is None:
             body, summary = build(root)
+        if not available():
+            return {**(summary or {}), 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
         blob = text(repository, 'hash-object', '--stdin', data=body)
         if blob == old:
             return {**summary, 'state': 'unchanged', 'path': TARGET}
@@ -292,6 +305,8 @@ def publish(root, repository=None, build=collect, clock=time.time):
         if not re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', commit):
             raise InventoryError('Inventory commit unavailable')
         try:
+            if not available():
+                return {**summary, 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
             git(repository, 'push', '--quiet', 'origin', commit + ':refs/heads/background')
             return {**summary, 'state': 'published', 'path': TARGET, 'commit': commit}
         except InventoryError:

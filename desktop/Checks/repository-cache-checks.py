@@ -93,6 +93,28 @@ class RepositoryCacheChecks(unittest.TestCase):
         self.assertNotIn('fixture-secret', record)
         self.assertNotIn(str(self.base), json.dumps(value))
 
+    def test_nested_duplicate_main_names_have_separate_cached_rows_and_stable_aliases(self):
+        import workspace_layout
+        first = self.checkout('alpha/main')
+        second = self.checkout('beta/main')
+        initial = self.snapshot()
+        rows = initial['repositories'][0]['checkouts']
+        self.assertEqual({row['name'] for row in rows}, {'alpha/main', 'beta/main', 'project'})
+        self.assertEqual(len({row['key'] for row in rows}), 3)
+        self.calls.clear()
+        self.snapshot()
+        self.assertEqual(self.identity_calls(), [])
+        self.state.mkdir(exist_ok=True)
+        (self.state / 'workspace-layout.json').write_text(json.dumps({
+            'schemaVersion': 1, 'recordedRoot': str(self.root.resolve()),
+            'aliases': {'alpha/main': 'alpha-main'}, 'maintenance': {}}), encoding='utf-8')
+        self.calls.clear()
+        rows = self.snapshot()['repositories'][0]['checkouts']
+        self.assertEqual(self.identity_calls(), [])
+        first_row = next(row for row in rows if row['path'] == 'alpha/main')
+        self.assertEqual(first_row['key'], repos.key(str((self.root / 'alpha-main').resolve()).lower()))
+        self.assertEqual(first_row['displayName'], 'main')
+
     def test_branch_and_uncommitted_status_are_never_cached(self):
         self.snapshot()
         self.calls.clear()

@@ -33,6 +33,8 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 from urllib.parse import unquote
+from pathlib import Path
+from web_tools_workspace_paths import estate_root, resolve_repository
 
 REPOS = ["web-tools", "home", "budget-drs", "chat-histories", "web-tools-private"]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -123,8 +125,8 @@ def edit_attrs(root, paths):
 class Repo:
     """One checkout's declarations, read once."""
 
-    def __init__(self, parent, name):
-        self.name, self.root = name, os.path.join(parent, name)
+    def __init__(self, root, name):
+        self.name, self.root = name, str(root)
         self.md = dp.tracked(self.root, "*.md")
         self.declared = dp.research(self.root)
         m = manifest(self.root)
@@ -155,12 +157,12 @@ class Repo:
         return r
 
 
-def link_index(parent, names):
+def link_index(roots):
     """{(repo, path): {(repo, file), ...}} for every file that names the path."""
     index = defaultdict(set)
-    names = set(names)
+    names = set(roots)
     for name in names:
-        root = os.path.join(parent, name)
+        root = str(roots[name])
         for f in dp.tracked(root):
             if os.path.splitext(f)[1].lower() not in TEXT_EXT:
                 continue
@@ -227,14 +229,15 @@ def main(argv):
         else:
             args.append(a)
         i += 1
-    if not args:
-        print(__doc__, file=sys.stderr)
+    parent = Path(args[0]).absolute() if args else estate_root(Path(HERE).parent)
+    lookups = args[1:] if args else []
+    names = list(dict.fromkeys(REPOS + ([opts['repo']] if opts['repo'] else [])))
+    roots = {name: path for name in names if (path := resolve_repository(parent, name)) is not None}
+    present = list(roots)
+    if opts['repo'] and opts['repo'] not in roots:
+        print(f"doc-catalog: no {opts['repo']} checkout under {parent}", file=sys.stderr)
         return 2
-    parent, lookups = os.path.abspath(args[0]), args[1:]
-    present = [n for n in REPOS if os.path.isdir(os.path.join(parent, n, ".git"))]
-    if opts["repo"] and opts["repo"] not in present:
-        present.append(opts["repo"])
-    repos = {n: Repo(parent, n) for n in present}
+    repos = {n: Repo(roots[n], n) for n in present}
 
     if lookups:
         wanted = []
@@ -254,7 +257,7 @@ def main(argv):
         by_repo[name].append(rel)
     for name, paths in by_repo.items():
         repos[name].attrs = edit_attrs(repos[name].root, paths)
-    links = link_index(parent, present)
+    links = link_index(roots)
     rows = [repos[name].row(rel, links) for name, rel in wanted]
 
     out = open(opts["csv"], "w", newline="", encoding="utf-8") if opts["csv"] else sys.stdout
