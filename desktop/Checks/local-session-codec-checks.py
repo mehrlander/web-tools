@@ -226,7 +226,7 @@ class CodecChecks(unittest.TestCase):
              patch.object(activity.inventory, 'text', side_effect=text), \
              patch.object(activity, 'replace_files', side_effect=replace), \
              patch.object(codec, 'THRESHOLD', 1024):
-            result = activity.publish(Path('.'), {new_path: codec.encode(fresh)}, 'main', 'Fixture')
+            result = activity._publish(Path('.'), {new_path: codec.encode(fresh)}, 'main', 'Fixture')
         self.assertEqual(result, 'published')
         self.assertEqual(set(captured), {path})
         self.assertIn('evidence_encoding', json.loads(captured[path]))
@@ -417,7 +417,7 @@ class ChunkChecks(unittest.TestCase):
              patch.object(activity.inventory, 'text', side_effect=text), \
              patch.object(activity, 'replace_files', side_effect=replace), \
              patch.object(codec, 'THRESHOLD', 1024), patch.object(codec, 'CHUNK_BYTES', 97):
-            self.assertEqual(activity.publish(Path('.'), incoming, 'main', 'Fixture'), 'published')
+            self.assertEqual(activity._publish(Path('.'), incoming, 'main', 'Fixture'), 'published')
         self.assertEqual(len(writes), 1)
         self.assertIn(path, captured)
         self.assertNotIn(new_path, captured)

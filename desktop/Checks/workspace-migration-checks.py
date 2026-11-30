@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'worker'))
 import workspace_migration as migration
+import workspace_migration_runtime as runtime
 from repository_process import GIT_EXECUTABLE
 
 
@@ -206,6 +207,11 @@ class WorkspaceMigrationChecks(unittest.TestCase):
         self.transport = patch.object(migration.repositories, 'git', fixture_git)
         self.transport.start()
         self.addCleanup(self.transport.stop)
+        # Runtime adoption is mocked only within this disposable fixture class.
+        # Production never infers adoption from an injected activity callback.
+        self.runtime_probe = patch.object(runtime, 'probe', return_value={'allow': True, 'reason': None, 'evidence': {'fixture': True}})
+        self.runtime_probe.start()
+        self.addCleanup(self.runtime_probe.stop)
 
     def plan(self, **kwargs):
         return migration.create_plan(self.root, self.state, 'project', activity_probe=kwargs.pop('activity_probe', idle), **kwargs)
