@@ -100,11 +100,11 @@ parts start differently, produce different things, or will be measured or
 improved separately.
 
 A program is a process with a charter, governed files and a standing manager
-session. Its charter's Processes table lists its sub-processes, and its
+session. Its charter's Processes table lists its sub-processes. Its
 `manager.md` gives each one's steps, as
 [Discovery's manager.md](../programs/discovery/manager.md) does. A sub-process
 that accumulates material can gain its own folder inside the program's folder.
-Any process can gain a charter and a manager session, and it is then a program.
+Any process that gains a charter and a manager session becomes a program.
 
 Research keeps a question together with what was tried or gathered, the
 findings, and the material that lets someone inspect them. It lives outside
