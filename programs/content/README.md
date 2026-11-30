@@ -1,6 +1,6 @@
 # Content
 
-Content governs how the owner's writing and pages read. The files the content program governs are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
+Content governs how the owner's writing and pages read and how they are shown. The files the content program governs are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
 
 ## Areas
 
@@ -9,6 +9,7 @@ Content governs how the owner's writing and pages read. The files the content pr
 | Writing | the prose rules in [`QUALIFIED-WRITING.md`](../../docs/QUALIFIED-WRITING.md) and the approval of documentation wording under [doc-craft](../../skills/doc-craft/SKILL.md) |
 | Documents | each document's words and edits over time, in [`data/doc-growth/`](../../data/doc-growth/). The document audit's [process model](https://github.com/mehrlander/home/blob/main/projects/text/doc-audit/process/index.html), in home, sets the steps that check a document's wording |
 | Pages | how a page looks, in the [html-style](../../skills/html-style/SKILL.md) skill, and what a page is built from. The UI codebook in [`data/ui-units/`](../../data/ui-units/codebook.md) names each page's parts and the layout its main region takes. The browser modules in [`lib/kits/`](../../lib/kits/) are indexed in [`kits.csv`](../../docs/kits.csv). Observations about page design that are not yet rules collect in the Lists view's [UI insights](https://mehrlander.github.io/web-tools/app/?view=lists&tab=ui-insights) list |
+| Showing | the link that opens a page or file for its reader: each way of showing, in [`showing.md`](../../docs/showing.md) and [`showing-mechanisms.csv`](../../docs/showing-mechanisms.csv), and [`showing.py`](../../python/showing.py), which picks the link for a branch's changes |
 
 ## Processes
 
@@ -21,7 +22,9 @@ A process is a recurring question or duty the program answers for; [`manager.md`
 
 ## Measures
 
-None yet.
+| Area | Measure | Working means |
+| --- | --- | --- |
+| Showing | web-tools-private [`state/render-links.json`](https://github.com/mehrlander/web-tools-private/blob/background/state/render-links.json) on the `background` branch: each day's turns that changed a page, sorted by what the replies after the turn's last page edit handed over: a link to the page, a link to another page, a "No render link" line, a screenshot, or none | every turn that changed a page hands over a render link to it, or says why none reaches and sends a screenshot |
 
 ## Reviewers
 
@@ -29,5 +32,5 @@ A proposed change to a governed file goes to [owner-proxy](../../skills/agents/o
 
 ## Not this program's
 
-- A reply and the links it hands over: the [Sessions](../sessions/README.md) program.
+- What a reply must hand over, its links included: the [Sessions](../sessions/README.md) program.
 - Which documents exist and what each is for, kept in [`docs.csv`](../../docs/docs.csv), and the prose two files repeat, kept in [`themes.csv`](../../docs/themes.csv): the [Alignment](../alignment/README.md) program.

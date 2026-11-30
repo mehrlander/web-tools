@@ -109,7 +109,7 @@
     {
       "name": "sessions",
       "label": "Sessions",
-      "scope": "replies and render links, session records and history, the plugin, hooks and scheduled jobs",
+      "scope": "replies, session records and history, the plugin, hooks and scheduled jobs",
       "icon": "programs/sessions/icon.svg",
       "emoji": "🎙️",
       "session": "session_01Ug8CX9xPk1ZyngCSXmxb2a",
@@ -118,7 +118,6 @@
       "governs": [
         "docs/CONVERSATION.md",
         "skills/claude-markdown/",
-        "skills/look-markers/",
         "skills/hooks/",
         ".claude/",
         ".claude-plugin/",
@@ -140,13 +139,6 @@
         "GEMINI.md",
         "docs/machines.md",
         "docs/machines.csv",
-        "docs/showing.md",
-        "docs/showing-mechanisms.csv",
-        "docs/showing-consolidation.md",
-        "docs/routes.json",
-        "python/showing.py",
-        "python/look-link.py",
-        "pages/toss-render.html",
         "skills/screenshot-review/",
         "skills/show-diff/",
         "docs/forms/",
@@ -169,8 +161,7 @@
         "pages/skill-lab.html"
       ],
       "measures": [
-        "mehrlander/web-tools-private@background:state/closings.json",
-        "mehrlander/web-tools-private@background:state/render-links.json"
+        "mehrlander/web-tools-private@background:state/closings.json"
       ],
       "reviewers": [
         "portable:owner-proxy",
@@ -178,7 +169,6 @@
         "portable:house-style-critic"
       ],
       "views": [
-        "?view=map&tab=showing",
         "?view=waiting",
         "?view=map&tab=agents",
         "?view=map&tab=context",
@@ -195,10 +185,6 @@
       ],
       "areas": [
         { "name": "Reply", "icon": "ph-chat-circle-text", "panels": [{ "kind": "measure" }] },
-        { "name": "Showing", "panels": [
-          { "kind": "measure" },
-          { "kind": "gallery", "registry": "docs/showing-mechanisms.csv", "label": "label", "glyph": "glyph" }
-        ] },
         { "name": "Forms", "icon": "ph-cards", "panels": [
           { "kind": "gallery", "registry": "data/ui-units/codes.csv", "where": { "axis": "^answer$" }, "label": "name", "icon": "icon" },
           { "kind": "gallery", "registry": "docs/docs.csv", "where": { "path": "^docs/envelopes/(?!README)[^/]+\\.md$" }, "label": "path" }
@@ -329,7 +315,7 @@
     {
       "name": "content",
       "label": "Content",
-      "scope": "writing rules, docs and pages",
+      "scope": "writing rules, docs, pages and how they are shown",
       "icon": "programs/content/icon.svg",
       "emoji": "🌱",
       "session": "session_01Ug8CX8EkCAFrqStmn38YoP",
@@ -340,7 +326,18 @@
         "data/doc-growth/",
         "skills/html-style/",
         "data/ui-units/codebook.md",
-        "docs/kits.csv"
+        "docs/kits.csv",
+        "docs/showing.md",
+        "docs/showing-mechanisms.csv",
+        "docs/showing-consolidation.md",
+        "docs/routes.json",
+        "python/showing.py",
+        "python/look-link.py",
+        "pages/toss-render.html",
+        "skills/look-markers/"
+      ],
+      "measures": [
+        "mehrlander/web-tools-private@background:state/render-links.json"
       ],
       "reviewers": [
         "portable:owner-proxy",
@@ -349,6 +346,7 @@
       ],
       "views": [
         "?view=map&tab=growth",
+        "?view=map&tab=showing",
         "?view=map&tab=peeves",
         "?view=map&tab=policy",
         "?view=map&tab=model",
@@ -371,6 +369,10 @@
         ] },
         { "name": "Pages", "icon": "ph-browser", "panels": [
           { "kind": "gallery", "registry": "pages/pages.csv", "where": { "top": "^main$" }, "label": "label", "href": "href" }
+        ] },
+        { "name": "Showing", "panels": [
+          { "kind": "measure" },
+          { "kind": "gallery", "registry": "docs/showing-mechanisms.csv", "label": "label", "glyph": "glyph" }
         ] }
       ]
     },
