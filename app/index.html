@@ -2926,6 +2926,7 @@ function app(){ return {
   hubManifest: null,
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
+  docsSeen: false, // mount the Docs pane (held documentation) on its first visit, and keep it
   usageSeen: false, // mount the Usage pane on its first visit, and keep it
   tendingTab: '',   // '' (Open) | 'settled'
   tendingItem: '',  // a finding's note id, when a link names one
@@ -6849,6 +6850,8 @@ function app(){ return {
     // Usage: where token spending goes across the sessions, an Activity pill.
     // Its five readings are pills inside the pane, with no address.
     { key: 'usage', open(){ this.goUsage(); } },
+    // Docs: the documentation edits held for sign-off, an Activity pill.
+    { key: 'docs', open(){ this.goDocs(); } },
     // The Search view's address carries the ran search (sq + friends, stamped
     // from searchSeed, which the view updates on each run) AND the file open in
     // it (sfile, an owner/repo[@ref]:path address), so the screen can be shared
@@ -7476,7 +7479,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'docs', 'usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7549,7 +7552,7 @@ function app(){ return {
       // ?view=branches resolves to Branches, and the pill row leads with
       // Sessions, since a chip that moves is a target a reader has to
       // learn twice.
-      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'docs', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goSessions() },
       // Waiting: the owner's queue, user calls and proposed edits. Standing
       // with a token, since proposed edits are rarely none and counting them
@@ -8024,6 +8027,8 @@ function app(){ return {
   // Usage reads the session store's usage extracts itself, on its first
   // visit; mounted then and kept (usageSeen), as Compactions is.
   goUsage(){ this.estateSeen = true; this.usageSeen = true; this.view = 'usage'; this.syncUrl(); },
+  // Docs reads the open documentation calls itself, on its first visit.
+  goDocs(){ this.estateSeen = true; this.docsSeen = true; this.view = 'docs'; this.syncUrl(); },
   // `repo` is a filter a Repos card or a branch row hands in, deliberately not
   // stamped: it narrows a reading, and a shared link should open the whole set.
   goTending(opts = {}){
