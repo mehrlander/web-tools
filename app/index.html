@@ -6837,10 +6837,9 @@ function app(){ return {
     { key: 'proposals', open(){ this.goProposals(); } },
     // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
     // decision, merge, other) and the call in view (`call`). ?view=waiting,
-    // its name until 2026-11-30, opens it and is rewritten to ?view=calls.
+    // its name until 2026-11-30, is read as calls (urlParams).
     { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || ''); },
       stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab); } },
-    { key: 'waiting', open(u){ this.goWaiting(u.call, u.tab || ''); } },
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
@@ -7020,7 +7019,9 @@ function app(){ return {
              // `?app=` names its own route, so it implies view=app: the dispatch
              // in routeFromUrl keys on url.view, and a short address that named
              // no view would find no row to open and fall through to the estate.
-             view: p.get('view') || (p.has('app') ? 'app' : null),
+             // ?view=waiting is the Calls view's name until 2026-11-30, read
+             // as calls so an old link opens it and is rewritten.
+             view: (p.get('view') === 'waiting' ? 'calls' : p.get('view')) || (p.has('app') ? 'app' : null),
              path: p.get('path') || '',
              app: p.get('app') || '', on: p.get('on') || '',
              project: p.get('project') || '', tab: p.get('tab') || '',
