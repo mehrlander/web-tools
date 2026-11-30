@@ -82,6 +82,30 @@ test('element capture lets the renderer measure the picked node', async () => {
   assert.match(window.DomShot.filename(node, 'element'), /^shot-test-element-.*\.png$/);
 });
 
+for (const mode of ['viewport', 'page']) {
+  test(mode + ' capture can restrict content to a shared-document surface', async () => {
+    const { window, calls } = boot();
+    const doc = window.document, scope = doc.getElementById('subject');
+    const drawer = doc.createElement('aside');
+    drawer.innerHTML = '<iframe></iframe>';
+    drawer.getBoundingClientRect = () => ({ left: 0, top: 0, right: 390, bottom: 600, width: 390, height: 600 });
+    doc.body.appendChild(drawer);
+    const result = await window.DomShot.capture(doc.documentElement, { mode, scope });
+    assert.equal(calls.length, 1, 'the drawer is outside the captured surface');
+    assert.equal(calls[0].node, scope);
+    assert.deepEqual([result.cssWidth, result.cssHeight], [390, mode === 'page' ? 12000 : 844]);
+    assert.ok(!result.warnings.some(w => /embedded frame/.test(w)), 'omission warnings describe only the surface');
+  });
+}
+
+test('a scope from another document is rejected before rendering', async () => {
+  const { window, calls } = boot();
+  const other = window.document.implementation.createHTMLDocument('Other');
+  await assert.rejects(window.DomShot.capture(window.document.body, { mode: 'page', scope: other.body }),
+    /scope must be an element in the captured document/);
+  assert.equal(calls.length, 0);
+});
+
 test('element capture renders at the scale the caller asked for, not the device ratio', async () => {
   const { window, calls } = boot();
   const r = await window.DomShot.capture(window.document.getElementById('subject'), { mode: 'element', scale: 1 });
