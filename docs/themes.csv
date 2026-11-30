@@ -85,8 +85,6 @@ skills/doc-audit/SKILL.md,skills/passage-reading/SKILL.md,3,,md https github com
 skills/design-sprint/SKILL.md,skills/tree/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,227
 skills/design-sprint/SKILL.md,skills/tend/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,227
 skills/design-sprint/SKILL.md,skills/html-style/SKILL.md,3,,https github com mehrlander web tools blob main docs forms readme md,10,227
-skills/default/SKILL.md,skills/html-style/SKILL.md,3,,https github com mehrlander web tools blob main docs forms readme md,10,227
-skills/default/SKILL.md,skills/design-sprint/SKILL.md,3,,https github com mehrlander web tools blob main docs forms readme md,10,227
 skills/agents/house-style-critic.md,skills/agents/peeves-critic.md,3,true,do not rewrite name the fix in one clause only where the,10,227
 python/swarm/bold.md,python/swarm/dome.md,3,,write json lines to the output path one edit per line;run the check command and fix every line it reports,10,227
 programs/alignment/manager.md,skills/tend/SKILL.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,227
