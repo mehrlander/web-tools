@@ -289,6 +289,7 @@
         "docs/themes.csv",
         "docs/glossary/terms.csv",
         "docs/glossary/senses.csv",
+        "skills/term-explorer/",
         "lib/kits/lists.js"
       ],
       "measures": [
