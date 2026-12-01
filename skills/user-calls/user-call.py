@@ -711,6 +711,11 @@ def parse_report(text):
             run["verdict"] = "pass"
         return run
     trips, prose, entry = [], [], None
+    # A section that opens with None has no trips; what follows it, such as
+    # trips the critic weighed and did not report, is commentary.
+    body = [x for x in secs["trips"] if x.strip()]
+    if body and re.match(r"\s*\**none\b", body[0], re.I):
+        secs = {**secs, "trips": body[:1]}
     for line in secs["trips"]:
         t = trip_of(line) if line.strip() else None
         if t:
