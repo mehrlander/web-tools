@@ -2,7 +2,7 @@
 // a critic run that found more than one thing, and the Talk toggle in the
 // header row of its card
 // tapped, so the card shows the call's talk page: the critic's runs as
-// sections, the latest open, then the comments and the box to add one.
+// sections, nothing folded, then the comments and the box to add one.
 import base from './calls-docs.mjs';
 const form = () => {
   const d = Alpine.$data([...document.querySelectorAll('[x-data]')].find((e) => e.getAttribute('x-data').startsWith('waiting')));
