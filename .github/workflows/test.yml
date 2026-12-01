@@ -82,14 +82,14 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # Ordinary checks split the suite's files in two (node --test-shard), one
-    # half per runner, so the check takes about half as long. An observed or
+    # Ordinary checks split the suite's files in three (node --test-shard), one
+    # part per runner. Measured on PR #1627: two parts took 1:56 and 2:18. An observed or
     # preflight run needs one whole run, so it keeps a single unsplit job,
     # shard 0.
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && '[0]' || '[1, 2]') }}
+        shard: ${{ fromJSON(((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && '[0]' || '[1, 2, 3]') }}
     # Main's observed suite took 570 seconds in run 46173042390. PR run
     # 46184956755 took 593 seconds overall, including 48 for repository checks.
     # Allow twelve minutes for ordinary checks and twenty for observed or
@@ -146,7 +146,7 @@ jobs:
           elif [ "$SHARD" = 0 ]; then
             npm test
           else
-            npm test -- --test-shard=$SHARD/2
+            npm test -- --test-shard=$SHARD/3
           fi
           node --input-type=module -e 'import os from "node:os"; import {dependencyFingerprint} from "./node/testing/records.mjs"; console.log("Verification runtime: " + JSON.stringify({node: process.versions.node, platform: process.platform, arch: process.arch, default_concurrency: Math.max(1, os.availableParallelism() - 1), dependency_fingerprint: dependencyFingerprint(process.cwd())}))'
 
