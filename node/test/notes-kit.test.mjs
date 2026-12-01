@@ -268,3 +268,9 @@ test('a note may vote up or down on a user call, or withdraw with an empty vote,
   assert.throws(() => N.make({ about: 'a/b', text: 'x', author: 'me', vote: 'agrees' }), /vote/);
   assert.deepEqual([...N.VOTES], ['up', 'down']);
 });
+
+test('a note may be a run note, the record a program run leaves, and no other kind', () => {
+  assert.equal(N.make({ about: 'a/b:programs/x/README.md', text: 'Run of today.', author: 'me', kind: 'run' }).kind, 'run');
+  assert.equal('kind' in note('a/b', 'plain'), false, 'a plain note carries no kind');
+  assert.throws(() => N.make({ about: 'a/b', text: 'x', author: 'me', kind: 'chat' }), /kind/);
+});

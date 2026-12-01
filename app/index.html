@@ -2427,7 +2427,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          scroll: the view is two containers that split its height, a list
          beside or over a strip of detail cards, and each scrolls inside itself. -->
     <div x-show="view==='calls'" data-pane="calls" class="h-full overflow-hidden">
-      <div class="h-full px-3 py-3 lg:p-6">
+      <div class="h-full px-4 py-3 lg:p-6">
         <template x-if="waitingSeen">
           <div x-data="waiting()" class="h-full"></div>
         </template>
@@ -2629,7 +2629,10 @@ const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context
                       growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments' };
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
-const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'notes'];
+const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk'];
+// The Talk tab was the Notes tab until 2026-11-30; an older address still
+// names it so, and opens Talk.
+const programTabOf = tab => tab === 'notes' ? 'talk' : tab;
 const mapCtxOf = get => Object.fromEntries(Object.keys(MAP_CTX_TAB).map(k => [k, get(k) || '']));
 // The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,
 // ping, note) or a created list's file name without .json, which is the
@@ -8052,6 +8055,7 @@ function app(){ return {
     if (!n) return this.goMap('programs');
     if (this.programName && n !== this.programName) { this.programBoard = ''; this.programPick = ''; }
     this.programName = n;
+    tab = programTabOf(tab);
     this.programTab = PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = !this.programTab && area ? String(area) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
@@ -8066,6 +8070,7 @@ function app(){ return {
   // A tab tap from inside program(): stamped, so back and forward walk the
   // tabs. A tab leaves the picked area behind, as the address does.
   goProgramTab(tab){
+    tab = programTabOf(tab);
     if (!PROGRAM_TABS.includes(tab)) return;
     const next = tab === PROGRAM_TABS[0] ? '' : tab;
     if (next !== this.programTab) this.programArea = '';
