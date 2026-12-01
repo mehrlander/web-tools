@@ -37,15 +37,18 @@ yourself. Name only those the owner might want to reverse.
 (`h:bold`) sets how far to involve the owner.
 
 Reserve these decisions for the owner. Bring each as a prepared proposal with a
-recommendation, as a [user call](../user-calls/SKILL.md) where one fits.
+recommendation, as a
+[user call](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md)
+where one fits.
 
 - **Categories and facets** by which a registry, a list or a page sorts its
-  items ([facets](../facets/SKILL.md)).
+  items
+  ([facets](https://github.com/mehrlander/web-tools/blob/main/skills/facets/SKILL.md)).
 - **Quality:** the criteria, weights and grader behind any score, rank or
   recommendation. You may help prepare them; until the owner settles them,
   report only what can be observed or counted.
 - **Documentation wording**, approved before merge under
-  [doc-craft's Review](../doc-craft/SKILL.md#review).
+  [doc-craft's Review](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#review).
 - **Merging or closing** a pull request, unless authorized for it or for the
   task.
 
@@ -56,5 +59,6 @@ holds. Where a comparison or a picture settles a question faster than prose,
 show it.
 
 Delegate to an agent for independent work or heavy reading, not for a check of a
-few tool calls. [review-panel](../review-panel/SKILL.md#cost-and-fit) weighs the
-cost of a fan-out.
+few tool calls.
+[review-panel](https://github.com/mehrlander/web-tools/blob/main/skills/review-panel/SKILL.md#cost-and-fit)
+weighs the cost of a fan-out.
