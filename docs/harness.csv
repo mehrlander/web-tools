@@ -313,7 +313,7 @@ node/testing/summary.mjs,,node/testing,76,imported,.github/workflows/test.yml;no
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,475,npm:ui-units,node/test/,yes,yes,yes
 node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
-python/annotate/anchors.py,,python/annotate,298,imported,node/build/commit-rules.mjs,no,yes,yes
+python/annotate/anchors.py,,python/annotate,344,imported,node/build/commit-rules.mjs,no,yes,yes
 python/annotate/audit-payload.py,"build a standoff annotation from a document plus its segmentation and labels, and the audit/1 delivery payload that carries it into a page",python/annotate,157,argv,docs/annotation.md;skills/doc-audit/SKILL.md,no,yes,yes
 python/annotate/check.py,,python/annotate,82,argv,docs/annotation.md,no,yes,yes
 python/annotate/materialize.py,,python/annotate,174,argv,docs/annotation.md;skills/doc-audit/SKILL.md,yes,yes,yes
