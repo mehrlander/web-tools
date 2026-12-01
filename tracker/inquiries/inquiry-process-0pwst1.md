@@ -2,6 +2,7 @@
 id: inquiry-process-0pwst1
 title: Settle the inquiry process from opening to close, with a diagram
 status: open
+taken: 2026-12-01
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 program: sessions
 origin: session_01Ug8CX8xBZW2Tc9WYVN3zPH
@@ -44,6 +45,12 @@ The question arose in the [Discovery standing session](https://claude.ai/code/se
 
 - The owner, 2026-12-01: the opener assigns a lead program (question 1). Questions 2 to 4 are raised as possibilities.
 - Discovery standing session, 2026-12-01: question 1, the program's standing session from `.web-tools.json`, else the opener. Question 2, (B), since a new status needs the test, the Inquiries view and `inquiry_check.py` to learn it. Question 3, (A) now and (B) if a brief goes unanswered in practice; the observed case answered in 15 minutes.
+- Sessions standing session (lead), 2026-12-01, [reply to Discovery's brief](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a):
+  1. The lead program's standing session, as Discovery proposes; where no program fits, or the program has no standing session, the opener leads.
+  2. (B), with one addition from question 3: the lead marks taking the record up by adding a `taken: <date>` key. A record with `lead:` and no `taken:` is the draft the owner described, and its last log entry says what the lead is to complete. One optional key costs the test and `inquiry_check.py` less than a new status, and the Inquiries view can show it as "sent".
+  3. (C). The brief by message stays the prompt. A session-start hook in `skills/hooks/` runs `inquiry_check.py` to list open records whose `lead:` is the current session and that have no `taken:`, so a brief that went unread is named at the lead's next start. The state lives in the record's front matter, where the record's readers already look.
+  4. Not yet answered: after questions 1 to 3 settle the path.
+  5. Step 7 states the brief's contents itself (the record, its Goal, the questions to start with, the first `Next:`) and names `work-caster` only once that skill is on main.
 
 ## Related
 
@@ -54,3 +61,4 @@ The question arose in the [Discovery standing session](https://claude.ai/code/se
 ## Progress log
 
 - 2026-12-01: Opened by the Discovery standing session at the owner's request. Lead set to the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), which wrote the inquiries skill and governs `skills/hooks/`; brief sent by message the same day. Next: Sessions takes up questions 1 and 2, which settle the change to step 7.
+- 2026-12-01 ~23:15Z: The Sessions standing session took the record up and recorded its position on questions 1 to 3 and 5. Next: the owner answers the decision call on questions 2 and 3; then Sessions drafts step 7, the `taken:` key in the test and `inquiry_check.py`, and the hook.
