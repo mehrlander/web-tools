@@ -7,13 +7,11 @@ description: "Open, keep and tend inquiry records, the files in tracker/inquirie
 
 ## Premise
 
-An inquiry record is a Markdown file at `tracker/inquiries/<id>.md`, committed to `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps the record; the owner closes it. Sessions picking up the question read it, the Web Tools app's Inquiries view (`?view=inquiries`) lists it, and [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter and that `## Progress log` comes last.
-
-A record is read by sessions that did not write it, often days later. It serves them when its sections sit where they expect, its pull request states are dated, and records on overlapping questions link each other.
+An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools/tree/main/tracker/inquiries), committed to `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps the record; the owner closes it. Sessions picking up the question read it, the Web Tools app's Inquiries view (`?view=inquiries`) lists it, and [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
 
 ## Open
 
-1. **Look for a related record.** Run `inquiry_check.py related <terms>` with the question's key words, the paths it touches and the pull requests involved. Where an open record's question contains the new one, add a position or a log entry there. Where two questions overlap and neither contains the other, open the new record and link the two both ways (step 6).
+1. **Look for a related record.** Run [`inquiry_check.py`](inquiry_check.py) `related <terms>` with the question's key words, the paths it touches and the pull requests involved. Where an open record's question contains the new one, add a position or a log entry there. Where two questions overlap and neither contains the other, open the new record and link the two both ways (step 6).
 2. **Choose a task or an inquiry.** File a tracker task with the [`tasks`](../tasks/SKILL.md) skill when one session owns the work and a merged pull request can meet its `## Done when`. Open an inquiry when two or more sessions take different positions on one question, when the question spans programs, or when the owner asks for one. A list of the sessions and pull requests behind one task's work belongs in that task's log, not in an inquiry. Opening an inquiry needs the owner's assent, as filing a task does.
 3. **Mint the id.** `inquiry_check.py mint <slug>` prints `<slug>-<6 random [a-z0-9]>`, checked against the ids in use. The slug names the question in two or three words. The file is `<id>.md`.
 4. **Write the front matter.**
@@ -22,18 +20,18 @@ A record is read by sessions that did not write it, often days later. It serves 
    | --- | --- | --- |
    | `id` | always | the minted id, the file name without `.md` |
    | `title` | always | the question, short; the `#` heading repeats it |
-   | `status` | always | `open`; the owner sets `closed` or `dropped` |
+   | `status` | always | `open`, `closed` or `dropped` |
    | `opened` | always | the date of the first commit |
    | `closed` | closed or dropped | the date |
    | `lead` | a lead is assigned | the lead's session id, `session_…` |
-   | `program` | a program governs the question | the program's `name` in `.web-tools.json` |
+   | `program` | a program governs the question | the program's `name` in [`.web-tools.json`](../../.web-tools.json) |
    | `origin` | the owner raised it in a session other than the lead | that session's id |
-   | `initiative` | a row fits | a key in [`docs/aims-initiatives.csv`](../../docs/aims-initiatives.csv) |
+   | `initiative` | the question serves a listed initiative | its key in [`docs/aims-initiatives.csv`](../../docs/aims-initiatives.csv) |
    | `branch` | one branch holds all the remaining work | the branch; remove the key once that branch merges or closes |
 
 5. **State the Goal.** The paragraph under the title opens with `Goal:` and one sentence naming the resulting capability or the decision the record ends with. The question and where it arose follow.
 6. **Link related records both ways.** Under `## Related`, name each record step 1 found, with one clause on how it bears. In the same commit, add the new record to each one's `## Related`, with a log entry there.
-7. **Brief the lead.** Where the owner wants the question coordinated, set `lead:` and brief that session with the [`work-caster`](https://github.com/mehrlander/web-tools/blob/claude/docs/skills.work-caster/skills/work-caster/SKILL.md) skill, naming this record as its part 8 directs. Log the lead's session and the time of the brief. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
+7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](https://github.com/mehrlander/web-tools/blob/claude/docs/skills.work-caster/skills/work-caster/SKILL.md) skill; its part 8 names this record. Log the lead's session and the time of the brief. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
 
 ## Structure
 
@@ -47,7 +45,7 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 | `## Starting material` | optional: what a worker reads first |
 | `## Prior discussion` | the exchanges that raised the question: the owner quoted verbatim, each with its session and UTC time |
 | `## Positions` | per session or the owner: who, a link to the turn or message, the position; a revised position is a new dated entry |
-| `## Decisions` | what the owner settled: a user call with its answer, or an owner message quoted with its time; a superseded user call stays, marked closed with the reason |
+| `## Decisions` | what the owner settled: a [user call](../user-calls/SKILL.md) with its answer, or an owner message quoted with its time; a superseded user call stays, marked closed with the reason |
 | `## Landing` | the pull requests and tasks that carry out the decisions, each with its state and when that state was read: `Open draft`, `Merged <date>`, `Closed unmerged <date>` |
 | `## Related` | other records, tasks and files, each with one clause on how it bears |
 | `## Progress log` | dated entries, oldest first; always last |
@@ -62,10 +60,15 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 
 On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
 
-1. Run `inquiry_check.py state`. It lists, for each open record, a missing `Goal:` or `Next:`, a last log entry more than three days old, headings outside the order above, Landing pull request states GitHub contradicts, a stale `branch:`, a link to a record not on `main`, and a `## Related` link not returned.
+1. Run `inquiry_check.py state`. For each open record it lists:
+   - a missing `Goal:` or `Next:`;
+   - a last log entry more than three days old;
+   - headings outside the order above;
+   - Landing pull request states GitHub contradicts, and a stale `branch:`;
+   - a link to a record not on `main`, and a `## Related` link not returned.
 2. Correct facts directly on `main`: pull request and branch states, read with `gh api repos/<owner>/<repo>/pulls/<n>`; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
 3. For a record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List one without a lead for the owner.
-4. Leave every close to the owner. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, listing each record whose Goal is met and each that duplicates a tracker task, with a recommendation for each and where its remaining work goes.
+4. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, recommending a close for each record whose Goal is met and each that duplicates a tracker task, and naming where its remaining work goes.
 5. Commit the corrections together, and report the counts and the user call.
 
 ## Bundled
