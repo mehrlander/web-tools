@@ -25,7 +25,7 @@ A process is a recurring question or duty the program answers for; [`manager.md`
 
 | Area | Measure | Working means |
 | --- | --- | --- |
-| Showing | web-tools-private [`state/render-links.json`](https://github.com/mehrlander/web-tools-private/blob/background/state/render-links.json) on the `background` branch: each day's turns that changed a page, sorted by what the replies after the turn's last page edit handed over: a link to the page, a link to another page, a "No render link" line, a screenshot, or none | every turn that changed a page hands over a render link to it, or says why none reaches and sends a screenshot |
+| Showing | web-tools-private [`state/render-links.json`](https://github.com/mehrlander/web-tools-private/blob/background/state/render-links.json) on the `background` branch: each day's turns that changed a page, sorted by what a reply after the edit gave | every turn that changed a page hands over a render link to it, or says why none reaches and sends a screenshot |
 
 ## Reviewers
 
