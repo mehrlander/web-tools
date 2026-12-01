@@ -75,9 +75,9 @@ line or the line above.
 
 Leave out a slot the content would leave empty, such as a footer for a single item. Use dots for up to about 25 items, then a progress bar. Support arrow keys, Escape, and the phone back button. Give each filter a row under the header: a label, then pills on one line that scrolls sideways. Don't embed a deck in a page, except as a strip under its own list (rule 11).
 
-**5. An embedded page has no fixed root.** A page another page may embed uses rule 4's frame on `min-h-dvh`, with a sticky header, or an `h-dvh` root for a list over a strip (rule 11). In an iOS iframe a fixed root loses its right column. Headless Chromium does not show the loss. Width queries measure the frame, not the window. With a sticky header, save and restore document scroll when a detail view replaces a long list, and drop `viewport-fit=cover` unless the page is edge-to-edge.
+**5. An embedded page has no fixed root.** A page another page may embed uses rule 4's frame on `min-h-dvh`, with a sticky header, or an `h-dvh` root for a list over a strip (rule 11). In an iOS iframe a fixed root loses its right column. Headless Chromium does not show the loss. Width queries measure the frame, not the window. With a sticky header, save and restore document scroll when a detail view replaces a long list. Drop `viewport-fit=cover` unless the page is edge-to-edge.
 
-**6. Fix the layout, not the type.** Do not shrink type to fit. Decks and documents run `text-xl` or larger with `leading-8`; dense working surfaces run smaller, one size for content (rule 7).
+**6. Do not shrink type to fit.** Fix the layout instead. Decks and documents run `text-xl` or larger with `leading-8`; dense working surfaces run smaller, one size for content (rule 7).
 
 **7. Content has one size.** Keep `text-xs` and monospace for labels, counters, and timestamps.
 
