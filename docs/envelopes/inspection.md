@@ -27,16 +27,15 @@ The page reads `#gz=` before `?src=`:
 | `tags` | Optional: the values an output's `tag` takes, each with `tag`, `label` and optionally an `icon` and a `tone` |
 | `answers` | Optional: where the notes and verdicts are saved, as [Answers](#answers) describes |
 | `made` | Optional: `by` (the producer's address) and `from` (the addresses it read) |
-| `source` | Optional: the input every run shares, such as one brief given to every entrant, shaped as a run's `source` |
 | `runs` | In order |
 
-Without `verdicts`, each output has only a note field. With them, it also has a button per verdict. Neither the run list nor the heading counts verdicts.
+Without `verdicts`, each output has only a note field.
 
 A verdict may also have an `icon`, a Phosphor class such as `ph-check`. Its `tone` is `success`, `error`, `warning`, `info` or `neutral`. The tone colours the verdict's button when chosen. It also colours the tab and the number of each output given that verdict.
 
 A tag with an `icon` is drawn as that icon alone, in the tag's tone, with its label in a tooltip. A tag without one is a badge in its tone. The tone also colours the passages the tag's output rests on. Without a `tone`, `like` is `success`, `dislike` is `error`, and any other tag is neutral.
 
-A **run** has an `id` unique in the payload, a `title`, a `meta` line (a date and a count, say), a `source` and its `outputs`. `source` holds `blocks`, each with `id`, `label` and `text`, and optionally an `address` where the input lives. Where the payload has a shared `source`, a run's own `source` is optional. A run without one, whose outputs have anchors, takes its blocks from the shared `source`.
+A **run** has an `id` unique in the payload, a `title`, a `meta` line (a date and a count, say), a `source` and its `outputs`. `source` holds `blocks`, each with `id`, `label` and `text`, and optionally an `address` where the input lives.
 
 An **output** has an `id` unique in its run and a `text`, and may have:
 
@@ -48,16 +47,8 @@ An **output** has an `id` unique in its run and a `text`, and may have:
 | `note` | The producer's remark, shown as the tooltip of an icon after the text |
 | `anchor` | The passage the output rests on, as `{block, start, end}`. `start` and `end` are offsets into that block's text in code points, with `end` exclusive. Where no span applies, the anchor is `{block}` alone. |
 | `anchors` | A list of anchors, in place of `anchor`, for an output that rests on several passages. The page marks each passage and scrolls to the first. |
-| `sketch` | A picture: a complete SVG document or an HTML fragment, under the idea board's [sketch rules](../idea-board.md#sketches) |
-| `image` | A picture, in place of `sketch`: a URL or a `data:` URI |
 
-**Versions.** When no output in the payload has an `anchor` or `anchors`, a run's card is a row of tabs over one pane. Each output has a tab, numbered and named by its `title`, or by "Output" and its number where it has none. The first output's tab is open when the card is shown. An output's pane is headed by its `title`, and its verdict and note sit at its foot.
-
-An output with a `sketch` or an `image` shows that picture at the pane's full width, above its `text`, which then serves as commentary on the picture. Tapping the picture opens every picture in the payload, one per screen, full size, in a reader with previous and next controls.
-
-A shared `source` has its own entry: the first row of the run list and the first card of the strip, the swipeable cards that follow the list's selection. A run's own `source` is the last tab, named Input, and shows its blocks in order. [`pages/demos/inspection-versions.json`](../../pages/demos/inspection-versions.json) is a payload in this shape: one brief given to two methods, and the diagram each method drew.
-
-**Lineup.** When there are two or more runs and every run's outputs are versions with the same two or more `id`s, each `id` names an assignment that every run took, and the page draws the payload as a lineup. A row of pills under the heading picks the assignment, each pill named by its `id`, and `#asg=<id>` opens one. The selected assignment's `title` stands under the heading. Each run's card shows its output for that assignment in up to three views, picked by icon buttons in the card's head row: Diagram, the picture fitted to the card; Report, the `text` rendered as Markdown; and Input, the run's `source` blocks for the assignment. The shared input's card likewise shows only its blocks for the assignment. A block whose `id` contains an assignment's `id` as a whole word, such as `commit-log`, belongs to that assignment; any other block belongs to all of them. The output's flair, verdict and note sit in the card's footer. Tapping the picture opens the assignment's pictures, one per run.
+**Versions.** When no output in the payload has an `anchor` or `anchors`, the page shows each run's input first and then its outputs side by side as cards. Each card is headed by its `title`, or by "Output" and its number where it has none. Its verdict and note sit at its foot.
 
 ## Answers
 
