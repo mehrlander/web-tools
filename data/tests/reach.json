@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "a6b79c345339e62608281265e651bdd6bd60f4c6",
-    "head_sha": "a6b79c345339e62608281265e651bdd6bd60f4c6",
+    "checkout_sha": "ff1fa5f1904c4404f1013c06c25c518565178dd6",
+    "head_sha": "ff1fa5f1904c4404f1013c06c25c518565178dd6",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-01T06:58:12.716Z",
+  "finished_at": "2026-12-01T07:22:54.859Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5173,6 +5173,7 @@
         "node/test/data-payload.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -7177,6 +7178,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -7830,6 +7832,22 @@
           "specifier": "canvas",
           "parent": "node_modules/jsdom/lib/jsdom/utils.js"
         }
+      ]
+    },
+    {
+      "path": "node/test/dead-links-captures.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/dead-links-captures.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync",
+        "subprocess:spawnSync"
       ]
     },
     {
@@ -12423,6 +12441,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -17487,6 +17506,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -20888,6 +20908,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -23411,6 +23432,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -27069,6 +27091,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -28886,6 +28909,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -32811,6 +32835,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -35813,6 +35838,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
@@ -37348,6 +37374,7 @@
         "node/test/data-view-host.test.mjs",
         "node/test/data-view-links.mjs",
         "node/test/dead-family.test.mjs",
+        "node/test/dead-links-captures.test.mjs",
         "node/test/dead-links-skills.test.mjs",
         "node/test/dead-opacity.test.mjs",
         "node/test/deck-dock-reflow.mjs",
