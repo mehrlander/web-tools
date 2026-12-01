@@ -22,7 +22,7 @@ Send a question about which document owns a topic to the [Ownership process](../
 
 ## Pending sign-off
 
-Inputs: a file, or nothing to list every open documentation [user call](../../skills/user-calls/SKILL.md), the record of wording that waits on the owner's approval.
+Inputs: a file path, or none. Wording that waits on the owner's approval is held in an open documentation [user call](../../skills/user-calls/SKILL.md).
 
 - **One file:** run [`doc-route.py`](../../skills/hooks/doc-route.py) on its path. It names the branches and open user calls that hold the file.
 - **Every open user call:** run [`user-call.py`](../../skills/user-calls/user-call.py) `held`, which lists them by branch.
