@@ -186,11 +186,12 @@ and `message.usage`, so per-session model and token totals are readable without
 instrumenting anything.
 
 **It does not persist.** The container holds exactly one transcript, the running
-session's. There is no on-disk history of prior sessions, no session list in the
-CLI config, and no MCP tool that enumerates them. The session's own
-`claude.ai/code/session_...` URL is not fetchable from inside the box. So a
-transcript not copied out before the container is reclaimed is gone, and the copy
-has to be made by the session that produced it.
+session's. There is no on-disk history of prior sessions and no session list in
+the CLI config. The `claude-code-remote` MCP server's `list_sessions` and
+`list_events` read sessions and their events from the platform, not the
+transcript file. So a transcript not copied out before the container is reclaimed
+is gone from the box, and the copy has to be made by the session that produced
+it.
 
 **Most of it is tool output.** On one working session, dropping tool results
 took the raw JSONL from 691 KB to 24 KB (3%); the rest is file reads, command
@@ -230,9 +231,7 @@ A model call writes its context to the **prompt cache**, and a later call reads 
 - Git objects removed from the remote remained present in that running environment.
 - Concurrent sessions could not see each other's uncommitted files.
 
-**A shallow clone truncates history silently.** `git log` returns a truncated history with no error and no marker: a file's apparent first commit is the graft boundary rather than its creation, and `git log -S` finds nothing earlier. Do not read that truncation as a rewritten history: a rewrite replaces commits; a shallow clone omits them. Run `git rev-parse --is-shallow-repository` before drawing any conclusion from `git log`, and `git fetch --unshallow` when the answer is `true` and the question needs real history.
-
-Anthropic documents the [GitHub proxy](https://code.claude.com/docs/en/claude-code-on-the-web#github-proxy) as the authentication boundary for Git and GitHub API operations. Credentials remain outside the VM. The proxy supports cloning, fetching, pushing, and pull-request operations while restricting pushes to the current working branch and limiting operations to repositories attached to the session.
+A shallow clone truncates `git log` silently; the [`sandbox-traps`](../../skills/sandbox-traps/SKILL.md) skill says how to tell it from a rewritten history. What the GitHub proxy allows is in [capabilities.md](capabilities.md#network-access-two-gates-and-a-browser-with-unreliable-egress).
 
 The current documentation specifies a fresh clone for each session. What these observations do and do not establish about persistence is set out under [Evidence limits](#evidence-limits) rather than restated here.
 
