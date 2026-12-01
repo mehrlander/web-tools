@@ -19,14 +19,13 @@ alone mean other things here.
 Whenever a reply would locate something on a page in words, send the link and
 let the reply say what to notice. Send a walkthrough, even of one step, with
 `intro=<one line>`, the line the page opens on, naming what the reader is
-reviewing. A step is `show`, or `tap` when the reader should press it. Where no route
-below reaches the page, say it in words.
+reviewing. A step is `show`, or `tap` when the reader should press it. Where no
+route below reaches the page, say it in words.
 
-To step through several documents in one link, open the first on the
+To step through several documents in one link, address each step on the
 [data-view page](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html)
-as `pages/data-view.html?src=<owner>/<repo>@<ref>:<path>`. Give each step its
-document's address on that page, with `!text:<heading>`. The data route (🥏 `#data=`)
-does not reach a second document.
+as `pages/data-view.html?src=<owner>/<repo>@<ref>:<path>!text:<heading>`, and
+make the link on the first step's page.
 
 ## Making the link
 
@@ -46,7 +45,8 @@ paste what it prints.
 
 `say` is one sentence the reader can act on: "Recalculate after changing an
 amount", not "Click here". Write `say` and `intro` with the
-[docent](../docent/SKILL.md) skill. `tap` is `true`, or the hand's label (`"Tap to open"`).
+[docent](https://github.com/mehrlander/web-tools/blob/main/skills/docent/SKILL.md)
+skill. `tap` is `true`, or the hand's label (`"Tap to open"`).
 
 ## Anchors
 
