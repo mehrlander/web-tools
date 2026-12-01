@@ -49,6 +49,17 @@ export function matcher(names) {
     }
   }
   const empty = out[0].slice();
+  // The full transition table for ASCII, so the scan takes one array read per
+  // character instead of a Map lookup and a walk up the failure links. States
+  // are filled in breadth-first order, so a state's failure state is filled
+  // before it. Other code units take the Map path below.
+  const A = 128;
+  const delta = new Int32Array(next.length * A);
+  for (let c = 0; c < A; c++) delta[c] = next[0].get(c) ?? 0;
+  for (const t of queue) {
+    const row = t * A, back = fail[t] * A;
+    for (let c = 0; c < A; c++) delta[row + c] = next[t].get(c) ?? delta[back + c];
+  }
 
   function present(text) {
     const found = new Set(empty);
@@ -56,8 +67,11 @@ export function matcher(names) {
     let s = 0;
     for (let i = 0; i < text.length; i++) {
       const c = text.charCodeAt(i);
-      while (s && !next[s].has(c)) s = fail[s];
-      s = next[s].get(c) ?? 0;
+      if (c < A) s = delta[s * A + c];
+      else {
+        while (s && !next[s].has(c)) s = fail[s];
+        s = next[s].get(c) ?? 0;
+      }
       const o = out[s];
       for (let k = 0; k < o.length; k++) found.add(o[k]);
     }

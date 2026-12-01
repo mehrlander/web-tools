@@ -122,6 +122,23 @@ def notes(repos):
     return out
 
 
+def _as_value(raw):
+    """Whether the marker occurs as a value, after a colon, not only as a key.
+
+    The word indexes in web-tools-private hold "standoff/1" as an object key
+    and run to 30 MB; parsing them was most of this check's time.
+    """
+    at = raw.find(STANDOFF)
+    while at != -1:
+        i = at - 1
+        while i >= 0 and raw[i] in " \t\r\n":
+            i -= 1
+        if i >= 0 and raw[i] == ":":
+            return True
+        at = raw.find(STANDOFF, at + 1)
+    return False
+
+
 def standoffs(repos):
     """(checkout slug, path, parsed) for every standoff tracked in a checkout."""
     out = []
@@ -129,7 +146,10 @@ def standoffs(repos):
         found = git(d, "grep", "-l", "-F", STANDOFF, "--", "*.json")
         for path in (found or b"").decode().splitlines():
             try:
-                so = json.loads((d / path).read_text(encoding="utf-8"))
+                raw = (d / path).read_text(encoding="utf-8")
+                if not _as_value(raw):
+                    continue
+                so = json.loads(raw)
             except (OSError, ValueError):
                 continue
             if so.get("kind") == "standoff/1":
