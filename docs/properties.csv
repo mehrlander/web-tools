@@ -420,7 +420,7 @@ boundaries,named_by,recorded,,counted,list,no,text;skill-lab;strategic-writing;l
 boundaries,proposed,recorded,,counted,column,yes,text;skill-lab;strategic-writing;local-models;content;discovery;sessions;alignment,,label,the project or program a pending proposal would move the item to
 boundaries,basis,recorded,,counted,column,yes,,,value,where each naming or proposal is stated
 harness-tools,family,recorded,,value,column,yes,built-in;mcp;connector;skill;extension,,label,"where the tool comes from: built into the harness, an MCP server, a connector or app, a skill, or an extension such as a plugin"
-harness-tools,summary,recorded,,value,column,yes,,,value,"what the tool does, in one line"
+harness-tools,summary,recorded,,counted,column,yes,,,value,"what the tool does, in one line; blank for a tool only our session records name"
 harness-tools,version,recorded,,counted,column,yes,,,value,"for Claude Code, the release whose changelog line dates the row"
 harness-tools,arrived,recorded,,counted,column,yes,,,value,"the date the tool arrived, by the basis given; blank where no source gives one"
 harness-tools,basis,recorded,,counted,column,yes,changelog;changelog-mention;release-notes;repo-history;first-use;docs-only,,label,how the arrival date was found
