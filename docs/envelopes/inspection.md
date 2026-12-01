@@ -30,7 +30,7 @@ The page reads `#gz=` before `?src=`:
 | `source` | Optional: the input every run shares, such as one brief given to every run, shaped as a run's `source` |
 | `runs` | In order |
 
-Without `verdicts`, each output has only a note field. With them, it also has a button per verdict. Neither the run list nor the heading counts verdicts.
+Without `verdicts`, each output has only a note field. With them, it also has a button per verdict.
 
 A verdict may also have an `icon`, a Phosphor class such as `ph-check`. Its `tone` is `success`, `error`, `warning`, `info` or `neutral`. The tone colours the verdict's button when chosen. It also colours the tab and the number of each output given that verdict.
 
@@ -55,7 +55,7 @@ An **output** has an `id` unique in its run and a `text`, and may have:
 
 An output with a `sketch` or an `image` shows that picture at the pane's full width, above its `text`, which then serves as commentary on the picture. Tapping the picture opens every picture in the payload, one per screen, full size, in a reader with previous and next controls.
 
-A shared `source` has its own entry: the first row of the run list and the first card of the strip, the swipeable cards that follow the list's selection. A run's own `source` is the last tab, named Input, and shows its blocks in order. [`pages/demos/inspection-versions.json`](../../pages/demos/inspection-versions.json) is a payload in this shape: one brief given to two methods, and the diagram each method drew.
+A shared `source` has its own entry: the first row of the run list and the first card of the strip, the swipeable cards that follow the list's selection. A run's own `source` is the last tab, named Input, and shows its blocks in order. [`pages/demos/inspection-versions.json`](../../pages/demos/inspection-versions.json) is a payload in this shape: one brief given to two methods, and the diagrams each method drew.
 
 **Lineup.** The page draws the payload as a lineup when there are two or more runs and every run's outputs are versions with the same two or more `id`s. Each such `id` names an assignment that every run took.
 
@@ -67,7 +67,7 @@ Each run's card shows its output for that assignment in up to three views, picke
 - **Report:** the `text` rendered as Markdown.
 - **Input:** the run's `source` blocks for the assignment.
 
-The shared `source`'s card likewise shows only its blocks for the assignment. A block whose `id` contains an assignment's `id` as a whole word, such as `commit-log`, belongs to that assignment; any other block belongs to all of them.
+The shared `source`'s card likewise shows only its blocks for the assignment. A block whose `id` contains an assignment's `id` as a whole word, such as `commit-log` for an assignment `commit`, belongs to that assignment; any other block belongs to all of them.
 
 The output's flair, verdict and note sit in the card's footer. Tapping the picture opens the assignment's pictures, one per run.
 
