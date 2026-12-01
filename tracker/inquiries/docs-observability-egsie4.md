@@ -28,3 +28,4 @@ Edits to governed documents wait on folder staging branches until the owner appr
 
 ## Progress log
 - 2026-11-30: Opened by a Sessions worker at the Sessions standing session's request.
+- 2026-12-01: The inquiry view moved to its own record, [inquiry-view](inquiry-view-44hnm1.md), and the `inquiry.html` name to [shortcut-steps](shortcut-steps-6mfhvn.md), at the owner's request in the Testing standing session. The owner ruled the name does not block the view.

@@ -33,7 +33,7 @@ lib/kits/doc-index.js,DocIndex,"every estate repo's Markdown, with word counts, 
 lib/kits/dock-split.js,dockSplit,the drag-splitter's former path.,10,no,no,2,no
 lib/kits/docx.js,docxKit,"WordprocessingML (.docx) preparation: what a Word file has to have done to it before a browser renderer draws it faithfully, and what it knows about itself…",512,no,no,1,yes
 lib/kits/dom-shot.js,DomShot,render a live DOM node to a PNG in the browser.,224,no,no,1,yes
-lib/kits/drag-splitter.js,dragSplitter,"the drag-splitter: the line a reader drags to resize two adjoining areas, after WPF's GridSplitter.",270,no,yes,21,yes
+lib/kits/drag-splitter.js,dragSplitter,"the drag-splitter: the line a reader drags to resize two adjoining areas, after WPF's GridSplitter.",270,no,yes,22,yes
 lib/kits/errands.js,Errands,one record for everything a session needs a person's browser to do.,524,no,no,8,yes
 lib/kits/estate-search.js,EstateSearch,"The estate's search calls, in one place, with one cache.",684,no,no,9,yes
 lib/kits/export.js,exporter,"export a page to a portable, self-resolving copy: ""download this page plus the data it read()s"" as one zip, optionally with its code inlined.",210,no,yes,9,yes
@@ -44,13 +44,14 @@ lib/kits/findings.js,Findings,"what a tending pass concluded, kept as notes that
 lib/kits/git-attributes.js,GitAttributes,".gitattributes, resolved in the browser as git resolves it.",167,no,no,1,yes
 lib/kits/git-change.js,GitChange,"pure browser-capable Git bundle & packfile unpacker, delta patch resolver, and git-change/1 envelope validator.",643,no,no,1,yes
 lib/kits/github-links.js,GithubLinks,"the GitHub destinations for one repo, as menu rows.",97,no,no,4,yes
-lib/kits/guide-render.js,GuideRender,"a guide PR body, rendered as something you can walk.",448,no,no,22,yes
+lib/kits/guide-render.js,GuideRender,"a guide PR body, rendered as something you can walk.",448,no,no,23,yes
 lib/kits/gz-payload.js,GzPayload,"The `#gz=` payload, in one place: text gzipped, then base64url, so a page, a document or a data envelope rides in a link with nothing hosted and no token…",53,no,no,21,yes
+lib/kits/inquiry-records.js,InquiryRecords,"the inquiry records in tracker/inquiries/, one Markdown file a record, read as rows, for the app's Inquiries view (alpineComponents/inquiries.js).",108,no,no,1,yes
 lib/kits/io.js,io,"user data in and out of the page: file picker, file download, blob preview, and the clipboard.",235,no,yes,23,yes
 lib/kits/json-explorer.js,JsonExplorer,"Native, framework-free JSON Explorer & Schema Profiler.",1024,no,no,4,yes
 lib/kits/land.js,Land,"where the reader was just sent, and how they get told.",298,no,yes,11,yes
 lib/kits/last-write.js,LastWrite,"the copy this page just committed, for the next fold",70,no,no,5,yes
-lib/kits/linked-swiper.js,linkedSwiper,"a list with a detail: the list beside, or over, a strip of one card per row, the two moving together.",504,no,yes,16,yes
+lib/kits/linked-swiper.js,linkedSwiper,"a list with a detail: the list beside, or over, a strip of one card per row, the two moving together.",504,no,yes,17,yes
 lib/kits/lists.js,Lists,"the registry's and the hub's lists/ folders, read and written as one kind of file.",289,no,no,4,yes
 lib/kits/local-work.js,LocalWork,"Observations establish file presence and Git relationships, never a backup.",28,no,no,1,yes
 lib/kits/look.js,Look,"look markers: a link that lands on a place in a page, says why, and can ring the control to tap.",2118,no,yes,10,yes
@@ -66,7 +67,7 @@ lib/kits/md-track.js,mdTrack,"typing over a rendered markdown document makes a t
 lib/kits/md-unwrap.js,mdUnwrap,join hard-wrapped markdown lines into one line per paragraph.,142,no,no,1,yes
 lib/kits/md-variants.js,mdVariants,"a markdown document read WITH the variants retained against its paragraphs, and the proposals among them made for this file.",715,no,yes,8,yes
 lib/kits/messaging.js,messaging,string-path pub/sub.,73,no,yes,4,yes
-lib/kits/notes.js,Notes,"short, signed, dated observations addressed to a subject.",254,no,no,11,yes
+lib/kits/notes.js,Notes,"short, signed, dated observations addressed to a subject.",261,no,no,12,yes
 lib/kits/page-report.js,PageReport,the page files its own bug report,233,no,no,5,yes
 lib/kits/page-storage.js,PageStorage,"What a visited page keeps in its browser storage, read from inside that page.",118,no,no,2,yes
 lib/kits/panel-tip.js,PanelTip,the PANEL-TIP of the house popup rule: the ✕ and the ways out.,306,no,yes,10,yes
@@ -114,14 +115,14 @@ lib/kits/stage-handoff.js,StageHandoff,"one paste, two documents",116,no,no,4,no
 lib/kits/standoff.js,Standoff,"The standoff annotation: its invariants, the six edits it admits, and the one serialization both of its writers must agree on.",655,no,no,6,yes
 lib/kits/subject-channel.js,subjectChannel,telling the FAB sidebar what you are looking at.,140,no,no,9,yes
 lib/kits/surface.js,Surface,"the surface envelope, in one place.",206,no,no,1,yes
-lib/kits/swipe-deck.js,swipeDeck,"the house swipe format: a snap-scrolling track of slides, and the fullscreen takeover that frames it.",1975,no,yes,49,yes
+lib/kits/swipe-deck.js,swipeDeck,"the house swipe format: a snap-scrolling track of slides, and the fullscreen takeover that frames it.",1975,no,yes,50,yes
 lib/kits/sync-status.js,SyncStatus,"how a synchronization state looks, wherever the estate shows one.",31,no,no,4,yes
 lib/kits/table-stats.js,DataProfile,"a table's profile and its pivot, computed once for the estate TableStats.parseNum(v) -> number | null TableStats.profile(rows, { columns }) -> { rowCount,…",418,no,no,5,yes
 lib/kits/tabular-explorer.js,TabularExplorer,"Exploratory Data Analysis (EDA) and immersive inspection for tabular data (CSV, TSV, JSON rows).",851,no,no,2,yes
 lib/kits/term-marks.js,TermMarks,a glossary's terms marked where a text first names them (window.TermMarks).,39,no,no,1,yes
 lib/kits/text-collection.js,TextCollection,"the shared Text collection, read in the browser.",599,no,no,6,yes
 lib/kits/text-diff.js,textDiff,"patience diff over lines, plus word-level diff inside a changed line pair.",318,no,no,4,yes
-lib/kits/title-tip.js,TitleTip,"the TITLE-TIP of the house popup rule: `data-title-tip=""…""` in place of `title=""…""`.",497,no,yes,39,yes
+lib/kits/title-tip.js,TitleTip,"the TITLE-TIP of the house popup rule: `data-title-tip=""…""` in place of `title=""…""`.",497,no,yes,40,yes
 lib/kits/traffic-log.js,TrafficLog,the app writes down what its calls did worth reading,186,no,no,5,yes
 lib/kits/traffic.js,Traffic,"the pure read of what a page has pulled over the network, and the vocabulary the FAB's Traffic tab renders.",693,yes,no,6,yes
 lib/kits/treemap.js,treemap,pure logic for mapping a file tree as a treemap.,159,no,no,2,yes
@@ -130,7 +131,7 @@ lib/kits/turn-views.js,TurnViews,"one turn of a session record: its window, its 
 lib/kits/url-params.js,UrlParams,"Reading a page's own input params, fragment first, query as fallback.",149,no,no,10,yes
 lib/kits/usage-chart.js,UsageChart,"a session's context and cost per prompt as one SVG chart, drawn from kits/session-usage.js's reading (SessionUsage.read or SessionUsage.fromExtract).",266,no,no,3,yes
 lib/kits/usage-readings.js,UsageReadings,"every session's usage extract folded into five readings of where token spending goes, for the app's Usage tab.",241,no,no,1,yes
-lib/kits/user-calls.js,UserCalls,what waits on the owner (window.UserCalls).,185,no,no,5,yes
+lib/kits/user-calls.js,UserCalls,what waits on the owner (window.UserCalls).,270,no,no,5,yes
 lib/kits/vanilla-demo.js,demo,"the living-documentation demo format, distilled from pages/drop/live-docs-concept.html.",574,no,no,11,yes
 lib/kits/visit-log.js,VisitLog,"turn an address into a storable visit, by allowlist.",317,no,no,2,yes
 lib/kits/wring.js,wring,"single-document template induction: give it one document with repeated structure (a log, an HTML page) and it returns the recurring templates (fixed…",1329,no,no,4,yes

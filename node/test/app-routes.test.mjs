@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/route-activity.js'), 'utf8');
