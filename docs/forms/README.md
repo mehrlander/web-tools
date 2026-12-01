@@ -47,8 +47,9 @@ side by side, which is where one gets chosen.
 
 ## Call forms
 
-Each request follows a contract: an [envelope](../envelopes/README.md) or the
-user call (`user-call/1`).
+Each request follows a contract: an [envelope](../envelopes/README.md), the
+user call (`user-call/1`), or an
+[errand](../manifest.md#errands-errandsrequests--errandsresults).
 
 | Answer | The reader | Form | The answer lands in |
 | --- | --- | --- | --- |
@@ -58,7 +59,7 @@ user call (`user-call/1`).
 | label | gives each item one label from a fixed set | the audit render (`audit/1`) | the standoff file, saved back to its path |
 | inspection | notes each output a model or a script made from its input and gives each a verdict where the payload declares verdicts | the [Inspection page](../../pages/inspection.html) (`inspection/1`) | the payload's answers file |
 | reaction | votes or comments, closing nothing | Text Lab; the Tending view | home's `reviews.jsonl`; the notes store |
-| questionnaire | fills in named boxes | the Inquiry page (`inquiry/1`) | the payload's `reply_to` |
+| observation | runs each step and says what happened, with a screenshot where one helps | the [Shortcut errand page](../../pages/shortcut-errand.html), opened from a `step-form` errand's card on the Stage | the errand's result, `errands/results/<id>.json`, with screenshots under `errands/output/<id>/` |
 
 The lineup and the Review page collect a decision without writing an answer.
 Both count as display forms. The **lineup** shows one working version of a page
