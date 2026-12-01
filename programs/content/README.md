@@ -34,5 +34,5 @@ A proposed change to a governed file goes to [owner-proxy](../../skills/agents/o
 ## Not this program's
 
 - What a reply must hand over: the [Sessions](../sessions/README.md) program. Which link reaches a change is this program's Showing area.
-- A page about session activity, such as the [session page](../../pages/session.html), the [branch page](../../pages/branch.html) and the [Waiting view](https://mehrlander.github.io/web-tools/app/?view=waiting): the Sessions program. The form such a page follows is this program's Forms area.
+- A page about session activity, such as the [session page](../../pages/session.html), the [branch page](../../pages/branch.html) and the [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls): the Sessions program. The form such a page follows is this program's Forms area.
 - Which documents exist and what each is for, kept in [`docs.csv`](../../docs/docs.csv), and the prose two files repeat, kept in [`themes.csv`](../../docs/themes.csv): the [Alignment](../alignment/README.md) program.
