@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "595490f5b9a19f188ca3b42aeb68b0ed54e83d68",
-    "head_sha": "595490f5b9a19f188ca3b42aeb68b0ed54e83d68",
+    "checkout_sha": "01150c5536ab7ee28d369919b519ffc8b817f4c2",
+    "head_sha": "01150c5536ab7ee28d369919b519ffc8b817f4c2",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-01T20:31:27.248Z",
+  "finished_at": "2026-12-01T21:17:12.353Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -6948,6 +6948,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -7761,6 +7762,20 @@
       "opaque": [
         "subprocess:spawnSync"
       ]
+    },
+    {
+      "path": "node/test/desktop-workflow.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        ".github/workflows/desktop.yml",
+        "node/repo-root.mjs",
+        "node/test/desktop-workflow.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": []
     },
     {
       "path": "node/test/dictate-handoff.test.mjs",
@@ -12073,6 +12088,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -17047,6 +17063,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -20469,6 +20486,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -23005,6 +23023,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -26528,6 +26547,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -28316,6 +28336,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -32128,6 +32149,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -35087,6 +35109,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -36623,6 +36646,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
