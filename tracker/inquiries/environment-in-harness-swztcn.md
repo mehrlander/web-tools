@@ -54,3 +54,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 
 ## Progress log
 - 2026-12-01: Opened by the Sessions standing session at the owner's request.
+- 2026-12-01: A worker filed a proposal in [`materials/environment-in-harness/`](materials/environment-in-harness/): a verdict for each of the 60 sections of `docs/environment/` (32 keep, 15 move, 13 cut) with a proposed shape for the folder, and `features-draft.csv`, 241 rows of tools, events and limits across four harnesses. No document or registry was edited.

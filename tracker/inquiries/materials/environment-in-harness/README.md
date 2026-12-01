@@ -7,7 +7,7 @@ Working files for the inquiry [environment-in-harness](../../environment-in-harn
 
 ## The draft schema
 
-One row is one feature of one harness. The key is `harness` + `kind` + `source` + `name`.
+One row is one feature of one harness. The key is `harness` + `kind` + `source` + `name`. `name` is `*` on a row that stands for a whole MCP server, connector or family.
 
 | Column | Holds |
 | --- | --- |
@@ -17,10 +17,12 @@ One row is one feature of one harness. The key is `harness` + `kind` + `source` 
 | `source` | The MCP server, connector or extension that provides a tool, as normalized from its prefixes (the session records name `claude-code-remote` three ways: a UUID, `Claude_Code_Remote` and `claude-code-remote`); for a limit, the tool or layer it constrains; blank for a built-in tool |
 | `name` | The tool's name as the model calls it, without the MCP prefix; for a limit, a slug |
 | `summary` | One line: what the tool does, or what the limit is with its measured value |
+| `version` | For Claude Code, the release whose changelog line dates the row, as in `hook-events.csv` |
 | `arrived` | The date the feature arrived, `YYYY-MM-DD`; blank where no source gives one |
-| `basis` | How `arrived` was found: `changelog` (a changelog line names the feature, dated by that release's npm publish), `release-notes` (a vendor's release notes), `first-use` (the earliest session record that calls it), `observed` (the date a measurement was recorded in `docs/environment/`), `documented` (the vendor's documentation states it, undated), or `docs-only` (the vendor documents the feature with no date) |
+| `basis` | How `arrived` was found. `changelog`: a Claude Code changelog line announces the feature, dated by that release's npm publish. `changelog-mention`: the earliest changelog line that names or describes the feature without announcing it, often a fix, so the date is an upper bound. `release-notes`: a vendor's release notes or changelog announce it. `repo-history`: the first release of the vendor's repository that contains the feature's source file, an inferred date. `first-use`: the earliest session record that calls it. `observed`: the date a measurement was recorded in `docs/environment/`. `documented`: the platform's documentation states it, undated. `docs-only`: the vendor documents the feature with no date |
 | `evidence` | A link that shows the date: the changelog, the release, the session record, or the section that recorded the observation |
 | `first_use` | The earliest session record in web-tools-private `sessions/YYYY/MM/*.json` whose `tools` field counts a call to the tool, for every tool row whatever the basis |
+| `first_use_session` | That record's `short` field, which opens its session page as `pages/session.html#id=<short>` |
 | `prose` | For a limit, the section of `docs/environment/` that keeps the reasoning, workaround or incident a row cannot hold; blank where none is needed |
 
 **First use bounds when we noticed a tool, not when it shipped.** The archive's Claude Code records begin 2026-07-29, its Codex records 2026-06-01 and its Antigravity records 2026-09-12, so a first use on or near those dates means only that the tool existed by then. A tool offered in this session's tool list on 2026-12-01 and never called has a blank `first_use`.
