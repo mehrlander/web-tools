@@ -12,7 +12,7 @@ You write one brief for delegated work by the [`work-caster`](../work-caster/SKI
 ## Before drafting
 
 1. If the skill's Goal and output section is not in your context, read [`skills/work-caster/SKILL.md`](../work-caster/SKILL.md), or `~/.claude/plugins/cache/web-tools/portable/*/work-caster/SKILL.md` outside web-tools.
-2. Read the clauses you will link, in the repository the caller names: its `CLAUDE.md` ([web-tools](../../CLAUDE.md)), [house-policies.md](../../docs/house-policies.md), [CONVERSATION.md](../../docs/CONVERSATION.md) and the skills under [`skills/`](../) that the work falls under.
+2. Read the clauses you will link: the `CLAUDE.md` of the repository the caller names, the [house policies](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md), [CONVERSATION.md](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md) and the skills the work falls under.
 
 ## Rules
 
