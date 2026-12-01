@@ -84,7 +84,7 @@
       <a :href="resultUrl" target="_blank" rel="noopener" class="link" x-text="closed?.verdict?.text || 'result'"></a></span>
   </div>
 
-  <div x-show="req?.note && i === 0" class="text-xl leading-8 whitespace-pre-line" x-text="req?.note"></div>
+  <div x-show="body && i === 0" class="text-xl leading-8 whitespace-pre-line" x-text="body"></div>
 
   <template x-if="step">
     <section class="card bg-base-100 border border-base-300">
@@ -146,7 +146,7 @@
   </div>
 </main>
 
-<footer x-show="steps.length" class="sticky bottom-0 z-30 bg-base-100 border-t border-base-300 px-3 py-2 flex items-center gap-2">
+<footer x-show="steps.length" class="sticky bottom-0 z-30 bg-base-100 border-t border-base-300 pl-3 pr-20 py-2 flex items-center gap-2">
   <button type="button" @click="go(-1)" :disabled="i === 0" aria-label="Previous step"
           class="btn btn-ghost btn-square cursor-pointer"><i class="ph ph-caret-left text-xl"></i></button>
   <div class="grow flex justify-center items-center gap-1.5 flex-wrap">
@@ -192,6 +192,11 @@ document.addEventListener('alpine:init', () => {
     framed: window.top !== window.self,
 
     get id() { return this.req?.id || param('errand') || ''; },
+    // The note past its first line when that line is the title, as the Stage's card shows it.
+    get body() {
+      const [first, ...rest] = String(this.req?.note || '').split('\n');
+      return (first.trim() === String(this.req?.title || '').trim() ? rest.join('\n') : this.req?.note || '').trim();
+    },
     get step() { return this.steps[this.i] || null; },
     get ans() { return (this.step && this.answers[this.step.id]) || {}; },
     get marked() { return this.steps.filter(s => this.answers[s.id]?.matched).length; },

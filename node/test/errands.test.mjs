@@ -294,6 +294,7 @@ test('the steps grade is green only when every step went as expected', () => {
 
 test('the form link carries the errand id and the opener\'s ref; a request url wins', () => {
   assert.equal(E.formUrl({ id: 'steps-1' }), 'https://mehrlander.github.io/web-tools/pages/shortcut-errand.html?errand=steps-1');
-  assert.match(E.formUrl({ id: 'steps-1' }, { use: 'claude/x' }), /\?errand=steps-1&use=claude%2Fx$/);
+  assert.equal(E.formUrl({ id: 'steps-1' }, { use: 'claude/x' }),
+    'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@claude/x:pages/shortcut-errand.html&errand=steps-1');
   assert.equal(E.formUrl({ id: 'steps-1', url: 'https://example.com/f' }), 'https://example.com/f');
 });
