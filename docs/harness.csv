@@ -92,6 +92,7 @@ node/render/scenarios/annotate-touch-scroll.mjs,"drag real touch events through 
 node/render/scenarios/annotate-triple-tap.mjs,"the buffer scrolled to its newest line in a box of whole lines, then three taps in a run taking the whole thing",node/render/scenarios,102,driver,,no,no,no
 node/render/scenarios/annotate-units-demo.mjs,"the two unit modes, element pick and region drag, driven through real pointer events",node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/app-deck-subject.mjs,"the app's branch deck naming the document a slide is showing, two levels down: a real fab adopting it, and the drilled file deck taking the subject and handing it back",node/render/scenarios,115,driver,,no,no,no
+node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/app-waiting.mjs,,node/render/scenarios,91,driver,,no,no,no
 node/render/scenarios/approve-app-view.mjs,"approve.html as a promoted app view, with the shell drawn around it: stages the estate config a headless run has no token to read",node/render/scenarios,73,driver,,no,no,no
 node/render/scenarios/approve-header.mjs,,node/render/scenarios,291,driver,,no,no,no
