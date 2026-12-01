@@ -21,9 +21,9 @@ layer** does to a call and to the text it carries is
 >    host as blocked from a single path.
 > 4. **A reachability note needs its container's boot time.** A host can be
 >    reached in one container and refused in the next. The workspace disk
->    survives a container replacement. Nothing inside the session marks the
->    change. Read `/proc/uptime` before trusting or recording a reachability
->    result.
+>    survives a container replacement. A new boot time in `/proc/uptime` is the
+>    one sign of it. Read `/proc/uptime` before trusting or recording a
+>    reachability result.
 
 Each limit below is a dated row in
 [`docs/harness-limits.csv`](../harness-limits.csv), shown in the Map view's
@@ -134,8 +134,8 @@ This repo pins `playwright@1.56.0`, which looks for build 1194. When the image
 ships a later build, `npm run shot` fails with "Executable doesn't exist at
 …/chromium_headless_shell-1194/…". The render tools in [`node/render/`](../../node/render/) and
 [`node/build/`](../../node/build/) launch through
-[`node/render/chromium.mjs`](../../node/render/chromium.mjs), which falls back to
-`$PLAYWRIGHT_BROWSERS_PATH/chromium`. A script that calls `chromium.launch()`
+[`node/render/chromium.mjs`](../../node/render/chromium.mjs). That module falls
+back to `$PLAYWRIGHT_BROWSERS_PATH/chromium`. A script that calls `chromium.launch()`
 itself needs a scratch folder:
 
 1. Create `chromium_headless_shell-1194/chrome-linux/headless_shell` and
@@ -184,12 +184,13 @@ into the repo for the main loop to commit. The `Agent` tool's
 `isolation: "worktree"` and `isolation: "remote"` options give an agent its own
 copy.
 
-The Agent tool refuses a launch past its concurrency cap. An item whose launch
-was refused never reports. Check which agents launched with `ListAgents`, and compare that
-list with the items dispatched. An agent keeps its slot until it returns, even
-after it has written its output file. To check each agent's output, name a validator script in the
-prompt for the agent to run before it returns. For Workflow, read `nproc` first:
-its cap scales with the CPU count.
+The Agent tool refuses a launch past its concurrency cap. An agent whose launch
+was refused never reports. Check which agents launched with `ListAgents`, and
+compare that list with the agents dispatched. An agent keeps its slot until it
+returns, even after it has written its output file. To check each agent's
+output, name a validator script in the prompt for the agent to run before it
+returns. For the Workflow tool, read `nproc` first: its cap scales with the CPU
+count.
 
 ## Subagent transcripts are durable, greppable, and outside every repo
 

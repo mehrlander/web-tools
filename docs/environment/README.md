@@ -17,10 +17,6 @@ Three tabs in the Map view's Harness area list dated facts from registries:
   shows what each event does to each layer a cloud session runs on, citing
   [container.md](container.md).
 
-The pages below record how to detect each limit in
-[`docs/harness-limits.csv`](../harness-limits.csv), the workaround for it, and
-the reasoning behind the setup.
-
 ## Claude Code Cloud Environment
 
 The remote container sandbox running on Anthropic infrastructure:
