@@ -69,7 +69,7 @@ Each card then shows its run's output for the assignment, in the view picked in 
 | Report | The `text`, as Markdown |
 | Input | The blocks of the input that belong to the assignment |
 
-A block belongs to an assignment when the assignment's `id` is a whole word of the block's `id`, as `commit` is of `commit-log`. A block that names no assignment belongs to all of them. The shared `source`'s card shows the same selection. The card's footer holds the output's flair, verdict and note, and tapping the picture opens the assignment's pictures, one per run.
+A block belongs to an assignment when the assignment's `id` is a whole word of the block's `id`, as `commit` is of `commit-log`. A block that names no assignment belongs to all of them. The shared `source`'s card shows the same selection. The card's footer holds the output's flair, verdict and note. Tapping the picture opens the assignment's pictures, one per run.
 
 ## Answers
 
