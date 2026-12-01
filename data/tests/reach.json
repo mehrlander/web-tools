@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "d99f9c29b10dcdc8edc3ee41312ef765619fdd04",
-    "head_sha": "d99f9c29b10dcdc8edc3ee41312ef765619fdd04",
+    "checkout_sha": "f5ea0334ec368f0873489f2fc7cff66a1249c983",
+    "head_sha": "f5ea0334ec368f0873489f2fc7cff66a1249c983",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-01T19:48:31.286Z",
+  "finished_at": "2026-12-01T20:12:06.056Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5122,6 +5122,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -5674,6 +5675,7 @@
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/inquiry_check.py",
         "skills/notes/note.py",
         "skills/page-design-loop/scripts/validate_run.py",
         "skills/passage-reading/scripts/check.py",
@@ -7057,6 +7059,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -8739,6 +8742,7 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -8883,6 +8887,7 @@
         "skills/html-style",
         "skills/html-style/references",
         "skills/in-flight",
+        "skills/inquiries",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
@@ -12191,6 +12196,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -12795,6 +12801,7 @@
         "skills/hooks/topic-context.py",
         "skills/html-style/references/demo-sortable.html",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/inquiry_check.py",
         "skills/notes/SKILL.md",
         "skills/notes/note.py",
         "skills/page-design-loop/scripts/validate_run.py",
@@ -13740,6 +13747,24 @@
       "directories": [],
       "missing": [],
       "opaque": []
+    },
+    {
+      "path": "node/test/inquiry-check.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "tracker/inquiries/doc-staging-9v46bw.md"
+      ],
+      "directories": [
+        "tracker/inquiries"
+      ],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync"
+      ]
     },
     {
       "path": "node/test/inquiry-records.test.mjs",
@@ -17133,6 +17158,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -18028,6 +18054,8 @@
         "skills/in-flight",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard",
@@ -18511,6 +18539,7 @@
         "skills/html-style",
         "skills/html-style/references",
         "skills/in-flight",
+        "skills/inquiries",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
@@ -20543,6 +20572,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -21438,6 +21468,8 @@
         "skills/in-flight",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard",
@@ -21987,6 +22019,7 @@
         "skills/html-style",
         "skills/html-style/references",
         "skills/in-flight",
+        "skills/inquiries",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
@@ -23043,6 +23076,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -23635,6 +23669,7 @@
         "skills/hooks/warn-governing-docs.sh",
         "skills/html-style/references/demo-sortable.html",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/inquiry_check.py",
         "skills/notes/note.py",
         "skills/page-design-loop/scripts/validate_run.py",
         "skills/passage-reading/scripts/check.py",
@@ -24997,6 +25032,7 @@
         "skills/in-flight",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard",
@@ -25096,7 +25132,8 @@
       ],
       "missing": [
         "skills/agents/SKILL.md",
-        "skills/hooks/SKILL.md"
+        "skills/hooks/SKILL.md",
+        "skills/inquiries/SKILL.md"
       ],
       "opaque": []
     },
@@ -26555,6 +26592,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -28341,6 +28379,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -30438,6 +30477,7 @@
         "skills/html-style/SKILL.md",
         "skills/html-style/references/mechanics.md",
         "skills/in-flight/SKILL.md",
+        "skills/inquiries/SKILL.md",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -30493,7 +30533,8 @@
       ],
       "missing": [
         "skills/agents/SKILL.md",
-        "skills/hooks/SKILL.md"
+        "skills/hooks/SKILL.md",
+        "skills/inquiries/SKILL.md"
       ],
       "opaque": []
     },
@@ -32162,6 +32203,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -32929,6 +32971,7 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -35099,6 +35142,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
@@ -36650,6 +36694,7 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
