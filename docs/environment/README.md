@@ -7,8 +7,7 @@ Three tabs in the Map view's Harness area list dated facts from registries:
 
 * **[Tools](https://mehrlander.github.io/web-tools/app/?view=map&tab=tools)**
   lists the tools each assistant harness offers, from
-  [`docs/harness-tools.csv`](../harness-tools.csv). Its
-  [Limits](https://mehrlander.github.io/web-tools/app/?view=map&tab=tools) view lists the
+  [`docs/harness-tools.csv`](../harness-tools.csv). Its Limits view lists the
   ceilings and refusals observed in the cloud environment, from
   [`docs/harness-limits.csv`](../harness-limits.csv).
 * **[Events](https://mehrlander.github.io/web-tools/app/?view=map&tab=events)**
@@ -18,8 +17,9 @@ Three tabs in the Map view's Harness area list dated facts from registries:
   shows what each event does to each layer a cloud session runs on, citing
   [container.md](container.md).
 
-The pages below record how to detect each limit in `docs/harness-limits.csv`,
-the workaround for it, and the reasoning behind the setup.
+The pages below record how to detect each limit in
+[`docs/harness-limits.csv`](../harness-limits.csv), the workaround for it, and
+the reasoning behind the setup.
 
 ## Claude Code Cloud Environment
 
@@ -65,8 +65,8 @@ The persistent local machine environment running on the developer workstation:
   `capabilities.md`, and `testing.md` (and `antigravity-local.md` on the host): the sandbox and
   host tooling shift over time. When a finding changes, **edit it in place** and
   update the date. Do not stack stale entries; git holds the history. In a limit
-  row, set `checked` to the date of the last probe that found the limit, and
-  set `retired` when a probe finds it no longer holds; the row stays.
+  row, set `checked` to the date of the last probe that found the limit. Set
+  `retired` when a probe finds that the limit no longer holds. Keep the row.
 * Prefer a **re-runnable probe** over a bare assertion, and observe facts
   directly (`ls` the path, read the env, inspect the header) rather than
   inferring them from a status code or a failed command.

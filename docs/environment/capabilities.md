@@ -21,8 +21,9 @@ layer** does to a call and to the text it carries is
 >    host as blocked from a single path.
 > 4. **A reachability note needs its container's boot time.** A host can be
 >    reached in one container and refused in the next. The workspace disk
->    survives a container replacement, and the session continues as before.
->    Read `/proc/uptime` before trusting or recording a reachability result.
+>    survives a container replacement. Nothing inside the session marks the
+>    change. Read `/proc/uptime` before trusting or recording a reachability
+>    result.
 
 Each limit below is a dated row in
 [`docs/harness-limits.csv`](../harness-limits.csv), shown in the Map view's
@@ -33,8 +34,8 @@ and the workaround.
 ## SessionStart hooks: a per-hook size ceiling, and where the cut lands
 
 Past a size threshold the harness saves a hook command's stdout to a file. The
-session then receives only a preview of the output's head, and the hook still
-exits 0 and reports success. The threshold applies to each hook command
+session then receives only a preview of the output's head. The hook still exits
+0 and reports success. The threshold applies to each hook command
 separately. A hook therefore prints its most important line first, as
 [`session-dispatch.sh`](../../skills/hooks/session-dispatch.sh) prints its
 warning first.
@@ -51,9 +52,9 @@ A cut removes the end of the output. To learn what a session received, read the
 ## Git transport: a fetched ref can be stale, and the merge that follows lies
 
 `git fetch origin main` through the proxy can name a commit older than the one
-GitHub has, with no error or warning. A local merge check then passes, and
-GitHub refuses the merge with 405 `Pull Request has merge conflicts`, or 422 from
-`PUT .../update-branch`. When local git reports that the branch contains main
+GitHub has, with no error or warning. A local merge check then passes. GitHub
+refuses the merge with 405 `Pull Request has merge conflicts`. `PUT
+.../update-branch` answers 422. When local git reports that the branch contains main
 and the API reports a conflict, trust the API.
 
 1. Read the base SHA from the API (`pull_request_read` → `base.sha`).
@@ -183,8 +184,8 @@ into the repo for the main loop to commit. The `Agent` tool's
 `isolation: "worktree"` and `isolation: "remote"` options give an agent its own
 copy.
 
-The Agent tool refuses a launch past its concurrency cap, and the refused item
-never reports. Check which agents launched with `ListAgents`, and compare that
+The Agent tool refuses a launch past its concurrency cap. An item whose launch
+was refused never reports. Check which agents launched with `ListAgents`, and compare that
 list with the items dispatched. An agent keeps its slot until it returns, even
 after it has written its output file. To check each agent's output, name a validator script in the
 prompt for the agent to run before it returns. For Workflow, read `nproc` first:
