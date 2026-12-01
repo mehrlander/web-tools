@@ -179,11 +179,11 @@ screenshotting, the TLS-proxy launch flag, and rendering a full repo page.
 
 A subagent runs on the same machine as the main loop: same hostname, boot,
 `HTTPS_PROXY`, user, checkouts, branch and HEAD. A file one writes, the other
-can read. Each has its own context window. The shared machine accounts for the
-shared search budget and the shared concurrency cap. The shared machine also
-lets agents write into the repo for the main loop to commit. The `Agent` tool's
-`isolation: "worktree"` and `isolation: "remote"` options give an agent its own
-copy.
+can read. Every subagent draws on the session's one WebSearch quota and one
+subagent concurrency cap. Each has its own context window. The shared machine
+also lets agents write into the repo for the main loop to commit. The `Agent`
+tool's `isolation: "worktree"` and `isolation: "remote"` options give an agent
+its own copy.
 
 The Agent tool refuses a launch past its concurrency cap. An agent whose launch
 was refused never reports. Check which agents launched with `ListAgents`, and
