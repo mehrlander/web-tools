@@ -23,9 +23,10 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 ## Landing
 - [web-tools#1496](https://github.com/mehrlander/web-tools/pull/1496), [#1510](https://github.com/mehrlander/web-tools/pull/1510), [#1513](https://github.com/mehrlander/web-tools/pull/1513), [#1515](https://github.com/mehrlander/web-tools/pull/1515): the turn page and turn card. Merged 2026-11-28.
 - [web-tools#1533](https://github.com/mehrlander/web-tools/pull/1533): the glyphs in the caption hook. Merged 2026-11-29.
-- [web-tools#1500](https://github.com/mehrlander/web-tools/pull/1500): the caption bullet's turn link, held for wording. Open draft; CI passes.
+- [web-tools#1500](https://github.com/mehrlander/web-tools/pull/1500): the caption bullet's turn link, held for wording. Closed unmerged 2026-11-30 09:43Z, emptied by the Sessions consolidation; `docs/CONVERSATION.md` is now held on `claude/docs/docs`, [web-tools#1572](https://github.com/mehrlander/web-tools/pull/1572), open draft.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
 - 2026-11-30: The code is merged. The caption bullet in `docs/CONVERSATION.md` still describes the worded form of a non-owner turn ("PR event"), as web-tools#1533's guide notes, and no edit for the glyphs is drafted. `docs/CONVERSATION.md` is held on several branches; the [documentation-staging inquiry](doc-staging-9v46bw.md) tracks their consolidation.
 - 2026-11-30: Next: the Sessions standing session drafts the glyph edit on the branch that holds `docs/CONVERSATION.md`, beside the turn-link edit, so the owner reviews the caption bullet once.
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1500's state corrected (closed, not open). Next: unchanged, the Sessions standing session drafts the glyph edit on `claude/docs/docs` beside the turn-link edit.

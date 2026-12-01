@@ -24,7 +24,10 @@ The owner works with a Claude Code session in one half of a Chrome window. The q
 - [home#1009](https://github.com/mehrlander/home/pull/1009): the prompt-cleanup trial, 15 versions of five prompts on the inspection form; the owner's verdicts are still owed.
 - [web-tools#1462](https://github.com/mehrlander/web-tools/pull/1462): the inspection form's versions layout, merged for that trial.
 - [`pages/session.html`](https://github.com/mehrlander/web-tools/blob/main/pages/session.html) and [`pages/turn.html`](https://github.com/mehrlander/web-tools/blob/main/pages/turn.html): the existing pages for reading one session and one turn.
+- [topics-view](topics-view-b7jhda.md): session topics, one source a companion page could show for the session in focus.
+- [session-survey](session-survey-i2lak7.md): each open session's open items, the other per-session summary.
 
 ## Progress log
 - 2026-11-30: Opened by the Sessions standing session at the owner's request. Lead assigned: session_01Ug8CXB2X4D93vPynFL1XZJ, briefed to run a design sprint and report sketches before building.
 - 2026-11-30: Lead took up the inquiry: substance inventory, the "speak to" feasibility finding, and three populated sketches reported to the Sessions standing session; the owner's pick of a form is awaited before any build.
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: added topics-view and session-survey to Related; no state to correct. Next: the owner picks one of the three sketched forms (Prompt pin, Whose move, Turn rail) before anything is built.
