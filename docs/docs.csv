@@ -5,7 +5,7 @@ docs/MARKETPLACE.md,the plugin marketplace: how the set is published and subscri
 docs/QUALIFIED-WRITING.md,"the prose rules: qualify noun phrases, introduce before you refer, no em dashes",living,injected,447,"authored, edited in place; split out of CLAUDE.md 2026-09-11, and from 2026-09-12 delivered only by the portable plugin (the invoke-default hook adds an instruction to invoke /portable:default, which loads it) rather than by an @-import; vendored copy byte-gated (derived-artifacts.test.mjs)",CLAUDE.md#qualified-writing
 docs/README.md,the docs folder's front door: the generated index of this registry,living,skill,2964,"generated from docs.csv by node/build/docs-readme.mjs (commit hook plus the derived-artifacts gate); edit the registry, never this file",
 docs/TRACKER.md,"the opt-in cross-session project tracker: schema, ids, board",living,project,3490,"authored, edited in place; the schema the tasks skill implements, held to it by review alone",
-docs/aims-initiatives.csv,the five strategic initiatives the estate is pursuing,living,app,96,authored; rendered by Map → Docs → Purpose,
+docs/aims-initiatives.csv,the five strategic initiatives the estate is pursuing,living,skill,96,authored; rendered by Map → Docs → Purpose,
 docs/aims-goals.csv,the five goals the estate's material is held to,living,app,44,authored; rendered by Map → Docs → Purpose,
 docs/aims-reading.csv,the guided reading list Overview/Purpose offers a new reader,living,app,44,authored; rendered by Map → Overview → Purpose,
 docs/aims.json,the mission sentence the estate's material serves; its goals and reading list moved to the two aims CSVs,living,app,6,authored; rendered by Map → Docs → Purpose,
