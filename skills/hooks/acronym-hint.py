@@ -10,9 +10,9 @@ view is all it takes for the hook to know it. An item of kind `draft` is a
 working name, and its entry says so; a concept not yet named is lowercase
 text, which never matches.
 
-FINDING THE LIST. The payload's cwd and each folder above it are tried, first
-as a web-tools-private checkout itself and then as the folder that holds one
-(the session root beside its checkouts). The hook reads only a checkout already
+FINDING THE LIST. The payload's cwd and each folder above it are tried as a
+workspace, preferring web-tools-private/main, then web-tools-private-main,
+then web-tools-private. The hook reads only a checkout already
 on disk and makes no network call, so a session with no web-tools-private
 checkout gets no hint.
 
@@ -33,10 +33,12 @@ NAME = re.compile(r"^[A-Z]{2,}$")
 
 
 def find_list(cwd):
-    """The Acronyms list in the nearest web-tools-private checkout, or None."""
+    """The Acronyms list in the nearest canonical private checkout, or None."""
     here = Path(cwd).resolve()
     for d in [here, *here.parents]:
-        for c in ([d / LIST] if d.name == "web-tools-private" else []) + [d / "web-tools-private" / LIST]:
+        for c in [d / "web-tools-private" / "main" / LIST,
+                  d / "web-tools-private-main" / LIST,
+                  d / "web-tools-private" / LIST]:
             if c.is_file():
                 return c
     return None

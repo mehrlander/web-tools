@@ -33,6 +33,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from web_tools_workspace_paths import discover_checkouts, estate_root, repository_name
 
 SHOWING = Path(__file__).resolve().parent / "showing.py"
 LOOK = Path(__file__).resolve().parent / "look-link.py"
@@ -42,19 +43,20 @@ LINK = re.compile(r"\[([^\]]*)\]\((https://[^)\s]+)\)")
 
 
 def git(cwd, *args):
-    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
     return r.stdout.strip() if r.returncode == 0 else None
 
 
 def project_root():
     top = git(Path.cwd(), "rev-parse", "--show-toplevel")
-    return Path(top).parent if top else Path.cwd()
+    return estate_root(Path(top)) if top else Path.cwd()
 
 
 def active(root):
     """Checkouts under root whose branch has commits origin/main lacks, by name."""
     out = []
-    for d in sorted(p for p in root.iterdir() if (p / ".git").exists()):
+    for d in discover_checkouts(root):
         branch = git(d, "branch", "--show-current")
         if not branch or branch in ("main", "master"):
             continue
@@ -66,7 +68,7 @@ def active(root):
 
 def showing(checkout):
     r = subprocess.run([sys.executable, str(SHOWING), "--root", str(checkout)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     text = r.stdout.strip() or ("CANNOT TELL: showing.py failed here: " + r.stderr.strip()[-300:])
     rows = text.splitlines()
     return [l for l in rows if not NOTE.match(l)], [l for l in rows if NOTE.match(l)]
@@ -133,7 +135,7 @@ def main():
     found = []
     for checkout, branch in active(root):
         lines, notes = showing(checkout)
-        found.append({"repo": checkout.name, "branch": branch, "lines": lines, "notes": notes})
+        found.append({"repo": repository_name(checkout), "branch": branch, "lines": lines, "notes": notes})
 
     if a.json:
         print(json.dumps(found, indent=2, ensure_ascii=False))
@@ -162,4 +164,6 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     main()

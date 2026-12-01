@@ -21,7 +21,7 @@ class Fixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='web-tools-inventory-')
         self.addCleanup(self.temp.cleanup)
-        self.base = Path(self.temp.name)
+        self.base = Path(self.temp.name).resolve()
         self.root = self.base / 'repos'
         self.root.mkdir()
 
@@ -148,6 +148,41 @@ class MetadataChecks(Fixture):
         self.assertIn('link', rows)
         self.assertNotIn(b'MUST_NOT_APPEAR', body)
 
+    def test_invalid_worktree_metadata_preserves_healthy_checkouts(self):
+        healthy = self.repo()
+        head = self.git(healthy, 'rev-parse', 'HEAD')
+        for name in ('broken', 'project/nested-broken'):
+            folder = self.root / name
+            folder.mkdir(parents=True)
+            (folder / '.git').write_text('gitdir: ' + str(self.base / 'missing-administration') + '\n', encoding='utf-8')
+            (folder / 'TRACKED_NAME_MUST_NOT_APPEAR.txt').write_bytes(b'private')
+        rows, body = self.entries()
+        self.assertEqual((rows['project']['branch'], rows['project']['commit']), ('main', head))
+        for name in ('broken', 'project/nested-broken'):
+            self.assertEqual(rows[name], {'path': name, 'kind': 'checkout', 'git': 'unavailable',
+                                         'files': '', 'bytes': '', 'branch': '', 'commit': ''})
+        self.assertNotIn(b'TRACKED_NAME_MUST_NOT_APPEAR', body)
+        self.assertNotIn(b'missing-administration', body)
+        self.assertEqual((rows['.']['files'], rows['project']['bytes']), ('', ''))
+
+    def test_checkout_metadata_timeout_preserves_the_rest_of_the_inventory(self):
+        self.repo()
+        folder = self.root / 'unavailable'
+        folder.mkdir()
+        (folder / '.git').mkdir()
+        (folder / 'TRACKED_NAME_MUST_NOT_APPEAR.txt').write_bytes(b'private')
+        original = inventory.Checkout
+        def checkout(path):
+            if path == folder:
+                raise subprocess.TimeoutExpired(['git'], 120)
+            return original(path)
+        with patch.object(inventory, 'Checkout', side_effect=checkout):
+            rows, body = self.entries()
+        self.assertEqual(rows['unavailable']['git'], 'unavailable')
+        self.assertEqual((rows['unavailable']['files'], rows['.']['bytes']), ('', ''))
+        self.assertEqual(rows['project']['branch'], 'main')
+        self.assertNotIn(b'TRACKED_NAME_MUST_NOT_APPEAR', body)
+
     def test_unreadable_folder_does_not_claim_zero_totals(self):
         path = self.root / 'unavailable'
         path.mkdir()
@@ -229,13 +264,26 @@ class PublicationChecks(Fixture):
     def head(self):
         return self.git(self.remote, 'rev-parse', 'background')
 
+    def test_container_private_checkout_is_resolved_and_censused(self):
+        original = self.repo_path
+        moved = self.root / 'private-staging'
+        original.rename(moved)
+        original.mkdir()
+        self.repo_path = original / 'main'
+        moved.rename(self.repo_path)
+        result = inventory.publish(self.root, state=self.base / 'state')
+        self.assertEqual(result['state'], 'published')
+        rows = self.git(self.remote, 'show', 'background:' + inventory.TARGET)
+        self.assertIn('web-tools-private/main\tcheckout\t', rows)
+        self.assertNotIn('web-tools-private/main/src/tracked.txt\t', rows)
+
     def test_first_publication_keeps_working_folder_and_index(self):
         (self.repo_path / 'src/tracked.txt').write_bytes(b'dirty working contents')
         (self.repo_path / 'staged.txt').write_bytes(b'staged')
         self.git(self.repo_path, 'add', 'staged.txt')
         before = [self.git(self.repo_path, 'rev-parse', 'HEAD'), self.git(self.repo_path, 'ls-files', '--stage')]
         body, _ = inventory.collect(self.root)
-        result = inventory.publish(self.root)
+        result = inventory.publish(self.root, state=self.base / 'state')
         self.assertEqual(result['state'], 'published')
         self.assertEqual(self.git(self.remote, 'show', 'background:' + inventory.TARGET), body.decode().strip())
         self.assertEqual(before, [self.git(self.repo_path, 'rev-parse', 'HEAD'), self.git(self.repo_path, 'ls-files', '--stage')])
@@ -244,23 +292,23 @@ class PublicationChecks(Fixture):
         self.assertIn('Co-Authored-By: Codex <codex@openai.com>', self.git(self.remote, 'log', '-1', '--format=%B', 'background'))
 
     def test_unchanged_inventory_creates_no_commit(self):
-        inventory.publish(self.root)
+        inventory.publish(self.root, state=self.base / 'state')
         before = self.head()
-        result = inventory.publish(self.root, clock=lambda: time.time() + 901)
+        result = inventory.publish(self.root, state=self.base / 'state', clock=lambda: time.time() + 901)
         self.assertEqual(result['state'], 'unchanged')
         self.assertEqual(self.head(), before)
 
     def test_remote_timestamp_throttles_before_scanning(self):
-        inventory.publish(self.root)
+        inventory.publish(self.root, state=self.base / 'state')
         before = self.head()
-        result = inventory.publish(self.root, build=lambda _: self.fail('early scan'))
+        result = inventory.publish(self.root, state=self.base / 'state', build=lambda _: self.fail('early scan'))
         self.assertEqual(result['state'], 'throttled')
         self.assertEqual(self.head(), before)
 
     def test_wrong_origin_is_not_a_publication_destination(self):
         self.git(self.repo_path, 'remote', 'set-url', 'origin', 'https://github.com/other/private.git')
         with self.assertRaises(inventory.InventoryError):
-            inventory.publish(self.root, build=lambda _: self.fail('unapproved destination scanned'))
+            inventory.publish(self.root, state=self.base / 'state', build=lambda _: self.fail('unapproved destination scanned'))
 
     def test_racing_writer_is_preserved_without_force_push(self):
         original = inventory.git
@@ -278,7 +326,7 @@ class PublicationChecks(Fixture):
                     self.git(self.remote, 'update-ref', 'refs/heads/background', commit, parent)
             return original(repository, *args, **kwargs)
         with patch.object(inventory, 'git', side_effect=racing):
-            result = inventory.publish(self.root)
+            result = inventory.publish(self.root, state=self.base / 'state')
         self.assertEqual(result['state'], 'published')
         self.assertEqual(self.git(self.remote, 'show', 'background:other.txt'), 'other worker')
         self.assertTrue(self.git(self.remote, 'show', 'background:' + inventory.TARGET).startswith(inventory.HEADER.strip()))

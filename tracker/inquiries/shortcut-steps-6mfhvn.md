@@ -1,0 +1,48 @@
+---
+id: shortcut-steps-6mfhvn
+title: Decide what replaces the inquiry page's step list and screenshots
+status: open
+origin: session_01Ug8CX8pNWnUqVDjwo1PrRi
+opened: 2026-12-01
+---
+# Decide what replaces the inquiry page's step list and screenshots
+
+Goal: a decision on [`pages/inquiry.html`](https://github.com/mehrlander/web-tools/blob/main/pages/inquiry.html) and its `inquiry/1` envelope: retire them, rename them, or fold what they do into an existing mechanism, and if folded, where.
+
+The page was built to test Apple Shortcuts: its comments say it "exists to launch such links". It shows a list of steps, each an action to run, an expected result, and a box for the observed answer with a pasted screenshot. Each submission is saved as one JSON file at the payload's `reply_to`, with screenshots inside as data URLs. One payload is stored: web-tools-private `inquiries/get-filecontext.json`, dated 2026-08-23, a five-step bisect with no recorded answers. The schema cites `docs/envelopes/inquiry.md`, which does not exist on `main`.
+
+This record is a draft for [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/discovery/README.md) to revise and set `lead:` and `program:`. Its `origin` is the Testing standing session, where the owner asked for it.
+
+## Questions
+
+1. **Call or errand.** The page asks the owner for content (an observation, a screenshot), not a ruling. An [errand](https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md#errands-errandsrequests--errandsresults) is "work a session needs this browser, or the person using it, to do", and a `computer-use` errand already has the person paste a report onto it. Is a step list with screenshots an errand, a kind of user call, or neither?
+2. **Attachments.** The Docs tab worker's approval-by-branch proposal (Sessions standing session, 2026-11-30 17:28Z) gives every comment text plus attached images or files through one shared input component, which "would also replace the inquiry page's screenshot field", stored in an assets folder keyed by call id. Does that component cover screenshots for errands too?
+3. **Sequence.** Does a sequential, orchestrated run (do step 1, report, then step 2) need support of its own, or is a list of steps in one errand enough?
+4. **The Shortcuts pages.** `pages/shortcut-run.html`, `shortcut-log.html`, `shortcut-edit.html` and `shortcuts.html` exist. Does one of them already do part of this? (Not yet read for this record.)
+5. **Retirement.** What a retirement removes: the page, the envelope schema, the stored payload, the forms README's questionnaire row, and the references in generated catalogs.
+
+## Prior discussion
+
+In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), 2026-11-30, recorded on [form-alignment](form-alignment-4enf7q.md):
+- 16:21Z, the session found four senses of "inquiry" and proposed renaming the envelope `questionnaire/1`, the answer kind the [forms README](https://github.com/mehrlander/web-tools/blob/main/docs/forms/README.md) already gives it.
+- 16:52Z, after reading the page, it proposed folding the step list into user calls as a steps kind and retiring `inquiry/1` and the page.
+- 17:18Z, the owner: "it seems closely connected to the concept of an errand almost… the ideal way for testing an apple shortcut and providing feedback is a little different maybe from what we do generally. Providing a screenshot is an interesting thing." The session answered that a form asking for content sits nearer an errand than a call.
+
+## Positions
+
+- The owner, in the Testing standing session, 2026-12-01: the page was not doing much; it is essentially a sequential, orchestrated errand for Shortcuts that takes screenshots. Rename it or, quite possibly, drop it; consider building screenshot support into errands.
+
+## Decisions
+
+- Owner, 2026-12-01: open this inquiry; it does not block the [inquiry view](inquiry-view-44hnm1.md).
+
+## Landing
+
+## Related
+
+- [form-alignment](form-alignment-4enf7q.md): naming the kinds of form; its positions above.
+- [inquiry-view](inquiry-view-44hnm1.md): the view of inquiry records.
+
+## Progress log
+
+- 2026-12-01: Drafted by the Testing standing session at the owner's request. Next: Discovery revises it, sets `lead:` and `program:`, and tells the lead.

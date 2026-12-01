@@ -82,18 +82,18 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # The suite runs in about 100 seconds, so ten minutes is slack rather than a
-    # budget. It exists because the failure it catches is not a slow test, it is
-    # a test that never ENDS: `node --test` waits on the event loop, so one
-    # jsdom component left un-destroyed (the State view starts a 60s interval to
-    # age its rows) keeps the runner alive after every assertion has passed.
-    # Measured 2026-08-22 on PR #472, where exactly that left the check sitting
-    # in_progress and, with no timeout here, it would have run to GitHub's
-    # six-hour default before reporting. Ten minutes turns six wasted hours into
-    # a fast red, and a red is what a hung suite should be.
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe) && 20 || 10 }}
+    # Main's observed suite took 570 seconds in run 46173042390. PR run
+    # 46184956755 took 593 seconds overall, including 48 for repository checks.
+    # Allow twelve minutes for ordinary checks and twenty for observed or
+    # preflight runs while still bounding an unfinished event loop.
+    timeout-minutes: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && 20 || 12 }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Choosing files from prior observations requires their source commit
+          # and ancestry. Ordinary checks keep a shallow checkout.
+          fetch-depth: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe)) && '0' || '1' }}
+          filter: blob:none
 
       # 22, not 20, and not by preference: `node --test` only expands a glob
       # pattern from 22 on, so on 20 the test script looks for a directory
@@ -157,6 +157,24 @@ jobs:
 
       - name: Check repository observation caching
         run: python3 desktop/Checks/repository-cache-checks.py
+      - name: Check mixed workspace layouts
+        run: python3 desktop/Checks/workspace-layout-checks.py
+      - name: Check preservation-first workspace relocation
+        run: python3 desktop/Checks/workspace-migration-checks.py
+      - name: Check linked checkout family preflight and Git repair fixtures
+        run: python3 desktop/Checks/workspace-family-checks.py
+      - name: Check family transactions and interrupted recovery
+        run: python3 desktop/Checks/workspace-family-migration-checks.py
+      - name: Check shared writer protocol and runtime adoption
+        run: |
+          python3 desktop/Checks/workspace-writer-checks.py
+          python3 desktop/Checks/workspace-runtime-checks.py
+      - name: Check coordinated task creation and registration
+        run: python3 desktop/Checks/workspace-task-checks.py
+      - name: Check scoped activity evidence
+        run: python3 desktop/Checks/workspace-activity-scope-checks.py
+      - name: Check public CLI workspace paths
+        run: python3 desktop/Checks/public-workspace-path-checks.py
 
   publish-observations:
     needs: test
@@ -181,7 +199,10 @@ jobs:
         if: ${{ steps.observations.outcome == 'success' }}
         continue-on-error: true
         env:
-          REGISTRY_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          # The crawl token is the fallback, as in activity-cache.yml and
+          # scheduled-tasks.yml; the owner chose one broad token over a narrow
+          # second one that would leave the broad one able to write anyway.
+          REGISTRY_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN || secrets.ESTATE_CRAWL_TOKEN }}
         run: |
           if [ -n "$REGISTRY_WRITE_TOKEN" ]; then
             node node/testing/publish.mjs node/.test-observations/run.json

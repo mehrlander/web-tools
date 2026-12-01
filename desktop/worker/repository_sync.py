@@ -14,16 +14,18 @@ import stat
 from urllib.parse import urlsplit
 
 import workspace_activity
+from workspace_writer import WriterBlocked
 
 
 REASONS = frozenset((
     'fetch-failed', 'update-unavailable', 'fetch-stale', 'invalid-source',
     'no-default-worktree', 'ambiguous-default-worktree', 'identity-changed',
-    'refs-changed', 'git-unavailable', 'git-operation', 'updater-busy',
+    'refs-changed', 'refs-unavailable', 'git-unavailable', 'git-operation', 'updater-busy',
     'local-changes', 'index-flags', 'sparse-checkout', 'local-commits',
-    'history-unavailable', 'active-session', 'activity-unavailable',
+    'history-unavailable', 'active-session', 'worker-active', 'worker-settling', 'activity-unavailable',
+    'activity-process-unavailable', 'activity-provider-unavailable',
     'activity-uncertain', 'merge-failed', 'verification-failed',
-    'post-update-changes', 'ignored-collision'))
+    'post-update-changes', 'ignored-collision', 'workspace-maintenance', 'workspace-layout-unavailable'))
 MAX_ENTRIES = 256
 FETCH_SECONDS = 300
 SHA = re.compile(r'^[0-9a-f]{40}(?:[0-9a-f]{24})?$')
@@ -178,11 +180,19 @@ def _clean(path, git):
     flags = git(path, 'ls-files', '-v', '-z', strip=False, timeout=20)
     if flags is None:
         raise Blocked('git-unavailable')
-    if any(row and (row[0] == 'S' or row[0].islower()) for row in flags.split('\x00')):
-        raise Blocked('index-flags')
     sparse = git(path, 'config', '--bool', 'core.sparseCheckout')
     if sparse == 'true':
         raise Blocked('sparse-checkout')
+    if any(row and (row[0] == 'S' or row[0].islower()) for row in flags.split('\x00')):
+        raise Blocked('index-flags')
+
+
+def _remote_ref(path, branch, target, git):
+    observed = git(path, 'rev-parse', '--verify', 'refs/remotes/origin/' + branch + '^{commit}')
+    if not isinstance(observed, str) or not SHA.fullmatch(observed):
+        raise Blocked('refs-unavailable')
+    if observed != target:
+        raise Blocked('refs-changed')
 
 
 def _activity(path, profile, activity_probe, state=None):
@@ -212,7 +222,8 @@ def _ignored(path, head, target, git):
             raise Blocked('ignored-collision')
 
 
-def sync_default(entries, source, state, git, *, profile=None, activity_probe=None):
+def sync_default(entries, source, state, git, *, profile=None, activity_probe=None, root=None,
+                 writer_leases=None, dispatch=None):
     """Return safe status metadata. The caller must have just fetched source refs."""
     now = datetime.now(timezone.utc)
     previous = source.get('mainSync', {}) if isinstance(source, dict) else {}
@@ -221,6 +232,17 @@ def sync_default(entries, source, state, git, *, profile=None, activity_probe=No
     result = {'state': 'blocked', 'reason': None, 'folder': None, 'checkedAt': now.isoformat(), 'updatedAt': updated}
     mutation_started = False
     try:
+        from workspace_layout import maintenance_reason, checkout_relative
+        workspace_root = root if root is not None else entries[0].get('_root') if isinstance(entries, (list, tuple)) and entries and isinstance(entries[0], dict) else None
+        def maintenance():
+            if workspace_root is not None:
+                for item in entries:
+                    if not isinstance(item, dict):
+                        raise Blocked('invalid-source')
+                    reason = maintenance_reason(workspace_root, state, item.get('repo') or item.get('key'))
+                    if reason:
+                        raise Blocked(reason)
+        maintenance()
         redirects = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR',
                      'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES',
                      'GIT_CEILING_DIRECTORIES', 'GIT_NAMESPACE', 'GIT_PREFIX',
@@ -250,14 +272,23 @@ def sync_default(entries, source, state, git, *, profile=None, activity_probe=No
             raise Blocked('no-default-worktree' if not candidates else 'ambiguous-default-worktree')
         entry = candidates[0]
         path = Path(entry['path'])
-        result['folder'] = path.name[:256]
+        if workspace_root is None:
+            workspace_root = path.parent
+        result['folder'] = checkout_relative(workspace_root, path) if workspace_root is not None else path.name[:256]
+        if not result['folder']:
+            raise Blocked('identity-changed')
         if git(path, 'check-ref-format', 'refs/heads/' + branch) is None:
             raise Blocked('invalid-source')
         initial = _identity(entry, branch, git)
-        with _lock(state, initial['common']):
+        from workspace_writer import mutation_lease, store_identity, store_key
+        identity = store_identity(initial['common'])
+        borrowed = writer_leases.get(store_key(identity)) if writer_leases is not None else None
+        if writer_leases is not None and borrowed is None:
+            raise Blocked('identity-changed')
+        with mutation_lease(workspace_root, state, path, lease=borrowed, dispatch=dispatch, git=git) as (writer, context), _lock(state, initial['common']):
+            maintenance()
             _operations(initial, branch)
-            if git(path, 'rev-parse', '--verify', 'refs/remotes/origin/' + branch + '^{commit}') != target:
-                raise Blocked('refs-changed')
+            _remote_ref(path, branch, target, git)
             _clean(path, git)
             if initial['head'] == target:
                 result.update(state='current', reason=None)
@@ -272,8 +303,7 @@ def sync_default(entries, source, state, git, *, profile=None, activity_probe=No
             latest = _identity(entry, branch, git)
             if latest != initial:
                 raise Blocked('identity-changed')
-            if git(path, 'rev-parse', '--verify', 'refs/remotes/origin/' + branch + '^{commit}') != target:
-                raise Blocked('refs-changed')
+            _remote_ref(path, branch, target, git)
             _operations(latest, branch)
             _clean(path, git)
             _ignored(path, initial['head'], target, git)
@@ -285,9 +315,11 @@ def sync_default(entries, source, state, git, *, profile=None, activity_probe=No
             final = _identity(entry, branch, git)
             if final != initial:
                 raise Blocked('identity-changed')
-            if git(path, 'rev-parse', '--verify', 'refs/remotes/origin/' + branch + '^{commit}') != target:
-                raise Blocked('refs-changed')
+            _remote_ref(path, branch, target, git)
             _operations(final, branch)
+            maintenance()
+            from workspace_writer import check_mutation
+            check_mutation(workspace_root, state, context, writer)
             mutation_started = True
             merged = git(path, '-c', 'merge.autoStash=false', '-c', 'submodule.recurse=false', 'merge',
                          '--ff-only', '--no-autostash', '--no-overwrite-ignore', target, timeout=90)
@@ -306,7 +338,7 @@ def sync_default(entries, source, state, git, *, profile=None, activity_probe=No
                 result.update(state='blocked', reason='post-update-changes')
             if merged is None and result['state'] == 'updated':
                 result.update(state='failed', reason='merge-failed')
-    except Blocked as error:
+    except (Blocked, WriterBlocked) as error:
         result.update(state='failed' if mutation_started else 'blocked', reason=error.reason)
     except (OSError, ValueError, TypeError, KeyError):
         result.update(state='failed', reason='update-unavailable')

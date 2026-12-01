@@ -8,6 +8,16 @@ function Get-WebToolsPackageProperty {
     return $null
 }
 
+function Get-WebToolsRequiredWorkspaceWorkers {
+    # Keep aligned with workspace_migration_runtime.REQUIRED_WORKERS. The package
+    # checks enforce this contract without importing or executing worker code.
+    return @('workspace_writer.py', 'workspace_layout.py', 'repositories.py',
+        'repository_sync.py', 'lenovo_inventory.py', 'local_activity.py',
+        'repository_process.py', 'workspace_migration_runtime.py',
+        'workspace_migration.py', 'workspace_family.py',
+        'workspace_family_migration.py', 'workspace_tasks.py')
+}
+
 function Get-WebToolsPackageMarkup {
     param([string]$Html)
     $clean = [regex]::Replace($Html, '(?is)<!--.*?-->|<template\b[^>]*>.*?</template\s*>', '')
@@ -59,6 +69,34 @@ function Get-WebToolsPackageState {
     } catch { }
     if (!$actualVersion -and !$markup.UsagePresent) { $actualVersion = 'unversioned' }
     if (!$actualVersion) { $coreErrors.Add('The packaged interface version is unavailable.') }
+    $protocolVersion = $null
+    $workspaceProtocolRequired = [version]::TryParse([string]$actualVersion, [ref]$protocolVersion) -and $protocolVersion -ge [version]'26.24'
+    $workspaceWorkersValid = $true
+    if ($workspaceProtocolRequired) {
+        foreach ($name in Get-WebToolsRequiredWorkspaceWorkers) {
+            $copies = @()
+            foreach ($relative in @(('worker/' + $name), ('companion/worker/' + $name))) {
+                $path = Join-Path $PackageRoot $relative
+                try {
+                    $file = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+                    $parent = $file.Directory
+                    for ($index = 0; $index -lt 2 -and $null -ne $parent; $index++) {
+                        if (($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Redirected worker directory.' }
+                        $parent = $parent.Parent
+                    }
+                    if ($file.PSIsContainer -or $file.Length -eq 0 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Invalid worker file.' }
+                    $copies += (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash
+                } catch {
+                    $workspaceWorkersValid = $false
+                    $coreErrors.Add("Missing or unsafe workspace worker: $relative")
+                }
+            }
+            if ($copies.Count -eq 2 -and $copies[0] -cne $copies[1]) {
+                $workspaceWorkersValid = $false
+                $coreErrors.Add("Workspace worker copies differ: $name")
+            }
+        }
+    }
     $usageAssetsValid = $true
     if ($markup.UsagePresent) {
         foreach ($asset in @('phone-usage.js', 'phone-usage.css', 'usage-view.js', 'recent-usage.js')) {
@@ -102,6 +140,8 @@ function Get-WebToolsPackageState {
         UsageAssetsValid = $usageAssetsValid
         StampValid = [bool]$stampValid
         CompanionHashMatches = [bool]$hashMatches
+        WorkspaceProtocolRequired = [bool]$workspaceProtocolRequired
+        WorkspaceWorkersValid = [bool]$workspaceWorkersValid
         SourceCommit = $(if ($stampValid) { $commit } else { $null })
         InterfaceVersion = $actualVersion
         SourceDirty = $(if ($stampValid) { $dirty } else { $null })

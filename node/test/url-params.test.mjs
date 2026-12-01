@@ -105,8 +105,8 @@ test('withKey round-trips a value through get(), escaping included', () => {
   }
 });
 
-test('both renderer pages read their inputs through the helper', () => {
-  for (const p of ['pages/chat-results.html', 'pages/data-view.html']) {
+test('the chat renderer reads its inputs through the helper', () => {
+  for (const p of ['pages/chat-results.html']) {
     const src = readFileSync(path.join(repoRoot, p), 'utf8');
     assert.match(src, /gh\.load\('kits\/url-params\.js'\)/, p + ': loads the helper');
     assert.match(src, /UrlParams\.get\('gz'\)/, p + ': reads gz through it');
@@ -114,6 +114,32 @@ test('both renderer pages read their inputs through the helper', () => {
     assert.doesNotMatch(src, /new URLSearchParams\(location\.(hash|search)\)[^)]*\.get\('(gz|src)'\)/,
       p + ': no inline param read left behind');
   }
+});
+
+test('legacy Data View forwards fragment-first payload and item inputs without booting a renderer', () => {
+  const html = readFileSync(path.join(repoRoot, 'pages/data-view.html'), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const redirect = (hash, search) => {
+    let result;
+    new Function('location', script)({
+      hash, search, href: 'https://example.test/pages/data-view.html' + search + hash,
+      replace: href => { result = new URL(href); },
+    });
+    return result;
+  };
+  const addressed = redirect('#src=hash/repo:rows.csv&base=branch', '?src=query/repo:old.csv&base=main&item=2&use=viewer');
+  assert.equal(addressed.pathname, '/pages/toss-render.html');
+  assert.equal(addressed.searchParams.get('lib'), 'viewer');
+  const [source, fragment] = addressed.hash.slice('#data='.length).split('#');
+  assert.equal(source, 'hash/repo:rows.csv');
+  assert.equal(new URLSearchParams(fragment).get('base'), 'branch');
+  assert.equal(new URLSearchParams(fragment).get('item'), '2');
+  const inline = redirect('#gz=hash-payload&item=first.csv', '?gz=query-payload&src=query/repo:old.csv');
+  assert.match(inline.hash, /^#data=inline#/);
+  const payload = new URLSearchParams(inline.hash.split('#')[2]);
+  assert.equal(payload.get('gz'), 'hash-payload');
+  assert.equal(payload.get('item'), 'first.csv');
+  assert.doesNotMatch(html, /entry\.js|gh\.load\(/);
 });
 
 // ── subject(): which half of an address belongs to the page being framed ────

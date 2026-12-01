@@ -22,11 +22,15 @@
     repository:svg('<path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2V5Zm0 12h16M8 3v14"/>'),
     more:svg('<circle cx="12" cy="5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="19" r="1" fill="currentColor"/>'),
     external:svg('<path d="M14 4h6v6M20 4 10 14M10 4H5v16h15V14"/>')};
+  const {validPath,checkoutPath,checkoutLabel}=window.NowLocalFiles;
   const valid=value=>value?.schemaVersion===1&&Number.isFinite(Date.parse(value.observedAt))&&Array.isArray(value.repositories)&&value.repositories.length<=256
     &&Array.isArray(value.refreshing)&&value.repositories.every(r=>/^[a-f0-9]{24}$/.test(r.key)&&typeof r.name==='string'&&Array.isArray(r.checkouts)&&r.checkouts.length<=256
-      &&r.checkouts.every(c=>/^[a-f0-9]{24}$/.test(c.key)&&typeof c.name==='string'&&typeof c.branch==='string'&&c.tracked&&window.NowLocalFiles.valid(c.localFiles,c.key)));
+      &&r.checkouts.every(c=>/^[a-f0-9]{24}$/.test(c.key)&&typeof c.name==='string'&&checkoutPath(c)&&validPath(checkoutPath(c))
+        &&(c.displayName==null||typeof c.displayName==='string'&&c.displayName&&!/[\\/\u0000-\u001f]/.test(c.displayName))
+        &&typeof c.branch==='string'&&c.tracked&&window.NowLocalFiles.valid(c.localFiles,c.key)));
   let data,progress=null,active=false,connected=false,pending=false,timer,staleTimer,etag='',failed=false,denied=false,sending='',message='',selected='',selectedRoot='downloads',selectedFile='',popup=null;
   let pollController,liveEpoch=0;
+  const manualChecks=new Set();
   const positions=new Map();
   const locations=new Map(),blockedLocations=new Set();
   const locationRoots=['downloads','gh','outputs'];
@@ -46,6 +50,7 @@
     'no-default-worktree':'no local default-branch folder was found',
     'ambiguous-default-worktree':'the default-branch folder could not be selected unambiguously',
     'identity-changed':'the repository or branch changed during the check',
+    'refs-unavailable':'Git references could not be read',
     'refs-changed':'Git references changed during the check',
     'git-unavailable':'Git was unavailable',
     'git-operation':'another Git operation was in progress',
@@ -57,23 +62,29 @@
     'local-commits':'the local branch had commits outside the fetched default branch',
     'history-unavailable':'the commit history could not be compared',
     'active-session':'session activity was detected in the folder',
+    'worker-active':'a Gemini worker is active',
+    'worker-settling':'the Gemini worker quiet period is not complete',
     'activity-unavailable':'session activity could not be checked',
+    'activity-process-unavailable':'Windows process activity could not be read',
+    'activity-provider-unavailable':'session activity records could not be read',
     'activity-uncertain':'session activity could not be matched confidently',
+    'workspace-maintenance':'the workspace layout is being maintained',
+    'workspace-layout-unavailable':'the workspace layout could not be validated',
     'fetch-failed':'the GitHub check failed',
     'update-unavailable':'the update result could not be confirmed',
     'merge-failed':'the update command did not finish successfully',
     'verification-failed':'the resulting checkout could not be verified',
     'post-update-changes':'local changes were detected after the update'
   };
-  const protectedReasons=new Set(['active-session','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy']);
+  const protectedReasons=new Set(['active-session','worker-active','worker-settling','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy','workspace-maintenance']);
   function mainSyncDetail(repo,checkout){
     const value=repo?.mainSync;
     if(!value||!['current','updated','blocked','failed'].includes(value.state)||!utc(value.checkedAt)
       ||value.updatedAt!=null&&!utc(value.updatedAt)||value.reason!=null&&(typeof value.reason!=='string'||!/^[a-z][a-z0-9-]{0,63}$/.test(value.reason)))return null;
     const folder=value.folder;
-    if(folder!=null&&(typeof folder!=='string'||!folder.length||folder.length>256||/[\\/\u0000-\u001f:]/.test(folder)||['.','..'].includes(folder)))return null;
+    if(folder!=null&&(!folder||!validPath(folder)))return null;
     const defaultBranch=checkout?.main?.branch,onDefault=checkout&&checkout.branch!=='(detached)'&&(checkout.branch===defaultBranch||!defaultBranch&&checkout.branchStatus?.state==='main');
-    if(folder!=null&&(folder!==checkout?.name||!onDefault))return null;
+    if(folder!=null&&(folder!==checkoutPath(checkout)||!onDefault))return null;
     if(folder==null&&['current','updated'].includes(value.state))return null;
     const subject=folder?'Default folder '+folder:'Repository automatic update',action=folder?'Automatic update of '+folder:'Repository automatic update';
     const reason=Object.hasOwn(mainSyncReasons,value.reason)?mainSyncReasons[value.reason]:'a safe update could not be confirmed';
@@ -88,8 +99,8 @@
     const value=checkout?.tracked,known=value&&['current','ahead','behind','diverged'].includes(value.state)
       &&typeof value.branch==='string'&&value.branch.length>0&&Number.isSafeInteger(value.ahead)&&value.ahead>=0&&Number.isSafeInteger(value.behind)&&value.behind>=0
       &&({current:value.ahead===0&&value.behind===0,ahead:value.ahead>0&&value.behind===0,behind:value.ahead===0&&value.behind>0,diverged:value.ahead>0&&value.behind>0})[value.state];
-    const current=Boolean(known&&value.state==='current');
-    return {known:Boolean(known),current,text:known?'Last comparison with GitHub '+value.branch+': '+(current?'current':value.ahead.toLocaleString()+' ahead · '+value.behind.toLocaleString()+' behind')+'.':'GitHub comparison unavailable.'};
+    const current=Boolean(known&&value.state==='current'),pending=Boolean(checkout?.branch&&['not-checked','fetch-needed'].includes(value?.state));
+    return {known:Boolean(known),current,pending,text:known?'Last comparison with GitHub '+value.branch+': '+(current?'current':value.ahead.toLocaleString()+' ahead · '+value.behind.toLocaleString()+' behind')+'.':pending?'GitHub comparison not yet available.':'GitHub comparison unavailable.'};
   }
   function syncJob(value,phase){
     if(!value||typeof value!=='object'||!/^[a-f0-9]{24}$/.test(value.key)||!['check','update'].includes(value.mode)||!utc(value.queuedAt))return null;
@@ -117,7 +128,7 @@
   function syncHealth(){
     const health={attention:[],protected:[]};
     for(const repo of data?.repositories||[]){
-      const checkout=repo.mainSync?.folder?repo.checkouts.find(row=>row.name===repo.mainSync.folder):repo.checkouts[0];
+      const checkout=repo.mainSync?.folder?repo.checkouts.find(row=>checkoutPath(row)===repo.mainSync.folder):repo.checkouts[0];
       const detail=mainSyncDetail(repo,checkout);
       if(detail?.attention||detail?.protected)health[detail.protected?'protected':'attention'].push({repo,checkout,detail});
     }
@@ -125,8 +136,13 @@
   }
   const syncGuidance={
     'active-session':'Finish the active work before the next automatic check.',
+    'worker-active':'A later scheduled check can retry after the Gemini worker finishes.',
+    'worker-settling':'A later scheduled check can retry after the Gemini worker quiet period finishes.',
     'activity-uncertain':'Review session activity before updating this folder.',
-    'activity-unavailable':'Restore session readings before an automatic update can proceed.',
+    'activity-unavailable':'A later scheduled check can retry reading session activity.',
+    'activity-process-unavailable':'A later scheduled check can retry reading process activity. If the warning continues, review Windows process access on the Lenovo.',
+    'activity-provider-unavailable':'A later scheduled check can retry reading session activity records. If the warning continues, review the session activity sources on the Lenovo.',
+    'refs-unavailable':'A later scheduled check can retry reading Git references. If the warning continues, review Git access to this folder.',
     'local-changes':'Review the local files first. Automatic updates preserve local work.',
     'ignored-collision':'Move or review the colliding local data before updating.',
     'local-commits':'Review the local commits before updating this folder.',
@@ -134,6 +150,8 @@
     'sparse-checkout':'Review the sparse checkout before updating.',
     'git-operation':'Let the current Git operation finish; a later scheduled check can retry.',
     'updater-busy':'Let the current automatic check finish.',
+    'workspace-maintenance':'The scheduled check can retry after workspace maintenance finishes.',
+    'workspace-layout-unavailable':'Review the workspace layout before the next automatic update.',
     'fetch-failed':'A later scheduled check can retry. If failures continue, review GitHub access on the Lenovo.',
     'git-unavailable':'Check Git on the Lenovo, then let the scheduled check retry.',
     'no-default-worktree':'Keep a clean default-branch folder available for automatic updates.',
@@ -144,32 +162,31 @@
   function syncFolder(repo,checkout,label,focus){
     const target=checkout||repo?.checkouts.find(row=>row.branch===row.main?.branch)||repo?.checkouts[0];
     if(!target)return `<span class="min-w-0 break-words">${escape(label)}</span>`;
-    return `<a data-folder="${escape(target.name)}" data-focus="${escape(focus)}" href="${escape(folderRoute(target.name,'gh'))}" class="min-w-0 break-words text-emerald-800 underline decoration-emerald-200 underline-offset-2">${escape(label)}</a>`;
+    return `<a data-folder="${escape(checkoutPath(target))}" data-focus="${escape(focus)}" href="${escape(folderRoute(checkoutPath(target),'gh'))}" class="min-w-0 break-words text-emerald-800 underline decoration-emerald-200 underline-offset-2">${escape(label)}</a>`;
   }
   function syncPanel(){
     if(popup?.type!=='sync')return '';
     const sync=liveProgress(),health=syncHealth(),observation=data?'Folder observation '+ago(data.observedAt)+' ('+stamp(data.observedAt)+').':'No folder observation available.';
-    const line=(job,label,time)=>{const repo=data?.repositories.find(row=>row.key===job.key);return `<li class="flex items-start justify-between gap-3 py-1.5"><span class="min-w-0">${syncFolder(repo,null,repoName(job.key),'sync:job:'+job.key)}<span class="block text-[11px] text-stone-500">${escape(job.mode==='update'?'Automatic check':'Manual GitHub check')}</span></span><span class="shrink-0 text-right text-[11px] text-stone-500">${escape(label)}<span class="block">${escape(time)}</span></span></li>`;};
+    const line=(job,label,time)=>{const repo=data?.repositories.find(row=>row.key===job.key);return `<li class="flex items-start justify-between gap-3 py-1.5"><span class="min-w-0">${syncFolder(repo,null,repoName(job.key),'sync:job:'+job.key)}<span class="block text-[11px] text-stone-500">${escape(job.mode==='update'?'Background GitHub check':'Manual GitHub check')}</span></span><span class="shrink-0 text-right text-[11px] text-stone-500">${escape(label)}<span class="block">${escape(time)}</span></span></li>`;};
     const completed=sync?.lastCompleted,outcome=completed&&({checked:'Check finished',failed:'Check failed',unconfirmed:'Result unconfirmed'})[completed.outcome];
     const group=(kind,label,tone)=>health[kind].length?`<h3 class="mt-2 border-t border-stone-100 pt-2 font-medium ${tone}">${label} · ${health[kind].length}</h3><ul data-sync-group="${kind}" class="divide-y divide-stone-100">${health[kind].map(({repo,checkout,detail})=>`<li class="py-2">${syncFolder(repo,checkout,repo.name.split('/').at(-1),'sync:'+kind+':'+repo.key)}<p class="${tone}">${escape(detail.summary)}</p>${detail.folder?`<p class="text-stone-600">${escape(comparisonStatus(checkout).text+' '+checkAge(repo))}</p>`:''}<p class="text-[11px] text-stone-500">${escape(detail.time)}</p><p class="mt-1 text-stone-600">${escape(guidance(repo.mainSync.reason))}</p></li>`).join('')}</ul>`:'';
     return `<section id="repository-sync-panel" data-popup="sync:all" role="region" aria-label="Repository sync" class="absolute left-0 top-full z-30 mt-1 w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs leading-5 shadow-lg"><h2 class="font-medium text-stone-900">Repository sync</h2><p class="text-[11px] text-stone-500">${escape(observation)}</p>`
       +(!sync?`<p class="py-2 text-stone-600">${apiConnected()?'Live sync status unavailable.':'Saved observations. Current sync activity is unavailable.'}</p>`:`<ul class="divide-y divide-stone-100">${sync.active?line(sync.active,'Checking',elapsed(sync.active.startedAt)):''}${sync.queued.map(job=>line(job,'Queued',ago(job.queuedAt))).join('')}${sync.awaitingObservation.map(job=>line(job,'Awaiting reading',ago(job.finishedAt))).join('')}</ul>${sync.scanning?`<p class="py-1 text-stone-600">Reading folders · ${escape(elapsed(sync.scanStartedAt))}</p>`:''}${!sync.active&&!sync.queued.length&&!sync.awaitingObservation.length&&!sync.scanning?'<p class="py-1 text-stone-600">No check running.</p>':''}${completed?`<p class="mt-1 border-t border-stone-100 pt-2 text-stone-600">${escape(outcome)} · ${escape(repoName(completed.key))}<span class="block text-[11px] text-stone-500">${escape(ago(completed.finishedAt)+' ('+stamp(completed.finishedAt)+')')}</span></p>`:''}`)
       +group('attention','Needs attention','text-amber-800')+group('protected','Protected','text-stone-600')
-      +'<p class="mt-2 border-t border-stone-100 pt-2 text-[11px] text-stone-500">Checks run in queue order. Manual Check GitHub refreshes comparisons only. A completed check does not mean a folder was updated.</p></section>';
+      +'<p class="mt-2 border-t border-stone-100 pt-2 text-[11px] text-stone-500">Checks continue while this page is closed. Checks run in queue order. Manual Check GitHub refreshes comparisons only. A completed check does not mean a folder was updated.</p></section>';
   }
   function syncStrip(){
-    const sync=liveProgress(),health=syncHealth(),open=popup?.type==='sync';
-    const label=sync?.active?'Checking '+repoName(sync.active.key)+' · '+elapsed(sync.active.startedAt):sync?.scanning?'Reading folders · '+elapsed(sync.scanStartedAt):sync?.awaitingObservation.length?'Awaiting folder reading':sync?.queued.length?'Checks queued':sync?'No check running':apiConnected()?'Sync status unavailable':'Saved sync status';
-    const queued=sync?.queued.length||0,waiting=sync?.awaitingObservation.length||0;
-    const title=[label,queued?queued+' queued':'',waiting?waiting+' awaiting reading':'',health.attention.length?health.attention.length+' need attention':'',health.protected.length?health.protected.length+' protected':''].filter(Boolean).join('. ');
-    return `<div class="relative mt-2"><button data-sync-strip data-focus="all:sync" aria-label="${escape(title)}" aria-expanded="${open}" aria-controls="repository-sync-panel" class="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left text-[11px] text-stone-600 focus-visible:outline-2 focus-visible:outline-sky-700"><span class="shrink-0 ${sync?.active?'motion-safe:animate-spin':''}">${icons.refresh}</span><span class="min-w-0 flex-1 truncate">${escape(label)}</span>${queued?`<span class="inline-flex shrink-0 items-center gap-0.5" aria-hidden="true">${icons.queue}${queued}</span>`:''}${waiting?`<span class="inline-flex shrink-0 items-center gap-0.5 tabular-nums" aria-hidden="true">${icons.observation}${waiting}</span>`:''}${health.attention.length?`<span data-sync-count="attention" class="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-amber-700" aria-hidden="true">${icons.warning}${health.attention.length}</span>`:''}${health.protected.length?`<span data-sync-count="protected" class="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-stone-500" aria-hidden="true">${icons.shield}${health.protected.length}</span>`:''}</button>${syncPanel()}</div>`;
+    const health=syncHealth(),open=popup?.type==='sync',label='Repository status';
+    const title=[label,health.attention.length?health.attention.length+' need attention':'',health.protected.length?health.protected.length+' protected':''].filter(Boolean).join('. ');
+    return `<div class="relative mt-2"><button data-sync-strip data-focus="all:sync" aria-label="${escape(title)}" data-title-tip="${escape(title)}" aria-expanded="${open}" aria-controls="repository-sync-panel" class="inline-flex min-h-8 max-w-full items-center gap-2 rounded-md px-1 text-left text-[11px] text-stone-600 focus-visible:outline-2 focus-visible:outline-sky-700"><span class="shrink-0">${icons.repository}</span><span class="min-w-0 truncate">${label}</span>${health.attention.length?`<span data-sync-count="attention" class="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-amber-700" aria-hidden="true">${icons.warning}${health.attention.length}</span>`:''}${health.protected.length?`<span data-sync-count="protected" class="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-stone-500" aria-hidden="true">${icons.shield}${health.protected.length}</span>`:''}</button>${syncPanel()}</div>`;
   }
   function syncSignal(repo,checkout){
     const sync=liveProgress();if(!sync||!repo||selectedRoot!=='gh'||selected||selectedFile)return '';
     const phase=sync.active?.key===repo.key?'checking':sync.queued.some(job=>job.key===repo.key)?'queued':sync.awaitingObservation.some(job=>job.key===repo.key)?'awaiting':null;
-    if(!phase)return '';
+    const job=phase==='checking'?sync.active:[...sync.queued,...sync.awaitingObservation].find(job=>job.key===repo.key);
+    if(!phase||job.mode!=='check')return '';
     const label=({checking:'Checking GitHub',queued:'GitHub check queued',awaiting:'Check finished; awaiting folder reading'})[phase]+' for '+repoName(repo.key);
-    return `<button data-sync-phase="${phase}" data-sync-key="${repo.key}" data-focus="${checkout.key}:sync" aria-label="${escape(label)}" aria-haspopup="true" aria-expanded="${popup?.type==='sync'}" aria-controls="repository-sync-panel" class="inline-flex min-h-10 w-6 shrink-0 items-center justify-center text-sky-700 ${phase==='checking'?'motion-safe:animate-pulse':''}">${phase==='checking'?icons.refresh:phase==='queued'?icons.queue:icons.observation}</button>`;
+    return `<button data-sync-phase="${phase}" data-sync-key="${repo.key}" data-focus="${checkout.key}:sync" aria-label="${escape(label)}" data-title-tip="${escape(label)}" aria-haspopup="true" aria-expanded="${popup?.type==='sync'}" aria-controls="repository-sync-panel" class="inline-flex min-h-10 w-6 shrink-0 items-center justify-center text-sky-700">${phase==='checking'?icons.refresh:phase==='queued'?icons.queue:icons.observation}</button>`;
   }
   function connection(){
     if(!active)return;
@@ -179,16 +196,17 @@
   }
   function comparison(value,key,compact=false){
     const checkout=checkoutFor(key.split(':')[0]),repo=checkout&&repoFor(checkout),update=mainSyncDetail(repo,checkout),upstream=checkout?.upstream?.startsWith('origin/')?checkout.upstream.slice(7):'',age=checkAge(repo)+(repo?.notice?' '+repo.notice:'')+(upstream&&upstream!==value?.branch?' Configured upstream: GitHub '+upstream+'.':'')+(update?.folder?' '+update.text:'');
-    const warning=tip=>`<span data-commit="${key}:state" tabindex="0" data-title-tip="${escape(tip)}" aria-label="${escape(tip)}" class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center text-amber-700">${icons.warning}</span>`;
-    if(compact&&repo?.notice)return warning(age);
-    if(compact&&value?.ahead===0&&value?.behind===0)return '';
-    if(Number.isInteger(value?.ahead)&&Number.isInteger(value?.behind))return `<span class="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium tabular-nums">${['ahead','behind'].filter(direction=>!compact||value[direction]).map(direction=>{
+    const status=comparisonStatus({branch:checkout?.branch,tracked:value}),target='GitHub '+(value?.branch||'tracking branch');
+    const tip=({'no-upstream':'No tracked GitHub branch is configured.','unrelated-history':`The local branch and ${target} have separate commit histories.`,'incomplete-history':`Limited history prevents comparison with ${target}.`,'remote-missing':`${target} was absent at the last check.`,'not-checked':`${target} has not been checked.`,'fetch-needed':`Check GitHub to compare with ${target}.`})[value?.state]||`Could not compare with ${target}.`;
+    const signal=(tip,pending=false)=>`<span data-commit="${key}:state" tabindex="0" data-title-tip="${escape(tip)}" aria-label="${escape(tip)}" class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center ${pending?'text-stone-500':'text-amber-700'}">${icons[pending?'queue':'warning']}</span>`;
+    if(repo?.notice&&(compact||status.pending))return signal(age);
+    if(status.pending)return signal(tip+' '+age,true);
+    if(compact&&status.current)return '';
+    if(status.known)return `<span class="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium tabular-nums">${['ahead','behind'].filter(direction=>!compact||value[direction]).map(direction=>{
       const n=value[direction],label=compact&&n>=1000?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(n).toLowerCase():n.toLocaleString(),tip=`${n.toLocaleString()} ${n===1?'commit':'commits'} ${direction==='ahead'?'ahead of':'behind'} GitHub ${value.branch||'tracking branch'}. ${age}`;
       return `<span data-commit="${key}:${direction}" tabindex="0" data-title-tip="${escape(tip)}" aria-label="${escape(tip)}" class="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center gap-0.5 ${n?direction==='ahead'?'text-[color:var(--color-success,#047857)]':'text-amber-700':'text-stone-500'}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3" aria-hidden="true"><path d="${direction==='ahead'?'M8 13V3m-4 4 4-4 4 4':'M8 3v10m-4-4 4 4 4-4'}"/></svg><span aria-hidden="true">${label}</span></span>`;
     }).join('')}</span>`;
-    const target='GitHub '+(value?.branch||'tracking branch');
-    const tip=({'no-upstream':'No tracked GitHub branch is configured.','unrelated-history':`The local branch and ${target} have separate commit histories.`,'incomplete-history':`Limited history prevents comparison with ${target}.`,'remote-missing':`${target} was absent at the last check.`,'not-checked':`${target} has not been checked.`,'fetch-needed':`Check GitHub to compare with ${target}.`})[value?.state]||`Could not compare with ${target}.`;
-    return warning(tip+' '+age);
+    return signal(tip+' '+age);
   }
   function branchControl(checkout,asRepository=false){
     const meta=checkout.branchStatus||{},state=asRepository?'main':meta.state||'unknown';
@@ -196,13 +214,14 @@
     const open=popup?.type==='branch'&&popup.key===checkout.key,repo=repoFor(checkout),url=safeUrl(repo),update=mainSyncDetail(repo,checkout);
     const href=url&&Number.isInteger(meta.number)&&meta.number>0&&meta.url===url+'/pull/'+meta.number?meta.url:null;
     const detail=state==='snapshot'?'Detached copy of GitHub '+(checkout.main?.branch||'default branch')+'.':state==='review'?meta.pullRequestState==='merged'?'The PR merged; local history still needs review.':meta.pullRequestState==='closed'?'The PR closed without merging.':'No pull request found for this branch.':'';
-    const comparison=comparisonStatus(checkout),sync=comparison.known?comparison.current?'In sync':checkout.tracked.ahead.toLocaleString()+' ahead · '+checkout.tracked.behind.toLocaleString()+' behind':'Comparison unavailable';
-    const stale=repo?.notice||!utc(repo?.checkedAt)||Date.now()-Date.parse(repo.checkedAt)>600000;
-    const iconTone=asRepository?(update?.attention||stale||!comparison.current||checkout.tracked.branch!==checkout.branch?'text-amber-700':'text-emerald-700'):kind[1];
-    const label=kind[2]+' for '+checkout.branch+' in '+checkout.name+(asRepository?'. '+comparison.text:'')+(update?'. '+(update.protected?'Protected. ':'')+update.text:'');
+    const comparison=comparisonStatus(checkout),sync=comparison.known?comparison.current?'In sync':checkout.tracked.ahead.toLocaleString()+' ahead · '+checkout.tracked.behind.toLocaleString()+' behind':comparison.pending?'Not yet compared':'Comparison unavailable';
+    const attention=Boolean(update?.attention||repo?.notice||(!comparison.known&&!comparison.pending)||(!comparison.pending&&checkout.tracked.branch!==checkout.branch));
+    const neutral=comparison.pending||(update?.protected&&!comparison.current);
+    const iconTone=asRepository?(attention?'text-amber-700':neutral?'text-stone-500':comparison.current?'text-emerald-700':'text-amber-700'):kind[1];
+    const label=kind[2]+' for '+checkout.branch+' in '+checkoutLabel(checkout)+(asRepository?'. '+comparison.text:'')+(update?'. '+(update.protected?'Protected. ':'')+update.text:'');
     return `<span class="relative inline-flex shrink-0 ${asRepository?'self-stretch items-center':''}"><button data-branch-signal="${checkout.key}" data-focus="${checkout.key}:branch" aria-label="${escape(label)}" aria-expanded="${open}" aria-haspopup="true" aria-controls="branch-${checkout.key}" class="inline-flex ${asRepository?'min-h-10 w-6':'size-5'} ${iconTone} shrink-0 items-center justify-center ${open?'rounded bg-stone-100 ring-1 ring-current':''}">${icons[asRepository?'repository':kind[0]]}</button>`
-      +`<span id="branch-${checkout.key}" data-popup="branch:${checkout.key}" ${open?'':'hidden'} role="region" aria-label="Branch status for ${escape(checkout.name)}" class="absolute left-0 ${asRepository?'top-10':'top-6'} z-30 block w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-normal leading-5 shadow-lg"><span class="block font-medium ${kind[1]}">${kind[2]}</span>`
-      +(asRepository?`<span class="block font-medium text-stone-800">${escape(checkout.name)}</span><span class="block text-stone-600">${escape(checkout.branch)}</span>`:'')
+      +`<span id="branch-${checkout.key}" data-popup="branch:${checkout.key}" ${open?'':'hidden'} role="region" aria-label="Branch status for ${escape(checkoutLabel(checkout))}" class="absolute left-0 ${asRepository?'top-10':'top-6'} z-30 block w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-normal leading-5 shadow-lg"><span class="block font-medium ${kind[1]}">${kind[2]}</span>`
+      +(asRepository?`<span class="block font-medium text-stone-800">${escape(checkoutLabel(checkout))}</span><span class="block text-stone-600">${escape(checkout.branch)}</span>`:'')
       +(meta.title?`<span class="mt-1 block text-stone-700">${escape(meta.title)}</span>`:'')
       +(href?`<a href="${href}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-8 items-center gap-1 text-sky-800">PR ${meta.number}${icons.external}</a>`:'')
       +(detail?`<span class="block text-stone-600">${escape(detail)}</span>`:'')
@@ -218,7 +237,7 @@
     const compact=n=>n<1000?n.toLocaleString():new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(n).toLowerCase();
     const metric=(kind,icon,n,label,tone,partial=false)=>{
       const open=popup?.type==='status'&&popup.key===checkout.key&&popup.metric===kind;
-      return `<button data-signal="${checkout.key}" data-metric="${kind}" data-focus="${checkout.key}:signal:${kind}" aria-label="${escape(label+' in '+checkout.name)}" aria-haspopup="true" aria-expanded="${open}" aria-controls="status-${checkout.key}" class="inline-flex min-h-10 min-w-7 shrink-0 items-center justify-center gap-0.5 px-0.5 ${open?'rounded-md bg-stone-100':''} ${tone} [&>svg]:size-3.5">${icon}${n===null?'':`<span aria-hidden="true" class="text-[11px] font-medium tabular-nums">${partial?'≥':''}${compact(n)}</span>`}</button>`;
+      return `<button data-signal="${checkout.key}" data-metric="${kind}" data-focus="${checkout.key}:signal:${kind}" aria-label="${escape(label+' in '+checkoutLabel(checkout))}" aria-haspopup="true" aria-expanded="${open}" aria-controls="status-${checkout.key}" class="inline-flex min-h-10 min-w-7 shrink-0 items-center justify-center gap-0.5 px-0.5 ${open?'rounded-md bg-stone-100':''} ${tone} [&>svg]:size-3.5">${icon}${n===null?'':`<span aria-hidden="true" class="text-[11px] font-medium tabular-nums">${partial?'≥':''}${compact(n)}</span>`}</button>`;
     };
     return [
       changed||conflicts?metric('changed',conflicts?icons.warning:icons.changes,changed||conflicts,(changed||conflicts).toLocaleString()+' changed tracked '+((changed||conflicts)===1?'file':'files')+(conflicts?'; '+conflicts.toLocaleString()+' '+(conflicts===1?'conflict':'conflicts'):''),conflicts?'text-red-700':'text-amber-700'):'',
@@ -232,19 +251,20 @@
     const local=checkout.localFiles,entries=local?.entries||[],ignored=entries.filter(e=>e.gitState==='ignored'),untracked=entries.filter(e=>e.gitState==='untracked');
     const inventoryCount=rows=>{const folders=rows.filter(e=>e.kind==='folder').length,files=rows.length-folders;return [folders?count(folders,'folder'):'',files?count(files,'file'):''].filter(Boolean).join(', ');};
     const link=(state,label)=>`<button data-inventory="${checkout.key}:${state}" data-focus="${checkout.key}:${state}" class="flex min-h-9 w-full items-center justify-between gap-3 text-left text-xs text-emerald-800"><span>${escape(label)}</span><span aria-hidden="true">›</span></button>`;
-    return `<div id="status-${checkout.key}" data-popup="status:${checkout.key}" ${popup?.type==='status'&&popup.key===checkout.key?'':'hidden'} role="region" aria-label="Local status for ${escape(checkout.name)}" class="absolute right-1 top-10 z-30 w-56 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-lg">${checkout.conflicts?`<p class="py-1 text-xs font-medium text-red-700">${count(checkout.conflicts,'conflict')}</p>`:''}${checkout.changed?`<p class="py-1 text-xs text-amber-800">${checkout.changed.toLocaleString()} changed tracked ${checkout.changed===1?'file':'files'}</p>`:''}${local?.state==='unavailable'?'<p class="py-1 text-xs text-amber-700">Local inventory unavailable</p>':''}${checkout.changed===null||checkout.untracked===null?'<p class="py-1 text-xs text-stone-500">Local status unavailable</p>':''}${checkout.untracked||untracked.length?link('untracked',checkout.untracked?checkout.untracked.toLocaleString()+' untracked '+(checkout.untracked===1?'file':'files'):'Untracked · '+inventoryCount(untracked)):''}${ignored.length?link('ignored','Ignored · '+(local.partial?'≥ ':'')+inventoryCount(ignored)):''}${entries.length?`<p class="border-t border-stone-100 pt-1 text-[10px] text-stone-500">${local.partial?'Partial inventory · ':''}${escape(ago(local.observedAt))}</p>`:''}</div>`;
+    return `<div id="status-${checkout.key}" data-popup="status:${checkout.key}" ${popup?.type==='status'&&popup.key===checkout.key?'':'hidden'} role="region" aria-label="Local status for ${escape(checkoutLabel(checkout))}" class="absolute right-1 top-10 z-30 w-56 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-lg">${checkout.conflicts?`<p class="py-1 text-xs font-medium text-red-700">${count(checkout.conflicts,'conflict')}</p>`:''}${checkout.changed?`<p class="py-1 text-xs text-amber-800">${checkout.changed.toLocaleString()} changed tracked ${checkout.changed===1?'file':'files'}</p>`:''}${local?.state==='unavailable'?'<p class="py-1 text-xs text-amber-700">Local inventory unavailable</p>':''}${checkout.changed===null||checkout.untracked===null?'<p class="py-1 text-xs text-stone-500">Local status unavailable</p>':''}${checkout.untracked||untracked.length?link('untracked',checkout.untracked?checkout.untracked.toLocaleString()+' untracked '+(checkout.untracked===1?'file':'files'):'Untracked · '+inventoryCount(untracked)):''}${ignored.length?link('ignored','Ignored · '+(local.partial?'≥ ':'')+inventoryCount(ignored)):''}${entries.length?`<p class="border-t border-stone-100 pt-1 text-[10px] text-stone-500">${local.partial?'Partial inventory · ':''}${escape(ago(local.observedAt))}</p>`:''}</div>`;
   }
   function tools(checkout){
     if(!checkout)return '';
-    const repo=repoFor(checkout),url=safeUrl(repo),working=busy(repo),stale=repo?.notice||!repo?.checkedAt||Date.now()-Date.parse(repo.checkedAt)>600000;
+    const repo=repoFor(checkout),url=safeUrl(repo),working=busy(repo),attention=Boolean(repo?.notice);
     const branch=checkout.tracked.branch&&checkout.tracked.state!=='remote-missing'?checkout.tracked.branch:null;
     const href=url&&(branch?url+'/tree/'+encodeURIComponent(branch):url);
-    return `<div class="relative flex shrink-0 items-center">${syncSignal(repo,checkout)}${status(checkout)}${url?`<button data-menu="${checkout.key}" data-focus="${checkout.key}:menu" aria-label="Actions for ${escape(checkout.name)}" aria-haspopup="menu" aria-expanded="${popup?.type==='menu'&&popup.key===checkout.key}" aria-controls="menu-${checkout.key}" class="flex min-h-10 w-10 shrink-0 items-center justify-center ${stale?'text-amber-700':'text-stone-500'} ${popup?.type==='menu'&&popup.key===checkout.key?'rounded-md bg-stone-100':''}">${icons.more}</button><div id="menu-${checkout.key}" data-popup="menu:${checkout.key}" ${popup?.type==='menu'&&popup.key===checkout.key?'':'hidden'} role="menu" aria-label="Actions for ${escape(checkout.name)}" class="absolute right-1 top-10 z-30 w-48 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white p-1 shadow-lg"><button role="menuitem" data-fetch="${repo.key}" data-anchor="${checkout.key}" data-focus="${checkout.key}:fetch" ${fresh()&&!sending&&!working?'':'disabled'} class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-sky-800 hover:bg-stone-50 disabled:text-stone-400">${icons.refresh}Check GitHub</button><a role="menuitem" data-github="${checkout.key}" data-focus="${checkout.key}:github" href="${href}" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-sky-800 hover:bg-stone-50">${icons.external}Open on GitHub</a></div>`:''}${statusPanel(checkout)}${resultPanel(checkout.key)}</div>`;
+    return `<div class="relative flex shrink-0 items-center">${syncSignal(repo,checkout)}${status(checkout)}${url?`<button data-menu="${checkout.key}" data-focus="${checkout.key}:menu" aria-label="Actions for ${escape(checkoutLabel(checkout))}" aria-haspopup="menu" aria-expanded="${popup?.type==='menu'&&popup.key===checkout.key}" aria-controls="menu-${checkout.key}" class="flex min-h-10 w-10 shrink-0 items-center justify-center ${attention?'text-amber-700':'text-stone-500'} ${popup?.type==='menu'&&popup.key===checkout.key?'rounded-md bg-stone-100':''}">${icons.more}</button><div id="menu-${checkout.key}" data-popup="menu:${checkout.key}" ${popup?.type==='menu'&&popup.key===checkout.key?'':'hidden'} role="menu" aria-label="Actions for ${escape(checkoutLabel(checkout))}" class="absolute right-1 top-10 z-30 w-48 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white p-1 shadow-lg"><button role="menuitem" data-fetch="${repo.key}" data-anchor="${checkout.key}" data-focus="${checkout.key}:fetch" ${fresh()&&!sending&&!working?'':'disabled'} class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-sky-800 hover:bg-stone-50 disabled:text-stone-400">${icons.refresh}Check GitHub</button><a role="menuitem" data-github="${checkout.key}" data-focus="${checkout.key}:github" href="${href}" target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-sky-800 hover:bg-stone-50">${icons.external}Open on GitHub</a></div>`:''}${statusPanel(checkout)}${resultPanel(checkout.key)}</div>`;
   }
   function resultPanel(key){return popup?.type==='result'&&popup.key===key?`<div data-popup="result:${key}" role="status" class="absolute right-1 top-10 z-30 w-52 max-w-[calc(100vw-1rem)] rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-600 shadow-lg">${escape(message)}</div>`:'';}
   function rootTools(){
     const working=sending||apiConnected()&&data?.refreshing.length;
-    return `<div class="relative"><button data-fetch="all" data-anchor="all" data-focus="all:fetch" aria-label="Check all repositories on GitHub" aria-busy="${Boolean(working)}" ${fresh()&&!working&&data.repositories.some(r=>safeUrl(r))?'':'disabled'} class="flex size-10 shrink-0 items-center justify-center text-stone-500 disabled:text-stone-400"><span class="${working?'animate-spin':''}">${icons.refresh}</span></button>${resultPanel('all')}</div>`;
+    const sync=liveProgress(),manual=sending||apiConnected()&&(manualChecks.size||[sync?.active,...(sync?.queued||[])].some(job=>job?.mode==='check'));
+    return `<div class="relative"><button data-fetch="all" data-anchor="all" data-focus="all:fetch" aria-label="Check all repositories on GitHub" aria-busy="${Boolean(manual)}" ${fresh()&&!working&&data.repositories.some(r=>safeUrl(r))?'':'disabled'} class="flex size-10 shrink-0 items-center justify-center text-stone-500 disabled:text-stone-400"><span class="${manual?'animate-spin':''}">${icons.refresh}</span></button>${resultPanel('all')}</div>`;
   }
   function refresh(){window.NowLocalFiles.refresh();}
   function positionPanels(){
@@ -268,7 +288,7 @@
     window.NowLocalFiles.render(data||{repositories:[]},selected,fresh(),{root:selectedRoot,file:selectedFile});connection();
     clearTimeout(staleTimer);if(fresh())staleTimer=setTimeout(render,Math.max(1,45000-(Date.now()-Date.parse(data.observedAt))));
   }
-  function suspendProgress(){connected=false;progress=null;etag='';liveEpoch++;pollController?.abort();pollController=null;pending=false;}
+  function suspendProgress(){connected=false;progress=null;manualChecks.clear();etag='';liveEpoch++;pollController?.abort();pollController=null;pending=false;}
   async function poll(){
     clearTimeout(timer);if(!active||pending||document.hidden)return;pending=true;
     const epoch=liveEpoch,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);pollController=controller;
@@ -277,6 +297,7 @@
       if(epoch!==liveEpoch||!active||document.hidden)return;
       denied=response.status===403;if(denied){data=undefined;progress=null;etag='';localStorage.removeItem('web-tools-repositories-snapshot');}
       if(response.status!==304){if(!response.ok)throw new Error();const value=await response.json();if(!valid(value))throw new Error();if(epoch!==liveEpoch||!active||document.hidden)return;progress=syncMetadata(value.sync);data={...value};delete data.sync;etag=response.headers.get('ETag')||'';try{localStorage.setItem('web-tools-repositories-snapshot',JSON.stringify({...data,refreshing:[]}));}catch{}}
+      for(const key of manualChecks)if(!data.refreshing.includes(key))manualChecks.delete(key);
       connected=true;failed=false;
     }catch{if(epoch===liveEpoch){connected=false;progress=null;etag='';failed=true;}}
     finally{clearTimeout(timeout);if(pollController===controller){pending=false;pollController=null;}if(epoch===liveEpoch){route();if(active&&!document.hidden)timer=setTimeout(poll,failed?15000:3000);}}
@@ -285,6 +306,7 @@
     if(!fresh()||sending||document.hidden)return;sending=key;popup=null;message='';render();
     const path=selected,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
     try{const response=await fetch('/api/v1/repositories/'+key+'/fetch',{method:'POST',headers:{'X-WebTools-Action':'1'},cache:'no-store',signal:controller.signal});message=response.status===202?'GitHub check queued.':response.status===409?'Already checking GitHub.':'GitHub check unavailable.';
+      if(response.status===202)for(const repo of data?.repositories||[])if(key==='all'||repo.key===key)manualChecks.add(repo.key);
       if(response.status===403){data=undefined;progress=null;etag='';denied=true;connected=false;localStorage.removeItem('web-tools-repositories-snapshot');}
     }catch{message='Could not confirm the GitHub check.';connected=false;progress=null;}
     finally{clearTimeout(timeout);sending='';if(active&&path===selected&&data)popup={type:'result',key:anchor};render();poll();}
@@ -294,8 +316,10 @@
     const params=new URLSearchParams(location.hash.slice(1));if(!['files','repositories'].includes(params.get('view')))return;
     // Existing folder, file and checkout links predate named roots and mean gh.
     const legacy=params.get('view')==='repositories'||['folder','file','checkout','filter'].some(key=>params.has(key));
-    const root=params.get('root')||(legacy?'gh':'downloads'),file=params.get('file')||'',key=params.get('checkout');
-    const next=file?file.split('/').slice(0,-1).join('/'):params.get('folder')??(root==='gh'?checkoutFor(key)?.name:null)??'';
+    const root=params.get('root')||(legacy?'gh':'downloads'),requestedFile=params.get('file')||'',key=params.get('checkout');
+    const file=validPath(requestedFile)?requestedFile:'';
+    const requestedFolder=params.get('folder')??(root==='gh'?checkoutPath(checkoutFor(key)):null)??'';
+    const next=file?file.split('/').slice(0,-1).join('/'):validPath(requestedFolder)?requestedFolder:'';
     if(next!==selected||root!==selectedRoot||file!==selectedFile){
       if(!enter)positions.set(routeKey(),scrollPosition());
       selected=next;selectedRoot=root;selectedFile=file;popup=null;window.TitleTip?.close();
@@ -314,11 +338,13 @@
     return '#'+params;
   }
   function openFolder(path,filter='all',root=selectedRoot){
+    if(!validPath(path))return;
     if(!selectedFile&&path===selected&&root===selectedRoot&&filter===window.NowLocalFiles.filter()){refresh();return;}
     const hash=folderRoute(path,root,filter);
     history.pushState({localFiles:true,filesBack:location.hash},'',hash);route();
   }
   function openFile(path){
+    if(!path||!validPath(path))return;
     const params=new URLSearchParams({view:'files',root:selectedRoot});params.set('file',path);
     history.pushState({localFiles:true,filesBack:location.hash},'','#'+params);route();
   }
@@ -349,7 +375,7 @@
     const params=new URLSearchParams(hash.replace(/^#/,''));
     const legacy=params.get('view')==='repositories'||['folder','file','checkout','filter'].some(key=>params.has(key));
     const root=params.get('root')||(legacy?'gh':'downloads');
-    const folder=params.get('folder')??(root==='gh'?checkoutFor(params.get('checkout'))?.name:null)??'';
+    const folder=params.get('folder')??(root==='gh'?checkoutPath(checkoutFor(params.get('checkout'))):null)??'';
     return ['files','repositories'].includes(params.get('view'))&&root===selectedRoot&&!params.get('file')&&folder===path;
   }
   function back(){
@@ -369,7 +395,7 @@
     if(button?.dataset.signal){const key=button.dataset.signal,metric=button.dataset.metric;setPopup(popup?.type==='status'&&popup.key===key&&popup.metric===metric?null:'status',key,false,metric);return;}
     if(button?.dataset.fetch&&!button.disabled){fetchRepo(button.dataset.fetch,button.dataset.anchor);return;}
     if(button?.dataset.github){setPopup(null);return;}
-    if(button?.dataset.inventory){const [key,filter]=button.dataset.inventory.split(':');const c=checkoutFor(key);if(c){setPopup(null);openFolder(c.name,filter);}return;}
+    if(button?.dataset.inventory){const [key,filter]=button.dataset.inventory.split(':');const c=checkoutFor(key);if(c){setPopup(null);openFolder(checkoutPath(c),filter);}return;}
     if(event.target.closest('#repository-back')){back();return;}
     const folder=event.target.closest('[data-folder]');if(folder){popup=null;openFolder(folder.dataset.folder);return;}
     const file=event.target.closest('[data-file]');if(file){popup=null;openFile(file.dataset.file);return;}
@@ -394,10 +420,10 @@
   try{const prior=JSON.parse(localStorage.getItem('web-tools-repositories-snapshot'));if(valid(prior)){data={...prior,refreshing:[]};delete data.sync;}}catch{}
   function context(){
     if(selectedRoot!=='gh')return null;
-    const checkout=data?.repositories.flatMap(r=>r.checkouts).filter(c=>selected===c.name||selected.startsWith(c.name+'/')).sort((a,b)=>b.name.length-a.name.length)[0];
+    const checkout=data?.repositories.flatMap(r=>r.checkouts).filter(c=>selected===checkoutPath(c)||selected.startsWith(checkoutPath(c)+'/')).sort((a,b)=>checkoutPath(b).length-checkoutPath(a).length)[0];
     const repo=checkout&&repoFor(checkout),url=safeUrl(repo);
     if(!url)return null;
-    const comparison=checkout.tracked,path=selected.slice(checkout.name.length).replace(/^\//,'');
+    const comparison=checkout.tracked,path=selected.slice(checkoutPath(checkout).length).replace(/^\//,'');
     const established=comparison?.branch&&['current','ahead','behind','diverged','incomplete-history','fetch-needed','unrelated-history','unavailable'].includes(comparison.state);
     const ref=established?comparison.branch:null;
     const localOnly=(checkout.localFiles?.entries||[]).some(entry=>{
@@ -407,5 +433,5 @@
     const trackedPath=!path||!localOnly&&comparison.ahead===0&&checkout.changed===0&&checkout.branch===ref&&window.NowLocalFiles.gitState?.(selected)==='tracked';
     return {repo:new URL(url).pathname.slice(1),ref,path:trackedPath?path:null};
   }
-  window.NowRepositories={syncStrip,syncSignal,connection,comparison,branchControl,tools,rootTools,positionPanels,context,rememberLocation,clearLocations,fileLayout,version:()=>JSON.stringify([popup,sending,message,data,apiConnected(),progress,progress?.active?elapsed(progress.active.startedAt):null,progress?.scanning?elapsed(progress.scanStartedAt):null]),setActive:value=>{const prior=active;if(prior!==value)suspendProgress();if(prior&&!value)positions.set(routeKey(),scrollPosition());active=value;clearTimeout(timer);clearTimeout(staleTimer);if(active){route(!prior);poll();}else {popup=null;window.TitleTip?.close();window.NowLocalFiles.stop();window.NowLocalFiles.header(false,false);}}};
+  window.NowRepositories={syncStrip,syncSignal,connection,comparison,branchControl,tools,rootTools,positionPanels,context,rememberLocation,clearLocations,fileLayout,version:()=>JSON.stringify([popup,sending,message,data,apiConnected(),progress,popup?.type==='sync'&&progress?.active?elapsed(progress.active.startedAt):null,popup?.type==='sync'&&progress?.scanning?elapsed(progress.scanStartedAt):null]),setActive:value=>{const prior=active;if(prior!==value)suspendProgress();if(prior&&!value)positions.set(routeKey(),scrollPosition());active=value;clearTimeout(timer);clearTimeout(staleTimer);if(active){route(!prior);poll();}else {popup=null;window.TitleTip?.close();window.NowLocalFiles.stop();window.NowLocalFiles.header(false,false);}}};
 })();

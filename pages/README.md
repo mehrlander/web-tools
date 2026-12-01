@@ -25,7 +25,7 @@ the link-dense text twin of the visual index above.
 | `compactions` | Compactions | [view](https://mehrlander.github.io/web-tools/pages/compactions.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/compactions.html) |
 | `compression-helper` | Compression Helper (v5) | [view](https://mehrlander.github.io/web-tools/pages/compression-helper.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/compression-helper.html) |
 | `console-playground` | Console Suite Guide | [view](https://mehrlander.github.io/web-tools/pages/console-playground.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/console-playground.html) |
-| `data-view` | Data View | [view](https://mehrlander.github.io/web-tools/pages/data-view.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html) |
+| `data-view` | Open in Toss | [view](https://mehrlander.github.io/web-tools/pages/data-view.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html) |
 | `delivery` | Conventions Delivery History | [view](https://mehrlander.github.io/web-tools/pages/delivery.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/delivery.html) |
 | `dictate` | Dictate | [view](https://mehrlander.github.io/web-tools/pages/dictate.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/dictate.html) |
 | `diff-tool` | Diff | [view](https://mehrlander.github.io/web-tools/pages/diff-tool.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/diff-tool.html) |
@@ -58,6 +58,7 @@ the link-dense text twin of the visual index above.
 | `shorter` | Shorter | [view](https://mehrlander.github.io/web-tools/pages/shorter.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/shorter.html) |
 | `skill-lab` | Skill Lab | [view](https://mehrlander.github.io/web-tools/pages/skill-lab.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/skill-lab.html) |
 | `standing` | Standing sessions | [view](https://mehrlander.github.io/web-tools/pages/standing.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/standing.html) |
+| `stepwise` | Stepwise | [view](https://mehrlander.github.io/web-tools/pages/stepwise.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/stepwise.html) |
 | `swarm` | Reduction swarm | [view](https://mehrlander.github.io/web-tools/pages/swarm.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/swarm.html) |
 | `text-lab` | Text Lab | [view](https://mehrlander.github.io/web-tools/pages/text-lab.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/text-lab.html) |
 | `toss-render` | Toss Render | [view](https://mehrlander.github.io/web-tools/pages/toss-render.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/toss-render.html) |
@@ -144,7 +145,7 @@ the link-dense text twin of the visual index above.
 | `compression` | compression — living demo | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/compression.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/compression.html) |
 | `deck-host` | deck-host: a page that docks its decks | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/deck-host.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/deck-host.html) |
 | `dictate` | dictate — voice input as a plain text buffer | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/dictate.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/dictate.html) |
-| `dock-split` | dock-split — the drag handle between two panes | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/dock-split.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/dock-split.html) |
+| `drag-splitter` | drag-splitter — the line a reader drags to resize two areas | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/drag-splitter.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/drag-splitter.html) |
 | `export` | export — living demo | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/export.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/export.html) |
 | `io` | io — living demo | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/io.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/io.html) |
 | `land` | land — where the reader was just sent | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/land.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/land.html) |
