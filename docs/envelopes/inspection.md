@@ -53,7 +53,7 @@ An **output** has an `id` unique in its run and a `text`, and may have:
 
 **Versions.** When no output in the payload has an `anchor` or `anchors`, a run's card is a row of tabs over one pane. Each output has a tab, numbered and named by its `title`, or by "Output" and its number where it has none. The first output's tab is open when the card is shown. An output's pane is headed by its `title`, and its verdict and note sit at its foot.
 
-An output with a `sketch` or an `image` shows that picture at the pane's full width, above its `text`, which then serves as commentary on the picture. Tapping the picture opens every picture in the payload, one per screen, full size, in a reader with previous and next controls.
+An output with a `sketch` or an `image` shows that picture at the pane's full width, above its `text`, the commentary on the picture. Tapping the picture opens every picture in the payload, one per screen, full size, in a reader with previous and next controls.
 
 A shared `source` has its own entry: the first row of the run list and the first card of the strip, the swipeable cards that follow the list's selection. A run's own `source` is the last tab, named Input, and shows its blocks in order. [`pages/demos/inspection-versions.json`](../../pages/demos/inspection-versions.json) is a payload in this shape: one brief given to two methods, and the diagrams each method drew.
 
