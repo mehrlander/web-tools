@@ -37,6 +37,7 @@ Usage:
     --check   with --emit, exit 1 if PATH differs from what would be written
 """
 import ast
+import hashlib
 import importlib.util
 import inspect
 import json
@@ -181,11 +182,57 @@ def repository_name(root):
     return os.path.basename(os.path.abspath(root))
 
 
+def _cache_path(root):
+    """A per-checkout cache under .git, which a commit never carries."""
+    try:
+        out = subprocess.run(["git", "-C", root, "rev-parse", "--git-path", "web-tools-cache/comment-blocks.json"],
+                             capture_output=True, text=True, timeout=20)
+        rel = out.stdout.strip()
+        return os.path.join(root, rel) if out.returncode == 0 and rel else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def _code_version():
+    """The lexers' own source: a change to either script empties the cache."""
+    h = hashlib.sha1()
+    for name in ("comment-blocks.py", "embedded-prose.py"):
+        with open(os.path.join(HERE, name), "rb") as fh:
+            h.update(fh.read())
+    return h.hexdigest()
+
+
+def _load_cache(path, version):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data["files"] if data.get("version") == version else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def _save_cache(path, version, files):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"version": version, "files": files}, fh, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
 def build(root, skips):
     tracked = ep.tracked_files(root)
     every = _all_tracked(root)
     resolve = resolver(every, repository_name(root))
     reg = ep.content_registry(root)
+    # Lexing is most of the cost, and a file's blocks depend on its path and
+    # bytes alone, so they are kept by content hash between runs.
+    cache_at = _cache_path(root)
+    version = _code_version()
+    cached = _load_cache(cache_at, version) if cache_at else {}
+    kept = {}
     files = []
     for rel in sorted(tracked):
         if any(rel.startswith(s) for s in skips) or rel.split("/")[0] in ep.SKIP_DIRS:
@@ -197,8 +244,12 @@ def build(root, skips):
             continue
         if ep.is_generated(src) or ep.declared_mode(reg, rel) in ("supplied", "mechanical"):
             continue
+        digest = hashlib.sha1(src.encode("utf-8", "surrogatepass")).hexdigest()
+        hit = cached.get(rel)
+        blocks = hit[1] if hit and hit[0] == digest else [list(b) for b in blocks_of(rel, src)]
+        kept[rel] = [digest, blocks]
         rows = []
-        for line, kind, text in blocks_of(rel, src):
+        for line, kind, text in blocks:
             refs, gone = [], []
             for name in dict.fromkeys(m.group(1) for m in DOC_REF.finditer(text)):
                 hit, miss = resolve(rel, name)
@@ -209,6 +260,8 @@ def build(root, skips):
             rows.append([line, kind, text, refs, gone])
         if rows:
             files.append([rel, rows])
+    if cache_at and kept != cached:
+        _save_cache(cache_at, version, kept)
     return files
 
 
