@@ -13,14 +13,14 @@ A worker session or a subagent knows only what its brief gives it. A rule restat
 
 One brief, ready to pass as the `prompt` of `create_session` or of the Agent tool, with these parts in this order. Leave out a part the work has no content for.
 
-1. **Who and to whom.** The caller, by role and session id, and for a program's standing session the program's name. For a worker session, also an `append_system_prompt` telling the worker that it does one job and reports only to the caller.
+1. **Who and to whom.** The caller, by role and session id. For a worker session, also an `append_system_prompt` telling the worker that it does one job and reports only to the caller.
 2. **Report.** When to report (drafts, blocked, done), by `send_message` to the session id, and what the caller needs back. The caller does not watch the worker's own chat.
 3. **The ask**, in the owner's words, quoted, with its time in UTC. Where the caller has no quote, say so in the brief rather than paraphrase.
 4. **Goal**, in one sentence naming the resulting capability. Give each worker one goal.
 5. **Read**: the documents and policies that govern the work, each as a link with the clause it is for. Where the repository's main branch lacks a governing document, link it on the branch that holds it.
 6. **Evidence already checked**, by file and line.
 7. **Scope**: what is out, why, and who holds it (another worker, another program, the owner).
-8. **Record**: the tracker task or inquiry the work serves, in the repository's tracker ([TRACKER.md](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md)), and what to log there.
+8. **Record**: the tracker task the work serves ([TRACKER.md](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md)), or the inquiry under `tracker/inquiries/`, and what to log there.
 9. **Branch, PR and authority**: the branch name, the draft PR, and what the worker may merge, close or approve, with the owner's authorization quoted where it exists.
 
 ## Process
