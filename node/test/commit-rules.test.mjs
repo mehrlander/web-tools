@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { readRules, KINDS } from '../build/commit-rules.mjs';
+import { readRules, KINDS, dependsOn } from '../build/commit-rules.mjs';
 
 const rules = readRules(repoRoot);
 const scripts = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).scripts;
@@ -36,4 +36,20 @@ test('every command and every output resolves in the tree', () => {
 test('npm run build, generate, package and check each run one kind, and artifacts:refresh runs them all', () => {
   for (const kind of KINDS) assert.equal(scripts[kind], `node node/build/commit-rules.mjs --all --kind ${kind}`);
   assert.equal(scripts['artifacts:refresh'], 'node node/build/commit-rules.mjs --all');
+});
+
+// Rules run at the same time unless one depends on another, so the order that
+// matters must be one dependsOn sees.
+test('a rule that measures what another writes waits for it, and checks never wait for each other', () => {
+  const rules = readRules();
+  const by = Object.fromEntries(rules.map((r) => [r.rule, r]));
+  const waits = (b, a) => dependsOn(by[b], by[a], rules);
+  assert.ok(waits('docs-reach-again', 'docs-readme'), 'docs-reach-again measures the README docs-readme writes');
+  assert.ok(waits('csv-census', 'docs-reach'), 'csv-census measures the CSV docs-reach writes');
+  const checks = rules.filter((r) => r.kind === 'check');
+  for (const a of checks) for (const b of checks) if (a !== b) assert.equal(dependsOn(b, a, rules), false, `${b.rule} after ${a.rule}`);
+  const fake = (rule, sources, outputs) => ({ rule, command: rule, sources, outputs });
+  assert.ok(dependsOn(fake('b', ['docs/*.md'], ['x.csv']), fake('a', ['lib'], ['docs/y.md']), rules), 'a pattern source meets the file it matches');
+  assert.ok(dependsOn(fake('b', ['docs/**'], ['x.csv']), fake('a', ['lib'], ['docs']), rules), 'and the folder it lies under');
+  assert.equal(dependsOn(fake('b', ['pages'], ['x.csv']), fake('a', ['lib'], ['dist']), rules), false, 'unrelated rules run together');
 });
