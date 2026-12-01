@@ -3248,6 +3248,16 @@ function app(){ return {
     // the switch itself had just recorded.
     this.loadVisits();
     window.addEventListener('popstate', () => this.restoreFromUrl());
+    // A walkthrough's next stop at another address of the app (lib/kits/look.js)
+    // is routed here in place, as Back and Forward are, instead of reloading.
+    // A different ?use= pin is another build, so that one still loads.
+    window.addEventListener('look:route', (e) => {
+      const u = new URL(e.detail.href), pin = (q) => new URLSearchParams(q).get('use') || '';
+      if (pin(u.search) !== pin(location.search)) return;
+      e.preventDefault();
+      history.pushState(null, '', u.href);
+      this.restoreFromUrl();
+    });
     // The framed page's mark, announced up by toss-render. Wired here rather
     // than on the frame so it is registered before any app view can load.
     window.addEventListener('toss-subject-mark', () => this.onSubjectMark());
