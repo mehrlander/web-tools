@@ -1,0 +1,216 @@
+harness,name,family,summary,version,arrived,basis,evidence,first_use,first_use_session
+claude-code,Agent,built-in,Launches a subagent with its own context for a bounded task (named Task until the Agent name first appears in 2.1.69),0.2.74,2025-04-18,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-30,2197d9ef
+claude-code,Artifact,built-in,"Publishes, reads, lists or deletes an HTML page hosted on claude.ai",,2026-08-15,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=9e21630a,2026-08-15,9e21630a
+claude-code,ArtifactComments,built-in,"Reads, watches and answers comments on a published artifact",,,,,,
+claude-code,ArtifactData,built-in,Reads and writes a published artifact's shared database,,,,,,
+claude-code,Bash,built-in,Runs a shell command,0.2.59,2025-04-02,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-29,d1ac0e4d
+claude-code,CronCreate,built-in,Schedules a recurring prompt inside the session,2.1.71,2026-03-06,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-21,6378b733
+claude-code,CronDelete,built-in,Removes a recurring prompt scheduled with CronCreate,2.1.71,2026-03-06,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-21,6378b733
+claude-code,CronList,built-in,Lists recurring prompts scheduled with CronCreate,2.1.71,2026-03-06,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-21,6378b733
+claude-code,DesignSync,built-in,Syncs a design artifact,,,,,,
+claude-code,Edit,built-in,Replaces an exact string in a file,0.2.105,2025-05-08,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-29,d1ac0e4d
+claude-code,EnterPlanMode,built-in,Switches the session into plan mode,2.1.0,2026-01-07,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,EnterWorktree,built-in,Moves the session into an isolated git worktree,2.1.72,2026-03-09,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,ExitPlanMode,built-in,Presents a plan for approval and leaves plan mode,1.0.33,2025-06-23,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,ExitWorktree,built-in,Leaves a worktree entered with EnterWorktree,2.1.72,2026-03-09,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,Glob,built-in,Finds files by glob pattern,1.0.115,2025-09-16,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-31,a0dc5ea7
+claude-code,Grep,built-in,Searches file contents with ripgrep (redesigned in 1.0.45),1.0.8,2025-06-02,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-31,a0dc5ea7
+claude-code,ListAgents,built-in,"Lists subagents, teammates and other sessions that SendMessage can reach",,2026-08-09,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=24ec3ebb,2026-08-09,24ec3ebb
+claude-code,ListConnectors,built-in,Lists the account's connectors,,,,,,
+claude-code,ListMcpResourcesTool,built-in,Lists resources an MCP server exposes,2.1.281,2026-09-23,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,ListPlugins,built-in,Lists plugins the user already has,,,,,,
+claude-code,ListSkills,built-in,Lists skills the user already has,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4eb088ec,2026-09-11,4eb088ec
+claude-code,McpTaskCheck,built-in,Reports the state of a background MCP task,,,,,,
+claude-code,McpTaskResumePolling,built-in,Resumes polling a background MCP task,,,,,,
+claude-code,McpTaskShowQuestion,built-in,Shows a question a background MCP task is waiting on,,,,,,
+claude-code,Monitor,built-in,Waits on a condition or a background process until it changes,2.1.98,2026-04-09,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-05,ae761f5d
+claude-code,NotebookEdit,built-in,Edits a Jupyter notebook cell,2.0.43,2025-11-17,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,PushNotification,built-in,Sends a notification to the user's phone,2.1.110,2026-04-15,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,Read,built-in,"Reads a file, image, PDF or notebook (renamed from View; 0.2.82 is not on npm, so the date is 0.2.83's)",0.2.82,2025-04-25,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-29,d1ac0e4d
+claude-code,ReadMcpResourceDirTool,built-in,Lists a directory of MCP resources,,,,,,
+claude-code,ReadMcpResourceTool,built-in,Reads one MCP resource,,,,,,
+claude-code,ReadNotifications,built-in,"Reads queued notifications: PR events, scheduled prompts, messages from other sessions",,2026-08-14,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=e901e06a,2026-08-14,e901e06a
+claude-code,ReportFindings,built-in,Reports code-review findings as a typed list for the host UI,,,,,,
+claude-code,ScheduleWakeup,built-in,Schedules the next iteration of a self-paced /loop,2.1.113,2026-04-17,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-12,e901e06a
+claude-code,SearchMcpRegistry,built-in,Searches the MCP server registry,,,,,,
+claude-code,SearchPlugins,built-in,Searches the account's plugin catalog by keyword,,,,,,
+claude-code,SearchSkills,built-in,Searches for skills the user can add,,2026-10-22,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=5ff9f92b,2026-10-22,5ff9f92b
+claude-code,SendMessage,built-in,"Sends a message to a subagent, teammate or other session (arrived with the agent teams research preview)",2.1.32,2026-02-05,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-16,69748bd6
+claude-code,SendUserFile,built-in,"Sends a local file to the chat as a file card. Observed 2026-06-26: images preview inline; HTML, ZIP and MP3 render as a download chip; the agent gets only ""delivered"" back",,2026-07-29,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d1ac0e4d,2026-07-29,d1ac0e4d
+claude-code,ShowOnboardingRolePicker,built-in,Shows a role picker during Cowork onboarding,,,,,,
+claude-code,Skill,built-in,Invokes a skill by name,2.0.20,2025-10-16,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-30,730c9f8d
+claude-code,SuggestConnectors,built-in,Suggests connectors the user can add,,,,,,
+claude-code,SuggestPluginInstall,built-in,Renders an install card for catalog plugins,,,,,,
+claude-code,SuggestSkills,built-in,Renders a card of skills the user can add,,,,,,
+claude-code,TaskCreate,built-in,Adds an item to the session task list,2.1.16,2026-01-22,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-12,e901e06a
+claude-code,TaskGet,built-in,Reads one item of the session task list,2.1.16,2026-01-22,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,TaskList,built-in,Lists the session task list,2.1.16,2026-01-22,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-10-30,5f17c199
+claude-code,TaskOutput,built-in,Reads the output of a background task (replaced BashOutput and AgentOutput),2.0.64,2025-12-10,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-18,dc625edf
+claude-code,TaskStop,built-in,Stops a background task or agent,2.1.30,2026-02-03,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-30,2197d9ef
+claude-code,TaskUpdate,built-in,Updates an item of the session task list,2.1.16,2026-01-22,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-12,e901e06a
+claude-code,ToolSearch,built-in,Loads the schema of a deferred tool so it can be called (an MCPSearch tool did the same from 2.1.7 (2026-01-13)),2.1.20,2026-01-27,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-29,d1ac0e4d
+claude-code,WebFetch,built-in,"Fetches a URL and returns a small model's answer about the page, not its markdown",0.2.53,2025-03-21,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-29,d1ac0e4d
+claude-code,WebSearch,built-in,Searches the web; metered per session,1.0.25,2025-06-16,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-29,d1ac0e4d
+claude-code,Workflow,built-in,Runs a script that orchestrates many subagents (announced as dynamic workflows in 2.1.154 (2026-05-28)),2.1.152,2026-05-26,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-08-16,60a0f6ca
+claude-code,Write,built-in,Writes a whole file,2.1.0,2026-01-07,changelog-mention,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,2026-07-29,d1ac0e4d
+claude-code,TodoWrite,built-in,Kept a todo list; the changelog of 2.1.233 (2026-08-14) says the todo tools are no longer available on some surfaces. Not offered in the session of 2026-12-01,0.2.93,2025-04-30,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,SlashCommand,built-in,Invoked a slash command; skills now cover it. Not offered in the session of 2026-12-01,1.0.123,2025-09-23,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,AskUserQuestion,built-in,Asks the user a multiple-choice question; this repo denies it and the ask-question-guard hook refuses it. Not offered in the session of 2026-12-01,2.0.21,2025-10-16,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,LSP,built-in,"Language-server code intelligence, through a language plugin. Not offered in the session of 2026-12-01",2.0.74,2025-12-19,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,LS,built-in,Listed a directory; renamed from LSTool. Not offered in the session of 2026-12-01,0.2.82,2025-04-25,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,MultiEdit,built-in,Applied several edits to one file. Not offered in the session of 2026-12-01,,,,,,
+claude-code,BashOutput,built-in,Read a background shell's output; unshipped in 2.0.64 for TaskOutput. Not offered in the session of 2026-12-01,,,,,,
+claude-code,claude-code-remote:add_repo,mcp,Attaches a GitHub repository to the session,,2026-07-29,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d1ac0e4d,2026-07-29,d1ac0e4d
+claude-code,claude-code-remote:archive_session,mcp,Archives a cloud session,,2026-08-16,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=9fe5d64c,2026-08-16,9fe5d64c
+claude-code,claude-code-remote:confirm_repository_trust,mcp,"Asks the owner, on a trusted device, to confirm trust in the session's sources or in reaching their computers",,,,,,
+claude-code,claude-code-remote:create_environment,mcp,Proposes a new cloud environment for owner approval,,,,,,
+claude-code,claude-code-remote:create_session,mcp,Starts a new cloud session,,2026-08-16,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=9fe5d64c,2026-08-16,9fe5d64c
+claude-code,claude-code-remote:create_trigger,mcp,Creates a scheduled task,,2026-09-05,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=2a32b066,2026-09-05,2a32b066
+claude-code,claude-code-remote:delete_trigger,mcp,Deletes a scheduled task,,2026-08-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=22868fb6,2026-08-20,22868fb6
+claude-code,claude-code-remote:fire_trigger,mcp,Fires a scheduled task now,,2026-09-14,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=6e02810c,2026-09-14,6e02810c
+claude-code,claude-code-remote:get_environment,mcp,"Describes a cloud environment's network, variables and setup script",,2026-11-08,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=305708e6,2026-11-08,305708e6
+claude-code,claude-code-remote:get_event,mcp,Reads one event of a session's transcript,,,,,,
+claude-code,claude-code-remote:get_session,mcp,"Describes a session: status, models, offered tools",,2026-08-07,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=64a8291e,2026-08-07,64a8291e
+claude-code,claude-code-remote:get_trigger,mcp,Reads one scheduled task,,2026-09-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=6804a788,2026-09-30,6804a788
+claude-code,claude-code-remote:interrupt_session,mcp,Stops another session's running turn,,,,,,
+claude-code,claude-code-remote:list_computer_folders,mcp,Lists folders on the owner's computers the session can request,,2026-10-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=5f17c199,2026-10-30,5f17c199
+claude-code,claude-code-remote:list_environments,mcp,Lists the account's cloud environments,,2026-08-09,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=48b162a6,2026-08-09,48b162a6
+claude-code,claude-code-remote:list_events,mcp,Lists a session's transcript events,,2026-10-02,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=2b330da6,2026-10-02,2b330da6
+claude-code,claude-code-remote:list_repos,mcp,Lists repositories the account can attach,,2026-07-29,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d1ac0e4d,2026-07-29,d1ac0e4d
+claude-code,claude-code-remote:list_sessions,mcp,Lists the account's cloud sessions,,2026-08-09,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=24ec3ebb,2026-08-09,24ec3ebb
+claude-code,claude-code-remote:list_triggers,mcp,Lists the account's scheduled tasks,,2026-08-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=6aff6e8b,2026-08-20,6aff6e8b
+claude-code,claude-code-remote:read_documentation,mcp,Reads the platform's documentation pages for the cloud environment,,2026-09-24,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4c6608f8,2026-09-24,4c6608f8
+claude-code,claude-code-remote:register_repo_root,mcp,"Loads an attached repository's CLAUDE.md, skills and plugins after its clone",,2026-07-31,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=a0dc5ea7,2026-07-31,a0dc5ea7
+claude-code,claude-code-remote:request_computer_folder,mcp,Asks to attach a folder on the owner's computer through Remote Control,,,,,,
+claude-code,claude-code-remote:request_credential,mcp,Asks the owner for an API credential the proxy injects for a host,,,,,,
+claude-code,claude-code-remote:send_later,mcp,Schedules a message back into this session,,2026-08-16,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=9fe5d64c,2026-08-16,9fe5d64c
+claude-code,claude-code-remote:send_message,mcp,Sends a message to another cloud session,,2026-10-06,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=a4883d3c,2026-10-06,a4883d3c
+claude-code,claude-code-remote:set_session_tags,mcp,Adds or removes tags on sessions,,,,,,
+claude-code,claude-code-remote:set_session_title,mcp,Renames a session,,,,,,
+claude-code,claude-code-remote:subscribe_pr_activity,mcp,"Delivers a pull request's comments, reviews and checks into the session",,2026-08-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=22868fb6,2026-08-20,22868fb6
+claude-code,claude-code-remote:switch_environment,mcp,Moves the session's network onto another environment,,,,,,
+claude-code,claude-code-remote:unarchive_session,mcp,Unarchives a session,,,,,,
+claude-code,claude-code-remote:unsubscribe_pr_activity,mcp,Stops pull request event delivery,,2026-08-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=3dc8b680,2026-08-20,3dc8b680
+claude-code,claude-code-remote:unwatch_url,mcp,Stops an inbound webhook made with watch_url,,,,,,
+claude-code,claude-code-remote:update_environment,mcp,Proposes an edit to the cloud environment for owner approval,,2026-11-09,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=a045f5bc,2026-11-09,a045f5bc
+claude-code,claude-code-remote:update_trigger,mcp,Updates a scheduled task,,2026-08-22,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=10b4f399,2026-08-22,10b4f399
+claude-code,claude-code-remote:watch_url,mcp,Creates an inbound webhook that wakes the session,,,,,,
+claude-code,github:*,mcp,"The GitHub MCP server (prefixes github, mehrlander and a UUID in the records); subscribe_pr_activity sat under it before moving to claude-code-remote; 35 of its tools called in the records",,2026-07-29,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d1ac0e4d,2026-07-29,d1ac0e4d
+claude-code,Gmail:*,connector,Gmail connector; 1 of its tools called in the records,,2026-10-18,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=f6108c04,2026-10-18,f6108c04
+claude-code,Google_Calendar:*,connector,Google Calendar connector; 4 of its tools called in the records,,2026-10-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=422d31e4,2026-10-17,422d31e4
+claude-code,Google_Drive:*,connector,Google Drive connector; 1 of its tools called in the records,,2026-10-18,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=f6108c04,2026-10-18,f6108c04
+claude-code,Microsoft_Learn:*,connector,Microsoft Learn documentation connector; 2 of its tools called in the records,,2026-10-05,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=eee0911d,2026-10-05,eee0911d
+claude-code,Mermaid_Chart:*,connector,Mermaid Chart diagram connector; 1 of its tools called in the records,,2026-10-29,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=89ad32fb,2026-10-29,89ad32fb
+claude-code,skill:*,skill,"Skills: a SKILL.md directory, listed always and loaded when invoked",2.0.20,2025-10-16,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+claude-code,plugins,extension,"Plugins: packages of skills, agents, hooks and MCP servers",2.0.12,2025-10-09,changelog,https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md,,
+gemini-cli,read_file,built-in,Reads one file,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md,,
+gemini-cli,write_file,built-in,Writes a file,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md,,
+gemini-cli,replace,built-in,Edits a file by find and replace,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md,,
+gemini-cli,glob,built-in,Finds files by pattern,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md,,
+gemini-cli,grep_search,built-in,Searches file contents; first named search_file_content,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md,,
+gemini-cli,list_directory,built-in,Lists a folder,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md,,
+gemini-cli,read_many_files,built-in,"Reads several files; in source, no current docs page",,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/tools/read-many-files.ts,,
+gemini-cli,run_shell_command,built-in,Runs a shell command,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/shell.md,,
+gemini-cli,web_fetch,built-in,Fetches URLs,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/web-fetch.md,,
+gemini-cli,google_web_search,built-in,Searches with Google grounding,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/web-search.md,,
+gemini-cli,save_memory,built-in,Saved facts to GEMINI.md; the current docs do memory by editing Markdown,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/memory.md,,
+gemini-cli,mcp:*,mcp,MCP servers,,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md,,
+gemini-cli,extensions,extension,"Packaged MCP servers, commands and context",,2025-06-25,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/index.md,,
+gemini-cli,write_todos,built-in,"Keeps a todo list (v0.7.0, experimental)",,2025-09-22,release-notes,https://github.com/google-gemini/gemini-cli/blob/main/docs/changelogs/index.md,,
+gemini-cli,codebase_investigator,built-in,A read-only investigation subagent (v0.11.0),,2025-10-20,release-notes,https://github.com/google-gemini/gemini-cli/blob/main/docs/changelogs/index.md,,
+gemini-cli,list_mcp_resources,mcp,"Lists MCP resources (v0.40.0; resource support from v0.21.0, 2025-12-15)",,2026-04-28,release-notes,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-resources.md,,
+gemini-cli,read_mcp_resource,mcp,Reads an MCP resource (v0.40.0),,2026-04-28,release-notes,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-resources.md,,
+gemini-cli,get_internal_docs,built-in,Reads the CLI's own docs (v0.23.0),,2026-01-07,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/internal-docs.md,,
+gemini-cli,skill:*,skill,"Agent Skills, experimental (v0.23.0)",,2026-01-07,release-notes,https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/skills.md,,
+gemini-cli,activate_skill,skill,Loads a skill (v0.24.0),,2026-01-14,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/activate-skill.md,,
+gemini-cli,ask_user,built-in,Asks the user a question (v0.27.0),,2026-02-04,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/ask-user.md,,
+gemini-cli,invoke_agent,built-in,Custom and remote (A2A) subagents (v0.27.0),,2026-02-04,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/core/subagents.md,,
+gemini-cli,exit_plan_mode,built-in,Leaves plan mode (v0.28.0),,2026-02-10,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/planning.md,,
+gemini-cli,enter_plan_mode,built-in,Enters plan mode (v0.29.0),,2026-02-17,release-notes,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/planning.md,,
+gemini-cli,tracker_*,built-in,"A task tracker: create, update, get and list tasks, dependencies (v0.34.0)",,2026-03-17,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/tracker.md,,
+gemini-cli,update_topic,built-in,Groups output into chapters (v0.37.0),,2026-04-08,release-notes,https://github.com/google-gemini/gemini-cli/blob/main/docs/changelogs/index.md,,
+gemini-cli,read_background_output,built-in,"Background shells, with list_background_processes (v0.38.0)",,2026-04-14,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/tools/shellBackgroundTools.ts,,
+gemini-cli,complete_task,built-in,A subagent's finish signal (v0.38.0),,2026-04-14,repo-history,https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/tools/complete-task.ts,,
+antigravity,browser,built-in,A browser subagent running Chrome in its own context,,2025-11-18,release-notes,https://antigravity.google/docs/browser/,,
+antigravity,terminal,built-in,Runs commands with approval; macOS sandbox from IDE 1.15.6 (2026-01-23),,2025-11-18,release-notes,https://antigravity.google/docs/sandbox/,,
+antigravity,artifacts,built-in,"Plans, walkthroughs, screenshots and recordings for review",,2025-11-18,release-notes,https://antigravity.google/docs/artifacts/,,
+antigravity,knowledge,built-in,Persistent knowledge,,2025-11-18,release-notes,https://antigravity.google/docs/agent/,,
+antigravity,mcp:*,mcp,MCP servers through mcp_config.json; first changelog mention IDE 1.21.6 (2026-03-25),,,docs-only,https://antigravity.google/docs/mcp/,,
+antigravity,skill:*,skill,Agent Skills (IDE 1.14.2),,2026-01-13,release-notes,https://antigravity.google/docs/skills/,,
+antigravity,plugins,extension,"Plugins carrying MCP servers, skills and agents; first mention IDE 1.18.3 (2026-02-19)",,,docs-only,https://antigravity.google/docs/plugins/,,
+antigravity,subagents,built-in,Parallel local and custom subagents; first mention App 2.1.4 (2026-06-11),,,docs-only,https://antigravity.google/docs/subagents/,,
+antigravity,built-in-browser,built-in,A browser inside the App (App 2.28.0),,2026-10-27,release-notes,https://antigravity.google/docs/ide/browser/,,
+antigravity,remote-agents,built-in,Cloud-run conversations (App 2.29.0),,2026-11-03,release-notes,https://antigravity.google/docs/remote-agents/,,
+antigravity,swarm,built-in,Subagents coordinating over a message board (App 2.31.0),,2026-11-09,release-notes,https://antigravity.google/docs/swarm/,2026-11-23,617fc4381dd8fb49
+antigravity,dynamic-workflows,built-in,Orchestrates parallel subagents (App 2.32.0),,2026-11-13,release-notes,https://antigravity.google/docs/dynamic-workflows/,,
+antigravity,schedule,built-in,Scheduled automations; first mention App 2.24.0 (2026-10-15),,,docs-only,https://antigravity.google/docs/commands/schedule/,2026-09-17,adb41df27d92af70
+antigravity,find_by_name,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,grep_search,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,list_dir,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,manage_task,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,replace_file_content,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,run_command,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,view_file,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,write_to_file,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,search_web,built-in,,,2026-09-18,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=bc93949808c096a1,2026-09-18,bc93949808c096a1
+antigravity,send_message,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=2704b491dbc7bb5e,2026-09-19,2704b491dbc7bb5e
+antigravity,invoke_subagent,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
+antigravity,manage_subagents,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
+antigravity,read_url_content,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
+antigravity,define_subagent,built-in,,,2026-09-25,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=a74eef66bf0ec0ed,2026-09-25,a74eef66bf0ec0ed
+antigravity,ask_question,built-in,,,2026-09-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=6338e8b5f791abab,2026-09-30,6338e8b5f791abab
+antigravity,read_file,built-in,,,2026-11-13,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=cd8fe141996842c3,2026-11-13,cd8fe141996842c3
+antigravity,edit_file,built-in,,,2026-11-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4cedac6f024d673a,2026-11-17,4cedac6f024d673a
+antigravity,write_file,built-in,,,2026-11-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4cedac6f024d673a,2026-11-17,4cedac6f024d673a
+antigravity,enter_plan_mode,built-in,,,2026-11-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=f41ea373ca889381,2026-11-20,f41ea373ca889381
+antigravity,exit_plan_mode,built-in,,,2026-11-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=f41ea373ca889381,2026-11-20,f41ea373ca889381
+antigravity,mcp_gemini-api_gemini-api-docs_gemini_search_docs,mcp,,,2026-11-23,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=617fc4381dd8fb49,2026-11-23,617fc4381dd8fb49
+antigravity,update_focus,built-in,,,2026-11-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=3c3197d6e05b5623,2026-11-30,3c3197d6e05b5623
+antigravity,update_steps,built-in,,,2026-11-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=3c3197d6e05b5623,2026-11-30,3c3197d6e05b5623
+codex,shell,built-in,Runs commands; local_shell in configuration,,2025-04-16,repo-history,https://github.com/openai/codex,,
+codex,apply_patch,built-in,Edits files in patch format; a standalone tool from 2025-06-03,,2025-04-16,repo-history,https://github.com/openai/codex,,
+codex,mcp:*,mcp,MCP client,,2025-05-06,repo-history,https://learn.chatgpt.com/docs/extend/mcp.md,,
+codex,update_plan,built-in,Keeps a plan checklist (rust-v0.11.0),,2025-08-02,repo-history,https://github.com/openai/codex,,
+codex,exec_command,built-in,PTY sessions with write_stdin (rust-v0.35.0),,2025-09-15,repo-history,https://github.com/openai/codex,,
+codex,view_image,built-in,Attaches a local image (v0.45.0),,2025-10-06,repo-history,https://learn.chatgpt.com/docs/image-inputs.md,,
+codex,list_mcp_resources,mcp,"MCP resources, with read_mcp_resource (v0.47.0)",,2025-10-17,repo-history,https://github.com/openai/codex,,
+codex,skill:*,skill,SKILL.md skills (v0.65.0); announced 2025-12-19,,2025-12-04,repo-history,https://learn.chatgpt.com/docs/build-skills.md,,
+codex,web_search,built-in,Web search (v0.76.0); may predate this as a configuration flag,,2025-12-19,repo-history,https://learn.chatgpt.com/docs/web-search.md,,
+codex,request_user_input,built-in,Asks the user (v0.88.0),,2026-01-21,repo-history,https://github.com/openai/codex,,
+codex,spawn_agent,built-in,Subagents (v0.102.0),,2026-02-17,repo-history,https://learn.chatgpt.com/docs/agent-configuration/subagents.md,,
+codex,tool_search,built-in,Deferred tool discovery (v0.115.0),,2026-03-16,repo-history,https://github.com/openai/codex,,
+codex,plugins,extension,Bundles of skills and MCP servers,,,docs-only,https://learn.chatgpt.com/docs/plugins.md,,
+codex,apps,connector,ChatGPT apps and connectors,,,docs-only,https://learn.chatgpt.com/docs/enterprise/apps-and-connectors.md,,
+codex,cloud-tasks,built-in,Codex cloud: a remote container agent,,2025-05-19,release-notes,https://developers.openai.com/codex/changelog,,
+codex,cloud-internet-access,built-in,A per-environment allowlist for cloud agents,,2025-06-03,release-notes,https://developers.openai.com/codex/changelog,,
+codex,code-review,built-in,Codex cloud reviews pull requests,,2025-08-27,release-notes,https://developers.openai.com/codex/changelog,,
+codex,automations,built-in,Scheduled runs,,2026-02-02,release-notes,https://developers.openai.com/codex/changelog,,
+codex,webSearch,built-in,,,2026-06-01,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=42939c3aa09a5b90,2026-06-01,42939c3aa09a5b90
+codex,fileChange,built-in,,,2026-08-02,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=8d8062e51a31345e,2026-08-02,8d8062e51a31345e
+codex,node_repl:js,built-in,,,2026-08-03,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=128405235788608e,2026-08-03,128405235788608e
+codex,node_repl:js_reset,built-in,,,2026-08-03,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=128405235788608e,2026-08-03,128405235788608e
+codex,codex_app:open_in_codex,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
+codex,commandExecution,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
+codex,imageView,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
+codex,codex_app:list_projects,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,codex_app:list_threads,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,codex_app:load_workspace_dependencies,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,codex_app:read_thread,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,cua_repl:js,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,collaboration:wait,built-in,,,2026-09-15,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=1a794c7df1a08e2f,2026-09-15,1a794c7df1a08e2f
+codex,codex_app:list_archived_threads,built-in,,,2026-09-15,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=9e50f07d1dd88485,2026-09-15,9e50f07d1dd88485
+codex,imageGeneration,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=2db07ed9d24102a9,2026-09-19,2db07ed9d24102a9
+codex,codex_app:attach_artifact,built-in,,,2026-09-22,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=30d2868cac4ba239,2026-09-22,30d2868cac4ba239
+codex,codex_app:list_artifacts,built-in,,,2026-09-24,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d8dd4e4d18907f48,2026-09-24,d8dd4e4d18907f48
+codex,codex_app:automation_update,built-in,,,2026-10-01,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=08d63ed7a5d435d6,2026-10-01,08d63ed7a5d435d6
+codex,codex_app:attach_worktree,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:create_attachment,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:get_usage_limits,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:list_attachments,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:read_pull_request_check_diagnostics,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:read_thread_terminal,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,github:*,connector,The github app; 45 of its tools called in the records,,2026-08-01,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=61d056f3d57c5d47,2026-08-01,61d056f3d57c5d47
+codex,gmail:*,connector,The gmail app; 2 of its tools called in the records,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,google_drive:*,connector,The google_drive app; 3 of its tools called in the records,,2026-08-16,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d137c4d1edecb818,2026-08-16,d137c4d1edecb818
+codex,plugin_management:*,connector,The plugin_management app; 2 of its tools called in the records,,2026-10-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=9c35f8d68695de09,2026-10-19,9c35f8d68695de09
+codex,sites:*,connector,The sites app; 4 of its tools called in the records,,2026-11-16,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=75c6b9a8d51a9336,2026-11-16,75c6b9a8d51a9336
