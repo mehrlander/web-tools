@@ -60,8 +60,8 @@ user call (`user-call/1`).
 | reaction | votes or comments, closing nothing | Text Lab; the Tending view | home's `reviews.jsonl`; the notes store |
 | questionnaire | fills in named boxes | the Inquiry page (`inquiry/1`) | the payload's `reply_to` |
 
-The lineup and the Review page collect a decision without writing an answer, and
-both count as display forms. The **lineup** shows one working version of a page
+The lineup and the Review page collect a decision without writing an answer.
+Both count as display forms. The **lineup** shows one working version of a page
 per option. A strip of tabs above it switches between the versions. The header
 of [`docs/prototypes/lists-options.html`](../prototypes/lists-options.html) says
 how a lineup is built. The [Review page](../../pages/review.html), tagged
