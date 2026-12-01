@@ -33,9 +33,11 @@ The owner raised it in the [Discovery standing session](https://claude.ai/code/s
 ## Related
 
 - [session-companion](session-companion-k7rm2q.md): a page that presents one session to the owner, a reader of such a summary.
+- [inquiry-process](inquiry-process-0pwst1.md): opened after this record's lead had to be chosen by hand.
 
 ## Progress log
 
 - 2026-12-01: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj) at the owner's request, relayed by the Discovery standing session, which left the lead, program and initiative to the opener. `program: content`, since Content governs `docs/QUALIFIED-WRITING.md`; `initiative: documentation-standards`. No lead is set: the opener is a worker that ends with its job. Next: the owner, or the Content standing session, names a lead, which takes up question 1.
 - 2026-12-01: Lead set to the [Content standing session](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP) by the Discovery standing session, at the owner's direction that sessions assign leads themselves. Content governs `docs/QUALIFIED-WRITING.md`, the nearest existing rule. Brief sent by message the same day. Next: Content takes up question 1.
 - 2026-12-01: Content accepted the lead and took up question 1. A worker read every candidate source on main, plus grep hits (peeve P14, `reorient-me`, `rundown`, house-policies). Position added under Positions. Next: Content takes up question 2, the link form for each kind of thing named.
+- 2026-12-01: Added [inquiry-process](inquiry-process-0pwst1.md) to Related, by the Discovery standing session. Next: unchanged.
