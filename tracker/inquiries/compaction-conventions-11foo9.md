@@ -3,6 +3,7 @@ id: compaction-conventions-11foo9
 title: Keep the conventions in context after compaction
 status: open
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
+program: sessions
 origin: session_01Ug8CX9xPk1ZyngCSXmxb2a
 opened: 2026-12-01
 ---
