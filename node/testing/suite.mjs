@@ -1,16 +1,12 @@
 // npm test: the whole suite under `node --test`, with more test files running
 // at once than the machine has cores.
 //
-// Many test files spend their time waiting on git, Python or npm rather than
-// computing, and Node's default of one fewer than the cores leaves cores idle.
-// On a 4-core container the suite took 339s at the default of 3, 238s at 6,
-// and 236s at 8 and at 12, with identical results. 1.5 times the cores is
-// where it stopped improving there.
-//
-// Arguments pass through to `node --test`, after the suite's own files, as
-// they did when this was a package.json one-liner. test:diff and test:observe
-// keep their own concurrency (node/testing/run.mjs), since a cost record is
-// comparable only at a fixed one.
+// Many test files wait on git, Python or npm, and Node's default of one fewer
+// than the cores leaves cores idle. 1.5 per core is where the suite stopped
+// getting faster on a 4-core container (the commit that added this has the
+// figures). Arguments follow the suite's file glob, as in the old one-liner.
+// test:diff keeps its own fixed concurrency (run.mjs), which its cost records
+// depend on.
 import { spawnSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
