@@ -22,7 +22,7 @@ layer** does to a call and to the text it carries is
 > 4. **A reachability note needs its container's boot time.** A host can be
 >    reached in one container and refused in the next. The workspace disk
 >    survives a container replacement. A new boot time in `/proc/uptime` is the
->    one sign of it. Read `/proc/uptime` before trusting or recording a
+>    one sign of a replacement. Read `/proc/uptime` before trusting or recording a
 >    reachability result.
 
 Each limit below is a dated row in
@@ -33,10 +33,12 @@ and the workaround.
 
 ## SessionStart hooks: a per-hook size ceiling, and where the cut lands
 
-Past a size threshold the harness saves a hook command's stdout to a file. The
-session then receives only a preview of the output's head. The hook still exits
-0 and reports success. The threshold applies to each hook command
-separately. A hook therefore prints its most important line first, as
+When a hook command's stdout passes a size threshold, the harness saves it to a
+file. The session then receives only a 1,997-byte preview of the output's head.
+The threshold is undocumented; the smallest saved output in the session records
+is 29.4 KB (measured 2026-08-30). The hook still exits 0 and reports success.
+The threshold applies to each hook command separately. A hook therefore prints
+its most important line first, as
 [`session-dispatch.sh`](../../skills/hooks/session-dispatch.sh) prints its
 warning first.
 
@@ -45,7 +47,9 @@ attachment's `stdout` field holds the full output, and its `content` field holds
 what the session received.
 [`sessions/tools/record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py)
 in web-tools-private reads the pair into each session record's
-`startup_delivery`, and the Map view's Context tab (Delivery lens) renders it.
+`startup_delivery`, and the Map view's
+[Context](https://mehrlander.github.io/web-tools/app/?view=map&tab=context) tab
+shows it under its Delivery lens.
 A cut removes the end of the output. To learn what a session received, read the
 `content` field.
 
@@ -104,12 +108,12 @@ lists where the interceptor differs from jsDelivr.
 
 **Traffic passes two proxies.** General traffic goes through a TLS-inspecting
 proxy. GitHub git traffic goes through a separate GitHub proxy, which limits
-operations to the authorized repositories. When observed, a push to `main` or
+operations to the authorized repositories. On 2026-08-05 a push to `main` or
 another branch landed, though the platform documentation says pushes are
 restricted to the current branch. Deleting a branch is refused (the snag
-`web-session-cannot-delete-branches`). A sibling repo such as
-`<repo>.wiki.git` returns `Proxy error: repository not authorized` (502), which
-differs from a host denial.
+`web-session-cannot-delete-branches`). A sibling repo such as `<repo>.wiki.git`
+returns `Proxy error: repository not authorized` (502), which differs from a
+host denial.
 
 Two origin behaviours read like denials. `api.github.com` answers 403 without
 authentication or a user agent. `docs.github.com` returns intermittent 503s;
