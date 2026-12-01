@@ -43,6 +43,17 @@ Usage:
     look-link.py make PAGE --walkthrough NAME
     look-link.py make PAGE --steps JSON    a sequence, carried in the link
     look-link.py make PAGE --intro TEXT    a message first; joins any of the above
+    look-link.py save STEPS --page PAGE [--intro TEXT] [--session ID] [--dry-run]
+                                           store a walkthrough once and print its
+                                           short link, then the long one
+
+`save` reads the steps as JSON from a file, or from stdin when STEPS is '-' or
+left out, and commits them to the registry (REGISTRY, below) on main as
+looks/<yyyy>/<mm>/<id>.json, whose id is <yymmdd>-<six [a-z0-9]>. The short link
+`<page>#look=<id>` asks lib/kits/look.js to read that file with the reader's
+token; the long link carries every step and works without one. --session
+defaults to $CLAUDE_CODE_SESSION_ID, the id whose first eight characters
+pages/session.html opens as #id=. --dry-run prints both links and commits nothing.
 
 `make` prints the fragment without its '#', ready for `npm run showing -- --at`,
 and names any anchor the page does not declare on stderr, exiting 1.
@@ -52,9 +63,13 @@ page that takes look links.
 
 import argparse
 import base64
+import datetime
 import json
+import os
 import posixpath
 import re
+import secrets
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import quote
@@ -292,6 +307,96 @@ def elsewhere(steps, path):
     return [s.get("at") for s in (steps or []) if address(s.get("at"))[0] and not on_page(address(s.get("at"))[0], path)]
 
 
+SITE = "https://mehrlander.github.io/web-tools/"
+REGISTRY = "mehrlander/web-tools-private"
+ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+
+def new_id(now=None):
+    """<yymmdd>-<six [a-z0-9]>, the day in UTC."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    return now.strftime("%y%m%d") + "-" + "".join(secrets.choice(ID_CHARS) for _ in range(6))
+
+
+def store_path(look_id):
+    """Where a stored walkthrough lives in the registry: looks/<yyyy>/<mm>/<id>.json."""
+    m = re.fullmatch(r"(\d{2})(\d{2})\d{2}-[a-z0-9]{6}", look_id)
+    if not m:
+        raise ValueError(f"{look_id!r} is not a walkthrough id")
+    return f"looks/20{m.group(1)}/{m.group(2)}/{look_id}.json"
+
+
+def page_link(page, frag):
+    """The site address of a page with look keys added to its fragment."""
+    page = page.lstrip("/")
+    return SITE + page + ("&" if "#" in page else "#") + frag
+
+
+def record(steps, page, intro="", session="", look_id=None, now=None):
+    """The stored file's content."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    look_id = look_id or new_id(now)
+    return {"id": look_id, "intro": intro or "", "steps": steps, "page": page, "session": session or "",
+            "made": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def commit(rec, registry=REGISTRY):
+    """Put the record on the registry's main through the REST contents API."""
+    path = store_path(rec["id"])
+    body = json.dumps(rec, ensure_ascii=False, indent=2) + "\n"
+    payload = {
+        "message": f"looks: {rec['id']}" + (f" ({rec['intro'][:60]})" if rec["intro"] else ""),
+        "content": base64.b64encode(body.encode("utf-8")).decode("ascii"),
+        "branch": "main",
+    }
+    r = subprocess.run(["gh", "api", "-X", "PUT", f"repos/{registry}/contents/{path}", "--input", "-"],
+                       input=json.dumps(payload), capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip() or f"gh api exited {r.returncode}")
+    return path
+
+
+def read_steps(source):
+    """The steps a save is given: JSON from a file, or stdin for '-' or none."""
+    text = sys.stdin.read() if source in (None, "-") else Path(source).read_text()
+    steps = json.loads(text)
+    if not isinstance(steps, list) or not all(isinstance(s, dict) and (s.get("at") or s.get("say")) for s in steps):
+        raise ValueError("the steps must be a list of objects, each with an `at` or a `say`")
+    return steps
+
+
+def save(o):
+    try:
+        steps = read_steps(o.steps)
+    except (OSError, ValueError) as e:
+        print(f"! {e}", file=sys.stderr)
+        return 2
+    # The anchors are checked as `make` checks them when the page's source is
+    # here to read, so a walkthrough that would miss is not stored.
+    src = re.split(r"[?#]", o.page.lstrip("/"))[0]
+    src = Path(src or ".")
+    if src.is_dir():
+        src = src / "index.html"
+    if src.is_file():
+        misses = asked(read_page(src.read_text(errors="ignore"), str(src)), steps=steps, path=str(src))
+        for x in misses:
+            print("! " + x, file=sys.stderr)
+        if misses:
+            return 1
+    session = o.session if o.session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    rec = record(steps, o.page, intro=o.intro or "", session=session)
+    if not o.dry_run:
+        try:
+            commit(rec)
+        except (OSError, RuntimeError) as e:
+            print(f"! not stored: {e}", file=sys.stderr)
+            print(page_link(o.page, fragment(steps=steps, intro=o.intro)))
+            return 1
+    print(page_link(o.page, "look=" + rec["id"]))
+    print(page_link(o.page, fragment(steps=steps, intro=o.intro)))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Make a look link for a page and check its anchors.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -309,7 +414,16 @@ def main(argv=None):
     g.add_argument("--steps", help="a JSON list of {at, say?, tap?}, or {say} for a message with no target")
     m.add_argument("--say")
     m.add_argument("--intro", help="a message card shown first, with no target")
+    v = sub.add_parser("save", help="store a walkthrough in the registry and print its short and long links")
+    v.add_argument("steps", nargs="?", help="a JSON file of steps; '-' or none reads stdin")
+    v.add_argument("--page", required=True, help="the start address, from the site root (pages/branch.html, app/?view=map)")
+    v.add_argument("--intro", help="a message card shown first, with no target")
+    v.add_argument("--session", help="the session that made it; default $CLAUDE_CODE_SESSION_ID")
+    v.add_argument("--dry-run", action="store_true", help="print both links and commit nothing")
     o = ap.parse_args(argv)
+
+    if o.cmd == "save":
+        return save(o)
 
     if o.cmd == "anchors":
         info = read_page(Path(o.page).read_text(errors="ignore"), o.page)
