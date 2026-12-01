@@ -84,7 +84,7 @@
       <a :href="resultUrl" target="_blank" rel="noopener" class="link" x-text="closed?.verdict?.text || 'result'"></a></span>
   </div>
 
-  <div x-show="body && i === 0" class="text-xl leading-8 whitespace-pre-line" x-text="body"></div>
+  <div x-show="body" class="text-xl leading-8 whitespace-pre-line" x-text="body"></div>
 
   <template x-if="step">
     <section class="card bg-base-100 border border-base-300">
@@ -179,10 +179,7 @@ document.addEventListener('alpine:init', () => {
   };
   const dataUrlBytes = (u) => {
     const [head, b64] = String(u).split(',');
-    const bin = atob(b64 || '');
-    const out = new Uint8Array(bin.length);
-    for (let k = 0; k < bin.length; k++) out[k] = bin.charCodeAt(k);
-    return { bytes: out, ext: ((head.match(/image\/(\w+)/) || [])[1] || 'png').replace('jpeg', 'jpg') };
+    return { bytes: window.GH.decodeBytes(b64 || ''), ext: ((head.match(/image\/(\w+)/) || [])[1] || 'png').replace('jpeg', 'jpg') };
   };
 
   Alpine.data('stepErrand', () => ({
