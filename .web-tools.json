@@ -310,7 +310,7 @@
     {
       "name": "content",
       "label": "Content",
-      "scope": "material made for a reader: writing, docs, pages, the forms they follow and the links that show them",
+      "scope": "material made for a reader: writing, docs, pages, the forms they follow, the links that show them and the app's views",
       "icon": "programs/content/icon.svg",
       "emoji": "🌱",
       "session": "session_01Ug8CX8EkCAFrqStmn38YoP",
