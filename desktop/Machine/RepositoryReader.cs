@@ -184,24 +184,33 @@ public sealed class RepositoryReader
         }
     }
 
-    private async Task<string?> RunScript(string? key, CancellationToken stop, bool files = false, bool publish = false, bool updateMain = false)
+    internal static ProcessStartInfo? WorkerStart(string root, string state, string? key,
+        IReadOnlyList<RepositoryCheckout> checkouts, bool files = false, bool publish = false, bool updateMain = false)
     {
-        stop.ThrowIfCancellationRequested();
+        List<string> folders = key is null ? [] : checkouts.Select(c => c.Path ?? c.Name).Distinct(StringComparer.Ordinal).ToList();
+        if (key is not null && (folders.Count == 0 || folders.Any(p => string.IsNullOrEmpty(p) || !FileRoots.ValidPath(p, allowEmpty: false)))) return null;
         var start = new ProcessStartInfo("python") { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "-u", Path.Combine(AppContext.BaseDirectory, "worker", "repositories.py"),
-            "--root", UserSettings.Load().RepositoriesRoot, "--state", UserSettings.DataDirectory }) start.ArgumentList.Add(arg);
+            "--root", root, "--state", state }) start.ArgumentList.Add(arg);
         if (files) start.ArgumentList.Add("--local-files");
         if (publish) start.ArgumentList.Add("--publish-lenovo-files");
         if (key is not null) {
             start.ArgumentList.Add("--fetch"); start.ArgumentList.Add(key);
             if (updateMain) start.ArgumentList.Add("--update-main");
-            List<string> folders;
-            lock (gate) folders = latest?.Repositories.FirstOrDefault(r => r.Key == key)?.Checkouts.Select(c => c.Name).ToList() ?? [];
-            if (folders.Count == 0) return null;
             foreach (var folder in folders) { start.ArgumentList.Add("--checkout"); start.ArgumentList.Add(folder); }
         }
         start.Environment["PYTHONIOENCODING"] = "utf-8";
+        return start;
+    }
+
+    private async Task<string?> RunScript(string? key, CancellationToken stop, bool files = false, bool publish = false, bool updateMain = false)
+    {
+        stop.ThrowIfCancellationRequested();
+        List<RepositoryCheckout> checkouts;
+        lock (gate) checkouts = latest?.Repositories.FirstOrDefault(r => r.Key == key)?.Checkouts.ToList() ?? [];
+        var start = WorkerStart(UserSettings.Load().RepositoriesRoot, UserSettings.DataDirectory, key, checkouts, files, publish, updateMain);
+        if (start is null) return null;
         stop.ThrowIfCancellationRequested();
         using var process = Process.Start(start);
         if (process is null) return null;

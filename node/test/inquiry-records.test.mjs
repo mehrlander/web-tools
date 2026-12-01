@@ -1,0 +1,49 @@
+// kits/inquiry-records.js, the Inquiries view's reading of tracker/inquiries/,
+// against the records on disk and two made-up ones: every record parses to a
+// row, the questions and the latest progress entry are read from their
+// sections, and the list order runs open, closed, dropped, then by program.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { repoRoot } from '../repo-root.mjs';
+
+const window = {};
+globalThis.window = window;
+new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
+const R = window.InquiryRecords;
+const dir = path.join(repoRoot, R.DIR);
+
+test('every record on disk parses to a row named by its file', () => {
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
+    const row = R.parse(f, readFileSync(path.join(dir, f), 'utf8'));
+    assert.ok(row, f);
+    assert.equal(row.id + '.md', f);
+    assert.equal(row.file, R.DIR + '/' + f);
+  }
+});
+
+const rec = (id, status, program, body) => `---\nid: ${id}\ntitle: T ${id}\nstatus: ${status}\nprogram: ${program}\nopened: 2026-12-01\n---\n# T\n${body}`;
+
+test('questions and the latest progress entry come from their sections', () => {
+  const row = R.parse('a-111111.md', rec('a-111111', 'open', 'p', [
+    '## Questions', '', '1. **One.** first', '   continued', '2. Two', '   - nested', '',
+    '## Progress log', '', '- 2026-11-30: Older.', '- 2026-12-01: Next: see [the record](b-222222.md) and `code`.', '  more',
+  ].join('\n')));
+  assert.equal(row.questions, 2);
+  assert.deepEqual(row.latest, { date: '2026-12-01', line: 'Next: see the record and code.' });
+  assert.equal(R.parse('x.md', rec('x', 'open', '', '## Progress log\n')).questions, null);
+});
+
+test('order puts open first, then closed and dropped, each by program', () => {
+  const rows = [
+    R.parse('a.md', rec('a', 'dropped', 'p', '')), R.parse('b.md', rec('b', 'open', '', '')),
+    R.parse('c.md', rec('c', 'closed', 'q', '')), R.parse('d.md', rec('d', 'open', 'p', '')),
+  ];
+  const g = R.order(rows);
+  assert.deepEqual(g.map((x) => x.status), ['open', 'closed', 'dropped']);
+  assert.deepEqual(g[0].programs.map((p) => p.program), ['p', '']);
+  assert.equal(R.siblingId('tracker/inquiries/b-222222.md'), 'b-222222');
+  assert.equal(R.siblingId('docs/APP.md'), '');
+});

@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/acronym-hint.py');
 const HOOKS_JSON = JSON.parse(
@@ -91,6 +91,24 @@ test('a cwd inside the private checkout finds its own list', () => {
   try {
     const msg = context(run(dir, { prompt: 'a SPUR', cwd: path.join(dir, 'web-tools-private', 'lists') }));
     assert.match(msg, /SPUR: Short ask\./);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('nested canonical lists take precedence and work from task checkouts', () => {
+  const dir = root();
+  try {
+    const lists = path.join(dir, 'web-tools-private', 'main', 'lists');
+    mkdirSync(lists, { recursive: true });
+    writeFileSync(path.join(lists, 'acronyms.json'), JSON.stringify({ items: [
+      { text: 'TOUR', note: 'The canonical nested entry.' },
+    ] }));
+    for (const cwd of [lists, path.join(dir, 'web-tools-private'),
+      path.join(dir, 'web-tools-private', 'lists'), path.join(dir, 'web-tools-private-main', 'lists'),
+      path.join(dir, 'web-tools', 'worktrees', 'task')]) {
+      const msg = context(run(dir, { prompt: 'A TOUR, please.', cwd }));
+      assert.match(msg, /TOUR: The canonical nested entry\./);
+      assert.doesNotMatch(msg, /Full ask/);
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -24,7 +24,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const read = (...p) => readFileSync(path.join(repoRoot, ...p), 'utf8');
 const shellSrc = read('app', 'index.html');
@@ -436,6 +436,66 @@ test('the runner supports --git and --out for local git reads and disk writes', 
     assert.throws(() => execFileSync(process.execPath, [runner, '--git', path.join(tmp, 'missing'),
       '--out', out2, '--result', reportPath], { env, stdio: 'pipe' }));
     assert.ok(!existsSync(reportPath), 'a failed invocation removes the stale completion report');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the runner reads concurrent multi-byte UTF-8 records accurately over git cat-file --batch', () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'sc-batch-utf8-'));
+  const repo = path.join(tmp, 'repo');
+  const out1 = path.join(tmp, 'out1');
+  const out2 = path.join(tmp, 'out2');
+  const git = (...args) => execFileSync('git', ['-c', 'core.protectNTFS=false', ...args], { cwd: repo, encoding: 'utf8' });
+  try {
+    mkdirSync(repo);
+    git('init', '-b', 'main');
+    git('config', 'user.email', 'test@example.com');
+    git('config', 'user.name', 'Tester');
+    mkdirSync(path.join(repo, 'sessions', '2026', '07'), { recursive: true });
+    // 10 records (> pool 6) with multi-byte UTF-8 characters (emojis + en dashes)
+    // so byte lengths exceed UTF-16 code unit counts.
+    const count = 10;
+    for (let n = 0; n < count; n++) {
+      const marker = `🟢 👁️‍🗨️ – record ${n} — café batchutf8-${n}`;
+      const rec = record(n, {
+        opening_ask: marker,
+        prompts: [{ text: marker }],
+        replies: [{ text: `reply ${n}: ${marker}` }],
+      });
+      writeFileSync(path.join(repo, recordPath(rec)), JSON.stringify(rec), 'utf8');
+    }
+    git('add', '.');
+    git('commit', '-m', 'add utf8 records');
+    git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
+
+    const env = { ...process.env, GH_TOKEN: '', GH_WRITE_TOKEN: '', GITHUB_TOKEN: '' };
+    const runner = path.join(repoRoot, 'node', 'sessions-crawl.mjs');
+    const reportPath = path.join(tmp, 'result.json');
+
+    const res1 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out1, '--result', reportPath], { env, encoding: 'utf8' });
+    assert.match(res1, /10 records listed; read 10\./);
+    const cacheDoc = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions.json'), 'utf8'));
+    assert.equal(cacheDoc.rows.length, count);
+    for (let n = 0; n < count; n++) {
+      const row = cacheDoc.rows.find(r => r.id === hex8(n));
+      assert.ok(row, `row ${hex8(n)} present`);
+      assert.equal(row.ask, `🟢 👁️‍🗨️ – record ${n} — café batchutf8-${n}`);
+    }
+    const shard = JSON.parse(readFileSync(path.join(out1, 'state', 'sessions-index', '2026-07.json'), 'utf8'));
+    assert.equal(X.search([shard], 'batchutf8').size, count);
+
+    for (const p of JSON.parse(readFileSync(reportPath, 'utf8')).written) {
+      mkdirSync(path.dirname(path.join(repo, p)), { recursive: true });
+      writeFileSync(path.join(repo, p), readFileSync(path.join(out1, p)));
+    }
+    git('add', '.');
+    git('commit', '-m', 'commit state');
+    git('update-ref', 'refs/remotes/origin/main', 'refs/heads/main');
+
+    // Second pass exercises readFold() against existing multi-byte UTF-8 state files.
+    const res2 = execFileSync(process.execPath, [runner, '--git', repo, '--out', out2, '--result', reportPath], { env, encoding: 'utf8' });
+    assert.match(res2, /No material change; nothing to commit\./);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

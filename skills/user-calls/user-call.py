@@ -711,6 +711,11 @@ def parse_report(text):
             run["verdict"] = "pass"
         return run
     trips, prose, entry = [], [], None
+    # A section that opens with None has no trips; what follows it, such as
+    # trips the critic weighed and did not report, is commentary.
+    body = [x for x in secs["trips"] if x.strip()]
+    if body and re.match(r"\s*\**none\b", body[0], re.I):
+        secs = {**secs, "trips": body[:1]}
     for line in secs["trips"]:
         t = trip_of(line) if line.strip() else None
         if t:
@@ -1874,7 +1879,10 @@ def main(argv):
         store = Store(at_store)
         held = {}
         for c in (json.loads(t) for t in store.calls().values()):
-            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs-[^:]+):", str(c.get("file", "")))
+            # A held branch is named for its topic (claude/docs-<topic>) or its
+            # file (claude/docs/<path>); both forms are in use while the
+            # staging inquiry, tracker/inquiries/doc-staging-9v46bw.md, is open.
+            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs[-/][^:]+):", str(c.get("file", "")))
             if c.get("status") == "open" and c.get("kind") == "documentation" and m:
                 held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
         for where in sorted(held):

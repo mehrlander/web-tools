@@ -61,5 +61,5 @@ web-tools:view/stage/errands,list-detail,list-detail,no kit draws this code,list
 web-tools:view/state,list,list,no kit draws this code,list 1; group 3; meta 21; item 8; title 8; actions 8; summary 1; body 2; links 2,,,holds: 8 items shown,tabs,,,9a538b571eff
 web-tools:view/tending,list,list,no kit draws this code,list 1; item 3; meta 6; title 3; body 4; links 3,,,holds: 3 items shown,tabs,,,9a538b571eff
 web-tools:view/tools,card-grid,card-grid,no kit draws this code,list 1; item 5; body 5; actions 5; title 5; links 5; summary 5,,,holds: 5 items shown,,,,9a538b571eff
-web-tools:view/waiting,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; detail 1,item,,no promise checked for this code,tabs,,,d39160c3725a
+web-tools:view/calls,linked-swiper,linked-swiper,none of swipe-deck (core),list 1; detail 1,item,,no promise checked for this code,tabs,,,d39160c3725a
 web-tools:view/writes,list,,no kit draws this code,,,,,tabs;search,count-chips,,9a538b571eff

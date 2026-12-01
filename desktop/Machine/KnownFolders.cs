@@ -4,6 +4,22 @@ namespace WebTools.Desktop;
 
 internal static class KnownFolders
 {
+    internal static string RepositoryPath(string root, string name)
+    {
+        if (!FileRoots.ValidPath(name, allowEmpty: false) || name.Contains('/'))
+            throw new ArgumentException("A repository name must be one folder component.", nameof(name));
+        var fullRoot = Path.GetFullPath(root);
+        var fileRoot = new FileRoot("gh", fullRoot);
+        foreach (var relative in new[] { name + "/main", name + "-main", name }) {
+            if (FileRoots.Resolve(fileRoot, relative, file: false, out var candidate) != 200) continue;
+            try {
+                var attributes = File.GetAttributes(Path.Combine(candidate, ".git"));
+                if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Device)) == 0) return candidate;
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        return Path.Combine(fullRoot, name);
+    }
+
     internal static string? DownloadsPath()
     {
         if (!OperatingSystem.IsWindows()) return null;

@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/route-activity.js'), 'utf8');
@@ -209,6 +209,12 @@ test('the two sub-tab encodings, counted', () => {
   // 9 to 10 on 2026-11-18: a program's page left the Map's Programs tab for a
   // view of its own (?view=program), which keeps the Map stop lit, since the
   // Map holds the list every program compares on.
+  //
+  // 10 to 11 on 2026-11-30: Activity gained Docs (?view=docs), the
+  // documentation edits held for sign-off, a list of records after Compactions.
+  //
+  // 11 to 10 on 2026-11-30: Activity's Docs tab moved into the Calls view
+  // (once Waiting) as its default tab, addressed as &tab= there.
   assert.equal(flattened, 10, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
