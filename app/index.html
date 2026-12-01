@@ -7767,7 +7767,7 @@ function app(){ return {
   },
   // A pick inside the pane follows in place, as Compactions' does.
   setInquiriesItem(id){
-    if (!id || id === this.inquiriesItem) return;
+    if (id === this.inquiriesItem) return;
     this.inquiriesItem = id;
     if (this.view !== 'inquiries') return;
     const restoring = this._restoring;
