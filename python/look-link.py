@@ -49,7 +49,8 @@ Usage:
 
 `save` reads the steps as JSON from a file, or from stdin when STEPS is '-' or
 left out, and commits them to the registry (REGISTRY, below) on main as
-looks/<yyyy>/<mm>/<id>.json, whose id is <yymmdd>-<six [a-z0-9]>. The short link
+looks/<yyyy>/<mm>/<id>.json, by git push from a local clone of the registry
+when one sits beside this checkout, else through the contents API. Its id is <yymmdd>-<six [a-z0-9]>. The short link
 `<page>#look=<id>` asks lib/kits/look.js to read that file with the reader's
 token; the long link carries every step and works without one. --session
 defaults to $CLAUDE_CODE_SESSION_ID, the id whose first eight characters
@@ -71,6 +72,8 @@ import re
 import secrets
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -340,15 +343,64 @@ def record(steps, page, intro="", session="", look_id=None, now=None):
             "made": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
+def git(repo, *args, env=None, inp=None, check=True):
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, input=inp,
+                       encoding="utf-8", env={**os.environ, **(env or {})})
+    if check and r.returncode:
+        raise RuntimeError(f"git {' '.join(args)} failed: {r.stderr.strip()}")
+    return r
+
+
+def checkout(registry=REGISTRY):
+    """A local clone of the registry: this checkout's siblings and children, by origin URL.
+    The session recorder and notes/note.py look in the same places."""
+    here = Path(__file__).resolve().parent.parent
+    name = registry.split("/")[-1]
+    for base in (here, here.parent, Path.cwd(), Path.cwd().parent):
+        try:
+            kids = sorted(base.iterdir())
+        except OSError:
+            continue
+        for d in [base, *kids]:
+            if not (d / ".git").exists():
+                continue
+            url = git(d, "remote", "get-url", "origin", check=False).stdout.strip()
+            if re.search(r"[/:]" + re.escape(registry) + r"(\.git)?/?$", url) or url.rstrip("/").endswith("/" + name):
+                return d
+    return None
+
+
+def push(repo, path, body, message, attempts=5):
+    """Commit one new file onto origin/main by git plumbing, so the checkout's own
+    branch and working tree are untouched; a lost race refetches and retries."""
+    for _ in range(attempts):
+        git(repo, "fetch", "-q", "origin", "main")
+        tip = git(repo, "rev-parse", "origin/main").stdout.strip()
+        blob = git(repo, "hash-object", "-w", "--stdin", inp=body).stdout.strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
+            git(repo, "read-tree", tip, env=env)
+            git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+            tree = git(repo, "write-tree", env=env).stdout.strip()
+        c = git(repo, "commit-tree", tree, "-p", tip, "-m", message).stdout.strip()
+        if git(repo, "push", "-q", "origin", f"{c}:refs/heads/main", check=False).returncode == 0:
+            return
+        time.sleep(2)
+    raise RuntimeError("the push to main kept losing the race")
+
+
 def commit(rec, registry=REGISTRY):
-    """Put the record on the registry's main through the REST contents API."""
+    """Put the record on the registry's main: by git push from a local clone when
+    there is one (a cloud session's proxy refuses API writes), else through the
+    REST contents API."""
     path = store_path(rec["id"])
     body = json.dumps(rec, ensure_ascii=False, indent=2) + "\n"
-    payload = {
-        "message": f"looks: {rec['id']}" + (f" ({rec['intro'][:60]})" if rec["intro"] else ""),
-        "content": base64.b64encode(body.encode("utf-8")).decode("ascii"),
-        "branch": "main",
-    }
+    message = f"looks: {rec['id']}" + (f" ({rec['intro'][:60]})" if rec["intro"] else "")
+    repo = checkout(registry)
+    if repo:
+        push(repo, path, body, message)
+        return path
+    payload = {"message": message, "content": base64.b64encode(body.encode("utf-8")).decode("ascii"), "branch": "main"}
     r = subprocess.run(["gh", "api", "-X", "PUT", f"repos/{registry}/contents/{path}", "--input", "-"],
                        input=json.dumps(payload), capture_output=True, text=True)
     if r.returncode != 0:
