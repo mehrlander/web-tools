@@ -6,7 +6,7 @@ Claude Code supports [skills](https://code.claude.com/docs/en/skills), [subagent
 
 Hooks come from three places: git hooks in `.githooks/`, which `npm run setup` activates; this repo's `.claude/hooks/session-*.sh` scripts, which the plugin's [dispatcher](#the-session-dispatcher) runs; and the plugin's own hooks, registered in [`skills/hooks/hooks.json`](../../skills/hooks/hooks.json). Each script's header comment is its full account.
 
-The Map view's [Harness › Events](https://mehrlander.github.io/web-tools/app/?view=map&tab=events) tab lists every registration under its event, and [`docs/harness.csv`](../harness.csv) gives each file's role. [`hook-events.test.mjs`](../../node/test/hook-events.test.mjs) checks that every registration names an event in [`docs/hook-events.csv`](../hook-events.csv).
+The Map view's [Harness › Events](https://mehrlander.github.io/web-tools/app/?view=map&tab=events) tab lists every registration under its event. [`docs/harness.csv`](../harness.csv) gives each file's role. [`hook-events.test.mjs`](../../node/test/hook-events.test.mjs) checks that every registration names an event in [`docs/hook-events.csv`](../hook-events.csv).
 
 ### SessionStart checkout delegates
 
@@ -149,7 +149,7 @@ directory the plugin's own hooks live in; no dispatched script uses it today.
 This setup uses:
 
 - [`.claude/settings.json`](../../.claude/settings.json): denies `AskUserQuestion` and registers no hooks. A session rooted above the checkouts does not read it (see [the dispatcher](#the-session-dispatcher)), so there the plugin's `ask-question-guard.sh` is the only guard.
-- `~/.claude/settings.json`: registers the `web-tools` marketplace, enables `portable@web-tools` and `h@web-tools`, and allows `mcp__claude-code-remote__add_repo`, which [`.claude/environment-setup.sh`](../../.claude/environment-setup.sh) adds.
+- `~/.claude/settings.json`: registers the `web-tools` marketplace, enables `portable@web-tools` and `h@web-tools`, and allows `mcp__claude-code-remote__add_repo`. [`.claude/environment-setup.sh`](../../.claude/environment-setup.sh) adds that permission entry.
 
 ## Context cost
 

@@ -7,7 +7,8 @@ Three tabs in the Map view's Harness area list dated facts from registries:
 
 * **[Tools](https://mehrlander.github.io/web-tools/app/?view=map&tab=tools)**
   lists the tools each assistant harness offers, from
-  [`docs/harness-tools.csv`](../harness-tools.csv). Its Limits view lists the
+  [`docs/harness-tools.csv`](../harness-tools.csv). Its
+  [Limits](https://mehrlander.github.io/web-tools/app/?view=map&tab=tools) view lists the
   ceilings and refusals observed in the cloud environment, from
   [`docs/harness-limits.csv`](../harness-limits.csv).
 * **[Events](https://mehrlander.github.io/web-tools/app/?view=map&tab=events)**
@@ -17,8 +18,8 @@ Three tabs in the Map view's Harness area list dated facts from registries:
   shows what each event does to each layer a cloud session runs on, citing
   [container.md](container.md).
 
-The pages below record how to detect each limit, its workaround, and the
-reasoning behind the setup.
+The pages below record how to detect each limit in `docs/harness-limits.csv`,
+the workaround for it, and the reasoning behind the setup.
 
 ## Claude Code Cloud Environment
 
@@ -58,7 +59,7 @@ The persistent local machine environment running on the developer workstation:
 
 * Record a limit that has a value and a date as a row in
   [`docs/harness-limits.csv`](../harness-limits.csv). Record its detection and
-  workaround in `capabilities.md`. Don't spawn a parallel capabilities doc; edit these.
+  workaround in [`capabilities.md`](capabilities.md). Don't spawn a parallel capabilities doc; edit these.
 * Keep them **succinct**: the key facts, not a transcript.
 * **Date every claim** (`*(verified YYYY-MM-DD)*`) in `container.md`,
   `capabilities.md`, and `testing.md` (and `antigravity-local.md` on the host): the sandbox and

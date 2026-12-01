@@ -186,8 +186,7 @@ and `message.usage`, so per-session model and token totals are readable without
 instrumenting anything.
 
 **It does not persist.** The container holds exactly one transcript, the running
-session's. There is no on-disk history of prior sessions and no session list in
-the CLI config. The `claude-code-remote` MCP server's `list_sessions` and
+session's. The `claude-code-remote` MCP server's `list_sessions` and
 `list_events` read sessions and their events from the platform. When the
 container is reclaimed, its transcript file is deleted. Only the session that
 produced a transcript can copy it out first.

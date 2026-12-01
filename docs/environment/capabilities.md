@@ -20,9 +20,9 @@ layer** does to a call and to the text it carries is
 >    path (e.g. a GCS listing) is the origin's, not the proxy's. Don't table the
 >    host as blocked from a single path.
 > 4. **A reachability note needs its container's boot time.** A host can be
->    reached in one container and refused in the next, and the workspace disk
->    survives the swap, so the change reads as one session. Read
->    `/proc/uptime` before trusting or recording a reachability result.
+>    reached in one container and refused in the next. The workspace disk
+>    survives a container replacement, and the session continues as before.
+>    Read `/proc/uptime` before trusting or recording a reachability result.
 
 Each limit below is a dated row in
 [`docs/harness-limits.csv`](../harness-limits.csv), shown in the Map view's
@@ -131,8 +131,9 @@ A Chromium build is pre-installed under `/opt/pw-browsers`.
 expects.** Each Playwright version looks for one Chromium build number.
 This repo pins `playwright@1.56.0`, which looks for build 1194. When the image
 ships a later build, `npm run shot` fails with "Executable doesn't exist at
-…/chromium_headless_shell-1194/…". The render tools in `node/render/` and
-`node/build/` launch through `node/render/chromium.mjs`, which falls back to
+…/chromium_headless_shell-1194/…". The render tools in [`node/render/`](../../node/render/) and
+[`node/build/`](../../node/build/) launch through
+[`node/render/chromium.mjs`](../../node/render/chromium.mjs), which falls back to
 `$PLAYWRIGHT_BROWSERS_PATH/chromium`. A script that calls `chromium.launch()`
 itself needs a scratch folder:
 
@@ -153,8 +154,8 @@ B="$PLAYWRIGHT_BROWSERS_PATH/chromium"
   --dump-dom 'data:text/html,<h1>ok</h1>' 2>/dev/null | grep -o '<h1>ok</h1>'
 ```
 
-**The Chromium build decodes no H.264.** A `<video>` in such a file never gets
-its intrinsic size. A screenshot then shows an empty 300x150 box that looks like
+**The Chromium build decodes no H.264.** A `<video>` element playing an H.264
+file never gets its intrinsic size. A screenshot then shows an empty 300x150 box that looks like
 a broken file. Check the file with `ffprobe` before drawing a conclusion from
 the screenshot.
 
@@ -177,7 +178,7 @@ screenshotting, the TLS-proxy launch flag, and rendering a full repo page.
 A subagent runs on the same machine as the main loop: same hostname, boot,
 `HTTPS_PROXY`, user, checkouts, branch and HEAD. A file one writes, the other can
 read. Each has its own context window. The shared machine accounts for the
-shared search budget and the shared concurrency cap, and it lets agents write
+shared search budget and the shared concurrency cap. It also lets agents write
 into the repo for the main loop to commit. The `Agent` tool's
 `isolation: "worktree"` and `isolation: "remote"` options give an agent its own
 copy.
@@ -185,7 +186,7 @@ copy.
 The Agent tool refuses a launch past its concurrency cap, and the refused item
 never reports. Check which agents launched with `ListAgents`, and compare that
 list with the items dispatched. An agent keeps its slot until it returns, even
-after it has written its output file. Count free slots with `ListAgents`. To check each agent's output, name a validator script in the
+after it has written its output file. To check each agent's output, name a validator script in the
 prompt for the agent to run before it returns. For Workflow, read `nproc` first:
 its cap scales with the CPU count.
 
