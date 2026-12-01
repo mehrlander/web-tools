@@ -26,4 +26,4 @@ Each session's record in the archive (step 1) holds the claude.ai link in its `a
    - For a pull request, the session is named by the `Claude-Session` line in its head commit's message.
 3. **Answer** in the shape above, the clause drawn from the prompt that matched.
 
-From a working session, hand the request to the [`session-finder`](../agents/session-finder.md) agent, so the search output stays out of that session's context.
+From a working session, hand the request to the [`session-finder`](../agents/session-finder.md) agent. The search output then stays out of that session's context.
