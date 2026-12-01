@@ -40,6 +40,8 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 
 ## Landing
 
+- [web-tools#1616](https://github.com/mehrlander/web-tools/pull/1616) (draft): the Inquiries view, `?view=inquiries`, built to the lead's answers; a header stop beside Calls.
+
 ## Related
 
 - [docs-observability](docs-observability-egsie4.md): held this question until now.
@@ -50,3 +52,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 
 - 2026-12-01: Drafted by the Testing standing session at the owner's request. Next: Discovery revises it, sets `lead:` and `program:`, and tells the lead.
 - 2026-12-01: Discovery set `lead:` to the Sessions standing session, `program: sessions` and `initiative: process-structures`, and told the lead. Next: the lead takes up the questions.
+- 2026-12-01: A Sessions worker built the view on [web-tools#1616](https://github.com/mehrlander/web-tools/pull/1616), which reads the files only. Next: the lead files the live-state follow-up (landing PR state, lead activity) and the APP.md Navigation wording for the owner's sign-off.
