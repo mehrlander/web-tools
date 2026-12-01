@@ -44,9 +44,7 @@ change to a page also goes to
 ## Not this program's
 
 - How a page looks: the [html-style](../../skills/html-style/SKILL.md) skill.
-- Which link shows a changed page or file, and the standard form for showing
-  content of a kind: the Showing and Forms areas of the
-  [Content program](../content/README.md).
+- Which link shows a changed page or file, and the standard form for showing content of a kind: the Showing and Forms areas of the [Content program](../content/README.md).
 - The prose rules in [`QUALIFIED-WRITING.md`](../../docs/QUALIFIED-WRITING.md) and the
   approval of documentation wording ([doc-craft](../../skills/doc-craft/SKILL.md)).
 
