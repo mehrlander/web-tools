@@ -1,6 +1,6 @@
 # Content
 
-Content governs how the owner's writing and pages read, the forms pages follow, and the links that show them. The files the content program governs are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
+Content governs how the owner's writing and pages read, the forms pages follow, the links that show them, and what the Web Tools app's views show. The files the content program governs are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
 
 ## Areas
 
@@ -11,6 +11,7 @@ Content governs how the owner's writing and pages read, the forms pages follow, 
 | Pages | how a page looks, in the [html-style](../../skills/html-style/SKILL.md) skill, and what a page is built from. The UI codebook in [`data/ui-units/`](../../data/ui-units/codebook.md) names each page's parts and the layout its main region takes. The browser modules in [`lib/kits/`](../../lib/kits/) are indexed in [`kits.csv`](../../docs/kits.csv). Observations about page design that are not yet rules collect in the Lists view's [UI insights](https://mehrlander.github.io/web-tools/app/?view=lists&tab=ui-insights) list |
 | Showing | the link that opens a page or file for its reader: each way of showing, in [`showing.md`](../../docs/showing.md) and [`showing-mechanisms.csv`](../../docs/showing-mechanisms.csv), and [`showing.py`](../../python/showing.py), which picks the link for a branch's changes |
 | Forms | the forms defined in [`docs/forms/`](../../docs/forms/README.md) and the envelope formats defined in [`docs/envelopes/`](../../docs/envelopes/README.md) |
+| App views | what each view of the [Web Tools app](../../docs/APP.md) shows and how it lays that out: the shell in [`app/index.html`](../../app/index.html), the estate views in [`estate.js`](../../lib/alpineComponents/estate.js), and the list of views in [`app-routes.csv`](../../docs/app-routes.csv) |
 
 ## Processes
 
@@ -35,4 +36,5 @@ A proposed change to a governed file goes to [owner-proxy](../../skills/agents/o
 
 - What a reply must hand over: the [Sessions](../sessions/README.md) program. Which link reaches a change is this program's Showing area.
 - A page about session activity, such as the [session page](../../pages/session.html), the [branch page](../../pages/branch.html) and the [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls): the Sessions program. The form such a page follows is this program's Forms area.
+- How the app routes an address, loads its library and builds `dist/`, described in [`loader.md`](../../docs/loader.md) and the [pre-build](../../node/README.md#the-pre-build): no program. A change to a governed file that touches only these mechanics needs no Content review.
 - Which documents exist and what each is for, kept in [`docs.csv`](../../docs/docs.csv), and the prose two files repeat, kept in [`themes.csv`](../../docs/themes.csv): the [Alignment](../alignment/README.md) program.

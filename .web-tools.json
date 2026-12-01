@@ -343,7 +343,10 @@
         "pages/chat-results.html",
         "pages/passage-reader.html",
         "pages/audit-render.html",
-        "pages/inquiry.html"
+        "pages/inquiry.html",
+        "app/index.html",
+        "lib/alpineComponents/estate.js",
+        "docs/app-routes.csv"
       ],
       "measures": [
         "mehrlander/web-tools-private@background:state/render-links.json"
