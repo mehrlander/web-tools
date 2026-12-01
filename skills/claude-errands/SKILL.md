@@ -56,9 +56,7 @@ not be done, saying why. `release <id>` frees a claim without closing, so the
 errand can be taken afresh. Repeat `next` until it reports none open, then tell
 the owner, in the reply, each errand's title and outcome.
 
-**`next` also prints tickets**, the owner's own requests, each with its rules
-above its task. When the repository a ticket is about is not in the session,
-attach it with `add_repo`. Close a finished ticket with the pull request's URL
-in `--message`. When you cannot finish one, close it with `--failed`, which
-hands it to the other assistants it is open to
-([errands/README.md, "Tickets"](https://github.com/mehrlander/web-tools-private/blob/main/errands/README.md#tickets)).
+**`next` also prints tickets**, the owner's own requests
+([errands/README.md, "Tickets"](https://github.com/mehrlander/web-tools-private/blob/main/errands/README.md#tickets)),
+each with its rules and the command that closes it. When the repository a
+ticket is about is not in the session, attach it with `add_repo`.
