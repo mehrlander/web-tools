@@ -34,27 +34,37 @@ const succeeds = (command, args) => originals.spawnSync(command, args, {
 }).status === 0;
 const lf = value => typeof value === 'string' ? value.replace(/\r\n/g, '\n') : value;
 
-const replacements = new Map();
-let gitUnixBin = null;
-const pythonProbe = [
-  '-c',
-  'import sys; raise SystemExit(sys.version_info < (3, 10))',
-];
-const py = originals.spawnSync('python', pythonProbe, { encoding: 'utf8', windowsHide: true });
-const python3 = originals.spawnSync('python3', pythonProbe, { encoding: 'utf8', windowsHide: true });
-if (python3.status !== 0 && py.status === 0) {
-  replacements.set('python3', 'python');
-}
-
-if (process.platform === 'win32' || !succeeds('bash', ['--version'])) {
-  const shell = originals.spawnSync('git', ['var', 'GIT_SHELL_PATH'], { encoding: 'utf8', windowsHide: true });
-  if (shell.status === 0) {
-    const candidate = path.join(path.dirname(shell.stdout.trim()), process.platform === 'win32' ? 'bash.exe' : 'bash');
-    if (existsSync(candidate) && succeeds(candidate, ['--version'])) {
-      replacements.set('bash', candidate);
-      gitUnixBin = path.dirname(candidate);
+// The probes spawn Python and Bash, which costs about 60ms, and `node --test`
+// loads this file once in the runner and again in every test file's process.
+// The runner probes and leaves its answer in the environment its test
+// processes inherit, so the probes run once per suite rather than per file.
+const PROBED = 'WEB_TOOLS_RUNTIME_COMMANDS';
+function probe() {
+  const found = { python3: null, bash: null };
+  const pythonProbe = ['-c', 'import sys; raise SystemExit(sys.version_info < (3, 10))'];
+  if (!succeeds('python3', pythonProbe) && succeeds('python', pythonProbe)) found.python3 = 'python';
+  if (process.platform === 'win32' || !succeeds('bash', ['--version'])) {
+    const shell = originals.spawnSync('git', ['var', 'GIT_SHELL_PATH'], { encoding: 'utf8', windowsHide: true });
+    if (shell.status === 0) {
+      const candidate = path.join(path.dirname(shell.stdout.trim()), process.platform === 'win32' ? 'bash.exe' : 'bash');
+      if (existsSync(candidate) && succeeds(candidate, ['--version'])) found.bash = candidate;
     }
   }
+  return found;
+}
+let probed = null;
+try { probed = JSON.parse(process.env[PROBED] || 'null'); } catch {}
+if (!probed || typeof probed !== 'object') {
+  probed = probe();
+  process.env[PROBED] = JSON.stringify(probed);
+}
+
+const replacements = new Map();
+let gitUnixBin = null;
+if (probed.python3) replacements.set('python3', probed.python3);
+if (probed.bash) {
+  replacements.set('bash', probed.bash);
+  gitUnixBin = path.dirname(probed.bash);
 }
 
 if (replacements.size) {
