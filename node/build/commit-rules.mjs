@@ -3,6 +3,7 @@
 //   node node/build/commit-rules.mjs                 what .githooks/pre-commit runs
 //   node node/build/commit-rules.mjs --all           every rule whose repair is yes
 //   node node/build/commit-rules.mjs --kind <kind>   only that kind's rules
+//   COMMIT_RULES_TIMES=1 git hook run pre-commit     also print each rule's time
 //
 // A rule is a Make rule: sources, a command, outputs. Without --all a rule runs
 // when `git status --porcelain -- <sources>` lists anything, asked again before
@@ -44,9 +45,15 @@ function stage(rule) {
   }
 }
 
+// COMMIT_RULES_TIMES=1 prints each rule that ran and how long it took.
+const timed = process.env.COMMIT_RULES_TIMES ? (name, t0) =>
+  process.stderr.write(`commit-rules: ${name} ${Math.round(performance.now() - t0)}ms\n`) : () => {};
+
 export function run({ all = false, kind = '' } = {}) {
+  const start = performance.now();
   for (const rule of readRules()) {
     if (kind && rule.kind !== kind) continue;
+    const t0 = performance.now();
     if (all ? rule.repair !== 'yes' : rule.sources.length && !pending(rule.sources)) continue;
     if (rule.kind === 'check') {
       const r = sh(rule.command, 'pipe');
@@ -55,7 +62,9 @@ export function run({ all = false, kind = '' } = {}) {
       }
     } else if (sh(rule.command, 'ignore').status === 0) stage(rule);
     else warn(`${rule.rule}: '${rule.command}' failed; ${rule.outputs.join(', ')} may be stale`);
+    timed(rule.rule, t0);
   }
+  timed('total', start);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

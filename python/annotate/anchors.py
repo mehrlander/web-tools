@@ -62,9 +62,12 @@ def file_address(about):
     a = parse_address(s.split("#", 1)[0])
     return (a["repo"], a["ref"], a["path"]) if a else None
 
-# A fixed string, twice as fast as a pattern over a large checkout; the parsed
-# `kind` is what decides.
-STANDOFF = "standoff/1"
+# The value with its quotes, as a fixed string (twice as fast as a pattern over
+# a large checkout). Session transcripts quote it inside escaped JSON, as
+# \"standoff/1\", where a backslash follows the 1, so they do not match; parsing
+# every transcript that mentions it, some over 100 MB, took eleven seconds of
+# each commit. The parsed `kind` is what decides.
+STANDOFF = '"standoff/1"'
 BAD = ("changed", "broken")
 
 
