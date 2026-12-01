@@ -16,8 +16,7 @@ description: >-
 # The default session context
 
 Read these three files whole with the Read tool now, before any other step,
-even when a summary or an earlier read seems to cover them. A compaction summary
-paraphrases them and drops rules.
+even when a summary or an earlier read seems to cover them.
 
 - `${CLAUDE_SKILL_DIR}/CONVERSATION.md` governs how a reply reaches the reader.
 - `${CLAUDE_SKILL_DIR}/QUALIFIED-WRITING.md` governs the prose of every
@@ -25,13 +24,13 @@ paraphrases them and drops rules.
 - `${CLAUDE_SKILL_DIR}/../doc-craft/SKILL.md` governs every edit to
   documentation.
 
-None is optional, and the writing rules are easy to violate without noticing.
-When a path is missing, fetch the file from the main branch of
-mehrlander/web-tools: `docs/CONVERSATION.md`, `docs/QUALIFIED-WRITING.md` or
-`skills/doc-craft/SKILL.md`.
+When a path is missing, fetch the file from web-tools main:
+[CONVERSATION.md](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md),
+[QUALIFIED-WRITING.md](https://github.com/mehrlander/web-tools/blob/main/docs/QUALIFIED-WRITING.md) or
+[doc-craft](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md).
 
-Apply them with the current repo substituted into the URL templates; where the
-current repo's own CLAUDE.md conflicts on a point, the current repo wins.
+Where the three files give URL templates, substitute the current repo; where
+the current repo's own CLAUDE.md conflicts on a point, the current repo wins.
 
 ## Working mandate
 
