@@ -62,11 +62,9 @@ def file_address(about):
     a = parse_address(s.split("#", 1)[0])
     return (a["repo"], a["ref"], a["path"]) if a else None
 
-# The value with its quotes, as a fixed string (twice as fast as a pattern over
-# a large checkout). Session transcripts quote it inside escaped JSON, as
-# \"standoff/1\", where a backslash follows the 1, so they do not match; parsing
-# every transcript that mentions it, some over 100 MB, took eleven seconds of
-# each commit. The parsed `kind` is what decides.
+# The marker with its quotes, searched for as a fixed string. Session
+# transcripts quote it escaped, as \"standoff/1\", and do not match it.
+# The parsed `kind` decides what is a standoff.
 STANDOFF = '"standoff/1"'
 BAD = ("changed", "broken")
 
@@ -123,10 +121,9 @@ def notes(repos):
 
 
 def _as_value(raw):
-    """Whether the marker occurs as a value, after a colon, not only as a key.
+    """Whether the marker occurs as a value, after a colon.
 
-    The word indexes in web-tools-private hold "standoff/1" as an object key
-    and run to 30 MB; parsing them was most of this check's time.
+    The word indexes in web-tools-private hold it only as an object key.
     """
     at = raw.find(STANDOFF)
     while at != -1:

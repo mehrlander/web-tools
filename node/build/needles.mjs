@@ -2,11 +2,10 @@
 //
 // The generators behind the commit rules ask, for a few hundred names (a file
 // path, a basename, a load path), whether the name occurs in each of a few
-// thousand files. Asking that with `text.includes(name)` once per pair scans
-// every text once per name: harness-census spent 4.7 of its 5.9 seconds that
-// way. An Aho-Corasick automaton scans each text once for every name at once
-// and reports overlapping and nested occurrences, so `present(text)` answers
-// exactly what `names.filter(n => text.includes(n))` answers.
+// thousand files. Asking `text.includes(name)` for each pair reads every text
+// once per name. An Aho-Corasick automaton reads each text once for all the
+// names and reports overlapping and nested occurrences. `present(text)`
+// answers exactly what `names.filter(n => text.includes(n))` answers.
 //
 //   const m = matcher(names);
 //   m.present(text)            -> Set of the names that occur in text

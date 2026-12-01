@@ -30,18 +30,17 @@ import jsdomPkg from 'jsdom';
 const { JSDOM } = jsdomPkg;
 const require = createRequire(import.meta.url);
 
-// jsdom's MutationObserver.disconnect() leaves the observer's node list as it
-// was, and observe() appends the target again, so the list grows by one each
-// time an observer disconnects and observes again. Alpine does that around
-// every DOM write it makes (mutateDom), and each disconnect walks the whole
-// list: a file that mounts many components spent most of its time there
-// (map-view.test.mjs, 84s of which 30s went to this). After disconnect() no
-// node holds a registration of this observer, so emptying the list drops
-// nothing. A jsdom without this internal file keeps its own behavior.
+// jsdom's MutationObserver.disconnect() keeps the observer's list of nodes,
+// and observe() appends to it. Alpine disconnects and observes again around
+// every DOM write, and each disconnect walks the whole list. No node is
+// observed after disconnect(), and the patch empties the list there.
+// jsdom-observer.test.mjs fails if the patch stops applying.
+export let observerPatched = false;
 try {
   const { implementation: Observer } = require('jsdom/lib/jsdom/living/mutation-observer/MutationObserver-impl.js');
   const disconnect = Observer.prototype.disconnect;
   Observer.prototype.disconnect = function () { disconnect.call(this); this._nodeList = []; };
+  observerPatched = true;
 } catch {}
 // Re-exported, not defined: it moved to node/repo-root.mjs so a consumer
 // outside the suite (a git merge driver, run by git in a clone with no

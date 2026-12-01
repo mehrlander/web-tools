@@ -36,9 +36,9 @@ const pending = (sources) => (git('status', '--porcelain', '--', ...sources).std
 // Through a shell, so `npm` and a python3 shim resolve on Windows as they do in a terminal.
 const sh = (command, stdio) => spawnSync(direct(command), { cwd: repoRoot, shell: true, encoding: 'utf8', stdio });
 
-// `npm run <script>` runs the script's own command here, without npm, whose
-// startup cost about 120ms a rule. The PATH below is the one npm would give it.
-// A script with a pre- or post- script still goes through npm, which runs those.
+// `npm run <script>` runs the script's own command here, without starting npm.
+// The PATH below is the one npm would give it. A script with a pre or post
+// script still goes through npm, which runs those.
 let scripts;
 function direct(command) {
   const m = command.match(/^npm run ([\w:.-]+)$/);

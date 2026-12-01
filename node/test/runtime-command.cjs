@@ -34,10 +34,9 @@ const succeeds = (command, args) => originals.spawnSync(command, args, {
 }).status === 0;
 const lf = value => typeof value === 'string' ? value.replace(/\r\n/g, '\n') : value;
 
-// The probes spawn Python and Bash, which costs about 60ms, and `node --test`
-// loads this file once in the runner and again in every test file's process.
-// The runner probes and leaves its answer in the environment its test
-// processes inherit, so the probes run once per suite rather than per file.
+// `node --test` loads this file in the runner and again in each test file's
+// process. The runner probes and leaves its answer in the environment the test
+// processes inherit, and they reuse it instead of spawning Python and Bash.
 const PROBED = 'WEB_TOOLS_RUNTIME_COMMANDS';
 function probe() {
   const found = { python3: null, bash: null };
