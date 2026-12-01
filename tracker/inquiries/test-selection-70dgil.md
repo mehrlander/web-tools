@@ -1,7 +1,8 @@
 ---
 id: test-selection-70dgil
 title: Run only the tests a change can reach, and measure the time saved
-status: open
+status: closed
+closed: 2026-12-01
 lead: session_01Ug8CX8pNWnUqVDjwo1PrRi
 program: testing
 opened: 2026-11-30
@@ -76,3 +77,4 @@ Multi-assistant coordination table: each active branch claims an explicit file s
 - 2026-11-30: Correction from the Testing standing session: the token errand was already filed. Testing reads the task as claimed by Codex on 11-28 (branch `codex/test-cost-and-selection`) and leaves naming a session to the owner; the task file on `main` has no `session:` field.
 - 2026-11-30: Next: the owner answers Testing's three calls and says which session holds the task.
 - 2026-12-01: Refreshed by Gemini with the 2026-12-01 baseline (381.27 s wall across 499 files), Dec 1 speed landings, five open alignment questions, and a Workstreams table declaring file-scope claims so Gemini's `desktop.yml` and `select.mjs` PRs stay clear of Claude's draft PR `#1627`. Next: land `gemini/desktop-workflow-hardening` and `gemini/select-broadpaths`.
+- 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): in favor of the task [test-selection-by-reach-p2xtc5](../tasks/test-selection-by-reach-p2xtc5.md), whose `session:` field answers the open question.
