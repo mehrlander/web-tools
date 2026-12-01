@@ -1,6 +1,6 @@
 # Content
 
-Content governs how the owner's writing and pages read, the forms pages follow, the links that show them, and what the Web Tools app's views show. The files the content program governs are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
+Content governs how the owner's writing and pages read, the forms pages follow, the links that show them, and what the Web Tools app's views show and how they lay it out. The files the content program governs are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
 
 ## Areas
 
@@ -36,5 +36,5 @@ A proposed change to a governed file goes to [owner-proxy](../../skills/agents/o
 
 - What a reply must hand over: the [Sessions](../sessions/README.md) program. Which link reaches a change is this program's Showing area.
 - A page about session activity, such as the [session page](../../pages/session.html), the [branch page](../../pages/branch.html) and the [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls): the Sessions program. The form such a page follows is this program's Forms area.
-- How the app routes an address, loads its library and builds `dist/`, described in [`loader.md`](../../docs/loader.md) and the [pre-build](../../node/README.md#the-pre-build): no program. A change to a governed file that touches only these mechanics needs no Content review.
+- How the app routes an address, loads its library and builds `dist/`, described in [`APP.md`](../../docs/APP.md), [`loader.md`](../../docs/loader.md) and the [pre-build](../../node/README.md#the-pre-build): no program. A change to a governed file that touches only these mechanics needs no Content review.
 - Which documents exist and what each is for, kept in [`docs.csv`](../../docs/docs.csv), and the prose two files repeat, kept in [`themes.csv`](../../docs/themes.csv): the [Alignment](../alignment/README.md) program.
