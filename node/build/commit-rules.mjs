@@ -34,7 +34,20 @@ const warn = (msg) => process.stderr.write('commit-rules: ' + msg + '\n');
 const git = (...args) => spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
 const pending = (sources) => (git('status', '--porcelain', '--', ...sources).stdout || '').trim() !== '';
 // Through a shell, so `npm` and a python3 shim resolve on Windows as they do in a terminal.
-const sh = (command, stdio) => spawnSync(command, { cwd: repoRoot, shell: true, encoding: 'utf8', stdio });
+const sh = (command, stdio) => spawnSync(direct(command), { cwd: repoRoot, shell: true, encoding: 'utf8', stdio });
+
+// `npm run <script>` runs the script's own command here, without npm, whose
+// startup cost about 120ms a rule. The PATH below is the one npm would give it.
+// A script with a pre- or post- script still goes through npm, which runs those.
+let scripts;
+function direct(command) {
+  const m = command.match(/^npm run ([\w:.-]+)$/);
+  if (!m) return command;
+  try { scripts ??= JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).scripts || {}; }
+  catch { scripts = {}; }
+  const own = scripts[m[1]];
+  return own && !scripts['pre' + m[1]] && !scripts['post' + m[1]] ? own : command;
+}
 
 // A missing output is reported rather than skipped: `git add X || true` cannot
 // tell "nothing to stage" from "the generator writes somewhere else now".

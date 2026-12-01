@@ -251,7 +251,9 @@ def build(root, skips):
         rows = []
         for line, kind, text in blocks:
             refs, gone = [], []
-            for name in dict.fromkeys(m.group(1) for m in DOC_REF.finditer(text)):
+            # Every reference ends in .md or .csv; most blocks name neither.
+            names = DOC_REF.finditer(text) if ".md" in text or ".csv" in text else ()
+            for name in dict.fromkeys(m.group(1) for m in names):
                 hit, miss = resolve(rel, name)
                 if hit and hit not in refs:
                     refs.append(hit)
