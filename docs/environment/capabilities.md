@@ -19,7 +19,7 @@ layer** does to a call and to the text it carries is
 > 3. **One path's refusal is not the whole host's.** A 403 on a specific bucket
 >    path (e.g. a GCS listing) is the origin's, not the proxy's. Don't table the
 >    host as blocked from a single path.
-> 4. **A reachability note needs its container's boot time.** A host can be
+> 4. **Record the container's boot time with a reachability note.** A host can be
 >    reached in one container and refused in the next. The workspace disk
 >    survives a container replacement. A new boot time in `/proc/uptime` is the
 >    one sign of a replacement. Read `/proc/uptime` before trusting or recording a
@@ -47,11 +47,8 @@ attachment's `stdout` field holds the full output, and its `content` field holds
 what the session received.
 [`sessions/tools/record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py)
 in web-tools-private reads the pair into each session record's
-`startup_delivery`, and the Map view's
-[Context](https://mehrlander.github.io/web-tools/app/?view=map&tab=context) tab
-shows it under its Delivery lens.
-A cut removes the end of the output. To learn what a session received, read the
-`content` field.
+`startup_delivery`. A cut removes the end of the output. To learn what a session
+received, read the `content` field.
 
 ## Git transport: a fetched ref can be stale, and the merge that follows lies
 
@@ -70,8 +67,8 @@ When the base is moving, repeat step 1 before every merge attempt.
 ## Toolchain: `check-tools`, and what it omits
 
 `check-tools` (a cloud-only command) prints a version table for the language and
-build toolchain. It omits some installed tools. Treat an omission as unchecked
-and confirm with `command -v`:
+build toolchain. It omits installed tools such as Ruby, PHP, PostgreSQL, Redis
+and bun. Treat an omission as unchecked and confirm with `command -v`:
 
 ```bash
 for t in ruby php composer psql redis-server bun; do command -v "$t" || echo "missing: $t"; done
@@ -140,7 +137,7 @@ ships a later build, `npm run shot` fails with "Executable doesn't exist at
 [`node/build/`](../../node/build/) launch through
 [`node/render/chromium.mjs`](../../node/render/chromium.mjs). That module falls
 back to `$PLAYWRIGHT_BROWSERS_PATH/chromium`. A script that calls `chromium.launch()`
-itself needs a scratch folder:
+itself must set up a scratch folder:
 
 1. Create `chromium_headless_shell-1194/chrome-linux/headless_shell` and
    `chromium-1194/chrome-linux/chrome`, each a symlink to the installed `chrome`.
@@ -159,10 +156,10 @@ B="$PLAYWRIGHT_BROWSERS_PATH/chromium"
   --dump-dom 'data:text/html,<h1>ok</h1>' 2>/dev/null | grep -o '<h1>ok</h1>'
 ```
 
-**The Chromium build decodes no H.264.** A `<video>` element playing an H.264
-file never gets its intrinsic size. A screenshot then shows an empty 300x150 box that looks like
-a broken file. Check the file with `ffprobe` before drawing a conclusion from
-the screenshot.
+**The Chromium build lacks the H.264 codec.** A `<video>` element playing an
+H.264 file never gets its intrinsic size. A screenshot then shows an empty
+300x150 box that looks like a broken file. Check the file with `ffprobe` before
+drawing a conclusion from the screenshot.
 
 **WebKit shows where Safari renders differently.** It is not pre-installed. To
 install it with the global Playwright in `/opt/node-tools`:
@@ -181,10 +178,10 @@ screenshotting, the TLS-proxy launch flag, and rendering a full repo page.
 ## Subagents share the container, not just the budget
 
 A subagent runs on the same machine as the main loop: same hostname, boot,
-`HTTPS_PROXY`, user, checkouts, branch and HEAD. A file one writes, the other can
-read. Each has its own context window. The shared machine accounts for the
-shared search budget and the shared concurrency cap. It also lets agents write
-into the repo for the main loop to commit. The `Agent` tool's
+`HTTPS_PROXY`, user, checkouts, branch and HEAD. A file one writes, the other
+can read. Each has its own context window. The shared machine accounts for the
+shared search budget and the shared concurrency cap. The shared machine also
+lets agents write into the repo for the main loop to commit. The `Agent` tool's
 `isolation: "worktree"` and `isolation: "remote"` options give an agent its own
 copy.
 
