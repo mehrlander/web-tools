@@ -2,12 +2,7 @@
 
 A **surface** is a JSON file: a curated, annotated set of items presented for a reason at a moment. Files stay where they live (a repo, a URL, a local disk); the surface layers selection, arrangement, and commentary over them, and is archivable as a unit when its moment passes. The format originated in the Surfacer desktop app (the home repo, `projects/surfacer/`); this document is the written contract between every implementation.
 
-**A surface is not a saved stage**, and nothing in the app writes one. Pages
-read surfaces by profile: [`pages/branch.html`](../../pages/branch.html),
-through [`lib/kits/branch-brief.js`](../../lib/kits/branch-brief.js), and
-[`pages/walkthrough.html`](../../pages/walkthrough.html) read `branch-review/1`;
-[`pages/approve.html`](../../pages/approve.html) reads `approval/1`
-([`approval.md`](approval.md)).
+**A surface is not a saved stage**, and nothing in the app writes one. Pages read surfaces by profile: [`pages/branch.html`](../../pages/branch.html), through [`lib/kits/branch-brief.js`](../../lib/kits/branch-brief.js), and [`pages/walkthrough.html`](../../pages/walkthrough.html) read `branch-review/1`; [`pages/approve.html`](../../pages/approve.html) reads `approval/1` ([`approval.md`](approval.md)).
 
 **The JSON Schemas beside this doc** are a written contract two readers can
 agree on, not a gate: no code in `lib/`, `pages/` or the skills loads them, so
@@ -166,17 +161,7 @@ Worked example:
 
 ### `stage/1`
 
-**No producer since 2026-08-27.** The profile stands as a defined shape. It
-serializes a **staged fileset**: the set itself is the record. It requires one
-thing, a `target` on every item;
-`context` may carry a `destination` (`owner/repo[:dir]`, where the set is
-proposed to go) and `prompts` (`{label, ask}`), and the documented relation is
-`compares-to`, naming the other side of a diff pair. A field belongs if it is
-still true a year later with no tool running. There is no `intent` field, since
-`manifest.description` says why the set exists; a diff pair is `view.mode:
-"diff"` on both items plus the `compares-to` relation, not a surface-level
-mode; and `manifest.name` may be generated from the contents (first file, plus
-a count).
+**No producer since 2026-08-27.** The profile stands as a defined shape. It serializes a **staged fileset**: the set itself is the record. It requires one thing, a `target` on every item; `context` may carry a `destination` (`owner/repo[:dir]`, where the set is proposed to go) and `prompts` (`{label, ask}`), and the documented relation is `compares-to`, naming the other side of a diff pair. A field belongs if it is still true a year later with no tool running. There is no `intent` field, since `manifest.description` says why the set exists; a diff pair is `view.mode: "diff"` on both items plus the `compares-to` relation, not a surface-level mode; and `manifest.name` may be generated from the contents (first file, plus a count).
 
 ## v1 → v2 migration
 
