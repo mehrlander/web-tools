@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "01150c5536ab7ee28d369919b519ffc8b817f4c2",
-    "head_sha": "01150c5536ab7ee28d369919b519ffc8b817f4c2",
+    "checkout_sha": "bff07c836b75a66db7337266e85b32928773ad78",
+    "head_sha": "bff07c836b75a66db7337266e85b32928773ad78",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-01T21:17:12.353Z",
+  "finished_at": "2026-12-01T21:28:11.633Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -8761,6 +8761,7 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
         "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
@@ -18100,6 +18101,7 @@
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
         "skills/inquiries",
+        "skills/inquiries/SKILL.md",
         "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
@@ -21523,6 +21525,7 @@
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
         "skills/inquiries",
+        "skills/inquiries/SKILL.md",
         "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
@@ -24804,6 +24807,8 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -24915,6 +24920,7 @@
         "skills/html-style",
         "skills/html-style/references",
         "skills/in-flight",
+        "skills/inquiries",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
@@ -25093,7 +25099,9 @@
         "skills/in-flight",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard",
@@ -25193,8 +25201,7 @@
       ],
       "missing": [
         "skills/agents/SKILL.md",
-        "skills/hooks/SKILL.md",
-        "skills/inquiries/SKILL.md"
+        "skills/hooks/SKILL.md"
       ],
       "opaque": []
     },
@@ -25562,6 +25569,7 @@
         "skills/html-style/SKILL.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -27298,6 +27306,8 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -30603,8 +30613,7 @@
       ],
       "missing": [
         "skills/agents/SKILL.md",
-        "skills/hooks/SKILL.md",
-        "skills/inquiries/SKILL.md"
+        "skills/hooks/SKILL.md"
       ],
       "opaque": []
     },
@@ -33045,6 +33054,7 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
         "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
@@ -34833,6 +34843,7 @@
         "node/repo-root.mjs",
         "node/test/tend.test.mjs",
         "python/stranded-triage.py",
+        "skills/inquiries/SKILL.md",
         "skills/tasks/SKILL.md",
         "skills/tend/SKILL.md",
         "skills/tend/branches.py",
@@ -37331,6 +37342,7 @@
         "skills/html-style/references/mechanics.md",
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
+        "skills/inquiries/SKILL.md",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
