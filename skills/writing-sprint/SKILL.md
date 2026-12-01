@@ -1,6 +1,6 @@
 ---
 name: writing-sprint
-description: "Punch up a text, draft or prompt alike, by channeling writers who did this kind of writing well. Use when asked to punch up or strengthen a piece of writing, to channel a writer, or for a writing sprint."
+description: "Punch up a text, draft or prompt alike, by channeling writers who did this kind of writing well. Use when asked to punch up or strengthen a piece of writing, or for a writing sprint. To write in one named style, use the exemplars skill."
 ---
 
 # Writing Sprint
