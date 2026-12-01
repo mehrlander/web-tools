@@ -27,11 +27,11 @@ When the subject is a change to a document or a message, the host is the documen
 3. What does the subject do, and is that the receiving section's job? When another section or file does that job, the subject is misplaced.
 4. Is the subject's level of detail in proportion with the text beside it?
 
-The standards behind these questions are "Consider the context" and "Open with the premise" in [doc-craft](../doc-craft/SKILL.md#general-principles), and steps 0 and 1 of [succinct-text](../succinct-text/SKILL.md#method).
+The standards behind these questions are "Consider the context" and "Open with the premise" in [doc-craft](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#general-principles), and steps 0 and 1 of [succinct-text](https://github.com/mehrlander/web-tools/blob/main/skills/succinct-text/SKILL.md#method).
 
 ## What you return
 
-First the four answers, one line each, as `fit · <question number> · <answer>`. Then one line per point, most important first. Put any misfit the four answers found before the points on wording:
+When Fit first applies, start with the four answers, one line each, as `fit · <question number> · <answer>`. Then one line per point, most important first. Put any misfit the four answers found before the points on wording:
 
 ```
 at <quote or place in the subject> · <the owner's likely reaction> · <source> · <what the owner would want>
