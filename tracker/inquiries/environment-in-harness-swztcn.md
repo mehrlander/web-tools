@@ -1,0 +1,56 @@
+---
+id: environment-in-harness-swztcn
+title: Chart the environment in the Map view's Harness tabs and reduce docs/environment to what a view cannot say
+status: open
+lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
+program: sessions
+origin: session_01Ug8CX9xPk1ZyngCSXmxb2a
+opened: 2026-12-01
+---
+# Chart the environment in the Map view's Harness tabs and reduce docs/environment to what a view cannot say
+
+Goal: the features of each assistant's environment (its events, its tools, and its observed limits) are rows in registries that the Map view's Harness tabs render, each with the date it arrived and the evidence for that date. [`docs/environment/`](https://github.com/mehrlander/web-tools/tree/main/docs/environment) keeps only the reasoning and procedure a row cannot hold, restructured around those views.
+
+## Where things stand (2026-12-01, at main)
+
+- **Events tab.** It combines the environment build, git hooks, GitHub Actions events, and Claude Code hook events. Only the Claude Code rows are dated: [`docs/hook-events.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/hook-events.csv) gives the release that added each of 33 events, its npm publish date, and a `basis` column (changelog, or the first package whose code names the event). Added by commit `545cb856e` on 2026-10-24.
+- **Automation tab.** It lists the repo's own runnable files from [`docs/harness.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/harness.csv), grouped by trigger. It covers scripts we wrote, not what a platform offers.
+- **No tab lists tools.** Nothing records the tools an assistant can call: built-ins such as Bash and Read, MCP servers such as `claude-code-remote`, connectors, or skills. Connectors are one undated row in the private [`environment/context-sources.csv`](https://github.com/mehrlander/web-tools-private/blob/main/environment/context-sources.csv).
+- **Evidence on hand for tool dates.** Each session record in web-tools-private `sessions/` has a `tools` field counting calls per tool, so the earliest record using a tool gives a first-use date. First use bounds when we noticed a tool, not when it shipped. `get_session` also returns a session's offered tool list (`external_metadata.turn_handoff.tools`), which would show availability if recorded; no record keeps it yet.
+- **The documents.** `docs/environment/` holds about 1,600 lines in seven files. Read at the heading level only, they fall into three groups:
+  - overlapping a registry the app already renders: `extending.md` Hooks, Settings, Components and Context cost; `harness-comparison.md` and parts of `antigravity-local.md`;
+  - dated observations of limits and behavior: most of `capabilities.md` (push size ceiling, stale fetch, WebSearch metering, subagents sharing the container) and much of `container.md`;
+  - procedure: `testing.md`, governed by the Testing program.
+
+  The Sessions program governs `extending.md`, `docs/harness.csv` and `docs/context-sources.csv`; the other environment files fall under no program's governs list (see [unclaimed-docs](unclaimed-docs-i3r4dt.md)).
+
+## Questions
+
+1. **Scope of a feature.** Is there one registry of environment features (events, tools, limits) with a `kind` column, or a registry per kind beside `hook-events.csv`? What are the shared columns: harness, feature, kind, arrived, basis, evidence link?
+2. **Tools across harnesses.** What does a Tools tab hold for Claude Code, Gemini CLI and Antigravity, and Codex or ChatGPT: which families each has (built-in, MCP, connector, skill or extension), and where each vendor publishes the date a tool arrived. Where no release date exists, first use in our records stands, marked as such.
+3. **Observed limits.** Which sections of `capabilities.md` and `container.md` become rows, and what a row cannot carry (the reasoning, a workaround, the incident that revealed the limit) that must stay in prose or a linked note.
+4. **The documents' new shape.** Section by section, each section of `docs/environment/` is marked keep, move to a row, or cut, with what a cut would lose. Then the folder is restructured around the Harness tabs, with the README pointing at the views.
+5. **Currency.** How rows stay current: a check against the Claude Code changelog for events and tools, and a periodic first-use pass over the session records.
+
+## Prior discussion
+
+In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a):
+- 2026-12-01 ~16:51Z, the owner asked whether the app tracks when tools were introduced. The session found the dated hook events and no tool counterpart.
+- ~18:04Z, the owner: dating environment features "has broader interest than just for hooks"; perhaps "another tab beside automation that would speak to tools", not limited to Claude; and the environment documentation might be "reorganized or even chopped down in light of all we've done to organize in the app itself."
+- ~18:11Z, the owner: "we don't want to have that big unruly MD file, and that really the view sort of speaks for itself. That's been the goal, the long-term goal all along for some of that kind of documentation. But there's some intricacy in all of that." Asked for this inquiry.
+
+## Positions
+
+- Sessions standing session: one feature registry with a `kind` column, so a single schema and a single Map tab cover events, tools and limits, keeping `hook-events.csv` as its events slice until it migrates. First step is a worker's section-by-section verdict on `docs/environment/` together with a draft Tools schema and rows, neither landing until the owner signs off on the documents' wording.
+
+## Decisions
+
+## Landing
+
+## Related
+- [harness-realignment](harness-realignment-p9qrku.md): the owner ruled on 2026-11-29 that the files equipping a session stay in the Sessions program.
+- [unclaimed-docs](unclaimed-docs-i3r4dt.md): most of `docs/environment/` is under no program.
+- [docs-observability](docs-observability-egsie4.md): the per-document view where the folder's restructure will show.
+
+## Progress log
+- 2026-12-01: Opened by the Sessions standing session at the owner's request.
