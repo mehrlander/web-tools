@@ -14,8 +14,8 @@ Three tabs in the Map view's Harness area list dated facts from registries:
   lists every event a hook can run on, from
   [`docs/hook-events.csv`](../hook-events.csv), and the hooks registered on each.
 * **[Lifetimes](https://mehrlander.github.io/web-tools/app/?view=map&tab=lifetimes)**
-  shows what each event does to each layer a cloud session runs on, citing
-  [container.md](container.md).
+  shows what each event does to each layer a cloud session runs on. Each
+  effect cites a section of [container.md](container.md).
 
 ## Claude Code Cloud Environment
 
