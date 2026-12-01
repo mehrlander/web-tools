@@ -55,7 +55,7 @@ An **output** has an `id` unique in its run and a `text`, and may have:
 
 An output with a `sketch` or an `image` shows that picture at the pane's full width, above its `text`, the commentary on the picture. Tapping the picture opens every picture in the payload, one per screen, full size, in a reader with previous and next controls.
 
-A shared `source` has its own entry: the first row of the run list and the first card of the strip, the swipeable cards that follow the list's selection. A run's own `source` is the last tab, named Input, and shows its blocks in order. [`pages/demos/inspection-versions.json`](../../pages/demos/inspection-versions.json) is a payload in this shape: one brief given to two methods, and the diagrams each method drew.
+A shared `source` has its own entry: the first row of the run list and the first card of the strip. The strip is a row of swipeable cards that follows the list's selection. A run's own `source` is the last tab, named Input, and shows its blocks in order. [`pages/demos/inspection-versions.json`](../../pages/demos/inspection-versions.json) is a payload in this shape: one brief given to two methods, and the diagrams each method drew.
 
 **Lineup.** The page draws the payload as a lineup when there are two or more runs and every run's outputs are versions with the same two or more `id`s. Each such `id` names an assignment that every run took.
 
