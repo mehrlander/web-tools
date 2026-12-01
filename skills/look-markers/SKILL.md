@@ -17,10 +17,10 @@ alone mean other things here.
 ## When
 
 Whenever a reply would locate something on a page in words, send the link and
-let the reply say what to notice. Send a walkthrough, even of one step, with
-`intro=<one line>`, the line the page opens on, naming what the reader is
-reviewing. A step is `show`, or `tap` when the reader should press it. Where no
-route below reaches the page, say it in words.
+let the reply say what to notice. Send a walkthrough, even of one step, and
+open it with `intro=<one line>` naming what the reader is reviewing. A step is
+`show`, or `tap` when the reader should press it. Where no route below reaches
+the page, say it in words.
 
 To step through several documents in one link, address each step on the
 [data-view page](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html)
