@@ -574,7 +574,7 @@
   // whose tips name them, and its note; one row once there is room.
   function footHTML(r, o) {
     const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
-    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none border-t border-base-200 px-3 py-1.5">
+    return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none border-t border-base-200 px-3 pt-1.5 pb-6">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 ${FAB_ROOM}">
       ${flair ? `<span class="flex min-w-0 max-w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @2xl:flex-none">${flair}</span>` : ''}
       <span class="flex min-w-0 flex-1 basis-48 items-center gap-2">
