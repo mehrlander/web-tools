@@ -62,9 +62,10 @@ def file_address(about):
     a = parse_address(s.split("#", 1)[0])
     return (a["repo"], a["ref"], a["path"]) if a else None
 
-# A fixed string, twice as fast as a pattern over a large checkout; the parsed
-# `kind` is what decides.
-STANDOFF = "standoff/1"
+# The marker with its quotes, searched for as a fixed string. Session
+# transcripts quote it escaped, as \"standoff/1\", and do not match it.
+# The parsed `kind` decides what is a standoff.
+STANDOFF = '"standoff/1"'
 BAD = ("changed", "broken")
 
 
@@ -119,6 +120,22 @@ def notes(repos):
     return out
 
 
+def _as_value(raw):
+    """Whether the marker occurs as a value, after a colon.
+
+    The word indexes in web-tools-private hold it only as an object key.
+    """
+    at = raw.find(STANDOFF)
+    while at != -1:
+        i = at - 1
+        while i >= 0 and raw[i] in " \t\r\n":
+            i -= 1
+        if i >= 0 and raw[i] == ":":
+            return True
+        at = raw.find(STANDOFF, at + 1)
+    return False
+
+
 def standoffs(repos):
     """(checkout slug, path, parsed) for every standoff tracked in a checkout."""
     out = []
@@ -126,7 +143,10 @@ def standoffs(repos):
         found = git(d, "grep", "-l", "-F", STANDOFF, "--", "*.json")
         for path in (found or b"").decode().splitlines():
             try:
-                so = json.loads((d / path).read_text(encoding="utf-8"))
+                raw = (d / path).read_text(encoding="utf-8")
+                if not _as_value(raw):
+                    continue
+                so = json.loads(raw)
             except (OSError, ValueError):
                 continue
             if so.get("kind") == "standoff/1":
