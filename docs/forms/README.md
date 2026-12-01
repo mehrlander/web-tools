@@ -47,9 +47,7 @@ side by side, which is where one gets chosen.
 
 ## Call forms
 
-Each request follows a contract: an [envelope](../envelopes/README.md), the
-[user call](../../skills/user-calls/SKILL.md) (`user-call/1`), or an
-[errand](../manifest.md#errands-errandsrequests--errandsresults).
+Each request follows a contract: an [envelope](../envelopes/README.md), the [user call](../../skills/user-calls/SKILL.md) (`user-call/1`), or an [errand](../manifest.md#errands-errandsrequests--errandsresults).
 
 | Answer | The reader | Form | The answer lands in |
 | --- | --- | --- | --- |
