@@ -4,6 +4,9 @@ title: Decide what replaces the inquiry page's step list and screenshots
 status: open
 origin: session_01Ug8CX8pNWnUqVDjwo1PrRi
 opened: 2026-12-01
+lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
+program: sessions
+initiative: process-structures
 ---
 # Decide what replaces the inquiry page's step list and screenshots
 
@@ -11,14 +14,14 @@ Goal: a decision on [`pages/inquiry.html`](https://github.com/mehrlander/web-too
 
 The page was built to test Apple Shortcuts: its comments say it "exists to launch such links". It shows a list of steps, each an action to run, an expected result, and a box for the observed answer with a pasted screenshot. Each submission is saved as one JSON file at the payload's `reply_to`, with screenshots inside as data URLs. One payload is stored: web-tools-private `inquiries/get-filecontext.json`, dated 2026-08-23, a five-step bisect with no recorded answers. The schema cites `docs/envelopes/inquiry.md`, which does not exist on `main`.
 
-This record is a draft for [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/discovery/README.md) to revise and set `lead:` and `program:`. Its `origin` is the Testing standing session, where the owner asked for it.
+The [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a) leads it, since it leads [form-alignment](form-alignment-4enf7q.md), where the page's future was first raised. Its `origin` is the Testing standing session, where the owner asked for it; [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/discovery/README.md) set the lead.
 
 ## Questions
 
 1. **Call or errand.** The page asks the owner for content (an observation, a screenshot), not a ruling. An [errand](https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md#errands-errandsrequests--errandsresults) is "work a session needs this browser, or the person using it, to do", and a `computer-use` errand already has the person paste a report onto it. Is a step list with screenshots an errand, a kind of user call, or neither?
 2. **Attachments.** The Docs tab worker's approval-by-branch proposal (Sessions standing session, 2026-11-30 17:28Z) gives every comment text plus attached images or files through one shared input component, which "would also replace the inquiry page's screenshot field", stored in an assets folder keyed by call id. Does that component cover screenshots for errands too?
 3. **Sequence.** Does a sequential, orchestrated run (do step 1, report, then step 2) need support of its own, or is a list of steps in one errand enough?
-4. **The Shortcuts pages.** `pages/shortcut-run.html`, `shortcut-log.html`, `shortcut-edit.html` and `shortcuts.html` exist. Does one of them already do part of this? (Not yet read for this record.)
+4. **The Shortcuts pages.** `pages/shortcut-run.html`, `shortcut-log.html`, `shortcut-edit.html` and `shortcuts.html` exist. Does one of them already do part of this? Discovery read their header comments on 2026-12-01: `shortcut-run.html` only redirects a `shortcuts://` link to the log; [`shortcut-log.html`](https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-log.html) shows what the phone reported for each run, read by the session from git and by the person on the page; `shortcut-edit.html` shows a proposed hand edit where it goes in a shortcut; `shortcuts.html` lists the maintained workflows. None of the four files contains the word "screenshot" or "step". The log is the nearest in purpose: it already shows a run's result, as the shortcut reported it.
 5. **Retirement.** What a retirement removes: the page, the envelope schema, the stored payload, the forms README's questionnaire row, and the references in generated catalogs.
 
 ## Prior discussion
@@ -46,3 +49,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 ## Progress log
 
 - 2026-12-01: Drafted by the Testing standing session at the owner's request. Next: Discovery revises it, sets `lead:` and `program:`, and tells the lead.
+- 2026-12-01: Discovery set `lead:` to the Sessions standing session, `program: sessions` and `initiative: process-structures`, read the four Shortcuts pages' header comments for question 4, and told the lead. Next: the lead takes up the questions.
