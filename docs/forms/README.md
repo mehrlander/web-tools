@@ -34,7 +34,7 @@ that does two jobs carries both tags, and neither is primary.
 | make | works on something they bring or own | none named yet |
 
 An **inbox** lists the requests that wait on the reader. It does both jobs,
-respond and follow. The [Waiting](../../app/?view=waiting),
+respond and follow. The [Calls](../../app/?view=calls),
 [Proposals](../../app/?view=proposals) and [Tending](../../app/?view=tending)
 views are inboxes.
 
