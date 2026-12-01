@@ -1,6 +1,6 @@
 # The approval envelope
 
-An `approval/1` surface asks for a **decision**, and it is the only envelope here whose reader is expected to refuse. Every other one carries content to a reader and ends there. This one has a return leg, so the verdict comes back, and it adds the two things a decision needs that an answer does not: a verdict for the whole set, and a reason the author owed **before** asking rather than in response to being challenged.
+An `approval/1` surface asks for a **decision**, and it is the only envelope here whose reader is expected to refuse. The other envelopes deliver content to a reader, and nothing comes back. An approval has a return leg for the reader's verdict on the whole set. It also requires a reason the author owed **before** asking rather than in response to being challenged.
 
 It exists so a proposed edit arrives in a stylized form for efficient review and approval.
 
@@ -37,7 +37,7 @@ The gate reads the citation, resolves it to the verdict, and checks three things
 
 Both also read from `?query`, for a context that strips fragments.
 
-**A framed approval is a broken approval**: the return leg needs the page's own origin and the viewer's token, and a sandboxed frame has neither. The page detects the frame and offers its direct address instead of failing at the moment of decision.
+**In a frame, an approval cannot send its verdict.** The return leg needs the page's own origin and the viewer's token. A sandboxed frame withholds both. The page detects the frame and offers its direct address instead of failing at the moment of decision.
 
 ## What comes back
 
