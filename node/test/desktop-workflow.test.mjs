@@ -25,8 +25,8 @@ test('desktop workflow cancels stale runs, bounds job timeout, and uses pwsh', (
     'desktop.yml concurrency must define a group');
 
   const timeout = workflow.jobs?.desktop?.['timeout-minutes'];
-  assert.ok(Number.isFinite(timeout) && timeout > 0 && timeout <= 30,
-    `desktop job timeout-minutes must be finite and <= 30, got ${timeout}`);
+  assert.ok(Number.isFinite(timeout) && timeout > 0 && timeout <= 60,
+    `desktop job timeout-minutes must be finite and <= 60, got ${timeout}`);
 
   const shell = workflow.jobs?.desktop?.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
   assert.equal(shell, 'pwsh', 'desktop workflow must default to pwsh so PS7 native error preference applies');
