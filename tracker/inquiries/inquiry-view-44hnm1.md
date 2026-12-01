@@ -4,6 +4,9 @@ title: Show inquiry records in the Web Tools app
 status: open
 origin: session_01Ug8CX8pNWnUqVDjwo1PrRi
 opened: 2026-12-01
+lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
+program: sessions
+initiative: process-structures
 ---
 # Show inquiry records in the Web Tools app
 
@@ -11,7 +14,7 @@ Goal: a view in the Web Tools app that lists the inquiry records in `tracker/inq
 
 An **inquiry** is a tracker record, a peer of tasks under `tracker/`: one question that several sessions hold positions on, with an optional lead session that gathers them and puts the decision to the owner. The records began on 2026-11-30 and have no view; the only code that reads them is a test of their format, [`node/test/tracker-inquiries.test.mjs`](https://github.com/mehrlander/web-tools/blob/main/node/test/tracker-inquiries.test.mjs). Their documentation is held for wording on [web-tools#1558](https://github.com/mehrlander/web-tools/pull/1558).
 
-This record is a draft for [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/discovery/README.md) to revise and set `lead:` and `program:`. Its `origin` is the Testing standing session, where the owner asked for it.
+The [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a) leads it, since it held the question in [docs-observability](docs-observability-egsie4.md). Its `origin` is the Testing standing session, where the owner asked for it; [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/discovery/README.md) set the lead.
 
 ## Questions
 
@@ -37,6 +40,8 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 
 ## Landing
 
+- [web-tools#1616](https://github.com/mehrlander/web-tools/pull/1616) (draft): the Inquiries view, `?view=inquiries`, built to the lead's answers; a header stop beside Calls.
+
 ## Related
 
 - [docs-observability](docs-observability-egsie4.md): held this question until now.
@@ -46,3 +51,5 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 ## Progress log
 
 - 2026-12-01: Drafted by the Testing standing session at the owner's request. Next: Discovery revises it, sets `lead:` and `program:`, and tells the lead.
+- 2026-12-01: Discovery set `lead:` to the Sessions standing session, `program: sessions` and `initiative: process-structures`, and told the lead. Next: the lead takes up the questions.
+- 2026-12-01: A Sessions worker built the view on [web-tools#1616](https://github.com/mehrlander/web-tools/pull/1616), which reads the files only. Next: the lead files the live-state follow-up (landing PR state, lead activity) and the APP.md Navigation wording for the owner's sign-off.
