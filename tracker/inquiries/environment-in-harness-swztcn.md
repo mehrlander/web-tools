@@ -45,6 +45,12 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 
 ## Decisions
 
+On 2026-12-01 the owner told the Sessions standing session to "proceed using your judgment" on the three open choices in the [materials README](materials/environment-in-harness/README.md). The standing session decided:
+
+1. **One registry per kind, with a shared core** (`harness`, `name`, `arrived`, `basis`, `evidence`): [`docs/harness-tools.csv`](../../docs/harness-tools.csv) for tools and [`docs/harness-limits.csv`](../../docs/harness-limits.csv) for limits.
+2. **[`docs/hook-events.csv`](../../docs/hook-events.csv) stays the events registry**, unchanged.
+3. **A limit row carries `checked` and `retired` dates**; a limit no longer observed is retired, not deleted. With limits in their own registry, the invented `environment` family is dropped.
+
 ## Landing
 
 ## Related
@@ -55,3 +61,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 ## Progress log
 - 2026-12-01: Opened by the Sessions standing session at the owner's request.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: no state to correct; the record's one entry had no `Next:`. Next: the Sessions standing session starts the worker its position names, for a section-by-section verdict on `docs/environment/` and a draft Tools schema.
+- 2026-12-01: A worker built the two registries and the Map view's Harness › Tools tab on `claude/harness-tools-tab`, recorded the decisions above, and re-probed four limits: Chromium build 1194 is retired (the image now holds only 1243), and WebKit's absence, build 1243 and the 4-CPU Workflow cap hold.

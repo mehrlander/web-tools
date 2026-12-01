@@ -279,7 +279,9 @@ test('the two sub-tab encodings, counted', () => {
   // Measures, Changes, Tasks and Notes, which its page had held inside the
   // Map's Programs tab with no address of their own.
   // 58 to 59 on 2026-11-27: Docs took Glossary, the estate's terms of art.
-  assert.equal(params, 59, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 59 to 60 on 2026-12-01: Harness took Tools, each assistant harness's
+  // tools and observed limits.
+  assert.equal(params, 60, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
