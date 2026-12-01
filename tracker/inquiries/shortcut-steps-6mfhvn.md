@@ -27,13 +27,14 @@ The [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngC
 ## Prior discussion
 
 In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), 2026-11-30, recorded on [form-alignment](form-alignment-4enf7q.md):
-- 16:21Z, the session found four senses of "inquiry" and proposed renaming the envelope `questionnaire/1`, the answer kind the [forms README](https://github.com/mehrlander/web-tools/blob/main/docs/forms/README.md) already gives it.
+- 16:21Z, the session found four senses of "inquiry" and proposed renaming the envelope `questionnaire/1`, the answer kind the [forms README](https://github.com/mehrlander/web-tools/blob/main/docs/forms/README.md) already gives it. The owner has since rejected that name (Positions).
 - 16:52Z, after reading the page, it proposed folding the step list into user calls as a steps kind and retiring `inquiry/1` and the page.
 - 17:18Z, the owner: "it seems closely connected to the concept of an errand almost… the ideal way for testing an apple shortcut and providing feedback is a little different maybe from what we do generally. Providing a screenshot is an interesting thing." The session answered that a form asking for content sits nearer an errand than a call.
 
 ## Positions
 
 - The owner, in the Testing standing session, 2026-12-01: the page was not doing much; it is essentially a sequential, orchestrated errand for Shortcuts that takes screenshots. Rename it or, quite possibly, drop it; consider building screenshot support into errands.
+- The owner, in the Testing standing session, 2026-12-01: "questionnaire" was not a good name at all for what the page gave, and the discussion went further than the rename. The question is what the page was for and how that purpose is better served.
 
 ## Decisions
 
@@ -50,3 +51,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 
 - 2026-12-01: Drafted by the Testing standing session at the owner's request. Next: Discovery revises it, sets `lead:` and `program:`, and tells the lead.
 - 2026-12-01: Discovery set `lead:` to the Sessions standing session, `program: sessions` and `initiative: process-structures`, read the four Shortcuts pages' header comments for question 4, and told the lead. Next: the lead takes up the questions.
+- 2026-12-01: The Testing standing session added the owner's rejection of the questionnaire name to Positions.
