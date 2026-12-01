@@ -27,6 +27,7 @@
         "./concept-index",
         "./drop-link",
         "./look-markers",
+        "./docent",
         "./file-retrieval",
         "./scour",
         "./gold-set",
