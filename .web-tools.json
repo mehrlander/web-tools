@@ -136,6 +136,7 @@
         "skills/default/SKILL.md",
         "skills/tend/",
         "skills/user-calls/",
+        "skills/work-caster/",
         "skills/claude-errands/",
         "docs/harness.csv",
         "docs/context-sources.csv",
