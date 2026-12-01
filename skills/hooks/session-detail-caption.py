@@ -4,7 +4,7 @@ the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
     `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) scheduled task `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a

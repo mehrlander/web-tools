@@ -447,8 +447,10 @@ test('the aim test is src-doc\'s, and tests both halves', () => {
 // extensions, the JSON table test, and the size guard all differed. A private
 // re-implementation is what this forbids, by name.
 test('no page keeps a private copy of the read-mode policy', () => {
-  const dataView = readFileSync(path.join(repoRoot, 'pages/data-view.html'), 'utf8');
+  const dataView = readFileSync(path.join(repoRoot, 'lib/alpineComponents/data-view.js'), 'utf8');
   assert.match(dataView, /ViewRegistry\.READ_MODE/, 'data-view no longer delegates the policy');
   assert.doesNotMatch(dataView, /ext === 'csv'|startsWith\('\['\)/,
-    'pages/data-view.html has grown its own classifier again');
+    'the file host has grown its own classifier again');
+  const legacy = readFileSync(path.join(repoRoot, 'pages/data-view.html'), 'utf8');
+  assert.doesNotMatch(legacy, /ext === 'csv'|startsWith\('\['\)/, 'the compatibility entry must not classify files');
 });
