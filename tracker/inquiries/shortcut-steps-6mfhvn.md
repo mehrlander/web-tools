@@ -18,7 +18,7 @@ The [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngC
 
 ## Questions
 
-1. **Call or errand.** The page asks the owner for content (an observation, a screenshot), not a ruling. An [errand](https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md#errands-errandsrequests--errandsresults) is "work a session needs this browser, or the person using it, to do", and a `computer-use` errand already has the person paste a report onto it. Is a step list with screenshots an errand, a kind of user call, or neither?
+1. **Call or errand.** First, what the errand process is today: who files an errand, who takes it, what it can ask of the person, and where the result goes. The page asks the owner for content (an observation, a screenshot), not a ruling. An [errand](https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md#errands-errandsrequests--errandsresults) is "work a session needs this browser, or the person using it, to do", and a `computer-use` errand already has the person paste a report onto it. Is a step list with screenshots an errand, a kind of user call, or neither?
 2. **Attachments.** The Docs tab worker's approval-by-branch proposal (Sessions standing session, 2026-11-30 17:28Z) gives every comment text plus attached images or files through one shared input component, which "would also replace the inquiry page's screenshot field", stored in an assets folder keyed by call id. Does that component cover screenshots for errands too?
 3. **Sequence.** Does a sequential, orchestrated run (do step 1, report, then step 2) need support of its own, or is a list of steps in one errand enough?
 4. **The Shortcuts pages.** `pages/shortcut-run.html`, `shortcut-log.html`, `shortcut-edit.html` and `shortcuts.html` exist. Does one of them already do part of this? Discovery read their header comments on 2026-12-01: `shortcut-run.html` only redirects a `shortcuts://` link to the log; [`shortcut-log.html`](https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-log.html) shows what the phone reported for each run, read by the session from git and by the person on the page; `shortcut-edit.html` shows a proposed hand edit where it goes in a shortcut; `shortcuts.html` lists the maintained workflows. None of the four files contains the word "screenshot" or "step". The log is the nearest in purpose: it already shows a run's result, as the shortcut reported it.
@@ -34,7 +34,7 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 ## Positions
 
 - The owner, in the Testing standing session, 2026-12-01: the page was not doing much; it is essentially a sequential, orchestrated errand for Shortcuts that takes screenshots. Rename it or, quite possibly, drop it; consider building screenshot support into errands.
-- The owner, in the Testing standing session, 2026-12-01: "questionnaire" was not a good name at all for what the page gave, and the discussion went further than the rename. The question is what the page was for and how that purpose is better served.
+- The owner, in the Testing standing session, 2026-12-01: "questionnaire" was not a good name at all for what the page gave, and the discussion went further than the rename. The premise of the page is in question: likely retire it and carry any functionality still needed some other way, possibly through the errands process, which first needs a clear statement of what it is.
 
 ## Decisions
 
@@ -52,3 +52,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 - 2026-12-01: Drafted by the Testing standing session at the owner's request. Next: Discovery revises it, sets `lead:` and `program:`, and tells the lead.
 - 2026-12-01: Discovery set `lead:` to the Sessions standing session, `program: sessions` and `initiative: process-structures`, read the four Shortcuts pages' header comments for question 4, and told the lead. Next: the lead takes up the questions.
 - 2026-12-01: The Testing standing session added the owner's rejection of the questionnaire name to Positions.
+- 2026-12-01: The Testing standing session restated the owner's position (the page's premise is in question, retirement likely) and added to question 1 a statement of what the errand process is today. Next: the lead takes up the questions; no work on them had started as of 04:40Z.
