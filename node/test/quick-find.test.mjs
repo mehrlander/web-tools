@@ -2,7 +2,8 @@
 // dispatcher: the #digits PR lane (open-repo hits first), the @ repo-then-file
 // walk (repo choice, folder completion, dir filtering, whole-tree fuzzy),
 // pasted addresses resolving exactly with no suggestions, the h: policy lane
-// and the Policies, Skills and Tasks headings, the plain lane
+// and the Policies, Agents, Skills, Inquiries, Tasks and User calls headings,
+// the ? guide and its "How search works" row, the plain lane
 // (repos, views, cached file names with the estate-wide gate, PR titles), the
 // +prefix and floor jot lanes, the branch hit's open-branch-detail event, and
 // the jot write's fresh-read append. Driven over a fake GH and a stubbed
@@ -371,7 +372,7 @@ test('with an index, file names come from every estate repo, under a Files headi
 
 test('the headings come in reading order, and only where a lane found something', async () => {
   data.q = 'design';
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'keep']);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'keep', 'about']);
   data.q = 'home';
   assert.deepEqual(j(data.sections.map(s => s.id)).slice(0, 1), ['repos']);
   assert.equal(data.sections[0].title, 'Repos');
@@ -430,13 +431,16 @@ const POLICY_DOC = [
 ].join('\n');
 
 async function armPolicies() {
-  shell.estateRepos.push({ repo: HUB, icon: 'ph-wrench' });
+  shell.estateRepos.push({ repo: HUB, icon: 'ph-wrench' }, { repo: REGISTRY, icon: 'ph-shield' });
   TEXTS[HUB + ':docs/house-policies.md'] = POLICY_DOC;
   await armIndex({
     [HUB]: { sha: '1', dirs: {
       'plugins/h/skills/salt': ['SKILL.md'], 'plugins/h/skills/dash': ['SKILL.md'],
       'skills/salt-water': ['SKILL.md', 'notes.md'],
-      'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'] } },
+      'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'],
+      'skills/agents': ['salt-critic.md'], 'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
+      'tracker/inquiries/materials': ['salt-notes.md'] } },
+    [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'] } },
   });
   data._polAsked = false; data.pol_ = null;
   await data.ensurePolicies();
@@ -479,13 +483,15 @@ test('h: with a name that matches nothing still offers the Policy tab', () => {
 test('a plain name answers under Policies, Skills, Tasks and Files, each hit under one heading', () => {
   data.q = 'salt';
   const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['policies', 'skills', 'tasks', 'files', 'further', 'keep']);
+  assert.deepEqual(j(data.sections.map(s => s.id)),
+    ['policies', 'agents', 'skills', 'inquiries', 'tasks', 'calls', 'files', 'further', 'keep', 'about']);
   assert.deepEqual(j(by.policies.rows.map(r => r.label)), ['h:salt']);
   // The policy's generated skill file is the policy, so no other heading lists it.
   assert.deepEqual(j(by.skills.rows.map(r => [r.label, r.path])), [['salt-water', 'skills/salt-water/SKILL.md']]);
   assert.deepEqual(j(by.tasks.rows.map(r => r.label)), ['salt-the-roads-ab12cd']);
-  assert.deepEqual(j(by.files.rows.map(r => r.path)), ['docs/salted.md', 'skills/salt-water/notes.md']);
-  assert.equal(by.files.total, 2);
+  assert.deepEqual(j(by.files.rows.map(r => r.path)),
+    ['docs/salted.md', 'tracker/inquiries/materials/salt-notes.md', 'skills/salt-water/notes.md']);
+  assert.equal(by.files.total, 3);
   // A skill row is still a file: it opens where files open.
   assert.equal(by.skills.rows[0].kind, 'file');
 });
@@ -522,4 +528,34 @@ test('with no index the lane falls back to cached trees and the tap gate', async
   data.q = 'gh-api';
   assert.ok(data.rows.some(r => r.kind === 'file' && r.path === 'lib/gh-api.js'));
   assert.ok(data.rows.some(r => r.kind === 'deep'));
+});
+
+test('agents, inquiries and user calls get their own headings; an inquiry opens its view', async () => {
+  await armPolicies();
+  data.q = 'salt';
+  const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
+  assert.deepEqual(j(by.agents.rows.map(r => r.label)), ['salt-critic']);
+  assert.deepEqual(j(by.inquiries.rows.map(r => r.label)), ['salt-or-sand-x1y2z3']);
+  assert.deepEqual(j(by.calls.rows.map(r => r.label)), ['ab12cd34-salt-wording']);
+  // An inquiry's materials are files, not inquiries.
+  assert.ok(by.files.rows.some(r => r.path === 'tracker/inquiries/materials/salt-notes.md'));
+  const went = [];
+  shell.goInquiries = (o) => went.push(o);
+  data.act(by.inquiries.rows[0]);
+  assert.deepEqual(j(went), [{ item: 'salt-or-sand-x1y2z3' }]);
+  assert.equal(by.agents.rows[0].kind, 'file');
+});
+
+test('? lists the lanes and the headings from the tables that drive the box', () => {
+  data.q = 'salt';
+  const about = data.rows.find(r => r.key === 'about');
+  assert.equal(about.label, 'How search works');
+  data.act(about);
+  assert.equal(data.q, '?');
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-kinds', 'guide-further']);
+  const kinds = data.sections.find(s => s.id === 'guide-kinds').rows.map(r => r.label);
+  assert.deepEqual(j(kinds), ['Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls']);
+  // A short lane row types its prefix, so the guide is also a launcher.
+  data.act(data.rows.find(r => r.label === 'h:'));
+  assert.equal(data.q, 'h:');
 });
