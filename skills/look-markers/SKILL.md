@@ -24,8 +24,8 @@ route below reaches the page, say it in words.
 
 To step through several documents in one link, address each step on the
 [data-view page](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html)
-as `pages/data-view.html?src=<owner>/<repo>@<ref>:<path>!text:<heading>`, and
-make the link on the first step's page.
+as `pages/data-view.html?src=<owner>/<repo>@<ref>:<path>!text:<heading>`.
+Make the link on the first step's page.
 
 ## Making the link
 
