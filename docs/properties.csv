@@ -419,3 +419,19 @@ boundaries,program,recorded,,counted,column,yes,content;discovery;sessions;align
 boundaries,named_by,recorded,,counted,list,no,text;skill-lab;strategic-writing;local-models;content;discovery;sessions;alignment,,label,each project or program that names the item without holding it
 boundaries,proposed,recorded,,counted,column,yes,text;skill-lab;strategic-writing;local-models;content;discovery;sessions;alignment,,label,the project or program a pending proposal would move the item to
 boundaries,basis,recorded,,counted,column,yes,,,value,where each naming or proposal is stated
+harness-tools,family,recorded,,value,column,yes,built-in;mcp;connector;skill;extension,,label,"where the tool comes from: built into the harness, an MCP server, a connector or app, a skill, or an extension such as a plugin"
+harness-tools,summary,recorded,,value,column,yes,,,value,"what the tool does, in one line"
+harness-tools,version,recorded,,counted,column,yes,,,value,"for Claude Code, the release whose changelog line dates the row"
+harness-tools,arrived,recorded,,counted,column,yes,,,value,"the date the tool arrived, by the basis given; blank where no source gives one"
+harness-tools,basis,recorded,,counted,column,yes,changelog;changelog-mention;release-notes;repo-history;first-use;docs-only,,label,how the arrival date was found
+harness-tools,evidence,recorded,,counted,column,yes,,,locator,"a link that shows the arrival date: a changelog, a release, a documentation page or a session record"
+harness-tools,first_use,recorded,,counted,column,yes,,,value,the date of the earliest session record in web-tools-private sessions/ whose tools field counts a call to the tool
+harness-tools,first_use_session,recorded,,counted,column,yes,,,value,"that record's short id, which opens pages/session.html#id=<short>"
+harness-limits,subject,recorded,,value,column,yes,,,value,"the tool or layer the limit constrains: a tool name, the proxy, the GitHub proxy, the container or the harness"
+harness-limits,summary,recorded,,value,column,yes,,,value,"what the limit is, with its measured value"
+harness-limits,arrived,recorded,,counted,column,yes,,,value,the date the limit was first recorded
+harness-limits,checked,recorded,,counted,column,yes,,,value,"the date the limit was last observed to hold, or, once retired, last probed"
+harness-limits,retired,recorded,,counted,column,yes,,,value,the date the limit was first observed not to hold; a retired limit keeps its row
+harness-limits,basis,recorded,,counted,column,yes,observed;documented,,label,"how the limit is known: measured in a session, or stated by the platform documentation"
+harness-limits,evidence,recorded,,value,column,yes,,,locator,where the observation is recorded
+harness-limits,prose,recorded,,counted,column,yes,,,locator,"the document that keeps the reasoning, workaround or incident a row cannot hold"

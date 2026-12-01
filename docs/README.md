@@ -12,7 +12,7 @@ must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-24 by a skill, 45 by a page or component. The remaining 47 are
+24 by a skill, 46 by a page or component. The remaining 46 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -131,7 +131,7 @@ marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/environment/
 
-- [`README.md`](environment/README.md) *(orphan)* — the environment docs' front door, and their update discipline
+- [`README.md`](environment/README.md) — the environment docs' front door, and their update discipline
 - [`capabilities.md`](environment/capabilities.md) *(measured)* — what the sandbox can run and reach
 - [`container.md`](environment/container.md) *(measured)* — what the box is and what persists across sessions
 - [`extending.md`](environment/extending.md) — the Claude Code component model, the hooks this repo and its plugin run, the settings they depend on, and the plugin's context cost
