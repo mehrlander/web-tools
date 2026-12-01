@@ -1,6 +1,7 @@
 kind,command,path,title,role,use
 skill,/portable:default,skills/default/SKILL.md,default,,plugin
 skill,/portable:session-logging,skills/session-logging/SKILL.md,session-logging,,plugin
+skill,/portable:find-session,skills/find-session/SKILL.md,find-session,,plugin
 skill,/portable:load-skill,skills/load-skill/SKILL.md,load-skill,,plugin
 skill,/portable:web-tools-app,skills/web-tools-app/SKILL.md,web-tools-app,,plugin
 skill,/portable:tree,skills/tree/SKILL.md,tree,,plugin
