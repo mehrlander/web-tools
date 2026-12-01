@@ -131,7 +131,8 @@ node/render/scenarios/branch-takeover.mjs,the app's branch-detail takeover with 
 node/render/scenarios/branch-verdict.mjs,the content verdict as a filter strip in the branch view's Files pane,node/render/scenarios,80,driver,,no,no,no
 node/render/scenarios/branches-window.mjs,the Branches window pill: the reader's time slice over the Recent scope,node/render/scenarios,61,driver,,no,no,no
 node/render/scenarios/calls-decisions.mjs,,node/render/scenarios,17,driver,,no,no,no
-node/render/scenarios/calls-docs.mjs,,node/render/scenarios,20,driver,,no,no,no
+node/render/scenarios/calls-docs-edit.mjs,,node/render/scenarios,14,driver,,no,no,no
+node/render/scenarios/calls-docs.mjs,,node/render/scenarios,20,driver,node/render/scenarios/calls-docs-edit.mjs,no,no,no
 node/render/scenarios/chats-paging.mjs,"the Chats pane's paging control: one earlier month loaded on demand, shot at the footer",node/render/scenarios,20,driver,,no,no,no
 node/render/scenarios/chats-pane.mjs,the estate's Chats pane with the sibling-repo archive actually loaded,node/render/scenarios,20,driver,,no,no,no
 node/render/scenarios/chats-probe.mjs,"diagnostic: whether the Chats pane's failure state is a pending request or a pegged main thread, counted in animation frames",node/render/scenarios,22,driver,,no,no,no
