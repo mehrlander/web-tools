@@ -19,11 +19,10 @@ layer** does to a call and to the text it carries is
 > 3. **One path's refusal is not the whole host's.** A 403 on a specific bucket
 >    path (e.g. a GCS listing) is the origin's, not the proxy's. Don't table the
 >    host as blocked from a single path.
-> 4. **Record the container's boot time with a reachability note.** A host can be
->    reached in one container and refused in the next. The workspace disk
->    survives a container replacement. A new boot time in `/proc/uptime` is the
->    one sign of a replacement. Read `/proc/uptime` before trusting or recording a
->    reachability result.
+> 4. **Record the container's boot time with a reachability result.** A host can
+>    be reached in one container and refused in the next. The workspace disk
+>    survives a container replacement, which `/proc/uptime` shows as a new boot
+>    time.
 
 Each limit below is a dated row in
 [`docs/harness-limits.csv`](../harness-limits.csv), shown in the Map view's
