@@ -21,7 +21,7 @@ Run a trial or adopt a change only where the task's authorization covers it. Oth
 - **Keep the comparison readable.** Identify the process owner and outcome. Compare current and proposed operation using consistent actors, boundaries and step detail. Keep the versions distinguishable. A dated snapshot describes its recorded state; recheck its claims before treating the snapshot as the current baseline.
 - **Measure the proposed effect.** Define the measure, its start and end, and the comparison before the trial. Keep elapsed time distinct from work time or processor time. Include failures and owner rework where those affect the outcome. A single completed request can check a connection; a performance comparison needs repeated comparable work.
 - **Keep judgments attributable.** Check claims against their sources and independently established acceptance criteria. Attribute a model's comparison of its own outputs to that model, as one judgment among the evidence. Preserve the produced artifacts and limitations for assessment.
-- **Record adoption separately.** Keep a proposed change distinct from current operating instructions. After an accepted change, update the owning program's instructions and any maintained map. The [Alignment current-map contract](https://github.com/mehrlander/web-tools/blob/main/programs/alignment/current/README.md) applies to maps kept there.
+- **Record adoption separately.** Keep a proposed change distinct from current operating instructions. After an accepted change, update the owning program's instructions and any maintained map. A map kept in [`programs/alignment/current/`](https://github.com/mehrlander/web-tools/blob/main/programs/alignment/current/README.md) is updated as that folder's README says.
 
 ## Choose a representation
 
@@ -35,7 +35,7 @@ Use a diagram where its relationships help answer the user's question. Choose th
 | What belongs where, or depends on what? | Ownership matrix or dependency map |
 | Where does time accumulate across delivery? | Flow with measured work time, waiting time and volume |
 
-For a page's information structure and presentation, use [page design loop](../page-design-loop/SKILL.md); for competing visual concepts, use [Design Sprint](../design-sprint/SKILL.md). Comparing methods by their outputs is a separate inquiry from choosing a finished concept.
+For a page's information structure and presentation, use [page design loop](../page-design-loop/SKILL.md); for competing visual concepts, use [Design Sprint](../design-sprint/SKILL.md).
 
 ## Inquiries and further reading
 
