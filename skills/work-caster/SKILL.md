@@ -1,6 +1,6 @@
 ---
 name: work-caster
-description: "Write the brief for delegated work, a worker session started with create_session or a subagent started with the Agent tool. Use when a session is about to hand work to another session or a subagent, or when asked to draft or review such a brief."
+description: "Write the brief for delegated work, a worker session started with create_session or a subagent started with the Agent tool. Use when starting a worker session, when a subagent needs governing documents, a scope or an authority beyond a one-line ask, or when asked to draft or review such a brief."
 ---
 
 # work-caster
@@ -13,7 +13,7 @@ A worker session or a subagent knows only what its brief gives it. A rule restat
 
 One brief, ready to pass as the `prompt` of `create_session` or of the Agent tool, with these parts in this order. Leave out a part the work has no content for.
 
-1. **Who and to whom.** "You are a worker for the <program> program's standing session (<session id>)." A standing session is the long-running session that manages a [program](https://github.com/mehrlander/web-tools/blob/main/docs/CONSTELLATION.md#projects-and-research). For a worker session, also an `append_system_prompt` telling the worker that it does one job and reports only to the standing session.
+1. **Who and to whom.** The caller, by role and session id, and for a program's standing session the program's name. For a worker session, also an `append_system_prompt` telling the worker that it does one job and reports only to the caller.
 2. **Report.** When to report (drafts, blocked, done), by `send_message` to the session id, and what the caller needs back. The caller does not watch the worker's own chat.
 3. **The ask**, in the owner's words, quoted, with its time in UTC. Where the caller has no quote, say so in the brief rather than paraphrase.
 4. **Goal**, in one sentence naming the resulting capability. Give each worker one goal.
