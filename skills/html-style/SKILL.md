@@ -29,7 +29,7 @@ what?", then give the compared things one place:
 
 ## Shared page patterns
 
-Start with the reader's job and reuse a [standard presentation](https://github.com/mehrlander/web-tools/blob/main/docs/forms/README.md) where one fits. A **card** is a bordered box that shows one object. A **tile** is a card in a packed grid. A **panel** is content that a control reveals, such as a panel-tip. The manifest key `programs[].areas[].panels` in `.web-tools.json` is the exception: there a panel is a block on an area's card. A **deck** is a swipeable sequence of cards. A **takeover** opens content in an expanded reader with a header, content area, navigation, and a return path to the page beneath it (rule 4).
+Start with the reader's job and reuse a [standard presentation](https://github.com/mehrlander/web-tools/blob/main/docs/forms/README.md) where one fits. A **card** is a bordered box that shows one object. A **tile** is a card in a packed grid. A **panel** is content that a control reveals, such as a panel-tip. A **deck** is a swipeable sequence of cards. A **takeover** opens content in an expanded reader with a header, content area, navigation, and a return path to the page beneath it (rule 4).
 
 | Page need | Pattern | Shared implementation |
 | --- | --- | --- |
@@ -45,9 +45,11 @@ Simple pages can remain self-contained. Loading shared code is covered by the [l
 
 ## The rules
 
-**1. No stat cards.** A row of cards, each a label over a big number, spends the page's best space on figures with no comparison, baseline, denominator, or movement. Show a count with the content or controls that give it context, such as a filter pill.
+**1. No stat cards.** A row of cards, each a label over a big number, spends the page's best space on figures with no comparison, baseline, denominator, or movement. Show a count with the content or controls that give it context. Filter pills can be especially effective to associate counts with the categories and units that they speak to.
 
-**2. No explanatory prose.** Use structure, labels, and controls to show relationships: a range control starting at 2015 says the data starts in 2015.
+**2. No explanatory prose.** GitHub doesn't explain and neither should we. Use
+structure, labels, and controls to show relationships: a range control starting
+at 2015 says the data starts in 2015.
 
 **3. No reading column, no balanced lines.** Leave out
 `text-balance` and `text-pretty`. `max-w-prose`, `max-w-2xl`, `max-w-3xl`,
@@ -73,17 +75,17 @@ line or the line above.
 
 Leave out a slot the content would leave empty, such as a footer for a single item. Use dots for up to about 25 items, then a progress bar. Support arrow keys, Escape, and the phone back button. Give each filter a row under the header: a label, then pills on one line that scrolls sideways. Don't embed a deck in a page, except as a strip under its own list (rule 11).
 
-**5. An embedded page has no fixed root.** A page another page may embed uses rule 4's frame on `min-h-dvh`, with a sticky header, or an `h-dvh` root for a list over a strip (rule 11). In an iOS iframe a fixed root loses its right column. Headless Chromium does not show the loss.
+**5. An embedded page has no fixed root.** A page another page may embed uses rule 4's frame on `min-h-dvh`, with a sticky header, or an `h-dvh` root for a list over a strip (rule 11). In an iOS iframe a fixed root loses its right column. Headless Chromium does not show the loss. Width queries measure the frame, not the window. With a sticky header, save and restore document scroll when a detail view replaces a long list, and drop `viewport-fit=cover` unless the page is edge-to-edge.
 
-**6. Fix the layout, not the type.** Do not shrink type to fit. Decks and documents run `text-xl` or larger with `leading-8`.
+**6. Fix the layout, not the type.** Do not shrink type to fit. Decks and documents run `text-xl` or larger with `leading-8`; dense working surfaces run smaller, one size for content (rule 7).
 
 **7. Content has one size.** Keep `text-xs` and monospace for labels, counters, and timestamps.
 
 **8. Content starts at the top.** Do not center a slide vertically: across a deck it moves the first line on every card.
 
-**9. Use color to communicate.** Assign color by semantic role. Keep each side's color the same across a comparison. Leave ordinary items neutral, so the ones that differ stand out.
+**9. Use color to communicate.** Assign color by semantic role. In a comparison, keep each side's color the same in every view. Leave ordinary items neutral, so the ones that differ stand out.
 
-**10. Build tooltips from the kits.** Prefer text on the page. Do not use a `title`: touch screens and screenshots omit it. One line the page implies is a **title-tip** ([`kits/title-tip.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/title-tip.js)); anything tapped, scrolled, or sourced is a **panel-tip** ([`kits/panel-tip.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/panel-tip.js)), opened from an icon beside its figure. Do not use daisyUI's `tooltip`, `data-tip`, or `cursor-help`. See [`references/mechanics.md`](references/mechanics.md#title-tips-and-panel-tips).
+**10. Build tooltips from the kits.** Prefer text on the page. Do not use a `title`: touch screens and screenshots omit it. One line the page implies is a **title-tip** ([`kits/title-tip.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/title-tip.js)); anything tapped, scrolled, or sourced is a **panel-tip** ([`kits/panel-tip.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/panel-tip.js)). A panel-tip about one figure opens from an icon beside that figure. Do not use daisyUI's `tooltip`, `data-tip`, or `cursor-help`. See [`references/mechanics.md`](https://github.com/mehrlander/web-tools/blob/main/skills/html-style/references/mechanics.md#title-tips-and-panel-tips); `npm run stranded-titles` lists facts parked in a `title`.
 
 **11. Keep the list visible while browsing details.** Pair the list with swipeable cards that follow its selection, using the Linked Swiper in the table above. Closing the takeover (rule 4) returns to the last item viewed.
 
@@ -97,15 +99,15 @@ Leave out a slot the content would leave empty, such as a footer for a single it
 
 **16. Highlight an item and its counterparts together.** Where one item appears in two or more places on a page, hovering or tapping any of them marks the others.
 
-**17. No boilerplate.** Label a value only when its position and neighbors leave it unclear. Group related values by placement, proximity, and icons.
+**17. No boilerplate.** Shape each value to its content. Use a label only where structure and context can't make the meaning of the value clear. Use placement, proximity, icons and ingenuity to offer dense clusters of information that the reader can see as an entity and its kind at once.
 
-**18. Use marks and symbols.** Reduce information to small marks that show its groups. Use icons for categories, and symbols for relations, such as `~500` for about 500 and `2018 → 2024` for 2018 through 2024.
+**18. Find graphical representations.** Reduce information to small marks that bring out its groupings. Use icons to emphasize categories, and symbols for relations, such as `~500` for about 500 and `2018 → 2024` for 2018 through 2024.
 
-**19. Light themes only.** Use a daisyUI theme, most often `winter`.
+**19. Themes.** Pages may use daisyUI themes, most often `winter`. Do not provide dark mode.
 
-**20. Make an icon look like what clicking it does.** This holds for an icon on a list row, alone or with a count or a word.
+**20. Make icon behavior consistent and predictable.** An icon on a list row, alone or paired with a count or a word, should look like what clicking it does.
 
-- If clicking opens, navigates, or toggles something, make the icon a button or link with `cursor-pointer` and `hover:text-primary` (`hover:opacity-75` for an emoji or brand mark).
+- If clicking opens, navigates, or toggles something, make the icon a button or link with `cursor-pointer`, since Tailwind 4 gives plain buttons the arrow. On hover, use `hover:text-primary`, or `hover:opacity-75` for an emoji or brand mark.
 - If the icon opens a panel-tip on hover, the panel-tip is its only popup. Name the icon with `aria-label`.
 - If the icon only labels, keep the default cursor and a steady color. A title-tip can name it.
 
