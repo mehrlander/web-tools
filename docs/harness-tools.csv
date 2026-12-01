@@ -144,29 +144,29 @@ antigravity,remote-agents,built-in,Cloud-run conversations (App 2.29.0),,2026-11
 antigravity,swarm,built-in,Subagents coordinating over a message board (App 2.31.0),,2026-11-09,release-notes,https://antigravity.google/docs/swarm/,2026-11-23,617fc4381dd8fb49
 antigravity,dynamic-workflows,built-in,Orchestrates parallel subagents (App 2.32.0),,2026-11-13,release-notes,https://antigravity.google/docs/dynamic-workflows/,,
 antigravity,schedule,built-in,Scheduled automations; first mention App 2.24.0 (2026-10-15),,,docs-only,https://antigravity.google/docs/commands/schedule/,2026-09-17,adb41df27d92af70
-antigravity,find_by_name,built-in,Named in our session records; no vendor page names it,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
-antigravity,grep_search,built-in,Named in our session records; no vendor page names it,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
-antigravity,list_dir,built-in,Named in our session records; no vendor page names it,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
-antigravity,manage_task,built-in,Named in our session records; no vendor page names it,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
-antigravity,replace_file_content,built-in,Named in our session records; no vendor page names it,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
-antigravity,run_command,built-in,Named in our session records; no vendor page names it,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
-antigravity,view_file,built-in,Named in our session records; no vendor page names it,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
-antigravity,write_to_file,built-in,Named in our session records; no vendor page names it,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
-antigravity,search_web,built-in,Named in our session records; no vendor page names it,,2026-09-18,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=bc93949808c096a1,2026-09-18,bc93949808c096a1
-antigravity,send_message,built-in,Named in our session records; no vendor page names it,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=2704b491dbc7bb5e,2026-09-19,2704b491dbc7bb5e
-antigravity,invoke_subagent,built-in,Named in our session records; no vendor page names it,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
-antigravity,manage_subagents,built-in,Named in our session records; no vendor page names it,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
-antigravity,read_url_content,built-in,Named in our session records; no vendor page names it,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
-antigravity,define_subagent,built-in,Named in our session records; no vendor page names it,,2026-09-25,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=a74eef66bf0ec0ed,2026-09-25,a74eef66bf0ec0ed
-antigravity,ask_question,built-in,Named in our session records; no vendor page names it,,2026-09-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=6338e8b5f791abab,2026-09-30,6338e8b5f791abab
-antigravity,read_file,built-in,Named in our session records; no vendor page names it,,2026-11-13,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=cd8fe141996842c3,2026-11-13,cd8fe141996842c3
-antigravity,edit_file,built-in,Named in our session records; no vendor page names it,,2026-11-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4cedac6f024d673a,2026-11-17,4cedac6f024d673a
-antigravity,write_file,built-in,Named in our session records; no vendor page names it,,2026-11-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4cedac6f024d673a,2026-11-17,4cedac6f024d673a
-antigravity,enter_plan_mode,built-in,Named in our session records; no vendor page names it,,2026-11-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=f41ea373ca889381,2026-11-20,f41ea373ca889381
-antigravity,exit_plan_mode,built-in,Named in our session records; no vendor page names it,,2026-11-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=f41ea373ca889381,2026-11-20,f41ea373ca889381
-antigravity,mcp_gemini-api_gemini-api-docs_gemini_search_docs,mcp,Named in our session records; no vendor page names it,,2026-11-23,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=617fc4381dd8fb49,2026-11-23,617fc4381dd8fb49
-antigravity,update_focus,built-in,Named in our session records; no vendor page names it,,2026-11-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=3c3197d6e05b5623,2026-11-30,3c3197d6e05b5623
-antigravity,update_steps,built-in,Named in our session records; no vendor page names it,,2026-11-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=3c3197d6e05b5623,2026-11-30,3c3197d6e05b5623
+antigravity,find_by_name,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,grep_search,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,list_dir,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,manage_task,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,replace_file_content,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,run_command,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,view_file,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,write_to_file,built-in,,,2026-09-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=adb41df27d92af70,2026-09-17,adb41df27d92af70
+antigravity,search_web,built-in,,,2026-09-18,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=bc93949808c096a1,2026-09-18,bc93949808c096a1
+antigravity,send_message,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=2704b491dbc7bb5e,2026-09-19,2704b491dbc7bb5e
+antigravity,invoke_subagent,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
+antigravity,manage_subagents,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
+antigravity,read_url_content,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4f1e7f7cc88b6827,2026-09-19,4f1e7f7cc88b6827
+antigravity,define_subagent,built-in,,,2026-09-25,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=a74eef66bf0ec0ed,2026-09-25,a74eef66bf0ec0ed
+antigravity,ask_question,built-in,,,2026-09-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=6338e8b5f791abab,2026-09-30,6338e8b5f791abab
+antigravity,read_file,built-in,,,2026-11-13,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=cd8fe141996842c3,2026-11-13,cd8fe141996842c3
+antigravity,edit_file,built-in,,,2026-11-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4cedac6f024d673a,2026-11-17,4cedac6f024d673a
+antigravity,write_file,built-in,,,2026-11-17,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=4cedac6f024d673a,2026-11-17,4cedac6f024d673a
+antigravity,enter_plan_mode,built-in,,,2026-11-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=f41ea373ca889381,2026-11-20,f41ea373ca889381
+antigravity,exit_plan_mode,built-in,,,2026-11-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=f41ea373ca889381,2026-11-20,f41ea373ca889381
+antigravity,mcp_gemini-api_gemini-api-docs_gemini_search_docs,mcp,,,2026-11-23,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=617fc4381dd8fb49,2026-11-23,617fc4381dd8fb49
+antigravity,update_focus,built-in,,,2026-11-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=3c3197d6e05b5623,2026-11-30,3c3197d6e05b5623
+antigravity,update_steps,built-in,,,2026-11-30,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=3c3197d6e05b5623,2026-11-30,3c3197d6e05b5623
 codex,shell,built-in,Runs commands; local_shell in configuration,,2025-04-16,repo-history,https://github.com/openai/codex,,
 codex,apply_patch,built-in,Edits files in patch format; a standalone tool from 2025-06-03,,2025-04-16,repo-history,https://github.com/openai/codex,,
 codex,mcp:*,mcp,MCP client,,2025-05-06,repo-history,https://learn.chatgpt.com/docs/extend/mcp.md,,
@@ -185,30 +185,30 @@ codex,cloud-tasks,built-in,Codex cloud: a remote container agent,,2025-05-19,rel
 codex,cloud-internet-access,built-in,A per-environment allowlist for cloud agents,,2025-06-03,release-notes,https://developers.openai.com/codex/changelog,,
 codex,code-review,built-in,Codex cloud reviews pull requests,,2025-08-27,release-notes,https://developers.openai.com/codex/changelog,,
 codex,automations,built-in,Scheduled runs,,2026-02-02,release-notes,https://developers.openai.com/codex/changelog,,
-codex,webSearch,built-in,Named in our session records (an item type or app tool),,2026-06-01,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=42939c3aa09a5b90,2026-06-01,42939c3aa09a5b90
-codex,fileChange,built-in,Named in our session records (an item type or app tool),,2026-08-02,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=8d8062e51a31345e,2026-08-02,8d8062e51a31345e
-codex,node_repl:js,built-in,Named in our session records (an item type or app tool),,2026-08-03,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=128405235788608e,2026-08-03,128405235788608e
-codex,node_repl:js_reset,built-in,Named in our session records (an item type or app tool),,2026-08-03,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=128405235788608e,2026-08-03,128405235788608e
-codex,codex_app:open_in_codex,built-in,Named in our session records (an item type or app tool),,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
-codex,commandExecution,built-in,Named in our session records (an item type or app tool),,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
-codex,imageView,built-in,Named in our session records (an item type or app tool),,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
-codex,codex_app:list_projects,built-in,Named in our session records (an item type or app tool),,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
-codex,codex_app:list_threads,built-in,Named in our session records (an item type or app tool),,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
-codex,codex_app:load_workspace_dependencies,built-in,Named in our session records (an item type or app tool),,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
-codex,codex_app:read_thread,built-in,Named in our session records (an item type or app tool),,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
-codex,cua_repl:js,built-in,Named in our session records (an item type or app tool),,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
-codex,collaboration:wait,built-in,Named in our session records (an item type or app tool),,2026-09-15,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=1a794c7df1a08e2f,2026-09-15,1a794c7df1a08e2f
-codex,codex_app:list_archived_threads,built-in,Named in our session records (an item type or app tool),,2026-09-15,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=9e50f07d1dd88485,2026-09-15,9e50f07d1dd88485
-codex,imageGeneration,built-in,Named in our session records (an item type or app tool),,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=2db07ed9d24102a9,2026-09-19,2db07ed9d24102a9
-codex,codex_app:attach_artifact,built-in,Named in our session records (an item type or app tool),,2026-09-22,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=30d2868cac4ba239,2026-09-22,30d2868cac4ba239
-codex,codex_app:list_artifacts,built-in,Named in our session records (an item type or app tool),,2026-09-24,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d8dd4e4d18907f48,2026-09-24,d8dd4e4d18907f48
-codex,codex_app:automation_update,built-in,Named in our session records (an item type or app tool),,2026-10-01,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=08d63ed7a5d435d6,2026-10-01,08d63ed7a5d435d6
-codex,codex_app:attach_worktree,built-in,Named in our session records (an item type or app tool),,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
-codex,codex_app:create_attachment,built-in,Named in our session records (an item type or app tool),,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
-codex,codex_app:get_usage_limits,built-in,Named in our session records (an item type or app tool),,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
-codex,codex_app:list_attachments,built-in,Named in our session records (an item type or app tool),,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
-codex,codex_app:read_pull_request_check_diagnostics,built-in,Named in our session records (an item type or app tool),,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
-codex,codex_app:read_thread_terminal,built-in,Named in our session records (an item type or app tool),,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,webSearch,built-in,,,2026-06-01,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=42939c3aa09a5b90,2026-06-01,42939c3aa09a5b90
+codex,fileChange,built-in,,,2026-08-02,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=8d8062e51a31345e,2026-08-02,8d8062e51a31345e
+codex,node_repl:js,built-in,,,2026-08-03,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=128405235788608e,2026-08-03,128405235788608e
+codex,node_repl:js_reset,built-in,,,2026-08-03,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=128405235788608e,2026-08-03,128405235788608e
+codex,codex_app:open_in_codex,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
+codex,commandExecution,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
+codex,imageView,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=749cedb451d4f4fa,2026-09-11,749cedb451d4f4fa
+codex,codex_app:list_projects,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,codex_app:list_threads,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,codex_app:load_workspace_dependencies,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,codex_app:read_thread,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,cua_repl:js,built-in,,,2026-09-11,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=97603f3b65270ddf,2026-09-11,97603f3b65270ddf
+codex,collaboration:wait,built-in,,,2026-09-15,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=1a794c7df1a08e2f,2026-09-15,1a794c7df1a08e2f
+codex,codex_app:list_archived_threads,built-in,,,2026-09-15,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=9e50f07d1dd88485,2026-09-15,9e50f07d1dd88485
+codex,imageGeneration,built-in,,,2026-09-19,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=2db07ed9d24102a9,2026-09-19,2db07ed9d24102a9
+codex,codex_app:attach_artifact,built-in,,,2026-09-22,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=30d2868cac4ba239,2026-09-22,30d2868cac4ba239
+codex,codex_app:list_artifacts,built-in,,,2026-09-24,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d8dd4e4d18907f48,2026-09-24,d8dd4e4d18907f48
+codex,codex_app:automation_update,built-in,,,2026-10-01,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=08d63ed7a5d435d6,2026-10-01,08d63ed7a5d435d6
+codex,codex_app:attach_worktree,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:create_attachment,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:get_usage_limits,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:list_attachments,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:read_pull_request_check_diagnostics,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
+codex,codex_app:read_thread_terminal,built-in,,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
 codex,github:*,connector,The github app; 45 of its tools called in the records,,2026-08-01,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=61d056f3d57c5d47,2026-08-01,61d056f3d57c5d47
 codex,gmail:*,connector,The gmail app; 2 of its tools called in the records,,2026-10-20,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=85faa92e37d6379a,2026-10-20,85faa92e37d6379a
 codex,google_drive:*,connector,The google_drive app; 3 of its tools called in the records,,2026-08-16,first-use,https://mehrlander.github.io/web-tools/pages/session.html#id=d137c4d1edecb818,2026-08-16,d137c4d1edecb818
