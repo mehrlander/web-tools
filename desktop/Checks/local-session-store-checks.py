@@ -291,6 +291,7 @@ class StoreChecks(unittest.TestCase):
             store.stage([(path, candidate)], directory)
             snapshot = {'checkouts': [], 'sessions': [], 'observedAt': '2026-11-24T00:00:00Z'}
             with patch.object(activity, 'build', return_value=(snapshot, [])), \
+                 patch('workspace_layout.resolve_repository', return_value=Path(directory) / 'web-tools-private'), \
                  patch.object(activity, 'publish', return_value='published') as publish:
                 result = activity.run(Path(directory), Path(directory), Path(directory), push=True)
             self.assertEqual(result['records'], 1)
@@ -337,7 +338,7 @@ class StoreChecks(unittest.TestCase):
             fresh['day'] = '2026-11-02'
             new_path = sessions.record_path(fresh)
             with patch.object(activity.inventory, 'approved_origin', return_value=True):
-                result = activity.publish(repository, {new_path: store.encode(fresh)}, 'main', 'Fixture')
+                result = activity.publish(repository, {new_path: store.encode(fresh)}, 'main', 'Fixture', root=base, state=base / 'state')
             self.assertEqual(result, 'published')
             import json
             value = json.loads(self.git(repository, 'show', 'origin/main:' + path))

@@ -115,3 +115,26 @@ test('an inline reader still appears where its row says it does', () => {
       `${r.id}: an inline reader belongs to its skill, so it takes no team, icon or memory`);
   }
 });
+
+// An agent belongs to a program: the one whose `governs` in .web-tools.json
+// covers its definition file. Nothing records it twice, so the Agents tab and
+// the program-files hook read one answer; this holds every definition to one.
+test('every definition file is governed by a hub program', () => {
+  const programs = JSON.parse(readFileSync(path.join(repoRoot, '.web-tools.json'), 'utf8')).programs || [];
+  const covers = (f, g) => f === g || (g.endsWith('/') && f.startsWith(g));
+  for (const r of rows.filter(r => r.kind === 'definition')) {
+    assert.ok(programs.some(p => (p.governs || []).some(g => covers(r.path, g))),
+      `${r.id}: no program governs ${r.path}; add it to one program's governs`);
+  }
+});
+
+// A skill written as one agent's method takes that agent's name, and the agent
+// preloads it, so the pairing is read off the name rather than a field.
+test('a skill named for an agent is preloaded by that agent', () => {
+  for (const r of rows.filter(r => r.kind === 'definition')) {
+    const name = r.id.split(':')[1];
+    if (!existsSync(path.join(repoRoot, 'skills', name, 'SKILL.md'))) continue;
+    assert.ok((r.preloads || '').split(';').includes(`${NAMESPACE}:${name}`),
+      `${r.id}: skills/${name}/ shares its name, so the agent preloads ${NAMESPACE}:${name}`);
+  }
+});
