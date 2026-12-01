@@ -32,39 +32,41 @@ and the workaround.
 
 ## SessionStart hooks: a per-hook size ceiling, and where the cut lands
 
-Past a size threshold the harness saves a hook command's stdout to a file and
-passes the session only a preview of its head, while the hook exits 0 and
-reports success. The cap is per hook command, so a hook prints what matters
-first, as [`session-dispatch.sh`](../../skills/hooks/session-dispatch.sh) prints
-its warning first.
+Past a size threshold the harness saves a hook command's stdout to a file. The
+session then receives only a preview of the output's head, and the hook still
+exits 0 and reports success. The threshold applies to each hook command
+separately. A hook therefore prints its most important line first, as
+[`session-dispatch.sh`](../../skills/hooks/session-dispatch.sh) prints its
+warning first.
 
-**The transcript keeps both halves**, which is what makes a cut detectable after
-the fact: the `hook_success` attachment's `stdout` is the full output and its
-`content` is what was injected. `web-tools-private` `sessions/tools/record.py`
-reads the pair into each record's `startup_delivery`, and the Map view's Context
-tab (Delivery lens) renders it. Receipts printed last are the half that is lost,
-so read what a session received from that pair, not from the receipts.
+The transcript records both versions of the output. The `hook_success`
+attachment's `stdout` field holds the full output, and its `content` field holds
+what the session received.
+[`sessions/tools/record.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/record.py)
+in web-tools-private reads the pair into each session record's
+`startup_delivery`, and the Map view's Context tab (Delivery lens) renders it.
+A cut removes the end of the output. To learn what a session received, read the
+`content` field.
 
 ## Git transport: a fetched ref can be stale, and the merge that follows lies
 
-`git fetch origin main` through the proxy can name a commit behind GitHub's,
-with no error or warning. Local git then certifies a merge that GitHub refuses
-(405 `Pull Request has merge conflicts`; `PUT .../update-branch` answers 422).
-When local git says the branch already contains main and the API reports a
-conflict, the API is right.
+`git fetch origin main` through the proxy can name a commit older than the one
+GitHub has, with no error or warning. A local merge check then passes, and
+GitHub refuses the merge with 405 `Pull Request has merge conflicts`, or 422 from
+`PUT .../update-branch`. When local git reports that the branch contains main
+and the API reports a conflict, trust the API.
 
-1. Read the base SHA from the API (`pull_request_read` → `base.sha`), not from
-   `origin/main`.
-2. Fetch **that SHA explicitly** (`git fetch origin <sha>`).
-3. Merge, resolve, push, and only then check mergeability again.
+1. Read the base SHA from the API (`pull_request_read` → `base.sha`).
+2. Fetch that SHA explicitly with `git fetch origin <sha>`.
+3. Merge, resolve, push, and then check mergeability again.
 
-When the base is moving, re-read it from the API before every merge attempt.
+When the base is moving, repeat step 1 before every merge attempt.
 
 ## Toolchain: `check-tools`, and what it omits
 
 `check-tools` (a cloud-only command) prints a version table for the language and
-build toolchain, but it omits tools that are installed. Treat an omission as
-unchecked and confirm with `command -v`:
+build toolchain. It omits some installed tools. Treat an omission as unchecked
+and confirm with `command -v`:
 
 ```bash
 for t in ruby php composer psql redis-server bun; do command -v "$t" || echo "missing: $t"; done
@@ -72,7 +74,7 @@ for t in ruby php composer psql redis-server bun; do command -v "$t" || echo "mi
 
 **A pip install can leave a broken system `cryptography` in place.**
 Installing a package that depends on `pdfminer.six` (e.g. `pdfplumber`) keeps
-the system `cryptography` 41.0.7, whose Rust binding then panics at import:
+the system `cryptography` 41.0.7. Its Rust binding panics at import:
 
 ```
 pyo3_runtime.PanicException: Python API call failed
@@ -83,34 +85,34 @@ package rather than a version conflict. `pip install --user --upgrade
 cryptography` shadows the system copy and resolves it. Suspect this for any
 `pyo3_runtime.PanicException` on import from a freshly pip-installed library.
 
-The spaCy CLI imports `click` and errors without it, so install `click` before
-`python3 -m spacy download`.
+Install `click` before running `python3 -m spacy download`. The spaCy CLI
+imports it and fails without it.
 
 ## Network access: two gates, and a browser with unreliable egress
 
-**A repo page cannot be booted as-is in the headless browser.** Through
+**Booting a repo page in the headless browser requires interception.** Through
 Playwright's `proxy:` option, Chromium loses one to three requests per page
-load, and a loopback page server gets 405 from the proxy despite a `bypass`.
-Serving the page by interception at a stand-in `https://` origin works
-([`node/test/showing-refs-live.mjs`](../../node/test/showing-refs-live.mjs)), so
-[node/render/cdn.mjs](../../node/render/cdn.mjs)'s interception is what every
-render depends on, for every host. The technique in portable form is
-[`../headless-vendoring.md`](../headless-vendoring.md), and where the
-interceptor falls short of jsDelivr is catalogued in [testing.md](testing.md).
+load. A page served from a loopback server gets 405 from the proxy, even with a
+`bypass` set. Serving the page by interception, at an `https://` address the
+script answers itself, works
+([`node/test/showing-refs-live.mjs`](../../node/test/showing-refs-live.mjs)).
+Every render depends on [node/render/cdn.mjs](../../node/render/cdn.mjs)'s
+interception, for every host. [`../headless-vendoring.md`](../headless-vendoring.md)
+describes the technique for use outside this repo, and [testing.md](testing.md)
+lists where the interceptor differs from jsDelivr.
 
-**Two gates, not one.** General traffic goes through a TLS-inspecting proxy,
-and GitHub git traffic through a separate GitHub proxy that scopes operations
-to the authorized repositories. A push to `main` or another branch landed when
-observed, though the platform documentation says pushes are restricted to the
-current branch; deleting a branch is refused (the snag
+**Traffic passes two proxies.** General traffic goes through a TLS-inspecting
+proxy. GitHub git traffic goes through a separate GitHub proxy, which limits
+operations to the authorized repositories. When observed, a push to `main` or
+another branch landed, though the platform documentation says pushes are
+restricted to the current branch. Deleting a branch is refused (the snag
 `web-session-cannot-delete-branches`). A sibling repo such as
-`<repo>.wiki.git` returns `Proxy error: repository not authorized` (502), a
-different failure from a host denial.
+`<repo>.wiki.git` returns `Proxy error: repository not authorized` (502), which
+differs from a host denial.
 
-Three origin behaviours get misread as denials: `api.github.com` 403s without
-auth or a user agent, a 403 on a Google Cloud Storage bucket path is the
-origin's own, and `docs.github.com` throws intermittent 503s, so retry before
-calling it unreachable.
+Two origin behaviours read like denials. `api.github.com` answers 403 without
+authentication or a user agent. `docs.github.com` returns intermittent 503s;
+retry before recording it as unreachable.
 
 ```bash
 probe () { echo "== $1 =="; curl -sS -o /dev/null -D - --max-time 12 "$1" \
@@ -120,26 +122,27 @@ for h in https://registry.npmjs.org/alpinejs https://cdn.jsdelivr.net/ ; do prob
 
 ## Browsers / headless rendering: available
 
-A real Chromium is pre-installed under `/opt/pw-browsers`, and
-`PLAYWRIGHT_BROWSERS_PATH` points at it, so a plain `chromium.launch()` finds it
-with no download. `npx playwright install chromium` is unnecessary, and its CDN
-is blocked.
+A Chromium build is pre-installed under `/opt/pw-browsers`.
+`PLAYWRIGHT_BROWSERS_PATH` points at that folder, and a plain
+`chromium.launch()` finds the binary with no download. Do not run
+`npx playwright install chromium`; its CDN is blocked.
 
-**The image can move ahead of this repo's Playwright pin.** Playwright clients
-are pinned to a Chromium build, so `npm run shot` under this repo's
-`playwright@1.56.0` fails with "Executable doesn't exist at
-…/chromium_headless_shell-1194/…" when the image ships a later build. The
-render tools in `node/render/` and `node/build/` launch through
-`node/render/chromium.mjs`, which retries on `$PLAYWRIGHT_BROWSERS_PATH/chromium`
-when the pinned build is missing. A script that calls `chromium.launch()` itself
-needs a scratch browsers folder that names the installed binary at the pinned
-build's paths: `chromium_headless_shell-1194/chrome-linux/headless_shell` and
-`chromium-1194/chrome-linux/chrome`, each a symlink to the installed `chrome`,
-each folder holding an empty `INSTALLATION_COMPLETE`, with
-`PLAYWRIGHT_BROWSERS_PATH` set to that folder for the one command.
+**The installed build can be newer than the one this repo's Playwright
+expects.** Each Playwright version looks for one Chromium build number.
+This repo pins `playwright@1.56.0`, which looks for build 1194. When the image
+ships a later build, `npm run shot` fails with "Executable doesn't exist at
+…/chromium_headless_shell-1194/…". The render tools in `node/render/` and
+`node/build/` launch through `node/render/chromium.mjs`, which falls back to
+`$PLAYWRIGHT_BROWSERS_PATH/chromium`. A script that calls `chromium.launch()`
+itself needs a scratch folder:
 
-No `PUPPETEER_*` var is set, so puppeteer needs `PUPPETEER_EXECUTABLE_PATH` (or
-an explicit `executablePath`) pointed at the binary.
+1. Create `chromium_headless_shell-1194/chrome-linux/headless_shell` and
+   `chromium-1194/chrome-linux/chrome`, each a symlink to the installed `chrome`.
+2. Put an empty `INSTALLATION_COMPLETE` file in each build folder.
+3. Set `PLAYWRIGHT_BROWSERS_PATH` to the scratch folder for that one command.
+
+Puppeteer needs `PUPPETEER_EXECUTABLE_PATH`, or an explicit `executablePath`,
+pointed at the binary.
 
 Smoke-test the binary directly (no npm needed):
 
@@ -150,38 +153,41 @@ B="$PLAYWRIGHT_BROWSERS_PATH/chromium"
   --dump-dom 'data:text/html,<h1>ok</h1>' 2>/dev/null | grep -o '<h1>ok</h1>'
 ```
 
-**It decodes no H.264**, so a `<video>` never learns its intrinsic size and a
-screenshot shows a 300x150 box that reads like a broken file. Check the file
-with `ffprobe` before believing the pixels.
+**The Chromium build decodes no H.264.** A `<video>` in such a file never gets
+its intrinsic size. A screenshot then shows an empty 300x150 box that looks like
+a broken file. Check the file with `ffprobe` before drawing a conclusion from
+the screenshot.
 
-**WebKit can show where Safari renders differently.** It is not pre-installed.
-The global Playwright in `/opt/node-tools` installs it: in that folder run
-`npx playwright install webkit`, then `apt-get update` and
-`npx playwright install-deps webkit`, and launch through
-`require('/opt/node-tools/node_modules/playwright').webkit.launch()`, since this
-repo's `playwright@1.56.0` looks for a different build. WebKit's Linux build
-refuses to construct a synthetic `Touch` event; drive touches in Chromium.
+**WebKit shows where Safari renders differently.** It is not pre-installed. To
+install it with the global Playwright in `/opt/node-tools`:
 
-**Driving it** is in [testing.md](testing.md): launching Playwright,
+1. In that folder, run `npx playwright install webkit`.
+2. Run `apt-get update`, then `npx playwright install-deps webkit`.
+3. Launch with `require('/opt/node-tools/node_modules/playwright').webkit.launch()`.
+   This repo's `playwright@1.56.0` looks for a different WebKit build.
+
+WebKit's Linux build refuses to construct a synthetic `Touch` event; drive
+touches in Chromium.
+
+[testing.md](testing.md) covers driving the browser: launching Playwright,
 screenshotting, the TLS-proxy launch flag, and rendering a full repo page.
 
 ## Subagents share the container, not just the budget
 
-A subagent reads a file the main loop just wrote and the reverse: same
-hostname, same boot, same `HTTPS_PROXY`, same user, same checkouts, branch and
-HEAD. **What is separate is the context window, not the machine.** That
-explains the shared search budget and the shared concurrency cap, and why agents
-can write into the repo for the main loop to commit. The `Agent` tool's
-`isolation: "worktree"` and `isolation: "remote"` options are the exceptions.
+A subagent runs on the same machine as the main loop: same hostname, boot,
+`HTTPS_PROXY`, user, checkouts, branch and HEAD. A file one writes, the other can
+read. Each has its own context window. The shared machine accounts for the
+shared search budget and the shared concurrency cap, and it lets agents write
+into the repo for the main loop to commit. The `Agent` tool's
+`isolation: "worktree"` and `isolation: "remote"` options give an agent its own
+copy.
 
-A launch refused at the concurrency cap is a **silent drop**: an item in the
-roster that never reports. Reconcile the roster against what launched, using
-`ListAgents`, not against what was dispatched. An agent that has written its
-file still holds its slot until it returns, so a count kept from file arrivals
-overcounts free slots. A validator the agent runs on its own output before
-returning, named in the prompt, is the Agent-tool equivalent of Workflow's
-`schema` option. Read `nproc` before choosing Workflow for a fan-out, since its
-cap scales with the CPUs.
+The Agent tool refuses a launch past its concurrency cap, and the refused item
+never reports. Check which agents launched with `ListAgents`, and compare that
+list with the items dispatched. An agent keeps its slot until it returns, even
+after it has written its output file. Count free slots with `ListAgents`. To check each agent's output, name a validator script in the
+prompt for the agent to run before it returns. For Workflow, read `nproc` first:
+its cap scales with the CPU count.
 
 ## Subagent transcripts are durable, greppable, and outside every repo
 

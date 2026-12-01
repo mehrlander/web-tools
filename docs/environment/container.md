@@ -188,10 +188,9 @@ instrumenting anything.
 **It does not persist.** The container holds exactly one transcript, the running
 session's. There is no on-disk history of prior sessions and no session list in
 the CLI config. The `claude-code-remote` MCP server's `list_sessions` and
-`list_events` read sessions and their events from the platform, not the
-transcript file. So a transcript not copied out before the container is reclaimed
-is gone from the box, and the copy has to be made by the session that produced
-it.
+`list_events` read sessions and their events from the platform. When the
+container is reclaimed, its transcript file is deleted. Only the session that
+produced a transcript can copy it out first.
 
 **Most of it is tool output.** On one working session, dropping tool results
 took the raw JSONL from 691 KB to 24 KB (3%); the rest is file reads, command
