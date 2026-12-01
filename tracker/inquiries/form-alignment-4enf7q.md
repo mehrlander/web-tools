@@ -25,6 +25,8 @@ opened: 2026-11-30
 - [docs-observability](docs-observability-egsie4.md): records the same name collision as an open question.
 - [`docs/envelopes/schemas/profiles/inquiry-v1.schema.json`](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/schemas/profiles/inquiry-v1.schema.json): its description cites `docs/envelopes/inquiry.md`, which does not exist on `main`.
 - One stored `inquiry/1` payload exists: web-tools-private `inquiries/get-filecontext.json`, dated 2026-08-23, a five-step Shortcuts bisect with no recorded answers, as the Sessions standing session reports.
+- [shortcut-steps](shortcut-steps-6mfhvn.md): decides the future of `pages/inquiry.html`; [web-tools#1618](https://github.com/mehrlander/web-tools/pull/1618), open draft, renames it `pages/shortcut-errand.html` and deletes the `inquiry/1` profile schema.
 
 ## Progress log
 - 2026-11-30: Opened by a Sessions worker at the Sessions standing session's request. The owner said at 16:44Z, as that session reports, that alignment inquiries may be a recurring theme (forms, documentation, the glossary).
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: added shortcut-steps to Related. web-tools#1580 is still an open draft. Once web-tools#1618 merges, the `inquiry/1` half of this question is answered by shortcut-steps, and the questionnaire row in `docs/forms/README.md` is what remains. Next: the lead reconciles this record with shortcut-steps after web-tools#1618 merges; the owner rules on call `a9612d47-docs-forms`.

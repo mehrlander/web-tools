@@ -22,10 +22,14 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - Left out by web-tools#1562, and undecided: whether a mandate relayed by one session binds the session that receives it.
 
 ## Landing
-- [web-tools#1562](https://github.com/mehrlander/web-tools/pull/1562): the section. Open draft; CI passes.
-- [web-tools#1563](https://github.com/mehrlander/web-tools/pull/1563): the compacting edits, based on web-tools#1562's branch. Open draft; CI passes.
+- [web-tools#1562](https://github.com/mehrlander/web-tools/pull/1562): the section. Closed unmerged 2026-11-30 09:41Z, emptied by the Sessions consolidation; the section now waits on `claude/docs/skills.default`, [web-tools#1576](https://github.com/mehrlander/web-tools/pull/1576), open draft.
+- [web-tools#1563](https://github.com/mehrlander/web-tools/pull/1563): the compacting edits, based on web-tools#1562's branch. Open draft; its base PR is closed, so its edits need rebasing onto `claude/docs/skills.default`.
+
+## Related
+- [compaction-conventions](compaction-conventions-11foo9.md): stages its edit to the same `skills/default/SKILL.md` on the same branch, web-tools#1576.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
 - 2026-11-30: No key in [`docs/aims-initiatives.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/aims-initiatives.csv) fits; the owner is asked for a new row, `decision-rights`, in [⚖️ Add infrastructure-health and decision-rights to aims-initiatives.csv?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/1d2b60e1-initiative-rows.json)
 - 2026-11-30: Next: the owner rules on both calls, best together, since web-tools#1563 edits web-tools#1562's text.
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1562's state corrected (closed; the section is on web-tools#1576); compaction-conventions added to Related. Next: unchanged, the owner rules on both calls, best together.
