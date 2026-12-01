@@ -2,6 +2,7 @@
 id: observable-summary-bcozwv
 title: Define the observable summary, a fact-focused account of session work with inline links
 status: open
+lead: session_01Ug8CX8EkCAFrqStmn38YoP
 program: content
 origin: session_01Ug8CX8xBZW2Tc9WYVN3zPH
 initiative: documentation-standards
@@ -28,3 +29,4 @@ The owner raised it in the [Discovery standing session](https://claude.ai/code/s
 ## Progress log
 
 - 2026-12-01: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj) at the owner's request, relayed by the Discovery standing session, which left the lead, program and initiative to the opener. `program: content`, since Content governs `docs/QUALIFIED-WRITING.md`; `initiative: documentation-standards`. No lead is set: the opener is a worker that ends with its job. Next: the owner, or the Content standing session, names a lead, which takes up question 1.
+- 2026-12-01: Lead set to the [Content standing session](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP) by the Discovery standing session, at the owner's direction that sessions assign leads themselves. Content governs `docs/QUALIFIED-WRITING.md`, the nearest existing rule. Brief sent by message the same day. Next: Content takes up question 1.
