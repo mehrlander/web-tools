@@ -128,7 +128,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['search', (s) => { s.searchSeed = { q: 'tracker', mode: 'names' }; }, 'sq', 'tracker'],
     ['map', (s) => { s.mapTab = 'showing'; }, 'tab', 'showing'],
     ['branches', (s) => { s.detailSpec = 'mehrlander/web-tools@main'; }, 'detail', 'mehrlander/web-tools@main'],
-    ['waiting', (s) => { s.waitingCall = '2708d02c-close-four-tasks'; }, 'call', '2708d02c-close-four-tasks'],
+    ['calls', (s) => { s.waitingCall = '2708d02c-close-four-tasks'; }, 'call', '2708d02c-close-four-tasks'],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
   ];
@@ -555,7 +555,7 @@ test('a branch opened from another view keeps its &detail= through the sync', ()
   const urls = [];
   h.pushState = (_s, _t, u) => urls.push(String(u));
   h.replaceState = (_s, _t, u) => urls.push(String(u));
-  s.view = 'waiting'; s.estateSeen = false;
+  s.view = 'calls'; s.estateSeen = false;
   s.openBranchSpec('mehrlander/web-tools', 'claude/x');
   const last = new URLSearchParams(String(urls.at(-1) || '').split('?')[1] || '');
   assert.equal(last.get('view'), 'branches');
