@@ -66,9 +66,9 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
    - headings outside the order above;
    - Landing pull request states GitHub contradicts, and a stale `branch:`;
    - a link to a record not on `main`, and a `## Related` link not returned.
-2. Correct facts directly on `main`: pull request and branch states, read with `gh api repos/<owner>/<repo>/pulls/<n>`; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
+2. Correct facts directly on `main`: pull request and branch states, as GitHub reports them; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
 3. For a record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List one without a lead for the owner.
-4. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, recommending a close for each record whose Goal is met and each that duplicates a tracker task, and naming where its remaining work goes.
+4. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, recommending a close for each record whose Goal is met and each that duplicates a tracker task. For each, name where its remaining work goes.
 5. Commit the corrections together, and report the counts and the user call.
 
 ## Bundled
