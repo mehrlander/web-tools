@@ -270,7 +270,7 @@ def load_captures(root, manifest):
         if hashlib.sha1(canonical).hexdigest() != blob:
             raise ValueError(f"capture changed: {rel}")
         tracked = subprocess.run(["git", "--literal-pathspecs", "-C", str(root),
-                                  "ls-files", "--error-unmatch", "--", rel],
+                                  "ls-files", "-z", "--error-unmatch", "--", rel],
                                  capture_output=True, text=True)
         if tracked.returncode:
             raise ValueError(f"capture is not tracked: {rel}")
