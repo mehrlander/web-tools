@@ -62,6 +62,10 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
 - **Question 1, scope.** The owner, in the Sessions standing session, 2026-12-02 23:37 UTC: "It would be all content repositories I think.  But maybe there would be some question as to what that is.  I think it's largely pension and budget content." Scope is (B), every subject-matter repository, centred on pension and budget content; which repositories count is open as question 6.
 - **Question 5, name.** The owner named it the Domain program in the opening message; the lead takes "Domain" as settled unless the owner says otherwise.
 
+## Landing
+
+- [web-tools#1721](https://github.com/mehrlander/web-tools/pull/1721): `programs/domain/` (charter, manager file, icon) and the `.web-tools.json` declaration. Open draft, read 2026-12-02. Waits on four user calls: `d2c10576-domain-readme` and `d2c10576-domain-manager` (documentation), `d2c10576-domain-art-of-memory` and `d2c10576-domain-home-projects` (decision).
+
 ## Related
 
 - [unclaimed-docs-i3r4dt](unclaimed-docs-i3r4dt.md): gives every governed document in web-tools a program; this record would give subject-matter repositories one.
@@ -72,3 +76,4 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
 - 2026-12-02: The owner answered question 1 (all content repositories, largely pension and budget) and, by the opening message, question 5; recorded under Decisions, with membership added as question 6. Next: Sessions starts the Domain standing session and hands it the lead; the new lead answers question 6 first, then drafts `programs/domain/` and the `.web-tools.json` entry for the owner's sign-off.
 - 2026-12-02: Lead handed from the Sessions standing session (session_01Ug8CX9xPk1ZyngCSXmxb2a) to the Domain standing session (session_01Ug8CXBMPPA7MBQvis543tg), started at the owner's request with a brief to answer question 6, take positions on questions 2 to 4, and draft `programs/domain/` for sign-off. Next: the Domain lead reads each candidate repository and records its membership position.
 - 2026-12-02: The Domain lead read the eleven candidates and three boundary repositories, and added its position on questions 2, 3, 4 and 6 (membership: seven members, five satellites covered through their parents). Next: the Domain lead drafts `programs/domain/` on `claude/domain-program` and puts art-of-memory and home to the owner as decision calls.
+- 2026-12-02: The Domain lead opened web-tools#1721 with the draft charter, manager file, icon and declaration (governs `pages/wsl-sync/` and the two WSL kits). The peeves critic passed the charter on run 9 and the manager file on run 4. Filed two documentation user calls and two decision user calls (art-of-memory kept as a member; home kept out, its four domain folders named as related). Next: the owner answers the four user calls; the Domain lead then revises or merges #1721.
