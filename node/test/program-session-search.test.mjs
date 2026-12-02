@@ -181,6 +181,16 @@ test('an id, a link or a sha names its session; a sha also reads the commit acro
   assert.equal(el.querySelector('[data-search-named-hit]').getAttribute('href'), '../pages/session.html#id=cccc3333', 'a link marks nothing');
 });
 
+test('a tab tapped over the answer clears the box and shows the tab', async () => {
+  await search('release');
+  el.querySelector('[data-program-tab="changes"]').click();
+  for (let i = 0; i < 30 && shown(el.querySelector('[data-program-search-results]')); i++) await tick();
+  assert.equal(data.sfQ, '');
+  assert.equal(window.__shell.programTab, 'changes');
+  assert.ok(shown(el.querySelector('[data-program-body]')));
+  window.__shell.programTab = ''; await tick(3);
+});
+
 test('clearing the box returns the tab, and a stale answer is dropped', async () => {
   data.sfQ = 'first'; const a = data.sfRun(true);
   data.sfQ = 'second'; const b = data.sfRun(true);
