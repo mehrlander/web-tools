@@ -103,7 +103,7 @@ lib/kits/session-evidence.js,SessionEvidence,"Lossless local-session evidence, i
 lib/kits/session-export.js,sessionExport,"a session as a list of exchanges, plus the pure function that turns any part of one into markdown.",1630,no,no,6,yes
 lib/kits/session-index.js,SessionIndex,"a token index over what sessions SAID, so the exhaustive pass stops costing the whole store.",419,no,no,9,yes
 lib/kits/session-record.js,SessionRecord,"A session record, whole however it is stored.",102,no,no,3,yes
-lib/kits/session-render.js,sessionRender,a session record as a readable conversation.,1758,no,no,5,yes
+lib/kits/session-render.js,sessionRender,a session record as a readable conversation.,1764,no,no,5,yes
 lib/kits/session-usage.js,SessionUsage,a session record as what each prompt cost and how much context it left behind.,256,no,no,5,yes
 lib/kits/sessions-crawl.js,SessionsCrawl,"The sessions crawl as a kit: the pass that folds the per-session records under sessions/ in the private registry into state/sessions.json, its phone copy…",253,no,no,1,yes
 lib/kits/shortcut-evidence.js,ShortcutEvidence,the device's return channel read as outpost evidence.,176,no,no,2,yes
