@@ -163,7 +163,7 @@ node/render/scenarios/entities-stub.mjs,"pages/entities.html against the committ
 node/render/scenarios/estate-card-demo.mjs,screenshot driver: render the estate's Repos grid with seeded entries,node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/estate-crawl-progress.mjs,"Branches or Sessions mid-crawl: the pane seeded, then the shell's progress slot written by hand",node/render/scenarios,61,driver,,no,no,no
 node/render/scenarios/estate-jots.mjs,the estate's Jots view with a populated pile,node/render/scenarios,89,driver,,no,no,no
-node/render/scenarios/estate-lists.mjs,"the whole Lists pane with created lists between Jot and Ping, plus switches for the new-list and settings forms",node/render/scenarios,82,driver,,no,no,no
+node/render/scenarios/estate-lists.mjs,"the whole Lists pane with created lists between Jot and Ping, plus switches for the new-list and settings forms",node/render/scenarios,120,driver,,no,no,no
 node/render/scenarios/estate-open.mjs,Activity's Open view seeded token-free so the list renders headlessly,node/render/scenarios,205,driver,node/render/scenarios/estate-crawl-progress.mjs,no,no,no
 node/render/scenarios/estate-pins.mjs,the Lists pane with the Pin block populated above To-do and Jot,node/render/scenarios,93,driver,,no,no,no
 node/render/scenarios/estate-rows.mjs,the grouped-grid Repos view with a nested companion card,node/render/scenarios,88,driver,,no,no,no
@@ -396,7 +396,7 @@ skills/hooks/refresh-plugin.sh,"moves the portable plugin's pin to the tip of we
 skills/hooks/reply-check.py,"sends the final reply back once at Stop: a closing ⚖️ call with no Recommended: clause, or a page committed this turn with no render link",skills/hooks,205,hook:Stop,,no,no,yes
 skills/hooks/send-later-guard.sh,refuses a scheduled check-in other than the check-in hook's: denies any other send_later under any server spelling and points at create_trigger for a reminder actually asked for,skills/hooks,72,hook:PreToolUse,,no,no,yes
 skills/hooks/session-activity.py,,skills/hooks,255,hook:SessionEnd,,no,yes,yes
-skills/hooks/session-detail-caption.py,"prints the session detail caption a reply closes with at each prompt, and again after a Bash call that changes its count of documentation edits awaiting sign-off",skills/hooks,793,hook:UserPromptSubmit,skills/hooks/check-in.py;skills/hooks/topic-context.py,yes,yes,yes
+skills/hooks/session-detail-caption.py,"prints the session detail caption a reply closes with at each prompt, and again after a Bash call that changes its count of documentation edits awaiting sign-off",skills/hooks,796,hook:UserPromptSubmit,skills/hooks/check-in.py;skills/hooks/topic-context.py,yes,yes,yes
 skills/hooks/session-dispatch.sh,the plugin's dispatcher: runs every checkout's own session-*.sh whatever the project root is,skills/hooks,251,hook:SessionStart,,no,yes,yes
 skills/hooks/session-record.sh,writes a session receipt at Stop where a checkout declares a sessions store; inert elsewhere,skills/hooks,103,hook:Stop,,no,no,yes
 skills/hooks/standing-compact-window.py,raises autoCompactWindow in ~/.claude/settings.json to 400000 at session start when the session is a program's standing session,skills/hooks,150,hook:SessionStart,,yes,no,yes
