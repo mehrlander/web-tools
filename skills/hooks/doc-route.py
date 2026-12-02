@@ -165,6 +165,7 @@ class Checkout:
         self.root = root
         self.notes = []
         self.blind = []     # what was not read, so holders may be unseen
+        self.in_ci = False  # CI never reads the private store, by design
         url = (git(root, "remote", "get-url", "origin") or "").strip()
         m = re.search(r"([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
         self.repo = f"{m.group(1)}/{m.group(2)}" if m else ""
@@ -202,8 +203,11 @@ class Checkout:
             return self._calls
         found = store_calls(self.root)
         if found is None:
-            self.notes.append("No user-call store checkout was found, so open calls were not read.")
-            self.blind.append("open user calls were not read")
+            if self.in_ci:
+                self.blind.append("open user calls are not read in CI")
+            else:
+                self.notes.append("No user-call store checkout was found, so open calls were not read.")
+                self.blind.append("open user calls were not read")
             return self._calls
         for c in found:
             if c.get("status") != "open":
@@ -438,6 +442,7 @@ def ci(base, head, branch):
     trailer, which may still be approved by a user call CI cannot read."""
     co = Checkout(".")
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
+    co.in_ci = True
     rows = [l.split("\t") for l in (git(co.root, "diff", "--name-status", "--find-renames", f"{base}...{head}")
                                     or "").splitlines()]
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""
