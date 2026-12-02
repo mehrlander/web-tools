@@ -33,6 +33,10 @@ The owner raised it in the Search standing session on 2026-12-02, starting from 
 5. **One declaration.** Whether a view declares its search once (kind, prefix, how to seed its box, inline handler if any), and Ctrl+F, the magnifier, the `?` guide and the sidebar prefixes all read that one declaration.
 6. **Holding it.** Whether a test presses Ctrl+F on every view and checks the declared kind against the pattern, as `app-typeahead.test.mjs` holds the box list today.
 
+## Starting material
+
+- [Search by view](materials/view-search-9l12tr/inventory.md): one row per view, tab and deck (101 addresses, read 2026-12-02 at `main` 9afb128e7), giving the declared layout pattern, the search kind each has, whether its box hoists into the header magnifier, what Ctrl+F did there when pressed headless, its refresh control, and the kind Question 1's option (A) implies, with each gap flagged.
+
 ## Prior discussion
 
 - The owner, 2026-12-02 22:11 UTC, in the Search standing session ([a5dce315](https://mehrlander.github.io/web-tools/pages/session.html#id=a5dce315)): "I'm thinking whether we could have the main app search bar allow for a session: search which would possibly just do what a search on the Sessions page does. Actually, that raises the question of whether we have like a defined search process for a variety of pages like that one and other ones. which is accessible through Control-F or through the icon button in the main toolbar. Because one might imagine then if there's a special search defined for a view, that using the prefix of the view generally should be able to basically replicate what that search would do."
@@ -51,3 +55,4 @@ The owner raised it in the Search standing session on 2026-12-02, starting from 
 ## Progress log
 
 - 2026-12-02: Opened by the Search standing session at the owner's request, joining the sidebar prefix question to the search contract per the owner's 22:33 UTC message, with the Content program as lead (it keeps html-style and the layout patterns). Next: the Search standing session adds a per-view inventory (pattern, search kind, Ctrl+F result, magnifier) as starting material; the Content standing session takes a position on the Questions.
+- 2026-12-02: The Search standing session added the per-view inventory as [starting material](materials/view-search-9l12tr/inventory.md). Of 101 addresses, 41 have a list-like pattern and no filter, 2 have a document and no find in page, 28 declare no pattern, and on 2 (Inquiries, the Map's Comments tab) a filter box exists but is hidden and neither Ctrl+F nor the magnifier reaches it. Ctrl+F reached a box on 32 addresses and went to the browser in both decks measured (the branch takeover and the file viewer). Next: the Content standing session takes a position on the Questions.
