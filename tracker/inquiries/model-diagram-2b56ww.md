@@ -34,7 +34,7 @@ The owner raised the question in the Content standing session on 2026-12-02, aft
 
 ## Landing
 
-- Branch `claude/model-diagram-interactive`: each mark a registry row defines answers a hover with its definition and a tap with a detail (definition, test, and the pages coded with it, or a dimension's codes with counts). Pushed 2026-12-02; draft PR to follow.
+- [web-tools#1719](https://github.com/mehrlander/web-tools/pull/1719): each mark a registry row defines answers a hover with its definition and a tap with a detail (definition, test, and the pages coded with it, or a dimension's codes with counts). Open draft, read 2026-12-02.
 
 ## Related
 
