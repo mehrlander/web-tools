@@ -3,8 +3,9 @@ id: glossary-4xug5z
 title: Keep an estate glossary of terms, their senses and their usage
 status: open
 initiative: clarify-terminology
+program: alignment
 opened: 2026-11-30
-branch: claude/docs-glossary
+branch: claude/docs/docs.glossary
 ---
 # Keep an estate glossary of terms, their senses and their usage
 
@@ -23,7 +24,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 ## Landing
 - [web-tools#1483](https://github.com/mehrlander/web-tools/pull/1483): the glossary data and the Map tab. Merged 2026-11-28.
 - [web-tools#1557](https://github.com/mehrlander/web-tools/pull/1557): adds the term "inquiry". Merged 2026-11-30.
-- [web-tools#1526](https://github.com/mehrlander/web-tools/pull/1526): `docs/glossary/README.md`, held for wording. Open draft; CI passes.
+- [web-tools#1526](https://github.com/mehrlander/web-tools/pull/1526): `docs/glossary/README.md`, held for wording. Closed unmerged 2026-12-01 02:15Z; the README now waits on the folder branch `claude/docs/docs.glossary`, [web-tools#1609](https://github.com/mehrlander/web-tools/pull/1609), open draft.
 - The Glossary row of `programs/alignment/README.md`: moved by Alignment on 2026-11-30 from its folder branch, [web-tools#1569](https://github.com/mehrlander/web-tools/pull/1569), to web-tools#1526, beside the README it links.
 
 ## Progress log
@@ -31,3 +32,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-11-30: Root cause of web-tools#1569's failing check: the test `programs-manifest.test.mjs` reports that `programs/alignment/README.md` links `../../docs/glossary/README.md`, a file only web-tools#1526 holds. Until the glossary README is on `main`, Alignment's charter cannot merge alone. Sent to the Alignment standing session.
 - 2026-11-30: Alignment moved the Glossary row onto web-tools#1526, so web-tools#1569 no longer depends on it; `programs-manifest.test.mjs` passes locally with the row removed, by Alignment's report. CI on web-tools#1569's new head [`e086a7c9`](https://github.com/mehrlander/web-tools/commit/e086a7c9) was running at 09:36Z.
 - 2026-11-30: Next: the owner rules on the glossary README call, which now covers the README and the row on one branch.
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1526's state corrected and `branch:` moved to `claude/docs/docs.glossary` (web-tools#1609). The Decisions note on which branch the call names is now stale on both branches; Decisions are left as written. web-tools#1609 holds the README but not the Glossary row of `programs/alignment/README.md`, and this pass did not find the row on `main`, `claude/docs/programs.alignment` or `claude/docs/docs.glossary`. Next: Alignment says where the Glossary row is held; the owner rules on the glossary README call.

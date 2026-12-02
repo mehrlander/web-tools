@@ -120,6 +120,68 @@ class RuntimeChecks(unittest.TestCase):
         self.assertBlocked('producer-operation-unsettled', runtime._producer_record,
                            self.root, self.state, [], self.witness)
 
+    def producer_fixture(self, holder='idle'):
+        tools = self.base / 'private-pin' / 'sessions' / 'tools'
+        tools.mkdir(parents=True, exist_ok=True)
+        names = {}
+        for name in ('poll_followup.py', 'workspace_writer_bridge.py', 'workspace_writer_terminal.py',
+                     'gemini_followup.py', 'errand_runner.py', 'watch_scan.py', 'schedule_runner.py'):
+            raw = ('# pinned fixture ' + name + '\n').encode()
+            (tools / name).write_bytes(raw)
+            names[name] = hashlib.sha256(raw).hexdigest()
+        parent = {'pid': 24680, 'creationFiletime': '256', 'image': str(self.base / 'python.exe')}
+        module = Path(self.witness['workerRoot']) / 'workspace_writer.py'
+        value = {'schemaVersion': 1, 'protocol': 1, 'producer': 'web-tools-private/poll_followup',
+            'root': str(self.root), 'state': str(self.state), 'rootIdentity': writer.store_identity(self.root),
+            'jobs': [], 'holderState': holder, 'parent': parent, 'sessionId': 'fixture-private-parent',
+            'namespace': str(self.state / 'workspace-dispatch.lock'), 'installedProtocolPath': str(module),
+            'installedProtocolSha256': hashlib.sha256(module.read_bytes()).hexdigest(),
+            'toolsDirectory': str(tools), 'sourceFiles': names, 'dispatcherSource': str(tools / 'poll_followup.py')}
+        (tools / '.workspace-parent-pin.json').write_text(json.dumps(
+            {'sessionId': value['sessionId'], 'parent': parent, 'sourceFiles': names}), encoding='utf-8')
+        directory = self.state / 'workspace-producers'
+        directory.mkdir(exist_ok=True)
+        record = directory / 'private-poller.json'
+        record.write_text(json.dumps(value), encoding='utf-8')
+        rows = [] if holder == 'stopped' else [{'Name': 'python.exe', 'ProcessId': parent['pid'],
+            'CreationFiletime': parent['creationFiletime'],
+            'CommandLine': 'python ' + shlex.quote(value['dispatcherSource']) + ' --daemon'}]
+        def processes(pid):
+            return self.live if pid == self.live['pid'] else parent if pid == parent['pid'] and holder == 'idle' else None
+        return value, record, rows, processes
+
+    def test_registered_producer_accepts_exact_verified_companion_protocol(self):
+        for holder in ('idle', 'stopped'):
+            with self.subTest(holder=holder):
+                _value, _record, rows, processes = self.producer_fixture(holder)
+                with patch.object(runtime, '_process_identity', side_effect=processes):
+                    runtime._verify_witness(self.witness, self.root, self.state)
+                    result = runtime._producer_record(self.root, self.state, rows, self.witness)
+                self.assertEqual(result['state'], holder)
+                self.assertEqual(result['verifiedParents'], 1 if holder == 'idle' else 0)
+
+    def test_byte_identical_protocol_mirror_is_not_the_registered_companion_path(self):
+        value, record, rows, processes = self.producer_fixture()
+        mirror = self.package / 'worker' / 'workspace_writer.py'
+        self.assertEqual(mirror.read_bytes(), Path(value['installedProtocolPath']).read_bytes())
+        value['installedProtocolPath'] = str(mirror)
+        record.write_text(json.dumps(value), encoding='utf-8')
+        with patch.object(runtime, '_process_identity', side_effect=processes):
+            runtime._verify_witness(self.witness, self.root, self.state)
+            self.assertBlocked('producer-code-changed', runtime._producer_record,
+                               self.root, self.state, rows, self.witness)
+
+    def test_verified_protocol_path_preserves_native_generation_and_source_pin_gates(self):
+        value, _record, rows, processes = self.producer_fixture()
+        with patch.object(runtime, '_process_identity', side_effect=lambda pid:
+                {**processes(pid), 'creationFiletime': '257'} if pid == value['parent']['pid'] else processes(pid)):
+            self.assertBlocked('producer-process-changed', runtime._producer_record,
+                               self.root, self.state, rows, self.witness)
+        (Path(value['toolsDirectory']) / 'errand_runner.py').write_bytes(b'# changed pinned source\n')
+        with patch.object(runtime, '_process_identity', side_effect=processes):
+            self.assertBlocked('producer-code-changed', runtime._producer_record,
+                               self.root, self.state, rows, self.witness)
+
     def test_only_current_companion_children_are_public_adoption(self):
         script = self.package / 'companion' / 'worker' / 'workspace_writer.py'
         row = {'ProcessId': 98765, 'ParentProcessId': self.witness['pid'], 'Name': 'python3.11.exe', 'CreationFiletime': '129',

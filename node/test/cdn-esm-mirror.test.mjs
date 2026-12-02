@@ -19,7 +19,7 @@ import { readdirSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parse } from 'acorn';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { resolveCdn } from '../render/cdn.mjs';
 
 const serve = pkg => resolveCdn(`https://esm.sh/${pkg}`, repoRoot);
