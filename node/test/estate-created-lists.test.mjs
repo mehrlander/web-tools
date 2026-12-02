@@ -61,7 +61,9 @@ window.__shell = {
   goListsTab(tab) { this.listsTab = tab; },
 };
 
+// vanilla-bundle for window.esc, which a row's note escapes (noteHtml).
 const Alpine = await startAlpine(window, [
+  'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
   'lib/kits/notes.js',
@@ -338,4 +340,67 @@ test('the jot writer keeps the file’s other top-level keys', async () => {
   await data.addJot();
   assert.equal(saved('lists/jot.json').owner, 'me');
   assert.equal(saved('lists/jot.json').items.length, 1);
+});
+
+// ── A row reads before it edits ──────────────────────────────────────────────
+// The rows are real DOM here (estate() writes its own template). A tap on a
+// row opens it for reading: the note runs in full and the pencil shows. It
+// does not open the edit form, which only the pencil does.
+const doc = window.document;
+const settle = async () => { await Alpine.nextTick(); await new Promise(r => setTimeout(r, 30)); };
+const rowOf = (text) => [...doc.querySelectorAll('[data-pattern="list"] > [data-part="item"]')]
+  .find(el => el.textContent.includes(text));
+
+test('a tap on a row opens it for reading, and only the pencil opens the edit form', async () => {
+  seed();
+  FILES['lists/aphorisms.json'] = json({ title: 'Aphorisms', icon: 'quotes', items: [
+    { id: 'l2', text: 'Testing beats guessing.', note: 'Run the check.', created_at: '2026-10-18T00:00:00Z' },
+    { id: 'l3', text: 'Reducing documentation is a virtue.', created_at: '2026-10-19T00:00:00Z' },
+  ] });
+  window.__shell.view = 'lists';
+  await data.loadCreatedLists(reg());
+  data.goList('aphorisms');
+  await settle();
+
+  const row = rowOf('Testing beats guessing.');
+  assert.ok(row, 'the row rendered');
+  const note = row.querySelector('[data-part="note"]');
+  assert.ok(note.className.includes('line-clamp-2'), 'a closed row clamps its note');
+  assert.equal(row.querySelector('i.ph-quotes'), null, 'no icon column repeating the tab');
+
+  row.querySelector('[data-part="read"] p').click();
+  await settle();
+  assert.equal(data.editId, null, 'a tap does not edit');
+  assert.equal(row.dataset.open, 'true');
+  assert.ok(!row.querySelector('[data-part="note"]').className.includes('line-clamp-2'), 'an open row shows the whole note');
+  assert.ok(!row.querySelector('[data-part="edit"]').className.includes('hover:none'), 'the pencil shows on a touch screen once the row is open');
+
+  rowOf('Reducing documentation').querySelector('[data-part="read"] p').click();
+  await settle();
+  assert.equal(row.dataset.open, 'false', 'one row is open at a time');
+
+  const other = rowOf('Reducing documentation');
+  other.querySelector('[data-part="edit"]').click();
+  await settle();
+  assert.equal(data.editId, 'l3', 'the pencil opens the edit form');
+  assert.ok(other.querySelector('textarea'));
+  data.cancelEdit();
+  data.leaveList();
+  assert.equal(data.createdOpenId, '', 'leaving the list closes the open row');
+});
+
+test('a list that cites ids leads the text with the id, not a column of its own', async () => {
+  seed();
+  FILES['lists/peeves.json'] = json({ title: 'Peeves', icon: 'prohibit', show_id: true,
+    items: [{ id: 'P01', text: 'Documentation bloat', note: 'Instructions growing.' }] });
+  window.__shell.view = 'lists';
+  await data.loadCreatedLists(reg());
+  data.goList('peeves');
+  // The stub shell's listsTab is not reactive, so the rows are drawn again by hand.
+  data.createdLists = [...data.createdLists];
+  await settle();
+  const row = rowOf('Documentation bloat');
+  const id = row.querySelector('[data-part="id"]');
+  assert.equal(id.textContent, 'P01');
+  assert.equal(id.parentElement.tagName, 'P', 'the id runs inside the title line');
 });

@@ -13,17 +13,27 @@
 //
 // Query switches, read from the page's own query string:
 //   pick=words        put Useful words and phrases on screen (default Aphorisms)
+//   pick=peeves       put Peeves on screen, a list that shows its ids
+//   pick=finds        put Finds on screen, notes carrying links
 //   form=new          open the new-list form
 //   form=settings     open the settings form for the list on screen
 //   done=1            turn on check-off for Aphorisms and check one item
+//   open=1            open the list's second row for reading, as a tap does
 const h = (n) => new Date(Date.now() - n * 36e5).toISOString();
+
+// The switches are read from the shot's own --query, since the app rewrites
+// its address on boot and drops keys it does not know.
+const argQuery = () => {
+  const i = process.argv.indexOf('--query');
+  return i > 0 ? process.argv[i + 1] : '';
+};
 
 export default async function (page) {
   await page.waitForSelector('[x-data*="estate"]', { timeout: 15000 });
   await page.waitForTimeout(1200);
   await page.evaluate(async (seed) => {
     if (!window.Lists && window.gh?.load) await window.gh.load('kits/lists.js');
-    const q = new URLSearchParams(location.search);
+    const q = new URLSearchParams(seed.query);
     const data = Alpine.$data(document.querySelector('[x-data*="estate"]'));
     data.authed = true;
     data.hasToken = () => true;
@@ -41,12 +51,15 @@ export default async function (page) {
       a.items[0] = { ...a.items[0], done: true, done_at: new Date().toISOString() };
     }
     data.createdLists = lists;
-    window.__shell.goListsTab(q.get('pick') === 'words' ? 'useful-words-and-phrases' : 'aphorisms');
+    const pick = { words: 'useful-words-and-phrases', peeves: 'peeves', finds: 'finds' }[q.get('pick')];
+    window.__shell.goListsTab(pick || 'aphorisms');
     await new Promise(r => setTimeout(r, 0));
     if (q.get('form') === 'new') { data.openCreatedNew(); data.createdNewTitle = 'Groceries'; data.createdNewIcon = 'shopping-cart'; }
     if (q.get('form') === 'settings') data.toggleCreatedSettings();
+    if (q.get('open')) data.toggleCreatedOpen(data.createdRows(data.createdList)[1]);
     await new Promise(r => setTimeout(r, 500));
   }, {
+    query: argQuery(),
     pins: [
       { id: 'p1', target: 'mehrlander/home:chron/2026/08/2026-08-07-merge-methods-and-ancestry.md',
         title: 'Merge methods and ancestry',
@@ -74,6 +87,23 @@ export default async function (page) {
         items: [
           { id: 'l4', text: 'Testing beats guessing.', note: 'When a question can be settled by running a check, run it instead of reasoning toward the likely answer.', created_at: h(10) },
           { id: 'l5', text: 'Reducing documentation is a virtue.', created_at: h(5) },
+        ] },
+      { path: 'lists/peeves.json',
+        header: { title: 'Peeves', icon: 'prohibit', show_id: true, edit: 'propose' },
+        items: [
+          { id: 'P01', text: 'Documentation bloat', note: 'Instructions growing through rationale, excess detail, history and comments that explain readable code.' },
+          { id: 'P04', text: 'Chat style', note: 'Carefully avoid the informal voice of online writing. The best model is a statement of facts from a legal brief: short, crisp sentences, using common terms in their most basic sense.' },
+          { id: 'P05', text: 'Vague writing', note: 'Claims a reader cannot check, unnamed subjects and pronouns whose referent is unclear.' },
+          { id: 'P30', text: 'Unasked documentation edits' },
+        ] },
+      { path: 'lists/finds.json',
+        header: { title: 'Finds', icon: 'binoculars' },
+        items: [
+          { id: 'f-concerns', text: 'Areas recast as concerns', note: '[Discovery session](https://mehrlander.github.io/web-tools/pages/session.html#id=8873f981): outline only in chat', created_at: h(4) },
+          { id: 'f-list-table', text: 'Merging Sessions List and Table', note: "[Content's inquiry](https://github.com/mehrlander/web-tools/pull/1630), not yet on main", created_at: h(5) },
+          { id: 'f-release-button', text: 'Calls view Release button', note: '[A worker](https://mehrlander.github.io/web-tools/pages/session.html#id=3485aecb) in [#1632](https://github.com/mehrlander/web-tools/pull/1632); label from [Alignment](https://mehrlander.github.io/web-tools/pages/session.html#id=c145e062)', created_at: h(6) },
+          { id: 'f-basho', text: 'The Basho frog persona', note: '[Proposed](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) 11/14, [dropped](https://github.com/mehrlander/web-tools/pull/1413) 11/21', created_at: h(7) },
+          { id: 'f-x', text: 'Where the session rail went', created_at: h(8) },
         ] },
     ],
   });
