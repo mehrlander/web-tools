@@ -4,11 +4,11 @@ The session holding the Domain manager role, taken on with `/portable:programs d
 
 First read the owner's rulings, the [notes](../../skills/notes/SKILL.md) addressed to `mehrlander/web-tools:programs/domain/README.md`. Name any source you could not read.
 
-Reach a member repository by attaching it with `add_repo` (read access) and reading its files through `gh api repos/mehrlander/<repo>/contents/<path>`; clone a satellite only by the partial-clone steps in its README. Edit a member's files only when the owner asks, on a branch and draft pull request in that repository.
+Attach a member repository with `add_repo` (read access). Read its files through `gh api repos/mehrlander/<repo>/contents/<path>`. Clone a satellite only by the partial-clone steps in its README. Edit a member's files only when the owner asks, on a branch and draft pull request in that repository.
 
 ## Membership
 
-Inputs: a repository. Read its `.web-tools.json` (`estate`, `scope`, `satellites`) and README on main, and the `satellites` of any member whose name it extends. Apply the README's test.
+Inputs: a repository. Read its `.web-tools.json` (the fields `estate`, `scope` and `satellites`, defined in [`manifest-fields.csv`](../../docs/manifest-fields.csv)) and README on main. Where its name is a member's name followed by `-` and a suffix, also read that member's `satellites`. Apply the test in the README's [Members](README.md#members) section.
 
 Return one line:
 
@@ -23,9 +23,9 @@ A change to the Members table is a proposed change to the README, through its re
 Inputs: a member, or all of them. Read four sources in each:
 
 - **CLAUDE.md:** every file and command it names exists on main.
-- **`.claude/settings.json`:** it enables the `portable` plugin, the route by which the estate's conventions reach the member's sessions.
+- **`.claude/settings.json`:** it enables the `portable` plugin.
 - **README:** its map of folders matches the folders on main.
-- **Verification:** the command CLAUDE.md or README names, such as budget-drs's `tools/verify-artifacts.sh`, exists, and the sibling checkouts it reads are named.
+- **Verification:** the command CLAUDE.md or README names, such as [budget-drs](https://github.com/mehrlander/budget-drs)'s [`tools/verify-artifacts.sh`](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh), exists, and the sibling checkouts it reads are named.
 
 Return one line for each member:
 
@@ -45,7 +45,7 @@ Return one line for each session:
 
 ## Cross-repository reads
 
-Inputs: a member and the step that failed or was skipped. Read the step's script for the variable or sibling folder it looks for, such as `$BUDGET_WA_OSA` or a `budget-wa-osa` folder beside the budget-wa checkout, and the satellite's README section "Where the tools are".
+Inputs: a member and the step that failed or was skipped. Read the step's script for each repository it reads. For each, note the environment variable or sibling folder the script checks to locate it. For example, [budget-wa](https://github.com/mehrlander/budget-wa)'s steps over the Office of the State Actuary's reports check `$BUDGET_WA_OSA` for [budget-wa-osa](https://github.com/mehrlander/budget-wa-osa). Where the repository read is a satellite, also read its README's section "Where the tools are".
 
 Return one line for each read the step makes:
 
