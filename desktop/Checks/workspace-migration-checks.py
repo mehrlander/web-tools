@@ -48,7 +48,132 @@ def idle(_path, _profile, **_kwargs):
     return {'allow': True, 'reason': None}
 
 
+class CanonicalAdmissionChecks(unittest.TestCase):
+    def deadline(self, remaining=240, fingerprint='a' * 64):
+        return {'scope': 'ordinary-primary', 'observedAt': 1000, 'expiresAt': 1300,
+                'remainingSeconds': remaining, 'receiptFingerprint': fingerprint}
+
+    def test_missing_receipt_uses_strict_baseline_without_opting_in(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline', return_value=None), \
+                patch.object(migration.workspace_activity, 'probe', return_value={'allow': True}) as probe:
+            self.assertTrue(migration._activity('fixture', None, 'state', None, canonical_primary=True)['allow'])
+            probe.assert_called_once_with('fixture', None, state='state')
+
+    def test_valid_receipt_is_revalidated_before_and_after_explicit_ordinary_probe(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline',
+                          side_effect=[self.deadline(240), self.deadline(239)]) as deadline, \
+                patch.object(migration.workspace_activity, 'probe', return_value={'allow': True}) as probe:
+            self.assertTrue(migration._activity('fixture', None, 'state', None, canonical_primary=True)['allow'])
+            self.assertEqual(deadline.call_count, 2)
+            probe.assert_called_once_with('fixture', None, state='state', canonical_scope='ordinary-primary')
+
+    def test_receipt_with_insufficient_scan_margin_never_starts_probe(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline',
+                          return_value=self.deadline(migration.CANONICAL_MIN_REMAINING_SECONDS - 1)), \
+                patch.object(migration.workspace_activity, 'probe') as probe:
+            result = migration._activity('fixture', None, 'state', None, canonical_primary=True)
+            self.assertEqual(result, {'allow': False, 'reason': 'activity-uncertain'})
+            probe.assert_not_called()
+
+    def test_receipt_disappearance_replacement_and_elapsed_margin_block(self):
+        for after in (None, self.deadline(239, 'b' * 64),
+                      self.deadline(migration.CANONICAL_MIN_REMAINING_SECONDS - 1)):
+            with self.subTest(after=after), \
+                    patch.object(migration.workspace_activity, 'canonical_interruption_deadline',
+                                 side_effect=[self.deadline(), after]), \
+                    patch.object(migration.workspace_activity, 'probe', return_value={'allow': True}):
+                result = migration._activity('fixture', None, 'state', None, canonical_primary=True)
+                self.assertEqual(result, {'allow': False, 'reason': 'activity-uncertain'})
+
+    def test_default_family_and_recovery_style_calls_do_not_consume_receipt(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline') as deadline, \
+                patch.object(migration.workspace_activity, 'probe', return_value={'allow': False, 'reason': 'active-session'}) as probe:
+            self.assertFalse(migration._activity('fixture', None, 'state', None)['allow'])
+            deadline.assert_not_called()
+            probe.assert_called_once_with('fixture', None, state='state')
+
+    def test_receipt_never_overrides_other_activity_or_probe_failure(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline', return_value=self.deadline()), \
+                patch.object(migration.workspace_activity, 'probe', return_value={'allow': False, 'reason': 'active-session'}):
+            self.assertEqual(migration._activity('fixture', None, 'state', None, canonical_primary=True),
+                             {'allow': False, 'reason': 'active-session'})
+
+    def test_isolated_injected_probe_keeps_original_interface_and_no_native_receipt_reads(self):
+        calls = []
+        def fixture(path, profile, *, state):
+            calls.append((path, profile, state))
+            return {'allow': True}
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline') as deadline:
+            self.assertTrue(migration._activity('fixture', None, 'state', fixture, canonical_primary=True)['allow'])
+            self.assertEqual(calls, [('fixture', None, 'state')])
+            deadline.assert_not_called()
+
+
 class MetadataConsumerChecks(unittest.TestCase):
+    def test_only_plain_absolute_missing_foreign_admin_is_isolated_without_changing_material(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-dangling-consumer-') as temporary:
+            root = Path(temporary).resolve() / 'gh'
+            source, foreign, consumer = root / 'project', root / 'project-other', root / 'orphan'
+            for path in (source / '.git', foreign / '.git', consumer):
+                path.mkdir(parents=True)
+            missing = foreign / '.git' / 'worktrees' / 'missing'
+            marker = consumer / '.git'
+            original = 'gitdir: ' + str(missing) + '\n'
+            marker.write_text(original)
+            result = migration._consumers(root, source)
+            self.assertEqual(result['isolatedDanglingConsumers'],
+                             [{'checkout': str(consumer), 'administrationPath': str(missing),
+                               'reason': 'missing-unrelated-administration'}])
+            self.assertEqual(marker.read_text(), original)
+            self.assertFalse(missing.exists())
+            # A missing pointer into the moving store remains a consumer.
+            marker.write_text('gitdir: ' + str(source / '.git' / 'worktrees' / 'missing') + '\n')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumers(root, source)
+            self.assertEqual(error.exception.reason, 'unregistered-metadata-consumer')
+
+    def test_relative_missing_and_existing_foreign_admins_keep_strict_inspection(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-dangling-relative-') as temporary:
+            root = Path(temporary).resolve() / 'gh'
+            source, consumer, foreign = root / 'project', root / 'orphan', root / 'foreign'
+            (source / '.git').mkdir(parents=True)
+            consumer.mkdir()
+            foreign.mkdir()
+            marker = consumer / '.git'
+            marker.write_text('gitdir: ../foreign/missing\n')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumers(root, source)
+            self.assertEqual(error.exception.reason, 'consumer-evidence-unavailable')
+            marker.write_text('gitdir: ' + str(foreign) + '\n')
+            (foreign / 'commondir').write_text(str(source / '.git') + '\n')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumers(root, source)
+            self.assertEqual(error.exception.reason, 'unregistered-metadata-consumer')
+
+    def test_missing_admin_cannot_be_isolated_in_moving_or_canceled_unsafe_paths(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-dangling-scopes-') as temporary:
+            root = Path(temporary).resolve()
+            source, consumer = root / 'project', root / 'orphan'
+            source.mkdir()
+            consumer.mkdir()
+            for target in (source / 'main' / 'missing', source / 'archive' / 'missing',
+                           source / 'worktrees' / 'missing'):
+                self.assertIsNone(migration._isolated_missing_admin(str(target), consumer, [source]))
+            file = root / 'file'
+            file.write_text('preserve')
+            self.assertIsNone(migration._isolated_missing_admin(str(file / '..' / 'missing'), consumer, [source]))
+            with self.assertRaises(migration.MigrationError):
+                migration._isolated_missing_admin(str(file / 'missing'), consumer, [source])
+            link = root / 'link'
+            try:
+                link.symlink_to(consumer, target_is_directory=True)
+            except OSError:
+                if os.name != 'nt' or subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(consumer)],
+                                                   capture_output=True).returncode:
+                    self.skipTest('Fixture symlink and junction creation are unavailable.')
+            with self.assertRaises(migration.MigrationError):
+                migration._isolated_missing_admin(str(link / 'missing'), consumer, [source])
+
     def short_path(self, path):
         if os.name != 'nt':
             self.skipTest('Windows 8.3 aliases are platform-specific.')

@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { resolveCdn, REPO } from '../render/cdn.mjs';
 
 const raw = (refAndPath, ref = null) =>
