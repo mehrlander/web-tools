@@ -1,6 +1,8 @@
 # Domain
 
-The Domain program covers the owner's content repositories: the repositories whose work is a body of subject matter rather than shared tools. Most of that subject matter is Washington pension and budget material. The program maintains each repository's membership record, instructions and verification. It also watches the sessions that work in those repositories. The files the Domain program governs in web-tools are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
+The Domain program covers the owner's content repositories, the owner's term for repositories whose work is a body of subject matter rather than shared tools. The [Content](../content/README.md) program is a different concern: writing rules, documents and pages. Most of that subject matter is Washington pension and budget material. The program maintains each repository's membership record, instructions and verification. It also watches the sessions that work in those repositories.
+
+The files the Domain program governs in web-tools are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
 
 ## Members
 
@@ -24,7 +26,7 @@ A satellite is a repository of fetched files that a member's scripts read by pat
 
 | Area | Covers |
 | --- | --- |
-| Cross-repository reads | what members read from one another and from satellites. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of [budget-wa](https://github.com/mehrlander/budget-wa), [spend-wa](https://github.com/mehrlander/spend-wa), [fn-data](https://github.com/mehrlander/fn-data), [legal-data](https://github.com/mehrlander/legal-data) and [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr). |
+| Data between members | what members read from one another and from satellites. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of [budget-wa](https://github.com/mehrlander/budget-wa), [spend-wa](https://github.com/mehrlander/spend-wa), [fn-data](https://github.com/mehrlander/fn-data), [legal-data](https://github.com/mehrlander/legal-data) and [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr). |
 | Pension bill pages | the web-tools pages under [`pages/wsl-sync/`](../../pages/wsl-sync/README.md), which display wa-bills data, and the kits that classify bills as pension-related, [`wsl-core.js`](../../lib/kits/wsl-core.js) and [`wsl.js`](../../lib/kits/wsl.js) |
 
 ## Processes
