@@ -39,6 +39,7 @@ Everything is read locally: the notes store at its origin/main as last fetched.
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -136,21 +137,66 @@ def _as_value(raw):
     return False
 
 
-def standoffs(repos):
-    """(checkout slug, path, parsed) for every standoff tracked in a checkout."""
-    out = []
+def _cache_path(root):
+    """A per-checkout cache under .git, which a commit never carries."""
+    rel = (git(root, "rev-parse", "--git-path", "web-tools-cache/anchors.json") or b"").decode().strip()
+    return (Path(root) / rel) if rel else None
+
+
+def standoffs(repos, root=None):
+    """(checkout slug, path, parsed) for every standoff tracked in a checkout.
+
+    A sibling checkout can hold gigabytes of JSON, and reading it all on every
+    commit is slow whenever it has left the page cache. Whether a file holds the
+    marker as a value is therefore kept per file, keyed by its size and
+    modification time as git keys its own index, and only a file whose stat
+    changed is read again.
+    """
+    at = _cache_path(root) if root else None
+    try:
+        old = json.loads(at.read_text(encoding="utf-8")) if at else {}
+    except (OSError, ValueError):
+        old = {}
+    new, out = {}, []
+    marker = STANDOFF.encode()
     for slug, d in repos.items():
-        found = git(d, "grep", "-l", "-F", STANDOFF, "--", "*.json")
-        for path in (found or b"").decode().splitlines():
+        listed = git(d, "ls-files", "-z", "--", "*.json")
+        for path in (listed or b"").decode("utf-8", "replace").split("\0"):
+            if not path:
+                continue
+            f = d / path
             try:
-                raw = (d / path).read_text(encoding="utf-8")
-                if not _as_value(raw):
+                st = f.stat()
+            except OSError:
+                continue
+            key = str(f)
+            stamp = [st.st_size, st.st_mtime_ns]
+            hit = old.get(key)
+            if hit and hit[:2] == stamp:
+                found = hit[2]
+            else:
+                try:
+                    raw = f.read_bytes()
+                except OSError:
                     continue
-                so = json.loads(raw)
+                found = marker in raw and _as_value(raw.decode("utf-8", "replace"))
+            new[key] = [*stamp, found]
+            if not found:
+                continue
+            try:
+                so = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if so.get("kind") == "standoff/1":
+            if isinstance(so, dict) and so.get("kind") == "standoff/1":
                 out.append((slug, path, so))
+    if at and new != old:
+        try:
+            at.parent.mkdir(parents=True, exist_ok=True)
+            tmp = at.with_name(f"{at.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(new, separators=(",", ":")), encoding="utf-8")
+            os.replace(tmp, at)
+        except OSError:
+            pass
     return out
 
 
@@ -252,7 +298,7 @@ def run(root, only_staged=False):
         if text is None and changes and changes.get(path, "").startswith("R "):
             detail = "the file was renamed to " + changes[path][2:]
         rows.append(row(v, "note", f"{repo}:{path}", what, detail))
-    for slug, where, so in standoffs(repos):
+    for slug, where, so in standoffs(repos, root):
         repo, path = target_of(slug, so)
         if changes is not None and (repo != here or path not in changes):
             continue

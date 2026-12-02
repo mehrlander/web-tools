@@ -82,6 +82,14 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Ordinary checks split the suite's files in three (node --test-shard), one
+    # part per runner. Measured on PR #1627: two parts took 1:56 and 2:18. An observed or
+    # preflight run needs one whole run, so it keeps a single unsplit job,
+    # shard 0.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && '[0]' || '[1, 2, 3]') }}
     # Main's observed suite took 570 seconds in run 46173042390. PR run
     # 46184956755 took 593 seconds overall, including 48 for repository checks.
     # Allow twelve minutes for ordinary checks and twenty for observed or
@@ -128,14 +136,17 @@ jobs:
         env:
           OBSERVE_FULL_RUN: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe) }}
           PREFLIGHT_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.preflight }}
+          SHARD: ${{ matrix.shard }}
         run: |
           if [ "$PREFLIGHT_FULL_RUN" = true ]; then
             npm run preflight
             git diff --exit-code HEAD --
           elif [ "$OBSERVE_FULL_RUN" = true ]; then
             npm run test:observe -- --out node/.test-observations/run.json
-          else
+          elif [ "$SHARD" = 0 ]; then
             npm test
+          else
+            npm test -- --test-shard=$SHARD/3
           fi
           node --input-type=module -e 'import os from "node:os"; import {dependencyFingerprint} from "./node/testing/records.mjs"; console.log("Verification runtime: " + JSON.stringify({node: process.versions.node, platform: process.platform, arch: process.arch, default_concurrency: Math.max(1, os.availableParallelism() - 1), dependency_fingerprint: dependencyFingerprint(process.cwd())}))'
 
@@ -151,6 +162,17 @@ jobs:
       - name: Summarize full-run observations
         if: ${{ always() && hashFiles('node/.test-observations/run.json') != '' }}
         run: node node/testing/summary.mjs node/.test-observations/run.json >> "$GITHUB_STEP_SUMMARY"
+
+  desktop-checks:
+    # The desktop checks are Python and need no npm install, so they run on a
+    # runner of their own, beside the suite rather than after it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          filter: blob:none
 
       - name: Check bounded repository subprocesses
         run: python3 desktop/Checks/repository-process-checks.py
