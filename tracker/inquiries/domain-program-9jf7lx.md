@@ -3,7 +3,7 @@ id: domain-program-9jf7lx
 title: Start a Domain program, with a standing session, for subject-matter repositories such as budget-drs
 status: open
 program: sessions
-lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
+lead: session_01Ug8CXBMPPA7MBQvis543tg
 opened: 2026-12-02
 ---
 # Start a Domain program, with a standing session, for subject-matter repositories such as budget-drs
@@ -62,3 +62,4 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
 
 - 2026-12-02: Opened by the Sessions standing session at the owner's request, with Sessions as lead and the lead's position. `inquiry_check.py related` found no open record containing the question; unclaimed-docs-i3r4dt is linked both ways. Next: the owner answers questions 1 and 5; Sessions then drafts `programs/domain/` and the `.web-tools.json` entry on a branch, starts the standing session, and hands it the lead of this record.
 - 2026-12-02: The owner answered question 1 (all content repositories, largely pension and budget) and, by the opening message, question 5; recorded under Decisions, with membership added as question 6. Next: Sessions starts the Domain standing session and hands it the lead; the new lead answers question 6 first, then drafts `programs/domain/` and the `.web-tools.json` entry for the owner's sign-off.
+- 2026-12-02: Lead handed from the Sessions standing session (session_01Ug8CX9xPk1ZyngCSXmxb2a) to the Domain standing session (session_01Ug8CXBMPPA7MBQvis543tg), started at the owner's request with a brief to answer question 6, take positions on questions 2 to 4, and draft `programs/domain/` for sign-off. Next: the Domain lead reads each candidate repository and records its membership position.
