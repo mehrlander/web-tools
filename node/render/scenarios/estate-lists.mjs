@@ -14,11 +14,12 @@
 // Query switches, read from the page's own query string:
 //   pick=words        put Useful words and phrases on screen (default Aphorisms)
 //   pick=peeves       put Peeves on screen, a list that shows its ids
-//   pick=finds        put Finds on screen, notes carrying links
+//   pick=finds        put Finds on screen: each row an ask's trace (the asked capability)
 //   form=new          open the new-list form
 //   form=settings     open the settings form for the list on screen
 //   done=1            turn on check-off for Aphorisms and check one item
 //   open=1            open the list's second row for reading, as a tap does
+//   row=N             with open=1, open row N (0-based) instead
 const h = (n) => new Date(Date.now() - n * 36e5).toISOString();
 
 // The switches are read from the shot's own --query, since the app rewrites
@@ -56,7 +57,7 @@ export default async function (page) {
     await new Promise(r => setTimeout(r, 0));
     if (q.get('form') === 'new') { data.openCreatedNew(); data.createdNewTitle = 'Groceries'; data.createdNewIcon = 'shopping-cart'; }
     if (q.get('form') === 'settings') data.toggleCreatedSettings();
-    if (q.get('open')) data.toggleCreatedOpen(data.createdRows(data.createdList)[1]);
+    if (q.get('open')) data.toggleCreatedOpen(data.createdRows(data.createdList)[Number(q.get('row') || 1)]);
     await new Promise(r => setTimeout(r, 500));
   }, {
     query: argQuery(),
@@ -96,14 +97,21 @@ export default async function (page) {
           { id: 'P05', text: 'Vague writing', note: 'Claims a reader cannot check, unnamed subjects and pronouns whose referent is unclear.' },
           { id: 'P30', text: 'Unasked documentation edits' },
         ] },
+      // Finds as the registry holds it (lists/finds.json, 2026-12-02): a row
+      // for each value of `found`, one with none, and backfilled asks.
       { path: 'lists/finds.json',
-        header: { title: 'Finds', icon: 'binoculars' },
+        header: { title: 'Finds', icon: 'binoculars', capabilities: ['asked'] },
         items: [
-          { id: 'f-concerns', text: 'Areas recast as concerns', note: '[Discovery session](https://mehrlander.github.io/web-tools/pages/session.html#id=8873f981): outline only in chat', created_at: h(4) },
-          { id: 'f-list-table', text: 'Merging Sessions List and Table', note: "[Content's inquiry](https://github.com/mehrlander/web-tools/pull/1630), not yet on main", created_at: h(5) },
-          { id: 'f-release-button', text: 'Calls view Release button', note: '[A worker](https://mehrlander.github.io/web-tools/pages/session.html#id=3485aecb) in [#1632](https://github.com/mehrlander/web-tools/pull/1632); label from [Alignment](https://mehrlander.github.io/web-tools/pages/session.html#id=c145e062)', created_at: h(6) },
-          { id: 'f-basho', text: 'The Basho frog persona', note: '[Proposed](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) 11/14, [dropped](https://github.com/mehrlander/web-tools/pull/1413) 11/21', created_at: h(7) },
-          { id: 'f-x', text: 'Where the session rail went', created_at: h(8) },
+          {"id": "f-concerns", "text": "Areas recast as concerns", "note": "[Discovery session](https://mehrlander.github.io/web-tools/pages/session.html#id=8873f981): outline only in chat", "found": "chat", "session": "a5dce315", "asked": {"title": "Search and App Finder Improvements and Commit Index Proposal", "standing": "Search"}, "created_at": "2026-12-01T22:58:52.000Z", "ask": "Which session looked at recasting areas as concerns within programs?"},
+          {"id": "f-list-table", "text": "Merging Sessions List and Table", "note": "[Content's inquiry](https://github.com/mehrlander/web-tools/pull/1630), since merged", "found": "landed", "session": "a5dce315", "asked": {"title": "Search and App Finder Improvements and Commit Index Proposal", "standing": "Search"}, "created_at": "2026-12-01T22:58:06.000Z", "ask": "Where did we address combining the Sessions List and Table tabs? Is there an inquiry?"},
+          {"id": "f-basho", "text": "The Bashō frog persona", "note": "[Proposed](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) 11/14, [dropped](https://github.com/mehrlander/web-tools/pull/1413) 11/21", "found": "dropped", "session": "a5dce315", "asked": {"title": "Search and App Finder Improvements and Commit Index Proposal", "standing": "Search"}, "created_at": "2026-12-01T21:23:48.000Z", "ask": "Where did we talk about a frog persona named Bashō?"},
+          {"id": "f-bf-28cc5a0f", "text": "Session detail caption work", "session": "28cc5a0f", "asked": {"title": "Turn Detail Page, Caption Glyphs, Inquiry View, and Compaction", "standing": "Sessions"}, "created_at": "2026-11-28T19:03:45.239Z", "ask": "I will look at what you did there. I just have a quick question, which is that I know that I have discussed here somewhere the topic of our session detail caption. And like the last one shows that a message was prompted by agent message. And we had sessions that we focused on possibly using like icons, emojis or something to shorten that so it doesn't become so long. Like the word agent message, it's just 2 words, but in the context of our session detail caption, that takes a lot of space and ends up causing stuff to wrap awkwardly in a way that we don't want. So can you just help find the sessions that focused on that and identify whether they're sitting open and haven't landed? And I don't know that I want to adopt whatever exactly they had, but I would like to look at it and maybe you would make a recommendation for it.", "backfill": true},
+          {"id": "f-bf-39b6c9ca", "text": "Peek and prove in the FAB", "note": "Closest: the [FAB docs worker](https://mehrlander.github.io/web-tools/pages/session.html#id=5668fdee), merged in [#1402](https://github.com/mehrlander/web-tools/pull/1402)", "found": "none", "session": "39b6c9ca", "asked": {"title": "Skills, Documentation Staging, and Lists View", "standing": "Content"}, "created_at": "2026-11-28T04:53:53.636Z", "ask": "There was a session possibly focused on combining peek and prove as offered in the FAB context menu. Can you find where that sits? I'm not sure if we've also discussed idea that it would hold the commenting functionality (the footer drawer in contrast to the main fab sidebar). Also have we said if one program owns the web tools app in some general sense?", "backfill": true},
+          {"id": "f-bf-849b6867", "text": "Related-work channels diagram", "note": "[Map's Harness tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=set&setintent=gemini-errand) and the [Harness map prototype](https://mehrlander.github.io/web-tools/docs/prototypes/harness-map.html)", "found": "landed", "session": "849b6867", "asked": {"title": "Process-Improvement Alignment, Harness Evaluation, and Walkthrough FAB Consolidation"}, "created_at": "2026-11-24T16:51:38.269000Z", "ask": "Okay, let's see. So, I've found recently that I kind of need to build diagrams to make sense of this stuff. So, do we have a diagram on the repository that addresses the channels for related work the way it currently sits? I think we do. Can you find what we have? I mean, I don't know if it's exactly on point for how we would address what we have here, but I think I sort of want to map out current state, future state, which is sort of a new idea that I think we could use more effectively.", "backfill": true},
+          {"id": "f-bf-c35df1c1", "text": "Starkening questions", "note": "The [CEM submittal session](https://mehrlander.github.io/web-tools/pages/session.html#id=b601bd6e), three prompts on 11/17", "found": "chat", "session": "c35df1c1", "asked": {"title": "House Policies, Facets Skill, and Writing Rules Cleanup"}, "created_at": "2026-11-21T22:44:32.687Z", "ask": "Decision rights is the wrong idea. I recently had a session that discussed the tendency to starken questions, gravitate toward binary thinking, gravitate away from holding uncertainty. AI seems to have a strong tendency to harden views. Can you find that discussion in recent session logging?", "backfill": true},
+          {"id": "f-bf-267fa91d", "text": "Unlanded art of memory work", "note": "Gemini's [art-of-memory#3](https://github.com/mehrlander/art-of-memory/pull/3), open as of 11/19", "found": "open", "session": "267fa91d", "asked": {"title": "Art of Memory Tools, Emoji Finder, and Estate Page Catalog"}, "created_at": "2026-11-19T18:42:19.265Z", "ask": "Do we have unlanded work for art of memory? Possibly Gemini said it has some. Is it on repo or maybe it's even local. I was thinking about an idea that would associate emojis with concepts and ideas something that would help me find an emoji by topic or keyword and associations and so on.", "backfill": true},
+          {"id": "f-bf-c915d6b2", "text": "Balancing lines", "note": "A [session of 8/31](https://mehrlander.github.io/web-tools/pages/session.html#id=24b36422) added it in [#555](https://github.com/mehrlander/web-tools/pull/555); [#1230](https://github.com/mehrlander/web-tools/pull/1230) removed it", "found": "dropped", "session": "c915d6b2", "asked": {"title": "Bold Tend Pass, Doc Pruning, and Removing Line Balancing"}, "created_at": "2026-11-07T13:26:44.332Z", "ask": "I think I hate balancing lines. Where did it say we want that?", "backfill": true},
+          {"id": "f-bf-5b1e176c", "text": "Acronyms session", "note": "The [acronym session](https://mehrlander.github.io/web-tools/pages/session.html#id=71b7ac2a), landed in [home#823](https://github.com/mehrlander/home/pull/823)", "found": "landed", "session": "5b1e176c", "asked": {"title": "Branch-Tracking Toss Render Links and Repo Address Consolidation"}, "created_at": "2026-10-20T18:02:08.104Z", "ask": "I recently had a session looking at acronyms. Can you find it? Did it land? Then I'd like to come back to the question of why we have four places that parse these addresses.", "backfill": true},
         ] },
     ],
   });
