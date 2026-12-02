@@ -150,5 +150,10 @@ export default async (page, ctx) => {
       pane: pane ? pane.clientWidth : 0, paneScroll: pane ? pane.scrollWidth : 0 };
   });
   assert.ok(w.scroll <= w.width + 1 && w.paneScroll <= w.pane + 1, 'no sideways scroll: ' + JSON.stringify(w));
+  // Every card is one height on either face, the turned one included.
+  const heights = await page.evaluate(() => [...document.querySelectorAll('[data-cat-card-id]')]
+    .map(e => [e.dataset.catCardId, e.dataset.catFace, Math.round(e.getBoundingClientRect().height)]));
+  assert.equal(new Set(heights.map(h => h[2])).size, 1, 'every card is one height: ' + JSON.stringify(heights));
+  console.log('Card heights:', JSON.stringify(heights.filter(h => h[0] === target || h[0] === heights[0][0])));
   console.log('Categories checks:', JSON.stringify({ group, cards: cards.length, ...(await state()) }));
 };
