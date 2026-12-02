@@ -34,9 +34,8 @@ that does two jobs carries both tags, and neither is primary.
 | make | works on something they bring or own | none named yet |
 
 An **inbox** lists the requests that wait on the reader. It does both jobs,
-respond and follow. The [Calls](../../app/?view=calls),
-[Proposals](../../app/?view=proposals) and [Tending](../../app/?view=tending)
-views are inboxes.
+respond and follow. The [Calls](../../app/?view=calls) and
+[Tending](../../app/?view=tending) views are inboxes.
 
 The test for each tag is its row in
 [data/ui-units/codes.csv](../../data/ui-units/codes.csv), and each page's tags
@@ -53,7 +52,7 @@ Each request follows a contract: an [envelope](../envelopes/README.md), the [use
 | --- | --- | --- | --- |
 | approval | authorizes one proposal or returns it | the [Approve page](../../pages/approve.html) (`approval/1`); a user call that recommends an answer | a verdict file beside the request; the call's `answers.jsonl` |
 | choice | picks one or more of several alternatives | for found images, the [image board](../../pages/image-board.html), and for a design sprint's concepts, the [idea board](../../pages/idea-board.html), each opened on a pick call (a user call of kind `pick`) | the call's `answers.jsonl` |
-| change | keeps or discards each proposed edit | the call page for a documentation call, which Dictate and the Map's Docs tab also answer; the Proposals view | the call's `answers.jsonl`; the target file |
+| change | keeps or discards each proposed edit | the call page for a documentation call, which Dictate and the Map's Docs tab also answer | the call's `answers.jsonl`; the target file |
 | label | gives each item one label from a fixed set | the audit render (`audit/1`) | the standoff file, saved back to its path |
 | inspection | notes each output a model or a script made from its input and gives each a verdict where the payload declares verdicts | the [Inspection page](../../pages/inspection.html) (`inspection/1`) | the payload's answers file |
 | reaction | votes or comments, closing nothing | Text Lab; the Tending view | home's `reviews.jsonl`; the notes store |
