@@ -42,7 +42,7 @@ The owner raised two related questions in the Alignment standing session on 2026
 
 ## Landing
 
-- [#1714](https://github.com/mehrlander/web-tools/pull/1714): `PageReach`, the shared file-to-page mapping, own files apart from shared ones. Open draft, read 2026-12-02.
+- [#1714](https://github.com/mehrlander/web-tools/pull/1714): `PageReach`, the shared file-to-page mapping, own files apart from shared ones, units rolled up to views, and `kits.csv` naming each kit's users. Merged 2026-12-02, read 2026-12-02.
 
 ## Related
 
@@ -55,3 +55,4 @@ The owner raised two related questions in the Alignment standing session on 2026
 - 2026-12-02: Opened by the Alignment standing session at the owner's request; no lead set. `inquiry_check.py related` found page-changes-abbayb, the one open record on walkthroughs, which is linked both ways. Next: the owner names a lead, or Alignment takes it and counts the saved walkthroughs by the page each opens, which bears on question 2.
 - 2026-12-02: The owner asked Alignment to choose leads and push ahead; Alignment took the lead, counted the saved walkthroughs and recorded its position. Next: Alignment sends the shared-source point (question 4) to the Content session, abbayb's lead, and on agreement drafts the file-to-page mapping in one PR; the owner rules on question 1.
 - 2026-12-02: The Content standing session agreed to one file-to-page mapping on condition that own and shared files stay apart (recorded in page-changes-abbayb at c4212a261). Alignment drafted it as [#1714](https://github.com/mehrlander/web-tools/pull/1714): over today's registry, 30 of 142 files are one target's own and 105 shared. Next: the owner rules on question 1 and on #1714's target grain (Map tabs as targets, or rolled up to views); Alignment then builds the first consumer.
+- 2026-12-02: The Content session took positions on #1714's open items: roll units up to views, and name each kit's users in `kits.csv` rather than in a second registry. Alignment built both and merged #1714 with CI green. Over today's registries, 51 of 197 files are one target's own, 129 are shared and 17 reach nothing. Next: the owner rules on question 1 (Usage, State and Traffic); Alignment sketches the page-focused view over PageReach and merged PRs; Content builds the sidebar list under page-changes-abbayb.
