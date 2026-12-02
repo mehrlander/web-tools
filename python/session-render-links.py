@@ -108,8 +108,8 @@ def deck_link(found):
     n = len(shown)
     what = "this session's branch" if n == 1 else f"this session's {n} branches"
     return (f"🔷 [Open {what} in Web Tools]({APP}?view=branches&branches={specs}): "
-            + ("its card" if n == 1 else "a swipe deck, a card per branch,")
-            + " with the PR guide and each changed file's diff")
+            + ("one card" if n == 1 else "a swipe deck, one card per branch,")
+            + " showing each changed file rendered or as a diff")
 
 
 def main():
