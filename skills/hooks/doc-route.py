@@ -25,10 +25,13 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
 WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
 call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
 staging ref, refs/remotes/origin/claude/docs*, changes PATH against the default
-branch. Both are read from local git objects only: the store from its
-checkout's origin/main, the refs from their merge base. A missing store, a
-missing ref, or a ref with no merge base (a shallow clone) is reported and
-skipped, never guessed.
+branch and that branch has an open pull request. Both are read from local git
+objects: the store from its checkout's origin/main, the refs from their merge
+base. A missing store, a missing ref, or a ref with no merge base (a shallow
+clone) is reported and skipped, never guessed. The pull request state is the
+one network read, `gh api` once per staging branch per run (GH_TOKEN in CI);
+when it cannot be read, the branch still holds PATH and the output says so, so
+a failed read never widens what can be edited.
 
 VERDICTS, and the exit status each gives:
   not-doc    0  not documentation
@@ -49,7 +52,9 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
+import urllib.parse
 import sys
 import tarfile
 import tempfile
@@ -103,6 +108,55 @@ def folder_branch(rel):
     return FOLDER_PREFIX + flat
 
 
+def call_file(c):
+    """(repo, branch, path) from a call's `file`, owner/repo@branch:path, or None."""
+    f = re.match(r"([\w.-]+/[\w.-]+)@([^:]+):([^#]+)", str(c.get("file", "")))
+    return f.groups() if f else None
+
+
+def store_calls(where):
+    """Every documentation call in the user-call store, read from its checkout's
+    origin/main, the store found as user-call.py finds it from the checkout at
+    `where`; each call carries "_answer", its latest answer line, when it has
+    one. None when no store checkout is found."""
+    try:
+        uc = load("user_call", os.path.join(os.path.dirname(HERE), "user-calls", "user-call.py"))
+        old = os.getcwd()
+        os.chdir(where)
+        try:
+            repo, path = uc.Store.find(None)    # find, not Store(): its __init__ fetches
+        finally:
+            os.chdir(old)
+        r = subprocess.run(["git", "-C", repo, "archive", "--format=tar", "origin/main", path + "/"],
+                           capture_output=True)
+        if r.returncode:
+            raise OSError("no origin/main in the store checkout")
+    except (SystemExit, Exception):
+        return None
+    calls, answers = {}, {}
+    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
+        for m in tf.getmembers():
+            if not (m.isfile() and m.name.count("/") == path.count("/") + 1):
+                continue
+            name = os.path.basename(m.name)
+            try:
+                body = tf.extractfile(m).read().decode("utf-8", "replace")
+                if name.endswith(".answers.jsonl"):
+                    lines = [json.loads(l) for l in body.splitlines() if l.strip()]
+                    if lines:
+                        answers[name[:-len(".answers.jsonl")]] = lines[-1]
+                elif name.endswith(".json"):
+                    c = json.loads(body)
+                    if isinstance(c, dict) and c.get("kind") == "documentation":
+                        calls[c.get("id") or name[:-5]] = c
+            except ValueError:
+                continue
+    for cid, a in answers.items():
+        if cid in calls and isinstance(a, dict):
+            calls[cid]["_answer"] = a
+    return list(calls.values())
+
+
 class Checkout:
     """What one checkout says about every path, read once."""
 
@@ -117,6 +171,7 @@ class Checkout:
         self.base = f"origin/{self.default}" if self.default else next(
             (b for b in ("main", "master") if git(root, "rev-parse", "-q", "--verify", f"refs/heads/{b}")), None)
         self._calls = self._refs = self._manifest = None
+        self._prs, self._unread_prs = {}, {}
         self.cache = {}
 
     def branch(self):
@@ -143,35 +198,16 @@ class Checkout:
         self._calls = {}
         if not self.repo:
             return self._calls
-        try:
-            uc = load("user_call", os.path.join(os.path.dirname(HERE), "user-calls", "user-call.py"))
-            store = uc.Store.__new__(uc.Store)      # no __init__: it fetches
-            old = os.getcwd()
-            os.chdir(self.root)
-            try:
-                store.repo, store.path = uc.Store.find(None)
-            finally:
-                os.chdir(old)
-            r = subprocess.run(["git", "-C", store.repo, "archive", "--format=tar", "origin/main", store.path + "/"],
-                               capture_output=True)
-            if r.returncode:
-                raise OSError("no origin/main in the store checkout")
-        except (SystemExit, Exception):
+        found = store_calls(self.root)
+        if found is None:
             self.notes.append("No user-call store checkout was found, so open calls were not read.")
             return self._calls
-        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-            for m in tf.getmembers():
-                if not (m.isfile() and m.name.endswith(".json") and m.name.count("/") == store.path.count("/") + 1):
-                    continue
-                try:
-                    c = json.loads(tf.extractfile(m).read())
-                except ValueError:
-                    continue
-                if not isinstance(c, dict) or c.get("status") != "open" or c.get("kind") != "documentation":
-                    continue
-                f = re.match(r"([\w.-]+/[\w.-]+)@([^:]+):([^#]+)", str(c.get("file", "")))
-                if f and f.group(1) == self.repo:
-                    self._calls.setdefault(f.group(3), {}).setdefault(f.group(2), []).append(c.get("id", "?"))
+        for c in found:
+            if c.get("status") != "open":
+                continue
+            f = call_file(c)
+            if f and f[0] == self.repo:
+                self._calls.setdefault(f[2], {}).setdefault(f[1], []).append(c.get("id", "?"))
         return self._calls
 
     def refs(self):
@@ -201,10 +237,44 @@ class Checkout:
                               "user calls show what they hold; doc-route.py --fetch deepens the clone.")
         return self._refs
 
+    def open_pr(self, branch):
+        """True when `branch` has an open pull request in this repo, False when
+        it has none (closed, merged or never opened), None when `gh api` cannot
+        say. Asked once per branch per run."""
+        if branch in self._prs:
+            return self._prs[branch]
+        owner = self.repo.split("/")[0]
+        q = (f"repos/{self.repo}/pulls?state=open&per_page=1&head="
+             + urllib.parse.quote(f"{owner}:{branch}", safe=""))
+        state, why = None, None
+        if not self.repo:
+            why = "no GitHub origin"
+        elif not shutil.which("gh"):
+            why = "no gh"
+        else:
+            try:
+                r = subprocess.run(["gh", "api", q], capture_output=True, text=True, timeout=15)
+                found = json.loads(r.stdout) if r.returncode == 0 else None
+                if isinstance(found, list):
+                    state = bool(found)
+                else:
+                    why = (r.stderr.strip().splitlines() or ["gh api failed"])[-1]
+            except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+                why = type(e).__name__
+        self._prs[branch] = state
+        if state is None:
+            self._unread_prs[branch] = why
+            self.notes.append(f"The pull request state of {branch} could not be read ({why}), "
+                              "so it still counts as holding what its staging ref changes.")
+        return state
+
     def holders(self, rel):
         out = {b: [f"user call {i}" for i in ids] for b, ids in self.calls().get(rel, {}).items()}
         for b in self.refs().get(rel, []):
-            out.setdefault(b, []).append("staging ref")
+            state = self.open_pr(b)
+            if state is not False:
+                out.setdefault(b, []).append("staging ref, open pull request" if state
+                                             else "staging ref, pull request state unread")
         return out
 
     def program(self, rel):

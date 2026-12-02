@@ -4,6 +4,7 @@ title: Dedicate a branch to each inquiry
 status: open
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: process-structures
+program: sessions
 opened: 2026-11-30
 ---
 # Dedicate a branch to each inquiry
@@ -23,6 +24,8 @@ No document says what a branch may hold. The nearest guidance is [h:align](https
 - [doc-staging](doc-staging-9v46bw.md): folder staging, the reason one to one fails.
 - [docs/TRACKER.md](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md): a task's `session:` field already names its owning branch.
 - The Docs tab worker ([session](https://claude.ai/code/session_01Ug8CX8AXwJXceSydgGEBJX)): a reader of the inquiry tag on calls.
+- [inquiry-view](inquiry-view-44hnm1.md): the Inquiries view, which reads `branch:` among the front matter.
+- [inquiry-process](inquiry-process-0pwst1.md): the inquiry process from opening to close, of which a dedicated branch is one part.
 
 ## Progress log
 - 2026-11-30: Opened by the Sessions standing session at the owner's request. Next: add `branch:` to the existing records where one branch fits, report which records fit and which do not, then draft the field and the call tag as documentation calls.
@@ -43,3 +46,5 @@ No document says what a branch may hold. The nearest guidance is [h:align](https
 
   Observation: of eleven records, the two that fit are the two whose remaining work is one documentation change. Work spread over programs, repositories or merged PRs does not map to one branch. Next: draft the field and the call tag as documentation calls.
 - 2026-11-30: Naming note: commit [`8df0c1b3`](https://github.com/mehrlander/web-tools/commit/8df0c1b3) called the ten records it added "initiative records". They are inquiry records, each keyed to an aims initiative by its `initiative:` field.
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: added inquiry-view to Related. Of the two records that fit, glossary's branch moved to `claude/docs/docs.glossary` (web-tools#1526 closed), and working-mandate's still fits. The draft inquiries skill on `claude/docs/skills.inquiries` defines `branch:`. Next: unchanged from 2026-11-30, the lead drafts the field and the call tag as documentation calls, which that skill draft may carry.
+- 2026-12-01: Added [inquiry-process](inquiry-process-0pwst1.md) to Related, by the Discovery standing session. Next: unchanged.
