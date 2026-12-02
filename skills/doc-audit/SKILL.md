@@ -7,7 +7,7 @@ description: "Summoned when someone wants a document's wording checked sentence 
 
 ## Premise
 
-An owner approving a document reads it one sentence at a time, and many objections are to wording: a phrase without a referent, a term a general reader does not know, a claim stronger than the document supports. Readers working in parallel can make that pass first, every sentence read twice, and `pages/audit-render.html` lets the owner step through what they flagged and record a verdict on each unit. The readers propose; the owner decides. Before this audit, the outlining skill's [assessment](../outlining/assessment.md) checks a document's higher-order concerns, such as premise, audience, flow and placement. Family: text processing.
+An owner approving a document reads it one sentence at a time, and many objections are to wording: a phrase without a referent, a term a general reader does not know, a claim stronger than the document supports. Readers working in parallel can make that pass first, every sentence read twice, and `pages/audit-render.html` lets the owner step through what they flagged and record a verdict on each unit. The readers propose; the owner decides. Before this audit, the outlining skill's [assessment](https://github.com/mehrlander/web-tools/blob/main/skills/outlining/assessment.md) checks a document's higher-order concerns, such as premise, audience, flow and placement. Family: text processing.
 
 ## Goal and output
 
