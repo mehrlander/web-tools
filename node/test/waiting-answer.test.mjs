@@ -484,3 +484,30 @@ test('a withdrawn vote leaves the row: an author\'s latest vote is the one that 
   NOTES.pop();
 });
 
+
+// &session=<short> (2026-12-02): the session page's Calls tab links each call
+// here, holding the session's calls alone; a chip names the session, opens its
+// page in this tab, and drops the filter.
+test('a session filter keeps one session\'s calls in every tab, under a chip that drops it', async () => {
+  const keep = data.calls;
+  data.calls = [...keep, { id: 'cafe0001-mine', session: 'cafe0001', kind: 'decision', question: 'Mine?', open: true, answers: [],
+                           _repo: 'me/store', _ref: 'main', _path: 'user-calls/cafe0001-mine.json' }];
+  try {
+    const chip = () => q('[data-waiting-session-chip]');
+    await until(() => chip()?.style.display === 'none');
+    assert.equal(chip().style.display, 'none', 'no filter, no chip');
+    const all = data.openCalls.length;
+    window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-session', { detail: { session: 'cafe0001' } }));
+    await until(() => chip().style.display !== 'none');
+    assert.equal(JSON.stringify(data.openCalls.map((c) => c.id)), '["cafe0001-mine"]');
+    assert.equal(JSON.stringify(data.tabs.map((t) => [t.key, t.n]).filter(([k]) => k !== 'docs')), '[["decision",1],["merge",0]]');
+    assert.equal(chip().querySelector('[data-waiting-session-link]').getAttribute('href'), '../pages/session.html#id=cafe0001');
+    assert.ok(!chip().querySelector('[data-waiting-session-link]').target, 'the same tab');
+    window.__shell.waitingSession = 'cafe0001';
+    chip().querySelector('[data-waiting-session-clear]').click();
+    await until(() => chip().style.display === 'none');
+    assert.equal(data.session, '');
+    assert.equal(window.__shell.waitingSession, '', 'the address drops it too');
+    assert.equal(data.openCalls.length, all);
+  } finally { data.calls = keep; data.session = ''; }
+});

@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Shortcut errand</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🛵</text></svg>">
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+
+<!--
+  shortcut-errand.html: the form for a `step-form` errand (docs/run-methods.csv).
+
+  A session files errands/requests/<id>.json on the registry's `background`
+  branch with a `steps` list, each {id, title, action, expect}. The Stage's
+  errand card links here as ?errand=<id> (kits/errands.js formUrl). The person
+  runs each step's action, usually a shortcuts:// link, marks whether it went
+  as expected, says what happened, and may add a screenshot. Submit writes each
+  screenshot as an image file under errands/output/<id>/, then the result at
+  errands/results/<id>.json, whose presence closes the errand. Screenshots go
+  first so a result never names a file that is not there.
+
+  Addressing:
+    ?errand=<id> or #errand=<id>  read the request with the stored token
+    &registry=owner/repo          another registry than web-tools-private
+    #gz=<base64url gzip>          the request inline, for a reader with no
+                                  token; submitting still needs one
+  A ?use=<ref> loads that ref's bundle, as on every page.
+
+  Answers are kept in this browser until submit, because opening a Shortcuts
+  link leaves Safari and iOS may reload the tab on the way back.
+
+  A framed copy cannot run a shortcuts:// link: toss-render's sandbox withholds
+  top navigation, so the tap does nothing. The page says so and links the
+  direct address.
+-->
+<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+  if (ref) {
+    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+    try { await import(url); } finally { URL.revokeObjectURL(url); }
+  } else {
+    await import('../dist/web-tools.js');
+  }
+  try {
+    await gh.load('kits/repo-address.js'); await gh.load('kits/gz-payload.js');
+    await gh.load('kits/errands.js'); await gh.load('gh-store.js');
+  } finally { window.__depsDone(); }
+</script>
+<style>[x-cloak]{display:none!important}</style>
+</head>
+<body class="min-h-dvh bg-base-200 text-base-content flex flex-col" x-data="stepErrand()" x-cloak
+      @keydown.left.window="if (!typing($event)) go(-1)" @keydown.right.window="if (!typing($event)) go(1)">
+
+<header class="sticky top-0 z-30 bg-base-100 border-b border-base-300 px-3 py-2 flex items-center gap-2">
+  <i class="ph ph-list-checks text-primary text-xl shrink-0"></i>
+  <span class="font-semibold truncate min-w-0" x-text="req?.title || 'Shortcut errand'"></span>
+  <div class="grow"></div>
+  <span x-show="steps.length" class="font-mono text-sm tabular-nums opacity-70 shrink-0"
+        x-text="marked + '/' + steps.length + ' marked'"></span>
+  <button type="button" @click="setToken()" aria-label="Set the stored token"
+          class="btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary"
+          :class="hasToken ? '' : 'text-warning'"><i class="ph ph-key text-lg"></i></button>
+</header>
+
+<main class="grow px-3 py-4 flex flex-col gap-3">
+
+  <div x-show="error" class="alert alert-error"><i class="ph ph-warning"></i><span x-text="error"></span></div>
+
+  <div x-show="framed" class="alert alert-warning flex-col items-start gap-1">
+    <span><i class="ph ph-warning"></i> Framed: Shortcuts links cannot run here.</span>
+    <a :href="direct" target="_top" class="link break-all font-mono text-sm" x-text="direct"></a>
+  </div>
+
+  <div x-show="loading" class="flex justify-center py-16"><span class="loading loading-spinner loading-lg text-primary"></span></div>
+
+  <div x-show="closed" class="alert alert-success">
+    <i class="ph ph-check-circle"></i>
+    <span>Closed <span class="font-mono" x-text="closed?.closedAt"></span>:
+      <a :href="resultUrl" target="_blank" rel="noopener" class="link" x-text="closed?.verdict?.text || 'result'"></a></span>
+  </div>
+
+  <div x-show="body" class="text-xl leading-8 whitespace-pre-line" x-text="body"></div>
+
+  <template x-if="step">
+    <section class="card bg-base-100 border border-base-300">
+      <div class="card-body p-4 gap-4">
+
+        <div class="flex items-baseline gap-2">
+          <span class="font-mono text-sm opacity-60 tabular-nums shrink-0" x-text="(i + 1) + '.'"></span>
+          <h2 class="text-xl leading-8 font-semibold" x-text="step.title || step.id"></h2>
+        </div>
+
+        <div x-show="step.action" class="flex flex-col gap-1">
+          <a :href="step.action" @click="mark('opened', true)" target="_blank" rel="noopener"
+             class="btn btn-primary self-start gap-2 text-base">
+            <i class="ph" :class="isShortcut(step.action) ? 'ph-lightning' : 'ph-arrow-square-out'"></i>
+            <span x-text="isShortcut(step.action) ? 'Run shortcut' : 'Open page'"></span>
+            <i x-show="ans.opened" class="ph ph-check"></i>
+          </a>
+          <span class="font-mono text-sm opacity-60 break-all" x-text="step.action"></span>
+        </div>
+
+        <div x-show="step.expect" class="flex gap-2 text-xl leading-8">
+          <i class="ph ph-eye opacity-60 shrink-0 mt-1.5"></i><span x-text="step.expect"></span>
+        </div>
+
+        <div class="join self-start" role="group" aria-label="As expected?">
+          <button type="button" @click="mark('matched', 'yes')" class="btn join-item gap-1"
+                  :class="ans.matched === 'yes' ? 'btn-success' : 'btn-outline'">
+            <i class="ph ph-check"></i>As expected</button>
+          <button type="button" @click="mark('matched', 'no')" class="btn join-item gap-1"
+                  :class="ans.matched === 'no' ? 'btn-error' : 'btn-outline'">
+            <i class="ph ph-x"></i>Not as expected</button>
+        </div>
+
+        <textarea class="textarea textarea-bordered w-full text-xl leading-8" rows="3"
+                  :placeholder="step.ask || 'What happened?'" :value="ans.observed || ''"
+                  @input="mark('observed', $event.target.value)" @paste="pasteImage($event)"></textarea>
+
+        <div class="flex items-start gap-3 flex-wrap">
+          <label class="btn btn-ghost border border-base-300 gap-2 cursor-pointer">
+            <i class="ph ph-image"></i><span x-text="ans.screenshot ? 'Replace screenshot' : 'Add screenshot'"></span>
+            <input type="file" accept="image/*" class="hidden" @change="pickImage($event)">
+          </label>
+          <template x-if="ans.screenshot">
+            <div class="flex items-start gap-1">
+              <img :src="ans.screenshot" alt="Screenshot for this step" class="max-h-64 rounded border border-base-300">
+              <button type="button" @click="mark('screenshot', null)" aria-label="Remove the screenshot"
+                      class="btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary"><i class="ph ph-x"></i></button>
+            </div>
+          </template>
+        </div>
+
+      </div>
+    </section>
+  </template>
+
+  <div x-show="sent" class="alert alert-success">
+    <i class="ph ph-check-circle"></i>
+    <span>Submitted: <a :href="resultUrl" target="_blank" rel="noopener" class="link font-mono break-all" x-text="resultPath"></a></span>
+  </div>
+</main>
+
+<footer x-show="steps.length" class="sticky bottom-0 z-30 bg-base-100 border-t border-base-300 pl-3 pr-20 py-2 flex items-center gap-2">
+  <button type="button" @click="go(-1)" :disabled="i === 0" aria-label="Previous step"
+          class="btn btn-ghost btn-square cursor-pointer"><i class="ph ph-caret-left text-xl"></i></button>
+  <div class="grow flex justify-center items-center gap-1.5 flex-wrap">
+    <template x-for="(s, k) in steps" :key="s.id">
+      <button type="button" @click="i = k" :aria-label="'Step ' + (k + 1)"
+              class="w-3 h-3 rounded-full cursor-pointer border"
+              :class="[k === i ? 'ring-2 ring-primary ring-offset-1' : '',
+                       answers[s.id]?.matched === 'yes' ? 'bg-success border-success'
+                       : answers[s.id]?.matched === 'no' ? 'bg-error border-error' : 'bg-base-100 border-base-content/40']"></button>
+    </template>
+  </div>
+  <button x-show="i < steps.length - 1" type="button" @click="go(1)" class="btn btn-ghost gap-1 cursor-pointer">
+    Next<i class="ph ph-caret-right text-xl"></i></button>
+  <button x-show="i === steps.length - 1" type="button" @click="submit()" :disabled="sending || !!sent || !canSubmit"
+          class="btn btn-primary gap-1">
+    <span x-show="sending" class="loading loading-spinner loading-xs"></span>
+    <i x-show="!sending" class="ph ph-paper-plane-tilt"></i>Submit</button>
+</footer>
+
+<script>
+document.addEventListener('alpine:init', () => {
+  const REGISTRY = 'mehrlander/web-tools-private';
+  const token = () => window.TOKEN || window.ghAuth?.resolve() || '';
+  // Hash first, then query: a context that strips fragments keeps the query.
+  const param = (k) => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+    drop(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+  const dataUrlBytes = (u) => {
+    const [head, b64] = String(u).split(',');
+    return { bytes: window.GH.decodeBytes(b64 || ''), ext: ((head.match(/image\/(\w+)/) || [])[1] || 'png').replace('jpeg', 'jpg') };
+  };
+
+  Alpine.data('stepErrand', () => ({
+    req: null, steps: [], answers: {}, i: 0,
+    registry: param('registry') || REGISTRY,
+    loading: true, error: '', sending: false, sent: false, closed: null, hasToken: false,
+    framed: window.top !== window.self,
+
+    get id() { return this.req?.id || param('errand') || ''; },
+    // The note past its first line when that line is the title, as the Stage's card shows it.
+    get body() {
+      const [first, ...rest] = String(this.req?.note || '').split('\n');
+      return (first.trim() === String(this.req?.title || '').trim() ? rest.join('\n') : this.req?.note || '').trim();
+    },
+    get step() { return this.steps[this.i] || null; },
+    get ans() { return (this.step && this.answers[this.step.id]) || {}; },
+    get marked() { return this.steps.filter(s => this.answers[s.id]?.matched).length; },
+    get canSubmit() { return !!this.id && !this.closed && this.marked > 0; },
+    get draftKey() { return 'shortcut-errand:' + this.id; },
+    get resultPath() { return 'errands/results/' + this.id + '.json'; },
+    get resultUrl() { return window.RepoAddress?.github.blob(this.registry, 'background', this.resultPath) || ''; },
+    get direct() {
+      const id = this.id;
+      return id ? window.Errands?.formUrl({ id }, { use: new URLSearchParams(location.search).get('use') || '' }) || ''
+                : 'https://mehrlander.github.io/web-tools/pages/shortcut-errand.html' + location.hash;
+    },
+
+    isShortcut(u) { return /^shortcuts:/i.test(String(u || '')); },
+    typing(ev) { return /^(TEXTAREA|INPUT)$/.test(ev.target?.tagName || ''); },
+    go(d) { this.i = Math.max(0, Math.min(this.steps.length - 1, this.i + d)); window.scrollTo(0, 0); },
+
+    mark(key, val) {
+      const id = this.step.id;
+      this.answers[id] = { ...(this.answers[id] || {}), [key]: val };
+      // A draft over the browser's quota keeps its text and drops its images.
+      if (!store.set(this.draftKey, { i: this.i, answers: this.answers })) {
+        const lean = Object.fromEntries(Object.entries(this.answers).map(([k, v]) => [k, { ...v, screenshot: null }]));
+        store.set(this.draftKey, { i: this.i, answers: lean });
+      }
+    },
+    readImage(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const fr = new FileReader();
+      fr.onload = () => this.mark('screenshot', fr.result);
+      fr.readAsDataURL(file);
+    },
+    pasteImage(ev) {
+      const f = [...(ev.clipboardData?.items || [])].find(x => x.type.startsWith('image/'))?.getAsFile();
+      if (f) { ev.preventDefault(); this.readImage(f); }
+    },
+    pickImage(ev) { this.readImage(ev.target.files?.[0]); ev.target.value = ''; },
+    setToken() { window.ghAuth?.prompt('Paste a GitHub token: the errand and its result live in the private registry.'); this.hasToken = !!token(); },
+
+    async init() {
+      await window.__depsReady;
+      this.hasToken = !!token();
+      try {
+        const gz = param('gz');
+        const id = param('errand');
+        let raw;
+        if (gz) raw = await window.GzPayload.decodeJson(gz);
+        else if (id) {
+          if (!token()) throw new Error('Set a token (the key, top right): the errand is in the private registry.');
+          const reg = new GH({ token: token(), repo: this.registry, ref: window.Errands.BRANCH });
+          raw = JSON.parse((await reg.get(window.Errands.DIR.req + '/' + id + '.json')).text);
+          try { this.closed = JSON.parse((await reg.get(this.resultPath)).text); } catch {}
+        } else throw new Error('No errand. Open one as ?errand=<id>, or carry it as #gz=.');
+        const e = window.Errands.normalize(raw);
+        this.req = e;
+        this.steps = e.steps.map(s => ({ ...s, id: String(s.id) }));
+        if (!this.steps.length) throw new Error('This errand has no steps.');
+        const d = store.get(this.draftKey);
+        if (d && !this.closed) { this.answers = d.answers || {}; this.i = Math.min(d.i || 0, this.steps.length - 1); }
+      } catch (e) {
+        this.error = String(e?.message || e);
+      }
+      this.loading = false;
+    },
+
+    async submit() {
+      if (!token()) { this.error = 'Set a token (the key, top right) to submit.'; return; }
+      this.sending = true; this.error = '';
+      try {
+        const E = window.Errands;
+        const reg = new GH({ token: token(), repo: this.registry, ref: E.BRANCH });
+        const out = [];
+        for (const s of this.steps) {
+          const a = this.answers[s.id] || {};
+          const row = { id: s.id, title: s.title || '', action: s.action || '', opened: !!a.opened,
+                        matched: a.matched || null, observed: String(a.observed || '').trim() };
+          if (a.screenshot) {
+            const { bytes, ext } = dataUrlBytes(a.screenshot);
+            const at = 'errands/output/' + this.id + '/' + s.id + '.' + ext;
+            await reg.saveBytes(at, bytes, 'errand screenshot: ' + this.id + ' ' + s.id);
+            row.screenshot = at;
+          }
+          out.push(row);
+        }
+        const grade = E.stepsVerdict(this.steps, this.answers);
+        const rec = E.close(this.req, { answered: true, message: grade.text, grade,
+                                        data: { form: E.FORM_PAGE, steps: out } });
+        await reg.save(this.resultPath, rec, 'errand result: ' + this.id + ' (step form)');
+        store.drop(this.draftKey);
+        this.sent = true;
+      } catch (e) {
+        this.error = String(e?.message || e);
+      }
+      this.sending = false;
+    },
+  }));
+});
+</script>
+</body>
+</html>

@@ -1,15 +1,26 @@
 ---
 id: talk-pages-v7nh3z
 title: Give programs, and later documents, a talk page
-status: open
+status: closed
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: process-structures
 program: sessions
 opened: 2026-11-30
+closed: 2026-12-02
 ---
 # Give programs, and later documents, a talk page
 
+Goal: a talk page on each program's view in the Web Tools app, where the owner and invited models keep a standing conversation about the program apart from its run log, and a decision on how such a conversation gets read.
+
 A talk page, in the Wikipedia sense, is a standing conversation kept beside the thing it is about: notes on its scope, its direction and its problems, open to the owner and to any model invited to read and answer. The question is what that is for a program page in the Web Tools app, and later for a document, and how a conversation of that kind gets engagement when no session is obliged to answer.
+
+## Questions
+1. **Talk and log.** Do run notes leave the talk list (a `kind` on the note, or a different subject such as the program's session), or stay folded beneath it?
+2. **Posting.** The owner writes a note or reply from the page. The store is one JSONL file on web-tools-private main; the page needs an append that survives a concurrent write.
+3. **Invitation.** What the owner says to invite a model, and what that model does: a skill that visits talk pages with notes no one has answered since the last visit, reads each subject, and replies in place. The same skill could later run on a schedule.
+4. **Voices.** Who may speak: the owner, the program's standing session, a review-panel seat asked for its view (peeves-critic, radical-editor), Gemini as a summarizer of a long thread. Each reply is signed, so the page can show who said what.
+5. **Subjects beyond programs.** A document by its path, an inquiry, a page of the app. Where the Talk toggle sits on each.
+6. **What talk becomes.** When a thread settles something, it becomes a charter edit, a task or an inquiry. Whether the page offers that step or only links to it.
 
 ## Positions
 - The owner, 2026-11-30 17:52Z, in the Testing standing session ([537f7a2a](https://claude.ai/code/session_01Ug8CX8pNWnUqVDjwo1PrRi)): a "talk page" for a program, maybe later for other documents, holding small notes on things such as the program's overall scope; the notes mechanism might store it; it must work for different kinds of pages, a Markdown document or a program page.
@@ -31,23 +42,23 @@ A talk page, in the Wikipedia sense, is a standing conversation kept beside the 
     - Recommended: the program view loads [`lib/kits/notes.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/notes.js), posts through `Notes.append`, and reads through it in place of its own read in `loadNotes`.
     - Unchecked: [`notes/notes.jsonl`](https://github.com/mehrlander/web-tools-private/blob/main/notes/notes.jsonl) is 698 KB. The contents API serves a file's content inline only up to 1 MB. A PUT of a larger file has not been tried.
 
-## Open questions
-1. **Talk and log.** Do run notes leave the talk list (a `kind` on the note, or a different subject such as the program's session), or stay folded beneath it?
-2. **Posting.** The owner writes a note or reply from the page. The store is one JSONL file on web-tools-private main; the page needs an append that survives a concurrent write.
-3. **Invitation.** What the owner says to invite a model, and what that model does: a skill that visits talk pages with notes no one has answered since the last visit, reads each subject, and replies in place. The same skill could later run on a schedule.
-4. **Voices.** Who may speak: the owner, the program's standing session, a review-panel seat asked for its view (peeves-critic, radical-editor), Gemini as a summarizer of a long thread. Each reply is signed, so the page can show who said what.
-5. **Subjects beyond programs.** A document by its path, an inquiry, a page of the app. Where the Talk toggle sits on each.
-6. **What talk becomes.** When a thread settles something, it becomes a charter edit, a task or an inquiry. Whether the page offers that step or only links to it.
-
 ## Decisions
+- [Which Talk tab sketch should the program view grow toward?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/1859bb70-talk-tab-sketch.json): closed 2026-11-30 23:26Z, "B, with C's section label on each thread". The owner left the pick to the Sessions standing session's judgment (23:24Z: "Please use your judgment."). Answers questions 1 and 6 for programs.
+- [`1859bb70-programs-kind-run`](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/1859bb70-programs-kind-run.json): the programs skill writes `--kind run` on its run notes; accepted 2026-12-01 18:18Z and merged in web-tools#1631.
 
 ## Landing
+- [web-tools#1602](https://github.com/mehrlander/web-tools/pull/1602): the program view's Talk tab in place of Notes: threads on the charter with replies, section labels and a no-reply mark; run notes on a Log sub-tab; New topic and Reply post through `Notes.append`; Invite and Make a task copy a prompt for a session. Merged 2026-12-01 00:20Z.
+- [web-tools#1631](https://github.com/mehrlander/web-tools/pull/1631): the programs skill's `--kind run`. Merged 2026-12-01.
+- [web-tools#1644](https://github.com/mehrlander/web-tools/pull/1644), [#1645](https://github.com/mehrlander/web-tools/pull/1645), [#1646](https://github.com/mehrlander/web-tools/pull/1646): a Talk toggle on each documentation user call, reading the notes addressed to the call's file, with a box to add one. Merged 2026-12-01. This is the first talk page on a document (question 5).
 
 ## Related
 - [`skills/notes/SKILL.md`](https://github.com/mehrlander/web-tools/blob/main/skills/notes/SKILL.md): the notes format, locators and replies.
 - [`lib/alpineComponents/program.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/program.js): the program view's Notes panel and tab.
 - The Lists view's Note tab: every note, all subjects together.
+- [page-changes-abbayb](page-changes-abbayb.md): open; asks whether a page's change list in the FAB sidebar shows each change's review results, as considered here for a document's proposal.
 
 ## Progress log
 - 2026-11-30: Opened by the Sessions standing session at the owner's request; Sessions leads. Next: sketch the talk tab and the invitation skill, and report options to the owner before building.
 - 2026-11-30: A worker for Sessions built three Talk tab sketches and an idea board on [`claude/talk-pages`](https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/talk-pages), and recorded its position with sketches for open questions 2 and 3. Next: the owner picks a sketch before anything is built in the app.
+- 2026-12-02: Checked against `main` `31bb2047` and GitHub by a worker for the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)). Since the last entry: the owner left the sketch pick to Sessions, which chose B with C's section label; web-tools#1602 built it and merged 2026-12-01; the `kind: run` field landed through web-tools#1631; and documentation user calls gained their own Talk toggle (web-tools#1644). Against the Questions: 1 (talk and log) is answered by the `kind` field and the Log sub-tab; 2 (posting) by `Notes.append`; 3 (invitation) by the Invite button's prompt, run by hand; 6 (what talk becomes) by Make a task. Not built: replies signed `invited:` and a scheduled visit (3 and 4), and a Talk toggle on a Markdown document's own view (5). Added a `Goal:` line and moved Questions ahead of Positions, as the inquiries skill orders them. Closed: the Goal is met for programs, and the document case has its first form in the user call's Talk toggle; the unbuilt pieces are extensions the owner has not asked for yet, best raised fresh when wanted. One risk stays with the notes kit: `notes/notes.jsonl` is 715 KB on 2026-12-02, up from 488 KB on 2026-11-01. Reads past 1 MB fall back to the blobs API in `lib/gh-boot.js`, but a contents API PUT past 1 MB has not been tried. Next: none; the record is closed.
+- 2026-12-02: The Content standing session linked [page-changes-abbayb](page-changes-abbayb.md). Next: unchanged.

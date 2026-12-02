@@ -1,7 +1,8 @@
 ---
 id: proposals-view-yynhy3
 title: Decide whether to retire the Proposals view and its channel
-status: open
+status: closed
+closed: 2026-12-02
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 program: sessions
 origin: session_01Ug8CX9xPk1ZyngCSXmxb2a
@@ -34,8 +35,24 @@ The owner found the view on 2026-12-01 and did not know how it got there.
 
 - **Sessions (lead), 2026-12-02:** Retire it. `add_repo` covers the need, the channel has carried no new edit since August, and its one live proposal recommends its own refusal. Decline `delete-issue-498`, remove the code in one PR with the documentation rows going to the owner as documentation calls, and keep `proposals/` with a README line marking it retired so the July outcomes stay readable.
 
+## Decisions
+
+- Questions 1 to 3, as Sessions proposed: the owner, Sessions standing session, 2026-12-02: "Ok yes retire it."
+
+## Landing
+
+Read 2026-12-02 08:55Z.
+
+- [web-tools#1668](https://github.com/mehrlander/web-tools/pull/1668): the view, kit, tests and scenarios removed. Merged 2026-12-02.
+- web-tools-private `7eb857a`: `proposals/` marked retired; `delete-issue-498` declined.
+- `docs/APP.md` and `docs/loader.md`: staged on `claude/docs/docs` at `19c7be326`, [web-tools#1572](https://github.com/mehrlander/web-tools/pull/1572), open draft. [⚖️ Drop the Proposals row from APP.md's reference table?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/a141c444-app-drop-proposals.json) was confirmed by the owner at 08:04Z and closed Approved. [⚖️ The loader.md row](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/a141c444-loader-drop-repo-proposals.json) is open.
+- `docs/forms/README.md`: staged on `claude/docs/docs.forms`, [web-tools#1580](https://github.com/mehrlander/web-tools/pull/1580), open draft. Its call was replaced by [⚖️ Apply the pending edits to docs/forms/README.md?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/04ad1bc1-docs-forms.json), open.
+- `docs/manifest.md`: staged on `claude/docs-tickets`, [web-tools#1524](https://github.com/mehrlander/web-tools/pull/1524), open draft. Its call was replaced by [⚖️ Apply the pending edits to docs/manifest.md?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/04ad1bc1-manifest.json), open.
+
 ## Progress log
 
 - 2026-12-02: Opened by Sessions at the owner's request.
 - 2026-12-02: The owner answered "Ok yes retire it." A worker (session_01Ug8CX8624ztKWfc2QFGGg3) removes the code and files the documentation calls; Sessions closes the record once both land.
 - 2026-12-02: Code removed in web-tools#1668 (merged); web-tools-private 7eb857a marks `proposals/` retired and declines `delete-issue-498`. The documentation rows in `docs/APP.md`, `docs/manifest.md`, `docs/loader.md` and `docs/forms/README.md` wait on the doc-route gate change (holders with closed PRs); Sessions closes the record when they land.
+- 2026-12-02: Checked by a Sessions worker against GitHub and web-tools-private `main`. All four documentation edits are staged on folder branches, listed under Landing; none is on `main` yet. Closed the APP.md call as Approved, since the owner confirmed it and the edit is already on its branch. Three calls remain open: the loader.md call and the two consolidated calls for forms/README.md and manifest.md. Next: the owner answers those three calls and the folder branches merge; then Sessions closes this record.
+- 2026-12-02: Closed by the Sessions standing session under the owner's word of 2026-12-02, "things don't get blocked by document calls", which the close rule staged on [web-tools#1693](https://github.com/mehrlander/web-tools/pull/1693) states. All three questions are decided ("Ok yes retire it.") and the code is removed in web-tools#1668. What remains is documentation wording waiting on the owner, listed under Landing: the loader.md call on web-tools#1572, the forms/README.md call on web-tools#1580 and the manifest.md call on web-tools#1524, all open. Next: the owner answers those three calls on their pages; the folder branches merge without this record.

@@ -25,26 +25,34 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-import jsdomPkg from 'jsdom';
 
-const { JSDOM } = jsdomPkg;
 const require = createRequire(import.meta.url);
 
+// jsdom loads on the first makeWindow() call, not with this file: about a
+// tenth of the files importing it need no window, and a warm import of jsdom
+// costs each of them about 340 ms.
+//
 // jsdom's MutationObserver.disconnect() keeps the observer's list of nodes,
 // and observe() appends to it. Alpine disconnects and observes again around
 // every DOM write, and each disconnect walks the whole list. No node is
 // observed after disconnect(), and the patch empties the list there.
 // jsdom-observer.test.mjs fails if the patch stops applying.
 export let observerPatched = false;
-try {
-  const { implementation: Observer } = require('jsdom/lib/jsdom/living/mutation-observer/MutationObserver-impl.js');
-  const disconnect = Observer.prototype.disconnect;
-  Observer.prototype.disconnect = function () { disconnect.call(this); this._nodeList = []; };
-  observerPatched = true;
-} catch {}
+let JSDOM;
+function loadJsdom() {
+  if (JSDOM) return JSDOM;
+  ({ JSDOM } = require('jsdom'));
+  try {
+    const { implementation: Observer } = require('jsdom/lib/jsdom/living/mutation-observer/MutationObserver-impl.js');
+    const disconnect = Observer.prototype.disconnect;
+    Observer.prototype.disconnect = function () { disconnect.call(this); this._nodeList = []; };
+    observerPatched = true;
+  } catch {}
+  return JSDOM;
+}
 // Re-exported, not defined: it lives in node/repo-root.mjs so a consumer that
 // needs no window, such as a git merge driver or a test, can have it without
-// this file's jsdom import.
+// this file's other imports.
 import { repoRoot } from '../repo-root.mjs';
 export { repoRoot };
 
@@ -173,7 +181,7 @@ export function withTraffic(w) {
 // reads its own query string (?use= being the one that pins a preview ref).
 export function makeWindow({ html = '<!doctype html><html><body></body></html>',
                              url = 'https://localhost/test/' } = {}) {
-  const dom = new JSDOM(html, {
+  const dom = new (loadJsdom())(html, {
     runScripts: 'dangerously',
     pretendToBeVisual: true, // provides requestAnimationFrame + performance
     url,
