@@ -61,3 +61,4 @@ The owner raised it on 2026-12-02 while asking to remove the Inquiries view's he
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position. Next: the Content standing session surveys the refresh controls and tests whether Chrome and Safari let a page take Ctrl or Cmd+R, then reports to the owner.
+- 2026-12-02: Question 6 checked headless on `claude/activity-inquiries-first` ([web-tools#1706](https://github.com/mehrlander/web-tools/pull/1706), open draft): Ctrl+F focuses the find pill on the Inquiries and Sessions panes. The pull request also removes the Inquiries header row and its refresh button, so that pane is the first with no refresh control. Next: the Content standing session surveys the refresh controls and tests whether Chrome and Safari let a page take Ctrl or Cmd+R.
