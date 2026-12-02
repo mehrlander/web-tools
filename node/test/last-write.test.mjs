@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/last-write.js'), 'utf8');
 const load = () => { const window = {}; new Function('window', src)(window); return window.LastWrite; };

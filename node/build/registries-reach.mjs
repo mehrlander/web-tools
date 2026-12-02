@@ -37,6 +37,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCorpus, stripComments, APP_DIRS, APP_EXT } from './docs-reach.mjs';
+import { matcher } from './needles.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 /**
@@ -47,9 +48,10 @@ import { repoRoot } from '../repo-root.mjs';
  */
 export function deriveRendersIn(repoRoot, registryPaths) {
   const app = readCorpus(repoRoot, APP_DIRS, APP_EXT, true);
+  const at = matcher(registryPaths).within(app.map(([, text]) => text));
   const out = new Map();
   for (const c of registryPaths) {
-    out.set(c, app.filter(([, text]) => text.includes(c)).map(([p]) => p).sort());
+    out.set(c, at.get(c).map(i => app[i][0]).sort());
   }
   return out;
 }

@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const check = (args) => spawnSync(process.execPath, args, { cwd: repoRoot, encoding: 'utf8' });
 
@@ -107,6 +107,12 @@ test('docs/themes.csv matches the corpus the theme graph is read from', () => {
   const r = spawnSync('python3', ['python/duplicated-claims.py', '--emit', 'docs/themes.csv', '--check'],
                       { cwd: repoRoot, encoding: 'utf8' });
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'themes-graph --check failed');
+});
+
+test('docs/glossary/stats.csv matches the glossary and the prose it counts', () => {
+  const r = spawnSync('python3', ['python/glossary-stats.py', '--emit', 'docs/glossary/stats.csv', '--check'],
+                      { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'glossary-stats --check failed');
 });
 
 test('data/comments/web-tools.json matches the comment blocks in the code', () => {

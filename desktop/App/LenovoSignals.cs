@@ -60,7 +60,7 @@ public static class LenovoSignals
         ["repositories"] = root,
         ["downloads"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
         ["outputs"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "session-topics", "errand-output"),
-        ["activity"] = Path.Combine(root, "web-tools-private"),
+        ["activity"] = KnownFolders.RepositoryPath(root, "web-tools-private"),
         ["desktop-source"] = AppContext.BaseDirectory
     };
 

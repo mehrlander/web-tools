@@ -108,10 +108,16 @@ const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Areas'
   '| Forms and more | `state/closings.json` | not this area |', ''].join('\n');
 const notes = [
   { id: 'n1', at: '2026-11-02T10:00:00Z', author: 'owner', about: charterAbout, text: 'The first note' },
-  { id: 'n2', at: '2026-11-03T10:00:00Z', author: 'claude', about: charterAbout + '#scope', text: 'On a section' },
+  { id: 'n2', at: '2026-11-03T10:00:00Z', author: 'claude', about: charterAbout + '#measures', text: 'On a section' },
   { id: 'n3', at: '2026-11-04T10:00:00Z', author: 'owner', about: 'note:n1', text: 'A reply' },
   { id: 'n4', at: '2026-11-05T10:00:00Z', author: 'owner', about: hub + ':docs/APP.md', text: 'Another file' },
+  // Run notes: one marked, one read by its opening; both go to Log.
+  { id: 'n5', at: '2026-11-06T10:00:00Z', author: 'claude:abc', about: charterAbout, text: 'The report showed two commits.', kind: 'run' },
+  { id: 'n6', at: '2026-11-07T10:00:00Z', author: 'claude:abc', about: charterAbout, text: 'Run of 2026-11-07: nothing moved.' },
+  { id: 'n7', at: '2026-11-04T11:00:00Z', author: 'invited:claude:x', about: 'note:n3', text: 'A reply to the reply' },
 ];
+// The store as the fake API holds it; a PUT must name its sha, as GitHub's does.
+const store = { text: notes.map(n => JSON.stringify(n)).join('\n') + '\n', sha: 's0', puts: 0, race: null };
 const closings = { generated: '2026-11-14T00:00:00Z', states: { ok: 'Closed', open: 'Open' },
   summary: { columns: ['week', 'from', 'turns', 'Closed'] }, caveats: ['A caveat'],
   days: [{ day: '2026-11-03', closings: { ok: 3, open: 1 } }, { day: '2026-11-10', closings: { ok: 2, open: 2 } }] };
@@ -123,7 +129,7 @@ const csvs = {
   'docs/docs.csv': 'path,status\ndocs/envelopes/README.md,living\ndocs/envelopes/approval.md,living\ndocs/envelopes/audit.md,\ndocs/APP.md,living\n',
   'pages/pages.csv': 'top,label,thumb,href\n' + Array.from({ length: 5 }, (_, i) => `main,p${i},thumbs/p${i}.png,p${i}.html`).join('\n') + '\n',
   'skills/manifest.csv': 'name,group,description\nbake-page,web,Bakes a page.\ncaveman,prose,Says less.\ndefault,session,The conventions.\n'
-    + 'sessions,session,Logs the session.\ntasks,session,Runs the tracker.\n',
+    + 'session-logging,session,Sets up session logging.\ntasks,session,Runs the tracker.\n',
   'docs/agents.csv': 'id,kind,path,icon,role\nportable:closer,definition,skills/agents/closer.md,skills/agents/icons/closer.svg,Weighs the findings.\n'
     + 'portable:owner-proxy,definition,skills/agents/owner-proxy.md,,Gives the owner\'s view.\ngold-set:reader,inline,skills/gold-set/SKILL.md,,Labels rows.\n',
   'docs/context-sources.csv': 'id,arrives\n' + ['hook', 'hook', 'hook', 'instructions', 'install', 'message', 'none', 'settings', 'skill', 'tool']
@@ -134,8 +140,18 @@ window.GH = class {
   static FRESH = { cache: 'no-store' };
   static refFor(repo){ return repo === hub ? 'codex/program-preview' : 'main'; }
   constructor(opts){ this.opts = opts; }
-  async req(url){
+  static toBase64(t){ return Buffer.from(t, 'utf8').toString('base64'); }
+  async req(url, init){
     asked.push({ ...this.opts, file: url });
+    if (url === '/user') return { login: 'mehrlander' };
+    if (url === 'contents/notes/notes.jsonl' && init?.method === 'PUT') {
+      // A writer that lands between this one's read and its write.
+      if (store.race) { store.text += store.race + '\n'; store.sha = 's' + (++store.puts); store.race = null; }
+      const body = JSON.parse(init.body);
+      if (body.sha !== store.sha) { const e = new Error('409 does not match'); e.status = 409; throw e; }
+      store.text = Buffer.from(body.content, 'base64').toString('utf8'); store.sha = 's' + (++store.puts);
+      return { content: { sha: store.sha } };
+    }
     if (url.startsWith('commits?')) {
       const q = new URLSearchParams(url.slice(8)), since = q.get('since'), per = +q.get('per_page') || 30, page = +q.get('page') || 1;
       return (commits[q.get('path')] || []).filter(c => !since || c.commit.committer.date >= since).slice((page - 1) * per, page * per);
@@ -152,7 +168,7 @@ window.GH = class {
     if (csvs[file]) return { text: csvs[file] };
     if (file === 'programs/plain/README.md') return { text: '# Plain\n\nA charter with [no areas](../../docs/APP.md).\n\n## Measures\n\n| A | B |\n| --- | --- |\n| x | y |\n' };
     if (file === 'notes/notes.jsonl' && this.opts.repo === 'mehrlander/web-tools-private')
-      return { text: notes.map(n => JSON.stringify(n)).join('\n') + '\n' };
+      return { text: store.text, sha: store.sha };
     if (file === 'state/closings.json') return { text: JSON.stringify(closings) };
     if (file === 'programs/marked/icon.svg') return { text: '<svg viewBox="0 0 32 32"><title>x</title><path fill="#0891b2" d="M0 0h32v32H0z"/></svg>' };
     if (file === 'programs/wide/README.md') return { text: ['## Areas', '', '| Area | Covers |', '| --- | --- |',
@@ -161,7 +177,7 @@ window.GH = class {
   }
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/vanilla-bundle.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
@@ -211,10 +227,10 @@ test('the hub is read at the selected revision, and the page opens on its masthe
   assert.equal(page.querySelector('[data-program-scope]'), null, 'the scope is the Map list\'s, not repeated over the tiles');
   assert.doesNotMatch(page.querySelector('[data-program-body]').textContent, /replies and render links/);
   assert.deepEqual([...page.querySelectorAll('[data-program-tab]')].map(b => b.dataset.programTab),
-    ['areas', 'measures', 'changes', 'tasks', 'notes']);
+    ['areas', 'measures', 'changes', 'tasks', 'talk']);
   assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Areas');
   assert.ok(shown('[data-program-areas]'));
-  for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-notes]'])
+  for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-talk]'])
     assert.equal(shown(sel), false, sel + ' waits for its tab');
   assert.equal(page.querySelector('[data-program-measures]'), null, 'the measures mount with their tab');
 
@@ -369,7 +385,7 @@ test('Programs breaks a registry down, packs tiles in order, counts the columns 
   const g = window.Programs.groups(skills, { by: 'group', icons: { session: 'ph-terminal-window' } });
   assert.deepEqual([...g.groups.map(x => [x.key, x.n, x.icon])], [['session', 3, 'ph-terminal-window'], ['prose', 1, ''], ['web', 1, '']],
     'all of them, ties by name, none summed as the rest');
-  assert.deepEqual([...g.groups[0].rows.map(r => r.name)], ['default', 'sessions', 'tasks']);
+  assert.deepEqual([...g.groups[0].rows.map(r => r.name)], ['default', 'session-logging', 'tasks']);
   assert.deepEqual([g.total, g.of], [5, 5]);
   const named = window.Programs.groups(window.Csv.rows(csvs['docs/agents.csv']), { by: 'kind', only: ['definition', 'retired'], labels: { definition: 'agents' } });
   assert.deepEqual([...named.groups.map(x => [x.label, x.n])], [['agents', 2], ['retired', 0]]);
@@ -635,14 +651,14 @@ test('a run of groups panels draws one row of chips that open their rows, and a 
   assert.equal(data.chartTip.body.sourceTip, 'Open skills/manifest.csv', 'the registry, peeked from beside the title');
   const items = [...tip.querySelectorAll('[data-chart-tip-item]')];
   assert.deepEqual(items.map(li => li.querySelector('button').textContent + ' | ' + li.querySelector('p').textContent),
-    ['default | The conventions.', 'sessions | Logs the session.', 'tasks | Runs the tracker.'], 'the registry\'s order');
+    ['default | The conventions.', 'session-logging | Sets up session logging.', 'tasks | Runs the tracker.'], 'the registry\'s order');
   assert.ok(items[0].querySelector('button').classList.contains('font-semibold'), 'a name in bold');
   assert.ok(items[0].querySelector('p').classList.contains('line-clamp-2'), 'its text two lines at most');
   assert.equal(items[0].dataset.file, 'skills/default/SKILL.md', 'the file the declaration\'s template names');
   const opened = [], was = window.open;
   window.open = u => { opened.push(u); };
   try { items[1].querySelector('button').click(); await tick(3); } finally { window.open = was; }
-  assert.deepEqual(opened, ['https://github.com/' + hub + '/blob/codex/program-preview/skills/sessions/SKILL.md'],
+  assert.deepEqual(opened, ['https://github.com/' + hub + '/blob/codex/program-preview/skills/session-logging/SKILL.md'],
     'a name opens its file as the charter does: the deck, or GitHub without it');
   assert.equal(data.chartTip, null, 'and the panel-tip closes');
 
@@ -716,12 +732,12 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(data.railOn, false, 'jsdom lays nothing out, so it stands as a narrow pane does');
 
   // Three sections, each named by the tab it shortens, which its name opens.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'notes']);
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'talk']);
   rail.querySelector('[data-rail-tab="tasks"]').click(); await frame();
   assert.equal(window.__shell.programTab, 'tasks');
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the tasks and notes leave');
-  assert.ok(['[data-rail-tasks]', '[data-rail-notes]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
+  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the tasks and talk leave');
+  assert.ok(['[data-rail-tasks]', '[data-rail-talk]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
 
   // The commits: both reads joined over the heat grids' four weeks, a day a
   // heading in the label tier, newest first.
@@ -761,11 +777,11 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(file.getAttribute('x-blob'), 'peek(p, c.paths[0])', 'which peeks that file');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
-  // The tasks, in progress first, and the notes on the charter, as their tabs list them.
+  // The tasks, in progress first, and the talk threads on the charter, as their tabs list them.
   assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['in-progress Draft the page', 'backlog A']);
   assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
-  assert.equal(rail.querySelectorAll('[data-rail-note]').length, 2);
-  assert.ok(rail.querySelector('[data-rail-note] p').classList.contains('line-clamp-2'));
+  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
+  assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
   assert.deepEqual(problems, []);
 });
 
@@ -802,7 +818,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   assert.ok([...rail.querySelectorAll('[data-rail-commit]')].every(r => r.dataset.areas.split('|').includes('Forms')));
   assert.equal(rail.querySelector('[data-rail-head] .tabular-nums').textContent, String(forms3.count));
   assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the tasks name no file, so they stay whole');
-  assert.equal(rail.querySelectorAll('[data-rail-note]').length, 2, 'and so do the notes');
+  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'and so do the talk threads');
 
   rail.querySelector('[data-rail-clear]').click(); await frame();
   assert.deepEqual(picks.at(-1), '', 'the chip\'s cross clears it');
@@ -873,7 +889,7 @@ test('a picked area rides the address on the Areas tab: a link reopens it, Back 
   assert.equal(shell.deepLinkParams(new URLSearchParams(location.search)).has('area'), false, 'and rides no other view');
 });
 
-test('each tab carries its count as a badge, and the tabs hold the changes, tasks, notes and measures', async () => {
+test('each tab carries its count as a badge, and the tabs hold the changes, tasks, talk and measures', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   assert.equal(page.querySelector('[data-program-marks], [data-program-mark]'), null, 'no row of counts apart from the tabs');
   const badges = Object.fromEntries([...page.querySelectorAll('[data-program-tab]')].map(b => {
@@ -882,7 +898,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   }));
   assert.equal(badges.tasks, '2', 'the open tasks');
   assert.equal(badges.changes, data.recent(p) ? String(data.recent(p)) : null, 'the commits of the last fortnight, none drawn at nought');
-  assert.equal(badges.notes, '2');
+  assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
   assert.equal(badges.measures, null);
   assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, /^Commits in the last 14 days, among the latest read from 2 governed paths$/,
@@ -913,12 +929,23 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.deepEqual(tasks.map(t => t.dataset.status), ['in-progress', 'backlog']);
   assert.deepEqual([...data.taskRows(p).map(t => t.path)], ['tracker/tasks/e.md', 'tracker/tasks/a.md']);
 
-  page.querySelector('[data-program-tab="notes"]').click(); await frame();
-  assert.ok(shown('[data-program-notes]'));
-  const noted = [...page.querySelectorAll('[data-program-note]')].map(li => li.textContent.replace(/\s+/g, ' ').trim());
-  assert.equal(noted.length, 2, 'notes on the charter and its sections, not on other files or replies');
-  assert.match(noted[0], /On a section/);
-  assert.match(noted[1], /The first note.*1 reply/);
+  page.querySelector('[data-program-tab="talk"]').click(); await frame();
+  assert.ok(shown('[data-program-talk]'));
+  const threads = [...page.querySelectorAll('[data-talk-thread]')];
+  assert.deepEqual(threads.map(t => t.dataset.id), ['n1', 'n2'],
+    'threads on the charter and its sections, the latest activity first; not other files, replies or run notes');
+  assert.deepEqual([...threads[0].querySelectorAll('[data-talk-reply]')].map(r => [...r.querySelectorAll('span, p')].map(e => e.textContent).join(' ')),
+    ['owner 2026-11-04 A reply', 'invited:claude:x 2026-11-04 A reply to the reply'], 'replies nested, in order');
+  assert.ok(threads[0].querySelectorAll('[data-talk-reply] i')[1].classList.contains('ph-envelope-open'), 'an invited voice is marked');
+  assert.ok(threads[0].querySelectorAll('[data-talk-reply] i')[0].classList.contains('ph-user-circle'), 'the owner is marked');
+  assert.ok(threads[1].querySelector('i').classList.contains('ph-robot'), 'and a session');
+  assert.equal(threads[1].querySelector('[data-talk-section]').textContent, '§ Measures', 'a section by its charter heading');
+  assert.equal(threads[1].querySelector('[data-talk-noreply]').style.display, '', 'an unanswered thread is marked');
+  assert.equal(threads[0].querySelector('[data-talk-noreply]').style.display, 'none');
+  page.querySelector('[data-talk-sub="log"]').click(); await frame();
+  assert.deepEqual([...page.querySelectorAll('[data-talk-run]')].map(r => r.querySelector('p').textContent),
+    ['Run of 2026-11-07: nothing moved.', 'The report showed two commits.'], 'run notes, by kind or by opening, under Log');
+  page.querySelector('[data-talk-sub="talk"]').click(); await frame();
 
   page.querySelector('[data-program-tab="measures"]').click(); await frame();
   for (let i = 0; i < 20 && data.measureState(p.measures[0]) === 'loading'; i++) await tick();
@@ -982,9 +1009,9 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     for (let i = 0; i < 30 && !(data.commitsOf(p).state === 'ok' && data.commitsOf(p).authed === false); i++) await tick();
     assert.equal(data.commitsOf(p).authed, false, 'a sign-out reads the changes again, unauthenticated');
     await frame();
-    assert.equal(el.querySelector('[data-program-notes]').style.display, 'none');
-    assert.equal(el.querySelector('[data-program-tab="notes"]'), null, 'signed out, no Notes tab');
-    assert.equal(data.tabCount(p, 'notes'), 0, 'nor a count of notes');
+    assert.equal(el.querySelector('[data-program-talk]').style.display, 'none');
+    assert.equal(el.querySelector('[data-program-tab="talk"]'), null, 'signed out, no Talk tab');
+    assert.equal(data.tabCount(p, 'talk'), 0, 'nor a count of threads');
     const big = { ...p, key: 'x:big', governs: Array.from({ length: 12 }, (_, i) => 'docs/f' + i + '.md') };
     await data.loadCommits(big);
     assert.equal(data.commitsOf(big).read, 8, 'signed out, the first eight governed paths');
@@ -1012,4 +1039,40 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     await settled();
   }
   assert.deepEqual(problems, []);
+});
+
+test('Talk posts a topic and a reply through the notes kit, and a write race keeps the other writer\'s note', async () => {
+  const p = data.page, page = el.querySelector('[data-program-page]');
+  window.__shell.programTab = 'talk'; await frame();
+  page.querySelector('[data-talk-new]').click(); await frame();
+  const form = page.querySelector('[data-talk-compose="new"]');
+  assert.ok(form, 'New topic opens a composer');
+  assert.deepEqual([...form.querySelectorAll('option')].map(o => o.value), ['', 'areas', 'measures'], 'the whole charter, or a section of it');
+  data.compose.text = 'Should this charter count page load?'; data.compose.section = 'measures';
+  // Another writer appends after this one reads and before it writes.
+  store.race = JSON.stringify({ id: 'nrace', at: '2026-11-08T10:00:00Z', author: 'claude:other', about: hub + ':docs/APP.md', text: 'Elsewhere' });
+  await data.post(p); await frame();
+  const lines = store.text.trim().split('\n').map(l => JSON.parse(l));
+  assert.ok(lines.some(n => n.id === 'nrace'), 'the racing note survives');
+  const mine = lines.find(n => n.text === 'Should this charter count page load?');
+  assert.ok(mine, 'and the post lands after a retry');
+  assert.deepEqual([mine.author, mine.about], ['mehrlander', charterAbout + '#measures'], 'signed by the login, about the section');
+  assert.equal(data.compose.open, '', 'the composer closes');
+  assert.equal(page.querySelector('[data-talk-thread]').dataset.id, mine.id, 'the new topic leads');
+
+  page.querySelector('[data-talk-thread] [data-talk-reply-open]').click(); await frame();
+  data.compose.text = 'A first answer.';
+  await data.post(p); await frame();
+  const reply = store.text.trim().split('\n').map(l => JSON.parse(l)).find(n => n.text === 'A first answer.');
+  assert.equal(reply.about, 'note:' + mine.id);
+  assert.equal(page.querySelector('[data-talk-thread] [data-talk-noreply]').style.display, 'none', 'answered now');
+
+  const prompt = data.invitePrompt(p);
+  assert.match(prompt, /Surfacing program/);
+  assert.match(prompt, new RegExp(charterAbout.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')));
+  assert.match(prompt, /- n2 \(§ Measures\)/, 'names the unanswered threads');
+  assert.doesNotMatch(prompt, /- n1 /, 'not an answered one');
+  assert.match(prompt, /--author invited:claude:<short>/);
+  window.__shell.programTab = '';
+  await frame();
 });

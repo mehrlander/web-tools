@@ -661,13 +661,12 @@ test('every component the fab mounts, the fab loads, and the mount waits for it'
       + 'load it gets "is not defined" the moment the drawer opens');
   }
 
-  // x-show would not do: it hides a rendered element, and x-data is evaluated
-  // the moment the element initialises. Only x-if defers the expression.
-  const guard = tpl.indexOf('<template x-if="pickerReady">');
-  assert.ok(guard > 0, 'the picker mount is gated on pickerReady');
-  const inside = tpl.slice(guard, tpl.indexOf('</template>', guard));
-  assert.match(inside, /x-data="pathPicker\(/,
-    'the gate wraps the mount rather than sitting beside it');
+  // Empty keyed lists defer their mounts, as x-if does; x-show would not.
+  const gates = [...tpl.matchAll(/<template\b[^>]*\bx-(?:if|for)="[^"]*\bpickerReady\b[^"]*"[^>]*>([\s\S]*?)<\/template>/g)];
+  const pickerMounts = [...tpl.matchAll(/x-data="pathPicker\(/g)];
+  assert.equal(gates.length, pickerMounts.length, 'every picker mount waits for pickerReady');
+  for (const gate of gates) assert.match(gate[1], /x-data="pathPicker\(/,
+    'the readiness gate wraps a mount rather than sitting beside it');
 
   // And the flag is earned: set after the load resolves, never up front.
   assert.match(src, /ensurePicker\(\)\s*\{[\s\S]*?\.then\(\(\)\s*=>\s*\{\s*this\.pickerReady\s*=\s*true/,
