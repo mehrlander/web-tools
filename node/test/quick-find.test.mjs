@@ -3,7 +3,8 @@
 // walk (repo choice, folder completion, dir filtering, whole-tree fuzzy),
 // pasted addresses resolving exactly with no suggestions, the h: policy lane
 // and the Policies, Agents, Skills, Inquiries, Tasks and User calls headings,
-// the ? guide and its "How search works" row, the plain lane
+// the ? guide and its "How search works" row, the held-documentation mark on
+// a file row, the plain lane
 // (repos, views, cached file names with the estate-wide gate, PR titles), the
 // +prefix and floor jot lanes, the branch hit's open-branch-detail event, and
 // the jot write's fresh-read append. Driven over a fake GH and a stubbed
@@ -558,4 +559,25 @@ test('? lists the lanes and the headings from the tables that drive the box', ()
   // A short lane row types its prefix, so the guide is also a launcher.
   data.act(data.rows.find(r => r.label === 'h:'));
   assert.equal(data.q, 'h:');
+});
+
+test('a file whose documentation is held for sign-off says so and names the branch', async () => {
+  await armPolicies();
+  window.UserCalls = { list: async () => [
+    { open: true, kind: 'documentation', file: HUB + '@claude/docs/docs:docs/salted.md' },
+    { open: true, kind: 'documentation', file: HUB + '@claude/docs-salt:docs/salted.md' },
+    { open: false, kind: 'documentation', file: HUB + '@claude/docs/skills.salt-water:skills/salt-water/notes.md' },
+    { open: true, kind: 'decision', file: HUB + '@claude/x:skills/salt-water/notes.md' },
+  ] };
+  data._heldAsked = false;
+  await data.ensureHeld();
+  data.q = 'salt';
+  const files = data.sections.find(s => s.id === 'files').rows;
+  const salted = files.find(r => r.path === 'docs/salted.md');
+  assert.equal(salted.sub, 'web-tools · held on 2');
+  assert.equal(salted.note, 'Edits held on claude/docs/docs, claude/docs-salt');
+  // A closed call and a call of another kind hold nothing.
+  const notes = files.find(r => r.path === 'skills/salt-water/notes.md');
+  assert.equal(notes.sub, 'web-tools');
+  assert.equal(notes.note, undefined);
 });
