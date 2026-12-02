@@ -25,7 +25,10 @@ the page, say it in words.
 To step through several documents in one link, address each step on the
 [data-view page](https://github.com/mehrlander/web-tools/blob/main/pages/data-view.html)
 as `pages/data-view.html?src=<owner>/<repo>@<ref>:<path>!text:<heading>`.
-Make the link on the first step's page.
+Make the link on the first step's page. To hand over the files a session's
+branches changed, send the link
+[`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py)
+prints, not a walkthrough.
 
 ## Making the link
 
