@@ -4,7 +4,7 @@
 // pasted addresses resolving exactly with no suggestions, the h: policy lane
 // and the Policies, Agents, Skills, Inquiries, Tasks and User calls headings,
 // the ? guide and its "How search works" row, the held-documentation mark on
-// a file row, the plain lane
+// a file row, the session-id and commit lanes, the plain lane
 // (repos, views, cached file names with the estate-wide gate, PR titles), the
 // +prefix and floor jot lanes, the branch hit's open-branch-detail event, and
 // the jot write's fresh-read append. Driven over a fake GH and a stubbed
@@ -19,7 +19,8 @@ const REGISTRY = 'me/registry';
 let FILES = {};    // "<path>" -> parsed JSON served from the registry
 let SAVES = [];    // every save call: { repo, path, value, message }
 let TREES = {};    // "<repo>" -> [blob paths] served from git/trees
-let TEXTS = {};    // "<repo>:<path>" -> raw text served from any repo
+let TEXTS = {};
+let COMMITS = {};  // "<repo>" -> { name: { sha, commit: { message, author } } } served from commits/<sha>    // "<repo>:<path>" -> raw text served from any repo
 
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -29,6 +30,12 @@ class FakeGH {
     throw Object.assign(new Error('404'), { status: 404 });
   }
   async req(path) {
+    const cm = String(path).match(/^commits\/([0-9a-f]+)$/);
+    if (cm) {
+      const c = Object.values(COMMITS[this.repo] || {}).find(x => x.sha.startsWith(cm[1]));
+      if (c) return c;
+      throw Object.assign(new Error('404'), { status: 404 });
+    }
     if (String(path).startsWith('git/trees/') && TREES[this.repo])
       return { tree: TREES[this.repo].map(p => ({ type: 'blob', path: p })), truncated: false };
     throw Object.assign(new Error('404'), { status: 404 });
@@ -580,4 +587,65 @@ test('a file whose documentation is held for sign-off says so and names the bran
   const notes = files.find(r => r.path === 'skills/salt-water/notes.md');
   assert.equal(notes.sub, 'web-tools');
   assert.equal(notes.note, undefined);
+});
+
+test('an id-shaped query names its session: short id, Codex thread prefix, claude.ai link', async () => {
+  window.EstateSearch.reset();
+  FILES['state/sessions.json'] = {
+    rows: [
+      { id: '3485aecb', day: '2026-11-30', title: 'Docs tab worker', agent: 'https://claude.ai/code/session_01AbCdEf' },
+      { id: '85faa92e37d6379a', day: '2026-10-20', title: 'Explore a home laptop hub',
+        capture: { sources: { history: { projection: { thread_id: '01a15a0d-7768-72f0-9be4-c2d7bf26bbb8' } } } } },
+    ],
+    capped: { 'sessions/2026/09/2026-09-04-cafe1234.json': 'a'.repeat(40) },
+  };
+  for (const [q, want] of [['3485aecb', '3485aecb'], ['01a15a0d', '85faa92e37d6379a'],
+                           ['https://claude.ai/code/session_01AbCdEf', '3485aecb'], ['cafe1234', 'cafe1234']]) {
+    data.q = q;
+    await data.lookupSession(q);
+    const sec = data.sections[0];
+    assert.equal(sec.id, 'session-ids', q);
+    assert.deepEqual(j(sec.rows.map(r => r.id)), [want], q);
+  }
+  const went = [];
+  const on = (e) => went.push(e.detail);
+  window.document.addEventListener('web-tools:open-session', on);
+  data.q = '3485aecb'; await data.lookupSession('3485aecb');
+  data.act(data.sections[0].rows[0]);
+  window.document.removeEventListener('web-tools:open-session', on);
+  assert.deepEqual(j(went.map(d => [d.id, d.day])), [['3485aecb', '2026-11-30']]);
+  // Bare digits stay the PR lane's.
+  data.q = '20261130';
+  assert.notEqual(data.sections[0]?.id, 'session-ids');
+});
+
+test('a sha offers a commit tap that finds the commit in every repo and its session', async () => {
+  window.EstateSearch.reset();
+  FILES['state/sessions.json'] = { rows: [
+    { id: '3485aecb', day: '2026-11-30', title: 'Docs tab worker', agent: 'https://claude.ai/code/session_01AbCdEf' },
+  ] };
+  COMMITS = {
+    'me/tools': { a: { sha: '1b65a1985' + '0'.repeat(31), commit: { author: { name: 'Claude', date: '2026-12-01T18:22:00Z' },
+      message: 'Calls: Release for held docs\n\nCo-Authored-By: Claude Opus 5.5 <x>\nClaude-Session: https://claude.ai/code/session_01AbCdEf' } } },
+    'me/home': { b: { sha: '729ffa234' + '0'.repeat(31), commit: { author: { name: 'mehrlander', date: '2026-12-01T06:10:00Z' },
+      message: 'Apply approved Home workspace lookup\n\nCo-Authored-By: Codex <codex@openai.com>' } } },
+  };
+  data.q = '1b65a198';
+  const gate = data.rows.find(r => r.kind === 'commit-gate');
+  assert.equal(gate.label, 'Commit 1b65a198');
+  await data.lookupCommit('1b65a198');
+  const hit = data.sections.find(s => s.id === 'commits').rows[0];
+  assert.deepEqual(j([hit.label, hit.kind, hit.id, hit.note]),
+    ['tools@1b65a1985', 'session', '3485aecb', 'Calls: Release for held docs']);
+  // A Codex commit names no session, and says why.
+  data.q = '729ffa234';
+  await data.lookupCommit('729ffa234');
+  const cx = data.sections.find(s => s.id === 'commits').rows[0];
+  assert.deepEqual(j([cx.label, cx.sub, cx.kind]), ['home@729ffa234', 'no session trailer', 'url']);
+  assert.match(cx.note, /Codex/);
+  // A sha no repo has says so.
+  data.q = 'abcdef1';
+  await data.lookupCommit('abcdef1');
+  assert.equal(data.sections.find(s => s.id === 'commits').rows[0].label, 'No repo has this commit');
+  COMMITS = {};
 });
