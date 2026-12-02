@@ -99,7 +99,7 @@ Leave out a slot the content would leave empty, such as a footer for a single it
 
 **16. Highlight an item and its counterparts together.** Where one item appears in two or more places on a page, hovering or tapping any of them marks the others.
 
-**17. No boilerplate.** Shape each value to its content. Use a label only where structure and context can't make the meaning of the value clear. Use placement, proximity, icons and ingenuity to offer dense clusters of information that the reader can see as an entity and its kind at once.
+**17. No boilerplate.** Shape each value to its content. Use a label only where structure and context can't make the meaning of the value clear. Leave out an id that will not help the reader, and show an icon or a short summary in its place. Use placement, proximity, icons and ingenuity to offer dense clusters of information that the reader can see as an entity and its kind at once.
 
 **18. Find graphical representations.** Reduce information to small marks that bring out its groupings. Use icons to emphasize categories, and symbols for relations, such as `~500` for about 500 and `2018 → 2024` for 2018 through 2024.
 
