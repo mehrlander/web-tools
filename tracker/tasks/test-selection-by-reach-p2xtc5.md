@@ -1,7 +1,9 @@
 ---
 id: test-selection-by-reach-p2xtc5
 title: Run the tests affected by a change, and measure their time
-status: in-progress
+status: done
+closed: 2026-12-01
+session: codex/testing-observation-history
 opened: 2026-11-13
 project: testing
 size: L
@@ -38,7 +40,7 @@ On a developer's machine, records stay in a local folder that Git leaves out of 
 
 [web-tools#1443](https://github.com/mehrlander/web-tools/pull/1443) merged with the approved commands, instructions and Map display. The first [recorded full run on `main`](https://github.com/mehrlander/web-tools/actions/runs/45351776949) captured all 473 test files without observation errors.
 
-The workflow published the public file relationships. The coding agent saved the private record with the local publishing command because CI lacked the credential needed to write there. The public file, private dated record, latest summary and saved reference match the saved CI record and expected publishing output. Automatic private delivery still needs `REGISTRY_WRITE_TOKEN` configured with write access to the private repository.
+The workflow published the public file relationships. The coding agent saved the private record with the local publishing command because CI lacked the credential needed to write there. The public file, private dated record, latest summary and saved reference match the saved CI record and expected publishing output. Since [run 46810116190](https://github.com/mehrlander/web-tools/actions/runs/46810116190) on 2026-12-01, CI writes the private record itself.
 
 The Map shows the last recorded time and links to the run record; a view of past slow runs remains part of the outlined work.
 
@@ -93,3 +95,6 @@ The investigation also found repeated startup cost: many tests load jsdom, a lib
 - 2026-11-24: The owner approved the final wording. [web-tools#1443](https://github.com/mehrlander/web-tools/pull/1443) merged after full integrated CI passed. Main run [45351776949](https://github.com/mehrlander/web-tools/actions/runs/45351776949) recorded all 473 test files in 501.50 seconds of suite elapsed time, with no observation errors. Public delivery was automatic; private delivery used the local publishing command after the missing credential was found. All stored files matched the saved CI record and expected publishing output. The task remains in progress for automatic private delivery, the 20-revision evaluation including history fallbacks, past slow-run inspection and the separate measured startup experiment.
 
 - 2026-11-28: Linked the controlled experiment and registered standing Testing coordinator. The bounded worker branch codex/testing-observation-history delivered the history and time-limit repair in [web-tools#1529](https://github.com/mehrlander/web-tools/pull/1529), after the observed full preflight passed. Cleared the completed implementation branch claim. Keep the task open for the 20 varied revisions, review of always-included checks and whether tests check the intended behavior, automatic private delivery, past slow-run inspection and the separate startup experiment.
+
+- 2026-12-01: Automatic private delivery works. Main run [46810116190](https://github.com/mehrlander/web-tools/actions/runs/46810116190) recorded all 507 test files in 335.24 seconds of suite wall time, and its publish job wrote `data/tests/latest.json` and the run record to web-tools-private's `background` branch without a manual step. Still open: the 20 varied revisions, review of always-included checks and whether tests check the intended behavior, past slow-run inspection and the separate startup experiment.
+- 2026-12-01: Closed on the owner's word. All five conditions under Done when hold; the Map links each run's dated record rather than offering a view of past slow runs, which the condition does not ask for. The 20-revision trial and the review of always-included checks continue as Testing program work under measure M2. The jsdom startup experiment and a view of past slow runs are not filed. If the pilot needs more coordination, reopen the inquiry [test-selection-70dgil](../inquiries/test-selection-70dgil.md).

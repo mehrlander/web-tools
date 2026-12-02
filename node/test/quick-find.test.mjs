@@ -643,6 +643,16 @@ test('a sha offers a commit tap that finds the commit in every repo and its sess
   const cx = data.sections.find(s => s.id === 'commits').rows[0];
   assert.deepEqual(j([cx.label, cx.sub, cx.kind]), ['home@729ffa234', 'no session trailer', 'url']);
   assert.match(cx.note, /Codex/);
+  // A Codex commit that carries its thread id opens the session it names.
+  FILES['state/sessions.json'].rows.push({ id: '9d365e288838c653', day: '2026-11-30', title: 'Apply home wording',
+    capture: { sources: { history: { projection: { thread_id: '01a22e7d-9ed7-7701-9faf-d230ae76daa9' } } } } });
+  window.EstateSearch.reset();
+  COMMITS['me/home'].c = { sha: 'c0de1234' + '0'.repeat(32), commit: { author: { name: 'mehrlander', date: '2026-12-02T01:00:00Z' },
+    message: 'Apply wording\n\nCo-Authored-By: Codex <codex@openai.com>\nCodex-Session: 01a22e7d-9ed7-7701-9faf-d230ae76daa9' } };
+  data.q = 'c0de1234';
+  await data.lookupCommit('c0de1234');
+  const cs = data.sections.find(s => s.id === 'commits').rows[0];
+  assert.deepEqual(j([cs.kind, cs.id]), ['session', '9d365e288838c653']);
   // A sha no repo has says so.
   data.q = 'abcdef1';
   await data.lookupCommit('abcdef1');
