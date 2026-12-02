@@ -19,7 +19,7 @@ The CI workflow [`.github/workflows/test.yml`](../../.github/workflows/test.yml)
 - **Size of a proposed subset:** median 34% of test files (range 29% to 51%) and median 34% of accumulated process time (range 24% to 59%).
 - **Omitted failures:** one run in the 58 failed (`dcce1014a`, `node/test/tracker-inquiries.test.mjs`), and its proposed subset included the failing file. No proposed subset omitted a failing file. One failure is too few to rate the selection.
 - **Earlier fallbacks:** before 2026-11-30, 23 records could not read a baseline (`git rev-parse` failed) and 11 had a dependency fingerprint mismatch.
-- **Fingerprint mismatches:** `package-lock.json` is gitignored, so CI resolves dependency ranges on each run. The Testing standing session's reading, not yet checked: a dependency release between two runs changes the fingerprint and forces a full proposal.
+- **Fingerprint mismatches:** `dependencyFingerprint()` in [`node/testing/records.mjs`](../../node/testing/records.mjs) hashes `package.json` and `package-lock.json`. `package-lock.json` is gitignored, so CI writes a fresh one on each install. Of the 4 merges since 2026-11-30 whose record reports a mismatch, 3 changed no `package.json`. The Testing standing session reads those 3 as a dependency release between two runs, which changes the fresh lock file; no run compared the two lock files.
 - **What a reader sees today:** the Map view's Tests tab links each dated record. No view lists runs over time, and a failing CI run shows the log's tail, which can sit below the assertion that failed (snag `ci-failure-above-the-log-tail`).
 - **Full runs inside sessions (measure M3):** recorded only in each checkout's local history.
 
