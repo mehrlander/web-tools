@@ -306,7 +306,7 @@ node/sessions-crawl.mjs,"refresh state/sessions.json, the phone's state/session-
 node/stage-link.mjs,"mint a Web Tools #gz= stage link that carries local files whole as text and opens the Stage reader on the first (&mode=read) or on a comparison (--diff), so a session can hand over a script with no commit, no repo and no token",node,66,npm:stage-link,,no,yes,yes
 node/testing/observe.cjs,,node/testing,282,none found,node/test/,yes,yes,yes
 node/testing/publish.mjs,,node/testing,172,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,no,yes,yes
-node/testing/records.mjs,,node/testing,189,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
+node/testing/records.mjs,,node/testing,189,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,yes,yes
 node/testing/run.mjs,,node/testing,261,npm:test:observe,.github/workflows/test.yml;node/test/,yes,yes,yes
 node/testing/select.mjs,,node/testing,204,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs,no,yes,yes
 node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
