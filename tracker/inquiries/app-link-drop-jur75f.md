@@ -1,0 +1,53 @@
+---
+id: app-link-drop-jur75f
+title: Dropping a link to a Web Tools address onto the app navigates there
+status: open
+opened: 2026-12-02
+lead: session_01Ug8CX8EkCAFrqStmn38YoP
+---
+# Dropping a link to a Web Tools address onto the app navigates there
+
+Goal: a link dragged onto an open Web Tools app window, when it points at a Web Tools address, opens that address in the same window instead of landing on the Stage, and the drop cue says so before release where the browser allows it.
+
+Today every text drop onto the app lands on the Stage. The owner raised the case of the turn link in the session detail caption: tapping it opens a new tab, and dragging it into an app window already open would be the better route if the app took it as an address.
+
+## Where things stand (2026-12-02, at `main`)
+
+- `wireAppDrop` in [`app/index.html`](https://github.com/mehrlander/web-tools/blob/main/app/index.html) listens on `window` for the drag events. On a drop it tries, in order, a correspondence file, correspondence text, then `StageIntake.takeDrop` and `goStage()`. A view's own element handler (the Stage's drop zone in [`lib/alpineComponents/stage.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/stage.js)) runs first and can mark the event taken.
+- The cue reads "Drop to stage" (or "Drop to compare" with a correspondence selected), with a second line from `dragNote()`. For any text drag that line is "Text, landing on the Stage".
+- During a drag the browser exposes only `dataTransfer.types`, not the data, so the URL itself cannot be read before the drop. A link dragged from a page or a chat reply carries `text/uri-list` in `types`; selected plain text does not.
+- The app already has one dispatch from an address: `routeFromUrl(url)` after `parseUrl()`, shared by boot and the `popstate` restore (`restoreFromUrl`).
+- The caption's turn link points at `pages/turn.html#id=…&at=…`, a page, not an app view. App addresses are `…/web-tools/app/?view=…`.
+
+## Questions
+
+1. **Which links count as Web Tools addresses.**
+   (A) App addresses only: same origin, path `/web-tools/app/`. The query and fragment are handed to the app's router.
+   (B) (A), plus the repo's pages (`/web-tools/pages/*.html`), each opened inside the app: by an app route where one exists (a session page maps to the Sessions view's deck), else in a takeover or here-view frame.
+   (C) (A), plus pages navigated as the whole tab. This leaves the app, which is the loss the owner is avoiding.
+2. **What the drop does to history.** (A) Push a history entry, so Back returns to where the drop happened, as a tap on an in-app link does. (B) Replace the entry.
+3. **What the cue says mid-drag.** The URL is unreadable until release. (A) When `types` holds `text/uri-list`, say "Drop to open or stage" with a note that a Web Tools link opens and any other link stages. (B) Keep "Drop to stage" and correct after the drop with a toast. (C) Say nothing different.
+4. **How a Web Tools link still reaches the Stage.** Staging a link to the app is rare but real (a stage link carries a fileset). (A) A link whose fragment is `#stage=` keeps staging, since that address already means "stage these". (B) A modifier key or dropping onto the Stage view's own zone stages. (C) Both.
+5. **Whether the caption's turn link should name an app address.** (A) Leave it on `pages/turn.html`, and let question 1 (B) route it. (B) Point the caption at an app address that opens the turn, so the link means the same tapped or dropped.
+
+## Prior discussion
+
+- The owner, in the [Content standing session](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP), 2026-12-02 about 17:55Z: "Let's add an inquiry for this request and push it forward as best you can. If I drag a link over the app I get a "Drop to Stage" hover. Now, if it's a link to somewhere in the app, I think we should just have it take you to that location in the app. Maybe there would be some associated things to sort out. I'm thinking in particular then I could drop the turn link from the session detail caption into the app and it would go there, same as clicking it in theory except clicking it creates a new tab and I could drag it into an app window then that I already have open, would be nice I think."
+
+## Positions
+
+- The lead, the [Content standing session](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP), 2026-12-02:
+  1. (B), built in two steps: app addresses first, then the pages that have a matching app route. The turn page is the motivating case, so it belongs in the first prototype if a route for it is cheap.
+  2. (A). A drop is a navigation the owner chose, and Back should undo it.
+  3. (A). It is the only cue that is true before release.
+  4. (A) first. It needs no new gesture, and the `#stage=` fragment already names the intent.
+  5. (A) for now. Revisit once the drop works and the owner has used it.
+
+## Related
+
+- [caption-turn-links-f3li7v](caption-turn-links-f3li7v.md): closed; built the caption's turn link that motivates this question.
+- [web-tools#1685](https://github.com/mehrlander/web-tools/pull/1685): the turn page as a Swipe Deck takeover, open draft, read 2026-12-02. Question 1 (B) would open that page from a drop.
+
+## Progress log
+
+- 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position. Next: the Content standing session briefs a worker to prototype questions 1 (A) to 4 (A) in `wireAppDrop` on a branch with a draft pull request, and reports it to the owner.
