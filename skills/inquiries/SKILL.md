@@ -7,7 +7,7 @@ description: "Open, keep and tend inquiry records, the files in tracker/inquirie
 
 ## Premise
 
-An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools/tree/main/tracker/inquiries), committed to `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps the record; the owner closes it. Sessions picking up the question read it, the Web Tools app's Inquiries view (`?view=inquiries`) lists it, and [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
+An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools/tree/main/tracker/inquiries), committed to `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps and closes the record; the owner decides its questions. Sessions picking up the question read it, the Web Tools app's Inquiries view (`?view=inquiries`) lists it, and [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
 
 ## Open
 
@@ -52,8 +52,9 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 
 - Write `## Questions`, not `## Open questions`.
 - A lead's position answers the Questions one to one, numbered as they are.
-- End every log entry with `Next:`, the next step and who takes it. Where only the close remains, write `Next: the owner closes this record.`
+- End every log entry with `Next:`, the next step and who takes it.
 - When the Goal is met or nearly met, log the close conditions: what remains and who holds each piece.
+- Close the record once the owner has decided every question and nothing remains but documentation wording waiting on the owner's approval: set `status: closed` and `closed:`, list each open documentation user call with its pull request under `## Landing`, and log why the record closed. An open decision call, or work other than documentation, keeps the record open.
 - Link a term's definition instead of repeating a definitions paragraph in each record.
 
 ## Tend
