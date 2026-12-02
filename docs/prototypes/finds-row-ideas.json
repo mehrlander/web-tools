@@ -1,0 +1,88 @@
+{
+  "title": "A find, traced",
+  "subject": "What a row of the Finds list shows about the ask and the session it came from",
+  "made": "2026-12-02",
+  "brief": {
+    "background": "The Finds list logs each time the owner asked a session to find something, so the ask can be traced later. Its rows showed a title and a note; the asking session, the day, the owner's words and whether the answer is settled were in the file but not on screen. A reader should be able to say from a row where they asked, when, and whether what they sought landed, is still open, or was never found.",
+    "methodology": "Eight forms were written before any was judged, each drawn with real rows from lists/finds.json, and each had to carry the asking session, the day, the outcome and what answered at phone width, with no ids."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "Trace line",
+      "kind": "information structure",
+      "commentary": "The title, then one run of text from **where and when it was asked**, through an icon for where the thing sought stands, to the note naming what answered. It answers the three glance questions in the row's second line and adds no line to a row, though a standing session is the only kind named before the row opens.",
+      "sketch": "<div class=\"flex flex-col text-base\"><div class=\"py-1.5 border-b border-base-200\"><p class=\"font-medium leading-snug\">Areas recast as concerns</p><p class=\"text-base-content/70 leading-snug\"><span class=\"text-sm text-base-content/50\"><i class=\"ph ph-armchair\"></i> Search <span class=\"font-mono text-xs\">12/01</span></span> <i class=\"ph ph-arrow-right text-sm text-base-content/30\"></i> <i class=\"ph ph-chat-circle-dots text-base-content/50\"></i> <a class=\"text-primary\">Discovery session</a>: outline only in chat</p></div><div class=\"py-1.5 border-b border-base-200\"><p class=\"font-medium leading-snug\">Peek and prove in the FAB</p><p class=\"text-base-content/70 leading-snug\"><span class=\"text-sm text-base-content/50\"><i class=\"ph ph-armchair\"></i> Content <span class=\"font-mono text-xs\">11/28</span></span> <i class=\"ph ph-arrow-right text-sm text-base-content/30\"></i> <i class=\"ph ph-magnifying-glass-minus text-error\"></i> Closest: the <a class=\"text-primary\">FAB docs worker</a></p></div></div>"
+    },
+    {
+      "n": 2,
+      "title": "Ledger",
+      "kind": "borrowed form",
+      "commentary": "A table like a library circulation ledger: asked, sought, found, state. Rows that share columns compare well on a wide screen, but four columns do not fit 390 px without shrinking the type or scrolling sideways.",
+      "sketch": "<table class=\"table table-xs\"><thead><tr><th>Asked</th><th>Sought</th><th>Found</th></tr></thead><tbody><tr><td>Search 12/01</td><td>Areas as concerns</td><td>Discovery, chat</td></tr><tr><td>Content 11/28</td><td>Peek and prove</td><td>not found</td></tr></tbody></table>"
+    },
+    {
+      "n": 3,
+      "title": "Grouped by session",
+      "kind": "information structure",
+      "commentary": "A heading per asking session, its finds beneath. It says once what the trace line repeats, which suits the five finds asked in Search; the fourteen backfilled asks each came from a different session, so most groups would hold one row under a heading as tall as it.",
+      "sketch": "<div class=\"flex flex-col text-base\"><p class=\"text-sm text-base-content/50 pt-1\"><i class=\"ph ph-armchair\"></i> Search · 12/01</p><div class=\"py-1.5 border-b border-base-200\"><p class=\"font-medium leading-snug\">Areas recast as concerns</p><p class=\"text-base-content/70\">Discovery session: outline only</p></div><div class=\"py-1.5 border-b border-base-200\"><p class=\"font-medium leading-snug\">Calls view Release button</p><p class=\"text-base-content/70\">A worker in #1632</p></div><p class=\"text-sm text-base-content/50 pt-1\"><i class=\"ph ph-user-circle\"></i> House Policies… · 11/21</p><div class=\"py-1.5 border-b border-base-200\"><p class=\"font-medium leading-snug\">Starkening questions</p><p class=\"text-base-content/70\">The CEM submittal session</p></div></div>"
+    },
+    {
+      "n": 4,
+      "title": "Shelves by outcome",
+      "kind": "information structure",
+      "commentary": "Open, settled and unknown as three sections. It puts the asks that still want something first, but an outcome changes after the ask, and sections sort by state rather than by when the owner asked, which is how a find is remembered.",
+      "sketch": "<div class=\"flex flex-col text-base\"><p class=\"text-sm font-semibold text-amber-600 pt-1\"><i class=\"ph ph-git-pull-request\"></i> Open</p><div class=\"py-1.5 border-b border-base-200\"><p class=\"font-medium leading-snug\">Unlanded art of memory work</p><p class=\"text-base-content/70\">art-of-memory#3</p></div><p class=\"text-sm font-semibold text-base-content/50 pt-1\"><i class=\"ph ph-check-circle\"></i> Settled</p><div class=\"py-1.5 border-b border-base-200\"><p class=\"font-medium leading-snug\">Acronyms session</p><p class=\"text-base-content/70\">landed in home#823</p></div></div>"
+    },
+    {
+      "n": 5,
+      "title": "Reference slip",
+      "kind": "borrowed form",
+      "commentary": "A reference desk's slip: **Q** with the owner's words, **A** with what answered. It shows the source, the ask as asked, but a verbatim ask runs to several lines, so a list of slips is long before it is useful.",
+      "sketch": "<div class=\"flex flex-col text-base\"><div class=\"py-1.5 border-b border-base-200\"><p><span class=\"font-mono text-xs\">Q</span> <i class=\"text-base-content/70\">Where did we talk about a frog persona named Bashō?</i></p><p><span class=\"font-mono text-xs\">A</span> Proposed 11/14, dropped 11/21</p></div></div>"
+    },
+    {
+      "n": 6,
+      "title": "Timeline",
+      "kind": "explanatory mechanism",
+      "commentary": "Asks as dots on a day axis, each with an arrow to the date of what answered it. It shows how far back an answer reached, which none of the others does, at the cost of a scale the reader must read before any find.",
+      "sketch": "<div class=\"relative h-24 border-l-2 border-base-300 ml-4 text-sm\"><div class=\"absolute -left-1.5 top-1 size-3 rounded-full bg-base-content/60\"></div><p class=\"pl-3\">12/01 Bashō persona <span class=\"text-base-content/50\">← 11/14</span></p><div class=\"absolute -left-1.5 top-10 size-3 rounded-full bg-base-content/60\"></div><p class=\"pl-3 pt-5\">11/07 Balancing lines <span class=\"text-base-content/50\">← 8/31</span></p></div>"
+    },
+    {
+      "n": 7,
+      "title": "Hops",
+      "kind": "metaphor",
+      "commentary": "The ask as a route: the asking session, then each session or pull request the answer passed through, as chips joined by arrows. It makes the trail itself the content, which fits the owner's phrase \"trace where they asked\", but chips per hop wrap into blocks on a phone.",
+      "sketch": "<div class=\"flex flex-wrap items-center gap-1 text-sm\"><span class=\"badge badge-ghost\">Search</span><i class=\"ph ph-arrow-right\"></i><span class=\"badge badge-ghost\">a worker</span><i class=\"ph ph-arrow-right\"></i><span class=\"badge badge-ghost\">#1632</span><i class=\"ph ph-arrow-right\"></i><span class=\"badge badge-ghost\">Alignment</span></div>"
+    },
+    {
+      "n": 8,
+      "title": "Marks only",
+      "kind": "information structure",
+      "commentary": "One line per find: the title and three small marks for where asked, the state, and the kind of thing that answered, with every word left to the open row. It is the most compact, and the least readable at a glance, since a mark alone does not say which session.",
+      "sketch": "<div class=\"flex flex-col text-base\"><div class=\"flex items-center gap-2 py-1 border-b border-base-200\"><span class=\"flex-1\">Areas recast as concerns</span><i class=\"ph ph-armchair text-base-content/50\"></i><i class=\"ph ph-chat-circle-dots text-base-content/50\"></i></div><div class=\"flex items-center gap-2 py-1\"><span class=\"flex-1\">Peek and prove in the FAB</span><i class=\"ph ph-armchair text-base-content/50\"></i><i class=\"ph ph-magnifying-glass-minus text-error\"></i></div></div>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      1
+    ],
+    "grafts": [
+      [
+        5,
+        "the owner's words as asked, quoted in the open row"
+      ],
+      [
+        4,
+        "the outcome vocabulary, as the icon after the arrow, colored only for open and not found"
+      ]
+    ],
+    "rationale": "The trace line answers where, when and with what outcome in the line a row already had, so the list stays two lines a row on a phone; the slip's quoted ask and the session's full title wait one tap away, in the open row.",
+    "assumptions": [
+      "Is the seat name enough to place an ask, with other sessions named only once the row opens?",
+      "Is one state per find right, when an answer can be partly landed, as the lineup was?",
+      "Should a backfilled ask whose answer was never logged stay unmarked, or be answered from the record as these were?"
+    ]
+  }
+}
