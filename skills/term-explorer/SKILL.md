@@ -7,7 +7,7 @@ description: "Find and weigh candidate names for a concept, check each against t
 
 ## Premise
 
-A concept often gets the first plausible word as its name. That word may already mean something else in the owner's repositories, a second name may grow beside the first, or a metaphor may hide what the thing is. The owner's naming peeves record these faults: P10, P13 and P66 in [peeves.csv](../peeves/peeves.csv). The [glossary](https://github.com/mehrlander/web-tools/tree/main/docs/glossary) lists the repositories' terms of art with their senses.
+Effective naming should pinpoint an idea and avoid muddle. A skill can help explore terms to promote focus, attention and retrieval, by scouring possibilities and guarding against internal conflicts that cause confusion.
 
 ## Goal and output
 
@@ -27,4 +27,4 @@ A report in four parts, in this order:
    - In the files, with `grep -rliw '<term>'` over web-tools and the repository checkouts beside it, skipping `node_modules/` and `dist/`: read three hits and give the sense each uses.
    - In history, with `git log -S '<term>' --oneline`: a name tried for this concept before, and why it was dropped. In a shallow clone (`git rev-parse --is-shallow-repository` prints `true`), an empty result does not show that the name was never tried.
    - For a file name or an id: a skill, agent, registry or page that already has the name.
-4. **Weigh and report.** Prefer, in order: a name the repositories already use for this concept, with where it is defined; a standard term whose ordinary sense matches; a plain descriptive phrase. Rule out a name with a collision, a metaphor where a literal word exists, and a second name for a concept that has one. Where two candidates both fit, name the axis that separates them in their For and Against cells.
+4. **Weigh and report.** Prefer, in order: a name the repositories already use for this concept, with where it is defined; a standard term whose ordinary sense matches; a plain descriptive phrase. Rule out a name with a collision, a metaphor where a literal word exists, and a second name for a concept that has one; the owner's naming peeves P10, P13 and P66 in [peeves.csv](../peeves/peeves.csv) record these faults. Where two candidates both fit, name the axis that separates them in their For and Against cells.
