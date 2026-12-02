@@ -367,7 +367,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      lands on the window handler wireAppDrop() registered. It stands down on the
      Stage, where the bench draws its own cue over the thing being aimed at: two
      overlays for one gesture is one too many, and the specific one is better. -->
-<div x-show="_appDrag > 0 && view !== 'stage'" x-cloak
+<div x-show="(_appDrag > 0 || _frameDrag) && view !== 'stage'" x-cloak
      class="pointer-events-none fixed inset-0 z-[70] p-3 bg-base-300/60">
   <div class="w-full h-full rounded-2xl border-2 border-dashed border-primary bg-primary/10
               flex items-center justify-center">
@@ -2744,6 +2744,7 @@ function app(){ return {
   // needs no state at all: a paste is instantaneous, so there is no in-flight
   // moment for a cue to describe.
   _appDrag: 0,
+  _frameDrag: false,      // a link drag over a framed page (wireFrameDrop)
   _dragNote: '',
   _dragLink: false,
 
@@ -8515,19 +8516,91 @@ function app(){ return {
       // (tracker/inquiries/app-link-drop-jur75f.md). It is tried first and only
       // on a `text/uri-list` drop, so dragged selections and files never reach
       // it, and a link that is not one of ours falls through to the Stage below.
-      if (this.openDroppedAddress(e.dataTransfer)) return;
-      const intake = this.captureCorrespondence();
-      const files = Array.from(e.dataTransfer.files || []);
-      const hasFileItems = Array.from(e.dataTransfer.items || []).some(item => item.kind === 'file');
-      if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;
-      if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(e.dataTransfer, intake), { source: 'drop', intake })) return;
-      const added = await window.StageIntake.takeDrop(e.dataTransfer);
-      if (!added.length) return;
-      this.goStage();
-      // One file opens on itself, since seeing it is the reason to drop it. A
-      // batch lands and stays listed: a modal over a set nobody has seen listed
-      // is the wrong first look at it.
-      if (added.length === 1) window.StageIntake.focus(added[0]);
+      await this.takeAppDrop(e.dataTransfer);
+    });
+    this.wireFrames();
+  },
+
+  // What a drop on the app does, wherever it landed: the window above, or a
+  // framed page below (wireFrameDrop).
+  async takeAppDrop(dt){
+    if (this.openDroppedAddress(dt)) return;
+    const intake = this.captureCorrespondence();
+    const files = Array.from(dt.files || []);
+    const hasFileItems = Array.from(dt.items || []).some(item => item.kind === 'file');
+    if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;
+    if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(dt, intake), { source: 'drop', intake })) return;
+    const added = await window.StageIntake.takeDrop(dt);
+    if (!added.length) return;
+    this.goStage();
+    // One file opens on itself, since seeing it is the reason to drop it. A
+    // batch lands and stays listed: a modal over a set nobody has seen listed
+    // is the wrong first look at it.
+    if (added.length === 1) window.StageIntake.focus(added[0]);
+  },
+
+  // A LINK DROPPED ON A FRAMED PAGE. A drag over an iframe is the framed
+  // window's, never this one's, so a link dropped on a page the app view
+  // hosts (app → toss-render → page) reached nothing here and the frame
+  // navigated to it. Every frame the app hosts is same-origin, so the app
+  // listens inside each one, nested frames too, and a cross-origin frame is
+  // skipped where its window refuses access.
+  //
+  // Only link drags are taken. A page keeps a drop it handles itself: one it
+  // prevented (pages/dictate.html, pages/repo-atlas.html), one over an
+  // editable field, and one over an element marked `data-own-drop`, the
+  // attribute a page or container uses to keep link drops for itself. Files
+  // and dragged text stay the page's, as they were.
+  wireFrames(doc = document){
+    try {
+      const scan = () => doc.querySelectorAll('iframe').forEach(f => this.wireFrame(f));
+      scan();
+      // Frames come and go with views (x-if templates) and inside pages, so a
+      // settled scan follows each change to the tree.
+      const View = doc.defaultView;
+      if (!View?.MutationObserver) return;
+      let t = 0;
+      new View.MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 150); })
+        .observe(doc.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+  },
+  wireFrame(f){
+    if (f.__appDropHooked) return;
+    f.__appDropHooked = true;
+    const take = () => {
+      try {
+        const w = f.contentWindow;
+        if (!w || w.__appDropWired) return;
+        w.__appDropWired = true;
+        this.wireFrameDrop(w);
+        this.wireFrames(w.document);
+      } catch (e) {}
+    };
+    f.addEventListener('load', take);
+    take();
+  },
+  wireFrameDrop(w){
+    const kept = (e) => e.defaultPrevented || !!e.target?.closest?.('[data-own-drop]')
+      || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || !!e.target?.isContentEditable;
+    const link = (e) => this.dragIsLink(e.dataTransfer);
+    const clear = () => { this._frameDrag = false; this._dragNote = ''; this._dragLink = false; };
+    w.addEventListener('dragover', (e) => {
+      if (!link(e) || kept(e)) return;
+      e.preventDefault();
+      this._frameDrag = true;
+      this._dragLink = true;
+      if (!this._dragNote) this._dragNote = this.dragNote(e.dataTransfer);
+    });
+    // A null relatedTarget is the pointer leaving this frame's window.
+    w.addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); });
+    w.addEventListener('drop', (e) => {
+      clear();
+      if (!link(e)) return;
+      // Where a page keeps a link drop, the console says which page, so the
+      // pages with their own handling can be found and coordinated.
+      if (kept(e)) { console.info('[web-tools] a framed page kept a link drop:', w.location?.href); return; }
+      e.preventDefault();
+      this.takeAppDrop(e.dataTransfer);
     });
   },
 
