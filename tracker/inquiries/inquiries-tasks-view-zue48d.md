@@ -8,10 +8,21 @@ opened: 2026-12-01
 ---
 # Place inquiries and tasks together in the Web Tools app, and give inquiries a making skill
 
+Goal: inquiries sit where the owner wants them in the Web Tools app, a session can make one by a skill, and tasks and inquiries are read from one place if that proves worth having.
+
 The Inquiries view is its own stop in the Web Tools app's header, beside Calls. Tracker tasks show in three other places, each scoped to one repo, one program or one count. The question is where inquiries belong now, whether they and tasks should end in one view, and how a session makes an inquiry when no skill on main says how.
 
-## Positions
+## Questions
+1. **Activity now, a joint view later.** Inquiries could become an Activity pill now. Activity's stated rule is the estate's own motion, and an inquiry is a standing question rather than motion. Whether that rule bends, or whether Inquiries waits for a joint view of inquiries and tasks.
+2. **An estate-wide task list.** What it needs: every tracker the estate declares, read through `board.csv`, with filters by repo, project, program, status, size, awaiting and age. Whether it starts from the Board tab's list or from the Program view's reader.
+3. **One schema or two.** Whether inquiry and task share one record schema with a kind field, or stay separate records that link to each other. What each would cost the board generator, the view's kit, the two record tests and the held TRACKER.md section.
+4. **A skill for making an inquiry.** Whether it is the held section of the `tasks` skill with a minting step added, a new skill, or part of work-caster's Record step. What it must carry: the id, the front matter, the sections, the owner's assent and the lead's brief.
+5. **Addresses.** `?view=inquiries&item=<id>` is stamped by the shell's router ([L6863](https://github.com/mehrlander/web-tools/blob/main/app/index.html#L6863)) and appears in the inquiry records' links and in chat. A move under Activity or into a joint view needs it to keep landing. The route row, `estateNav`, `ACTIVITY_TABS`, APP.md's Header paragraph and the reach data all name it.
+
+## Prior discussion
 - The owner, 2026-12-01 17:37Z, in the Content standing session ([39b6c9ca](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP)): "I think also Inquiries view should be part of Activity, not its own view in web tools app. Make an inquiry of that also? We should probably have a skill for making an inquiry. I was looking at a work-farmer agent and related skill which is possibly connected. Do you see where that sits? But I think Inquiries are also connected closely with Tasks, and I am not sure how well we capture tasks in the app either. Possibly inquiries and tasks should be in the same view ultimately, because they have so much in common."
+
+## Positions
 - Content, 2026-12-01: what main and the held branches show.
   - **Where Inquiries sits.** Its row in [`docs/app-routes.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/app-routes.csv#L25) has `stop` Inquiries. The rows for Sessions, Branches, Writes, Chats, State, Traffic, Compactions, Tending, Local work and Usage have `stop` Activity. All of them have `group` estate. The header entry is its own item in `estateNav` ([`app/index.html` L7590](https://github.com/mehrlander/web-tools/blob/main/app/index.html#L7590)), placed after Calls. Its comment says why: "both hold questions that end with the owner". It shows without a token, since the records are public files.
   - **What Activity holds.** One header entry, "Activity", opens Sessions and stays lit for ten view keys ([L7581](https://github.com/mehrlander/web-tools/blob/main/app/index.html#L7581)). Its pill row is `ACTIVITY_TABS` in [`lib/alpineComponents/estate.js` L318](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/estate.js#L318): branches, sessions, local, writes, chats, compactions, usage, state, traffic. Tending is in the entry's `views` list but not in the pill row. The comments above the list say what joins: "the estate's own motion, read several ways". To-do and Jot left it for Lists because "a personal checklist and an idea pile are not the estate moving".
@@ -33,17 +44,19 @@ The Inquiries view is its own stop in the Web Tools app's header, beside Calls. 
     - The skill, [`skills/work-caster/SKILL.md`](https://github.com/mehrlander/web-tools/blob/claude/docs/skills.work-caster/skills/work-caster/SKILL.md), writes the brief for delegated work: a subagent or a worker session. The brief has nine parts in order. Part 8, Record, names "the tracker task or inquiry the work serves" and what to log there. Hand over says to record a worker's session id in that record. It does not open a task or an inquiry. It links TRACKER.md on main for the record, where the inquiry section is not yet present.
     - The agent, [`skills/agents/work-caster.md`](https://github.com/mehrlander/web-tools/blob/claude/docs/skills.agents/skills/agents/work-caster.md), runs the skill in its own context with read-only tools. It returns the recipient, the brief, gaps and questions, and starts nothing. Row 1 of the documentation-call fault list says work-caster, term-explorer and two others "restate their skills".
     - term-explorer, held on [`claude/docs/skills.term-explorer`](https://github.com/mehrlander/web-tools/blob/claude/docs/skills.term-explorer/skills/term-explorer/SKILL.md), weighs candidate names against the glossary. It does not touch tasks or inquiries.
-
-## Open questions
-1. **Activity now, a joint view later.** Inquiries could become an Activity pill now. Activity's stated rule is the estate's own motion, and an inquiry is a standing question rather than motion. Whether that rule bends, or whether Inquiries waits for a joint view of inquiries and tasks.
-2. **An estate-wide task list.** What it needs: every tracker the estate declares, read through `board.csv`, with filters by repo, project, program, status, size, awaiting and age. Whether it starts from the Board tab's list or from the Program view's reader.
-3. **One schema or two.** Whether inquiry and task share one record schema with a kind field, or stay separate records that link to each other. What each would cost the board generator, the view's kit, the two record tests and the held TRACKER.md section.
-4. **A skill for making an inquiry.** Whether it is the held section of the `tasks` skill with a minting step added, a new skill, or part of work-caster's Record step. What it must carry: the id, the front matter, the sections, the owner's assent and the lead's brief.
-5. **Addresses.** `?view=inquiries&item=<id>` is stamped by the shell's router ([L6863](https://github.com/mehrlander/web-tools/blob/main/app/index.html#L6863)) and appears in the inquiry records' links and in chat. A move under Activity or into a joint view needs it to keep landing. The route row, `estateNav`, `ACTIVITY_TABS`, APP.md's Header paragraph and the reach data all name it.
+- Sessions, 2026-12-02, on a pass over the open records at the owner's request.
+  1. **Activity now.** The owner's words above already place it: "Inquiries view should be part of Activity, not its own view". That settles the rule question for this view, whatever a joint view later does. [#1698](https://github.com/mehrlander/web-tools/pull/1698) makes Inquiries an Activity pill after Walkthroughs and removes the header entry; the route row's `stop` becomes Activity.
+  2. **Estate task list.** No position yet. Start from the Board tab's reader, since it already reads `board.csv` and knows the awaiting link to Calls; the Program view's reader is a filter of the same rows.
+  3. **One schema or two.** Two, linked. The board generator, the kit, the two record tests and the inquiries skill each read one shape today, and a kind field would make every one of them branch. A joint view can read both folders without a joint schema.
+  4. **A making skill.** Answered on main by [`skills/inquiries/SKILL.md`](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/SKILL.md) (Open, Structure, Tend; [#1639](https://github.com/mehrlander/web-tools/pull/1639), merged 2026-12-01) and its [`inquiry_check.py`](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/inquiry_check.py) with `mint` for the id ([#1638](https://github.com/mehrlander/web-tools/pull/1638), merged 2026-12-01). It is a new skill, not a section of `tasks` or work-caster.
+  5. **Addresses.** #1698 keeps the key `inquiries` and the router's `item` stamp, so `?view=inquiries&item=<id>` still lands, now with Activity lit.
 
 ## Decisions
+- The owner, 2026-12-01 17:37Z (quoted under Prior discussion), places Inquiries in Activity. This settles Q1 for the view itself; a joint view of inquiries and tasks stays open as Q2 and Q3.
 
 ## Landing
+- [#1698](https://github.com/mehrlander/web-tools/pull/1698), Inquiries as an Activity pill: Merged 2026-12-02.
+- [#1638](https://github.com/mehrlander/web-tools/pull/1638) and [#1639](https://github.com/mehrlander/web-tools/pull/1639), the inquiries skill and its checker: Merged 2026-12-01.
 
 ## Related
 - [`tracker/inquiries/sessions-list-table-0pgckp.md`](https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/sessions-list-table-0pgckp.md): another Activity layout question opened the same day.
@@ -53,3 +66,5 @@ The Inquiries view is its own stop in the Web Tools app's header, beside Calls. 
 
 ## Progress log
 - 2026-12-01: Opened by the Content standing session at the owner's request; Content leads. Next: put the open questions to the owner, starting with whether Inquiries moves under Activity before a joint view is designed.
+- 2026-12-02: Sessions, on a pass over the open records: moved the owner's words to Prior discussion and recorded them as the decision on Q1; opened #1698 to carry it; recorded that Q4 is answered by the inquiries skill on main; added a Goal line and renamed the questions heading per the skill's Structure. Q2, Q3 and Q5's joint-view part remain. Next: Sessions merges #1698 once CI is green; Content puts Q2 and Q3 to the owner.
+- 2026-12-02: [#1698](https://github.com/mehrlander/web-tools/pull/1698) merged with CI green: Inquiries is an Activity pill after Walkthroughs, and `?view=inquiries&item=<id>` lands there. Q1, Q4 and Q5 are settled for the view as it stands; Q2 and Q3, the joint view and the schema, remain. Close conditions: the owner rules on Q2 and Q3, or drops the joint view. Next: Content puts Q2 and Q3 to the owner.
