@@ -39,17 +39,17 @@ function scratch(branch = 'claude/topic') {
   g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
   g('remote', 'add', 'origin', 'http://proxy@127.0.0.1:1234/git/mehrlander/web-tools');
   const stub = path.join(dir, 'answer.json');
-  const run = (answer, env = {}) => {
+  const run = (answer, env = {}, cwd = work) => {
     writeFileSync(stub, JSON.stringify(answer));
     return execFileSync('python3', [HOOK], {
-      input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', cwd: work }),
+      input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', cwd }),
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir, GH_STUB: stub,
         PR_CONFLICT_HINT_INTERVAL: '0', ...env },
       encoding: 'utf8',
     }).trim();
   };
   const calls = () => { try { return readFileSync(stub + '.log', 'utf8').trim().split('\n'); } catch { return []; } };
-  return { dir, run, calls, done: () => rmSync(dir, { recursive: true, force: true }) };
+  return { dir, work, run, calls, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 const context = (out) => {
   const d = JSON.parse(out).hookSpecificOutput;
@@ -69,6 +69,15 @@ test('a dirty PR is announced once per head, with its number, repo and branch', 
     assert.equal(s.run({ number: 42, state: 'dirty', sha: SHA }), '', 'the same head again is silent');
     assert.match(context(s.run({ number: 42, state: 'dirty', sha: 'f'.repeat(40) })), /base at ffffffff/,
       'a new head still in conflict speaks again');
+  } finally { s.done(); }
+});
+
+test('a checkout beside the cwd is read too, as in a cloud session with added repos', () => {
+  const s = scratch();
+  try {
+    const beside = path.join(s.work, 'other-repo');
+    mkdirSync(beside);
+    assert.match(context(s.run({ number: 9, state: 'dirty', sha: SHA }, {}, beside)), /PR #9 in mehrlander\/web-tools/);
   } finally { s.done(); }
 });
 

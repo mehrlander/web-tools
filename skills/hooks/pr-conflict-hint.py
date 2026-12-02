@@ -6,12 +6,13 @@ GitHub starts no pull_request workflow run for a conflicted PR and reports the
 missing run nowhere; the PR's `mergeable_state` reads `dirty` instead (snag
 ci-run-silently-not-started). This hook reads that field.
 
-Checkouts: the payload's cwd and the directories directly under it, on a
+Checkouts: the payload's cwd, its child directories and its siblings, on a
 branch other than main or master, with an `origin` URL ending in owner/repo.
 
 Reads: `gh api` finds the branch's open PR, then reads its `mergeable_state`
 and head sha. One read per branch per PR_CONFLICT_HINT_INTERVAL seconds
-(default 300).
+(default 300). Checkouts are read in parallel under one 11 s deadline; a read
+still running then is dropped and tried again next prompt.
 
 Output: one notice per conflicted head sha. The sha is kept in a file under the
 temp directory, keyed by repo and branch; a clean read removes it. Any other
@@ -27,10 +28,12 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 DEFAULT_INTERVAL = 300
 TIMEOUT = 5
+DEADLINE = 11  # all reads together, inside hooks.json's 15 s
 REMOTE = re.compile(r"[/:]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 
 
@@ -54,10 +57,21 @@ def gh(endpoint, jq):
     return res.stdout.strip() if res.returncode == 0 else ""
 
 
+def candidates(root):
+    """root, its children and its siblings, each once."""
+    out = [root]
+    for parent in (root, root.parent):
+        try:
+            out += sorted(p for p in parent.iterdir() if p.is_dir())
+        except OSError:
+            pass
+    return list(dict.fromkeys(p.resolve() for p in out))
+
+
 def checkouts(root):
-    """(owner, repo, branch) for root and its child directories on a work branch."""
+    """(owner, repo, branch) for each candidate checkout on a work branch."""
     seen = []
-    for d in [root, *sorted(p for p in root.iterdir() if p.is_dir())]:
+    for d in candidates(root):
         if not (d / ".git").exists():
             continue
         branch = git(d, "rev-parse", "--abbrev-ref", "HEAD")
@@ -82,14 +96,14 @@ def main():
     if not root.is_dir():
         return
     marks = Path(tempfile.gettempdir()) / "pr-conflict-hint"
-    lines = []
-    for owner, repo, branch in checkouts(root):
+
+    def check(owner, repo, branch):
         key = re.sub(r"[^\w.-]", "_", f"{owner}--{repo}--{branch}")
         polled = marks / f"{key}.polled"
         announced = marks / f"{key}.sha"
         try:
             if time.time() - polled.stat().st_mtime < interval():
-                continue
+                return None
         except OSError:
             pass
         marks.mkdir(parents=True, exist_ok=True)
@@ -97,21 +111,29 @@ def main():
         number = gh(f"repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=open&per_page=1",
                     ".[0].number // empty")
         if not number.isdigit():
-            continue
-        try:
-            state, sha = json.loads(gh(f"repos/{owner}/{repo}/pulls/{number}",
-                                       "[.mergeable_state, .head.sha]"))
-        except (ValueError, TypeError):
-            continue
+            return None
+        state, sha = json.loads(gh(f"repos/{owner}/{repo}/pulls/{number}",
+                                   "[.mergeable_state, .head.sha]"))
         if state != "dirty":
             if state == "clean" and announced.exists():
                 announced.unlink()
-            continue
+            return None
         if announced.exists() and announced.read_text().strip() == sha:
-            continue
+            return None
         announced.write_text(sha)
-        lines.append(f"PR #{number} in {owner}/{repo} (branch {branch}) conflicts with its base "
-                     f"at {sha[:8]}. GitHub will not run CI on it until the conflict is gone.")
+        return (f"PR #{number} in {owner}/{repo} (branch {branch}) conflicts with its base "
+                f"at {sha[:8]}. GitHub will not run CI on it until the conflict is gone.")
+
+    found = checkouts(root)
+    lines = []
+    if found:
+        pool = ThreadPoolExecutor(max_workers=len(found))
+        futures = [pool.submit(check, *f) for f in found]
+        done, _ = wait(futures, timeout=DEADLINE)
+        pool.shutdown(wait=False, cancel_futures=True)
+        for fut in futures:  # checkout order, not finishing order
+            if fut in done and not fut.exception() and fut.result():
+                lines.append(fut.result())
     if not lines:
         return
     msg = (" ".join(lines) + " Merge the base into the branch locally and push, unless the owner "
@@ -129,4 +151,5 @@ if __name__ == "__main__":
         main()
     except Exception:
         pass
-    sys.exit(0)
+    sys.stdout.flush()
+    os._exit(0)  # do not wait on a read still running past the deadline

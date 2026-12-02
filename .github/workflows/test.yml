@@ -54,6 +54,8 @@ on:
     # ci-run-silently-not-started. A push run tests the branch without main.
     # It could not show the conflict that stops the PR run. The plugin hook
     # skills/hooks/pr-conflict-hint.py reports that conflict to the session.
+    # A conflicted PR therefore shows no check for its newest commit on GitHub:
+    # read its mergeable_state, or merge main in, before reading that as a pass.
     branches: [main]
     # The monthly WSL snapshot commits data and touches no code, so there is
     # nothing for the suite to say about it.
