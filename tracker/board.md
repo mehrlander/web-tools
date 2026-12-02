@@ -12,7 +12,6 @@ _Generated from tasks/. Do not hand-edit._
 
 ## In progress
 - 🎫 [Shard session records](tasks/shard-session-records-k7q2vd.md) · L (`https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a`)
-- 🎫 [Run the tests affected by a change, and measure their time](tasks/test-selection-by-reach-p2xtc5.md) · L
 
 ## Blocked
 - (none)
@@ -109,6 +108,7 @@ _Generated from tasks/. Do not hand-edit._
 - 🎫 [Hold CONVERSATION.md to conversation.csv by content, not by lead-in](tasks/surfacing-gate-content-okwnp6.md) (`claude/elegant-feynman-yp1ox0-retire-csv`)
 - 🎫 [Re-read the surplus closing-state rate against its baseline](tasks/surplus-state-rate-reread-zyl265.md) (`claude/marker-repetition-ci-churn-dywy6v`)
 - 🎫 [Make the take-away menu work inside a toss](tasks/take-away-inside-a-toss-k73cjq.md)
+- 🎫 [Run the tests affected by a change, and measure their time](tasks/test-selection-by-reach-p2xtc5.md) (`codex/testing-observation-history`)
 - 🎫 [Toggle-only Tailwind classes do generate, and the spinners do spin](tasks/toggle-only-tailwind-classes-gxi5tq.md) (`claude/web-tools-tracker-review-m49yxc`)
 - 🎫 [Pass a trailing fragment through toss-render to the rendered page](tasks/toss-fragment-passthrough-558xcw.md) (`claude/toss-render-data-formats-4t55x7`)
 - 🎫 [Structural response decode + differentiated errors in toss-render](tasks/toss-render-decode-errors-xu3c6d.md)

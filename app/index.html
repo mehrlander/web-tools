@@ -2421,18 +2421,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </div>
     </div>
 
-    <!-- The Inquiries view: the inquiry records in tracker/inquiries/, a list
-         beside or over the open record (lib/alpineComponents/inquiries.js).
-         Lazy-mounted like Calls; the list and the record each scroll inside
-         themselves. -->
-    <div x-show="view==='inquiries'" data-pane="inquiries" class="h-full overflow-hidden">
-      <div class="h-full px-4 py-3 lg:p-6">
-        <template x-if="inquiriesSeen">
-          <div x-data="inquiries()" class="h-full"></div>
-        </template>
-      </div>
-    </div>
-
     <!-- The Tending view: findings from tending passes, kept as notes in the
          registry's notes store (lib/kits/findings.js), each linked to the
          branches, pull requests, tasks, snags and sessions it concerns. Its own
@@ -6708,6 +6696,9 @@ function app(){ return {
         // address: the list had ?view=branches, the branch had its standalone
         // page, and the reader in between could only be reached by tapping.
         if (this.detailSpec) p.set('detail', this.detailSpec);
+        // The set the deck swipes through, when a link named one (&branches=):
+        // kept while the deck is open, so a reload reopens the same set.
+        if (this.deckSpec) p.set('branches', this.deckSpec);
         // The window is a reading parameter, so it travels with the link:
         // without it a shared ?view=branches silently lands the reader on a
         // different slice than the one that was being discussed.
@@ -6982,7 +6973,7 @@ function app(){ return {
   // ANY row can stamp must be here, or the address carries it out of the only
   // screen that means it. node/test/app-routes.test.mjs now holds the two to
   // each other, so a stamp added without its key fails rather than drifts.
-  VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'item', 'itemtab', 'call', 'window',
+  VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'list', 'topic', 'lens', 'grain', 'find', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
@@ -7097,6 +7088,16 @@ function app(){ return {
   setDetail(spec){
     if (this.detailSpec === spec) return;
     this.detailSpec = spec || '';
+    this.syncUrl();
+  },
+  // &branches=owner/repo@branch,owner/repo@branch: the branch deck opened on
+  // that set rather than the list's scope, the link a session's reply closes
+  // with (python/session-render-links.py). Seeded from the URL for detailSpec's
+  // reason, and cleared when the deck closes.
+  deckSpec: new URLSearchParams(location.search).get('branches') || '',
+  setDeck(spec){
+    if (this.deckSpec === (spec || '')) return;
+    this.deckSpec = spec || '';
     this.syncUrl();
   },
   // The same pair for the Sessions pane's own swiper. Two keys rather than one
@@ -7482,7 +7483,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'looks', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'looks', 'inquiries', 'usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7491,7 +7492,7 @@ function app(){ return {
   // classes are the shell's markup, not the component's.
   // Compactions fills too, for the same reason: its list and its strip each
   // scroll inside themselves (html-style rule 11).
-  get listsFill(){ return this.view === 'lists' || this.view === 'compactions' || (this.view === 'sessions' && this.sessionTab === 'repos'); },
+  get listsFill(){ return this.view === 'lists' || this.view === 'compactions' || this.view === 'inquiries' || (this.view === 'sessions' && this.sessionTab === 'repos'); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
   // header reads "Repositories".
@@ -7555,16 +7556,13 @@ function app(){ return {
       // ?view=branches resolves to Branches, and the pill row leads with
       // Sessions, since a chip that moves is a target a reader has to
       // learn twice.
-      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'inquiries', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goSessions() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
       ...(this.hasToken() || this.waitingCount || this.view === 'calls'
         ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting() }]
         : []),
-      // Inquiries: beside Calls, since both hold questions that end with the
-      // owner. Standing: the records are public files of this repo.
-      { view: 'inquiries', icon: 'ph-seal-question', label: 'Inquiries', go: () => this.goInquiries() },
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
       // One stop, named Stage, over the two things a surface is for, switched
@@ -7727,7 +7725,7 @@ function app(){ return {
     if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
   },
   goInquiries(opts = {}){
-    this.inquiriesSeen = true; this.view = 'inquiries';
+    this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';
     if ('item' in opts) this.inquiriesItem = opts.item || '';
     this.syncUrl();
   },
