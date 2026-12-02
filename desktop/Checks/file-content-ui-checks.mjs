@@ -40,7 +40,7 @@ async function fixture(hash,{repositoryStatus=503}={}){
     });
     return {ok:status===200,status,headers:new Headers({'Content-Type':mime,'Content-Length':String(state.length??bytes.byteLength)}),body};
   };
-  w.eval(read('../../lib/kits/title-tip.js'));w.eval(read('../phone/local-files.js'));w.eval(read('../phone/repositories.js'));
+  for(const path of ['../../node_modules/marked/lib/marked.umd.js','../../node_modules/dompurify/dist/purify.min.js','../phone/reading.js','../../lib/kits/title-tip.js','../phone/local-files.js','../phone/repositories.js'])w.eval(read(path));
   w.eval(read('../../lib/kits/swipe-deck.js'));w.eval(read('../phone/views.js'));
   await flush();
   const click=selector=>{assert.ok(doc.querySelector(selector),selector);doc.querySelector(selector).click();};
@@ -99,6 +99,33 @@ try{
   text.state.status=404;await text.poll();
   check(text.doc.querySelector('#file-status').textContent==='File not found'&&text.doc.querySelector('#file-actions').hidden,'A missing file cannot leave stale content or download controls visible.');
 }finally{text.close();}
+
+const markdown=await fixture('#view=files&root=outputs&folder=run');
+try{
+  const {doc,w,state,route,poll}=markdown;
+  state.mime='text/plain; charset=utf-8';
+  state.bytes=encoder.encode('# Readable document\n\nA **private draft** with `code`.\n\n- First item\n- Second item\n\n| Column | Value |\n| --- | --- |\n| Example | 12 |\n\n```js\nconst value = 1;\n```\n\n[Safe](https://example.test/review) [Unsafe](javascript:alert(1)) [Credentials](https://user:secret@example.test/) [Relative](../other.md)\n\n![Image description](https://example.test/private-image.png)\n\n<script>unsafe()</script>');
+  await route(fileRoute('run/review.MD'));
+  const article=doc.querySelector('#file-preview article');
+  check(article?.querySelector('h1')?.textContent==='Readable document'&&article.querySelector('strong')?.textContent==='private draft'&&article.querySelectorAll('li').length===2,'Markdown files render headings, emphasis and lists with document typography, including uppercase extensions.');
+  check(article.querySelector('table td')?.textContent==='Example'&&article.querySelector('pre code')?.textContent==='const value = 1;\n'&&article.classList.contains('px-4'),'Markdown tables and fenced code retain the shared reader styles and phone padding.');
+  const links=[...article.querySelectorAll('a')];
+  check(links.length===1&&links[0].href==='https://example.test/review'&&links[0].target==='_blank'&&links[0].rel==='noopener noreferrer'
+    &&!article.querySelector('script,img,[onerror]')&&article.textContent.includes('<script>unsafe()</script>'),'Markdown renders through the existing sanitizer without active markup, fetched images, unsafe URLs or credential links.');
+  const source=doc.querySelector('#file-open'),sourceUrl=new URL(source.href);
+  check(source.textContent==='Open source ↗'&&sourceUrl.pathname==='/api/v1/files/content'&&sourceUrl.searchParams.get('path')==='run/review.MD'&&sourceUrl.searchParams.get('root')==='outputs'
+    &&new URL(doc.querySelector('#file-download').href).searchParams.get('download')==='1','The rendered document retains protected raw-source and download actions.');
+  check(Object.keys(w.localStorage).every(key=>!w.localStorage.getItem(key).includes('private draft')),'Rendered Markdown stays out of persistent storage.');
+  const long='# Full document\n\n'+'A paragraph of document content.\n\n'.repeat(900)+'## Final section\n\nEnd of the complete file.';
+  state.bytes=encoder.encode(long);await poll();
+  check(doc.querySelector('#file-preview article h2')?.textContent==='Final section'&&doc.querySelector('#file-preview article').textContent.includes('End of the complete file.')
+    &&!w.NowReading.markdown(long).includes('Final section'),'File rendering includes content beyond the activity excerpt limit while activity excerpts keep their existing bound.');
+  state.bytes=encoder.encode('<task-notification>\n<summary>A task summary</summary>\n<details>Keep these document details.</details>\n</task-notification>');
+  await route(fileRoute('run/notification.md'));
+  check(doc.querySelector('#file-preview article').textContent.includes('Keep these document details.')&&!doc.querySelector('#file-preview [data-notification]'),'A Markdown document is not rewritten into an activity notification summary.');
+  delete w.NowReading;await poll();
+  check(doc.querySelector('#file-preview pre')?.textContent.includes('<task-notification>')&&doc.querySelector('#file-open').textContent==='Open ↗','If the reader is unavailable, Markdown remains readable as literal text.');
+}finally{markdown.close();}
 
 const binary=await fixture('#view=files&root=outputs&folder=run');
 try{

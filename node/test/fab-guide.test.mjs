@@ -392,11 +392,12 @@ test('the file picker stays inside the repository and exact pin while repository
     d.togglePicker();
     assert.equal(d.pickerOpen, true);
     d.toggleRepoPicker();
-    await until(() => repoPicker.tree.length === 2, 'the separate repository list');
+    await until(() => repoPicker.scope[0]?.repo === 'mehrlander/web-tools' && !repoPicker.loading, 'the current repository default-branch tree');
     assert.equal(d.repoPickerOpen, true);
     assert.equal(d.pickerOpen, false);
     assert.deepEqual([...repoPicker.tree].map(node => node.name), ['web-tools', 'home']);
-    await repoPicker.choose(repoPicker.tree.find(node => node.repo === 'mehrlander/web-tools'));
+    assert.equal(repoPicker.scope.length, 1, 'the repository dropdown starts inside the current repository');
+    assert.equal(repoPicker.floor, 0, 'the repository dropdown can still reach other repositories');
     assert.equal(repoPicker.scope[0].ref, 'main');
     assert.ok(reads.some(read => read.repo === 'mehrlander/web-tools' && read.ref === 'main'
       && read.path === 'git/trees/main?recursive=1'), 'the current repository tree ignores the selected pin');
@@ -407,7 +408,8 @@ test('the file picker stays inside the repository and exact pin while repository
     assert.equal(filePicker.scope[0].ref, 'aaaaaaa11111');
     assert.equal(d.repoPickerOpen, false);
 
-    repoPicker.jump(0);
+    repoPicker.up();
+    assert.equal(repoPicker.scope.length, 0, 'Up reaches the list for switching repositories');
     d.toggleRepoPicker();
     await repoPicker.choose(repoPicker.tree.find(node => node.repo === 'mehrlander/home'));
     assert.equal(repoPicker.scope[0].ref, 'trunk');
@@ -461,10 +463,11 @@ test('repository browsing resolves missing listing metadata and otherwise reads 
       const picker = await awaitPicker(d, null, 'repoPicker');
       const targets = spy(d, 'goTarget');
       d.toggleRepoPicker();
-      await until(() => picker.tree.length === 1, 'the default repository root without an account listing');
+      await until(() => picker.scope[0]?.repo === 'another/custom' && !picker.loading, 'the default repository tree without an account listing');
       assert.equal(picker.tree[0].name, 'custom');
       assert.equal(picker.tree[0].ref, expectedRef);
-      await picker.choose(picker.tree[0]);
+      assert.equal(picker.scope.length, 1);
+      assert.equal(picker.floor, 0);
       assert.ok(reads.some(read => read.repo === 'another/custom' && read.ref === expectedRef
         && read.path === 'git/trees/' + expectedRef + '?recursive=1'));
       await picker.choose(picker.children().find(node => node.name === 'README.md'));

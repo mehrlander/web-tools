@@ -3,14 +3,16 @@
 // by CI on a pull request. Each case is a throwaway origin, a clone of it, and
 // where a case needs one a user-call store beside the clone, since the router
 // reads only local git objects: staging refs from refs/remotes/origin, open
-// calls from the store's origin/main.
+// calls from the store's origin/main. The one network read, whether a staging
+// branch has an open pull request, goes to a fake `gh` first on PATH that
+// answers from `prs` (a staged branch not named there has an open one).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const ROUTER = join(repoRoot, 'skills/hooks/doc-route.py');
 const GATE = join(repoRoot, 'skills/hooks/commit-consent.py');
@@ -29,11 +31,30 @@ function put(root, files) {
   }
 }
 
+// The fake gh: `gh api repos/o/r/pulls?...head=o%3A<branch>` prints one open
+// pull request, none, or fails, by PRS[branch]: 'open' (the default), 'closed',
+// 'merged', 'none' or 'error'. The API's state=open filter makes the middle
+// three the same empty list.
+const FAKE_GH = `#!/usr/bin/env python3
+import json, os, sys, urllib.parse
+q = urllib.parse.parse_qs(sys.argv[2].split("?", 1)[1])
+branch = q["head"][0].split(":", 1)[1]
+state = json.load(open(os.environ["FAKE_GH_PRS"])).get(branch, "open")
+if state == "error":
+    sys.exit("gh: HTTP 502")
+print(json.dumps([{"number": 1, "state": "open"}] if state == "open" else []))
+`;
+
 /** A sandbox: o/r.git as origin with `seed` on main, cloned to `work`; each
  *  entry of `staged` is a branch pushed with its files; `calls` go into a
- *  store beside the clone. */
-function sandbox({ seed = {}, staged = {}, calls = [] } = {}) {
+ *  store beside the clone; `prs` sets each staged branch's pull request state
+ *  for the fake gh. */
+function sandbox({ seed = {}, staged = {}, calls = [], prs = {} } = {}) {
   const box = mkdtempSync(join(tmpdir(), 'doc-route-'));
+  mkdirSync(join(box, 'bin'));
+  writeFileSync(join(box, 'bin', 'gh'), FAKE_GH);
+  chmodSync(join(box, 'bin', 'gh'), 0o755);
+  writeFileSync(join(box, 'prs.json'), JSON.stringify(prs));
   const origin = join(box, 'o', 'r.git');
   const work = join(box, 'work');
   mkdirSync(origin, { recursive: true });
@@ -67,7 +88,8 @@ function sandbox({ seed = {}, staged = {}, calls = [] } = {}) {
     git(store, 'push', '-q', 'origin', 'main');
     git(store, 'fetch', '-q', 'origin');
   }
-  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box };
+  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box, FAKE_GH_PRS: join(box, 'prs.json'),
+                PATH: `${join(box, 'bin')}:${process.env.PATH}` };
   const run = (args, input) => {
     const r = spawnSync('python3', [ROUTER, ...args], { cwd: work, encoding: 'utf8', env, input });
     return { status: r.status, out: r.stdout, err: r.stderr };
@@ -134,6 +156,34 @@ test('a staging ref that changes the document holds it: right there, wrong elsew
     assert.match(away.out, /claude\/docs-guide already holds it\. Edit it there, not on claude\/other/);
     assert.match(away.out, /Doc-branch-approved: "<the owner's words>" -> docs\/guide\.md/);
     assert.equal(s.run(['docs/other.md', '--branch', 'claude/other']).status, 0, 'a file the ref leaves alone is free');
+  } finally { s.done(); }
+});
+
+test('a staging branch holds the document only while it has an open pull request', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' },
+                      staged: { 'claude/docs-open': { [DOC]: 'o' }, 'claude/docs-closed': { [DOC]: 'c' },
+                                'claude/docs-merged': { [DOC]: 'm' }, 'claude/docs-none': { [DOC]: 'n' } },
+                      prs: { 'claude/docs-closed': 'closed', 'claude/docs-merged': 'merged', 'claude/docs-none': 'none' } });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/other']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /claude\/docs-open already holds it/);
+    assert.match(r.out, /held on claude\/docs-open: staging ref, open pull request/);
+    assert.doesNotMatch(r.out, /docs-closed|docs-merged|docs-none/, 'closed, merged and no-PR branches hold nothing');
+    assert.equal(s.run([DOC, '--branch', 'claude/docs-open']).status, 0);
+  } finally { s.done(); }
+});
+
+test('a pull request state that cannot be read keeps the branch holding, and says so', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' },
+                      staged: { 'claude/docs-a': { [DOC]: 'a' }, 'claude/docs-b': { [DOC]: 'b' } },
+                      prs: { 'claude/docs-b': 'error' } });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/other']);
+    assert.equal(r.status, 1);
+    assert.match(r.out, /More than one branch holds it \(claude\/docs-a, claude\/docs-b\)/);
+    assert.match(r.out, /held on claude\/docs-b: staging ref, pull request state unread/);
+    assert.match(r.out, /The pull request state of claude\/docs-b could not be read \(gh: HTTP 502\)/);
   } finally { s.done(); }
 });
 

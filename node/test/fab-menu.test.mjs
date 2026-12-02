@@ -1023,6 +1023,13 @@ test('the clipboard reader and the save check ask the same question', async () =
 // The door other surfaces use (kits/subject-channel.js, and the viewer's
 // figures button): the drawer opens on the tab the event names.
 test('web-tools:open-drawer opens the drawer on the tab it names', async () => {
+  // The event goes to every launcher still listening, and opening a drawer
+  // draws it: with the earlier tests' launchers mounted, this test took two
+  // minutes. Tear them down first, so the event reaches only the one here.
+  for (const el of doc.querySelectorAll('[x-data*="fab()"]')) {
+    Alpine.destroyTree(el);
+    el.parentElement.remove();
+  }
   const d = await mountFab();
   assert.equal(d.open, false);
   window.dispatchEvent(new window.CustomEvent('web-tools:open-drawer', { detail: { tab: 'text' } }));

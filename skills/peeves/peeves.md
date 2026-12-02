@@ -1,5 +1,5 @@
 <!-- Generated from lists/peeves.json by node/build/lists-md.mjs; do not hand-edit. -->
-# Pet peeves
+# Peeves
 
 Each entry names a behavior the owner has corrected an assistant for repeatedly, stated so a reviewer can check work against it. The [peeves skill](SKILL.md) says how to use the entries. Sessions propose changes to [`lists/peeves.json`](../../lists/peeves.json); the owner makes them.
 

@@ -49,6 +49,8 @@
     el('file-meta').textContent=ready?[state.mime,size(state.bytes)].filter(Boolean).join(' · '):'';
     if(!ready)return;
     el('file-open').href=contentUrl();el('file-download').href=contentUrl(true);
+    const markdown=state.text!==undefined&&/\.md$/i.test(openedFile)&&window.NowReading?.document;
+    el('file-open').textContent=markdown?'Open source ↗':'Open ↗';
     el('file-download').download=openedFile.split('/').at(-1);
     disposePreview();
     if(state.image){
@@ -59,6 +61,9 @@
       image.onerror=()=>{if(image.isConnected)el('file-status').textContent='Image unavailable';};
       image.src=previewUrl;
       el('file-preview').append(image);
+    }else if(markdown){
+      const article=document.createElement('article');article.className='min-w-0 break-words px-4 py-3 text-base leading-7';
+      article.innerHTML=window.NowReading.document(state.text);el('file-preview').append(article);
     }else if(state.text!==undefined){
       const text=document.createElement('pre');text.className='m-0 whitespace-pre-wrap break-words p-3 text-base leading-7';
       text.textContent=state.text;el('file-preview').append(text);
