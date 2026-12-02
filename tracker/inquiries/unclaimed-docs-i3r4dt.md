@@ -4,6 +4,7 @@ title: Give every governed document a governing program
 status: open
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: process-structures
+program: alignment
 opened: 2026-11-30
 ---
 # Give every governed document a governing program

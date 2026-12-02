@@ -4,6 +4,7 @@ title: Dedicate a branch to each inquiry
 status: open
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: process-structures
+program: sessions
 opened: 2026-11-30
 ---
 # Dedicate a branch to each inquiry

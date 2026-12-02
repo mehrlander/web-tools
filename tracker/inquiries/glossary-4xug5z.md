@@ -3,6 +3,7 @@ id: glossary-4xug5z
 title: Keep an estate glossary of terms, their senses and their usage
 status: open
 initiative: clarify-terminology
+program: alignment
 opened: 2026-11-30
 branch: claude/docs/docs.glossary
 ---

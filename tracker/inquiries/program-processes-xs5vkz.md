@@ -3,6 +3,7 @@ id: program-processes-xs5vkz
 title: Describe each program's processes in its manager.md
 status: open
 initiative: process-structures
+program: alignment
 opened: 2026-11-30
 ---
 # Describe each program's processes in its manager.md
