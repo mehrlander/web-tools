@@ -24,7 +24,7 @@ import { makeShell, page } from './shell.mjs';
 function wired({ view = 'repos', added = [{ name: 'one.md' }] } = {}) {
   const handlers = {};
   const win = { addEventListener: (type, fn) => { (handlers[type] ??= []).push(fn); } };
-  const { shell } = makeShell({ browserStore: { repo: '' }, win });
+  const { shell, history, location } = makeShell({ browserStore: { repo: '' }, win });
   const calls = [];
   win.StageIntake = {
     takePaste: async (cd, opts) => { calls.push({ kind: 'takePaste', cd, opts }); return { added, offers: [] }; },
@@ -36,7 +36,7 @@ function wired({ view = 'repos', added = [{ name: 'one.md' }] } = {}) {
   shell.wireAppDrop();
   shell.wireAppPaste();
   const fire = async (type, e) => { for (const fn of handlers[type] || []) await fn(e); };
-  return { shell, handlers, calls, fire, win };
+  return { shell, handlers, calls, fire, win, history, location };
 }
 
 // A ClipboardEvent stand-in: jsdom's carries no clipboardData, and what is under
@@ -173,6 +173,85 @@ test('a drop anywhere else stages, routes, and opens the one file', async () => 
   assert.ok(calls.some(c => c.kind === 'takeDrop'));
   assert.equal(shell.view, 'stage');
   assert.ok(calls.some(c => c.kind === 'focus'));
+});
+
+// ---- a dropped link to a Web Tools address navigates instead of staging ----
+// tracker/inquiries/app-link-drop-jur75f.md. The drag exposes only the types,
+// so the cue can say a link is coming but not which; the drop reads the URL.
+
+const ORIGIN = 'https://mehrlander.github.io';
+const linkEvt = (url) => {
+  const e = dragEvt(['text/uri-list', 'text/plain']);
+  e.dataTransfer.getData = (t) => (t === 'text/uri-list' || t === 'text/plain' ? url : '');
+  return e;
+};
+function linked(view = 'map') {
+  const w = wired({ view });
+  const { shell, history, location } = w;
+  location.href = ORIGIN + '/web-tools/app/?view=map';
+  location.pathname = '/web-tools/app/';
+  location.search = '?view=map';
+  const pushed = [];
+  history.pushState = (_s, _t, href) => { pushed.push(href); };
+  const restored = [];
+  shell.restoreFromUrl = async () => { restored.push(pushed.at(-1)); shell.view = 'routed'; };
+  return { ...w, pushed, restored };
+}
+
+test('a dragged link raises a cue that names both outcomes', async () => {
+  const { shell, fire } = linked();
+  await fire('dragenter', linkEvt(''));
+  assert.equal(shell.dragHeadline, 'Drop to open or stage');
+  assert.match(shell._dragNote, /Web Tools link opens.*other link stages/);
+  await fire('dragleave', { relatedTarget: null });
+  assert.equal(shell.dragHeadline, 'Drop to stage', 'the headline resets with the cue');
+});
+
+test('dropping an app address pushes it and routes there, staging nothing', async () => {
+  const { shell, calls, fire, pushed, restored } = linked();
+  const e = linkEvt(ORIGIN + '/web-tools/app/?view=sessions#x=1');
+  await fire('drop', e);
+  assert.deepEqual(pushed, ['/web-tools/app/?view=sessions#x=1'], 'one history entry, so Back returns');
+  assert.equal(restored.length, 1, 'routed through restoreFromUrl, the dispatch boot and popstate share');
+  assert.equal(shell.view, 'routed');
+  assert.equal(calls.length, 0, 'nothing reached the Stage');
+  assert.equal(e.defaultPrevented, true);
+});
+
+test('a repo page opens as its app view, its fragment handed to the page', async () => {
+  const { pushed, fire } = linked();
+  await fire('drop', linkEvt(ORIGIN + '/web-tools/pages/turn.html#id=01ab23cd&at=2026-12-02T17:55'));
+  assert.deepEqual(pushed,
+    ['/web-tools/app/?app=mehrlander/web-tools:pages/turn.html#id=01ab23cd&at=2026-12-02T17:55']);
+});
+
+test('a page query rides in the fragment, and its ?use= picks the build', async () => {
+  const { shell } = linked();
+  const loc = { href: ORIGIN + '/web-tools/app/', pathname: '/web-tools/app/', search: '' };
+  assert.deepEqual(shell.dropAddress(ORIGIN + '/web-tools/pages/session.html?id=ab&use=feat', loc),
+    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/session.html&use=feat#id=ab', here: false });
+});
+
+test('a foreign link, a stage link and an unrelated path still stage', async () => {
+  for (const url of ['https://example.com/a.md',
+                     ORIGIN + '/web-tools/app/#stage=owner/repo:a.md',
+                     ORIGIN + '/other/thing.html',
+                     ORIGIN + '/web-tools/lib/kits/csv.js']) {
+    const { shell, calls, fire, pushed } = linked();
+    await fire('drop', linkEvt(url));
+    assert.deepEqual(pushed, [], url + ' must not navigate');
+    assert.ok(calls.some(c => c.kind === 'takeDrop'), url + ' stages');
+    assert.equal(shell.view, 'stage');
+  }
+});
+
+test('plain text naming an app address is text, not a link', async () => {
+  const { calls, fire, pushed } = linked();
+  const e = dragEvt(['text/plain']);
+  e.dataTransfer.getData = () => ORIGIN + '/web-tools/app/?view=sessions';
+  await fire('drop', e);
+  assert.deepEqual(pushed, []);
+  assert.ok(calls.some(c => c.kind === 'takeDrop'));
 });
 
 // ---- the tap-driven paste, which is the phone's whole intake ----
