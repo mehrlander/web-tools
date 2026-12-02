@@ -1,16 +1,16 @@
 # Domain
 
-Domain keeps the owner's content repositories: the repositories whose work is a body of subject matter rather than shared tools. Most of that subject matter is Washington pension and budget material. The program keeps each repository's membership, instructions and verification current. It also watches the sessions that work in those repositories. The files the Domain program governs in web-tools are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
+The Domain program covers the owner's content repositories: the repositories whose work is a body of subject matter rather than shared tools. Most of that subject matter is Washington pension and budget material. The program maintains each repository's membership record, instructions and verification. It also watches the sessions that work in those repositories. The files the Domain program governs in web-tools are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
 
 ## Members
 
 A repository is a member when it meets two conditions. First, its `.web-tools.json` sets `estate: true`, which lists it in the Web Tools app's [Repos view](https://mehrlander.github.io/web-tools/app/?view=repos). Second, its declared `scope`, or else its README, names a body of subject matter as what it holds or studies. A repository of tools, conventions, coordination or session records fails the second condition.
 
-A satellite is a repository of fetched files that a member's scripts read by path, defined under `satellites` in [`manifest-fields.csv`](../../docs/manifest-fields.csv). The program keeps a satellite through its member and does not list it as a member.
+A satellite is a repository of fetched files that a member's scripts read by path, defined under `satellites` in [`manifest-fields.csv`](../../docs/manifest-fields.csv). The program covers a satellite through its member and does not list it as a member.
 
 | Repository | Holds | Satellites |
 | --- | --- | --- |
-| [budget-drs](https://github.com/mehrlander/budget-drs) | the Department of Retirement Systems (DRS, agency 124) budget: source data, the relational database and app built from it, and the working folders for the biennial budget submittal, the cycle of CEM Benchmarking's comparison of pension administration costs, the quarterly review of progress against the agency's strategic plan and each session's fiscal notes | [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr) |
+| [budget-drs](https://github.com/mehrlander/budget-drs) | the Department of Retirement Systems (DRS, agency 124) budget, with its database, app and the budget office's working folders | [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr) |
 | [budget-wa](https://github.com/mehrlander/budget-wa) | the Washington State budget record, organized by publishing source, including the State Actuary's pension valuations | [budget-wa-osa](https://github.com/mehrlander/budget-wa-osa), [budget-wa-abr](https://github.com/mehrlander/budget-wa-abr), [budget-wa-lbn](https://github.com/mehrlander/budget-wa-lbn), [page-captures](https://github.com/mehrlander/page-captures) |
 | [spend-wa](https://github.com/mehrlander/spend-wa) | state payments, contracts and vendor identity, with a pension corpus | |
 | [fn-data](https://github.com/mehrlander/fn-data) | Washington fiscal notes, the DRS-scored notes first | |
@@ -24,7 +24,7 @@ A satellite is a repository of fetched files that a member's scripts read by pat
 
 | Area | Covers |
 | --- | --- |
-| Members | the repositories in [Members](#members). Each member's reads of the others are part of this area. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of [budget-wa](https://github.com/mehrlander/budget-wa), [spend-wa](https://github.com/mehrlander/spend-wa), [fn-data](https://github.com/mehrlander/fn-data), [legal-data](https://github.com/mehrlander/legal-data) and [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr). |
+| Cross-repository reads | what members read from one another and from satellites. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of [budget-wa](https://github.com/mehrlander/budget-wa), [spend-wa](https://github.com/mehrlander/spend-wa), [fn-data](https://github.com/mehrlander/fn-data), [legal-data](https://github.com/mehrlander/legal-data) and [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr). |
 | Pension bill pages | the web-tools pages under [`pages/wsl-sync/`](../../pages/wsl-sync/README.md), which display wa-bills data, and the kits that classify bills as pension-related, [`wsl-core.js`](../../lib/kits/wsl-core.js) and [`wsl.js`](../../lib/kits/wsl.js) |
 
 ## Processes
@@ -44,7 +44,12 @@ None yet. The manager proposes the first measure once a Repository health run sh
 
 ## Other programs
 
-[Content](../content/README.md)'s writing and house-style rules apply to member documents and pages. [Testing](../testing/README.md)'s [Coverage process](../testing/manager.md#coverage) answers which checks guard a path, in a member repository as in web-tools. [Sessions](../sessions/README.md) keeps replies, session records, the plugin and its hooks. [Alignment](../alignment/README.md) keeps the `estate` and `satellites` manifest fields, defined in [`manifest-fields.csv`](../../docs/manifest-fields.csv), that membership rests on.
+| Program | Its part in member repositories |
+| --- | --- |
+| [Content](../content/README.md) | its writing and house-style rules apply to member documents and pages |
+| [Testing](../testing/README.md) | its [Coverage process](../testing/manager.md#coverage) answers which checks guard a path in a member |
+| [Sessions](../sessions/README.md) | it governs replies, session records, the plugin and its hooks, in members as everywhere |
+| [Alignment](../alignment/README.md) | it governs the `estate` and `satellites` manifest fields that membership rests on |
 
 ## Reviewers
 
