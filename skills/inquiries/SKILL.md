@@ -54,7 +54,7 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 - A lead's position answers the Questions one to one, numbered as they are.
 - End every log entry with `Next:`, the next step and who takes it.
 - When the Goal is met or nearly met, log the close conditions: what remains and who holds each piece.
-- Close the record once the owner has decided every question and nothing remains but documentation wording waiting on the owner's approval: set `status: closed` and `closed:`, list each open documentation user call with its pull request under `## Landing`, and log why the record closed. An open decision call, or work other than documentation, keeps the record open.
+- Close the record when the owner has decided every question and the only open user calls on it are documentation calls. An open decision call, or work other than documentation, keeps it open. To close it, set `status: closed` and `closed:`, list each open documentation call with its pull request under `## Landing`, and log why it closed.
 - Link a term's definition instead of repeating a definitions paragraph in each record.
 
 ## Tend
