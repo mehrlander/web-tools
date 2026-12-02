@@ -35,7 +35,7 @@ lib/kits/docx.js,docxKit,"WordprocessingML (.docx) preparation: what a Word file
 lib/kits/dom-shot.js,DomShot,render a live DOM node to a PNG in the browser.,224,no,no,1,yes
 lib/kits/drag-splitter.js,dragSplitter,"the drag-splitter: the line a reader drags to resize two adjoining areas, after WPF's GridSplitter.",270,no,yes,23,yes
 lib/kits/errands.js,Errands,one record for everything a session needs a person's browser to do.,524,no,no,8,yes
-lib/kits/estate-search.js,EstateSearch,"The estate's search calls, in one place, with one cache.",742,no,no,9,yes
+lib/kits/estate-search.js,EstateSearch,"The estate's search calls, in one place, with one cache.",746,no,no,9,yes
 lib/kits/export.js,exporter,"export a page to a portable, self-resolving copy: ""download this page plus the data it read()s"" as one zip, optionally with its code inlined.",210,no,yes,9,yes
 lib/kits/file-correspondence.js,FileCorrespondence,Associate submitted text with one file at one repository revision.,184,no,no,2,yes
 lib/kits/file-deck.js,fileDeck,"a changeset's files, read one at a time.",518,no,no,15,yes
@@ -46,7 +46,7 @@ lib/kits/git-change.js,GitChange,"pure browser-capable Git bundle & packfile unp
 lib/kits/github-links.js,GithubLinks,"the GitHub destinations for one repo, as menu rows.",97,no,no,4,yes
 lib/kits/guide-render.js,GuideRender,"a guide PR body, rendered as something you can walk.",448,no,no,23,yes
 lib/kits/gz-payload.js,GzPayload,"The `#gz=` payload, in one place: text gzipped, then base64url, so a page, a document or a data envelope rides in a link with nothing hosted and no token…",53,no,no,21,yes
-lib/kits/inquiry-records.js,InquiryRecords,"the inquiry records in tracker/inquiries/, one Markdown file a record, read as rows, for the app's Inquiries view (alpineComponents/inquiries.js).",108,no,no,1,yes
+lib/kits/inquiry-records.js,InquiryRecords,"the inquiry records in tracker/inquiries/, one Markdown file a record, read as rows, for the app's Inquiries view (alpineComponents/inquiries.js).",124,no,no,1,yes
 lib/kits/io.js,io,"user data in and out of the page: file picker, file download, blob preview, and the clipboard.",235,no,yes,23,yes
 lib/kits/json-explorer.js,JsonExplorer,"Native, framework-free JSON Explorer & Schema Profiler.",1024,no,no,4,yes
 lib/kits/land.js,Land,"where the reader was just sent, and how they get told.",298,no,yes,11,yes

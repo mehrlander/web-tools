@@ -10,6 +10,7 @@ state print the same lines.
     inquiry_check.py state [--days N]         list each open record's problems
     inquiry_check.py state --offline          the same, without asking GitHub
     inquiry_check.py mint <slug>              print a new record id, <slug>-<6 random [a-z0-9]>
+    inquiry_check.py pending <session>        list the draft records whose lead is that session
 
 A term with a "/" or a file extension is a path; a term of digits, optionally
 after "#", is a pull request number; anything else is a word. `related` scores a
@@ -28,7 +29,13 @@ section, and prints records with a score above 0, highest first.
              merged or closed
   link       a relative link to a record that is not in tracker/inquiries/
   reciprocal a record this one's Related names that never links back
---offline skips the pr and branch checks. Exit status is 0 whatever it finds.
+--offline skips the pr and branch checks. After the open records, `state`
+lists each draft record with its lead and the date and age of its last log
+entry.
+
+`pending` takes a session id as `session_<id>`, `cse_<id>` or the bare `<id>`,
+and prints one line per draft record whose lead: is that session, for the
+inquiry-pending SessionStart hook. Exit status is 0 whatever it finds.
 """
 import argparse
 import json
@@ -199,6 +206,42 @@ def heading_problems(order):
     return out
 
 
+def session_key(sid):
+    """The id after a session_ or cse_ prefix, so the two spellings match."""
+    sid = (sid or "").strip()
+    return sid.split("_", 1)[1] if re.fullmatch(r"(?:session|cse)_\w+", sid) else sid
+
+
+def last_logged(r, today):
+    """(date, age in days) of the record's last dated log entry, or (None, None)."""
+    for line in reversed(r["log"]):
+        m = DATE.match(line)
+        if m:
+            return m.group(1), (today - date.fromisoformat(m.group(1))).days
+    return None, None
+
+
+def drafts(recs, today, lead=None):
+    """Draft records, the longest unlogged first; with lead, only that session's."""
+    rows = []
+    for r in recs:
+        if r["front"].get("status") != "draft":
+            continue
+        who = r["front"].get("lead", "")
+        if lead is not None and (not who or session_key(who) != session_key(lead)):
+            continue
+        when, age = last_logged(r, today)
+        rows.append({"id": r["id"], "title": r["title"], "lead": who, "logged": when, "age": age})
+    rows.sort(key=lambda x: (-(10**6 if x["age"] is None else x["age"]), x["id"]))
+    return rows
+
+
+def age_text(row):
+    if row["logged"] is None:
+        return "no dated log entry"
+    return f"last log entry {row['logged']}, {row['age']} day{'' if row['age'] == 1 else 's'} ago"
+
+
 def state(recs, days, offline, today):
     ids = {r["id"] for r in recs}
     links = {r["id"]: set(REL.findall(r["text"])) - {r["id"]} for r in recs}
@@ -253,6 +296,7 @@ def main():
     s = sub.add_parser("state"); s.add_argument("--days", type=int, default=3)
     s.add_argument("--offline", action="store_true"); s.add_argument("--today")
     s = sub.add_parser("mint"); s.add_argument("slug")
+    s = sub.add_parser("pending"); s.add_argument("session"); s.add_argument("--today")
     a = ap.parse_args()
     root = root_dir(a.root)
     recs = records(root)
@@ -276,15 +320,27 @@ def main():
             print("no record matches; check the terms, then consider opening one")
         return
     today = date.fromisoformat(a.today) if a.today else date.today()
+    if a.cmd == "pending":
+        rows = drafts(recs, today, lead=a.session)
+        if a.json:
+            print(json.dumps(rows, indent=1)); return
+        for row in rows:
+            print(f"{row['id']}: {row['title']} (draft, {age_text(row)})")
+        return
     rep = state(recs, a.days, a.offline, today)
+    drafted = drafts(recs, today)
     if a.json:
-        print(json.dumps(rep, indent=1)); return
+        print(json.dumps({"problems": rep, "drafts": drafted}, indent=1)); return
     open_n = sum(r["front"].get("status") == "open" for r in recs)
     print(f"{open_n} open records, {len(rep)} with problems" + (" (offline: no pr or branch checks)" if a.offline else ""))
     for rid, probs in rep.items():
         print(rid)
         for p in probs:
             print("  " + p)
+    print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, sent to a lead and not yet taken up")
+    for row in drafted:
+        print(row["id"])
+        print(f"  lead: {row['lead'] or 'none'}; {age_text(row)}")
 
 
 if __name__ == "__main__":
