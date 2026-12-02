@@ -215,7 +215,11 @@ test('the two sub-tab encodings, counted', () => {
   //
   // 11 to 10 on 2026-11-30: Activity's Docs tab moved into the Calls view
   // (once Waiting) as its default tab, addressed as &tab= there.
-  assert.equal(flattened, 10, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 10 to 11 on 2026-12-01: Activity gained Walkthroughs (?view=looks), the
+  // walkthroughs stored once and opened by a short id, a list of records
+  // after Compactions.
+  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
@@ -279,7 +283,9 @@ test('the two sub-tab encodings, counted', () => {
   // Measures, Changes, Tasks and Notes, which its page had held inside the
   // Map's Programs tab with no address of their own.
   // 58 to 59 on 2026-11-27: Docs took Glossary, the estate's terms of art.
-  assert.equal(params, 59, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 59 to 60 on 2026-12-01: Harness took Tools, each assistant harness's
+  // tools and observed limits.
+  assert.equal(params, 60, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
