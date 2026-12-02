@@ -70,11 +70,11 @@ test('rows are well formed, and keys and addresses are unique', () => {
   }
 });
 
-// The Activity nav stop opens Sessions, so a link copied from it carries
-// ?view=sessions.
-test('the Activity nav stop opens Sessions', () => {
+// The Activity nav stop opens Inquiries (owner, 2026-12-02), so a link
+// copied from it carries ?view=inquiries.
+test('the Activity nav stop opens Inquiries', () => {
   const nav = page.match(/label: 'Activity', go: \(\) => this\.(\w+)\(\)/);
-  assert.equal(nav?.[1], 'goSessions');
+  assert.equal(nav?.[1], 'goInquiries');
 });
 
 // What each view needs on the shell before it has anything to stamp. A row
