@@ -1,7 +1,9 @@
 ---
 id: sharded-records-yhyiwg
 title: Shard session records so web-tools-private stays fast to fetch
-status: open
+status: closed
+closed: 2026-12-01
+program: sessions
 opened: 2026-11-30
 ---
 # Shard session records so web-tools-private stays fast to fetch
@@ -30,3 +32,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-11-30: One stage remains: the completion check, seven days after new sessions started sharded. It has two pass conditions. First, no Claude Code record started since then is a whole file. Second, a fetch 23 commits behind completes in under one minute.
 - 2026-11-30: Early reading of the first condition at web-tools-private [`03c1a14f`](https://github.com/mehrlander/web-tools-private/commit/03c1a14f): three Claude Code records started after 01:49Z, and all three are sharded. The records captured on the Lenovo laptop are whole by design and outside the condition.
 - 2026-11-30: Next: the Sessions standing session runs the completion check on 2026-12-07 and records the result in the task.
+- 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): in favor of the task [shard-session-records-k7q2vd](../tasks/shard-session-records-k7q2vd.md), which holds the plan and the 2026-12-07 check.

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash, webcrypto } from 'node:crypto';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { makeShell } from './shell.mjs';
 
 const source = readFileSync(path.join(repoRoot, 'lib/kits/file-correspondence.js'), 'utf8');

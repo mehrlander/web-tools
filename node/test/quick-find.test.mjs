@@ -2,7 +2,9 @@
 // dispatcher: the #digits PR lane (open-repo hits first), the @ repo-then-file
 // walk (repo choice, folder completion, dir filtering, whole-tree fuzzy),
 // pasted addresses resolving exactly with no suggestions, the h: policy lane
-// and the Policies, Skills and Tasks headings, the plain lane
+// and the Policies, Agents, Skills, Inquiries, Tasks and User calls headings,
+// the ? guide and its "How search works" row, the held-documentation mark on
+// a file row, the session-id and commit lanes, the plain lane
 // (repos, views, cached file names with the estate-wide gate, PR titles), the
 // +prefix and floor jot lanes, the branch hit's open-branch-detail event, and
 // the jot write's fresh-read append. Driven over a fake GH and a stubbed
@@ -17,7 +19,8 @@ const REGISTRY = 'me/registry';
 let FILES = {};    // "<path>" -> parsed JSON served from the registry
 let SAVES = [];    // every save call: { repo, path, value, message }
 let TREES = {};    // "<repo>" -> [blob paths] served from git/trees
-let TEXTS = {};    // "<repo>:<path>" -> raw text served from any repo
+let TEXTS = {};
+let COMMITS = {};  // "<repo>" -> { name: { sha, commit: { message, author } } } served from commits/<sha>    // "<repo>:<path>" -> raw text served from any repo
 
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -27,6 +30,12 @@ class FakeGH {
     throw Object.assign(new Error('404'), { status: 404 });
   }
   async req(path) {
+    const cm = String(path).match(/^commits\/([0-9a-f]+)$/);
+    if (cm) {
+      const c = Object.values(COMMITS[this.repo] || {}).find(x => x.sha.startsWith(cm[1]));
+      if (c) return c;
+      throw Object.assign(new Error('404'), { status: 404 });
+    }
     if (String(path).startsWith('git/trees/') && TREES[this.repo])
       return { tree: TREES[this.repo].map(p => ({ type: 'blob', path: p })), truncated: false };
     throw Object.assign(new Error('404'), { status: 404 });
@@ -371,7 +380,7 @@ test('with an index, file names come from every estate repo, under a Files headi
 
 test('the headings come in reading order, and only where a lane found something', async () => {
   data.q = 'design';
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'keep']);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'keep', 'about']);
   data.q = 'home';
   assert.deepEqual(j(data.sections.map(s => s.id)).slice(0, 1), ['repos']);
   assert.equal(data.sections[0].title, 'Repos');
@@ -430,13 +439,16 @@ const POLICY_DOC = [
 ].join('\n');
 
 async function armPolicies() {
-  shell.estateRepos.push({ repo: HUB, icon: 'ph-wrench' });
+  shell.estateRepos.push({ repo: HUB, icon: 'ph-wrench' }, { repo: REGISTRY, icon: 'ph-shield' });
   TEXTS[HUB + ':docs/house-policies.md'] = POLICY_DOC;
   await armIndex({
     [HUB]: { sha: '1', dirs: {
       'plugins/h/skills/salt': ['SKILL.md'], 'plugins/h/skills/dash': ['SKILL.md'],
       'skills/salt-water': ['SKILL.md', 'notes.md'],
-      'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'] } },
+      'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'],
+      'skills/agents': ['salt-critic.md'], 'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
+      'tracker/inquiries/materials': ['salt-notes.md'] } },
+    [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'] } },
   });
   data._polAsked = false; data.pol_ = null;
   await data.ensurePolicies();
@@ -479,13 +491,15 @@ test('h: with a name that matches nothing still offers the Policy tab', () => {
 test('a plain name answers under Policies, Skills, Tasks and Files, each hit under one heading', () => {
   data.q = 'salt';
   const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['policies', 'skills', 'tasks', 'files', 'further', 'keep']);
+  assert.deepEqual(j(data.sections.map(s => s.id)),
+    ['policies', 'agents', 'skills', 'inquiries', 'tasks', 'calls', 'files', 'further', 'keep', 'about']);
   assert.deepEqual(j(by.policies.rows.map(r => r.label)), ['h:salt']);
   // The policy's generated skill file is the policy, so no other heading lists it.
   assert.deepEqual(j(by.skills.rows.map(r => [r.label, r.path])), [['salt-water', 'skills/salt-water/SKILL.md']]);
   assert.deepEqual(j(by.tasks.rows.map(r => r.label)), ['salt-the-roads-ab12cd']);
-  assert.deepEqual(j(by.files.rows.map(r => r.path)), ['docs/salted.md', 'skills/salt-water/notes.md']);
-  assert.equal(by.files.total, 2);
+  assert.deepEqual(j(by.files.rows.map(r => r.path)),
+    ['docs/salted.md', 'tracker/inquiries/materials/salt-notes.md', 'skills/salt-water/notes.md']);
+  assert.equal(by.files.total, 3);
   // A skill row is still a file: it opens where files open.
   assert.equal(by.skills.rows[0].kind, 'file');
 });
@@ -522,4 +536,149 @@ test('with no index the lane falls back to cached trees and the tap gate', async
   data.q = 'gh-api';
   assert.ok(data.rows.some(r => r.kind === 'file' && r.path === 'lib/gh-api.js'));
   assert.ok(data.rows.some(r => r.kind === 'deep'));
+});
+
+test('agents, inquiries and user calls get their own headings; an inquiry opens its view', async () => {
+  await armPolicies();
+  data.q = 'salt';
+  const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
+  assert.deepEqual(j(by.agents.rows.map(r => r.label)), ['salt-critic']);
+  assert.deepEqual(j(by.inquiries.rows.map(r => r.label)), ['salt-or-sand-x1y2z3']);
+  assert.deepEqual(j(by.calls.rows.map(r => r.label)), ['ab12cd34-salt-wording']);
+  // An inquiry's materials are files, not inquiries.
+  assert.ok(by.files.rows.some(r => r.path === 'tracker/inquiries/materials/salt-notes.md'));
+  const went = [];
+  shell.goInquiries = (o) => went.push(o);
+  data.act(by.inquiries.rows[0]);
+  assert.deepEqual(j(went), [{ item: 'salt-or-sand-x1y2z3' }]);
+  assert.equal(by.agents.rows[0].kind, 'file');
+});
+
+test('? lists the lanes and the headings from the tables that drive the box', () => {
+  data.q = 'salt';
+  const about = data.rows.find(r => r.key === 'about');
+  assert.equal(about.label, 'How search works');
+  data.act(about);
+  assert.equal(data.q, '?');
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-kinds', 'guide-keys', 'guide-further']);
+  const kinds = data.sections.find(s => s.id === 'guide-kinds').rows.map(r => r.label);
+  assert.deepEqual(j(kinds), ['Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls']);
+  // A short lane row types its prefix, so the guide is also a launcher.
+  data.act(data.rows.find(r => r.label === 'h:'));
+  assert.equal(data.q, 'h:');
+});
+
+test('a file whose documentation is held for sign-off says so and names the branch', async () => {
+  await armPolicies();
+  window.UserCalls = { list: async () => [
+    { open: true, kind: 'documentation', file: HUB + '@claude/docs/docs:docs/salted.md' },
+    { open: true, kind: 'documentation', file: HUB + '@claude/docs-salt:docs/salted.md' },
+    { open: false, kind: 'documentation', file: HUB + '@claude/docs/skills.salt-water:skills/salt-water/notes.md' },
+    { open: true, kind: 'decision', file: HUB + '@claude/x:skills/salt-water/notes.md' },
+  ] };
+  data._heldAsked = false;
+  await data.ensureHeld();
+  data.q = 'salt';
+  const files = data.sections.find(s => s.id === 'files').rows;
+  const salted = files.find(r => r.path === 'docs/salted.md');
+  assert.equal(salted.sub, 'web-tools · held on 2');
+  assert.equal(salted.note, 'Edits held on claude/docs/docs, claude/docs-salt');
+  // A closed call and a call of another kind hold nothing.
+  const notes = files.find(r => r.path === 'skills/salt-water/notes.md');
+  assert.equal(notes.sub, 'web-tools');
+  assert.equal(notes.note, undefined);
+});
+
+test('an id-shaped query names its session: short id, Codex thread prefix, claude.ai link', async () => {
+  window.EstateSearch.reset();
+  FILES['state/sessions.json'] = {
+    rows: [
+      { id: '3485aecb', day: '2026-11-30', title: 'Docs tab worker', agent: 'https://claude.ai/code/session_01AbCdEf' },
+      { id: '85faa92e37d6379a', day: '2026-10-20', title: 'Explore a home laptop hub',
+        capture: { sources: { history: { projection: { thread_id: '01a15a0d-7768-72f0-9be4-c2d7bf26bbb8' } } } } },
+    ],
+    capped: { 'sessions/2026/09/2026-09-04-cafe1234.json': 'a'.repeat(40) },
+  };
+  for (const [q, want] of [['3485aecb', '3485aecb'], ['01a15a0d', '85faa92e37d6379a'],
+                           ['https://claude.ai/code/session_01AbCdEf', '3485aecb'], ['cafe1234', 'cafe1234']]) {
+    data.q = q;
+    await data.lookupSession(q);
+    const sec = data.sections[0];
+    assert.equal(sec.id, 'session-ids', q);
+    assert.deepEqual(j(sec.rows.map(r => r.id)), [want], q);
+  }
+  const went = [];
+  const on = (e) => went.push(e.detail);
+  window.document.addEventListener('web-tools:open-session', on);
+  data.q = '3485aecb'; await data.lookupSession('3485aecb');
+  data.act(data.sections[0].rows[0]);
+  window.document.removeEventListener('web-tools:open-session', on);
+  assert.deepEqual(j(went.map(d => [d.id, d.day])), [['3485aecb', '2026-11-30']]);
+  // Bare digits stay the PR lane's.
+  data.q = '20261130';
+  assert.notEqual(data.sections[0]?.id, 'session-ids');
+});
+
+test('a sha offers a commit tap that finds the commit in every repo and its session', async () => {
+  window.EstateSearch.reset();
+  FILES['state/sessions.json'] = { rows: [
+    { id: '3485aecb', day: '2026-11-30', title: 'Docs tab worker', agent: 'https://claude.ai/code/session_01AbCdEf' },
+  ] };
+  COMMITS = {
+    'me/tools': { a: { sha: '1b65a1985' + '0'.repeat(31), commit: { author: { name: 'Claude', date: '2026-12-01T18:22:00Z' },
+      message: 'Calls: Release for held docs\n\nCo-Authored-By: Claude Opus 5.5 <x>\nClaude-Session: https://claude.ai/code/session_01AbCdEf' } } },
+    'me/home': { b: { sha: '729ffa234' + '0'.repeat(31), commit: { author: { name: 'mehrlander', date: '2026-12-01T06:10:00Z' },
+      message: 'Apply approved Home workspace lookup\n\nCo-Authored-By: Codex <codex@openai.com>' } } },
+  };
+  data.q = '1b65a198';
+  const gate = data.rows.find(r => r.kind === 'commit-gate');
+  assert.equal(gate.label, 'Commit 1b65a198');
+  await data.lookupCommit('1b65a198');
+  const hit = data.sections.find(s => s.id === 'commits').rows[0];
+  assert.deepEqual(j([hit.label, hit.kind, hit.id, hit.note]),
+    ['tools@1b65a1985', 'session', '3485aecb', 'Calls: Release for held docs']);
+  // A Codex commit names no session, and says why.
+  data.q = '729ffa234';
+  await data.lookupCommit('729ffa234');
+  const cx = data.sections.find(s => s.id === 'commits').rows[0];
+  assert.deepEqual(j([cx.label, cx.sub, cx.kind]), ['home@729ffa234', 'no session trailer', 'url']);
+  assert.match(cx.note, /Codex/);
+  // A Codex commit that carries its thread id opens the session it names.
+  FILES['state/sessions.json'].rows.push({ id: '9d365e288838c653', day: '2026-11-30', title: 'Apply home wording',
+    capture: { sources: { history: { projection: { thread_id: '01a22e7d-9ed7-7701-9faf-d230ae76daa9' } } } } });
+  window.EstateSearch.reset();
+  COMMITS['me/home'].c = { sha: 'c0de1234' + '0'.repeat(32), commit: { author: { name: 'mehrlander', date: '2026-12-02T01:00:00Z' },
+    message: 'Apply wording\n\nCo-Authored-By: Codex <codex@openai.com>\nCodex-Session: 01a22e7d-9ed7-7701-9faf-d230ae76daa9' } };
+  data.q = 'c0de1234';
+  await data.lookupCommit('c0de1234');
+  const cs = data.sections.find(s => s.id === 'commits').rows[0];
+  assert.deepEqual(j([cs.kind, cs.id]), ['session', '9d365e288838c653']);
+  // A sha no repo has says so.
+  data.q = 'abcdef1';
+  await data.lookupCommit('abcdef1');
+  assert.equal(data.sections.find(s => s.id === 'commits').rows[0].label, 'No repo has this commit');
+  COMMITS = {};
+});
+
+test('kind: lists every file of that kind, narrows by name, and offers the kind\'s own view', async () => {
+  await armPolicies();
+  const went = [];
+  shell.goMap = (tab) => went.push('map:' + tab);
+  data.q = 'skill:';
+  const skills = data.sections.find(s => s.id === 'skills');
+  // The policy's generated skill file is the policy's, not a skill's.
+  assert.deepEqual(j(skills.rows.filter(r => r.kind !== 'go').map(r => r.label)), ['salt-water']);
+  assert.equal(data.sections.length, 1, 'the kind lane answers alone');
+  data.act(skills.rows.find(r => r.label === 'All skills'));
+  assert.deepEqual(went, ['map:skills']);
+  data.q = 'agents:salt';
+  assert.deepEqual(j(data.sections[0].rows.filter(r => r.kind === 'file').map(r => r.label)), ['salt-critic']);
+  data.q = 'agent:nomatch';
+  assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['All agents']);
+  data.q = 'call:';
+  assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['ab12cd34-salt-wording']);
+  data.q = 'inquiry:';
+  assert.equal(data.sections[0].rows[0].kind, 'go', 'an inquiry opens its view');
+  data.q = 'policy:sa';
+  assert.deepEqual(j(data.rows.filter(r => r.kind === 'policy').map(r => r.label)), ['h:salt']);
 });

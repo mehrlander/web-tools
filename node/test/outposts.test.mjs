@@ -10,7 +10,7 @@ import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync
 import { execFileSync, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 const TOOL = path.join(repoRoot, 'skills/hooks/account-skills.py');
