@@ -369,7 +369,7 @@ function reviewApp() { return {
   // fragment made only of those keys belongs to the walkthrough.
   address() {
     const h = location.hash.slice(1);
-    const looks = h && h.split('&').every(p => /^(show|tap|walkthrough|steps|intro|say|stop)=/.test(p));
+    const looks = h && h.split('&').every(p => /^(show|tap|walkthrough|steps|intro|look|say|stop)=/.test(p));
     return h && !looks ? location.hash : (location.search.includes('gh=') ? location.search : '');
   },
 
