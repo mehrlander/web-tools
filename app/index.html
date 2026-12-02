@@ -6708,6 +6708,9 @@ function app(){ return {
         // address: the list had ?view=branches, the branch had its standalone
         // page, and the reader in between could only be reached by tapping.
         if (this.detailSpec) p.set('detail', this.detailSpec);
+        // The set the deck swipes through, when a link named one (&branches=):
+        // kept while the deck is open, so a reload reopens the same set.
+        if (this.deckSpec) p.set('branches', this.deckSpec);
         // The window is a reading parameter, so it travels with the link:
         // without it a shared ?view=branches silently lands the reader on a
         // different slice than the one that was being discussed.
@@ -6982,7 +6985,7 @@ function app(){ return {
   // ANY row can stamp must be here, or the address carries it out of the only
   // screen that means it. node/test/app-routes.test.mjs now holds the two to
   // each other, so a stamp added without its key fails rather than drifts.
-  VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'item', 'itemtab', 'call', 'window',
+  VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'list', 'topic', 'lens', 'grain', 'find', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
@@ -7097,6 +7100,16 @@ function app(){ return {
   setDetail(spec){
     if (this.detailSpec === spec) return;
     this.detailSpec = spec || '';
+    this.syncUrl();
+  },
+  // &branches=owner/repo@branch,owner/repo@branch: the branch deck opened on
+  // that set rather than the list's scope, the link a session's reply closes
+  // with (python/session-render-links.py). Seeded from the URL for detailSpec's
+  // reason, and cleared when the deck closes.
+  deckSpec: new URLSearchParams(location.search).get('branches') || '',
+  setDeck(spec){
+    if (this.deckSpec === (spec || '')) return;
+    this.deckSpec = spec || '';
     this.syncUrl();
   },
   // The same pair for the Sessions pane's own swiper. Two keys rather than one
