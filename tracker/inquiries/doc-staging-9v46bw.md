@@ -1,7 +1,8 @@
 ---
 id: doc-staging-9v46bw
 title: Stage documentation edits by topic, file, or declared scope
-status: open
+status: closed
+closed: 2026-12-01
 lead: session_01Ug8CXBmQVnVaWGyFNK64DZ
 initiative: process-structures
 opened: 2026-11-30
@@ -52,3 +53,4 @@ Doc-craft holds an edit to a governed document until the owner approves its word
 - 2026-11-30: Alignment reports its documents consolidated: [PR 1569](https://github.com/mehrlander/web-tools/pull/1569) (`programs/alignment`, now passing after the Glossary row moved to PR 1526 beside the README it links), [PR 1570](https://github.com/mehrlander/web-tools/pull/1570) (`programs/alignment/current`), [PR 1571](https://github.com/mehrlander/web-tools/pull/1571) (`skills/tasks`) and `docs/TRACKER.md` on [PR 1572](https://github.com/mehrlander/web-tools/pull/1572). Call c145e062-alignment-readme is refiled with the Processes rows only, and PR 1479 no longer holds the three documents now on PRs 1580, 1572 and 1587. Unclaimed so far: Discovery's documents and those no program governs.
 - 2026-12-01: PR 1559 merged. The inquiry stays open until the owner closes it.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: PR 1564 (merged), PR 1506, PR 1526, PR 1516 and PR 1517 states corrected; Related links the inquiries that cite this one. Next: the owner closes this record or names what remains; the doc-craft Review edit (hot fix, new documents) is the one open item the log names.
+- 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): its goal met by the owner's choice of folder staging and web-tools#1564; the doc-craft Review edit rides on Content's documentation call.

@@ -1,7 +1,8 @@
 ---
 id: docs-observability-egsie4
 title: Show the state of every document in the Activity view's Docs tab
-status: open
+status: closed
+closed: 2026-12-01
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: process-structures
 opened: 2026-11-30
@@ -33,3 +34,4 @@ Edits to governed documents wait on folder staging branches until the owner appr
 - 2026-11-30: Opened by a Sessions worker at the Sessions standing session's request.
 - 2026-12-01: The inquiry view moved to its own record, [inquiry-view](inquiry-view-44hnm1.md), and the `inquiry.html` name to [shortcut-steps](shortcut-steps-6mfhvn.md), at the owner's request in the Testing standing session. The owner ruled the name does not block the view.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: recorded web-tools#1586 under Landing (the Positions line still reads as of 2026-11-30). The Goal reads as met by that merge, in this pass's reading, and both open questions have moved to other records. Next: the owner closes this record, or names what the Docs tab still lacks.
+- 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): its goal met by web-tools#1586; both open questions moved to inquiry-view and shortcut-steps.

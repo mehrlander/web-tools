@@ -1617,6 +1617,8 @@ def answer_lines(r, call=None):
         frm = e.get("from")
         what = e.get("why") or (f"entry {e.get('item', '')}" if isinstance(frm, dict) else " ".join(str(frm or "").split())[:60])
         out.append(f"  {n}. {d.get('decision', '')}" + (f"  ({what})" if what else ""))
+        if d.get("to"):
+            out.append("       reworded to: " + " ".join(str(d["to"]).split()))
         if d.get("note"):
             out += ["       " + line for line in d["note"].splitlines()]
     for x in r.get("notes") or []:
