@@ -62,6 +62,20 @@ class FakeGH {
     if (!names.length) throw Object.assign(new Error('404'), { status: 404 });
     return [...names, 'user-call.py'].map((name) => ({ name, type: 'file' }));
   }
+  // The store's directory as one git tree, and its blobs by sha, as list() reads them.
+  async req(p) {
+    const m = /^git\/trees\/main:(.+)$/.exec(p);
+    if (!m) throw Object.assign(new Error('404'), { status: 404 });
+    const pre = this.repo + ':' + m[1] + '/';
+    const names = Object.keys(FILES).filter((k) => k.startsWith(pre)).map((k) => k.slice(pre.length));
+    if (!names.length) throw Object.assign(new Error('404'), { status: 404 });
+    return { tree: [...names.map((n) => ({ path: n, type: 'blob', sha: sha(FILES[pre + n]) })), { path: 'sub', type: 'tree', sha: 'x' }] };
+  }
+  async _blobBytes(h) {
+    const t = Object.values(FILES).find((v) => sha(v) === h);
+    if (t == null) throw Object.assign(new Error('404'), { status: 404 });
+    return new TextEncoder().encode(t);
+  }
   async get(p) {
     const t = FILES[this.repo + ':' + p];
     if (t == null) throw Object.assign(new Error('404'), { status: 404 });

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { STORE_ROOT, UNIT_SHOTS, pageShot } from '../build/shot-store.mjs';
 import { STORES } from '../build/ui-recipes.mjs';
 
