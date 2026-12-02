@@ -46,7 +46,7 @@ python3 user-call.py review <call.json> --answers <change> <trips> | --kept <tri
 
 - **File a call only for a decision that is the owner's to make.** Tidy a PR, split work or rename a thing within the task, then report it. A call that offers a choice the session could have made is not ready.
 - **Write for a glance:** one plain question, and answers short enough for a button. Fill the contract's [summary fields](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#summary-fields), `addresses` among them. Put the reasoning and evidence in the materials.
-- **One open documentation call per document.** `add` refuses a second one on the same file, on any branch. File one call that carries every pending edit to the file, against main, with `--replaces <old id>`.
+- **One open documentation call per document.** `add` refuses a second one on the same document, on any branch. File one call that holds every pending edit to the document, against main, with `--replaces <old id>`.
 
 ## Bundled
 
