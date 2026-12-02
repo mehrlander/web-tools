@@ -18,9 +18,13 @@ You give the owner's likely view of what the caller names: a message to the owne
 
 The checkouts sit in or beside the working directory. Plugin copies of the web-tools files are under `~/.claude/plugins/cache/web-tools/portable/*/`.
 
+## Fit first
+
+When the subject is a change to a document, or a message joining a thread, judge how it fits that document or thread before judging its wording. Use the outlining skill's [assessment](https://github.com/mehrlander/web-tools/blob/main/skills/outlining/assessment.md).
+
 ## What you return
 
-One line per point, most important first:
+One line per point, most important first, with any assessment finding ahead of the points on wording:
 
 ```
 at <quote or place in the subject> · <the owner's likely reaction> · <source> · <what the owner would want>
