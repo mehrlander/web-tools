@@ -7,6 +7,7 @@ import hashlib
 import sqlite3
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -665,6 +666,39 @@ class CanonicalInterruptionChecks(unittest.TestCase):
         other = self.base / 'other-synthetic-profile'
         other.mkdir()
         self.assertIsNone(activity.canonical_interruption_deadline(other, self.target, self.state))
+
+    def test_file_ctime_is_compared_within_each_api_and_opened_drift_is_refused(self):
+        original = activity.os.fstat
+        def values(info, **changes):
+            return SimpleNamespace(**{**{name: getattr(info, name) for name in
+                ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')}, **changes})
+        # CPython 3.12 on Windows reports creation time through path stat and
+        # change time through fstat. Different clocks do not imply file drift.
+        with patch.object(activity.os, 'fstat', side_effect=lambda fd:
+                values(original(fd), st_ctime_ns=123)):
+            document, digest = activity._canonical_json(self.child_envelope)
+        self.assertEqual(document['arguments']['threadId'], self.child_id)
+        self.assertEqual(digest, hashlib.sha256(self.child_envelope.read_bytes()).hexdigest())
+        for field in ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns'):
+            with self.subTest(field=field):
+                count = 0
+                def changing(fd):
+                    nonlocal count
+                    count += 1
+                    info = original(fd)
+                    return values(info, **{field: getattr(info, field) + (count - 1)})
+                with patch.object(activity.os, 'fstat', side_effect=changing):
+                    with self.assertRaises(activity.EvidenceError):
+                        activity._canonical_json(self.child_envelope)
+
+    def test_original_path_metadata_drift_is_refused_after_stable_opened_read(self):
+        info = self.child_envelope.stat()
+        changed = SimpleNamespace(**{name: getattr(info, name) for name in
+            ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns')}, st_ctime_ns=info.st_ctime_ns + 1)
+        with patch.object(activity, '_canonical_plain', return_value=self.child_envelope), \
+                patch.object(Path, 'stat', side_effect=[info, changed]):
+            with self.assertRaises(activity.EvidenceError):
+                activity._canonical_json(self.child_envelope)
 
     def test_runtime_helper_binding_and_receipt_field_changes_fail_closed(self):
         self.record()

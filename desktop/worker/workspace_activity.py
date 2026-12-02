@@ -517,12 +517,18 @@ def _canonical_json(path):
     if before.st_size > MAX_CANONICAL_BYTES:
         raise EvidenceError()
     with path.open('rb') as stream:
+        opened_before = os.fstat(stream.fileno())
         raw = stream.read(MAX_CANONICAL_BYTES + 1)
-        opened = os.fstat(stream.fileno())
+        opened_after = os.fstat(stream.fileno())
     after = path.stat()
-    identity = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-    if (len(raw) > MAX_CANONICAL_BYTES or identity(before) != identity(opened)
-            or identity(before) != identity(after)):
+    identity = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+    full_identity = lambda info: (*identity(info), info.st_ctime_ns)
+    # Windows Python 3.12 path stat keeps creation time in st_ctime, while
+    # fstat exposes change time. Compare ctime only within the same API; retain
+    # full before/after checks for both the opened file and its original path.
+    if (len(raw) > MAX_CANONICAL_BYTES or identity(before) != identity(opened_before)
+            or full_identity(opened_before) != full_identity(opened_after)
+            or full_identity(before) != full_identity(after)):
         raise EvidenceError()
     return json.loads(raw.decode('utf-8-sig'), object_pairs_hook=unique,
                       parse_constant=_canonical_invalid), hashlib.sha256(raw).hexdigest()
