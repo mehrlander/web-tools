@@ -107,6 +107,26 @@ test('unobserved code and shared test infrastructure expand to the complete suit
   }
 });
 
+test('non-suite workflows, .web-tools.json, and docs/tests-authored.csv select their readers and current gates', () => {
+  const observed = snapshot({ tests: [
+    row(alpha, { files: [alpha, '.github/workflows/desktop.yml'] }),
+    row(beta, { files: [beta, '.web-tools.json', 'docs/tests-authored.csv'] }),
+    row(gate),
+  ] });
+  const desktopEdit = plan({ snapshot: observed, changedPaths: ['.github/workflows/desktop.yml'] });
+  assert.equal(desktopEdit.mode, 'selected');
+  assert.deepEqual(picked(desktopEdit), [alpha, gate]);
+
+  const configEdit = plan({
+    snapshot: observed,
+    tests: [alpha, beta, gate],
+    gates: [alpha, gate],
+    changedPaths: ['.web-tools.json', 'docs/tests-authored.csv'],
+  });
+  assert.equal(configEdit.mode, 'selected');
+  assert.deepEqual(picked(configEdit), [alpha, beta, gate]);
+});
+
 test('publishing only the reach snapshot still runs gates without forcing unrelated tests', () => {
   const result = plan({ changedPaths: ['data/tests/reach.json'] });
   assert.equal(result.mode, 'selected');

@@ -169,3 +169,13 @@ test('a note may vote, withdraw writes an empty vote, and anything else is refus
   assert.equal(onMain().at(-1).vote, '', 'withdraw is the empty vote, as in the Text collection');
   assert.notEqual(run('add', about, 'x', '--author', 'gemini', '--vote', 'agrees').status, 0);
 });
+
+test('a note may be marked a run note, and no other kind', () => {
+  const about = 'mehrlander/web-tools:programs/sessions/README.md';
+  const r = run('add', about, 'Run of today: nothing moved.', '--author', 'claude:abc', '--kind', 'run');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(onMain().at(-1).kind, 'run');
+  assert.equal(run('add', about, 'Talk.', '--author', 'claude:abc').status, 0);
+  assert.equal('kind' in onMain().at(-1), false, 'unmarked, a note has no kind');
+  assert.notEqual(run('add', about, 'x', '--author', 'claude:abc', '--kind', 'chat').status, 0);
+});

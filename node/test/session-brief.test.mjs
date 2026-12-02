@@ -88,6 +88,7 @@ const { window, problems } = makeWindow({
     <div id="lent" x-data="sessionBrief(window.__lent)"></div>
     <div id="cold" x-data="sessionBrief(window.__cold)"></div>
     <div id="stem" x-data="sessionBrief(window.__stem)"></div>
+    <div id="prefix" x-data="sessionBrief(window.__prefix)"></div>
     <div id="unread" x-data="sessionBrief(window.__unread)"></div>
   </body></html>`,
 });
@@ -120,6 +121,9 @@ window.__cold = { id: 'b8fae678', repo: STORE };
 // store's directory listing shows and therefore what a hand-built link tends to
 // carry. Both forms have to land on one record.
 window.__stem = { id: '2026-08-05-b8fae678', repo: STORE };
+// The first characters of the short id, as a link carrying the first eight
+// of a sixteen-character Codex id does: one record starts with them.
+window.__prefix = { id: 'b8fae6', repo: STORE };
 // A row whose record cannot be read. It is the state every slide passes through
 // on its way to loaded, and it is also a real end state: the store is private,
 // so a reader whose token cannot reach it still gets everything the cache knew.
@@ -295,6 +299,12 @@ test('the dated stem resolves to the same record as the bare id', () => {
   // called the id a filename stem while refusing one (2026-09-05).
   assert.equal(stem().path, PATH);
   assert.equal(stem().err, '', 'the stem form is not an error state');
+});
+
+test('a prefix of the short id resolves when one record starts with it', () => {
+  const d = Alpine.$data(window.document.getElementById('prefix'));
+  assert.equal(d.path, PATH);
+  assert.equal(d.err, '');
 });
 
 test('the record is read once, however many mounts ask for it', () => {

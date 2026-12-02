@@ -3,6 +3,7 @@ id: session-survey-i2lak7
 title: Survey the open sessions with a repeatable form
 status: open
 initiative: process-structures
+program: sessions
 opened: 2026-11-30
 ---
 # Survey the open sessions with a repeatable form
@@ -24,7 +25,12 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - [web-tools#1554](https://github.com/mehrlander/web-tools/pull/1554): the form and a Processes row in the Sessions README. Open draft; CI passes.
 - [web-tools-private#246](https://github.com/mehrlander/web-tools-private/pull/246): the first trial, [`surveys/sessions/2026-11-30/survey.md`](https://github.com/mehrlander/web-tools-private/blob/claude/survey-2026-11-30/surveys/sessions/2026-11-30/survey.md). Open draft.
 
+## Related
+- [topics-view](topics-view-b7jhda.md): reads topic statuses, which this survey's first trial found contradicted by merged or closed PRs.
+- [session-companion](session-companion-k7rm2q.md): a page for one session in focus; this survey covers all open sessions.
+
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
 - 2026-11-30: The trial's next steps assign one to the Sessions standing session (its row N9): append topic-status corrections for the 16 items the trial found contradicted by merged or closed PRs.
 - 2026-11-30: Next: the Sessions standing session grades the trial and drafts `survey/2`, and files a documentation call for the form, which the Sessions consolidation worker may fold onto a folder branch. The owner then rules on the wording.
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: added topics-view and session-companion to Related; web-tools#1554 and web-tools-private#246 are still open drafts. Next: unchanged.

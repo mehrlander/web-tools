@@ -3,6 +3,7 @@
 docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
 
     user-call.py add < call.json [--store D]              write (validates, stamps)
+          [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit
     user-call.py close <id> <answer> [note] [--store D]   mark it decided
     user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call
     user-call.py list [session] [--store D]               open user calls, newest first
@@ -30,6 +31,12 @@ out the changes from it and marks the trips inside an edit still unanswered as
 changed. `add` refuses a call whose edits
 the critic's last run did not read, or with a trip left unanswered, maps each
 run's spans onto the call's edits, and drops the kept texts.
+
+One open documentation call per document: `add` refuses a documentation call
+when another open documentation call names the same repo and path, on any
+branch, unless --replaces names that call. The new call then carries every
+pending edit to the file, and the old one closes as Replaced, with a note
+naming the new one, in the same commit.
 
 A documentation call may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
@@ -447,10 +454,13 @@ def notes(ns, at):
 
 
 def shape(c):
-    """The five optional fields that say what sort of call it is."""
+    """The six optional fields that say what sort of call it is."""
     errs = []
     if "name" in c and not (isinstance(c["name"], str) and 0 < len(c["name"].strip()) <= 24):
         errs.append("name is a handle of 24 characters at most")
+    a = c.get("addresses")
+    if "addresses" in c and not (isinstance(a, str) and 0 < len(a.strip()) <= 120 and "\n" not in a.strip()):
+        errs.append("addresses is one line of 120 characters at most: the problem or need the call answers")
     if "size" in c and c["size"] not in SIZES:
         errs.append(f"size is one of {' '.join(SIZES)}")
     if "confidence" in c:
@@ -1494,6 +1504,28 @@ def git(repo, *a, env=None, check=True, data=None):
     return r
 
 
+def doc_target(c):
+    """(repo, path) a documentation call's `file` names, any branch, without an
+    entry's #id; None for another kind or an unreadable file."""
+    m = re.match(r"([\w.-]+/[\w.-]+)(?:@[^:]*)?:([^#]+)", str(c.get("file", "")))
+    return (m.group(1), m.group(2)) if c.get("kind") == "documentation" and m else None
+
+
+def same_doc(c, calls, cid):
+    """Ids of the other open documentation calls among `calls` ({id: text})
+    whose file names the same repo and path as this call's, on any branch."""
+    target = doc_target(c)
+    out = []
+    for other, text in sorted(calls.items()):
+        try:
+            o = json.loads(text)
+        except ValueError:
+            continue
+        if (o.get("id") or other) != cid and o.get("status") == "open" and target and doc_target(o) == target:
+            out.append(o.get("id") or other)
+    return out
+
+
 class Store:
     """The calls folder: `path` inside the checkout `repo`, read and written on origin/main."""
 
@@ -1580,19 +1612,26 @@ class Store:
 
     def write(self, name, text, msg, attempts=5):
         """Commit one file onto origin/main without touching the working tree."""
-        path = f"{self.path}/{name}"
-        blob = git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
+        return self.write_many({name: text}, msg, attempts)[0]
+
+    def write_many(self, files, msg, attempts=5):
+        """Commit {name: text} onto origin/main as one commit, without touching
+        the working tree; the paths written, in order."""
+        paths = [f"{self.path}/{name}" for name in files]
+        blobs = [git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
+                 for text in files.values()]
         for _ in range(attempts):
             tip = git(self.repo, "rev-parse", "origin/main").stdout.decode().strip()
             with tempfile.TemporaryDirectory() as tmp:
                 env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
                 git(self.repo, "read-tree", tip, env=env)
-                git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+                for path, blob in zip(paths, blobs):
+                    git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
                 tree = git(self.repo, "write-tree", env=env).stdout.decode().strip()
             commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
             if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
                 git(self.repo, "fetch", "-q", "origin", "main", check=False)
-                return path
+                return paths
             time.sleep(1)
             git(self.repo, "fetch", "-q", "origin", "main")
         sys.exit("user-call: push to main kept losing the race; nothing was written")
@@ -1617,6 +1656,8 @@ def answer_lines(r, call=None):
         frm = e.get("from")
         what = e.get("why") or (f"entry {e.get('item', '')}" if isinstance(frm, dict) else " ".join(str(frm or "").split())[:60])
         out.append(f"  {n}. {d.get('decision', '')}" + (f"  ({what})" if what else ""))
+        if d.get("to"):
+            out.append("       reworded to: " + " ".join(str(d["to"]).split()))
         if d.get("note"):
             out += ["       " + line for line in d["note"].splitlines()]
     for x in r.get("notes") or []:
@@ -1814,6 +1855,8 @@ def main(argv):
         print("https://mehrlander.github.io/web-tools/pages/" + page + where + ":" + rel)
         return
     if cmd == "add":
+        argv, replaces = flag(argv, "--replaces")
+        replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
         if c.get("kind") == "merge":
             sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
@@ -1835,14 +1878,33 @@ def main(argv):
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"
         store = Store(at_store)
-        other = name_taken(c, store.calls(), cid)
+        calls = store.calls()
+        other = name_taken(c, calls, cid)
         if other:
             sys.exit(f"user-call: the name {c['name']!r} is already {other}'s")
+        closing = {}
+        for rid in replaces:
+            r = json.loads(calls[rid]) if rid in calls else None
+            if rid == cid or not r or r.get("status") != "open":
+                sys.exit(f"user-call: --replaces {rid}: " + ("a call cannot replace itself" if rid == cid
+                                                              else "no open call has that id"))
+            r.update(status="closed", updated=stamp(),
+                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}"})
+            closing[f"{rid}.json"] = json.dumps(r, indent=2, ensure_ascii=False) + "\n"
+        held = [i for i in same_doc(c, calls, cid) if i not in replaces]
+        if held:
+            repo, path = doc_target(c)
+            sys.exit(f"user-call: {', '.join(held)} already asks about {repo}:{path}, and a document has one open "
+                     "documentation call at a time. Fold these edits into it: file one call that carries every "
+                     "pending edit to the file, against main, with --replaces " + ",".join(held)
+                     + ", which closes the old call as Replaced with a note naming the new one.")
         old = json.loads(store.read(f"{cid}.json") or "{}")
         c = {"schema": "user-call/1", "id": cid, "kind": "decision", "status": "open",
              "created": old.get("created") or stamp(), "updated": stamp(), **c}
-        print(store.write(f"{cid}.json", json.dumps(c, indent=2, ensure_ascii=False) + "\n",
-                          f"user call {cid}: " + ("refiled" if old else "filed")))
+        msg = f"user call {cid}: " + ("refiled" if old else "filed")
+        if closing:
+            msg += ", replacing " + ", ".join(n[:-5] for n in closing)
+        print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg)[0])
     elif cmd == "close":
         store = Store(at_store)
         c = store.call(argv[2])
@@ -1879,7 +1941,10 @@ def main(argv):
         store = Store(at_store)
         held = {}
         for c in (json.loads(t) for t in store.calls().values()):
-            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs-[^:]+):", str(c.get("file", "")))
+            # A held branch is named for its topic (claude/docs-<topic>) or its
+            # file (claude/docs/<path>); both forms are in use while the
+            # staging inquiry, tracker/inquiries/doc-staging-9v46bw.md, is open.
+            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs[-/][^:]+):", str(c.get("file", "")))
             if c.get("status") == "open" and c.get("kind") == "documentation" and m:
                 held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
         for where in sorted(held):
