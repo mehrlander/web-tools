@@ -40,7 +40,9 @@ The owner raised the question in the Content standing session on 2026-12-02. The
 
 - [talk-pages-v7nh3z](talk-pages-v7nh3z.md): closed; the talk page, where review results on a document's proposal were considered (question 5).
 - [refresh-shortcut-k8qopw](refresh-shortcut-k8qopw.md): open; also proposes a FAB sidebar section, so the two should agree on how sections are added.
+- [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md): open; shows a document's held edits on the document, the unmerged counterpart of this record's change list.
 
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request; Content leads. Next: the Content standing session counts how many pages' merged PRs carry a guide sentence and a look link, which bears on questions 1 and 3, and records its position.
+- 2026-12-02: The Content standing session linked [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md). Next: unchanged.
