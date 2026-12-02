@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -23,6 +24,43 @@ OWNER = 'fixture-family-owner-123456789'
 
 class Crash(BaseException):
     pass
+
+
+class DanglingConsumerChecks(unittest.TestCase):
+    def test_family_isolation_reports_partial_foreign_evidence_and_rechecks_existing_admin(self):
+        with tempfile.TemporaryDirectory(prefix='family-dangling-coverage-') as temporary:
+            root = Path(temporary).resolve()
+            source, consumer, foreign = root / 'project', root / 'orphan', root / 'foreign'
+            common = source / '.git'
+            for path in (common, consumer, foreign / '.git'):
+                path.mkdir(parents=True)
+            target = foreign / '.git' / 'worktrees' / 'missing'
+            marker = consumer / '.git'
+            original = 'gitdir: ' + str(target) + '\n'
+            marker.write_text(original)
+            members = [{'path': str(source), 'directoryIdentity': migration.ordinary._identity(source), 'administrativeId': None}]
+            coverage = migration._consumer_coverage(root, common, members)
+            self.assertEqual(coverage['foreignAdministration'], 'partial-with-isolated-dangling-admins')
+            self.assertEqual(coverage['isolatedDanglingConsumers'][0]['administrationPath'], str(target))
+            self.assertEqual(marker.read_text(), original)
+            target.mkdir(parents=True)
+            (target / 'commondir').write_text(str(common) + '\n')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumer_coverage(root, common, members)
+            self.assertEqual(error.exception.reason, 'unregistered-metadata-consumer')
+
+    def test_family_staging_and_future_members_cannot_be_isolated(self):
+        with tempfile.TemporaryDirectory(prefix='family-dangling-staging-') as temporary:
+            root = Path(temporary).resolve()
+            source, consumer = root / 'project', root / 'orphan'
+            common = source / '.git'
+            common.mkdir(parents=True)
+            consumer.mkdir()
+            staging = root / '.workspace-migration-fixture-member-1'
+            (consumer / '.git').write_text('gitdir: ' + str(staging / 'missing') + '\n')
+            members = [{'path': str(source), 'directoryIdentity': migration.ordinary._identity(source), 'administrativeId': None}]
+            with self.assertRaises(migration.MigrationError):
+                migration._consumer_coverage(root, common, members, affected_roots=[staging])
 
 
 class RuntimeFixture:
