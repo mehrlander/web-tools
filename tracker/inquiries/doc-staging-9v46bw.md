@@ -37,6 +37,7 @@ Doc-craft holds an edit to a governed document until the owner approves its word
 - [PR 1516](https://github.com/mehrlander/web-tools/pull/1516), [PR 1517](https://github.com/mehrlander/web-tools/pull/1517): the Discovery pilot. Split by file, each fails CI, because the charter's process rows must match manager.md's headings. PR 1516 merged 2026-11-30 09:03Z; PR 1517 closed unmerged the same minute.
 - Inquiries whose documentation waits on folder branches: [caption-turn-links](caption-turn-links-f3li7v.md), [compaction-conventions](compaction-conventions-11foo9.md), [program-processes](program-processes-xs5vkz.md), [working-mandate](working-mandate-dc3kp8.md), [glossary](glossary-4xug5z.md).
 - [docs-observability](docs-observability-egsie4.md), [unclaimed-docs](unclaimed-docs-i3r4dt.md), [inquiry-branch](inquiry-branch-f1qjbx.md): the Docs tab, documents no program governs, and how a branch maps to an inquiry, each raised by this record's consolidation.
+- [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md): open; shows the edits these staging branches hold on the documents themselves.
 
 ## Progress log
 - 2026-11-30: Opened by the [Alignment standing session](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H) from the three sessions' records, as the first inquiry. Next: assign a lead and send it this record.
@@ -55,3 +56,4 @@ Doc-craft holds an edit to a governed document until the owner approves its word
 - 2026-12-01: PR 1559 merged. The inquiry stays open until the owner closes it.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: PR 1564 (merged), PR 1506, PR 1526, PR 1516 and PR 1517 states corrected; Related links the inquiries that cite this one. Next: the owner closes this record or names what remains; the doc-craft Review edit (hot fix, new documents) is the one open item the log names.
 - 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): its goal met by the owner's choice of folder staging and web-tools#1564; the doc-craft Review edit rides on Content's documentation call.
+- 2026-12-02: The Content standing session linked [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md). Next: unchanged.
