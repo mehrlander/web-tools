@@ -44,7 +44,7 @@ python3 user-call.py review <call.json> --answers <change> <trips> | --kept <tri
 ## Key insights
 
 - **File a call only for a decision that is the owner's to make.** Tidy a PR, split work or rename a thing within the task, then report it. A call that offers a choice the session could have made is not ready.
-- **Write for a glance:** one plain question, and answers short enough for a button. Put the reasoning and evidence in the materials.
+- **Write for a glance:** one plain question, and answers short enough for a button. Fill the contract's [summary fields](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#summary-fields), `addresses` among them. Put the reasoning and evidence in the materials.
 
 ## Bundled
 
