@@ -33,9 +33,7 @@ that does two jobs carries both tags, and neither is primary.
 | explore | finds their way through a repo, a dataset or a collection | none named yet |
 | make | works on something they bring or own | none named yet |
 
-An **inbox** lists the requests that wait on the reader. It does both jobs,
-respond and follow. The [Calls](../../app/?view=calls) and
-[Tending](../../app/?view=tending) views are inboxes.
+An **inbox** lists the requests that wait on the reader. It does both jobs, respond and follow. The [Calls](../../app/?view=calls) and [Tending](../../app/?view=tending) views are inboxes.
 
 The test for each tag is its row in
 [data/ui-units/codes.csv](../../data/ui-units/codes.csv), and each page's tags
