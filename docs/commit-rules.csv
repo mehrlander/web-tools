@@ -22,7 +22,7 @@ order,rule,kind,sources,command,outputs,repair,description
 21,tracker-board,generate,tracker/tasks/,npm run tracker-board,tracker/board.md;tracker/board.csv;tracker/board-tags.csv,yes,the tracker board
 22,csv-census,generate,*.csv;.web-tools.json;python/csv-census.py,python3 python/csv-census.py,data/csv-census.csv,yes,"the census of tracked CSVs, measured from the staged bytes"
 23,thumbnails,check,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,node node/build/pages-shots.mjs --stale,,yes,a changed page whose thumbnail did not change
-24,reading-columns,check,,python3 skills/hooks/reading-column.py --check lib pages app,,yes,a class that narrows text to a reading column
+24,reading-columns,check,lib;pages;app;skills/hooks/reading-column.py,python3 skills/hooks/reading-column.py --check lib pages app,,yes,a class that narrows text to a reading column
 25,sunset-markers,check,,python3 python/sunset-scan.py --strict,,yes,a SUNSET marker whose date has passed
 26,anchors,check,,python3 python/annotate/anchors.py --staged --strict,,no,a note or standoff that points into text this commit changes
 27,vendored,check,,python3 python/vendored-copies.py --staged,,no,a staged edit to a copy whose source is in another repository

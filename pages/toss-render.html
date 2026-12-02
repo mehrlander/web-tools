@@ -1358,7 +1358,7 @@ document.addEventListener('click',function(e){
   }
 
   // LOOK MARKERS ON A PAGE THAT NEVER ASKED FOR THEM. A trailing fragment
-  // carrying a look key (show=, tap=, walkthrough=, steps=, intro=; lib/kits/look.js) asks the
+  // carrying a look key (show=, tap=, walkthrough=, steps=, intro=, look=; lib/kits/look.js) asks the
   // page to land on a place and say why, and a page that loads the kit answers
   // it itself. One that does not gets the kit here, from Web Tools at the
   // version this render boots (`lib`), after its own scripts, so a look link
@@ -1404,7 +1404,7 @@ document.addEventListener('click',function(e){
   }
 
   async function withLook(text, frag, lib, top = false, source = text) {
-    if (!/(?:^|&)(?:show|tap|walkthrough|steps|intro)=/.test(frag || '')) return text;
+    if (!/(?:^|&)(?:show|tap|walkthrough|steps|intro|look)=/.test(frag || '')) return text;
     // Match scripts, so a source link or a paragraph about a bundle is not a
     // second boot. Inline pre-builds expose gh or __ghBlobBoot themselves.
     // Inspect the page before the address prelude: its selection can name a
@@ -1752,7 +1752,7 @@ document.addEventListener('click',function(e){
 
   async function applyDataLook(fragment, loader, sequence, write) {
     const params = new URLSearchParams(fragment);
-    if (!['show', 'tap', 'walkthrough', 'steps', 'intro'].some(key => params.get(key))) return;
+    if (!['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'].some(key => params.get(key))) return;
     for (const path of ['kits/land.js', 'kits/look.js']) await loader.load(path);
     if (sequence !== dataSequence) return;
     const steps = window.Look?.fromHash('#' + fragment);
