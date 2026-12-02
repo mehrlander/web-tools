@@ -336,7 +336,8 @@ def _producer_record(root, state, rows, witness):
     if namespace != Path(state) / 'workspace-dispatch.lock':
         raise RuntimeBlocked('producer-namespace-changed')
     module = _plain(value.get('installedProtocolPath', ''), file=True)
-    expected_module = _package_root() / 'worker' / 'workspace_writer.py'
+    # _attest verified the complete witness and its companion worker root.
+    expected_module = _plain(Path(witness.get('workerRoot', '')) / 'workspace_writer.py', file=True)
     if module != expected_module or hashlib.sha256(_bytes(module, MAX_FILE)).hexdigest() != value.get('installedProtocolSha256'):
         raise RuntimeBlocked('producer-code-changed')
     tools = _plain(value.get('toolsDirectory', ''))

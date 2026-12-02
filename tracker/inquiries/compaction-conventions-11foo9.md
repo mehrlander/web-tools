@@ -1,11 +1,12 @@
 ---
 id: compaction-conventions-11foo9
 title: Keep the conventions in context after compaction
-status: open
+status: closed
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 program: sessions
 origin: session_01Ug8CX9xPk1ZyngCSXmxb2a
 opened: 2026-12-01
+closed: 2026-12-02
 ---
 # Keep the conventions in context after compaction
 
@@ -29,12 +30,21 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 ## Positions
 
 - Sessions standing session: A, tested by a compaction in a scratch session; B if the skill format supports it, since it needs no action from the model.
+- Sessions standing session, 2026-12-02, through a helper, after four compactions under option A:
+  1. **Delivery.** A, as merged in web-tools#1654. B fails in a plugin skill (progress log, 2026-12-01) and C exceeds the hook output cap.
+  2. **Verification.** The session's own transcript shows it: after a compaction, a `Read` of each file, or the three files among the attachments the harness restores after the summary. Both appeared in the four compactions read below.
+  3. **Scope.** No change. Only the default skill is re-invoked by a hook after compaction. Every other skill is invoked when a task needs it, and that invocation is when its files are read.
 
 ## Decisions
 
+- Owner, Sessions standing session, 2026-12-02 01:11Z: "we should just implement the best idea for now and then if it raises problems we go from there." Taken as approval of option A; [user call fb0a43c1-default-read-after-compaction](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/fb0a43c1-default-read-after-compaction.json) closed "Keep all" at 01:25Z.
+- Owner, same message: "switch standing sessions to maybe 400 or 500 for compaction".
+
 ## Landing
 
-- 2026-12-01: Option A, staged on `claude/docs/skills.default` and awaiting the owner's wording sign-off in [user call fb0a43c1-default-read-after-compaction](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/fb0a43c1-default-read-after-compaction.json). The skill body names each file by its absolute path through `${CLAUDE_SKILL_DIR}` and directs a Read of all three before any other step.
+- [web-tools#1654](https://github.com/mehrlander/web-tools/pull/1654): option A in `skills/default/SKILL.md`. Merged 2026-12-02.
+- [web-tools#1658](https://github.com/mehrlander/web-tools/pull/1658): a SessionStart hook that sets a standing session's autocompact window to 400,000. Merged 2026-12-02. Its open thread "Measure the window" is unmet; see the log.
+- 2026-12-01: Option A, staged on `claude/docs/skills.default` and awaiting the owner's wording sign-off in [user call fb0a43c1-default-read-after-compaction](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/fb0a43c1-default-read-after-compaction.json). The skill body names each file by its absolute path through `${CLAUDE_SKILL_DIR}` and directs a Read of all three before any other step. Split out of the holding branch into web-tools#1654 on 2026-12-02; the call closed "Keep all".
 
 ## Related
 
@@ -51,3 +61,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 - 2026-12-01: The owner asked how compaction is going on the standing sessions and whether to raise the window to 500,000. Measured on the Sessions standing session's transcript: 22 auto-compactions from 2026-11-26 to 2026-12-01, each at 223,000 to 233,000 tokens, under `modelSettings.claude-opus-5-5.autoCompactWindow: 300000` in the container's user settings and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=80`. The trigger sits near 75% of the window, not 100%. Neither value is written by web-tools or web-tools-private. Next: the owner's decision on the window; if it rises, compare the compaction rate over a like span.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: added working-mandate to Related. Next: unchanged, the owner's decision on the compaction window.
 - 2026-12-02: The owner asked to implement the best idea now and adjust if it raises problems, and to raise the standing sessions' window to "maybe 400 or 500". Option A's wording, split from `claude/docs/skills.default`, goes to main in [web-tools#1654](https://github.com/mehrlander/web-tools/pull/1654) with the owner's words as approval; the Working mandate stays held. The Sessions standing session's container moved to `autoCompactWindow: 400000` by hand, and a [worker](https://claude.ai/code/session_01Ug8CXA1iAiH3EetkqatUNn) builds a SessionStart hook that sets 400,000 for every standing session. Next: after the next compaction, check that the session read all three files, and compare the compaction rate against the 22 compactions of 2026-11-26 to 12-01.
+- 2026-12-02: A helper of the Sessions standing session read that session's transcript for the compactions after web-tools#1654 merged at 01:25Z. There were four, at 02:00, 03:36, 07:19 and 08:48Z. After 02:00 and 07:19 the session invoked `/portable:default` and read CONVERSATION.md, QUALIFIED-WRITING.md and doc-craft's SKILL.md by absolute path within five seconds. After 03:36 and 08:48 it did not invoke the skill, but the harness had restored all three files as attachments after the summary, so the full text was in context each time. The Goal is met, and Positions answer the three questions. All four compactions came at 224,000 to 229,000 tokens, the same as under the 300,000 window. `~/.claude/settings.json` has held `autoCompactWindow: 400000` since 01:14Z, but the running process read its settings at startup, as web-tools#1658's guide says, so the new window waits on the session's next start. Closed: the conventions survive compaction. The window measurement stays with web-tools#1658's open thread, which the Sessions program reads after the standing session next restarts. Next: none on this record.
