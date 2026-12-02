@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "7f474b96b26d7fc037bef85ee6396c8864eaa6c7",
-    "head_sha": "7f474b96b26d7fc037bef85ee6396c8864eaa6c7",
+    "checkout_sha": "e8584548e34053a9a092e2d8ed9c36573aa3f09d",
+    "head_sha": "e8584548e34053a9a092e2d8ed9c36573aa3f09d",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-02T04:14:54.037Z",
+  "finished_at": "2026-12-02T04:34:44.623Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -4309,6 +4309,7 @@
         "desktop/Checks/repository-update-flow-checks.py",
         "desktop/Checks/usage-archive-checks.py",
         "desktop/Checks/work-summary-checks.py",
+        "desktop/Checks/workspace-activity-scope-checks.py",
         "desktop/Checks/workspace-family-checks.py",
         "desktop/Checks/workspace-family-migration-checks.py",
         "desktop/Checks/workspace-layout-checks.py",
