@@ -38,3 +38,4 @@ The owner found the view on 2026-12-01 and did not know how it got there.
 
 - 2026-12-02: Opened by Sessions at the owner's request.
 - 2026-12-02: The owner answered "Ok yes retire it." A worker (session_01Ug8CX8624ztKWfc2QFGGg3) removes the code and files the documentation calls; Sessions closes the record once both land.
+- 2026-12-02: Code removed in web-tools#1668 (merged); web-tools-private 7eb857a marks `proposals/` retired and declines `delete-issue-498`. The documentation rows in `docs/APP.md`, `docs/manifest.md`, `docs/loader.md` and `docs/forms/README.md` wait on the doc-route gate change (holders with closed PRs); Sessions closes the record when they land.

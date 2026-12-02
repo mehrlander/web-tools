@@ -31,6 +31,9 @@ LOCK_FILE = 'workspace-layout.transaction.lock'
 MAX_STATE_BYTES = 1_048_576
 MAX_ENTRIES = 100_000
 MAX_SCAN_SECONDS = 120
+# Ordinary admission must leave room for one bounded scan plus a minute of
+# checks. This is a freshness margin, never an operation timeout or renewal.
+CANONICAL_MIN_REMAINING_SECONDS = MAX_SCAN_SECONDS + 60
 MAX_PLAN_AGE = 900
 MAX_CHECKOUTS = 256
 MAX_DISCOVERY_CHILDREN = 4096
@@ -426,12 +429,26 @@ def _inventory(path):
     return {'files': files, 'bytes': total, 'entries': len(rows), 'metadataDigest': _digest(rows)}
 
 
-def _activity(path, profile, state, activity_probe):
+def _activity(path, profile, state, activity_probe, *, canonical_primary=False):
     try:
-        value = (activity_probe or workspace_activity.probe)(path, profile, state=state)
+        before = None
+        if canonical_primary and activity_probe is None:
+            actual_profile = Path(profile) if profile is not None else Path.home()
+            before = workspace_activity.canonical_interruption_deadline(actual_profile, path, state)
+            if before is not None and before['remainingSeconds'] < CANONICAL_MIN_REMAINING_SECONDS:
+                return {'allow': False, 'reason': 'activity-uncertain'}
+        if before is None:
+            value = (activity_probe or workspace_activity.probe)(path, profile, state=state)
+        else:
+            value = workspace_activity.probe(path, profile, state=state, canonical_scope='ordinary-primary')
         if not isinstance(value, dict) or value.get('allow') is not True:
             reason = value.get('reason') if isinstance(value, dict) else None
             return {'allow': False, 'reason': reason if reason in workspace_activity.REASONS else 'activity-unavailable'}
+        if before is not None:
+            after = workspace_activity.canonical_interruption_deadline(actual_profile, path, state)
+            if (after is None or after['receiptFingerprint'] != before['receiptFingerprint']
+                    or after['remainingSeconds'] < CANONICAL_MIN_REMAINING_SECONDS):
+                return {'allow': False, 'reason': 'activity-uncertain'}
         return {'allow': True, 'reason': None}
     except Exception:
         return {'allow': False, 'reason': 'activity-unavailable'}
@@ -472,7 +489,7 @@ def create_plan(root, state, source, *, profile=None, activity_probe=None):
                       layoutDigest=_digest(layout), writerProtocol=1,
                       writerStoreIdentity=workspace_writer.store_identity(path / '.git'),
                       consumerEvidence=consumer_evidence)
-        result['activity'] = _activity(path, profile, state, activity_probe)
+        result['activity'] = _activity(path, profile, state, activity_probe, canonical_primary=True)
         if not result['activity']['allow']:
             result['reasons'].append(result['activity']['reason'])
         try:
@@ -723,7 +740,7 @@ def apply_plan(plan, owner, *, root=None, state=None, profile=None, activity_pro
         _atomic_json(journal_path, journal)
         if checkpoint:
             checkpoint('planned')
-        initial_activity = _activity(source, profile, state, activity_probe)
+        initial_activity = _activity(source, profile, state, activity_probe, canonical_primary=True)
         if not initial_activity['allow']:
             journal.update(phase='rolled-back', updatedAt=_stamp())
             _atomic_json(journal_path, journal)
@@ -748,12 +765,12 @@ def apply_plan(plan, owner, *, root=None, state=None, profile=None, activity_pro
             # The normal updater lock is held as well as the layout transaction
             # lock. The published maintenance flag protects the new common path.
             with repository_sync._lock(state, source / '.git'):
-                activity = _activity(source, profile, state, activity_probe)
+                activity = _activity(source, profile, state, activity_probe, canonical_primary=True)
                 journal['activity'] = activity
                 if not activity['allow']:
                     raise MigrationError(activity['reason'])
                 _matches(plan, root, source)
-                activity = _activity(source, profile, state, activity_probe)
+                activity = _activity(source, profile, state, activity_probe, canonical_primary=True)
                 if not activity['allow']:
                     raise MigrationError(activity['reason'])
                 holding.mkdir()
