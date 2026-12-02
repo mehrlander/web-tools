@@ -243,11 +243,6 @@ node/render/scenarios/project-outpost.mjs,,node/render/scenarios,79,driver,,no,n
 node/render/scenarios/project-pages-routes.mjs,"the project view's Pages pill with route cards into the workspace's app, over a public stand-in",node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/project-pages.mjs,the project view's Pages pill: the workspace's slice of the repo catalog,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/project-view.mjs,the project view with a workspace selected and its README rendered,node/render/scenarios,74,driver,,no,no,no
-node/render/scenarios/proposals-deliver-demo.mjs,"the two delivery buttons beside the staleness guard, stubbed registry",node/render/scenarios,51,driver,,no,no,no
-node/render/scenarios/proposals-demo.mjs,the Proposals view over a stubbed registry,node/render/scenarios,54,driver,,no,yes,no
-node/render/scenarios/proposals-mutation-demo.mjs,"a delete-issue card beside an ordinary set-json-field, so the first mutation kind reads as one channel with the file kinds; the GraphQL stub answers the read and refuses the mutation, so the shot cannot delete anything",node/render/scenarios,68,driver,,no,no,no
-node/render/scenarios/proposals-phone-demo.mjs,the Proposals list at phone width with the real four records,node/render/scenarios,55,driver,,no,no,no
-node/render/scenarios/proposals-stale-demo.mjs,the staleness guard and signature line on a moved target,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,no,no,no
@@ -381,14 +376,15 @@ skills/hooks/check-in.py,"has a cloud session schedule a check-in for shortly be
 skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,293,imported,.githooks/commit-msg,no,yes,yes
 skills/hooks/context-size-hint.py,"says, when the user submits a prompt, that the session's context has passed a size band not yet announced and that typing /compact would shrink it; silent below the threshold and within a band already announced",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/default-files-hint.py,"says, when the user submits a prompt, that the default skill files changed since the session last read them and that it should invoke /portable:default and review them; silent when they match",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
-skills/hooks/doc-route.py,,skills/hooks,465,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py,yes,yes,yes
+skills/hooks/doc-route.py,,skills/hooks,495,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/merge-gate.py,yes,yes,yes
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
-skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/session-detail-caption.py,no,yes,yes
+skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/inquiry-pending.py,,skills/hooks,85,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-default.sh,tells a session to invoke /portable:default when no checkout it read @-imports the conversation rules; silent when they arrived or the repo opted out,skills/hooks,149,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-session-logging.sh,tells a session to invoke /portable:session-logging when no session-record store is checked out beside the project root,skills/hooks,99,hook:SessionStart,,no,yes,yes
 skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-msg calls: refuses a commit whose added lines name a path into one machine's user folder; --tree scans every tracked file for the suite,skills/hooks,139,imported,.githooks/commit-msg,no,no,yes
 skills/hooks/mcp-fail-hint.sh,turns an MCP -32003 approval wall into the sandbox-traps diagnosis at the moment it fires,skills/hooks,41,hook:PostToolUseFailure,,no,yes,no
+skills/hooks/merge-gate.py,"the merge gate: refuses a pull request's merge, by MCP or by gh api in Bash, while a documentation file it modifies has no cited owner approval",skills/hooks,298,hook:PreToolUse,,no,no,yes
 skills/hooks/merge-method-guard.sh,,skills/hooks,84,hook:PreToolUse,,no,no,yes
 skills/hooks/pr-conflict-hint.py,"tells the session, when the user submits a prompt, that its branch's open PR conflicts with its base (GitHub's mergeable_state dirty) and to merge the base in",skills/hooks,156,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/pr-subscribe-hint.sh,reminds the session to subscribe a just-created PR,skills/hooks,53,hook:PostToolUse,,no,yes,no

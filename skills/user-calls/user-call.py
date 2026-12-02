@@ -447,10 +447,13 @@ def notes(ns, at):
 
 
 def shape(c):
-    """The five optional fields that say what sort of call it is."""
+    """The six optional fields that say what sort of call it is."""
     errs = []
     if "name" in c and not (isinstance(c["name"], str) and 0 < len(c["name"].strip()) <= 24):
         errs.append("name is a handle of 24 characters at most")
+    a = c.get("addresses")
+    if "addresses" in c and not (isinstance(a, str) and 0 < len(a.strip()) <= 120 and "\n" not in a.strip()):
+        errs.append("addresses is one line of 120 characters at most: the problem or need the call answers")
     if "size" in c and c["size"] not in SIZES:
         errs.append(f"size is one of {' '.join(SIZES)}")
     if "confidence" in c:

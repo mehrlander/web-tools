@@ -56,6 +56,142 @@ class ActivityScopeChecks(unittest.TestCase):
         self.assertEqual({row['id'] for row in rows}, {'uri', 'native'})
 
 
+class CodexLifecycleChecks(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix='workspace-codex-lifecycle-')
+        self.addCleanup(self.temporary.cleanup)
+        self.profile = Path(self.temporary.name)
+        self.root = self.profile / '.codex'
+        self.root.mkdir()
+        self.target = self.profile / 'project'
+        self.target.mkdir()
+        self.catalog = self.root / 'state_1.sqlite'
+        self.history = self.root / 'thread_history_1.sqlite'
+        self.rollout = self.root / 'sessions' / 'thread.jsonl'
+        self.rollout.parent.mkdir()
+        self.rollout.write_text(json.dumps({'type': 'event_msg', 'payload': {'type': 'task_complete', 'turn_id': 'later'}}) + '\n', encoding='utf-8')
+        self.end = self.rollout.stat().st_size
+        with closing(sqlite3.connect(self.catalog)) as conn, conn:
+            conn.execute('CREATE TABLE threads(id TEXT,cwd TEXT,rollout_path TEXT,archived INTEGER,source TEXT,thread_source TEXT,updated_at INTEGER)')
+        with closing(sqlite3.connect(self.history)) as conn, conn:
+            conn.execute('CREATE TABLE thread_turns(thread_id TEXT,status TEXT,started_at INTEGER,completed_at INTEGER,rollout_ordinal INTEGER,rollout_end_byte_offset INTEGER,rollout_end_ordinal INTEGER,turn_id TEXT,root_turn_id TEXT)')
+            conn.execute('CREATE TABLE thread_history_projection_state(thread_id TEXT,next_rollout_byte_offset INTEGER,next_rollout_ordinal INTEGER)')
+        self.add_catalog('selected')
+
+    def add_catalog(self, identifier, *, source='vscode', kind='user', cwd=None):
+        with closing(sqlite3.connect(self.catalog)) as conn, conn:
+            conn.execute('INSERT INTO threads VALUES(?,?,?,?,?,?,?)',
+                         (identifier, str(self.target) if cwd is None else cwd, str(self.rollout), 0, source, kind, 1577836820))
+
+    def turn(self, status, ordinal, *, started=1577836800, completed=None, end_ordinal=None):
+        with closing(sqlite3.connect(self.history)) as conn, conn:
+            conn.execute('INSERT INTO thread_turns VALUES(?,?,?,?,?,?,?,?,?)',
+                         ('selected', status, started, completed, ordinal, self.end,
+                          ordinal + 1 if end_ordinal is None else end_ordinal, 'turn-' + str(ordinal), 'turn-' + str(ordinal)))
+
+    def projected(self, *, next_byte=None, next_ordinal=12):
+        with closing(sqlite3.connect(self.history)) as conn, conn:
+            conn.execute('INSERT INTO thread_history_projection_state VALUES(?,?,?)',
+                         ('selected', self.end if next_byte is None else next_byte, next_ordinal))
+
+    def old_and_completed(self):
+        self.turn('inProgress', 1)
+        self.turn('completed', 10, started=1577836810, completed=1577836820)
+
+    def inspect(self):
+        return activity._codex(self.profile, activity._path(self.target), [0])
+
+    def test_exact_guardians_are_filtered_before_matching_cap_but_live_user_remains(self):
+        guardian = json.dumps({'subagent': {'other': 'guardian'}})
+        with closing(sqlite3.connect(self.catalog)) as conn, conn:
+            conn.executemany('INSERT INTO threads VALUES(?,?,?,?,?,?,?)',
+                             [('guardian-' + str(index), str(self.target), '/unused', 0, guardian, 'guardian_review', 1577836800)
+                              for index in range(activity.MAX_ROWS + 30)])
+        self.turn('inProgress', 1)
+        self.assertEqual([row['id'] for row in activity._catalog(self.root, target=self.target)], ['selected'])
+        self.assertEqual(self.inspect(), 'active-session')
+
+    def test_malformed_and_near_guardians_remain_matching_evidence(self):
+        exact = json.dumps({'subagent': {'other': 'guardian'}})
+        cases = [('malformed', '{', 'guardian_review'), ('wrong-kind', exact, 'user'),
+                 ('extra', json.dumps({'subagent': {'other': 'guardian'}, 'extra': True}), 'guardian_review'),
+                 ('other-role', json.dumps({'subagent': {'other': 'worker'}}), 'guardian_review'),
+                 ('duplicate', '{"subagent":{"other":"worker"},"subagent":{"other":"guardian"}}', 'guardian_review'),
+                 ('binary', exact.encode('utf-8'), 'guardian_review'),
+                 ('missing', None, 'guardian_review')]
+        for identifier, source, kind in cases:
+            self.add_catalog(identifier, source=source, kind=kind)
+        self.assertEqual({row['id'] for row in activity._catalog(self.root, target=self.target)},
+                         {'selected', *(row[0] for row in cases)})
+        with patch.object(activity, 'MAX_ROWS', len(cases)):
+            with self.assertRaises(activity.EvidenceError):
+                activity._catalog(self.root, target=self.target)
+
+    def test_filtered_guardians_still_count_against_scan_and_time_budgets(self):
+        for index in range(5):
+            self.add_catalog(str(index), source=json.dumps({'subagent': {'other': 'guardian'}}), kind='guardian_review')
+        with patch.object(activity, 'MAX_CATALOG_SCAN', 3):
+            with self.assertRaises(activity.EvidenceError):
+                activity._catalog(self.root)
+        with patch.object(activity.time, 'monotonic', side_effect=[0, 3]):
+            with self.assertRaises(activity.EvidenceError):
+                activity._catalog(self.root, target=self.target)
+
+    def test_covered_later_terminal_turn_supersedes_older_unfinished_turn(self):
+        self.old_and_completed()
+        self.projected()
+        result = activity._history(self.root, ['selected'])['selected']
+        self.assertEqual(result['status'], 'completed')
+        self.assertTrue(result['covered'])
+        self.assertIsNone(self.inspect())
+
+    def test_newest_live_turn_is_not_dismissed_by_earlier_completion(self):
+        self.old_and_completed()
+        self.projected()
+        self.turn('inProgress', 20, started=1577836830)
+        self.assertEqual(activity._history(self.root, ['selected'])['selected']['ordinal'], 20)
+        self.assertEqual(self.inspect(), 'active-session')
+
+    def test_projection_gaps_do_not_supersede_unfinished_turns(self):
+        self.old_and_completed()
+        self.assertEqual(self.inspect(), 'active-session')
+        for next_byte, next_ordinal in ((self.end, 11), (self.end - 1, 12)):
+            with self.subTest(next_byte=next_byte, next_ordinal=next_ordinal):
+                with closing(sqlite3.connect(self.history)) as conn, conn:
+                    conn.execute('DELETE FROM thread_history_projection_state')
+                self.projected(next_byte=next_byte, next_ordinal=next_ordinal)
+                self.assertEqual(self.inspect(), 'active-session')
+
+    def test_inconsistent_terminal_order_and_clocks_do_not_supersede(self):
+        self.turn('inProgress', 1, started=1577836821)
+        self.turn('completed', 10, started=1577836810, completed=1577836820)
+        self.projected()
+        self.assertEqual(self.inspect(), 'active-session')
+        with closing(sqlite3.connect(self.history)) as conn, conn:
+            conn.execute('UPDATE thread_turns SET started_at=1577836800 WHERE status=?', ('inProgress',))
+            conn.execute('UPDATE thread_turns SET rollout_end_ordinal=9 WHERE status=?', ('completed',))
+        self.assertEqual(self.inspect(), 'active-session')
+
+    def test_tied_latest_ordinals_and_duplicate_projections_fail_closed(self):
+        self.old_and_completed()
+        self.projected()
+        self.turn('inProgress', 10)
+        with self.assertRaises(activity.EvidenceError):
+            self.inspect()
+        with closing(sqlite3.connect(self.history)) as conn, conn:
+            conn.execute('DELETE FROM thread_turns WHERE status=? AND rollout_ordinal=10', ('inProgress',))
+        self.projected()
+        with self.assertRaises(activity.EvidenceError):
+            self.inspect()
+
+    def test_new_rollout_activity_after_covered_terminal_still_blocks(self):
+        self.old_and_completed()
+        self.projected()
+        with self.rollout.open('a', encoding='utf-8') as stream:
+            stream.write(json.dumps({'type': 'event_msg', 'payload': {'type': 'task_started', 'turn_id': 'new'}}) + '\n')
+        self.assertEqual(self.inspect(), 'active-session')
+
+
 class GeminiProfileChecks(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix='workspace-gemini-scope-')

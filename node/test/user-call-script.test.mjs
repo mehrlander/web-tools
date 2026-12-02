@@ -89,7 +89,7 @@ const DEC = {
   options: ['Close all', 'Keep some'], recommend: 'Close all', why: 'their work landed',
 };
 const FULL = {
-  ...DEC, name: 'Nine Ghost PRs', size: 'XS', confidence: 'firm', reversible: true,
+  ...DEC, name: 'Nine Ghost PRs', addresses: 'Nine PRs stay open after their work landed on main.', size: 'XS', confidence: 'firm', reversible: true,
   depends_on: ['mehrlander/web-tools#870', '2708d02c-merge-886',
     'mehrlander/home:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md'],
 };
@@ -208,12 +208,16 @@ test("an answer prints its decisions, each edit's note line by line, and notes o
     ['Adjust, then return (draft the change and file a new call before acting)  (owner t)  "split at 47"']);
 });
 
-test('the five fields that say what sort of call it is', () => {
+test('the six fields that say what sort of call it is', () => {
   const task = { kind: 'task', ref: 'mehrlander/web-tools:tracker/tasks/pr-body-open-threads-z5o66p.md', label: 'Open threads' };
   verdicts([
-    ['a call carrying all five', FULL, null],
+    ['a call carrying all six', FULL, null],
     ['a call carrying none', DEC, null],
     ['a long name', { ...DEC, name: 'n'.repeat(25) }, 'name'],
+    ['a long addresses', { ...DEC, addresses: 'a'.repeat(121) }, 'addresses'],
+    ['an addresses of two lines', { ...DEC, addresses: 'one\ntwo' }, 'addresses'],
+    ['an empty addresses', { ...DEC, addresses: ' ' }, 'addresses'],
+    ['addresses on a documentation call', { ...DOC, addresses: 'The Processes table had fallen out of step with the manager brief.' }, null],
     ["a size off the tracker's scale", { ...DEC, size: 'huge' }, 'size'],
     ['confidence with no recommendation', { ...DEC, recommend: null, confidence: 'firm' }, 'needs one'],
     ['a lean recommendation without a why', { ...DEC, why: '', confidence: 'lean' }, 'lean'],
