@@ -265,22 +265,11 @@ Generated files are refreshed in three places:
   per session, as root `CLAUDE.md` says under
   [Per-session refresh: thumbnails](../CLAUDE.md#per-session-refresh-thumbnails).
 
-**Deterministic generated files are committed with their source.**
-[`.githooks/pre-commit`](../.githooks/pre-commit) runs
-[`build/commit-rules.mjs`](build/commit-rules.mjs) over the rules in
-[`docs/commit-rules.csv`](../docs/commit-rules.csv). A rule is a Make rule:
-sources, a command, outputs. Each rule whose sources have a pending change
-runs its command and, when the command succeeds, stages its outputs. A failed
-command or a missing output prints a warning, and the commit proceeds. Rules
-run at the same time unless one depends on another: a later rule waits for an
-earlier one when either writes a file the other's command reads (the sources of
-every rule sharing that command) or writes, or when either declares no sources.
-Two checks never wait for each other. So a dependent rule sees the files it
-would see if every rule ran one at a time in file order, and the warnings print
-in file order. A rule's `kind` is `build` (a built script under `dist/` or
-`console/`), `generate` (a catalog, registry or index), `package` (a copy a
-plugin ships) or `check` (a warning that writes nothing, printed when its
-command exits nonzero).
+**Deterministic generated files are committed with their source.** [`.githooks/pre-commit`](../.githooks/pre-commit) runs [`build/commit-rules.mjs`](build/commit-rules.mjs) over the rules in [`docs/commit-rules.csv`](../docs/commit-rules.csv). A rule is a Make rule: sources, a command, outputs. Each rule whose sources have a pending change runs its command and, when the command succeeds, stages its outputs. A failed command or a missing output prints a warning, and the commit proceeds.
+
+Rules run at the same time unless one depends on another. A later rule waits for an earlier one in three cases: either rule writes a file the other's command reads, both write the same file, or either declares no sources. A command reads the sources of every rule that runs it. Two checks never wait for each other. A dependent rule sees the files it would see if every rule ran one at a time in file order. Warnings print in file order.
+
+A rule's `kind` is `build` (a built script under `dist/` or `console/`), `generate` (a catalog, registry or index), `package` (a copy a plugin ships) or `check` (a warning that writes nothing, printed when its command exits nonzero).
 
 Most generated files are written whole. Four are not:
 [`docs/docs.csv`](../docs/docs.csv), [`docs/harness.csv`](../docs/harness.csv),
@@ -289,14 +278,7 @@ Most generated files are written whole. Four are not:
 for the fields or rows a generator writes. Edit a row freely and leave those
 fields alone.
 
-**A rule that writes a file comes before any rule that measures it**, and the measuring rule waits for it. `docs-reach`
-writes the word count of every `docs/` file into `docs/docs.csv`. Each rule that
-writes under `docs/` comes before it. `docs/README.md` is generated from
-`docs/docs.csv` and is also a row in it. After `docs-readme` rewrites it,
-`docs-reach-again` runs `docs-reach` once more. `csv-census` measures the staged
-bytes of every CSV and comes after every rule that writes one. A word count
-written too early fails [`docs-registry.test.mjs`](test/docs-registry.test.mjs) in
-CI.
+**A rule that writes a file comes before any rule that measures it.** `docs-reach` writes the word count of every `docs/` file into `docs/docs.csv`. Each rule that writes under `docs/` comes before it. `docs/README.md` is generated from `docs/docs.csv` and is also a row in it. After `docs-readme` rewrites it, `docs-reach-again` runs `docs-reach` once more. `csv-census` measures the staged bytes of every CSV and comes after every rule that writes one. A word count written too early fails [`docs-registry.test.mjs`](test/docs-registry.test.mjs) in CI.
 
 Every generator is byte-deterministic: a commit whose sources did not change
 gets identical generated files back. The suite tests determinism directly.
