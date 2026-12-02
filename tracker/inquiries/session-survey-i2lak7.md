@@ -3,6 +3,7 @@ id: session-survey-i2lak7
 title: Survey the open sessions with a repeatable form
 status: open
 initiative: process-structures
+program: sessions
 opened: 2026-11-30
 ---
 # Survey the open sessions with a repeatable form

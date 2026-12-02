@@ -3,6 +3,7 @@ id: caption-turn-links-f3li7v
 title: Show what started each turn in the session detail caption, and link the turn
 status: open
 initiative: process-structures
+program: sessions
 opened: 2026-11-30
 ---
 # Show what started each turn in the session detail caption, and link the turn

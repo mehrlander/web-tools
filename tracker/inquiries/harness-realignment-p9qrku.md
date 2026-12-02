@@ -4,6 +4,7 @@ title: Decide where the files that equip and run a session are governed
 status: closed
 closed: 2026-12-01
 initiative: process-structures
+program: sessions
 opened: 2026-11-30
 ---
 # Decide where the files that equip and run a session are governed

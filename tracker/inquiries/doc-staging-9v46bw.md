@@ -5,6 +5,7 @@ status: closed
 closed: 2026-12-01
 lead: session_01Ug8CXBmQVnVaWGyFNK64DZ
 initiative: process-structures
+program: content
 opened: 2026-11-30
 ---
 # Stage documentation edits by topic, file, or declared scope
