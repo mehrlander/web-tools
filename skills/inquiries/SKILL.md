@@ -20,7 +20,7 @@ An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://gi
    | --- | --- | --- |
    | `id` | always | the minted id, the file name without `.md` |
    | `title` | always | the question, short; the `#` heading repeats it |
-   | `status` | always | `open`, `closed` or `dropped` |
+   | `status` | always | `draft`, `open`, `closed` or `dropped`; a `draft` has `lead:` |
    | `opened` | always | the date of the first commit |
    | `closed` | closed or dropped | the date |
    | `lead` | a lead is assigned | the lead's session id, `session_…` |
@@ -31,7 +31,7 @@ An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://gi
 
 5. **State the Goal.** The paragraph under the title opens with `Goal:` and one sentence naming the resulting capability or the decision the record ends with. The question and where it arose follow.
 6. **Link related records both ways.** Under `## Related`, name each record step 1 found, with one clause on how it bears. In the same commit, add the new record to each one's `## Related`, with a log entry there.
-7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](https://github.com/mehrlander/web-tools/blob/claude/docs/skills.work-caster/skills/work-caster/SKILL.md) skill; its part 8 names this record. Log the lead's session and the time of the brief. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
+7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](https://github.com/mehrlander/web-tools/blob/claude/docs/skills.work-caster/skills/work-caster/SKILL.md) skill; its part 8 names this record. Log the lead's session and the time of the brief. The opener may leave the record at `status: draft` for the lead to complete; the lead sets `status: open` when it takes the record up. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
 
 ## Structure
 
@@ -66,11 +66,13 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
    - headings outside the order above;
    - Landing pull request states GitHub contradicts, and a stale `branch:`;
    - a link to a record not on `main`, and a `## Related` link not returned.
+
+   `inquiry_check.py state` then lists each draft record with its lead and the age of its last log entry.
 2. Correct facts directly on `main`: pull request and branch states, as GitHub reports them; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
-3. For a record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List one without a lead for the owner.
+3. For an open or draft record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List a record without a lead for the owner.
 4. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, recommending a close for each record whose Goal is met and each that duplicates a tracker task. For each, name where its remaining work goes.
 5. Commit the corrections together, and report the counts and the user call.
 
 ## Bundled
 
-- [`inquiry_check.py`](inquiry_check.py): `related`, `state` and `mint`, run in a checkout of the repository; `--offline` skips GitHub, `--json` prints JSON.
+- [`inquiry_check.py`](inquiry_check.py): `related`, `state`, `mint` and `pending <session>` (the drafts that session leads), run in a checkout of the repository; `--offline` skips GitHub, `--json` prints JSON.
