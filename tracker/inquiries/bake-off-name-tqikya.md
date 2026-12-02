@@ -30,7 +30,7 @@ The owner asked for another name on 2026-12-01, while reviewing the diagram skil
 
 ## Positions
 
-- Discovery standing session, 2026-12-01: (B) "trial", for the reasons under question 1. Not yet checked against question 2.
+- Discovery standing session, 2026-12-01: (B) "trial", for the reasons under question 1. The collision check on 2026-12-02 (progress log) found no defined term "trial" on web-tools' main, so the position stands.
 
 ## Related
 
@@ -39,3 +39,4 @@ The owner asked for another name on 2026-12-01, while reviewing the diagram skil
 ## Progress log
 
 - 2026-12-01: Opened at the owner's request by the Discovery standing session, which leads it. The name stays "bake-off" until the owner decides. Next: Discovery checks the candidates for collisions (question 2) and files a decision user call.
+- 2026-12-02: Discovery checked the candidates against web-tools' main with `git grep -i -w` (question 2). "Trial" appears in 27 files, each time as a plain word, for example a "publish trial run" in `docs/artifacts.md` and "a trial page" in the Experiment row of `docs/vocabularies.csv`; no registry or vocabulary defines it as a term. "Heat" collides: the Program view calls an area's weekly activity grid its "heat grid" (`lib/alpineComponents/program.js`). "Showdown" appears only in this record. "Field test" appears in four files outside this record, as a plain phrase. Web-tools-private was not searched. Next: the owner answers the decision user call `8873f981-bakeoff-name`; until then the name stays "bake-off".
