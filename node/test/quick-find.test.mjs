@@ -553,7 +553,7 @@ test('? lists the lanes and the headings from the tables that drive the box', ()
   assert.equal(about.label, 'How search works');
   data.act(about);
   assert.equal(data.q, '?');
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-kinds', 'guide-further']);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-kinds', 'guide-keys', 'guide-further']);
   const kinds = data.sections.find(s => s.id === 'guide-kinds').rows.map(r => r.label);
   assert.deepEqual(j(kinds), ['Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls']);
   // A short lane row types its prefix, so the guide is also a launcher.
