@@ -6,7 +6,7 @@ A **user call** is one question a session puts to the owner, answered on its pag
 
 Each call is one JSON file in [web-tools-private](https://github.com/mehrlander/web-tools-private/tree/main/user-calls)'s `user-calls/` folder, named `<session>-<slug>.json`. `<session>` is the session id's first eight characters, and `<slug>` is a short lowercase name for the call.
 
-`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}. A document has one open `documentation` call at a time: `add` refuses another naming the same repo and path, on any branch, unless `--replaces <id>` names the open one, which then closes with answer `Replaced` and a note naming the new call.
+`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}. A document has one open `documentation` call at a time. `add` refuses another call naming the same repo and path, on any branch, unless `--replaces <id>` names the open call. That call then closes with answer `Replaced` and a note naming the new call.
 
 Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls) lists open calls by it.
 
