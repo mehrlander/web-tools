@@ -3,6 +3,7 @@ id: probe-lifecycle-w5ty1b
 title: Give research probes a lifecycle field in place of a status
 status: open
 initiative: settle-labeling
+program: discovery
 opened: 2026-11-30
 ---
 # Give research probes a lifecycle field in place of a status

@@ -12,9 +12,10 @@
 //      too: no token, no network, and uncommitted edits render. ANOTHER repo's
 //      contents are answered from its checkout beside this one where there is
 //      one, and otherwise miss rather than reaching the network (see the
-//      sibling branch). CONTENTS ONLY: another repo's metadata and git/trees
-//      match no branch here, so they still pass through and fail in the
-//      sandbox. Identity endpoints (/user, /user/repos) are NOT
+//      sibling branch), as are a sibling's one-directory git tree and its
+//      blobs by sha (the sibling git branch). Nothing else: another repo's
+//      metadata and recursive trees match no branch here, so they still pass
+//      through and fail in the sandbox. Identity endpoints (/user, /user/repos) are NOT
 //      impersonated, since "who am I" has no local answer; pages must keep
 //      first paint off them (see testing.md).
 //   3. Third-party libs — Tailwind/daisyUI/Phosphor/Alpine/etc. from jsDelivr +
@@ -53,6 +54,8 @@ export const REPO = 'mehrlander/web-tools';
 export const blobSha = (bytes) =>
   createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 
+// A sibling blob's sha -> its working file, filled as sibling trees are answered.
+const siblingBlobs = new Map();
 // Serialized git/trees body, built once per process (see the trees branch).
 let treeBodyCache = null;
 
@@ -746,6 +749,40 @@ export function resolveCdn(rawUrl, repoRoot, ref, headers = {}) {
   // already has its siblings on disk, and a request for a repo that is not
   // checked out falls through to the miss below rather than reaching the
   // network, so the render stays offline either way.
+  // A sibling's git tree for one directory (`git/trees/<ref>:<dir>`) and its
+  // blobs by sha, from the same working tree the contents rule below reads.
+  // kits/user-calls.js lists the store this way and keeps each file under its
+  // blob sha, so a render of the Calls view needs both. The sha is the working
+  // file's own blob sha, and each tree answered records its files, which is
+  // how a later blob read by sha finds its bytes.
+  const sibGit = /^\/repos\/[^/]+\/([^/]+)\/git\/(trees|blobs)\/(.+)$/.exec(u.pathname);
+  if (host === 'api.github.com' && sibGit && sibGit[1] !== REPO.split('/')[1] && siblingAllowed(sibGit[1])) {
+    const [, name, what, arg] = sibGit;
+    const root = path.join(repoRoot, '..', name);
+    if (!existsSync(path.join(root, '.git'))) return notFound(`MISS api ${name} git/${what}`);
+    if (what === 'trees') {
+      const spec = decodeURIComponent(arg), i = spec.indexOf(':');
+      if (i < 0 || u.searchParams.get('recursive')) return notFound(`MISS api ${name} tree ${spec} (only <ref>:<dir>)`);
+      const rel = spec.slice(i + 1).replace(/\/$/, ''), dir = path.join(root, rel);
+      if (!existsSync(dir) || !statSync(dir).isDirectory()) return notFound(`MISS api ${name} tree ${spec}`);
+      const tree = readdirSync(dir, { withFileTypes: true }).map((e) => {
+        if (e.isDirectory()) return { path: e.name, mode: '040000', type: 'tree', sha: 'local' };
+        const fp = path.join(dir, e.name), bytes = readFileSync(fp), sha = blobSha(bytes);
+        siblingBlobs.set(name + ' ' + sha, fp);
+        return { path: e.name, mode: '100644', type: 'blob', sha, size: bytes.length };
+      });
+      return { kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag: `api ${name} tree ${rel}`,
+               body: JSON.stringify({ sha: 'local', truncated: false, tree }) };
+    }
+    const fp = siblingBlobs.get(name + ' ' + arg);
+    if (!fp || !existsSync(fp)) return notFound(`MISS api ${name} blob ${arg}`);
+    const bytes = readFileSync(fp);
+    if (/vnd\.github\.raw/.test(String(headers.accept || headers.Accept || ''))) {
+      return { kind: 'fulfill', contentType: 'application/vnd.github.raw; charset=utf-8', tag: `api ${name} blob ${arg.slice(0, 7)} (raw)`, body: bytes };
+    }
+    return { kind: 'fulfill', contentType: 'application/json; charset=utf-8', tag: `api ${name} blob ${arg.slice(0, 7)}`,
+             body: JSON.stringify({ sha: arg, size: bytes.length, encoding: 'base64', content: bytes.toString('base64') }) };
+  }
   const sibling = /^\/repos\/[^/]+\/([^/]+)\/contents\/(.*)$/.exec(u.pathname);
   if (host === 'api.github.com' && sibling && siblingAllowed(sibling[1])) {
     const [, name, tail] = sibling;

@@ -3,7 +3,6 @@ web-tools:view/app,app=mehrlander/web-tools:pages/text-lab.html,,,,,,an app view
 web-tools:view/branches,view=branches,node/render/scenarios/activity-fake.mjs,,,,,stand-in rows; the pane needs a token
 web-tools:view/sessions,view=sessions,node/render/scenarios/estate-sessions.mjs,,,,,stand-in rows; the pane needs a token
 web-tools:view/lists,view=lists,node/render/scenarios/estate-sessions.mjs,,,,,stand-in rows; the pane needs a token
-web-tools:view/proposals,view=landing,node/render/scenarios/proposals-demo.mjs,,,,,"a stubbed registry; the scenario opens Proposals itself once its token is set, so the shot starts on another view"
 web-tools:view/state,view=state,node/render/scenarios/state-view.mjs,,,,,stubbed registry reads
 web-tools:view/repos,view=repos,node/render/scenarios/repos-abandoned-badge.mjs,,,,,stand-in rows; the grid needs a token
 web-tools:view/files,repo=mehrlander/web-tools&view=files&path=docs,,,,,,a folder with files of its own

@@ -11,7 +11,7 @@ import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, '.claude/environment-setup.sh');
 const HOOK = path.join(repoRoot, 'skills/hooks/environment-report.sh');
