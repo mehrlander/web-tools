@@ -452,7 +452,7 @@ test("an ask's row traces where it was asked to where its answer stands, and ope
   const where = row.querySelector('[data-part="asked-in"]');
   assert.equal(where.getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=a5dce315');
   assert.match(where.textContent, /^Search standing session: Search and App Finder · /);
-  assert.equal(row.querySelector('[data-part="found-label"]').textContent, 'In chat:', 'an open row names the state');
+  assert.equal(row.querySelector('[data-part="found-label"]').textContent, 'In chat \u00b7', 'an open row names the state');
   data.leaveList();
 });
 
