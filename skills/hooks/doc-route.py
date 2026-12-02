@@ -25,10 +25,13 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
 WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
 call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
 staging ref, refs/remotes/origin/claude/docs*, changes PATH against the default
-branch. Both are read from local git objects only: the store from its
-checkout's origin/main, the refs from their merge base. A missing store, a
-missing ref, or a ref with no merge base (a shallow clone) is reported and
-skipped, never guessed.
+branch and that branch has an open pull request. Both are read from local git
+objects: the store from its checkout's origin/main, the refs from their merge
+base. A missing store, a missing ref, or a ref with no merge base (a shallow
+clone) is reported and skipped, never guessed. The pull request state is the
+one network read, `gh api` once per staging branch per run (GH_TOKEN in CI);
+when it cannot be read, the branch still holds PATH and the output says so, so
+a failed read never widens what can be edited.
 
 VERDICTS, and the exit status each gives:
   not-doc    0  not documentation
@@ -49,7 +52,9 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
+import urllib.parse
 import sys
 import tarfile
 import tempfile
@@ -166,6 +171,7 @@ class Checkout:
         self.base = f"origin/{self.default}" if self.default else next(
             (b for b in ("main", "master") if git(root, "rev-parse", "-q", "--verify", f"refs/heads/{b}")), None)
         self._calls = self._refs = self._manifest = None
+        self._prs, self._unread_prs = {}, {}
         self.cache = {}
 
     def branch(self):
@@ -231,10 +237,44 @@ class Checkout:
                               "user calls show what they hold; doc-route.py --fetch deepens the clone.")
         return self._refs
 
+    def open_pr(self, branch):
+        """True when `branch` has an open pull request in this repo, False when
+        it has none (closed, merged or never opened), None when `gh api` cannot
+        say. Asked once per branch per run."""
+        if branch in self._prs:
+            return self._prs[branch]
+        owner = self.repo.split("/")[0]
+        q = (f"repos/{self.repo}/pulls?state=open&per_page=1&head="
+             + urllib.parse.quote(f"{owner}:{branch}", safe=""))
+        state, why = None, None
+        if not self.repo:
+            why = "no GitHub origin"
+        elif not shutil.which("gh"):
+            why = "no gh"
+        else:
+            try:
+                r = subprocess.run(["gh", "api", q], capture_output=True, text=True, timeout=15)
+                found = json.loads(r.stdout) if r.returncode == 0 else None
+                if isinstance(found, list):
+                    state = bool(found)
+                else:
+                    why = (r.stderr.strip().splitlines() or ["gh api failed"])[-1]
+            except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+                why = type(e).__name__
+        self._prs[branch] = state
+        if state is None:
+            self._unread_prs[branch] = why
+            self.notes.append(f"The pull request state of {branch} could not be read ({why}), "
+                              "so it still counts as holding what its staging ref changes.")
+        return state
+
     def holders(self, rel):
         out = {b: [f"user call {i}" for i in ids] for b, ids in self.calls().get(rel, {}).items()}
         for b in self.refs().get(rel, []):
-            out.setdefault(b, []).append("staging ref")
+            state = self.open_pr(b)
+            if state is not False:
+                out.setdefault(b, []).append("staging ref, open pull request" if state
+                                             else "staging ref, pull request state unread")
         return out
 
     def program(self, rel):
