@@ -133,14 +133,14 @@
          takeover (openDeck); in a toss they stay here, under this header. -->
     <header class="shrink-0 border-b border-base-300 px-4 pt-2 pb-2.5 flex flex-col gap-1.5" data-at="turn-head">
       <div x-show="!inDeck" class="flex items-center gap-1 min-w-0">
-        <a class="btn btn-sm btn-ghost btn-circle -ml-2 shrink-0" :href="sessionUrl" data-at="back"
+        <a class="btn btn-sm btn-ghost btn-circle -ml-2 shrink-0 hover:text-primary" :href="sessionUrl" data-at="back"
            aria-label="Back to this turn in the session" data-title-tip="Back to this turn in the session"><i class="ph ph-caret-left text-xl"></i></a>
         <span class="min-w-0 truncate text-sm font-semibold" x-text="name + ' · ' + when"></span>
         <div x-ref="pager" class="ml-auto flex shrink-0 items-center" data-at="turn-pager">
-          <a class="btn btn-sm btn-ghost btn-square" :class="turn.n <= 1 && 'btn-disabled'" :href="turnUrl(turn.n - 1)" @click="toTurn($event, turn.n - 1)"
+          <a class="btn btn-sm btn-ghost btn-square hover:text-primary" :class="turn.n <= 1 && 'btn-disabled'" :href="turnUrl(turn.n - 1)" @click="toTurn($event, turn.n - 1)"
              aria-label="Previous turn" data-title-tip="Previous turn"><i class="ph ph-caret-left"></i></a>
           <span class="px-0.5 font-mono text-xs tabular-nums text-base-content/60"><span class="max-sm:hidden">turn </span><span x-text="turn.n + '/' + turn.total"></span></span>
-          <a class="btn btn-sm btn-ghost btn-square" :class="turn.n >= turn.total && 'btn-disabled'" :href="turnUrl(turn.n + 1)" @click="toTurn($event, turn.n + 1)"
+          <a class="btn btn-sm btn-ghost btn-square hover:text-primary" :class="turn.n >= turn.total && 'btn-disabled'" :href="turnUrl(turn.n + 1)" @click="toTurn($event, turn.n + 1)"
              aria-label="Next turn" data-title-tip="Next turn"><i class="ph ph-caret-right"></i></a>
         </div>
       </div>
