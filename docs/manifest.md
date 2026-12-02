@@ -2,7 +2,7 @@
 
 The manifest is how a repository tells the Web Tools app, and any other
 web-tools page, how to present it. This is its reference: the file's contract, the
-membership rule, the config cache, errands, inbox and outbox, proposals, and
+membership rule, the config cache, errands, inbox and outbox, and
 editing the manifest from the app. The field list itself
 stays data, one row per key in [manifest-fields.csv](manifest-fields.csv), held
 to the estate's real manifests by `node/test/manifest-registry.test.mjs`; this
@@ -380,10 +380,6 @@ handoff that needs no token at all:
 `raw.githubusercontent.com/owner/repo/<ref>/<path>` serves it to any reader.
 On the private side, pasted text (not repo files) can ride a `#gz=` stage link
 with no token ([stage.md](stage.md#content-the-gz-param)).
-
-## Proposals
-
-A proposal is the write-side counterpart to an errand: a session that cannot reach a repo writes `proposals/pending/<id>.json` in the registry, and the Proposals view commits it to the target on the reader's two-tap confirm. The record's fields, kinds and deliveries are stated in the header of [`lib/kits/repo-proposals.js`](../lib/kits/repo-proposals.js), whose `validate` refuses a record that breaks them.
 
 ## Editing the manifest from the shell
 
