@@ -47,7 +47,9 @@ Today every text drop onto the app lands on the Stage. The owner raised the case
 
 - [caption-turn-links-f3li7v](caption-turn-links-f3li7v.md): closed; built the caption's turn link that motivates this question.
 - [web-tools#1685](https://github.com/mehrlander/web-tools/pull/1685): the turn page as a Swipe Deck takeover, open draft, read 2026-12-02. Question 1 (B) would open that page from a drop.
+- [refresh-shortcut-k8qopw](refresh-shortcut-k8qopw.md): opened the same day; a second browser gesture (a refresh key) the app may take over, under the same rule that the browser's own behavior stays one step away.
 
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position. Next: the Content standing session briefs a worker to prototype questions 1 (A) to 4 (A) in `wireAppDrop` on a branch with a draft pull request, and reports it to the owner.
+- 2026-12-02: Linked [refresh-shortcut-k8qopw](refresh-shortcut-k8qopw.md). Next: unchanged, the worker reports its draft pull request to the Content standing session.
