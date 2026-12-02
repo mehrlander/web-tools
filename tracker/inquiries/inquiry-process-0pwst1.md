@@ -2,7 +2,6 @@
 id: inquiry-process-0pwst1
 title: Settle the inquiry process from opening to close, with a diagram
 status: open
-taken: 2026-12-01
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 program: sessions
 origin: session_01Ug8CX8xBZW2Tc9WYVN3zPH
@@ -52,6 +51,10 @@ The question arose in the [Discovery standing session](https://claude.ai/code/se
   4. Not yet answered: after questions 1 to 3 settle the path.
   5. Step 7 states the brief's contents itself (the record, its Goal, the questions to start with, the first `Next:`) and names `work-caster` only once that skill is on main.
 
+## Decisions
+
+- Question 2, (A): a `draft` status that the lead changes to `open` on taking the record up. The owner, [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), 2026-12-02 01:01Z: "I hate your suggestion and the reasoning for it. ... go with option A." It answers [⚖️ the call](https://mehrlander.github.io/web-tools/pages/session.html#id=28cc5a0f&user-call=inquiry-taken), which had recommended a `taken:` date instead.
+
 ## Related
 
 - [observable-summary](observable-summary-bcozwv.md): the record whose opening raised this question.
@@ -62,3 +65,4 @@ The question arose in the [Discovery standing session](https://claude.ai/code/se
 
 - 2026-12-01: Opened by the Discovery standing session at the owner's request. Lead set to the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), which wrote the inquiries skill and governs `skills/hooks/`; brief sent by message the same day. Next: Sessions takes up questions 1 and 2, which settle the change to step 7.
 - 2026-12-01 ~23:15Z: The Sessions standing session took the record up and recorded its position on questions 1 to 3 and 5. Next: the owner answers the decision call on questions 2 and 3; then Sessions drafts step 7, the `taken:` key in the test and `inquiry_check.py`, and the hook.
+- 2026-12-02: The owner chose (A), a `draft` status, for question 2; the `taken:` key this record carried is removed. The Sessions position on question 3 stands with the hook reading `status: draft` and `lead:` instead. Next: a Sessions worker adds `draft` to the test, `inquiry_check.py`, the Inquiries view and the skill, and drafts the session-start hook.
