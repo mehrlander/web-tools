@@ -48,3 +48,4 @@ The owner raised it in the Search standing session on 2026-12-02, from a screens
 
 - 2026-12-02: Opened by the Search standing session at the owner's request, with the Sessions program as lead, since it governs `branch-brief.js`. Next: the Sessions standing session takes a position on the Questions and proposes the change.
 - 2026-12-02: The Sessions standing session recorded its position, which differs from the Search standing session's only on question 2: the mark's entries keep opening claude.ai, with the session page as a second link. Next: the owner settles question 2, then the lead builds the shared kit on a branch.
+- 2026-12-02: The owner said to proceed on the lead's judgment. The lead settles question 2 as its position states: entries open claude.ai, with the session page as a second link. Next: a worker builds the shared kit on a branch.
