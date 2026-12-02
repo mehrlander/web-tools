@@ -15,16 +15,19 @@ description: >-
 
 # The default session context
 
-**A checkout is not delivery.** No repo's `CLAUDE.md` imports these documents,
-so a web-tools checkout does not mean they are in context. Read on whatever the
-checkout looks like, and stop only if all three documents are demonstrably in context
-already.
+Read these three files whole with the Read tool now, before any other step,
+even when a summary or an earlier read seems to cover them.
 
-Load all three. [`CONVERSATION.md`](CONVERSATION.md) governs how a reply reaches the reader;
-[`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md) governs the prose of every document, commit message, PR
-body, and reply the session writes; [doc-craft](../doc-craft/SKILL.md) governs every
-edit to documentation. None is optional, and the writing rules are easy to
-violate without noticing.
+- `${CLAUDE_SKILL_DIR}/CONVERSATION.md` governs how a reply reaches the reader.
+- `${CLAUDE_SKILL_DIR}/QUALIFIED-WRITING.md` governs the prose of every
+  document, commit message, PR body and reply the session writes.
+- `${CLAUDE_SKILL_DIR}/../doc-craft/SKILL.md` governs every edit to
+  documentation.
 
-Apply them with the current repo substituted into the URL templates; where the
-current repo's own CLAUDE.md conflicts on a point, the current repo wins.
+When a path is missing, fetch the file from web-tools main:
+[CONVERSATION.md](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md),
+[QUALIFIED-WRITING.md](https://github.com/mehrlander/web-tools/blob/main/docs/QUALIFIED-WRITING.md) or
+[doc-craft](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md).
+
+Where the three files give URL templates, substitute the current repo; where
+the current repo's own CLAUDE.md conflicts on a point, the current repo wins.

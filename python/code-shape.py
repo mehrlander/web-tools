@@ -128,9 +128,9 @@ def is_test(rel):
 # detector that sees only the direct form reports 2 extenders where there are 5,
 # and the one mechanical rule in lib/ looks broken when it is not.
 #
-# Reading the prototype is deliberately not a match. alpineComponents/proposals.js
-# tests `window.GH.prototype.saveRaw !== 'function'` to decide whether to load a
-# file; that is a consumer checking for a method, not a file installing one.
+# Reading the prototype is deliberately not a match. A file that tests
+# `window.GH.prototype.saveRaw !== 'function'` to decide whether to load another
+# is a consumer checking for a method, not a file installing one.
 # Extending the shared object every page holds is a commitment; reading it is not.
 # The prototype boundary has THREE spellings, and each was found by a file the
 # previous detector misfiled:

@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeWindow } from './bootstrap.mjs';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/drag-splitter.js'), 'utf8');
 

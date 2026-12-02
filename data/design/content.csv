@@ -13,6 +13,7 @@ python/,hybrid-authored,exclude,Python scripts; code register
 bookmarklets/,hybrid-authored,exclude,Single-purpose JavaScript
 console/,hybrid-authored,exclude,Console snippets
 pages/,hybrid-authored,exclude,"Browser pages and their thumbnails; the prose lives in HTML comments, not extractable as text"
+pages/demos/inspection-versions.json,model-authored,exclude,"Sample inspection payload: drawn by pages/inspection.html in shots and by the inspection-picture scenario"
 pages/wsl-sync/data/,supplied,source-corpus,"Bill records fetched from the Washington State Legislature API by the wsl-fetch cron; without this row the pages/ row above calls 134,022 words of supplied text hybrid-authored"
 pages/wsl-sync/rcw/,supplied,source-corpus,"The RCW hierarchy pulled whole, titles through section captions; supplied statute text"
 data/,mechanical,exclude,Generated data

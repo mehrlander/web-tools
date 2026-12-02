@@ -138,6 +138,8 @@
         "skills/user-calls/",
         "skills/claude-errands/",
         "docs/harness.csv",
+        "docs/harness-tools.csv",
+        "docs/harness-limits.csv",
         "docs/context-sources.csv",
         "docs/agents.csv",
         "skills/manifest.csv",
@@ -197,6 +199,7 @@
         "?view=map&tab=skills",
         "?view=map&tab=harness",
         "?view=map&tab=events",
+        "?view=map&tab=tools",
         "?view=map&tab=scheduled",
         "?view=map&tab=set",
         "?view=map&tab=watch"

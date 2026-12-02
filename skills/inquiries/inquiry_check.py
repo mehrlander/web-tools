@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""inquiry_check.py: find related inquiry records and list where records disagree with GitHub.
+
+An inquiry record is a Markdown file in tracker/inquiries/ (the inquiries skill,
+skills/inquiries/SKILL.md, states its format). This script reads those files and
+prints plain, sorted text, so two runs on the same tree and the same GitHub
+state print the same lines.
+
+    inquiry_check.py related <term>...        rank records by the terms: words, paths, PR numbers
+    inquiry_check.py state [--days N]         list each open record's problems
+    inquiry_check.py state --offline          the same, without asking GitHub
+    inquiry_check.py mint <slug>              print a new record id, <slug>-<6 random [a-z0-9]>
+    inquiry_check.py pending <session>        list the draft records whose lead is that session
+
+A term with a "/" or a file extension is a path; a term of digits, optionally
+after "#", is a pull request number; anything else is a word. `related` scores a
+record 3 for a term in its title, 2 in its Goal line, 3 for a PR its Landing
+names, 2 for a path the record names, and 1 for a term anywhere in its Related
+section, and prints records with a score above 0, highest first.
+
+`state` reports, for each open record:
+  goal       no "Goal:" in the text above the first section
+  next       the last Progress log entry has no "Next:"
+  stale      the last Progress log entry is older than --days (default 3)
+  heading    a section heading outside the skill's list, or out of its order
+  pr         a Landing line whose stated state for a web-tools PR (open,
+             draft, merged, closed) disagrees with GitHub
+  branch     a branch: value GitHub does not have, or whose pull request has
+             merged or closed
+  link       a relative link to a record that is not in tracker/inquiries/
+  reciprocal a record this one's Related names that never links back
+--offline skips the pr and branch checks. After the open records, `state`
+lists each draft record with its lead and the date and age of its last log
+entry.
+
+`pending` takes a session id as `session_<id>`, `cse_<id>` or the bare `<id>`,
+and prints one line per draft record whose lead: is that session, for the
+inquiry-pending SessionStart hook. Exit status is 0 whatever it finds.
+"""
+import argparse
+import json
+import re
+import secrets
+import string
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+
+REPO = "mehrlander/web-tools"
+SECTIONS = ["Where things stand", "Questions", "Starting material", "Prior discussion",
+            "Positions", "Decisions", "Landing", "Related", "Progress log"]
+PR_LINK = re.compile(r"github\.com/(mehrlander/[\w.-]+)/pull/(\d+)")
+PR_TEXT = re.compile(r"(?:\bweb-tools#|\bPR |(?<![\w-])#)(\d{3,5})\b")
+MD_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
+STATE = re.compile(r"\b(merged|closed|open draft|open|draft)\b", re.I)
+REL = re.compile(r"\]\(([\w.-]+-[0-9a-z]{6})\.md\)")
+PATH = re.compile(r"`([\w./-]+/[\w.-]+)`|github\.com/mehrlander/[\w.-]+/blob/[^/\s)]+/([^\s)#]+)")
+DATE = re.compile(r"^- (\d{4}-\d{2}-\d{2})")
+
+
+def root_dir(given):
+    if given:
+        return Path(given)
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
+
+
+def parse(path):
+    text = path.read_text(encoding="utf-8")
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    front = {}
+    if m:
+        for line in m.group(1).splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                front[k.strip()] = v.split("#", 1)[0].strip()
+    sections, current = {}, "_intro"
+    order = []
+    for line in text[m.end() if m else 0:].splitlines():
+        if line.startswith("## "):
+            current = line[3:].strip()
+            order.append(current)
+            sections.setdefault(current, [])
+        else:
+            sections.setdefault(current, []).append(line)
+    goal = next((l[l.index("Goal:"):] for l in sections.get("_intro", []) if "Goal:" in l), "")
+    log = [l for l in sections.get("Progress log", []) if l.startswith("- ")]
+    return {"id": front.get("id", path.stem), "file": path.name, "front": front, "text": text,
+            "title": front.get("title", ""), "goal": goal, "order": order,
+            "sections": {k: "\n".join(v) for k, v in sections.items()}, "log": log}
+
+
+def records(root):
+    d = root / "tracker" / "inquiries"
+    return [parse(p) for p in sorted(d.glob("*.md"))]
+
+
+def prs_in(text):
+    """PR numbers a text names in mehrlander/web-tools, by link or as #n, web-tools#n, PR n."""
+    out = {int(n) for repo, n in PR_LINK.findall(text) if repo == REPO}
+    out |= {int(n) for n in PR_TEXT.findall(re.sub(r"https?://\S+", "", text))}
+    return out
+
+
+def kind(term):
+    t = term.lstrip("#")
+    if t.isdigit():
+        return "pr", int(t)
+    if "/" in term or re.search(r"\.\w{1,5}$", term):
+        return "path", term.strip("/")
+    return "word", term.lower()
+
+
+def related(recs, terms):
+    rows = []
+    for r in recs:
+        score, why = 0, []
+        paths = {a or b for a, b in PATH.findall(r["text"])}
+        landing = prs_in(r["sections"].get("Landing", ""))
+        rel = r["sections"].get("Related", "").lower()
+        for term in terms:
+            k, v = kind(term)
+            if k == "pr":
+                if v in landing:
+                    score += 3; why.append(f"Landing #{v}")
+                elif v in prs_in(r["text"]):
+                    score += 1; why.append(f"names #{v}")
+            elif k == "path":
+                hits = sorted(p for p in paths if p == v or p.startswith(v.rstrip("/") + "/") or v in p)
+                if hits:
+                    score += 2; why.append("path " + hits[0])
+            else:
+                if v in r["title"].lower():
+                    score += 3; why.append(f"title '{v}'")
+                if v in r["goal"].lower():
+                    score += 2; why.append(f"goal '{v}'")
+                if v in rel:
+                    score += 1; why.append(f"related '{v}'")
+        if score:
+            rows.append((-score, r["id"], score, r["front"].get("status", "?"), r["title"], why))
+    rows.sort()
+    return [{"id": i, "score": s, "status": st, "title": t, "why": w} for _, i, s, st, t, w in rows]
+
+
+_cache = {}
+
+
+def gh(path):
+    if path not in _cache:
+        r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+        _cache[path] = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    return _cache[path]
+
+
+def pr_state(n):
+    p = gh(f"repos/{REPO}/pulls/{n}")
+    if not p:
+        return None
+    if p.get("merged_at"):
+        return "merged"
+    return "closed" if p.get("state") == "closed" else "open"
+
+
+def claims(line):
+    """(PR number, stated state) for each web-tools PR a Landing line states a
+    state for. The PRs that open the line are its subject and take the first
+    state word after them. Any other PR takes a state word only when one of the
+    two words right after it is one ("PR 1506 closed", "#1564, merged"), so a
+    PR named in passing ("based on #1562's branch. Open draft") is not read.
+    PRs listed together with only commas or "and" between them share a state.
+    Where a line states a PR's state twice, the later one counts."""
+    def token(m):
+        hit = PR_LINK.search(m.group(2))
+        return f"\x00{hit.group(2)}\x00" if hit and hit.group(1) == REPO else m.group(1)
+    text = MD_LINK.sub(token, line)
+    text = PR_TEXT.sub(lambda m: f"\x00{m.group(1)}\x00", text)
+    parts = text.split("\x00")
+    out, pending = {}, []
+    lead = re.fullmatch(r"\s*-\s*", parts[0]) is not None
+    for i in range(1, len(parts), 2):
+        pending.append(int(parts[i]))
+        after = parts[i + 1] if i + 1 < len(parts) else ""
+        if i + 2 < len(parts) and re.fullmatch(r"[\s,]*(and)?[\s,]*", after):
+            continue
+        near = " ".join(after.split()[:2])
+        w = STATE.search(after if lead else near)
+        if w:
+            said = {"open draft": "open", "draft": "open"}.get(w.group(1).lower(), w.group(1).lower())
+            out.update({n: said for n in pending})
+        pending, lead = [], False
+    return sorted(out.items())
+
+
+def heading_problems(order):
+    out, last = [], -1
+    for h in order:
+        base = next((s for s in SECTIONS if h == s or h.startswith(s + " (")), None)
+        if base is None:
+            out.append(f"heading: '## {h}' is not one of the skill's sections")
+            continue
+        i = SECTIONS.index(base)
+        if i < last:
+            out.append(f"heading: '## {h}' is out of order")
+        last = max(last, i)
+    return out
+
+
+def session_key(sid):
+    """The id after a session_ or cse_ prefix, so the two spellings match."""
+    sid = (sid or "").strip()
+    return sid.split("_", 1)[1] if re.fullmatch(r"(?:session|cse)_\w+", sid) else sid
+
+
+def last_logged(r, today):
+    """(date, age in days) of the record's last dated log entry, or (None, None)."""
+    for line in reversed(r["log"]):
+        m = DATE.match(line)
+        if m:
+            return m.group(1), (today - date.fromisoformat(m.group(1))).days
+    return None, None
+
+
+def drafts(recs, today, lead=None):
+    """Draft records, the longest unlogged first; with lead, only that session's."""
+    rows = []
+    for r in recs:
+        if r["front"].get("status") != "draft":
+            continue
+        who = r["front"].get("lead", "")
+        if lead is not None and (not who or session_key(who) != session_key(lead)):
+            continue
+        when, age = last_logged(r, today)
+        rows.append({"id": r["id"], "title": r["title"], "lead": who, "logged": when, "age": age})
+    rows.sort(key=lambda x: (-(10**6 if x["age"] is None else x["age"]), x["id"]))
+    return rows
+
+
+def age_text(row):
+    if row["logged"] is None:
+        return "no dated log entry"
+    return f"last log entry {row['logged']}, {row['age']} day{'' if row['age'] == 1 else 's'} ago"
+
+
+def state(recs, days, offline, today):
+    ids = {r["id"] for r in recs}
+    links = {r["id"]: set(REL.findall(r["text"])) - {r["id"]} for r in recs}
+    named = {r["id"]: set(REL.findall(r["sections"].get("Related", ""))) - {r["id"]} for r in recs}
+    report = {}
+    for r in recs:
+        if r["front"].get("status") != "open":
+            continue
+        probs = []
+        if not r["goal"]:
+            probs.append("goal: no 'Goal:' above the first section")
+        if r["log"]:
+            last = r["log"][-1]
+            if "Next:" not in last:
+                probs.append("next: the last log entry has no 'Next:'")
+            m = DATE.match(last)
+            if m and (today - date.fromisoformat(m.group(1))).days > days:
+                probs.append(f"stale: last log entry {m.group(1)}, over {days} days ago")
+        else:
+            probs.append("next: no Progress log entries")
+        probs += heading_problems(r["order"])
+        for target in sorted(links[r["id"]]):
+            if target not in ids:
+                probs.append(f"link: {target}.md is not in tracker/inquiries/")
+            elif target in named[r["id"]] and r["id"] not in links[target]:
+                probs.append(f"reciprocal: {target} does not link back")
+        if not offline:
+            for line in r["sections"].get("Landing", "").splitlines():
+                for n, said in claims(line):
+                    real = pr_state(n)
+                    if real and real != said and not (said == "closed" and real == "merged"):
+                        probs.append(f"pr: #{n} stated {said}, GitHub says {real}")
+            b = r["front"].get("branch")
+            if b:
+                if gh(f"repos/{REPO}/branches/{b}") is None:
+                    probs.append(f"branch: {b} is not on GitHub")
+                else:
+                    pulls = gh(f"repos/{REPO}/pulls?state=all&head=mehrlander:{b}") or []
+                    if pulls and all(p.get("state") == "closed" for p in pulls):
+                        probs.append(f"branch: {b}'s pull request #{pulls[0]['number']} is closed or merged")
+        if probs:
+            report[r["id"]] = sorted(set(probs))
+    return report
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", help="the repository checkout (default: the current one)")
+    ap.add_argument("--json", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("related"); s.add_argument("terms", nargs="+")
+    s = sub.add_parser("state"); s.add_argument("--days", type=int, default=3)
+    s.add_argument("--offline", action="store_true"); s.add_argument("--today")
+    s = sub.add_parser("mint"); s.add_argument("slug")
+    s = sub.add_parser("pending"); s.add_argument("session"); s.add_argument("--today")
+    a = ap.parse_args()
+    root = root_dir(a.root)
+    recs = records(root)
+
+    if a.cmd == "mint":
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", a.slug):
+            sys.exit("slug: lowercase letters, digits and hyphens")
+        taken = {r["id"] for r in recs}
+        while True:
+            rid = a.slug + "-" + "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(6))
+            if rid not in taken:
+                print(rid); return
+    if a.cmd == "related":
+        rows = related(recs, a.terms)
+        if a.json:
+            print(json.dumps(rows, indent=1)); return
+        for row in rows:
+            print(f"{row['score']:>3}  {row['id']}  [{row['status']}]  {row['title']}")
+            print("     " + "; ".join(row["why"]))
+        if not rows:
+            print("no record matches; check the terms, then consider opening one")
+        return
+    today = date.fromisoformat(a.today) if a.today else date.today()
+    if a.cmd == "pending":
+        rows = drafts(recs, today, lead=a.session)
+        if a.json:
+            print(json.dumps(rows, indent=1)); return
+        for row in rows:
+            print(f"{row['id']}: {row['title']} (draft, {age_text(row)})")
+        return
+    rep = state(recs, a.days, a.offline, today)
+    drafted = drafts(recs, today)
+    if a.json:
+        print(json.dumps({"problems": rep, "drafts": drafted}, indent=1)); return
+    open_n = sum(r["front"].get("status") == "open" for r in recs)
+    print(f"{open_n} open records, {len(rep)} with problems" + (" (offline: no pr or branch checks)" if a.offline else ""))
+    for rid, probs in rep.items():
+        print(rid)
+        for p in probs:
+            print("  " + p)
+    print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, sent to a lead and not yet taken up")
+    for row in drafted:
+        print(row["id"])
+        print(f"  lead: {row['lead'] or 'none'}; {age_text(row)}")
+
+
+if __name__ == "__main__":
+    main()

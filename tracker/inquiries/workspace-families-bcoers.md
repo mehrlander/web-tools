@@ -2,6 +2,7 @@
 id: workspace-families-bcoers
 title: Move the laptop's repositories into containers without breaking linked checkouts
 status: open
+program: alignment
 opened: 2026-11-30
 ---
 # Move the laptop's repositories into containers without breaking linked checkouts
