@@ -33,7 +33,7 @@ a background language server:
 
 ---
 
-## 2. Storage Topology (`~/.gemini/antigravity/`)
+## 2. Storage layout (`~/.gemini/antigravity/`)
 
 All Antigravity configuration, session history, and execution context live in
 the user's home directory under `~/.gemini/antigravity/`:
@@ -63,7 +63,7 @@ the user's home directory under `~/.gemini/antigravity/`:
 
 ---
 
-## 3. Session Records & The Tombstone Protocol
+## 3. Session records and deletion
 
 Antigravity tracks conversations through a two-tier database and workspace model:
 
