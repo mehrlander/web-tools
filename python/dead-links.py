@@ -54,6 +54,9 @@ Usage:
   ROOT          repo to scan (default: cwd)
   --owner       GitHub owner whose URLs are checkable (default: mehrlander)
   --cross-repo  report only the cross-repo, github and skill classes
+  --captures=FILE  check reviewed source captures against recorded Git blobs;
+                   report their links as historical. Source URLs are recorded
+                   citations, not fetched or independently verified.
   --check       exit 1 if any cross-repo, github or skill finding is dead;
                 implies --cross-repo. The internal class is never gated: it
                 turns on judgment this cannot supply (a target may have been
@@ -231,13 +234,61 @@ def classify(root, owner, src, target):
     return ("internal", "ok" if resolved.exists() else "dead", path)
 
 
-def scan(root, owner):
+def load_captures(root, manifest):
+    """Check exact reviewed captures; the manifest asserts their source citations."""
+    if manifest is None:
+        return {}
+    import hashlib
+    import json
+    from pathlib import PurePosixPath
+    data = json.loads(Path(manifest).read_text(encoding="utf-8"))
+    if (not isinstance(data, dict) or set(data) != {"version", "captures"}
+            or type(data["version"]) is not int or data["version"] != 1):
+        raise ValueError("capture manifest requires version 1 and captures")
+    if not isinstance(data["captures"], list):
+        raise ValueError("captures must be an array")
+    captured = {}
+    for item in data["captures"]:
+        if not isinstance(item, dict) or set(item) != {"path", "git_blob", "source"}:
+            raise ValueError("capture requires path, git_blob and pinned source")
+        rel, blob, source = item["path"], item["git_blob"], item["source"]
+        if not all(isinstance(v, str) for v in (rel, blob, source)):
+            raise ValueError("capture fields must be strings")
+        path = PurePosixPath(rel)
+        if (not rel or any(c in rel for c in "\\\0*?[]") or path.is_absolute() or ".." in path.parts
+                or ":" in rel or rel != path.as_posix() or path.suffix != ".md"):
+            raise ValueError("capture path must be a relative Markdown file")
+        if rel in captured or not re.fullmatch(r"[0-9a-f]{40}", blob):
+            raise ValueError("duplicate capture or invalid Git blob")
+        if not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/blob/[0-9a-f]{40}/[^?#]+", source):
+            raise ValueError("capture source must be pinned to a full Git commit")
+        actual = root / rel
+        if actual.is_symlink() or not actual.resolve().is_relative_to(root.resolve()):
+            raise ValueError("capture escapes the scanned checkout")
+        raw = actual.read_bytes().replace(b"\r\n", b"\n")
+        canonical = b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw
+        if hashlib.sha1(canonical).hexdigest() != blob:
+            raise ValueError(f"capture changed: {rel}")
+        tracked = subprocess.run(["git", "--literal-pathspecs", "-C", str(root),
+                                  "ls-files", "-z", "--error-unmatch", "--", rel],
+                                 capture_output=True, text=True)
+        if tracked.returncode:
+            raise ValueError(f"capture is not tracked: {rel}")
+        captured[rel] = source
+    return captured
+
+
+def scan(root, owner, captures=None):
     global GH_URL, RAW_URL
     GH_URL, RAW_URL = build_patterns(owner)
     files = [f for f in subprocess.run(["git", "-C", str(root), "ls-files", "-z", "*.md"],
                                        capture_output=True, text=True).stdout.split("\0") if f]
     findings = []
     for f in files:
+        if captures and f in captures:
+            findings.append(("capture", "historical", f, 1, "reviewed source capture",
+                             "recorded source " + captures[f] + "; current links not checked"))
+            continue
         p = root / f
         try:
             text = strip_uncheckable(p.read_text(encoding="utf-8"))
@@ -377,13 +428,15 @@ def url_at(text, offset, url):
     return any(a <= offset - line_start < b for a, b in (u.span() for u in url.finditer(line)))
 
 
-def scan_skills(root, owner, manifest):
+def scan_skills(root, owner, manifest, captures=None):
     in_web_tools = manifest is not None and manifest.parent.parent == root
     known = manifest_names(manifest) if manifest else None
     files = [f for f in subprocess.run(["git", "-C", str(root), "ls-files", "-z", "*.md"],
                                        capture_output=True, text=True).stdout.split("\0") if f]
     findings = []
     for f in files:
+        if captures and f in captures:
+            continue
         if not (INSTRUCTION.search(f) or (in_web_tools and WEB_TOOLS_SKILL_FILE.match(f))):
             continue
         try:
@@ -413,7 +466,13 @@ def main(argv):
 
     root = Path(args[0] if args else ".").resolve()
     manifest = find_manifest(root)
-    findings = scan(root, owner) + scan_skills(root, owner, manifest)
+    capture_path = next((f.split("=", 1)[1] for f in flags if f.startswith("--captures=")), None)
+    try:
+        captures = load_captures(root, capture_path)
+    except (ValueError, OSError) as error:
+        print("FAIL: " + str(error), file=sys.stderr)
+        return 2
+    findings = scan(root, owner, captures) + scan_skills(root, owner, manifest, captures)
     if only_cross:
         findings = [x for x in findings if x[0] != "internal"]
 
@@ -442,6 +501,11 @@ def main(argv):
               f"{', '.join(sorted({x[5] for x in unver}))}")
         print("   Not evidence of a bad path. Check out the store, or set its "
               "$REPO_NAME, and rerun.")
+    historical = [x for x in findings if x[1] == "historical"]
+    if historical:
+        print(f"\n== historical: {len(historical)} unchanged source capture(s)")
+        for _, _, path, _, _, detail in historical:
+            print(f"  {path}: {detail}")
     print(f"\ndead-links: {len(dead)} dead, {len(unver)} unverifiable, "
           f"across {len(set(x[2] for x in findings))} file(s)")
     if check and dead:

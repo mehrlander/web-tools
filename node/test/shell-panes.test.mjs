@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { page, makeShell } from './shell.mjs';
 
 // The estate component's source, for the pill-row join below. Read as text for
@@ -37,7 +37,6 @@ const paneKeys = (src = page) =>
 
 test('every estateNav stop resolves to a pane that exists in the markup', () => {
   const { shell } = makeShell();
-  shell.proposalCount = 1;           // the one conditional stop, made visible
   const panes = paneKeys();
   const nav = shell.estateNav;
   assert.ok(nav.length >= 6, 'the nav carries the dashboard set');
@@ -111,7 +110,6 @@ test('every pill tap lands on its own pane, not merely on a method that exists',
 
 test('no pane is declared that the nav cannot reach', () => {
   const { shell } = makeShell();
-  shell.proposalCount = 1;
   shell.waitingCount = 1;
   // A nav entry reaches every view it declares, not just its primary one:
   // `views` is what navOn() highlights on, so it is what "reachable" means.
