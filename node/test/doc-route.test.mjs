@@ -3,11 +3,13 @@
 // by CI on a pull request. Each case is a throwaway origin, a clone of it, and
 // where a case needs one a user-call store beside the clone, since the router
 // reads only local git objects: staging refs from refs/remotes/origin, open
-// calls from the store's origin/main.
+// calls from the store's origin/main. The one network read, whether a staging
+// branch has an open pull request, goes to a fake `gh` first on PATH that
+// answers from `prs` (a staged branch not named there has an open one).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -29,11 +31,30 @@ function put(root, files) {
   }
 }
 
+// The fake gh: `gh api repos/o/r/pulls?...head=o%3A<branch>` prints one open
+// pull request, none, or fails, by PRS[branch]: 'open' (the default), 'closed',
+// 'merged', 'none' or 'error'. The API's state=open filter makes the middle
+// three the same empty list.
+const FAKE_GH = `#!/usr/bin/env python3
+import json, os, sys, urllib.parse
+q = urllib.parse.parse_qs(sys.argv[2].split("?", 1)[1])
+branch = q["head"][0].split(":", 1)[1]
+state = json.load(open(os.environ["FAKE_GH_PRS"])).get(branch, "open")
+if state == "error":
+    sys.exit("gh: HTTP 502")
+print(json.dumps([{"number": 1, "state": "open"}] if state == "open" else []))
+`;
+
 /** A sandbox: o/r.git as origin with `seed` on main, cloned to `work`; each
  *  entry of `staged` is a branch pushed with its files; `calls` go into a
- *  store beside the clone. */
-function sandbox({ seed = {}, staged = {}, calls = [] } = {}) {
+ *  store beside the clone; `prs` sets each staged branch's pull request state
+ *  for the fake gh. */
+function sandbox({ seed = {}, staged = {}, calls = [], prs = {} } = {}) {
   const box = mkdtempSync(join(tmpdir(), 'doc-route-'));
+  mkdirSync(join(box, 'bin'));
+  writeFileSync(join(box, 'bin', 'gh'), FAKE_GH);
+  chmodSync(join(box, 'bin', 'gh'), 0o755);
+  writeFileSync(join(box, 'prs.json'), JSON.stringify(prs));
   const origin = join(box, 'o', 'r.git');
   const work = join(box, 'work');
   mkdirSync(origin, { recursive: true });
@@ -67,7 +88,8 @@ function sandbox({ seed = {}, staged = {}, calls = [] } = {}) {
     git(store, 'push', '-q', 'origin', 'main');
     git(store, 'fetch', '-q', 'origin');
   }
-  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box };
+  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box, FAKE_GH_PRS: join(box, 'prs.json'),
+                PATH: `${join(box, 'bin')}:${process.env.PATH}` };
   const run = (args, input) => {
     const r = spawnSync('python3', [ROUTER, ...args], { cwd: work, encoding: 'utf8', env, input });
     return { status: r.status, out: r.stdout, err: r.stderr };
@@ -134,6 +156,58 @@ test('a staging ref that changes the document holds it: right there, wrong elsew
     assert.match(away.out, /claude\/docs-guide already holds it\. Edit it there, not on claude\/other/);
     assert.match(away.out, /Doc-branch-approved: "<the owner's words>" -> docs\/guide\.md/);
     assert.equal(s.run(['docs/other.md', '--branch', 'claude/other']).status, 0, 'a file the ref leaves alone is free');
+  } finally { s.done(); }
+});
+
+test('a staging branch holds the document only while it has an open pull request', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' },
+                      staged: { 'claude/docs-open': { [DOC]: 'o' }, 'claude/docs-closed': { [DOC]: 'c' },
+                                'claude/docs-merged': { [DOC]: 'm' }, 'claude/docs-none': { [DOC]: 'n' } },
+                      prs: { 'claude/docs-closed': 'closed', 'claude/docs-merged': 'merged', 'claude/docs-none': 'none' } });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/other']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /claude\/docs-open already holds it/);
+    assert.match(r.out, /held on claude\/docs-open: staging ref, open pull request/);
+    assert.doesNotMatch(r.out, /docs-closed|docs-merged|docs-none/, 'closed, merged and no-PR branches hold nothing');
+    assert.equal(s.run([DOC, '--branch', 'claude/docs-open']).status, 0);
+  } finally { s.done(); }
+});
+
+test('a pull request state that cannot be read keeps the branch holding, and says so', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' },
+                      staged: { 'claude/docs-a': { [DOC]: 'a' }, 'claude/docs-b': { [DOC]: 'b' } },
+                      prs: { 'claude/docs-b': 'error' } });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/other']);
+    assert.equal(r.status, 1);
+    assert.match(r.out, /More than one branch holds it \(claude\/docs-a, claude\/docs-b\)/);
+    assert.match(r.out, /held on claude\/docs-b: staging ref, pull request state unread/);
+    assert.match(r.out, /The pull request state of claude\/docs-b could not be read \(gh: HTTP 502\)/);
+  } finally { s.done(); }
+});
+
+test('a verdict reached without the store or a staging ref says so on its own line, and blocks nothing', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { [DOC]: 'y' } } });
+  try {
+    const noStore = s.run([DOC, '--branch', 'claude/docs/docs']);
+    assert.match(noStore.out, /Holders may be unseen \(open user calls were not read\), so this verdict was reached blind\./);
+    // A shallow clone: the staging ref's merge base is a graft point, so its diff is not read.
+    const shallow = join(s.box, 'shallow');
+    git(s.box, 'clone', '-q', '--depth', '1', `file://${join(s.box, 'o', 'r.git')}`, shallow);
+    git(shallow, 'fetch', '-q', '--depth', '1', 'origin', '+refs/heads/claude/docs-guide:refs/remotes/origin/claude/docs-guide');
+    git(shallow, 'checkout', '-q', '-b', 'claude/work');
+    const r = spawnSync('python3', [ROUTER, DOC], { cwd: shallow, encoding: 'utf8',
+      env: { ...ENV, CLAUDE_PROJECT_DIR: shallow, FAKE_GH_PRS: join(s.box, 'prs.json'), PATH: `${join(s.box, 'bin')}:${process.env.PATH}` } });
+    assert.equal(r.status, 0, 'blind is advice, not a refusal');
+    assert.match(r.stdout, /No branch holds it yet\..* Holders may be unseen \(open user calls were not read; 1 staging ref\(s\) have no merge base here\)/);
+  } finally { s.done(); }
+});
+
+test('a verdict with the store read and every ref read says nothing about blindness', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, calls: [call('claude/feature', 'docs/other.md')] });
+  try {
+    assert.doesNotMatch(s.run([DOC, '--branch', 'claude/x']).out, /unseen/);
   } finally { s.done(); }
 });
 
@@ -249,6 +323,34 @@ test('commit-consent refuses a document another branch holds, and the escape tra
   } finally { s.done(); }
 });
 
+test('commit-consent passes a commit that returns a held document to main, and still refuses a real edit', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const first = s.commit({ [DOC]: 'z' }, 'Reword\n\nDoc-branch-approved: "keep it here" -> docs/guide.md\n');
+    assert.equal(first.status, 0, first.err);
+    s.git('commit', '-qm', 'Reword\n\nDoc-branch-approved: "keep it here" -> docs/guide.md');
+    const back = s.commit({ [DOC]: 'x' }, 'Return the guide to main\n');
+    assert.equal(back.status, 0, back.err);
+    assert.match(back.err, /Note: returns docs\/guide\.md to origin\/main's copy; this branch stops holding it\./);
+    assert.doesNotMatch(back.err, /Commit rejected/);
+    const edit = s.commit({ [DOC]: 'w' }, 'Reword again\n');
+    assert.equal(edit.status, 1, 'a real edit on a branch that does not hold the document');
+    assert.match(edit.err, /Commit rejected: another branch holds docs\/guide\.md/);
+  } finally { s.done(); }
+});
+
+test('commit-consent passes deleting a document main does not have', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { 'docs/extra.md': 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work', 'origin/claude/docs-guide');
+    s.git('rm', '-q', 'docs/extra.md');
+    const r = s.commit({}, 'Drop the extra page\n');
+    assert.equal(r.status, 0, r.err);
+    assert.match(r.err, /Note: returns docs\/extra\.md to origin\/main's copy/);
+  } finally { s.done(); }
+});
+
 test('CI fails a pull request whose document another branch holds, unless a commit carries the escape', () => {
   const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { [DOC]: 'y' } } });
   try {
@@ -259,6 +361,8 @@ test('CI fails a pull request whose document another branch holds, unless a comm
     assert.equal(fail.status, 1, fail.out);
     assert.match(fail.out, /::error file=docs\/guide\.md::claude\/docs-guide already holds it/);
     assert.match(fail.out, /::notice file=docs\/guide\.md::No approval trailer/);
+    assert.match(fail.out, /Holders may be unseen \(open user calls are not read in CI\)/, 'CI names the unread store as by design');
+    assert.doesNotMatch(fail.out, /No user-call store checkout was found/);
     s.git('commit', '-q', '--allow-empty', '-m', 'Note\n\nDoc-branch-approved: "fold it in" -> docs/guide.md');
     assert.equal(s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']).status, 0);
     const own = s.run(['--ci', 'main', 'origin/claude/docs-guide', '--branch', 'claude/docs-guide']);

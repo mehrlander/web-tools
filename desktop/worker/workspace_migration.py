@@ -31,6 +31,9 @@ LOCK_FILE = 'workspace-layout.transaction.lock'
 MAX_STATE_BYTES = 1_048_576
 MAX_ENTRIES = 100_000
 MAX_SCAN_SECONDS = 120
+# Ordinary admission must leave room for one bounded scan plus a minute of
+# checks. This is a freshness margin, never an operation timeout or renewal.
+CANONICAL_MIN_REMAINING_SECONDS = MAX_SCAN_SECONDS + 60
 MAX_PLAN_AGE = 900
 MAX_CHECKOUTS = 256
 MAX_DISCOVERY_CHILDREN = 4096
@@ -194,6 +197,41 @@ def _reference(value, base):
     return os.path.normcase(str(_reference_path(value, base))).replace('\\', '/').casefold().rstrip('/')
 
 
+def _isolated_missing_admin(value, base, protected):
+    """Recognize only an absent, absolute foreign administration directory.
+
+    Missing metadata is not global coverage. Existing directories still need
+    their normal commondir inspection, and an ambiguous path cannot be isolated.
+    """
+    if (not isinstance(value, str) or not value or len(value) > 4096
+            or any(ord(character) < 32 for character in value)):
+        return None
+    normalized = value.replace('\\', '/')
+    if any(part in ('.', '..') for part in normalized.split('/')):
+        return None
+    if os.name == 'nt':
+        if not re.match(r'^[A-Za-z]:/', normalized) and not re.match(r'^/mnt/[A-Za-z]/', normalized):
+            return None
+    elif not normalized.startswith('/'):
+        return None
+    # The shared resolver checks every existing raw component for files,
+    # reparse points and unreadability before canonicalizing a missing tail.
+    target = _reference_path(value, base)
+    try:
+        target.lstat()
+        return None
+    except FileNotFoundError:
+        pass
+    except OSError:
+        raise MigrationError('consumer-evidence-unavailable') from None
+    scopes = [_reference(str(path), base) for path in protected]
+    for candidate in (_reference(str(target), base), _reference(str(base), base)):
+        if any(candidate == scope or candidate.startswith(scope + '/') or scope.startswith(candidate + '/')
+               for scope in scopes):
+            return None
+    return target
+
+
 def _consumer_checkouts(root):
     """Include archived/staged consumers, stopping at checkout metadata roots."""
     started, inspected = time.monotonic(), 0
@@ -246,8 +284,10 @@ def _consumer_checkouts(root):
 
 def _consumers(root, source, original_source=None):
     stores = {_reference(str(item / '.git'), root) for item in (source, original_source or source)}
+    protected = (source, original_source or source)
+    isolated = []
 
-    def read_reference(record, base, prefix=''):
+    def read_reference(record, base, prefix='', *, text=False):
         try:
             info = record.lstat()
             if (stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400
@@ -264,7 +304,7 @@ def _consumers(root, source, original_source=None):
                 value = value[len(prefix):]
             if not value or '\n' in value or '\0' in value:
                 raise MigrationError('consumer-evidence-unavailable')
-            return _reference_path(value, base)
+            return value if text else _reference_path(value, base)
         except FileNotFoundError:
             if prefix:
                 raise MigrationError('consumer-evidence-unavailable') from None
@@ -285,11 +325,21 @@ def _consumers(root, source, original_source=None):
         if _same(checkout, source):
             continue
         marker = checkout / '.git'
-        admin = read_reference(marker, checkout, 'gitdir: ') if marker.is_file() else marker
+        if marker.is_file():
+            raw = read_reference(marker, checkout, 'gitdir: ', text=True)
+            absent = _isolated_missing_admin(raw, checkout, protected)
+            if absent is not None:
+                isolated.append({'checkout': str(checkout), 'administrationPath': str(absent),
+                                 'reason': 'missing-unrelated-administration'})
+                continue
+            admin = _reference_path(raw, checkout)
+        else:
+            admin = marker
         admin = inspect_directory(admin)
         common = read_reference(admin / 'commondir', admin)
         if common is not None:
             inspect_directory(common)
+    return {'isolatedDanglingConsumers': sorted(isolated, key=lambda row: row['checkout'].casefold())}
 
 
 def _git_state(path):
@@ -379,12 +429,26 @@ def _inventory(path):
     return {'files': files, 'bytes': total, 'entries': len(rows), 'metadataDigest': _digest(rows)}
 
 
-def _activity(path, profile, state, activity_probe):
+def _activity(path, profile, state, activity_probe, *, canonical_primary=False):
     try:
-        value = (activity_probe or workspace_activity.probe)(path, profile, state=state)
+        before = None
+        if canonical_primary and activity_probe is None:
+            actual_profile = Path(profile) if profile is not None else Path.home()
+            before = workspace_activity.canonical_interruption_deadline(actual_profile, path, state)
+            if before is not None and before['remainingSeconds'] < CANONICAL_MIN_REMAINING_SECONDS:
+                return {'allow': False, 'reason': 'activity-uncertain'}
+        if before is None:
+            value = (activity_probe or workspace_activity.probe)(path, profile, state=state)
+        else:
+            value = workspace_activity.probe(path, profile, state=state, canonical_scope='ordinary-primary')
         if not isinstance(value, dict) or value.get('allow') is not True:
             reason = value.get('reason') if isinstance(value, dict) else None
             return {'allow': False, 'reason': reason if reason in workspace_activity.REASONS else 'activity-unavailable'}
+        if before is not None:
+            after = workspace_activity.canonical_interruption_deadline(actual_profile, path, state)
+            if (after is None or after['receiptFingerprint'] != before['receiptFingerprint']
+                    or after['remainingSeconds'] < CANONICAL_MIN_REMAINING_SECONDS):
+                return {'allow': False, 'reason': 'activity-uncertain'}
         return {'allow': True, 'reason': None}
     except Exception:
         return {'allow': False, 'reason': 'activity-unavailable'}
@@ -415,7 +479,7 @@ def create_plan(root, state, source, *, profile=None, activity_probe=None):
         layout = _load_state(root, state)
         _require_alias_available(layout, result['destination'], source)
         identity = _git_state(path)
-        _consumers(root, path)
+        consumer_evidence = _consumers(root, path)
         if identity['repository'].split('/')[-1].casefold() != source.casefold():
             raise MigrationError('repository-container-name-mismatch')
         if any(repo.casefold() == identity['repository'] for repo in layout['maintenance']):
@@ -423,8 +487,9 @@ def create_plan(root, state, source, *, profile=None, activity_probe=None):
         result.update(repository=identity['repository'], rootIdentity=_identity(root), sourceIdentity=_identity(path),
                       gitIdentity=_identity(path / '.git'), git=identity, inventory=_inventory(path),
                       layoutDigest=_digest(layout), writerProtocol=1,
-                      writerStoreIdentity=workspace_writer.store_identity(path / '.git'))
-        result['activity'] = _activity(path, profile, state, activity_probe)
+                      writerStoreIdentity=workspace_writer.store_identity(path / '.git'),
+                      consumerEvidence=consumer_evidence)
+        result['activity'] = _activity(path, profile, state, activity_probe, canonical_primary=True)
         if not result['activity']['allow']:
             result['reasons'].append(result['activity']['reason'])
         try:
@@ -591,7 +656,9 @@ def _matches(plan, root, path):
         raise MigrationError('git-state-changed')
     if _inventory(path) != plan['inventory']:
         raise MigrationError('contents-changed')
-    _consumers(root, path, root / plan['source'])
+    consumers = _consumers(root, path, root / plan['source'])
+    if plan.get('consumerEvidence') is not None and consumers != plan['consumerEvidence']:
+        raise MigrationError('consumer-evidence-changed')
 
 
 @contextmanager
@@ -673,7 +740,7 @@ def apply_plan(plan, owner, *, root=None, state=None, profile=None, activity_pro
         _atomic_json(journal_path, journal)
         if checkpoint:
             checkpoint('planned')
-        initial_activity = _activity(source, profile, state, activity_probe)
+        initial_activity = _activity(source, profile, state, activity_probe, canonical_primary=True)
         if not initial_activity['allow']:
             journal.update(phase='rolled-back', updatedAt=_stamp())
             _atomic_json(journal_path, journal)
@@ -698,12 +765,12 @@ def apply_plan(plan, owner, *, root=None, state=None, profile=None, activity_pro
             # The normal updater lock is held as well as the layout transaction
             # lock. The published maintenance flag protects the new common path.
             with repository_sync._lock(state, source / '.git'):
-                activity = _activity(source, profile, state, activity_probe)
+                activity = _activity(source, profile, state, activity_probe, canonical_primary=True)
                 journal['activity'] = activity
                 if not activity['allow']:
                     raise MigrationError(activity['reason'])
                 _matches(plan, root, source)
-                activity = _activity(source, profile, state, activity_probe)
+                activity = _activity(source, profile, state, activity_probe, canonical_primary=True)
                 if not activity['allow']:
                     raise MigrationError(activity['reason'])
                 holding.mkdir()

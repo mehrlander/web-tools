@@ -425,7 +425,7 @@ test('the conversation icon family reads its glyphs from CONVERSATION.md, on dem
   assert.equal(data.convRules, null, 'the doc is not fetched until the Icons tab asks');
   await data.loadConvRules();
   assert.equal(data.CONV_DOC, 'docs/CONVERSATION.md');
-  const bullets = [...surfDoc.split('\n---\n')[1].matchAll(/^\* \*\*(.+?)\*\*/gm)].map(m => m[1]);
+  const bullets = [...surfDoc.slice(surfDoc.indexOf('\n## ')).matchAll(/^\* \*\*(.+?)\*\*/gm)].map(m => m[1]);
   assert.deepEqual([...data.convRules.map(p => p.lead)], bullets, 'one rule per bullet, in the doc\'s order');
   const rule = (t) => data.convRules.find(p => p.title === t);
   assert.equal(rule('Open the branch').glyph, '🌿', 'the glyph that ends a lead-in is drawn apart');
@@ -984,8 +984,8 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   await tick(2);
   assert.equal(d2.mapTab, 'docs');
   assert.equal(d2.displayTab, 'docs');
-  assert.equal(JSON.stringify(d2.subviews.map(s => s.k)), JSON.stringify(['docs', 'growth', 'policy', 'themes', 'glossary', 'comments']),
-    'Docs exposes Inventory first, then Growth, Policy, Themes, Glossary and Comments; Registries moved to Data on 2026-10-23');
+  assert.equal(JSON.stringify(d2.subviews.map(s => s.k)), JSON.stringify(['docs', 'growth', 'policy', 'themes', 'glossary', 'comments', 'categories']),
+    'Docs exposes Inventory first, then Growth, Policy, Themes, Glossary, Comments and Categories; Registries moved to Data on 2026-10-23');
   assert.deepEqual([...taps], ['docs'], 'the shell is told, so the URL gets stamped');
   assert.ok(d2.docsReg, 'the tab fetched its own manifest');
 
