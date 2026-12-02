@@ -1,7 +1,7 @@
 # Antigravity Local Environment
 
 What the Google Antigravity **local host environment** is, how its engine and
-storage operate on the machine, and how state persists across sessions. It runs
+storage operate on the machine, and how state persists across sessions. Antigravity runs
 on the Lenovo, described in the `lenovo` row of [`docs/machines.csv`](../machines.csv).
 *(verified 2026-10-01)*
 
