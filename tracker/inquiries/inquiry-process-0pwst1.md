@@ -51,15 +51,42 @@ The question arose in the [Discovery standing session](https://claude.ai/code/se
   4. Not yet answered: after questions 1 to 3 settle the path.
   5. Step 7 states the brief's contents itself (the record, its Goal, the questions to start with, the first `Next:`) and names `work-caster` only once that skill is on main.
 
+- Sessions standing session (lead), 2026-12-02, question 4, by a Sessions worker. The diagram is a Mermaid flowchart, which GitHub and the session page render from Markdown, placed in the skill under its Premise so it sits beside the steps it draws. The process definition merged in [web-tools#1551](https://github.com/mehrlander/web-tools/pull/1551) calls a process something that starts, follows steps and produces something; the chart draws those three for an inquiry. The diagram skills survey (web-tools-private#228) is still an open draft and names no house diagram form, so the chart does not wait on it. The draft, for the owner to look at before it is staged:
+
+  ```mermaid
+  flowchart TD
+    A[A session asks a question several sessions take positions on] --> B[Opener: inquiry_check.py related, then mint]
+    B --> C{A program fits?}
+    C -- yes --> D[status: draft, lead: that program's standing session, brief by message]
+    C -- no --> E[status: open, the opener leads]
+    D -- lead takes it up --> E
+    D -. unanswered at the lead's next start .-> H[inquiry-pending hook names the draft]
+    E --> F[Positions, one per session]
+    F --> G[Owner decides, by user call or message]
+    G --> L[Landing: pull requests and documentation calls]
+    L --> X{Goal met, overtaken or moot?}
+    X -- met --> Y[closed]
+    X -- overtaken or moot --> Z[dropped]
+  ```
+
 ## Decisions
 
 - Question 2, (A): a `draft` status that the lead changes to `open` on taking the record up. The owner, [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), 2026-12-02 01:01Z: "I hate your suggestion and the reasoning for it. ... go with option A." It answers [⚖️ the call](https://mehrlander.github.io/web-tools/pages/session.html#id=28cc5a0f&user-call=inquiry-taken), which had recommended a `taken:` date instead.
+
+## Landing
+
+Read 2026-12-02 08:55Z.
+
+- [web-tools#1656](https://github.com/mehrlander/web-tools/pull/1656): the owner's choice for question 2, in the test, `inquiry_check.py`, the Inquiries view, and the `inquiry-pending.py` SessionStart hook. Merged 2026-12-02.
+- [web-tools#1693](https://github.com/mehrlander/web-tools/pull/1693): the skill's wording for the `draft` status, on the folder branch `claude/docs/skills.inquiries`. Open draft. It carries the four edits of [⚖️ Apply 4 edits to skills/inquiries/SKILL.md for the draft status?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/9a37545d-inquiries-draft-wording.json), open.
+- [web-tools#1611](https://github.com/mehrlander/web-tools/pull/1611): the `work-caster` skill that step 7 names, on `claude/docs/skills.work-caster`. Open draft; not on `main`.
 
 ## Related
 
 - [observable-summary](observable-summary-bcozwv.md): the record whose opening raised this question.
 - [inquiry-branch](inquiry-branch-f1qjbx.md): another open question about the inquiry process, led by the same session.
 - [program-processes](program-processes-xs5vkz.md): one definition of a process for the estate, of which this path is an instance.
+- [closing-link](closing-link-ygrtsa.md): a record taken up by this record's lead, an instance of the path.
 
 ## Progress log
 
@@ -67,3 +94,4 @@ The question arose in the [Discovery standing session](https://claude.ai/code/se
 - 2026-12-01 ~23:15Z: The Sessions standing session took the record up and recorded its position on questions 1 to 3 and 5. Next: the owner answers the decision call on questions 2 and 3; then Sessions drafts step 7, the `taken:` key in the test and `inquiry_check.py`, and the hook.
 - 2026-12-02: The owner chose (A), a `draft` status, for question 2; the `taken:` key this record carried is removed. The Sessions position on question 3 stands with the hook reading `status: draft` and `lead:` instead. Next: a Sessions worker adds `draft` to the test, `inquiry_check.py`, the Inquiries view and the skill, and drafts the session-start hook.
 - 2026-12-02: A Sessions worker opened [web-tools#1656](https://github.com/mehrlander/web-tools/pull/1656) (draft, CI green): the record test accepts `draft` and requires `lead:` on it; `inquiry_check.py state` lists drafts with lead and last log age, and `pending <session>` lists one session's drafts; the Inquiries view shows drafts first under "Sent to lead"; the `inquiry-pending.py` SessionStart hook names a lead's drafts at start. The skill wording is filed as documentation user call `9a37545d-inquiries-draft-wording`; its edit is not yet committed on a staging branch, because the retired `claude/docs/skills.tend` still reads as holding `skills/inquiries/SKILL.md`. Next: the Sessions standing session clears that branch so the wording can be staged; the owner answers the call and reviews #1656.
+- 2026-12-02: A Sessions worker staged the four wording edits on `claude/docs/skills.inquiries` and opened [web-tools#1693](https://github.com/mehrlander/web-tools/pull/1693). The blocker logged above is gone: `doc-route.py` now counts a staging branch as a holder only while its pull request is open, and `claude/docs/skills.tend` has none. The call `9a37545d-inquiries-draft-wording` now names that branch in place of `main`. Added a Sessions position on question 4 with a draft flowchart. Question 5 stands as Sessions proposed: `work-caster` is still not on `main` (web-tools#1611 open), so step 7 should state the brief's contents itself; that edit waits until the owner answers the wording call, so the two do not collide on one passage. Added closing-link to Related, which links here. Next: the owner answers the wording call and looks at the flowchart; once both settle, a Sessions worker stages the flowchart and the step 7 wording on web-tools#1693 with a documentation call.
