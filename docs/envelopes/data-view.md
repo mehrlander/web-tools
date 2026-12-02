@@ -1,21 +1,22 @@
 # Data view: the payload contract
 
-🔷 [pages/data-view.html](https://mehrlander.github.io/web-tools/pages/data-view.html) renders **data**, where toss-render's other modes render a page: a CSV, a JSON array, a markdown file, a text log. It is the renderer behind the `#data=` toss route, and it is thin on purpose. The presentation is the shared multi-mode viewer ([`lib/alpineComponents/viewer.js`](../../lib/alpineComponents/viewer.js)), so the mode strip, Tabulator table, JSON tree, markdown preview, syntax highlighting, and GitHub and Raw links all come from the component every other page uses.
+The `#data=` route in [Toss Render](https://mehrlander.github.io/web-tools/pages/toss-render.html) reads files directly through the shared [viewer](../../lib/alpineComponents/viewer.js): tables, JSON trees, Markdown, source text and supported document previews. [The data-view component](../../lib/alpineComponents/data-view.js) handles payloads and item selection. Existing [data-view.html](https://mehrlander.github.io/web-tools/pages/data-view.html) links forward into Toss Render.
 
 ## Delivery
 
-First match wins:
+Link forms:
 
 | channel | form | use when |
 | --- | --- | --- |
-| `#data=<spec>` | the toss route: `…/toss-render.html#data=<owner>/<repo>[@<ref>]:<path>` | the shortest link to a committed file; resolves into this page's `?src=` |
-| `?src=<spec>` | fetched via the contents API; a plain path is this repo, or `owner/repo[@ref]:path` | reaching the page directly, or linking a specific view of it |
-| `#gz=<base64url>` | gzipped payload in the fragment | data with no committed home; private-safe, since the fragment never reaches a server |
+| `#data=<spec>` | `…/toss-render.html#data=<owner>/<repo>[@<ref>]:<path>` | a committed file, read through the contents API |
+| `#data=inline#gz=<base64url>` | a gzipped file payload carried in the toss fragment | content with no committed home; the fragment never reaches a server |
+| `?src=<spec>` on `data-view.html` | a plain path is this repo, or `owner/repo[@ref]:path` | an existing link; forwards to the `#data=` route |
+| `#gz=<base64url>` on `data-view.html` | gzipped payload in the fragment | an existing inline-content link; forwards to the inline route |
 | (none) | a built-in demo envelope | schema demo, page development |
 
-`#data=` is shorthand, not a separate path: toss-render resolves it onto `?src=` and never opens the payload. Same token gate as `#gh=` (a private file needs the viewer's stored token); for a token-less reader, send the bytes inline with `#gz=` instead. Files over 1 MB work: the page falls back to the git blobs API the way `gh.get` does.
+At actual width, Toss Render mounts the shared viewer in its own document for `#data=`. Forced-width previews frame the unified host so responsive layout sees the requested viewport. A private source needs the reader's stored token; inline content needs none. Files over 1 MB use the git blobs API when the contents response omits their bytes. Toss Render's plain `#gz=` and `#html=` remain HTML-page delivery modes.
 
-Resolving that way makes this page the document toss-render mounted, which is not the same as the thing addressed. The shell says so: it stamps the **envelope** as the toss subject and carries this page as `via`, so the drawer around the frame names the file being read rather than the reader. Only the take actions follow `via`, since they operate on this page's DOM. See [`docs/APP.md`](../APP.md) under Page controls.
+The FAB names the selected file and its source version. An inline item has no repository address. Capture and inspection target the file-viewing area.
 
 ## Addressing an item
 
@@ -37,7 +38,7 @@ Selecting an item **writes the address back**, so the URL always names what is o
 
 Only the position is written when a name would be ambiguous, and only a name when it reads back as that item, so the address is one the page has verified rather than one it assumed.
 
-The vocabulary belongs to the **envelope**, not to the page, so both directions live in [`lib/kits/data-payload.js`](../../lib/kits/data-payload.js) (`DataPayload.resolveItem`, `.addressItem`) beside the rest of what an item means, and `npm test` holds them. The page owns only the location read and write, which needs a browser: that half is held by [`node/render/scenarios/data-view-item.mjs`](../../node/render/scenarios/data-view-item.mjs) directly and [`data-view-item-tossed.mjs`](../../node/render/scenarios/data-view-item-tossed.mjs) through a toss.
+The item vocabulary lives in [`lib/kits/data-payload.js`](../../lib/kits/data-payload.js) (`DataPayload.resolveItem`, `.addressItem`). The data-view component reports the selected item, and Toss Render writes its address. Browser scenarios cover [existing Data View links](../../node/render/scenarios/data-view-item.mjs) and [toss links](../../node/render/scenarios/data-view-item-tossed.mjs).
 
 The viewport toggles are not part of this vocabulary. `bleed` is a preference about the reader's screen, not about what is being read, and would ride along on every copied link.
 
@@ -83,10 +84,12 @@ Omit it and the page picks by content, not just extension:
 | payload | opens in |
 | --- | --- |
 | `.csv`, `.tsv` | table |
-| `.json` starting with `[` | table |
+| `.json` containing a nonempty array of records | table |
 | other `.json` | tree |
 | `.md` | preview |
-| anything else | raw |
+| recognized source code | code, with syntax highlighting |
+| supported images, PDFs and Office files | the corresponding preview |
+| other content | raw text |
 
 Every other available mode stays one tap away in the viewer's own header, so the pick is a starting point rather than a decision made for the reader.
 

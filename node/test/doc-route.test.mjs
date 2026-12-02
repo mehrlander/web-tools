@@ -1,0 +1,282 @@
+// skills/hooks/doc-route.py: where a documentation file is edited, asked by the
+// PreToolUse hook before the first edit, by commit-consent.py at a commit, and
+// by CI on a pull request. Each case is a throwaway origin, a clone of it, and
+// where a case needs one a user-call store beside the clone, since the router
+// reads only local git objects: staging refs from refs/remotes/origin, open
+// calls from the store's origin/main.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { repoRoot } from '../repo-root.mjs';
+
+const ROUTER = join(repoRoot, 'skills/hooks/doc-route.py');
+const GATE = join(repoRoot, 'skills/hooks/commit-consent.py');
+const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't',
+              GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
+
+function git(cwd, ...args) {
+  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: ENV });
+  if (r.status) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
+  return r.stdout;
+}
+function put(root, files) {
+  for (const [p, body] of Object.entries(files)) {
+    mkdirSync(join(root, dirname(p)), { recursive: true });
+    writeFileSync(join(root, p), body);
+  }
+}
+
+/** A sandbox: o/r.git as origin with `seed` on main, cloned to `work`; each
+ *  entry of `staged` is a branch pushed with its files; `calls` go into a
+ *  store beside the clone. */
+function sandbox({ seed = {}, staged = {}, calls = [] } = {}) {
+  const box = mkdtempSync(join(tmpdir(), 'doc-route-'));
+  const origin = join(box, 'o', 'r.git');
+  const work = join(box, 'work');
+  mkdirSync(origin, { recursive: true });
+  git(origin, 'init', '-q', '--bare', '-b', 'main');
+  git(box, 'clone', '-q', origin, work);
+  git(work, 'checkout', '-q', '-b', 'main');
+  put(work, { 'README.md': 'x\n', ...seed });
+  git(work, 'add', '-A');
+  git(work, 'commit', '-qm', 'seed');
+  git(work, 'push', '-q', 'origin', 'main');
+  for (const [branch, files] of Object.entries(staged)) {
+    git(work, 'checkout', '-q', '-b', branch, 'main');
+    put(work, files);
+    git(work, 'add', '-A');
+    git(work, 'commit', '-qm', branch);
+    git(work, 'push', '-q', 'origin', branch);
+  }
+  git(work, 'checkout', '-q', 'main');
+  git(work, 'fetch', '-q', 'origin');
+  if (calls.length) {
+    const sorigin = join(box, 's', 'store.git');
+    const store = join(box, 'store');
+    mkdirSync(sorigin, { recursive: true });
+    git(sorigin, 'init', '-q', '--bare', '-b', 'main');
+    git(box, 'clone', '-q', sorigin, store);
+    git(store, 'checkout', '-q', '-b', 'main');
+    put(store, { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls' }) });
+    for (const c of calls) put(store, { [`user-calls/${c.id}.json`]: JSON.stringify(c) });
+    git(store, 'add', '-A');
+    git(store, 'commit', '-qm', 'calls');
+    git(store, 'push', '-q', 'origin', 'main');
+    git(store, 'fetch', '-q', 'origin');
+  }
+  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box };
+  const run = (args, input) => {
+    const r = spawnSync('python3', [ROUTER, ...args], { cwd: work, encoding: 'utf8', env, input });
+    return { status: r.status, out: r.stdout, err: r.stderr };
+  };
+  const hook = (rel, session = 's1') => {
+    const r = run(['--hook'], JSON.stringify({ session_id: session, tool_input: { file_path: join(work, rel) } }));
+    return { ...r, json: r.out.trim() ? JSON.parse(r.out).hookSpecificOutput : null };
+  };
+  const commit = (files, msg) => {
+    put(work, files);
+    git(work, 'add', '-A');
+    writeFileSync(join(box, 'MSG'), msg);
+    const r = spawnSync('python3', [GATE, join(box, 'MSG')], { cwd: work, encoding: 'utf8', env });
+    return { status: r.status, err: r.stderr };
+  };
+  return { box, work, run, hook, commit, git: (...a) => git(work, ...a),
+           done: () => rmSync(box, { recursive: true, force: true }) };
+}
+
+const DOC = 'docs/guide.md';
+const call = (branch, path = DOC) => ({ id: 'abcd1234-guide', kind: 'documentation', status: 'open',
+                                        question: 'Reword the guide?', file: `o/r@${branch}:${path}` });
+
+test('a file that is not documentation routes nowhere and exits 0', () => {
+  const s = sandbox({ seed: { 'src/a.js': 'x' } });
+  try {
+    const r = s.run(['src/a.js']);
+    assert.equal(r.status, 0);
+    assert.match(r.out, /is not documentation/);
+  } finally { s.done(); }
+});
+
+test('a document no branch holds gets its folder branch, flattened so refs cannot nest', () => {
+  const s = sandbox({ seed: { [DOC]: 'x', '.claude/agents/seat.md': 'x', 'CLAUDE.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const r = s.run([DOC]);
+    assert.equal(r.status, 0, 'advice, not a refusal');
+    assert.match(r.out, /No branch holds it yet\. Stage the edit on claude\/docs\/docs, its folder's branch/);
+    assert.match(s.run(['.claude/agents/seat.md']).out, /claude\/docs\/claude\.agents/);
+    assert.match(s.run(['CLAUDE.md']).out, /claude\/docs\/root/);
+    assert.match(r.out, /1\. Edit it only with the owner's specific permission/);
+    assert.match(r.out, /Follow doc-craft for the wording/);
+  } finally { s.done(); }
+});
+
+test('on main the route names the branch to use and exits 1', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' } });
+  try {
+    const r = s.run([DOC]);
+    assert.equal(r.status, 1);
+    assert.match(r.out, /Do not edit it on main\. Edit it on claude\/docs\/docs\./);
+  } finally { s.done(); }
+});
+
+test('a staging ref that changes the document holds it: right there, wrong elsewhere', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { [DOC]: 'y' } } });
+  try {
+    const there = s.run([DOC, '--branch', 'claude/docs-guide']);
+    assert.equal(there.status, 0, there.out);
+    assert.match(there.out, /Edit it here, on claude\/docs-guide/);
+    const away = s.run([DOC, '--branch', 'claude/other']);
+    assert.equal(away.status, 1);
+    assert.match(away.out, /claude\/docs-guide already holds it\. Edit it there, not on claude\/other/);
+    assert.match(away.out, /Doc-branch-approved: "<the owner's words>" -> docs\/guide\.md/);
+    assert.equal(s.run(['docs/other.md', '--branch', 'claude/other']).status, 0, 'a file the ref leaves alone is free');
+  } finally { s.done(); }
+});
+
+test('an open documentation call holds the document on the branch its file names', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, calls: [call('claude/feature')] });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/elsewhere']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /held on claude\/feature: user call abcd1234-guide/);
+    assert.equal(s.run([DOC, '--branch', 'claude/feature']).status, 0);
+  } finally { s.done(); }
+});
+
+test('two holders are flagged on every branch, theirs included', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-a': { [DOC]: 'a' }, 'claude/docs-b': { [DOC]: 'b' } } });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/docs-a']);
+    assert.equal(r.status, 1);
+    assert.match(r.out, /More than one branch holds it \(claude\/docs-a, claude\/docs-b\)/);
+  } finally { s.done(); }
+});
+
+test('a new document stays on its work branch', () => {
+  const s = sandbox();
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const r = s.run(['docs/fresh.md']);
+    assert.equal(r.status, 0);
+    assert.match(r.out, /It is new, so it stays on claude\/work/);
+  } finally { s.done(); }
+});
+
+test('a same-folder coupling is named, and the folder branch carries both', () => {
+  const s = sandbox({ seed: { '.web-tools.json': JSON.stringify({ projects: [{ path: 'programs/p' }] }),
+                            'programs/p/README.md': 'x', 'programs/p/manager.md': 'x' } });
+  try {
+    assert.match(s.run(['programs/p/README.md', '--branch', 'claude/x']).out,
+                 /programs-manifest\.test\.mjs couples it with programs\/p\/manager\.md; the folder branch carries both/);
+  } finally { s.done(); }
+});
+
+test('the program whose governs list names the file is shown with its reviewers', () => {
+  const manifest = JSON.stringify({ programs: [{ name: 'c', label: 'Content', governs: ['docs/'], reviewers: ['portable:peeves-critic'] },
+                                               { name: 'd', label: 'Deep', governs: ['docs/guide.md'], reviewers: ['x'] }] });
+  const s = sandbox({ seed: { '.web-tools.json': manifest, [DOC]: 'x', 'docs/b.md': 'x' } });
+  try {
+    assert.match(s.run([DOC]).out, /Governed by the Deep program; reviewers: x\./, 'the longest match wins');
+    assert.match(s.run(['docs/b.md']).out, /Governed by the Content program; reviewers: portable:peeves-critic\./);
+  } finally { s.done(); }
+});
+
+test('the hook holds back the first edit of a document once, with the route, then lets it through', () => {
+  const s = sandbox({ seed: { [DOC]: 'x', 'src/a.js': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const first = s.hook(DOC);
+    assert.equal(first.status, 0);
+    assert.equal(first.json.permissionDecision, 'deny');
+    assert.match(first.json.permissionDecisionReason, /^Not a refusal: doc-route held this edit once/);
+    assert.match(first.json.permissionDecisionReason, /docs\/guide\.md is documentation/);
+    assert.equal(s.hook(DOC).json, null, 'the retry passes silently on a right branch');
+    assert.equal(s.hook(DOC, 's2').json.permissionDecision, 'deny', 'another session hears it');
+    assert.equal(s.hook('src/a.js').json, null, 'not documentation');
+  } finally { s.done(); }
+});
+
+test('after the first edit, a wrong branch still adds the route as context', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    s.hook(DOC);
+    const again = s.hook(DOC);
+    assert.equal(again.json.permissionDecision, undefined);
+    assert.match(again.json.additionalContext, /claude\/docs-guide already holds it/);
+  } finally { s.done(); }
+});
+
+// What warn-governing-docs.sh used to classify after the edit is now asked of
+// governing-docs.py before it, so its cases are asserted here, through the hook.
+test('the documentation test is governing-docs.py: research, generated files and free folders are silent', () => {
+  const manifest = JSON.stringify({ research: [{ path: 'docs/lab/findings.md' }, { path: 'docs/probes/README.md' }],
+                                    projects: [{ path: 'projects/wps' }] });
+  const s = sandbox({ seed: { '.web-tools.json': manifest, '.gitattributes': 'docs/index.md edit=regenerated\n',
+                              'docs/lab/findings.md': 'x', 'docs/probes/run.md': 'x', 'docs/probes2/run.md': 'x',
+                              'docs/index.md': 'x', 'docs/made.md': '<!-- generated by build.mjs -->\nx',
+                              'projects/wps/README.md': 'x', 'projects/other/README.md': 'x', 'chron/day.md': 'x',
+                              'lists/rules.json': JSON.stringify({ edit: 'propose', items: [] }),
+                              'lists/jot.json': JSON.stringify({ items: [] }), 'skills/x/SKILL.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const denied = (rel) => s.hook(rel, rel).json?.permissionDecision === 'deny';
+    for (const rel of ['docs/probes2/run.md', 'projects/wps/README.md', 'lists/rules.json', 'skills/x/SKILL.md'])
+      assert.ok(denied(rel), `${rel} is documentation`);
+    for (const rel of ['docs/lab/findings.md', 'docs/probes/run.md', 'docs/index.md', 'docs/made.md',
+                       'projects/other/README.md', 'chron/day.md', 'lists/jot.json'])
+      assert.ok(!denied(rel), `${rel} is not documentation`);
+    assert.match(s.run(['skills/x/SKILL.md']).out, /Follow doc-craft and skill-prefs for the wording/);
+    assert.match(s.run(['lists/rules.json']).out, /a list the owner signs off/);
+  } finally { s.done(); }
+});
+
+test('commit-consent refuses a document another branch holds, and the escape trailer passes it', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const no = s.commit({ [DOC]: 'z' }, 'Reword the guide\n');
+    assert.equal(no.status, 1);
+    assert.match(no.err, /Commit rejected: another branch holds docs\/guide\.md/);
+    assert.match(no.err, /claude\/docs-guide already holds it/);
+    const yes = s.commit({}, 'Reword the guide\n\nDoc-branch-approved: "fold it in here" -> docs/guide.md\n');
+    assert.equal(yes.status, 0, yes.err);
+    assert.match(yes.err, /Offer this commit's edits to the owner now/);
+  } finally { s.done(); }
+});
+
+test('CI fails a pull request whose document another branch holds, unless a commit carries the escape', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    put(s.work, { [DOC]: 'z' });
+    s.git('commit', '-qam', 'Reword');
+    const fail = s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']);
+    assert.equal(fail.status, 1, fail.out);
+    assert.match(fail.out, /::error file=docs\/guide\.md::claude\/docs-guide already holds it/);
+    assert.match(fail.out, /::notice file=docs\/guide\.md::No approval trailer/);
+    s.git('commit', '-q', '--allow-empty', '-m', 'Note\n\nDoc-branch-approved: "fold it in" -> docs/guide.md');
+    assert.equal(s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']).status, 0);
+    const own = s.run(['--ci', 'main', 'origin/claude/docs-guide', '--branch', 'claude/docs-guide']);
+    assert.equal(own.status, 0, own.out);
+  } finally { s.done(); }
+});
+
+test('a push to main reports a document changed outside a pull request without approval, and fails nothing', () => {
+  const s = sandbox({ seed: { [DOC]: 'x', 'docs/b.md': 'x' } });
+  try {
+    const before = s.git('rev-parse', 'HEAD').trim();
+    put(s.work, { [DOC]: 'y' });
+    s.git('commit', '-qam', 'Reword the guide');
+    put(s.work, { 'docs/b.md': 'y' });
+    s.git('commit', '-qam', 'Reword b\n\nDoc-change-approved: "yes" -> docs/b.md');
+    const r = s.run(['--pushed', before, 'HEAD']);
+    assert.equal(r.status, 0);
+    assert.match(r.out, /::warning file=docs\/guide\.md::/);
+    assert.doesNotMatch(r.out, /docs\/b\.md/);
+  } finally { s.done(); }
+});

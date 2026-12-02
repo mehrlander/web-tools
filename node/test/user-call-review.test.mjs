@@ -15,7 +15,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
@@ -232,6 +232,9 @@ test('a trip carries the edit it was tagged with, E- or outside as 0; only trips
   assert.equal(outside.verdict, 'pass', 'a trip outside every edit does not fail the run');
   assert.equal(outside.stated, 'fail', 'the verdict the critic stated is kept where it differs');
   assert.equal('edit' in old.trips[0], false, 'the old form carries no tag');
+  const weighed = py('parse_report', '**Trips**\n\nNone.\n\nThree possible trips were weighed and not reported:\n- P05 \u00b7 E2 \u00b7 line 40 \u00b7 "a file" \u00b7 settled by the next sentence.\n\n**Clear**\n\nP01, P02.\n\nVerdict: PASS');
+  assert.equal(weighed.verdict, 'pass');
+  assert.deepEqual(weighed.trips, []);
   const headed = py('parse_report', 'Trips, most costly first:\n\n- P06 · E1 · line 19 · "the others" · Name them.\n\nClear: P01\n\nVerdict: FAIL');
   assert.deepEqual([headed.verdict, headed.trips.map((t) => t.peeve)], ['fail', ['P06']],
     'the Trips heading the critic copies from its definition, "Trips, most costly first:", heads the section');

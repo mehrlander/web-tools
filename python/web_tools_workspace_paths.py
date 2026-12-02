@@ -1,7 +1,10 @@
 """Local checkout paths for public CLIs, accepting flat and container layouts."""
 import importlib.util
+import hashlib
 from pathlib import Path
 import stat
+import sys
+import types
 
 
 def _plain(path):
@@ -62,8 +65,18 @@ def repository_name(path):
 _SOURCE = Path(__file__).resolve().parent.parent / 'desktop/worker/workspace_layout.py'
 _layout = None
 if _SOURCE.is_file():
-    _spec = importlib.util.spec_from_file_location('_web_tools_public_workspace_layout', _SOURCE)
+    # Keep desktop sibling imports within this checkout's own package. Public
+    # CLIs need no worker sys.path entry or process-wide generic module alias.
+    _package_name = '_web_tools_public_worker_' + hashlib.sha256(str(_SOURCE.parent).encode()).hexdigest()[:16]
+    if _package_name not in sys.modules:
+        _package = types.ModuleType(_package_name)
+        _package.__path__ = [str(_SOURCE.parent)]
+        _package.__package__ = _package_name
+        sys.modules[_package_name] = _package
+    _module_name = _package_name + '.workspace_layout'
+    _spec = importlib.util.spec_from_file_location(_module_name, _SOURCE)
     _layout = importlib.util.module_from_spec(_spec)
+    sys.modules[_module_name] = _layout
     _spec.loader.exec_module(_layout)
 
 
