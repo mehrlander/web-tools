@@ -50,7 +50,7 @@ The Sessions view in the Web Tools app opens on a List tab and offers a Table ta
 - [`lib/alpineComponents/estate.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/estate.js): both tabs, their filters and the grain control.
 - [`docs/app-routes.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/app-routes.csv): the Sessions and Branches rows.
 - [`tracker/inquiries/topics-view-b7jhda.md`](https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/topics-view-b7jhda.md): session topics, which the List shows as chips.
-- [record-addresses-j78nq4](record-addresses-j78nq4.md): open; settles the second keys for a view's open record, its tab and a place inside it, beside the Sessions view's own \`&tab=\`.
+- [record-addresses-j78nq4](record-addresses-j78nq4.md): open; settles the second keys for a view's open record, its tab and a place inside it, beside the Sessions view's own `&tab=`.
 
 ## Progress log
 - 2026-12-01: Opened by the Content standing session at the owner's request; Content leads. Next: put the open questions to the owner, and sketch a merged tab over real rows before anything is built in the app.
