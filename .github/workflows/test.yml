@@ -50,10 +50,13 @@ name: Tests
 on:
   pull_request:
   push:
-    # Session branches too: GitHub builds no merge ref for a conflicted pull
-    # request, so its pull_request run never starts and its newest commit would
-    # otherwise carry no check at all (the snag ci-run-silently-not-started).
-    branches: [main, 'claude/**', 'codex/**', 'gemini/**', 'agent/**']
+    # Main only. From 2026-10-06 session branches ran here too, for the snag
+    # ci-run-silently-not-started. A push run tests the branch without main.
+    # It could not show the conflict that stops the PR run. The plugin hook
+    # skills/hooks/pr-conflict-hint.py reports that conflict to the session.
+    # A conflicted PR therefore shows no check for its newest commit on GitHub:
+    # read its mergeable_state, or merge main in, before reading that as a pass.
+    branches: [main]
     # The monthly WSL snapshot commits data and touches no code, so there is
     # nothing for the suite to say about it.
     paths-ignore: ['pages/wsl-sync/data/**']

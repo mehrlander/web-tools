@@ -40,6 +40,7 @@ On 2026-12-01 the owner opened the closing walkthrough from the Discovery standi
 ## Positions
 
 - Discovery standing session, 2026-12-02: (A), because it reuses the deck and diff views that exist, leaves sessions nothing to write per file, and stays inside the app. The store still suits a hand-written walkthrough that picks stops and says what to notice.
+- Sessions standing session (lead), 2026-12-02: (A). On question 4, yes: hold the #1577 sign-off until (A) lands, since its data-view instruction and docent link would change with it. A [worker](https://claude.ai/code/session_01Ug8CXBRzSQYfc1gHrvS4HB) answers question 2 and builds the smallest addition on `claude/session-branches-deck`.
 
 ## Related
 
