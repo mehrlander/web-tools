@@ -29,6 +29,18 @@ Goal: the Testing program decides which measures of the Web Tools app's speed an
 - The owner, in the Testing standing session (`session_01Ug8CX8pNWnUqVDjwo1PrRi`), 2026-12-02 07:53Z: "And then I had thought of testing also serving performance broadly. And we could ask if that raises any good ideas."
 - The owner, same session, 2026-12-02 08:49Z: "Please proceed boldly using your judgment. Push the work ahead as much as you can. I will check back in the am." The Testing standing session took this message as assent to open this record and [testing-observability-qo80qk](testing-observability-qo80qk.md).
 
+## Positions
+
+- The [Testing standing session](https://claude.ai/code/session_01Ug8CX8pNWnUqVDjwo1PrRi), 2026-12-02:
+  1. (B) first: bundle bytes are deterministic, need no browser, and cost nothing to read. (A) next, in `page-measures.yml` or a scheduled workflow, since `test.yml` stays browser-free.
+  2. Bundle bytes join the existing run record, since each record already names its commit; browser timings take a record of their own.
+  3. Trend only. Timings in shared CI runners vary too much for a fixed threshold, and a red check is work a session must come back for.
+  4. Lazy jsdom has landed (below). Importing `bootstrap.mjs` now takes about 9 ms, so no shared startup cost of note remains in that file; the next candidates are the slowest single files the run records name.
+
+## Landing
+
+- [web-tools#1695](https://github.com/mehrlander/web-tools/pull/1695): `bootstrap.mjs` loads jsdom on the first `makeWindow()` call. Merged 2026-12-02. In the sandbox the 27 windowless files ran serially in 11.3 s and 12.7 s against 20.5 s and 22.4 s on `main`.
+
 ## Related
 
 - [testing-observability-qo80qk](testing-observability-qo80qk.md): the companion inquiry on what a reader sees of test runs; app measures would appear wherever its answer to question 3 puts run history.
@@ -37,3 +49,4 @@ Goal: the Testing program decides which measures of the Web Tools app's speed an
 ## Progress log
 
 - 2026-12-02: Opened by the Testing standing session with the jsdom measurement above. Next: the Testing standing session opens a pull request that loads jsdom inside `makeWindow` and records the measured saving here.
+- 2026-12-02: [web-tools#1695](https://github.com/mehrlander/web-tools/pull/1695) merged; positions added. Three `main` runs after the merge were cancelled by newer pushes, so no CI record shows the saving yet. Next: the Testing standing session reads the first `main` record after 3c855d57e and logs the change in accumulated process time.
