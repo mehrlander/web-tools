@@ -120,30 +120,37 @@ def _connection(path):
         raise EvidenceError() from None
 
 
-def _rows(path, table, columns, where='1=1', *, target=None):
+def _rows(path, table, columns, where='1=1', *, target=None, exclude_guardians=False):
     try:
         with closing(_connection(path)) as conn:
             known = {row[1] for row in conn.execute('PRAGMA table_info(' + table + ')')}
             if not set(columns).issubset(known):
                 raise EvidenceError()
-            if target is not None:
-                normalized = _path(target)
-                if normalized is None or 'cwd' not in known:
+            if target is not None or exclude_guardians:
+                normalized = _path(target) if target is not None else None
+                if target is not None and (normalized is None or 'cwd' not in known):
+                    raise EvidenceError()
+                if exclude_guardians and not {'source', 'thread_source'}.issubset(known):
                     raise EvidenceError()
                 deadline, examined = time.monotonic() + 2, [0]
 
-                def relevant(value):
+                def relevant(value, source=None, thread_source=None):
                     examined[0] += 1
                     if examined[0] > MAX_CATALOG_SCAN or time.monotonic() > deadline:
                         raise EvidenceError()
+                    if exclude_guardians and _guardian({'source': source, 'thread_source': thread_source}):
+                        return False
+                    if normalized is None:
+                        return True
                     scope = _path(value)
                     # Unknown scopes remain relevant, so malformed metadata
                     # cannot turn a blocked repository into an idle one.
                     return scope is None or _overlap(normalized, scope)
 
-                conn.create_function('workspace_scope', 1, relevant)
+                arguments = 'cwd,source,thread_source' if exclude_guardians else 'cwd'
+                conn.create_function('workspace_scope', 3 if exclude_guardians else 1, relevant)
                 conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
-                where = '(' + where + ') AND workspace_scope(cwd)'
+                where = '(' + where + ') AND workspace_scope(' + arguments + ')'
             rows = conn.execute('SELECT ' + ','.join(columns) + ' FROM ' + table + ' WHERE ' + where + ' LIMIT ?', (MAX_ROWS + 1,)).fetchall()
             if len(rows) > MAX_ROWS:
                 raise EvidenceError()
@@ -205,24 +212,48 @@ def _history(root, identifiers):
                 rows = conn.execute(sql, (*chunk, MAX_ROWS * 2 + 1)).fetchall()
                 if len(rows) > MAX_ROWS * 2:
                     raise EvidenceError()
+                candidates = {}
                 for identifier, status, started, completed, ordinal, end, end_ordinal, turn_id, root_turn in rows:
-                    previous = result.get(identifier)
-                    if status == 'inProgress' or previous is None or previous['status'] != 'inProgress' and ordinal > previous['ordinal']:
-                        result[identifier] = {'status': status, 'started': started, 'completed': completed, 'ordinal': ordinal,
-                                              'end': end, 'endOrdinal': end_ordinal, 'covered': False,
-                                              'nextByte': None, 'nextOrdinal': None, 'turnId': turn_id, 'rootTurnId': root_turn}
+                    if not isinstance(ordinal, int) or isinstance(ordinal, bool) or ordinal < 0:
+                        raise EvidenceError()
+                    candidates.setdefault(identifier, []).append(
+                        {'status': status, 'started': started, 'completed': completed, 'ordinal': ordinal,
+                         'end': end, 'endOrdinal': end_ordinal, 'covered': False,
+                         'nextByte': None, 'nextOrdinal': None, 'turnId': turn_id, 'rootTurnId': root_turn})
+                projections = {}
                 projection = {row[1] for row in conn.execute('PRAGMA table_info(thread_history_projection_state)')}
                 if {'thread_id', 'next_rollout_byte_offset', 'next_rollout_ordinal'}.issubset(projection):
                     rows = conn.execute('SELECT thread_id,next_rollout_byte_offset,next_rollout_ordinal FROM thread_history_projection_state WHERE thread_id IN (' + ','.join('?' for _ in chunk) + ') LIMIT ?', (*chunk, MAX_ROWS + 1)).fetchall()
                     if len(rows) > MAX_ROWS:
                         raise EvidenceError()
                     for identifier, next_byte, next_ordinal in rows:
-                        terminal = result.get(identifier)
-                        values = (next_byte, next_ordinal, terminal['end'], terminal['endOrdinal']) if terminal else ()
-                        if terminal and all(isinstance(value, int) and not isinstance(value, bool) and value >= 0 for value in values):
-                            terminal['covered'] = next_byte >= terminal['end'] and next_ordinal > terminal['endOrdinal']
-                            terminal['nextByte'] = next_byte
-                            terminal['nextOrdinal'] = next_ordinal
+                        if identifier in projections:
+                            raise EvidenceError()
+                        projections[identifier] = (next_byte, next_ordinal)
+                for identifier, turns in candidates.items():
+                    latest_ordinal = max(turn['ordinal'] for turn in turns)
+                    latest = [turn for turn in turns if turn['ordinal'] == latest_ordinal]
+                    if len(latest) != 1:
+                        raise EvidenceError()
+                    selected = latest[0]
+                    next_byte, next_ordinal = projections.get(identifier, (None, None))
+                    values = (next_byte, next_ordinal, selected['end'], selected['endOrdinal'])
+                    if all(isinstance(value, int) and not isinstance(value, bool) and value >= 0 for value in values):
+                        selected['covered'] = (selected['endOrdinal'] >= selected['ordinal']
+                                               and next_byte >= selected['end'] and next_ordinal > selected['endOrdinal'])
+                        selected.update(nextByte=next_byte, nextOrdinal=next_ordinal)
+                    active = [turn for turn in turns if turn['status'] == 'inProgress']
+                    # A later completed turn can supersede an orphaned earlier
+                    # start only when the projection covers its terminal event.
+                    # Missing coverage, inconsistent clocks and tied ordinals
+                    # cannot dismiss unfinished work.
+                    superseded = (selected['covered'] and _terminal(selected, datetime.now(timezone.utc).timestamp())
+                                  and all(turn['ordinal'] < selected['ordinal']
+                                          and _time(turn['started']) is not None
+                                          and _time(turn['started']) <= _time(selected['started']) for turn in active))
+                    if active and not superseded:
+                        selected = max(active, key=lambda turn: turn['ordinal'])
+                    result[identifier] = selected
     except sqlite3.Error:
         raise EvidenceError() from None
     return result
@@ -293,7 +324,8 @@ def _catalog(root, target=None):
         requested.append(modified)
     if {'source', 'thread_source'}.issubset(columns):
         requested.extend(('source', 'thread_source'))
-    rows = _rows(database, 'threads', requested, 'archived=0', target=target)
+    rows = _rows(database, 'threads', requested, 'archived=0', target=target,
+                 exclude_guardians={'source', 'thread_source'}.issubset(columns))
     records = []
     for values in rows:
         row = dict(zip(requested, values))
@@ -303,9 +335,14 @@ def _catalog(root, target=None):
 
 
 def _guardian(row):
-    if row.get('thread_source') == 'guardian_review':
+    if row.get('thread_source') == 'guardian_review' and isinstance(row.get('source'), str):
         try:
-            return json.loads(row.get('source')) == {'subagent': {'other': 'guardian'}}
+            def unique(pairs):
+                value = dict(pairs)
+                if len(value) != len(pairs):
+                    raise ValueError()
+                return value
+            return json.loads(row.get('source'), object_pairs_hook=unique) == {'subagent': {'other': 'guardian'}}
         except (ValueError, TypeError):
             pass
     return False

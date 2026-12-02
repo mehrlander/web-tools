@@ -103,6 +103,55 @@ def folder_branch(rel):
     return FOLDER_PREFIX + flat
 
 
+def call_file(c):
+    """(repo, branch, path) from a call's `file`, owner/repo@branch:path, or None."""
+    f = re.match(r"([\w.-]+/[\w.-]+)@([^:]+):([^#]+)", str(c.get("file", "")))
+    return f.groups() if f else None
+
+
+def store_calls(where):
+    """Every documentation call in the user-call store, read from its checkout's
+    origin/main, the store found as user-call.py finds it from the checkout at
+    `where`; each call carries "_answer", its latest answer line, when it has
+    one. None when no store checkout is found."""
+    try:
+        uc = load("user_call", os.path.join(os.path.dirname(HERE), "user-calls", "user-call.py"))
+        old = os.getcwd()
+        os.chdir(where)
+        try:
+            repo, path = uc.Store.find(None)    # find, not Store(): its __init__ fetches
+        finally:
+            os.chdir(old)
+        r = subprocess.run(["git", "-C", repo, "archive", "--format=tar", "origin/main", path + "/"],
+                           capture_output=True)
+        if r.returncode:
+            raise OSError("no origin/main in the store checkout")
+    except (SystemExit, Exception):
+        return None
+    calls, answers = {}, {}
+    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
+        for m in tf.getmembers():
+            if not (m.isfile() and m.name.count("/") == path.count("/") + 1):
+                continue
+            name = os.path.basename(m.name)
+            try:
+                body = tf.extractfile(m).read().decode("utf-8", "replace")
+                if name.endswith(".answers.jsonl"):
+                    lines = [json.loads(l) for l in body.splitlines() if l.strip()]
+                    if lines:
+                        answers[name[:-len(".answers.jsonl")]] = lines[-1]
+                elif name.endswith(".json"):
+                    c = json.loads(body)
+                    if isinstance(c, dict) and c.get("kind") == "documentation":
+                        calls[c.get("id") or name[:-5]] = c
+            except ValueError:
+                continue
+    for cid, a in answers.items():
+        if cid in calls and isinstance(a, dict):
+            calls[cid]["_answer"] = a
+    return list(calls.values())
+
+
 class Checkout:
     """What one checkout says about every path, read once."""
 
@@ -143,35 +192,16 @@ class Checkout:
         self._calls = {}
         if not self.repo:
             return self._calls
-        try:
-            uc = load("user_call", os.path.join(os.path.dirname(HERE), "user-calls", "user-call.py"))
-            store = uc.Store.__new__(uc.Store)      # no __init__: it fetches
-            old = os.getcwd()
-            os.chdir(self.root)
-            try:
-                store.repo, store.path = uc.Store.find(None)
-            finally:
-                os.chdir(old)
-            r = subprocess.run(["git", "-C", store.repo, "archive", "--format=tar", "origin/main", store.path + "/"],
-                               capture_output=True)
-            if r.returncode:
-                raise OSError("no origin/main in the store checkout")
-        except (SystemExit, Exception):
+        found = store_calls(self.root)
+        if found is None:
             self.notes.append("No user-call store checkout was found, so open calls were not read.")
             return self._calls
-        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-            for m in tf.getmembers():
-                if not (m.isfile() and m.name.endswith(".json") and m.name.count("/") == store.path.count("/") + 1):
-                    continue
-                try:
-                    c = json.loads(tf.extractfile(m).read())
-                except ValueError:
-                    continue
-                if not isinstance(c, dict) or c.get("status") != "open" or c.get("kind") != "documentation":
-                    continue
-                f = re.match(r"([\w.-]+/[\w.-]+)@([^:]+):([^#]+)", str(c.get("file", "")))
-                if f and f.group(1) == self.repo:
-                    self._calls.setdefault(f.group(3), {}).setdefault(f.group(2), []).append(c.get("id", "?"))
+        for c in found:
+            if c.get("status") != "open":
+                continue
+            f = call_file(c)
+            if f and f[0] == self.repo:
+                self._calls.setdefault(f[2], {}).setdefault(f[1], []).append(c.get("id", "?"))
         return self._calls
 
     def refs(self):
