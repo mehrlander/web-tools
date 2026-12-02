@@ -28,6 +28,7 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
 3. **The standing session's work.** Which duties go in `manager.md`? Candidates: keeping each domain repository's `CLAUDE.md` and rebuild commands current, watching its verification suite, overseeing worker sessions on domain repositories, and carrying the estate's conventions (`/portable:default`, session logging) into those repositories.
 4. **Boundary with other programs.** Where does Domain stop and Content (pages and house style), Testing (suites) and Sessions (sessions in general) begin, for a page or a suite inside a domain repository?
 5. **Name.** "Domain", or a more specific name if question 1 settles on (A).
+6. **Membership.** Which repositories are content repositories? A code search for "pension" across the account finds it in budget-drs, budget-wa, budget-wa-osa, spend-wa, wa-bills, legal-data, home, chat-histories and web-tools; the last three hold tooling or records, not pension content. The answer is a list the owner can check, with the test that admits a repository.
 
 ## Starting material
 
@@ -48,6 +49,11 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
   4. Domain keeps the subject matter and the repository's own instructions; a page follows Content's house style and a suite follows Testing's rules, wherever it sits.
   5. "Domain" fits (C).
 
+## Decisions
+
+- **Question 1, scope.** The owner, in the Sessions standing session, 2026-12-02 23:37 UTC: "It would be all content repositories I think.  But maybe there would be some question as to what that is.  I think it's largely pension and budget content." Scope is (B), every subject-matter repository, centred on pension and budget content; which repositories count is open as question 6.
+- **Question 5, name.** The owner named it the Domain program in the opening message; the lead takes "Domain" as settled unless the owner says otherwise.
+
 ## Related
 
 - [unclaimed-docs-i3r4dt](unclaimed-docs-i3r4dt.md): gives every governed document in web-tools a program; this record would give subject-matter repositories one.
@@ -55,3 +61,4 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
 ## Progress log
 
 - 2026-12-02: Opened by the Sessions standing session at the owner's request, with Sessions as lead and the lead's position. `inquiry_check.py related` found no open record containing the question; unclaimed-docs-i3r4dt is linked both ways. Next: the owner answers questions 1 and 5; Sessions then drafts `programs/domain/` and the `.web-tools.json` entry on a branch, starts the standing session, and hands it the lead of this record.
+- 2026-12-02: The owner answered question 1 (all content repositories, largely pension and budget) and, by the opening message, question 5; recorded under Decisions, with membership added as question 6. Next: Sessions starts the Domain standing session and hands it the lead; the new lead answers question 6 first, then drafts `programs/domain/` and the `.web-tools.json` entry for the owner's sign-off.
