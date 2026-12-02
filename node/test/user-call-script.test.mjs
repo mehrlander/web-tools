@@ -10,7 +10,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
@@ -369,7 +369,7 @@ test('link, answers and patch read the call and its answers from main', () => {
   assert.ok(run(dir, ['link', '8be17d0e-surfacing-mark-picks']).stdout
     .startsWith('https://mehrlander.github.io/web-tools/pages/image-board.html#user-call='));
   assert.ok(run(dir, ['link', '8be17d0e-model-diagram-picks']).stdout
-    .startsWith('https://mehrlander.github.io/web-tools/pages/idea-board.html#user-call='));
+    .startsWith('https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick='));
   const missing = run(dir, ['link', 'a710e806-no-such-call']);
   assert.notEqual(missing.status, 0);
   assert.match(missing.stderr, /no call a710e806-no-such-call on main/);
@@ -392,6 +392,7 @@ test('held lists the open documentation calls on docs-held branches, grouped by 
     call('a1-one', 'mehrlander/web-tools@claude/docs-x:docs/x.md'),
     call('a2-two', 'mehrlander/web-tools@claude/docs-x:docs/y.md'),
     call('a3-elsewhere', 'mehrlander/web-tools@claude/feature:docs/x.md'),
+    call('a6-per-file', 'mehrlander/web-tools@claude/docs/programs/p/README.md:programs/p/README.md'),
     call('a4-closed', 'mehrlander/web-tools@claude/docs-x:docs/z.md', { status: 'closed' }),
     call('a5-pick', 'mehrlander/web-tools@claude/docs-x:docs/z.md', { kind: 'pick' }),
   ]));
@@ -401,5 +402,7 @@ test('held lists the open documentation calls on docs-held branches, grouped by 
   assert.equal(r.stdout, [
     'mehrlander/web-tools@claude/docs-x  https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/docs-x&base=main',
     `  a1-one: ${DOC.question}  ${page('a1-one')}`,
-    `  a2-two: ${DOC.question}  ${page('a2-two')}`, ''].join('\n'));
+    `  a2-two: ${DOC.question}  ${page('a2-two')}`,
+    'mehrlander/web-tools@claude/docs/programs/p/README.md  https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/docs/programs/p/README.md&base=main',
+    `  a6-per-file: ${DOC.question}  ${page('a6-per-file')}`, ''].join('\n'));
 });

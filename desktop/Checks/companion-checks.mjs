@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,writeFile,rm,mkdir,symlink,open} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,rm,mkdir,symlink,open} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,dirname,resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
@@ -88,6 +88,33 @@ try {
   check((await request('/')).status === 403,'The phone page also requires owner access.');
   check((await request('/api/v1/now',{'Tailscale-User-Login':'other@example.test'})).status === 403,'Another Tailscale identity cannot read the owner activity.');
   check((await request('/api/v1/desktop',owner)).status === 403,'The phone identity cannot read the desktop snapshot.');
+  for(const path of ['/api/v1/workspace/protocol','/api/v1/workspace/probe?identity=%7B%7D']) {
+    check((await request(path,owner)).status===403 && (await request(path)).status===403,
+      'Migration runtime evidence requires the local bearer, even for the Tailscale owner.');
+    check((await request(path,local,'POST')).status===405,
+      'Migration evidence routes have no mutation action.');
+  }
+  const protocolResponse=await request('/api/v1/workspace/protocol',local),protocol=await protocolResponse.json();
+  check(protocolResponse.ok&&protocol.schemaVersion===1&&protocol.protocol===1
+    &&protocol.state==='unavailable'&&protocol.reason==='runtime-bundle-unavailable',
+    'An isolated development host reports missing installed-package evidence explicitly.');
+  check(JSON.stringify(protocol)===JSON.stringify(JSON.parse(await readFile(join(fixture,'workspace-runtime.json'),'utf8')))
+    &&!JSON.stringify(protocol).includes(token),'The runtime record matches its frozen local API response and omits the bearer.');
+  for(const path of ['/api/v1/workspace/protocol?extra=1','/api/v1/workspace/probe',
+    '/api/v1/workspace/probe?identity=%5B%5D','/api/v1/workspace/probe?identity=%7B',
+    '/api/v1/workspace/probe?identity=%7B%7D&extra=1',
+    '/api/v1/workspace/probe?identity=%7B%7D&identity=%7B%7D',
+    '/api/v1/workspace/probe?identity='+encodeURIComponent(JSON.stringify({oversized:'x'.repeat(2048)}))])
+    check((await request(path,local)).status===400,'Runtime probes reject missing, malformed, duplicate or excessive query data.');
+  const lockResponse=await request('/api/v1/workspace/probe?identity=%7B%7D',local),lockReading=await lockResponse.json();
+  check(lockResponse.ok&&lockReading.protocol===1&&lockReading.probe.state==='blocked'
+    &&JSON.stringify(lockReading.witness)===JSON.stringify(protocol),
+    'An invalid store identity receives a bounded lock refusal without Git operations.');
+  await writeFile(join(fixture,'settings.json'),JSON.stringify({RepositoriesRoot:outputsRoot}));
+  check((await request('/api/v1/workspace/protocol',local)).status===503
+    &&(await request('/api/v1/workspace/probe?identity=%7B%7D',local)).status===503,
+    'Changing live root settings invalidates the startup witness.');
+  await writeFile(join(fixture,'settings.json'),JSON.stringify({RepositoriesRoot:folderRoot}));
   const native = await request('/api/v1/desktop',local);
   check(native.ok && (await native.json()).snapshot.places,'The local desktop bearer can read its native snapshot.');
   const first = await request('/api/v1/now',owner);

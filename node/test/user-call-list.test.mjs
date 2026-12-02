@@ -13,7 +13,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
@@ -98,8 +98,11 @@ function project() {
   git(store, 'push', '-q', 'origin', 'main');
   return { dir, store };
 }
+// A documentation call is filed with the critic's runs on it, so each call here carries one passing run.
+const PASS = { verdict: 'pass', trips: [], clear: ['P01'], candidates: [], preexisting: [],
+  report: '**Trips** (added or changed text)\nNone.\n\n**Clear**\nP01.\n\n**Candidates**\n- None worth proposing.\n\nVerdict: PASS' };
 const add = (p, call) => spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(p.store, 'user-calls')],
-  { env: { ...ENV, CLAUDE_PROJECT_DIR: p.dir }, encoding: 'utf8', input: JSON.stringify(call) });
+  { env: { ...ENV, CLAUDE_PROJECT_DIR: p.dir }, encoding: 'utf8', input: JSON.stringify({ review: { runs: [PASS] }, ...call }) });
 
 test("add files a list call only when each edit's entry is in the list at the base, as its from reads", () => {
   const p = project();

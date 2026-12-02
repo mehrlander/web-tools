@@ -26,7 +26,7 @@ disable-model-invocation: true
 
 ## Process
 
-`/tend` tends the four subjects below. `/tend <subject>` tends one: any named
+`/tend` tends the five subjects below. `/tend <subject>` tends one: any named
 subject, such as `snags`, a project folder, or a pull request.
 `/tend prod` instead asks each session with open work to tend its own work
 (Prod, below).
@@ -137,6 +137,12 @@ reading and triggers nothing.
   fix in place), and items whose titles name the same trap.
 - **Propose:** a task for a snag that still bites.
 
+## Inquiries
+
+The [`inquiries`](../inquiries/SKILL.md) skill's Tend section owns the pass over
+the records in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools/tree/main/tracker/inquiries):
+what to correct on `main`, and which records to propose closing.
+
 ## Prod
 
 `/tend prod` asks each session with open work to tend its own work. List the
@@ -172,10 +178,10 @@ before sending it.
   request>).`, another session's open work on the same files or question.
 - **Restore:** the line below, for a session whose link is missing from every
   record's `agent_session` field in the session-record store
-  (`/portable:sessions`).
+  (`/portable:session-logging`).
 
 > This session is missing from the session records in <store>. Invoke
-> /portable:sessions. If that skill is unknown, recover the portable plugin as
+> /portable:session-logging. If that skill is unknown, recover the portable plugin as
 > mehrlander/web-tools docs/environment/container.md describes under "If the
 > installed plugin fails to load".
 

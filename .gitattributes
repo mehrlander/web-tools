@@ -28,6 +28,7 @@ pages/pages.csv merge=derived-csv
 docs/registries.csv merge=derived-csv
 docs/tests.csv merge=derived-csv
 docs/themes.csv merge=derived-csv
+docs/glossary/stats.csv merge=derived-csv
 tracker/board-tags.csv merge=derived-csv
 tracker/board.csv merge=derived-csv
 
@@ -51,6 +52,7 @@ tracker/tasks/*.md                    edit=by-status
 docs/github/mcp-server-routing.md     edit=write-once
 docs/showing-consolidation.md         edit=write-once
 docs/prototypes/content-maturity-ideas.json edit=write-once
+docs/prototypes/docs-held-ideas.json edit=write-once
 docs/prototypes/harness-map-ideas.json edit=write-once
 docs/prototypes/md-edit-ideas.json    edit=write-once
 docs/prototypes/program-icons-ideas.json edit=write-once
@@ -62,6 +64,7 @@ docs/prototypes/forms-tab-ideas.json  edit=write-once
 docs/prototypes/code-comments-ideas.json edit=write-once
 docs/prototypes/session-repos-ideas.json edit=write-once
 docs/prototypes/program-areas-ideas.json edit=write-once
+docs/prototypes/talk-page-ideas.json edit=write-once
 
 # Rebuilt whole by a builder, never by hand: the outputs of the commit rules
 # (docs/commit-rules.csv) and the page thumbnails.
@@ -78,6 +81,7 @@ docs/README.md                        edit=regenerated
 docs/tests.csv                        edit=regenerated linguist-generated
 docs/kits.csv                         edit=regenerated linguist-generated
 docs/themes.csv                       edit=regenerated linguist-generated
+docs/glossary/stats.csv               edit=regenerated linguist-generated
 data/csv-census.csv                   edit=regenerated linguist-generated
 tracker/board.md                      edit=regenerated
 tracker/board.csv                     edit=regenerated linguist-generated

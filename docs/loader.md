@@ -77,6 +77,8 @@ native import (the snag `shell-pin-kills-the-tab`).
 
 ### Under the toss
 
+A `#data=` toss at actual width mounts the shared file viewer directly in Toss Render. A forced-width preview frames the unified host so media queries see the requested viewport. The viewer's scoped loader follows the Web Tools selection; the shell and FAB remain on main.
+
 A page rendered by `pages/toss-render.html` has no query string of its own:
 by default it runs in a `blob:` frame (top mode, below, is the exception). The renderer answers the page's reads of its own
 address instead, through a params shim, and it tells the page which Web Tools
@@ -175,7 +177,7 @@ at its write branch, never through the selection; its own parameter
 | `lib/gh-api.js` and every `gh.load` file | The Web Tools selection: raw and the contents API at that ref, or Pages for main |
 | A pre-built bundle (`dist/app.js`, `dist/web-tools.js`, `dist/dictate.js`) | The Web Tools selection. Its cache answers only a read of its own repository that resolves to the ref it was loaded at, so one changed file previews over an unchanged build and a pinned client never gets the build's copy. A build GitHub Pages served takes the default branch as its ref whatever was asked, and a page whose own resolve fell back to it shows the unmet ask in the FAB |
 | home's `surfacer.html` bundle | The Web Tools selection, resolved to a commit; main's deployed build, reporting main, if the resolve fails |
-| A routed toss's viewer page (`#data=`, `#pdf=`) | The Web Tools selection, else the route's ref |
+| A routed reader's code (the inline `#data=` viewer or a page such as `#pdf=`) | The Web Tools selection, else the route's ref |
 | The renderer, its FAB and its Alpine | main, in frame mode. In top mode the page replaces the renderer, and the page's own FAB follows the Web Tools selection |
 | Another repository's data | The page's own parameter, else the selection, else main; the reads kept on main on purpose are below |
 | A view the web-tools app frames | Its own ref and `lib`, else the app's, by `appViewAddress` ([Under the toss](#under-the-toss)) |
