@@ -4,6 +4,7 @@ title: Give programs, and later documents, a talk page
 status: open
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: process-structures
+program: sessions
 opened: 2026-11-30
 ---
 # Give programs, and later documents, a talk page

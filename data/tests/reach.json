@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "ff1fa5f1904c4404f1013c06c25c518565178dd6",
-    "head_sha": "ff1fa5f1904c4404f1013c06c25c518565178dd6",
+    "checkout_sha": "75243e28051ef80902ec0ddae37ad682eff77d17",
+    "head_sha": "75243e28051ef80902ec0ddae37ad682eff77d17",
     "base_sha": null,
     "dirty": false
   },
@@ -12,12 +12,12 @@
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
-    "dependency_fingerprint": "edc4c9efaae57e4b43b45e5b0b98385bffb19fd68ef0ca4098e37111fee9fe57"
+    "dependency_fingerprint": "52a15ac37b6023f281808c476672dfa8085fa7d1a15aa0c0edae4b7e98a24339"
   },
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-01T07:22:54.859Z",
+  "finished_at": "2026-12-02T02:37:55.132Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -25,22 +25,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
         "node/test/acronym-hint.test.mjs",
-        "node/test/bootstrap.mjs",
         "skills/hooks/hooks.json"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -50,24 +42,16 @@
       "elapsed_ms": null,
       "files": [
         "app/index.html",
-        "lib/gh-api.js",
         "lib/kits/activity-crawl.js",
         "lib/kits/branch-status.js",
         "lib/kits/repo-activity-cache.js",
         "node/activity-crawl.mjs",
         "node/repo-root.mjs",
-        "node/test/activity-crawl.test.mjs",
-        "node/test/bootstrap.mjs"
+        "node/test/activity-crawl.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/activity-watermark-gate.test.mjs",
@@ -80,18 +64,11 @@
         "lib/gh-fetch.js",
         "lib/kits/activity-crawl.js",
         "node/repo-root.mjs",
-        "node/test/activity-watermark-gate.test.mjs",
-        "node/test/bootstrap.mjs"
+        "node/test/activity-watermark-gate.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/address-one-owner.test.mjs",
@@ -225,6 +202,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -450,6 +428,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -550,9 +529,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -722,11 +706,11 @@
         "node/sessions-crawl.mjs",
         "node/stage-link.mjs",
         "node/test/address-one-owner.test.mjs",
-        "node/test/bootstrap.mjs",
         "node/testing/publish.mjs",
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -856,12 +840,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -872,13 +850,11 @@
       "files": [
         ".web-tools.json",
         "docs/agents.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
         "node/test/agents-registry.test.mjs",
-        "node/test/bootstrap.mjs",
         "skills/agents",
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
@@ -926,13 +902,7 @@
         "skills/radical-editor/SKILL.md",
         "skills/source-historian/SKILL.md"
       ],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/anchors.test.mjs",
@@ -940,22 +910,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/anchors.test.mjs",
-        "node/test/bootstrap.mjs"
+        "node/test/anchors.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -1053,6 +1015,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/path-picker.js",
         "lib/alpineComponents/powershell-file.js",
@@ -1072,7 +1035,6 @@
         "lib/alpineComponents/user-call-form.js",
         "lib/alpineComponents/viewer.js",
         "lib/alpineComponents/waiting.js",
-        "lib/gh-api.js",
         "lib/kits/branch-brief.js",
         "lib/kits/branch-status.js",
         "lib/kits/chat-archive.js",
@@ -1084,6 +1046,7 @@
         "lib/kits/inquiry-records.js",
         "lib/kits/linked-swiper.js",
         "lib/kits/local-work.js",
+        "lib/kits/look.js",
         "lib/kits/page-storage.js",
         "lib/kits/portable-align.js",
         "lib/kits/powershell-editor.js",
@@ -1110,7 +1073,6 @@
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
         "node/test/app-routes.test.mjs",
-        "node/test/bootstrap.mjs",
         "pages/repo-atlas.html",
         "pages/toss-render.html",
         "skills/manifest.csv",
@@ -1120,12 +1082,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -1177,6 +1133,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -1509,6 +1466,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -1829,22 +1787,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
         "node/test/bake-injection.test.mjs",
-        "node/test/bootstrap.mjs",
         "skills/bake-page/SKILL.md",
         "skills/bake-page/scripts/bake.js"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/base64-one-owner.test.mjs",
@@ -1895,6 +1845,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -2561,22 +2512,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/branch-status.js",
         "lib/kits/repo-address.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/branch-status.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/branch-strip-markup.test.mjs",
@@ -2602,18 +2545,11 @@
         "lib/gh-api.js",
         "lib/gh-fetch.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/branches-dated-sessions.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/browser-checks-parse.test.mjs",
@@ -2621,9 +2557,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/browser-checks-parse.test.mjs"
       ],
       "directories": [
@@ -2632,12 +2566,6 @@
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -2646,21 +2574,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/browser-kind.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/browser-kind.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/build-board.test.mjs",
@@ -2692,18 +2612,11 @@
         "lib/build.js",
         "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/bundle-selection.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/bytes-one-owner.test.mjs",
@@ -2754,6 +2667,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -3055,22 +2969,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/call-answer.js",
         "lib/kits/repo-address.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/call-answer.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/cdn-combine-default.test.mjs",
@@ -3078,21 +2984,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/cdn-combine-default.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/cdn-esm-mirror.test.mjs",
@@ -3100,21 +2998,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/cdn-esm-mirror.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/cdn-npm-default.test.mjs",
@@ -3122,21 +3012,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/cdn-npm-default.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/cdn-raw-ref.test.mjs",
@@ -3153,7 +3035,6 @@
         "no/such/file.json",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/cdn-raw-ref.test.mjs",
         "some-branch/lib/gh-api.js",
         "some-branch/lib/no-such-file.js"
@@ -3170,12 +3051,6 @@
       ],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -3199,21 +3074,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/chat-archive.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/chat-archive.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/chat-render-dense.test.mjs",
@@ -3245,21 +3112,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/chat-render.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/chat-render-exchanges.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/chat-render-raw-turns.test.mjs",
@@ -3315,9 +3174,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/check-in.test.mjs",
         "skills/hooks/check-in.py",
         "skills/hooks/hooks.json"
@@ -3327,12 +3184,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -3647,6 +3498,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -4008,20 +3860,12 @@
       "elapsed_ms": null,
       "files": [
         "CLAUDE.md",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/claude-md.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/clipboard-one-owner.test.mjs",
@@ -4072,6 +3916,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -4391,24 +4236,16 @@
       "elapsed_ms": null,
       "files": [
         "lib/alpineComponents/estate.js",
-        "lib/gh-api.js",
         "lib/kits/closing-state.js",
         "lib/kits/repo-sessions-cache.js",
         "lib/kits/session-export.js",
         "lib/kits/session-render.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/closing-state.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/code-doc.test.mjs",
@@ -4592,6 +4429,7 @@
         "lib/alpineComponents/idb-tree.js",
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -4816,6 +4654,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -4916,9 +4755,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -5285,6 +5129,7 @@
         "node/test/glossary.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -5292,10 +5137,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -5311,14 +5159,17 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -5341,6 +5192,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -5388,6 +5240,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -5507,6 +5360,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -5650,6 +5504,7 @@
         "node/testing/publish.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
         "node/xlsx-picker-sweep.mjs",
@@ -5834,14 +5689,18 @@
         "skills/hooks/default-files-hint.py",
         "skills/hooks/doc-route.py",
         "skills/hooks/governing-docs.py",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/machine-paths.py",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/reading-column.py",
         "skills/hooks/reply-check.py",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/inquiry_check.py",
         "skills/notes/note.py",
         "skills/page-design-loop/scripts/validate_run.py",
         "skills/passage-reading/scripts/check.py",
@@ -5872,21 +5731,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/commit-consent.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -5901,6 +5752,7 @@
         "dist/app.js",
         "dist/dictate.js",
         "dist/web-tools.js",
+        "docs",
         "docs/README.md",
         "docs/commit-rules.csv",
         "docs/components.csv",
@@ -5913,14 +5765,13 @@
         "docs/tests-authored.csv",
         "docs/tests.csv",
         "docs/themes.csv",
-        "lib/gh-api.js",
+        "docs/y.md",
         "lib/kits/csv.js",
         "node/build/commit-rules.mjs",
         "node/build/kit-shim.mjs",
         "node/build/pages-shots.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/commit-rules.test.mjs",
         "package.json",
         "pages/README.md",
@@ -5940,15 +5791,13 @@
         "tracker/board.csv",
         "tracker/board.md"
       ],
-      "directories": [],
-      "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "directories": [
+        "docs"
+      ],
+      "missing": [
+        "docs/y.md"
+      ],
+      "opaque": []
     },
     {
       "path": "node/test/compactions-store.test.mjs",
@@ -6031,6 +5880,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -6059,22 +5909,14 @@
         "lib/alpineComponents/viewer.js",
         "lib/alpineComponents/waiting.js",
         "lib/alpineComponents/xlsx-picker.js",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/component-descriptions.test.mjs"
       ],
       "directories": [
         "lib/alpineComponents"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/compression.test.mjs",
@@ -6241,24 +6083,16 @@
       "files": [
         "docs/properties.csv",
         "docs/registries.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/content-domains.test.mjs",
         "skills/content-registry/SKILL.md"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/content-index.test.mjs",
@@ -6285,22 +6119,14 @@
       "elapsed_ms": null,
       "files": [
         "data/design/content.csv",
-        "lib/gh-api.js",
         "lib/kits/content-registry.js",
         "lib/kits/csv.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/content-registry.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/context-size-hint.test.mjs",
@@ -6308,9 +6134,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/context-size-hint.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -6318,12 +6142,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -6341,12 +6159,10 @@
         "docs/context-links.csv",
         "docs/context-sources.csv",
         "docs/context-topics.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/context-sources.test.mjs",
         "skills/default/CONVERSATION.md",
         "skills/default/QUALIFIED-WRITING.md",
@@ -6359,9 +6175,12 @@
         "skills/hooks/doc-route.py",
         "skills/hooks/environment-report.sh",
         "skills/hooks/hooks.json",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/invoke-default.sh",
         "skills/hooks/invoke-session-logging.sh",
         "skills/hooks/mcp-fail-hint.sh",
+        "skills/hooks/merge-method-guard.sh",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr-subscribe-hint.sh",
         "skills/hooks/program-files.sh",
         "skills/hooks/reading-column-guard.sh",
@@ -6370,6 +6189,7 @@
         "skills/hooks/send-later-guard.sh",
         "skills/hooks/session-dispatch.sh",
         "skills/hooks/session-record.sh",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards-guard.sh",
         "skills/hooks/topic-context.py",
         "skills/hooks/wake-quiet-hint.sh",
@@ -6378,13 +6198,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/counter.test.mjs",
@@ -6448,21 +6262,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/crawl-runs.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/crawl-runs.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/crumb-bar.test.mjs",
@@ -6497,21 +6303,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/css-blocks.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -6523,13 +6321,11 @@
         ".githooks/pre-commit",
         "data/csv-census.csv",
         "docs/commit-rules.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/commit-rules.mjs",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/csv-census.test.mjs",
         "python/csv-census.py"
       ],
@@ -6538,12 +6334,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -6595,6 +6385,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -6820,6 +6611,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -6920,9 +6712,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -7189,6 +6986,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -7294,6 +7092,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -7301,10 +7100,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -7321,14 +7123,17 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -7351,6 +7156,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -7399,6 +7205,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -7520,6 +7327,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -7667,6 +7475,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -7763,22 +7572,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/data-payload.js",
         "lib/kits/repo-address.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/data-payload.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/data-view-host.test.mjs",
@@ -7817,21 +7618,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/dead-family.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -7856,9 +7649,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/dead-links-skills.test.mjs",
         "python/dead-links.py"
       ],
@@ -7866,12 +7657,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -7946,9 +7731,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/default-files-hint.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -7956,12 +7739,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -7989,9 +7766,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/derived-artifacts.test.mjs",
         "tracker/board-tags.csv",
         "tracker/board.csv"
@@ -8000,12 +7775,6 @@
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -8024,12 +7793,10 @@
         "docs/registries.csv",
         "docs/tests.csv",
         "docs/themes.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/derived-csv-merge.test.mjs",
         "pages/pages.csv",
         "tracker/board-tags.csv",
@@ -8039,13 +7806,21 @@
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
+    },
+    {
+      "path": "node/test/desktop-workflow.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        ".github/workflows/desktop.yml",
+        "node/repo-root.mjs",
+        "node/test/desktop-workflow.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": []
     },
     {
       "path": "node/test/dictate-handoff.test.mjs",
@@ -8053,21 +7828,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/dictate-handoff.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/dictate-handoff.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/dictate-record.test.mjs",
@@ -8146,21 +7913,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/doc-catalog.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -8169,21 +7928,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/doc-growth.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/doc-growth-kit.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/doc-index.test.mjs",
@@ -8304,7 +8055,6 @@
         "gold-set/README.md",
         "gold-set/RESULTS.md",
         "lib/alpineComponents/map.js",
-        "lib/gh-api.js",
         "lib/kits/README.md",
         "lib/kits/csv.js",
         "lib/ops/README.md",
@@ -8313,7 +8063,6 @@
         "node/build/registries-load.mjs",
         "node/render/fixtures/README.md",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/doc-overlap.test.mjs",
         "pages/drop/README.md",
         "pages/drop/fills-concepts/1-chain-constructor/PROMPT.md",
@@ -8440,13 +8189,7 @@
         "skills/question-margin/SKILL.md",
         "skills/sessions/SKILL.md"
       ],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/doc-route.test.mjs",
@@ -8454,21 +8197,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/doc-route.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -8583,6 +8318,8 @@
         "docs/glossary/senses.csv",
         "docs/glossary/stats.csv",
         "docs/glossary/terms.csv",
+        "docs/harness-limits.csv",
+        "docs/harness-tools.csv",
         "docs/harness.csv",
         "docs/headless-vendoring.md",
         "docs/hook-events.csv",
@@ -8688,6 +8425,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -8898,9 +8636,9 @@
         "lib/vanilla-bundle.js",
         "node/build/docs-reach.mjs",
         "node/build/kit-shim.mjs",
+        "node/build/needles.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/docs-registry.test.mjs",
         "pages",
         "pages/annotate.html",
@@ -9055,11 +8793,14 @@
         "skills/hooks/doc-route.py",
         "skills/hooks/governing-docs.py",
         "skills/hooks/hooks.json",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/machine-paths.py",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/reading-column.py",
         "skills/hooks/reply-check.py",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
         "skills/html-style/SKILL.md",
@@ -9069,6 +8810,8 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -9213,6 +8956,7 @@
         "skills/html-style",
         "skills/html-style/references",
         "skills/in-flight",
+        "skills/inquiries",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
@@ -9270,13 +9014,7 @@
       "missing": [
         ".claude/skills"
       ],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/docs-size-figures.test.mjs",
@@ -9335,20 +9073,12 @@
         "docs/source-bundles.md",
         "docs/stage.md",
         "docs/text-tools.md",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/docs-size-figures.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/docx.test.mjs",
@@ -9521,9 +9251,7 @@
       "elapsed_ms": null,
       "files": [
         ".claude/environment-setup.sh",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/environment-report.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -9531,12 +9259,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -9545,22 +9267,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/errands.js",
         "lib/kits/repo-address.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/errands.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/estate-activity-progress.test.mjs",
@@ -10761,20 +10475,12 @@
       "elapsed_ms": null,
       "files": [
         "lib/alpineComponents/fab.js",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/fab-bindings.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/fab-bottom.test.mjs",
@@ -11058,23 +10764,15 @@
         "docs/fab-signals.csv",
         "docs/favicons/fab/frisbee.svg",
         "lib/alpineComponents/fab.js",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/fab-signals.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/fab-subject-actions.test.mjs",
@@ -11326,21 +11024,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/findings-answered-call.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -11349,21 +11039,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/findings-shallow.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -11854,6 +11536,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -12081,6 +11764,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -12183,9 +11867,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -12452,6 +12141,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -12572,6 +12262,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -12579,10 +12270,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -12599,14 +12293,17 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -12629,6 +12326,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -12677,6 +12375,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -12800,6 +12499,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -12948,6 +12648,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -13172,15 +12873,19 @@
         "skills/hooks/doc-route.py",
         "skills/hooks/governing-docs.py",
         "skills/hooks/hooks.json",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/machine-paths.py",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/reading-column.py",
         "skills/hooks/reply-check.py",
         "skills/hooks/session-activity.py",
         "skills/hooks/session-detail-caption.py",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
         "skills/html-style/references/demo-sortable.html",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/inquiry_check.py",
         "skills/notes/SKILL.md",
         "skills/notes/note.py",
         "skills/page-design-loop/scripts/validate_run.py",
@@ -13205,12 +12910,6 @@
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -13278,21 +12977,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/gh-boot.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/gh-boot-look.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/gh-boot-pageboot.test.mjs",
@@ -13304,18 +12995,11 @@
         "lib/gh-api.js",
         "lib/gh-boot.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/gh-boot-pageboot.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/gh-graphql-partial.test.mjs",
@@ -13478,22 +13162,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/github-links.js",
         "lib/kits/repo-address.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/github-links.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/glossary.test.mjs",
@@ -13512,27 +13188,19 @@
         "docs/manifest-fields.csv",
         "docs/registries.md",
         "docs/showing.md",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/lists.js",
         "node/README.md",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/glossary.test.mjs",
         "skills/html-style/SKILL.md",
         "skills/look-markers/SKILL.md"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/graphql-schema.test.mjs",
@@ -13540,22 +13208,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/gh-fetch.js",
         "node/graphql/github-schema.pruned.graphql",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/graphql-schema.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/guide-render.test.mjs",
@@ -13627,6 +13287,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -13944,6 +13605,24 @@
       ]
     },
     {
+      "path": "node/test/harness-features.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "docs/harness-limits.csv",
+        "docs/harness-tools.csv",
+        "lib/kits/csv.js",
+        "node/build/kit-shim.mjs",
+        "node/build/registries-load.mjs",
+        "node/repo-root.mjs",
+        "node/test/harness-features.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": []
+    },
+    {
       "path": "node/test/here-page.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -13980,24 +13659,16 @@
       "files": [
         "docs/hook-events.csv",
         "docs/properties.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/hook-events.test.mjs",
         "skills/hooks/hooks.json"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/hook-word-stamp-order.test.mjs",
@@ -14007,13 +13678,11 @@
       "files": [
         ".githooks/pre-commit",
         "docs/commit-rules.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/commit-rules.mjs",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/hook-word-stamp-order.test.mjs"
       ],
       "directories": [],
@@ -14021,12 +13690,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -14035,25 +13698,17 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/lists.js",
         "lists/house-policies.json",
         "lists/peeves.json",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/hub-lists.test.mjs"
       ],
       "directories": [
         "lists"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/icon-families.test.mjs",
@@ -14109,7 +13764,6 @@
         "docs/tools.csv",
         "docs/vocabularies.csv",
         "lib/alpineComponents/map.js",
-        "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
         "lib/kits/call-marks.js",
         "lib/kits/closing-state.js",
@@ -14117,7 +13771,6 @@
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/icon-families.test.mjs",
         "programs/alignment/alternatives/icon.apps-square.svg",
         "programs/alignment/alternatives/icon.apps.svg",
@@ -14166,12 +13819,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -14197,19 +13844,44 @@
       "files": [
         "docs/CONVERSATION.md",
         "docs/QUALIFIED-WRITING.md",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/injected-docs.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
+      "opaque": []
+    },
+    {
+      "path": "node/test/inquiry-check.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "tracker/inquiries/doc-staging-9v46bw.md"
+      ],
+      "directories": [
+        "tracker/inquiries"
+      ],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync"
+      ]
+    },
+    {
+      "path": "node/test/inquiry-pending-hook.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/inquiry-pending-hook.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync"
       ]
     },
     {
@@ -14218,20 +13890,23 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/inquiry-records.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/inquiry-records.test.mjs",
+        "tracker/inquiries/bake-off-name-tqikya.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
+        "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
+        "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
+        "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/observable-summary-bcozwv.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
@@ -14249,13 +13924,7 @@
         "tracker/inquiries"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/intents.test.mjs",
@@ -14287,9 +13956,7 @@
       "files": [
         "docs/CONVERSATION.md",
         "docs/QUALIFIED-WRITING.md",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/invoke-default.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -14297,12 +13964,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -14311,9 +13972,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/invoke-session-logging.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -14321,7 +13980,23 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
+      ]
+    },
+    {
+      "path": "node/test/jsdom-observer.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/gh-api.js",
+        "lib/kits/traffic.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/jsdom-observer.test.mjs"
       ],
+      "directories": [],
+      "missing": [],
+      "opaque": [],
       "module_misses": [
         {
           "specifier": "canvas",
@@ -14430,6 +14105,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -14754,21 +14430,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/last-write.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/last-write.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/lib-parses.test.mjs",
@@ -14800,6 +14468,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -14983,7 +14652,6 @@
         "lib/kits/xlsx.js",
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/lib-parses.test.mjs"
       ],
       "directories": [
@@ -14992,13 +14660,7 @@
         "lib/kits"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/lifetimes.test.mjs",
@@ -15051,21 +14713,13 @@
       "elapsed_ms": null,
       "files": [
         "lib/alpineComponents/estate.js",
-        "lib/gh-api.js",
         "lib/kits/lists.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/lists-kit.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/local-merge-refresh.test.mjs",
@@ -15414,6 +15068,32 @@
       ]
     },
     {
+      "path": "node/test/look-store.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/alpineComponents/looks.js",
+        "lib/gh-api.js",
+        "lib/kits/look.js",
+        "lib/kits/traffic.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/look-store.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:spawnSync"
+      ],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
+    },
+    {
       "path": "node/test/look.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -15442,21 +15122,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/machine-paths.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -15488,23 +15160,15 @@
         "docs/manifest-fields.csv",
         "docs/properties.csv",
         "docs/registries.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/manifest-registry.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/map-configs-share.test.mjs",
@@ -15532,6 +15196,63 @@
         "node/test/bootstrap.mjs",
         "node/test/map-configs-share.test.mjs",
         "pages/pages.csv"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
+    },
+    {
+      "path": "node/test/map-context.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "data/checks-reading/explanations.csv",
+        "docs/CONVERSATION.md",
+        "docs/aims-goals.csv",
+        "docs/aims-initiatives.csv",
+        "docs/aims-reading.csv",
+        "docs/aims.json",
+        "docs/commit-rules.csv",
+        "docs/context-links.csv",
+        "docs/context-sources.csv",
+        "docs/context-topics.csv",
+        "docs/docs.csv",
+        "docs/fab-signals.csv",
+        "docs/harness.csv",
+        "docs/hook-events.csv",
+        "docs/kits.csv",
+        "docs/map-tabs.csv",
+        "docs/properties.csv",
+        "docs/registries.csv",
+        "docs/routes-kinds.csv",
+        "docs/routes-modes.csv",
+        "docs/routes-paste.csv",
+        "docs/routes-routes.csv",
+        "docs/routes.json",
+        "docs/showing-mechanisms.csv",
+        "docs/tests-authored.csv",
+        "docs/tests.csv",
+        "docs/text-fields.csv",
+        "docs/vocabularies.csv",
+        "lib/alpineComponents/map.js",
+        "lib/gh-api.js",
+        "lib/kits/csv.js",
+        "lib/kits/repo-address.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/map-context.test.mjs",
+        "node/test/map-fixture.mjs",
+        "skills/hooks/hooks.json",
+        "skills/manifest.csv"
       ],
       "directories": [],
       "missing": [],
@@ -15714,6 +15435,8 @@
         "docs/forms/README.md",
         "docs/glossary/senses.csv",
         "docs/glossary/terms.csv",
+        "docs/harness-limits.csv",
+        "docs/harness-tools.csv",
         "docs/harness.csv",
         "docs/hook-events.csv",
         "docs/house-policies.md",
@@ -15732,14 +15455,12 @@
         "docs/writers.csv",
         "lib/alpineComponents",
         "lib/alpineComponents/map.js",
-        "lib/gh-api.js",
         "lib/kits",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
         "node/test",
-        "node/test/bootstrap.mjs",
         "node/test/map-tabs.test.mjs",
         "python/comment-blocks.py",
         "python/scheduled-tasks.py",
@@ -15748,13 +15469,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/map-test-execution.test.mjs",
@@ -15935,6 +15650,7 @@
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-view.test.mjs",
         "node/test/shell.mjs",
         "skills/hooks/hooks.json",
@@ -16013,21 +15729,13 @@
       "elapsed_ms": null,
       "files": [
         "docs/CONVERSATION.md",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/mcp-link-safe.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -16733,6 +16441,8 @@
         "docs/glossary/senses.csv",
         "docs/glossary/stats.csv",
         "docs/glossary/terms.csv",
+        "docs/harness-limits.csv",
+        "docs/harness-tools.csv",
         "docs/harness.csv",
         "docs/headless-vendoring.md",
         "docs/hook-events.csv",
@@ -16901,6 +16611,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -17138,6 +16849,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -17247,9 +16959,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -17517,6 +17234,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -17648,6 +17366,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -17655,10 +17374,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -17675,14 +17397,17 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -17705,6 +17430,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -17753,6 +17479,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -17876,6 +17603,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -18025,6 +17753,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -18517,10 +18246,13 @@
         "skills/hooks/environment-report.sh",
         "skills/hooks/governing-docs.py",
         "skills/hooks/hooks.json",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/invoke-default.sh",
         "skills/hooks/invoke-session-logging.sh",
         "skills/hooks/machine-paths.py",
         "skills/hooks/mcp-fail-hint.sh",
+        "skills/hooks/merge-method-guard.sh",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr-subscribe-hint.sh",
         "skills/hooks/program-files.sh",
         "skills/hooks/reading-column-guard.sh",
@@ -18532,6 +18264,7 @@
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/session-dispatch.sh",
         "skills/hooks/session-record.sh",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards-guard.sh",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
@@ -18548,6 +18281,11 @@
         "skills/in-flight",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/__pycache__",
+        "skills/inquiries/__pycache__/inquiry_check.cpython-314.pyc",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard",
@@ -18682,18 +18420,27 @@
         "tracker/board.csv",
         "tracker/board.md",
         "tracker/inquiries",
+        "tracker/inquiries/bake-off-name-tqikya.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
+        "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
+        "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
+        "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
         "tracker/inquiries/materials",
+        "tracker/inquiries/materials/environment-in-harness",
+        "tracker/inquiries/materials/environment-in-harness/README.md",
+        "tracker/inquiries/materials/environment-in-harness/features-draft.csv",
+        "tracker/inquiries/materials/environment-in-harness/section-verdicts.md",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt/unclaimed.txt",
+        "tracker/inquiries/observable-summary-bcozwv.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
@@ -19029,6 +18776,8 @@
         "skills/html-style",
         "skills/html-style/references",
         "skills/in-flight",
+        "skills/inquiries",
+        "skills/inquiries/__pycache__",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
@@ -19088,6 +18837,7 @@
         "tracker/assessments",
         "tracker/inquiries",
         "tracker/inquiries/materials",
+        "tracker/inquiries/materials/environment-in-harness",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt",
         "tracker/tasks",
         "userscripts",
@@ -20135,6 +19885,8 @@
         "docs/glossary/senses.csv",
         "docs/glossary/stats.csv",
         "docs/glossary/terms.csv",
+        "docs/harness-limits.csv",
+        "docs/harness-tools.csv",
         "docs/harness.csv",
         "docs/headless-vendoring.md",
         "docs/hook-events.csv",
@@ -20303,6 +20055,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -20540,6 +20293,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -20649,9 +20403,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -20919,6 +20678,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -21050,6 +20810,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -21057,10 +20818,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -21077,14 +20841,17 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -21107,6 +20874,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -21155,6 +20923,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -21278,6 +21047,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -21427,6 +21197,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -21919,10 +21690,13 @@
         "skills/hooks/environment-report.sh",
         "skills/hooks/governing-docs.py",
         "skills/hooks/hooks.json",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/invoke-default.sh",
         "skills/hooks/invoke-session-logging.sh",
         "skills/hooks/machine-paths.py",
         "skills/hooks/mcp-fail-hint.sh",
+        "skills/hooks/merge-method-guard.sh",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr-subscribe-hint.sh",
         "skills/hooks/program-files.sh",
         "skills/hooks/reading-column-guard.sh",
@@ -21934,6 +21708,7 @@
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/session-dispatch.sh",
         "skills/hooks/session-record.sh",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards-guard.sh",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
@@ -21950,6 +21725,11 @@
         "skills/in-flight",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/__pycache__",
+        "skills/inquiries/__pycache__/inquiry_check.cpython-314.pyc",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard",
@@ -22084,18 +21864,27 @@
         "tracker/board.csv",
         "tracker/board.md",
         "tracker/inquiries",
+        "tracker/inquiries/bake-off-name-tqikya.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
+        "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
+        "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
+        "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
         "tracker/inquiries/materials",
+        "tracker/inquiries/materials/environment-in-harness",
+        "tracker/inquiries/materials/environment-in-harness/README.md",
+        "tracker/inquiries/materials/environment-in-harness/features-draft.csv",
+        "tracker/inquiries/materials/environment-in-harness/section-verdicts.md",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt/unclaimed.txt",
+        "tracker/inquiries/observable-summary-bcozwv.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
@@ -22497,6 +22286,8 @@
         "skills/html-style",
         "skills/html-style/references",
         "skills/in-flight",
+        "skills/inquiries",
+        "skills/inquiries/__pycache__",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
@@ -22556,19 +22347,14 @@
         "tracker/assessments",
         "tracker/inquiries",
         "tracker/inquiries/materials",
+        "tracker/inquiries/materials/environment-in-harness",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt",
         "tracker/tasks",
         "userscripts",
         "userscripts/lib"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/md-variants.test.mjs",
@@ -22623,6 +22409,22 @@
           "specifier": "canvas",
           "parent": "node_modules/jsdom/lib/jsdom/utils.js"
         }
+      ]
+    },
+    {
+      "path": "node/test/merge-method-guard.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/merge-method-guard.test.mjs",
+        "skills/hooks/hooks.json"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync"
       ]
     },
     {
@@ -22849,6 +22651,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -23074,6 +22877,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -23174,9 +22978,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -23443,6 +23252,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -23548,6 +23358,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -23555,10 +23366,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -23575,14 +23389,17 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -23605,6 +23422,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -23653,6 +23471,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -23776,6 +23595,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -23924,6 +23744,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -24123,10 +23944,13 @@
         "skills/hooks/doc-route.py",
         "skills/hooks/environment-report.sh",
         "skills/hooks/governing-docs.py",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/invoke-default.sh",
         "skills/hooks/invoke-session-logging.sh",
         "skills/hooks/machine-paths.py",
         "skills/hooks/mcp-fail-hint.sh",
+        "skills/hooks/merge-method-guard.sh",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr-subscribe-hint.sh",
         "skills/hooks/program-files.sh",
         "skills/hooks/reading-column-guard.sh",
@@ -24138,6 +23962,7 @@
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/session-dispatch.sh",
         "skills/hooks/session-record.sh",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards-guard.sh",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
@@ -24145,6 +23970,7 @@
         "skills/hooks/warn-governing-docs.sh",
         "skills/html-style/references/demo-sortable.html",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/inquiry_check.py",
         "skills/notes/note.py",
         "skills/page-design-loop/scripts/validate_run.py",
         "skills/passage-reading/scripts/check.py",
@@ -24171,24 +23997,16 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/findings.js",
         "lib/kits/notes.js",
         "lib/kits/repo-address.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/notes-kit.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -24278,6 +24096,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -24493,7 +24312,6 @@
         "lib/ops/session-menu.js",
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/one-escape-helper.test.mjs",
         "pages/README.md",
         "pages/annotate.html",
@@ -24676,13 +24494,7 @@
         "pages/wsl-sync/rcw"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/ops.test.mjs",
@@ -24714,13 +24526,11 @@
         "docs/outposts.csv",
         "docs/outposts.md",
         "docs/upstream-skills.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/powershell-outpost.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/outposts.test.mjs",
         "outside/obra/writing-skills/SKILL.md",
         "skills/apple-shortcuts-actions/SKILL.md",
@@ -24755,12 +24565,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawn"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -24769,9 +24573,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/page-deps-gate.test.mjs",
         "pages/annotate.html",
         "pages/approve.html",
@@ -24832,13 +24634,7 @@
         "pages"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/page-design-loop.test.mjs",
@@ -24861,21 +24657,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/page-report.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/page-report.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/page-storage.test.mjs",
@@ -24939,11 +24727,9 @@
       "elapsed_ms": null,
       "files": [
         ".git",
-        "lib/gh-api.js",
         "node/build/pages-shots.mjs",
         "node/build/shot-store.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/pages-shots-select.test.mjs",
         "node/workspace-paths.mjs"
       ],
@@ -24951,12 +24737,6 @@
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -24988,9 +24768,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/passage-reading-check.test.mjs",
         "skills/passage-reading/references/skill-prefs-description.json"
       ],
@@ -24998,12 +24776,6 @@
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -25138,12 +24910,10 @@
       "elapsed_ms": null,
       "files": [
         "docs/agents.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/peeves-registry.test.mjs",
         "skills/agents/peeves-critic.md",
         "skills/peeves/SKILL.md",
@@ -25151,13 +24921,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/persistence.test.mjs",
@@ -25190,23 +24954,15 @@
       "elapsed_ms": null,
       "files": [
         "lib/alpineComponents/transform-workbench.js",
-        "lib/gh-api.js",
         "lib/kits/report-layout.js",
         "lib/kits/table-stats.js",
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/pivot.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/plugin-setup-hooks.test.mjs",
@@ -25214,9 +24970,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -25224,12 +24978,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -25240,12 +24988,10 @@
       "files": [
         ".claude-plugin/marketplace.json",
         "docs/upstream-skills.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/plugin-skill-refs.test.mjs",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/apple-shortcuts-actions/assets",
@@ -25299,6 +25045,10 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/__pycache__",
+        "skills/inquiries/__pycache__/inquiry_check.cpython-314.pyc",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -25410,6 +25160,8 @@
         "skills/html-style",
         "skills/html-style/references",
         "skills/in-flight",
+        "skills/inquiries",
+        "skills/inquiries/__pycache__",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
@@ -25467,13 +25219,7 @@
         "skills/windows-powershell"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/portable-align.test.mjs",
@@ -25481,21 +25227,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/portable-align.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/portable-align.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/portable-manifest.test.mjs",
@@ -25523,12 +25261,10 @@
         "docs/portable.csv",
         "docs/probes.md",
         "docs/source-bundles.md",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/portable-manifest.test.mjs",
         "python/build-tree.py",
         "python/css-blocks.py",
@@ -25604,6 +25340,9 @@
         "skills/in-flight",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard",
@@ -25705,13 +25444,7 @@
         "skills/agents/SKILL.md",
         "skills/hooks/SKILL.md"
       ],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/powershell-language.test.mjs",
@@ -25783,22 +25516,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/powershell-outpost.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/powershell-outpost.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/powershell-units.test.mjs",
@@ -25831,6 +25556,22 @@
       "opaque": []
     },
     {
+      "path": "node/test/pr-conflict-hint.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
+        "skills/hooks/hooks.json"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync"
+      ]
+    },
+    {
       "path": "node/test/probe-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -25861,21 +25602,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/probes.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -25884,21 +25617,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/program-files.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -25907,21 +25632,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/program-report.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -25995,6 +25712,8 @@
         "docs/forms/README.md",
         "docs/glossary/senses.csv",
         "docs/glossary/terms.csv",
+        "docs/harness-limits.csv",
+        "docs/harness-tools.csv",
         "docs/harness.csv",
         "docs/kits.csv",
         "docs/machines.csv",
@@ -26017,7 +25736,6 @@
         "lib/alpineComponents/session-brief.js",
         "lib/alpineComponents/user-call-form.js",
         "lib/alpineComponents/waiting.js",
-        "lib/gh-api.js",
         "lib/kits",
         "lib/kits/csv.js",
         "lib/kits/lists.js",
@@ -26027,7 +25745,6 @@
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
         "node/test",
-        "node/test/bootstrap.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/testing",
         "pages/approve.html",
@@ -26109,6 +25826,7 @@
         "skills/html-style/SKILL.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -26200,13 +25918,7 @@
         "skills/wayback"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/prompt-link.test.mjs",
@@ -26214,21 +25926,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/prompt-link.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/prompt-link.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/properties-registry.test.mjs",
@@ -26379,6 +26083,8 @@
         "docs/glossary/senses.csv",
         "docs/glossary/stats.csv",
         "docs/glossary/terms.csv",
+        "docs/harness-limits.csv",
+        "docs/harness-tools.csv",
         "docs/harness.csv",
         "docs/headless-vendoring.md",
         "docs/hook-events.csv",
@@ -26504,6 +26210,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -26733,6 +26440,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -26834,9 +26542,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -27102,6 +26815,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -27205,6 +26919,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -27212,10 +26927,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -27232,11 +26950,13 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
@@ -27262,6 +26982,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -27309,6 +27030,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -27429,6 +27151,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -27577,6 +27300,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -27821,10 +27545,13 @@
         "skills/hooks/doc-route.py",
         "skills/hooks/environment-report.sh",
         "skills/hooks/governing-docs.py",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/invoke-default.sh",
         "skills/hooks/invoke-session-logging.sh",
         "skills/hooks/machine-paths.py",
         "skills/hooks/mcp-fail-hint.sh",
+        "skills/hooks/merge-method-guard.sh",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr-subscribe-hint.sh",
         "skills/hooks/program-files.sh",
         "skills/hooks/reading-column-guard.sh",
@@ -27836,6 +27563,7 @@
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/session-dispatch.sh",
         "skills/hooks/session-record.sh",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards-guard.sh",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
@@ -27848,6 +27576,8 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -27905,6 +27635,7 @@
         "tracker",
         "tracker/board-tags.csv",
         "tracker/board.csv",
+        "tracker/inquiries/materials/environment-in-harness/features-draft.csv",
         "userscripts/README.md",
         "userscripts/lib/launcher.js"
       ],
@@ -28286,20 +28017,13 @@
         "lib/gh-api.js",
         "lib/gh-store.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/refs-select.test.mjs",
         "pages/scratch/toss-top-probe.html",
         "pages/toss-render.html"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/render-chromium.test.mjs",
@@ -28342,9 +28066,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/reply-check.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -28352,12 +28074,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -28366,22 +28082,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/repo-activity-cache.js",
         "lib/kits/write-kinds.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/repo-activity-cache.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/repo-address-python.test.mjs",
@@ -28437,22 +28145,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/repo-checks.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/repo-checks.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/repo-config-cache.test.mjs",
@@ -28460,21 +28160,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/repo-config-cache.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/repo-config-cache.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/repo-mark.test.mjs",
@@ -28551,6 +28243,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -28651,9 +28344,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -28920,6 +28618,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -29024,6 +28723,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -29031,10 +28731,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -29051,14 +28754,17 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -29081,6 +28787,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -29129,6 +28836,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -29250,6 +28958,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -29397,6 +29106,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -29414,23 +29124,15 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/closing-state.js",
         "lib/kits/csv.js",
         "lib/kits/repo-sessions-cache.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/repo-sessions-cache.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/report-layout.test.mjs",
@@ -29441,23 +29143,15 @@
         "data/report-layout/compare-by-year.json",
         "data/report-layout/three-way-compare.csv",
         "data/report-layout/three-way-compare.json",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/report-layout.js",
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/report-layout.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/review-page.test.mjs",
@@ -29596,13 +29290,11 @@
         "lib/alpineComponents/data-view.js",
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/viewer.js",
-        "lib/gh-api.js",
         "lib/kits/code-doc.js",
         "lib/kits/docx.js",
         "lib/kits/md-doc.js",
         "lib/kits/src-doc.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/routes-manifest.test.mjs",
         "pages/audit-render.html",
         "pages/chat-results.html",
@@ -29615,13 +29307,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/row-menu.test.mjs",
@@ -29654,24 +29340,16 @@
       "elapsed_ms": null,
       "files": [
         "docs/run-methods.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/errands.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/run-methods.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/scanner-changed.test.mjs",
@@ -29703,9 +29381,7 @@
         ".github/workflows/scheduled-tasks.yml",
         ".github/workflows/test.yml",
         ".github/workflows/wsl-fetch.yml",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/scheduled-tasks.test.mjs"
       ],
       "directories": [
@@ -29714,12 +29390,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -29760,9 +29430,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/send-later-guard.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -29770,12 +29438,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -29966,9 +29628,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/session-detail-caption.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -29976,12 +29636,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -30177,18 +29831,11 @@
         "lib/gh-api.js",
         "lib/kits/session-index.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/session-index.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/session-main-turns.test.mjs",
@@ -30520,19 +30167,12 @@
         "lib/kits/sessions-crawl.js",
         "node/repo-root.mjs",
         "node/sessions-crawl.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/sessions-crawl.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -31041,21 +30681,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/shortcut-evidence.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/shortcut-evidence.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shorter-payload.test.mjs",
@@ -31063,24 +30695,16 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/repo-address.js",
         "lib/kits/shorter-payload.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/shorter-payload.test.mjs",
         "pages/shorter.html",
         "pages/toss-render.html"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shot-git-evidence.test.mjs",
@@ -31089,10 +30713,8 @@
       "elapsed_ms": null,
       "files": [
         ".git",
-        "lib/gh-api.js",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/shot-git-evidence.test.mjs"
       ],
       "directories": [],
@@ -31100,12 +30722,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -31116,7 +30732,6 @@
       "files": [
         ".git",
         "app/index.html",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/component-shots.mjs",
         "node/build/kit-shim.mjs",
@@ -31125,7 +30740,6 @@
         "node/build/shot-store.mjs",
         "node/build/ui-recipes.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/shot-store.test.mjs",
         "node/workspace-paths.mjs",
         "pages/pages.csv"
@@ -31135,12 +30749,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -31150,12 +30758,10 @@
       "elapsed_ms": null,
       "files": [
         "docs/showing-mechanisms.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/showing-pick.test.mjs",
         "python/showing.py"
       ],
@@ -31163,12 +30769,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -31208,12 +30808,10 @@
         "archive/skills/atomic-decomposition/SKILL.md",
         "archive/skills/question-margin/SKILL.md",
         "archive/skills/safe-html-templating/SKILL.md",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/skills-registry.test.mjs",
         "skills/agents/SKILL.md",
         "skills/apple-shortcuts-actions/SKILL.md",
@@ -31238,6 +30836,7 @@
         "skills/html-style/SKILL.md",
         "skills/html-style/references/mechanics.md",
         "skills/in-flight/SKILL.md",
+        "skills/inquiries/SKILL.md",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -31295,13 +30894,7 @@
         "skills/agents/SKILL.md",
         "skills/hooks/SKILL.md"
       ],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/source-bundles.test.mjs",
@@ -31309,12 +30902,10 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/source-bundles.test.mjs"
       ],
       "directories": [],
@@ -31322,12 +30913,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -32090,6 +31675,8 @@
         "docs/glossary/senses.csv",
         "docs/glossary/stats.csv",
         "docs/glossary/terms.csv",
+        "docs/harness-limits.csv",
+        "docs/harness-tools.csv",
         "docs/harness.csv",
         "docs/headless-vendoring.md",
         "docs/hook-events.csv",
@@ -32241,6 +31828,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -32472,6 +32060,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -32577,9 +32166,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -32846,6 +32440,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -32965,6 +32560,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -32972,10 +32568,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -32992,14 +32591,17 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -33022,6 +32624,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -33070,6 +32673,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -33193,6 +32797,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -33341,6 +32946,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -33709,10 +33315,13 @@
         "skills/hooks/environment-report.sh",
         "skills/hooks/governing-docs.py",
         "skills/hooks/hooks.json",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/invoke-default.sh",
         "skills/hooks/invoke-session-logging.sh",
         "skills/hooks/machine-paths.py",
         "skills/hooks/mcp-fail-hint.sh",
+        "skills/hooks/merge-method-guard.sh",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr-subscribe-hint.sh",
         "skills/hooks/program-files.sh",
         "skills/hooks/reading-column-guard.sh",
@@ -33724,6 +33333,7 @@
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/session-dispatch.sh",
         "skills/hooks/session-record.sh",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards-guard.sh",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
@@ -33737,6 +33347,8 @@
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
         "skills/in-flight/in-flight.py",
+        "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry_check.py",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -33810,16 +33422,24 @@
         "tracker/board-tags.csv",
         "tracker/board.csv",
         "tracker/board.md",
+        "tracker/inquiries/bake-off-name-tqikya.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
+        "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
+        "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
+        "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/materials/environment-in-harness/README.md",
+        "tracker/inquiries/materials/environment-in-harness/features-draft.csv",
+        "tracker/inquiries/materials/environment-in-harness/section-verdicts.md",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt/unclaimed.txt",
+        "tracker/inquiries/observable-summary-bcozwv.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
@@ -33951,12 +33571,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -33965,23 +33579,15 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/repo-address.js",
         "lib/kits/source-peek.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/source-peek.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/stage-courier.test.mjs",
@@ -34091,27 +33697,35 @@
       ]
     },
     {
+      "path": "node/test/standing-compact-window.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/standing-compact-window.test.mjs",
+        "skills/hooks/hooks.json"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync"
+      ]
+    },
+    {
       "path": "node/test/standoff-kit.test.mjs",
       "complete": true,
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/standoff.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/standoff-kit.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -34203,6 +33817,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -34415,9 +34030,9 @@
         "node/build/cache-readers.mjs",
         "node/build/docs-reach.mjs",
         "node/build/kit-shim.mjs",
+        "node/build/needles.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/state-feeds.test.mjs",
         "pages",
         "pages/annotate.html",
@@ -34553,13 +34168,7 @@
         "pages/wsl-sync/rcw"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/state-history.test.mjs",
@@ -34636,11 +34245,9 @@
         "docs/registries.md",
         "docs/showing.md",
         "docs/stage.md",
-        "lib/gh-api.js",
         "lib/kits/standoff.js",
         "node/README.md",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/state-the-rule.test.mjs",
         "skills/tree/SKILL.md"
       ],
@@ -34649,12 +34256,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -34857,6 +34458,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -35530,21 +35132,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/tend-branches.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -35556,15 +35150,14 @@
         ".claude-plugin/marketplace.json",
         "docs/docs.csv",
         "docs/portable.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/findings.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/tend.test.mjs",
         "python/stranded-triage.py",
+        "skills/inquiries/SKILL.md",
         "skills/tasks/SKILL.md",
         "skills/tend/SKILL.md",
         "skills/tend/branches.py",
@@ -35572,13 +35165,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/tending-lifecycle.test.mjs",
@@ -35745,7 +35332,6 @@
         "docs/tests-authored.csv",
         "docs/tests.csv",
         "docs/vocabularies.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
@@ -35771,7 +35357,6 @@
         "node/test/base64-one-owner.test.mjs",
         "node/test/bench-page.mjs",
         "node/test/blank-icons.test.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/bound-boolean-attrs.test.mjs",
         "node/test/boundaries-map.test.mjs",
         "node/test/branch-brief-address.test.mjs",
@@ -35849,6 +35434,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -35952,6 +35538,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -35959,10 +35546,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -35979,11 +35569,13 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
@@ -36009,6 +35601,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -36056,6 +35649,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -36176,6 +35770,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -36325,13 +35920,7 @@
         "node/test"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/text-collection.test.mjs",
@@ -36489,6 +36078,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -36993,7 +36583,6 @@
         "gold-set/15.02-TECM-Template.md",
         "gold-set/README.md",
         "gold-set/RESULTS.md",
-        "lib/gh-api.js",
         "lib/kits/README.md",
         "lib/kits/csv.js",
         "lib/ops/README.md",
@@ -37015,6 +36604,7 @@
         "node/build/kit-shim.mjs",
         "node/build/kits-index.mjs",
         "node/build/lists-md.mjs",
+        "node/build/needles.mjs",
         "node/build/pages-index.mjs",
         "node/build/pages-shots.mjs",
         "node/build/peeves-csv.mjs",
@@ -37116,9 +36706,14 @@
         "node/render/scenarios/branch-verdict.mjs",
         "node/render/scenarios/branches-window.mjs",
         "node/render/scenarios/calls-decisions.mjs",
+        "node/render/scenarios/calls-docs-drag.mjs",
         "node/render/scenarios/calls-docs-edit.mjs",
+        "node/render/scenarios/calls-docs-reword.mjs",
         "node/render/scenarios/calls-docs-selected-edit.mjs",
+        "node/render/scenarios/calls-docs-sort.mjs",
+        "node/render/scenarios/calls-docs-talk.mjs",
         "node/render/scenarios/calls-docs.mjs",
+        "node/render/scenarios/calls-other.mjs",
         "node/render/scenarios/chats-paging.mjs",
         "node/render/scenarios/chats-pane.mjs",
         "node/render/scenarios/chats-probe.mjs",
@@ -37385,6 +36980,7 @@
         "node/test/demonstration-pivot.test.mjs",
         "node/test/derived-artifacts.test.mjs",
         "node/test/derived-csv-merge.test.mjs",
+        "node/test/desktop-workflow.test.mjs",
         "node/test/dictate-handoff.test.mjs",
         "node/test/dictate-page.mjs",
         "node/test/dictate-record.test.mjs",
@@ -37505,6 +37101,7 @@
         "node/test/graphql-schema.test.mjs",
         "node/test/guide-render.test.mjs",
         "node/test/gz-payload.test.mjs",
+        "node/test/harness-features.test.mjs",
         "node/test/here-page.test.mjs",
         "node/test/hook-events.test.mjs",
         "node/test/hook-word-stamp-order.test.mjs",
@@ -37512,10 +37109,13 @@
         "node/test/icon-families.test.mjs",
         "node/test/in-flight.test.mjs",
         "node/test/injected-docs.test.mjs",
+        "node/test/inquiry-check.test.mjs",
+        "node/test/inquiry-pending-hook.test.mjs",
         "node/test/inquiry-records.test.mjs",
         "node/test/intents.test.mjs",
         "node/test/invoke-default.test.mjs",
         "node/test/invoke-session-logging.test.mjs",
+        "node/test/jsdom-observer.test.mjs",
         "node/test/json-explorer.test.mjs",
         "node/test/json-lens.test.mjs",
         "node/test/json-tree-view.test.mjs",
@@ -37532,14 +37132,17 @@
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
         "node/test/look-link.test.mjs",
+        "node/test/look-store.test.mjs",
         "node/test/look.test.mjs",
         "node/test/machine-paths.test.mjs",
         "node/test/machines.test.mjs",
         "node/test/manifest-registry.test.mjs",
         "node/test/map-configs-share.test.mjs",
+        "node/test/map-context.test.mjs",
         "node/test/map-data-census-browser.mjs",
         "node/test/map-data-census.test.mjs",
         "node/test/map-federated.test.mjs",
+        "node/test/map-fixture.mjs",
         "node/test/map-research.test.mjs",
         "node/test/map-tabs.test.mjs",
         "node/test/map-test-execution.test.mjs",
@@ -37562,6 +37165,7 @@
         "node/test/md-unwrap.test.mjs",
         "node/test/md-variants.test.mjs",
         "node/test/mention.test.mjs",
+        "node/test/merge-method-guard.test.mjs",
         "node/test/messaging.test.mjs",
         "node/test/no-own-cdn.test.mjs",
         "node/test/notes-kit.test.mjs",
@@ -37610,6 +37214,7 @@
         "node/test/powershell-outpost.test.mjs",
         "node/test/powershell-units.test.mjs",
         "node/test/powershell-workspace.test.mjs",
+        "node/test/pr-conflict-hint.test.mjs",
         "node/test/probe-driver.mjs",
         "node/test/probe-kit.test.mjs",
         "node/test/probes.test.mjs",
@@ -37733,6 +37338,7 @@
         "node/test/stage-reader-height.mjs",
         "node/test/stage-split-drag.mjs",
         "node/test/stage.test.mjs",
+        "node/test/standing-compact-window.test.mjs",
         "node/test/standoff-kit.test.mjs",
         "node/test/standoff-map.test.mjs",
         "node/test/stat-cards.test.mjs",
@@ -37881,6 +37487,7 @@
         "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
+        "node/testing/suite.mjs",
         "node/testing/summary.mjs",
         "node/ui-units.mjs",
         "node/workspace-paths.mjs",
@@ -38039,10 +37646,13 @@
         "skills/hooks/environment-report.sh",
         "skills/hooks/governing-docs.py",
         "skills/hooks/hooks.json",
+        "skills/hooks/inquiry-pending.py",
         "skills/hooks/invoke-default.sh",
         "skills/hooks/invoke-session-logging.sh",
         "skills/hooks/machine-paths.py",
         "skills/hooks/mcp-fail-hint.sh",
+        "skills/hooks/merge-method-guard.sh",
+        "skills/hooks/pr-conflict-hint.py",
         "skills/hooks/pr-subscribe-hint.sh",
         "skills/hooks/program-files.sh",
         "skills/hooks/reading-column-guard.sh",
@@ -38054,6 +37664,7 @@
         "skills/hooks/session-detail-caption.py",
         "skills/hooks/session-dispatch.sh",
         "skills/hooks/session-record.sh",
+        "skills/hooks/standing-compact-window.py",
         "skills/hooks/stat-cards-guard.sh",
         "skills/hooks/stat-cards.py",
         "skills/hooks/topic-context.py",
@@ -38065,6 +37676,7 @@
         "skills/html-style/references/mechanics.md",
         "skills/html-style/references/reactivity-cost.md",
         "skills/in-flight/SKILL.md",
+        "skills/inquiries/SKILL.md",
         "skills/inspire-excellence/SKILL.md",
         "skills/ios-clipboard/SKILL.md",
         "skills/ios-sheet-drag/SKILL.md",
@@ -38122,15 +37734,22 @@
         "skills/web-tools-app/SKILL.md",
         "skills/windows-powershell/SKILL.md",
         "tracker/board.md",
+        "tracker/inquiries/bake-off-name-tqikya.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
+        "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
+        "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
+        "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/materials/environment-in-harness/README.md",
+        "tracker/inquiries/materials/environment-in-harness/section-verdicts.md",
+        "tracker/inquiries/observable-summary-bcozwv.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
@@ -38258,12 +37877,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -38297,9 +37910,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/topic-context.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -38307,12 +37918,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -38334,21 +37939,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/toss-fragment.test.mjs",
         "pages/toss-render.html"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/toss-inline-deps.test.mjs",
@@ -38452,21 +38049,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/toss-routed-subject.test.mjs",
         "pages/toss-render.html"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/toss-top-launcher.test.mjs",
@@ -38507,9 +38096,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/tracker-assessments.test.mjs",
         "tracker/assessments",
         "tracker/assessments/2026-08-07.json"
@@ -38518,13 +38105,7 @@
         "tracker/assessments"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/tracker-inquiries.test.mjs",
@@ -38533,20 +38114,23 @@
       "elapsed_ms": null,
       "files": [
         "docs/aims-initiatives.csv",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/tracker-inquiries.test.mjs",
         "tracker/inquiries",
+        "tracker/inquiries/bake-off-name-tqikya.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
+        "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
+        "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
+        "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/observable-summary-bcozwv.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
@@ -38564,13 +38148,7 @@
         "tracker/inquiries"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/tracker-tasks.test.mjs",
@@ -38630,7 +38208,6 @@
         "lib/alpineComponents/stage.js",
         "lib/alpineComponents/transform-workbench.js",
         "lib/alpineComponents/viewer.js",
-        "lib/gh-api.js",
         "lib/kits/annotate.js",
         "lib/kits/branch-brief.js",
         "lib/kits/brief.js",
@@ -38653,7 +38230,6 @@
         "node/repo-root.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/assistant-mark.test.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/branch-brief-cards.test.mjs",
         "node/test/fab-capture.test.mjs",
         "node/test/fab-layers.test.mjs",
@@ -38803,13 +38379,7 @@
         "tracker/tasks"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/traffic.test.mjs",
@@ -38817,23 +38387,15 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/gh-boot.js",
         "lib/kits/traffic-log.js",
         "lib/kits/traffic.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/traffic.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/treemap.test.mjs",
@@ -38935,24 +38497,16 @@
         "data/ui-units/units.csv",
         "docs/app-routes.csv",
         "docs/map-tabs.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/ui-units-coverage.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -38961,21 +38515,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/untracked-carriers.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -38984,23 +38530,15 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/url-params.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/url-params.test.mjs",
         "pages/chat-results.html",
         "pages/data-view.html"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/usage-readings.test.mjs",
@@ -39505,6 +39043,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -39720,7 +39259,6 @@
         "lib/ops/session-menu.js",
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/use-boot-block.test.mjs",
         "pages/README.md",
         "pages/annotate.html",
@@ -39977,13 +39515,7 @@
         "popups"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/use-ref-no-store.test.mjs",
@@ -40035,6 +39567,7 @@
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
         "lib/alpineComponents/path-picker.js",
@@ -40250,7 +39783,6 @@
         "lib/ops/session-menu.js",
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/use-ref-no-store.test.mjs",
         "pages/README.md",
         "pages/annotate.html",
@@ -40433,13 +39965,7 @@
         "pages/wsl-sync/rcw"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/user-call-form-base.test.mjs",
@@ -40644,11 +40170,9 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/call-answer.js",
         "lib/kits/repo-address.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/user-call-list.test.mjs"
       ],
       "directories": [],
@@ -40656,12 +40180,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -40696,9 +40214,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/user-call-review.test.mjs"
       ],
       "directories": [],
@@ -40706,12 +40222,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -40720,10 +40230,8 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/md-diff.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/user-call-script.test.mjs"
       ],
       "directories": [],
@@ -40731,12 +40239,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -40865,21 +40367,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/vba-project.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -41146,25 +40640,17 @@
         "docs/app-routes.csv",
         "docs/routes-modes.csv",
         "docs/routes-routes.csv",
-        "lib/gh-api.js",
         "lib/kits/csv.js",
         "lib/kits/repo-address.js",
         "lib/kits/visit-log.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/visit-log.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/waiting-answer.test.mjs",
@@ -41205,9 +40691,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/wake-quiet-hint.test.mjs",
         "skills/hooks/hooks.json"
       ],
@@ -41215,12 +40699,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -41229,21 +40707,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/warn-governing-docs.test.mjs"
       ],
       "directories": [],
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -41267,20 +40737,12 @@
       "elapsed_ms": null,
       "files": [
         "lib/alpineComponents/transform-workbench.js",
-        "lib/gh-api.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/workbench-storage.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/workspace-paths.test.mjs",
@@ -41325,21 +40787,13 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
-        "lib/gh-api.js",
         "lib/kits/write-kinds.js",
         "node/repo-root.mjs",
-        "node/test/bootstrap.mjs",
         "node/test/write-kinds.test.mjs"
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/writers.test.mjs",

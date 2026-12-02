@@ -26,7 +26,7 @@ disable-model-invocation: true
 
 ## Process
 
-`/tend` tends the four subjects below. `/tend <subject>` tends one: any named
+`/tend` tends the five subjects below. `/tend <subject>` tends one: any named
 subject, such as `snags`, a project folder, or a pull request.
 `/tend prod` instead asks each session with open work to tend its own work
 (Prod, below).
@@ -136,6 +136,12 @@ reading and triggers nothing.
 - **Find:** a snag that still bites (no task cites its id, its entry records no
   fix in place), and items whose titles name the same trap.
 - **Propose:** a task for a snag that still bites.
+
+## Inquiries
+
+The [`inquiries`](../inquiries/SKILL.md) skill's Tend section owns the pass over
+the records in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools/tree/main/tracker/inquiries):
+what to correct on `main`, and which records to propose closing.
 
 ## Prod
 
