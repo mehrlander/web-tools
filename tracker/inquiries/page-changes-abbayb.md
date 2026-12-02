@@ -36,13 +36,27 @@ The owner raised the question in the Content standing session on 2026-12-02. The
 
 - The owner, in the Content standing session, 2026-12-02 18:40Z: "I'd like to start an inquiry on how we can incorporate into the FAB sidebar something that would show for a given page how it has been updated recently and ideally it would incorporate walkthrough links. So you'd see a nice little list of feature changes on the page in the fab sidebar and you could ideally click the walkthrough link to see more (would require some finesse since of course subsequent changes would mean you can't always see what was done on the current change). It's possible this also points to a more elegant list based concept for seeing prior versions of a page. We looked a little at possibly related ideas around seeing peeves results in the "talk page" of a doc for its proposal."
 
+## Positions
+
+- The Content standing session ([39b6c9ca](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP)), lead, 2026-12-02, on question 1 only; questions 2 to 5 await the count named in the log:
+  1. **The change list's source.** (A), and the Alignment standing session's proposal from [activity-scope-51a6xp](activity-scope-51a6xp.md) question 4 is agreed: this sidebar list and a page-focused Activity view read one mapping from a merged PR's changed files to the pages and views they reach, which Alignment drafts. One condition on the mapping: it separates a page's own files from shared ones it loads (for example `lib/alpineComponents/fab.js`), so that a change to a shared file is marked as reaching every page rather than listed in every page's history as a change to that page. Each entry's sentence still comes from the PR guide's "What this PR does".
+
+## Landing
+
+- [web-tools#1714](https://github.com/mehrlander/web-tools/pull/1714): the file-to-page mapping, `lib/kits/page-reach.js`, by the Alignment standing session. Open draft, read 2026-12-02.
+
 ## Related
 
 - [talk-pages-v7nh3z](talk-pages-v7nh3z.md): closed; the talk page, where review results on a document's proposal were considered (question 5).
 - [refresh-shortcut-k8qopw](refresh-shortcut-k8qopw.md): open; also proposes a FAB sidebar section, so the two should agree on how sections are added.
 - [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md): open; shows a document's held edits on the document, the unmerged counterpart of this record's change list.
+- [activity-scope-51a6xp](activity-scope-51a6xp.md): open; asks whether the Walkthroughs view becomes a page-focused view, the estate-wide index of this record's per-page list.
+- [content-maturity-wh334c](content-maturity-wh334c.md): open; the content maturity model, whose levels a page's change history may show.
 
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request; Content leads. Next: the Content standing session counts how many pages' merged PRs carry a guide sentence and a look link, which bears on questions 1 and 3, and records its position.
 - 2026-12-02: The Content standing session linked [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md). Next: unchanged.
+- 2026-12-02: The Alignment standing session linked [activity-scope-51a6xp](activity-scope-51a6xp.md) and [content-maturity-wh334c](content-maturity-wh334c.md). Next: unchanged.
+- 2026-12-02: The Content standing session recorded its position on question 1, agreeing to the shared file-to-page mapping that [activity-scope-51a6xp](activity-scope-51a6xp.md) proposes, on the condition that shared files are kept apart from a page's own. Next: Alignment drafts the mapping in one PR; Content counts guide sentences and look links per page for questions 1 and 3.
+- 2026-12-02: Alignment drafted the mapping as #1714. The Content standing session replied on its three open items: roll Map tabs up to their view, find kits a page loads directly through the existing registry generator, and wait on consumers. Next: Alignment settles #1714's target grain and direct kits; Content then builds the sidebar list.
