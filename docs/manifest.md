@@ -1,6 +1,12 @@
 # `.web-tools.json`: the repo manifest
 
-The manifest is how a repository tells the Web Tools app, and any other web-tools page, how to present it. This is its reference: the file's contract, the membership rule, the config cache, errands, inbox and outbox, and editing the manifest from the app. The field list itself stays data, one row per key in [manifest-fields.csv](manifest-fields.csv), held to the estate's real manifests by `node/test/manifest-registry.test.mjs`; this doc is the prose around that registry, not a second copy of it.
+The manifest is how a repository tells the Web Tools app, and any other
+web-tools page, how to present it. This is its reference: the file's contract, the
+membership rule, the config cache, errands, inbox and outbox, and
+editing the manifest from the app. The field list itself
+stays data, one row per key in [manifest-fields.csv](manifest-fields.csv), held
+to the estate's real manifests by `node/test/manifest-registry.test.mjs`; this
+doc is the prose around that registry, not a second copy of it.
 
 Each registry row gives a key's type, the tool that reads it (`consumer`), and
 what it does. Members of an array or object key are rows of their own
