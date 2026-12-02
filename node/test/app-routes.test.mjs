@@ -285,7 +285,9 @@ test('the two sub-tab encodings, counted', () => {
   // 58 to 59 on 2026-11-27: Docs took Glossary, the estate's terms of art.
   // 59 to 60 on 2026-12-01: Harness took Tools, each assistant harness's
   // tools and observed limits.
-  assert.equal(params, 60, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 60 to 61 on 2026-12-02: Docs took Categories, the documentation
+  // catalog's dimensions as facets.
+  assert.equal(params, 61, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
