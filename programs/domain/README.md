@@ -1,6 +1,6 @@
 # Domain
 
-The Domain program covers the owner's content repositories, the owner's term for repositories whose work is a body of subject matter rather than shared tools. The [Content](../content/README.md) program is a different concern: writing rules, documents and pages.
+The Domain program covers the owner's content repositories, the owner's term for the repositories that pass the test under [Members](#members). The [Content](../content/README.md) program is a different concern: writing rules, documents and pages.
 
 Most of that subject matter is Washington pension and budget material. The program maintains each repository's membership record, instructions and verification. It also watches the sessions that work in those repositories.
 
@@ -53,7 +53,7 @@ None yet. The manager proposes the first measure once a Repository health run sh
 | [Content](../content/README.md) | its writing and house-style rules apply to member documents and pages |
 | [Testing](../testing/README.md) | its [Coverage process](../testing/manager.md#coverage) answers which checks guard a path in a member |
 | [Sessions](../sessions/README.md) | it governs replies, session records, the plugin and its hooks, in members as everywhere |
-| [Alignment](../alignment/README.md) | it governs the `estate` and `satellites` fields of [`manifest-fields.csv`](../../docs/manifest-fields.csv), which membership rests on |
+| [Alignment](../alignment/README.md) | it governs the `estate` and `satellites` fields of [`manifest-fields.csv`](../../docs/manifest-fields.csv) |
 
 ## Reviewers
 
