@@ -50,6 +50,7 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 - [topics-view](topics-view-b7jhda.md): a view of session topics, which may link topics to inquiries.
 - [inquiry-branch](inquiry-branch-f1qjbx.md): defines the `branch:` field the view shows.
 - [closing-link](closing-link-ygrtsa.md): another place a session sent a walkthrough to show a record.
+- [list-grouping-crz1pn](list-grouping-crz1pn.md): open; asks for a shared grouping control, starting from this view's pill rows and status grouping.
 
 ## Progress log
 
@@ -59,3 +60,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1616's state corrected (merged); the topics-view link now points at `main`, where web-tools#1599 put it; inquiry-branch added to Related. The Goal reads as met by web-tools#1616, in this pass's reading. Next: the lead files the live-state follow-up, or the owner closes this record and the follow-up becomes a task.
 - 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): its goal met by web-tools#1616; live state (a landing PR's state, the lead's last activity) is proposed to the owner as a tracker task.
 - 2026-12-02: Tending by a helper of the Sessions standing session: added [closing-link](closing-link-ygrtsa.md) to Related, returning its link. Next: none; the record is closed.
+- 2026-12-02: The Content standing session linked [list-grouping-crz1pn](list-grouping-crz1pn.md). Next: none here; this record is closed.

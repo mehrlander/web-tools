@@ -2897,6 +2897,7 @@ function app(){ return {
   // view does not leave a stale address stamped beside it.
   waitingCall: new URLSearchParams(location.search).get('call') || '',
   waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
+  waitingSession: '', // the Calls view's session filter: a short session id, or none
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -6820,10 +6821,15 @@ function app(){ return {
       } },
     { key: 'tools',     open(){ this.goTools(); } },
     // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
-    // decision, merge, other) and the call in view (`call`). ?view=waiting,
-    // its name until 2026-11-30, is read as calls (urlParams).
-    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || ''); },
-      stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab); } },
+    // decision, merge, other), the call in view (`call`) and the session
+    // whose calls alone it lists (`session`). ?view=waiting, its name until
+    // 2026-11-30, is read as calls (urlParams).
+    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || '', u.session || ''); },
+      stamp(p){
+        if (this.waitingCall) p.set('call', this.waitingCall);
+        if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab);
+        if (this.waitingSession) p.set('session', this.waitingSession);
+      } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open one.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item }); },
       stamp(p){ if (this.inquiriesItem) p.set('item', this.inquiriesItem); } },
@@ -7562,7 +7568,7 @@ function app(){ return {
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
       ...(this.hasToken() || this.waitingCount || this.view === 'calls'
-        ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting() }]
+        ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting(undefined, undefined, '') }]
         : []),
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
@@ -7717,10 +7723,15 @@ function app(){ return {
   },
   // The Calls view. With a call id it opens on that call: a mounted view
   // hears the event, one mounting reads waitingCall when its list lands. A
-  // tab names one of its tabs; an unknown one is Docs.
-  goWaiting(call, tab){
+  // tab names one of its tabs; an unknown one is Docs. A session, a short
+  // session id, keeps that session's calls alone; '' drops the filter.
+  goWaiting(call, tab, session){
     if (call) this.waitingCall = call;
     if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
+    if (session !== undefined) {
+      this.waitingSession = /^[0-9a-z]{8}$/i.test(session) ? session.toLowerCase() : '';
+      document.dispatchEvent(new CustomEvent('web-tools:waiting-session', { detail: { session: this.waitingSession } }));
+    }
     this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
     if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
