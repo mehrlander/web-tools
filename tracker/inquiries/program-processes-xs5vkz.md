@@ -31,6 +31,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 
 ## Related
 - The [documentation-staging inquiry](doc-staging-9v46bw.md): the folder branches named above come from its decision.
+- [inquiry-process](inquiry-process-0pwst1.md): the inquiry process, one process this definition should cover.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
@@ -38,3 +39,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-11-30: Alignment moved the Glossary row from web-tools#1569 to web-tools#1526 and refiled `c145e062-alignment-readme` with one edit, the Processes rows. web-tools#1568's dependency on web-tools#1564 remains.
 - 2026-11-30: Next: the owner rules on the open calls; Content merges web-tools#1568 after web-tools#1564, or drops the forward link until then.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1505's state corrected (closed; edits on web-tools#1578); web-tools#1568 and web-tools#1569 now pass `test`. web-tools#1564 merged 2026-11-30 20:16Z, so web-tools#1568's link to `skills/hooks/doc-route.py` resolves on `main`. Next: the owner rules on the open calls; nothing in this record waits on merge order any longer.
+- 2026-12-01: Added [inquiry-process](inquiry-process-0pwst1.md) to Related, by the Discovery standing session. Next: unchanged.

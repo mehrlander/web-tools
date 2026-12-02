@@ -26,8 +26,10 @@ The owner works with a Claude Code session in one half of a Chrome window. The q
 - [`pages/session.html`](https://github.com/mehrlander/web-tools/blob/main/pages/session.html) and [`pages/turn.html`](https://github.com/mehrlander/web-tools/blob/main/pages/turn.html): the existing pages for reading one session and one turn.
 - [topics-view](topics-view-b7jhda.md): session topics, one source a companion page could show for the session in focus.
 - [session-survey](session-survey-i2lak7.md): each open session's open items, the other per-session summary.
+- [observable-summary](observable-summary-bcozwv.md): a format for summarizing session work to an unfamiliar reader, which a companion page could show.
 
 ## Progress log
 - 2026-11-30: Opened by the Sessions standing session at the owner's request. Lead assigned: session_01Ug8CXB2X4D93vPynFL1XZJ, briefed to run a design sprint and report sketches before building.
 - 2026-11-30: Lead took up the inquiry: substance inventory, the "speak to" feasibility finding, and three populated sketches reported to the Sessions standing session; the owner's pick of a form is awaited before any build.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: added topics-view and session-survey to Related; no state to correct. Next: the owner picks one of the three sketched forms (Prompt pin, Whose move, Turn rail) before anything is built.
+- 2026-12-01: observable-summary opened and added to Related by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj). Next: unchanged, the owner picks one of the three sketched forms.
