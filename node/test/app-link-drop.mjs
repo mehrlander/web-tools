@@ -63,6 +63,7 @@ const drag = (type, url) => page.evaluate(([type, url]) => {
   dt.setData('text/plain', url);
   document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
 }, [type, url]);
+const depth = (f) => { let n = 0; for (let p = f.parentFrame(); p; p = p.parentFrame()) n++; return n; };
 const now = () => page.evaluate(() => ({ view: window.__shell.view, len: history.length,
   path: location.pathname + location.search + location.hash,
   appPath: window.__shell.appView?.path || '', staged: (Alpine.store('stage')?.items || []).length }));
@@ -99,6 +100,29 @@ try {
   s = await now();
   ok('the page opens as its app view', s.view === 'app' && s.appPath === 'pages/turn.html', JSON.stringify(s));
   ok('its fragment rides as the view\'s fragment', /#id=01abcdef&at=/.test(s.path), s.path);
+
+  console.log('a link dropped on the framed page:');
+  // The app view hosts the page two frames down (app → toss-render → page).
+  // The drop goes to the deepest same-origin frame that has loaded.
+  await page.waitForTimeout(3000);
+  const frames = page.frames().filter(f => f !== page.mainFrame() && (f.url().startsWith(origin) || f.url().startsWith('blob:' + origin)));
+  const deepest = frames.sort((a, b) => depth(b) - depth(a))[0];
+  console.log('  frame', deepest?.url().slice(0,90), depth(deepest||page.mainFrame()));
+  ok('the app view hosts a same-origin frame', !!deepest, page.frames().map(f => f.url()).join(' | '));
+  if (deepest) {
+    const kept = await deepest.evaluate((url) => {
+      const dt = new DataTransfer();
+      dt.setData('text/uri-list', url);
+      const over = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt });
+      document.body.dispatchEvent(over);
+      document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      return over.defaultPrevented;
+    }, `${origin}/web-tools/app/?view=sessions`);
+    ok('the frame accepts the link drag', kept === true);
+    await page.waitForFunction(() => window.__shell.view === 'sessions', { timeout: 10000 }).catch(() => {});
+    s = await now();
+    ok('the app opens the address the link names', s.view === 'sessions', JSON.stringify(s));
+  }
 
   console.log('a foreign link:');
   await drag('drop', 'https://example.com/notes.md');
