@@ -1,7 +1,8 @@
 // kits/inquiry-records.js, the Inquiries view's reading of tracker/inquiries/,
 // against the records on disk and two made-up ones: every record parses to a
 // row, the questions and the latest progress entry are read from their
-// sections, and the list order runs open, closed, dropped, then by program.
+// sections, and the list order runs draft, open, closed, dropped, then by
+// program.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,14 +37,15 @@ test('questions and the latest progress entry come from their sections', () => {
   assert.equal(R.parse('x.md', rec('x', 'open', '', '## Progress log\n')).questions, null);
 });
 
-test('order puts open first, then closed and dropped, each by program', () => {
+test('order puts drafts first, then open, closed and dropped, each by program', () => {
   const rows = [
     R.parse('a.md', rec('a', 'dropped', 'p', '')), R.parse('b.md', rec('b', 'open', '', '')),
     R.parse('c.md', rec('c', 'closed', 'q', '')), R.parse('d.md', rec('d', 'open', 'p', '')),
+    R.parse('e.md', rec('e', 'draft', 'p', '')),
   ];
   const g = R.order(rows);
-  assert.deepEqual(g.map((x) => x.status), ['open', 'closed', 'dropped']);
-  assert.deepEqual(g[0].programs.map((p) => p.program), ['p', '']);
+  assert.deepEqual(g.map((x) => x.status), ['draft', 'open', 'closed', 'dropped']);
+  assert.deepEqual(g[1].programs.map((p) => p.program), ['p', '']);
   assert.equal(R.siblingId('tracker/inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('docs/APP.md'), '');
 });
