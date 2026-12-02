@@ -599,6 +599,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                          :placeholder="placeholder"
                          x-model="q" @input="push()" @focus="expand()" @blur="collapse()"
                          @keydown.enter.prevent="enter($el)" @keydown.escape.prevent="clear(); $el.blur()">
+                  <i x-show="q && busy" aria-hidden="true" class="ph ph-circle-notch animate-spin shrink-0 text-base-content/50"></i>
                   <span x-show="q && shown" class="shrink-0 text-sm tabular-nums text-base-content/50" x-text="shown"></span>
                   <!-- Where a view's box declares a results page for its term
                        (data-find-submit), Enter opens it, and this is the same
@@ -6724,7 +6725,7 @@ function app(){ return {
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
         this.sessionSpec = u.session || '';
         this.sessionFind = this.sessionSpec ? String(u.find || '').trim() : '';
-        this.sessionSearchSeed = { q: u.aq || '', discussion: u.discussion === '1',
+        this.sessionSearchSeed = { q: u.aq || '',
           scope: u.ascope || 'day', repo: u.arepo || '', state: u.astate || '',
           launched: u.alaunched || '' };
         document.dispatchEvent(new CustomEvent('web-tools:session-search-seed', { detail: this.sessionSearchSeed }));
@@ -6745,7 +6746,6 @@ function app(){ return {
         if (this.sessionSpec && this.sessionFind) p.set('find', this.sessionFind);
         const search = this.sessionSearchSeed;
         if (search?.q) p.set('aq', search.q);
-        if (search?.discussion) p.set('discussion', '1');
         if (search?.scope && search.scope !== 'day') p.set('ascope', search.scope);
         if (search?.repo) p.set('arepo', search.repo);
         if (search?.state && search.state !== 'all') p.set('astate', search.state);
@@ -7138,7 +7138,7 @@ function app(){ return {
   sessionFind: (new URLSearchParams(location.search).get('find') || '').trim(),
   sessionSearchSeed: (() => {
     const p = new URLSearchParams(location.search);
-    return { q: p.get('aq') || '', discussion: p.get('discussion') === '1',
+    return { q: p.get('aq') || '',
       scope: p.get('ascope') || 'day', repo: p.get('arepo') || '', state: p.get('astate') || '',
       launched: p.get('alaunched') || '' };
   })(),
@@ -9970,7 +9970,7 @@ function findPill(){
   };
   const scope = () => { const s = window.__shell; return s ? s.view + (s.view === 'map' ? ':' + s.mapTab : '') : ''; };
   return {
-    has: false, open: false, q: '', placeholder: 'Filter', shown: '', also: [], recents: [], submit: '',
+    has: false, open: false, q: '', placeholder: 'Filter', shown: '', busy: false, also: [], recents: [], submit: '',
 
     // Retried because a view mounts its component lazily on first visit.
     resolve(){ this.$nextTick(() => [0, 250, 1000, 2500].forEach(ms => setTimeout(() => this.find(), ms))); },
@@ -9988,7 +9988,7 @@ function findPill(){
       watch?.disconnect();
       if (box) {
         watch = new MutationObserver(() => this.mark());
-        watch.observe(viewOf(box), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'data-find-count', 'data-find-noun', 'data-find-also', 'data-find-submit'] });
+        watch.observe(viewOf(box), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'data-find-count', 'data-find-busy', 'data-find-noun', 'data-find-also', 'data-find-submit'] });
       }
       this.mark();
     },
@@ -10098,6 +10098,8 @@ function findPill(){
         // query reaches other kinds of row declares those too (find-also).
         const d = box?.dataset || {};
         this.shown = d.findCount === undefined || d.findCount === '' ? '' : this.phrase(+d.findCount, d.findNoun || undefined);
+        // A view still working out its count says so (data-find-busy).
+        this.busy = d.findBusy !== undefined;
         let also = [];
         try { also = JSON.parse(d.findAlso || '[]'); } catch {}
         this.also = also.filter(a => a.n > 0).map(a => ({ ...a, text: this.phrase(a.n, a.noun) }));
