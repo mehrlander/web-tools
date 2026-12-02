@@ -50,7 +50,9 @@ The Sessions view in the Web Tools app opens on a List tab and offers a Table ta
 - [`lib/alpineComponents/estate.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/estate.js): both tabs, their filters and the grain control.
 - [`docs/app-routes.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/app-routes.csv): the Sessions and Branches rows.
 - [`tracker/inquiries/topics-view-b7jhda.md`](https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/topics-view-b7jhda.md): session topics, which the List shows as chips.
+- [record-addresses-j78nq4](record-addresses-j78nq4.md): open; settles the second keys for a view's open record, its tab and a place inside it, beside the Sessions view's own `&tab=`.
 
 ## Progress log
 - 2026-12-01: Opened by the Content standing session at the owner's request; Content leads. Next: put the open questions to the owner, and sketch a merged tab over real rows before anything is built in the app.
 - 2026-12-02: A worker for the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)) recorded a position answering the six questions, moved Questions ahead of Positions, added a `Goal:` line, and filed a decision user call putting the merge to the owner. Next: the owner answers the call; on Take, Content, the lead, or a session it names, builds the merged tab in one PR.
+- 2026-12-02: The Content standing session linked [record-addresses-j78nq4](record-addresses-j78nq4.md). Next: unchanged.

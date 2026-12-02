@@ -2611,9 +2611,12 @@ const MAP_HOME = 'overview';
 // The Map subviews' own sub-addresses (lib/alpineComponents/map.js,
 // syncCtxAddress, syncSetAddress, syncGrowthAddress and syncPolicyAddress),
 // each key with the tab it belongs to: Context's grouping, sort, question and
-// source, Set's question, Growth's corpus, and the Policies tab's entry.
+// source, Set's question, Growth's corpus, the Policies tab's entry, and the
+// skill and the agent the Skills and Agents tabs mark (goMapItem).
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
-                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments' };
+                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents' };
+// The Map tabs that mark one item by name, and the address key each uses.
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent' };
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
 const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk'];
@@ -6691,7 +6694,14 @@ function app(){ return {
     // home tab does.
     { key: 'lists', open(u){ this.goLists(u.tab); },
       stamp(p){ if (this.listsTab && this.listsTab !== LISTS_HOME) p.set('tab', this.listsTab); } },
-    { key: 'branches', open(){ this.goBranches(); },
+    { key: 'branches', open(u = {}){
+        this.detailSpec = u.detail || ''; this.deckSpec = u.branches || '';
+        this.goBranches();
+        // As the Sessions row below does for its swiper: the estate opens the
+        // named branches once per load, so a restore asks it to read again.
+        if (this._restoring && (this.detailSpec || this.deckSpec))
+          document.dispatchEvent(new CustomEvent('web-tools:restore-branches'));
+      },
       stamp(p){
         // The branch open in the takeover, when one is. Being inside the swiper
         // is a state worth linking to and was the one state here without an
@@ -6984,7 +6994,7 @@ function app(){ return {
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'list', 'topic', 'lens', 'grain', 'find', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
-              'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'program', 'area', 'board', 'pick',
+              'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -7023,6 +7033,9 @@ function app(){ return {
              path: p.get('path') || '',
              app: p.get('app') || '', on: p.get('on') || '',
              project: p.get('project') || '', tab: p.get('tab') || '',
+             // The Branches takeover and deck, read here so a routed address
+             // (Back, a dropped link) reseeds them as a cold load does.
+             detail: p.get('detail') || '', branches: p.get('branches') || '',
              appRepo: p.get('appRepo') || '', appPath: p.get('appPath') || '', appRef: p.get('appRef') || '',
              appLabel: p.get('appLabel') || '', appIcon: p.get('appIcon') || '',
              sq: p.get('sq') || '', smode: p.get('smode') || '', srepo: p.get('srepo') || '', sref: p.get('sref') || '',
@@ -7680,6 +7693,17 @@ function app(){ return {
     this.mapCtx = { ...this.mapCtx, h: id || '' };
     this.goMap('policy');
     document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
+  },
+  // One skill or agent on its Map tab (?view=map&tab=skills&skill=<name>,
+  // &tab=agents&agent=<name>), reached from the finder's Skills and Agents
+  // rows. The tab marks the card and scrolls to it, the other cards staying in
+  // view; map.js reads the name from mapCtx, so a mounted Map and a first
+  // mount answer alike.
+  goMapItem(tab, id){
+    const key = MAP_ITEM_KEY[tab];
+    if (!key) return this.goMap(tab);
+    this.mapCtx = { ...this.mapCtx, [key]: id || '' };
+    this.goMap(tab);
   },
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
