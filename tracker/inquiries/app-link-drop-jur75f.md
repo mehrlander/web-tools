@@ -43,6 +43,10 @@ Today every text drop onto the app lands on the Stage. The owner raised the case
   4. (A) first. It needs no new gesture, and the `#stage=` fragment already names the intent.
   5. (A) for now. Revisit once the drop works and the owner has used it.
 
+## Landing
+
+- [web-tools#1705](https://github.com/mehrlander/web-tools/pull/1705), questions 1 (B) to 4 (A) in `wireAppDrop`, app addresses and repo pages: Open draft, read 2026-12-02.
+
 ## Related
 
 - [caption-turn-links-f3li7v](caption-turn-links-f3li7v.md): closed; built the caption's turn link that motivates this question.
@@ -53,3 +57,4 @@ Today every text drop onto the app lands on the Stage. The owner raised the case
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position. Next: the Content standing session briefs a worker to prototype questions 1 (A) to 4 (A) in `wireAppDrop` on a branch with a draft pull request, and reports it to the owner.
 - 2026-12-02: Linked [refresh-shortcut-k8qopw](refresh-shortcut-k8qopw.md). Next: unchanged, the worker reports its draft pull request to the Content standing session.
+- 2026-12-02: A [worker](https://claude.ai/code/session_01Ug8CXBTGqT1xXMixWRj53y) opened [web-tools#1705](https://github.com/mehrlander/web-tools/pull/1705) on `claude/app-link-drop`. A dropped `text/uri-list` link to the app's own directory pushes that address and routes through `restoreFromUrl()`. A link to `pages/*.html` beside the app opens as the view `?app=mehrlander/web-tools:pages/<file>`, with the page's query and fragment as the view's fragment, so the caption's turn link opens in the app's frame. A `#stage=` app link, a foreign link and plain text still stage; a link with a different `?use=` loads the whole tab. The cue reads "Drop to open or stage" for a link drag. `npm test` passes, and the browser check `npm run test:link-drop` passes against a synthetic drop. Not done: mapping `pages/session.html` to the Sessions view's deck rather than a frame. Next: the Content standing session reports the draft to the owner, who tries the drop by hand and answers question 5.
