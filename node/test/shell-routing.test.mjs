@@ -128,6 +128,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['search', (s) => { s.searchSeed = { q: 'tracker', mode: 'names' }; }, 'sq', 'tracker'],
     ['map', (s) => { s.mapTab = 'showing'; }, 'tab', 'showing'],
     ['branches', (s) => { s.detailSpec = 'mehrlander/web-tools@main'; }, 'detail', 'mehrlander/web-tools@main'],
+    ['branches', (s) => { s.deckSpec = 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'; }, 'branches', 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'],
     ['calls', (s) => { s.waitingCall = '2708d02c-close-four-tasks'; }, 'call', '2708d02c-close-four-tasks'],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
@@ -143,7 +144,7 @@ test('the second key rides along, for the views that carry one', () => {
     // because deepLinkParams rebuilds the query from a whitelist and would
     // erase an incoming value before the estate read it. Assert the field the
     // shell actually seeds, which is what the deep link depends on.
-    const got = key === 'detail' ? reopened.detailSpec : reopened.parseUrl()[key];
+    const got = key === 'detail' ? reopened.detailSpec : key === 'branches' ? reopened.deckSpec : reopened.parseUrl()[key];
     assert.equal(got, want, `?view=${view}&${key}= did not survive the round trip`);
   }
 });

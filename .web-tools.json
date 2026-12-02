@@ -139,6 +139,7 @@
         "skills/default/SKILL.md",
         "skills/tend/",
         "skills/user-calls/",
+        "skills/work-caster/",
         "skills/claude-errands/",
         "docs/harness.csv",
         "docs/harness-tools.csv",
@@ -174,7 +175,7 @@
         "pages/chat-results.html",
         "pages/passage-reader.html",
         "pages/audit-render.html",
-        "pages/inquiry.html",
+        "pages/shortcut-errand.html",
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/session-brief.js",
         "lib/alpineComponents/waiting.js",
@@ -292,6 +293,7 @@
         "docs/themes.csv",
         "docs/glossary/terms.csv",
         "docs/glossary/senses.csv",
+        "skills/term-explorer/",
         "skills/agents/term-explorer.md",
         "lib/kits/lists.js"
       ],
@@ -397,6 +399,7 @@
       "path": "programs/discovery",
       "governs": [
         "research/",
+        "skills/process-improvement/",
         "skills/scour/",
         "skills/wayback/",
         "skills/source-anchoring/",
