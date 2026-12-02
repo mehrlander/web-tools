@@ -10,7 +10,7 @@
 * **Closing state.** Use exactly one, last, understandable without the message it closes, and carrying each link it needs. When work waits on the reader, it names the reader's action, including a merge the reader must make. The state ends with `Unblocks: <the waiting work>.` On ⚖️, that line follows `Recommended:`. When nothing waits on the reader, it names the session's next step. Write the glyph at the start of the line, then a bold lead: the name as shown, or for 🔵 the question.
   - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest. It never instructs the reader. When the next step is to merge the branch, lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
-  - 🟡 **Pending:** Waiting on an action or dependency, not on direction.
+  - 🟡 **Pending:** Waiting on an action or dependency, not on direction. When work waits on a held documentation edit, name the edit.
   - ⚖️ **Choice needed:** Save ⚖️ for competing proposals, not "should I go ahead?" or "which should I do first?" Give the question, then `Recommended: <answer>, because <reason>.`
   - 🛵 **Needs you:** Gives a task the assistant cannot itself do.
   - 👁️‍🗨️ **Have a look:** The session shows a page, a draft or a change for the reader's judgment.
