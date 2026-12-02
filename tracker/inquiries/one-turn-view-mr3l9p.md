@@ -1,7 +1,8 @@
 ---
 id: one-turn-view-mr3l9p
 title: One turn view, shared by the turn page and the session panel's deck
-status: open
+status: closed
+closed: 2026-12-02
 program: sessions
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 origin: session_01Ug8CX8EkCAFrqStmn38YoP
@@ -46,7 +47,9 @@ The Content standing session read the code; neither rendering was compared on sc
 
 ## Landing
 
-- [web-tools#1685](https://github.com/mehrlander/web-tools/pull/1685), the turn page on the Swipe Deck takeover: Open draft, read 2026-12-02.
+- [web-tools#1685](https://github.com/mehrlander/web-tools/pull/1685), the turn page on the Swipe Deck takeover: closed unmerged 2026-12-02, superseded by #1709.
+- [web-tools#1709](https://github.com/mehrlander/web-tools/pull/1709), the turn page as the session deck: merged 2026-12-02.
+- [web-tools#1715](https://github.com/mehrlander/web-tools/pull/1715), #1685's arrow-key fix for the Swipe Deck: merged 2026-12-02.
 
 ## Related
 
@@ -61,3 +64,4 @@ The Content standing session read the code; neither rendering was compared on sc
 - 2026-12-02: The Sessions standing session took the lead and recorded its position, which agrees with the worker's on questions 1 and 2 and leans toward per-step folds on the turn page for question 3. Next: the lead puts questions 1 to 3 to the owner as one decision call.
 - 2026-12-02: The owner left question 3 to the lead's judgment ("please proceed using your judgment"). The lead settles it: the turn page shows the deck's per-step folds, and the Turns tab card stays lumped. With questions 1 and 2 agreed, the turn detail page worker proceeds on web-tools#1685's route.
 - 2026-12-02: [web-tools#1709](https://github.com/mehrlander/web-tools/pull/1709) merged: `pages/turn.html` opened on its own is the session deck at the addressed turn, with per-step folds and a Files drill to the turn's files and notes; closing goes to the turn's card on the session page. The lead read the diff and CI passed; the lead's own headless render failed in its sandbox on main as well, so the phone shots are the worker's. Next: decide whether web-tools#1685 closes, then close this record.
+- 2026-12-02: The lead closed web-tools#1685 as superseded: #1709 already makes `pages/turn.html` the session deck, which the owner preferred. Its one change not on main, the Swipe Deck's Left and Right stepping only the deck on top, matters after #1709's Files drill, so it landed as [web-tools#1715](https://github.com/mehrlander/web-tools/pull/1715) with CI green. Closed: both renderings are now the session deck.
