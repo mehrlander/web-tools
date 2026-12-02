@@ -38,7 +38,7 @@ docs/docs.csv,137,7,36237,"[""path"",""subject"",""status"",""reach"",""words"",
 docs/fab-signals.csv,12,10,2833,"[""key"",""facet"",""part"",""label"",""icon"",""tone"",""when"",""gloss"",""note"",""status""]"
 docs/formats.csv,48,9,9788,"[""id"",""contract"",""schema"",""validated"",""id_key"",""producer"",""envelope"",""route"",""gloss""]"
 docs/glossary/senses.csv,31,7,4004,"[""term"",""sense"",""domain"",""gloss"",""home"",""status"",""replaced_by""]"
-docs/glossary/stats.csv,22,7,721,"[""term"",""uses"",""files"",""areas"",""marked"",""importance"",""scanned""]"
+docs/glossary/stats.csv,22,7,722,"[""term"",""uses"",""files"",""areas"",""marked"",""importance"",""scanned""]"
 docs/glossary/terms.csv,22,5,826,"[""term"",""general"",""variants"",""cf"",""note""]"
 docs/harness-limits.csv,22,10,5492,"[""harness"",""name"",""subject"",""summary"",""arrived"",""checked"",""retired"",""basis"",""evidence"",""prose""]"
 docs/harness-tools.csv,215,10,36558,"[""harness"",""name"",""family"",""summary"",""version"",""arrived"",""basis"",""evidence"",""first_use"",""first_use_session""]"

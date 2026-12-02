@@ -25,7 +25,6 @@ A process is a recurring question or duty the program answers for;
 | Process | Starts when |
 | --- | --- |
 | Open calls | the owner or a session asks which user calls and stalled handovers are waiting on the owner or hold an unmerged answer |
-| Session survey | the owner asks for a view across open sessions: their open items, the links between them and next steps; the form is in [`survey.md`](survey.md) |
 
 ## Measures
 
