@@ -147,6 +147,7 @@ test('words answer with ranked sessions named by seat or title, the match quoted
   same([...hits[0].querySelectorAll('[data-search-kinds] [data-in]')].map(i => i.dataset.in), ['title', 'files', 'said']);
   assert.equal(hits[1].querySelector('[data-search-label]').textContent, 'Fix the release button', 'no title: the ask, its spaces folded');
   assert.match(hits[2].textContent, /Said in the conversation/);
+  same([...hits[2].querySelectorAll('[data-search-kinds] [data-in]')].map(i => i.dataset.in), [], 'and no icon repeats it');
   const fnd = [...res.querySelectorAll('[data-search-find]')];
   same(fnd.map(f => f.dataset.id), ['f-release']);
   assert.equal(fnd[0].querySelector('a[href*="session.html#id=3485aecb"]')?.textContent, 'A worker', 'a find carries its answer\'s links');
