@@ -194,6 +194,41 @@ def _reference(value, base):
     return os.path.normcase(str(_reference_path(value, base))).replace('\\', '/').casefold().rstrip('/')
 
 
+def _isolated_missing_admin(value, base, protected):
+    """Recognize only an absent, absolute foreign administration directory.
+
+    Missing metadata is not global coverage. Existing directories still need
+    their normal commondir inspection, and an ambiguous path cannot be isolated.
+    """
+    if (not isinstance(value, str) or not value or len(value) > 4096
+            or any(ord(character) < 32 for character in value)):
+        return None
+    normalized = value.replace('\\', '/')
+    if any(part in ('.', '..') for part in normalized.split('/')):
+        return None
+    if os.name == 'nt':
+        if not re.match(r'^[A-Za-z]:/', normalized) and not re.match(r'^/mnt/[A-Za-z]/', normalized):
+            return None
+    elif not normalized.startswith('/'):
+        return None
+    # The shared resolver checks every existing raw component for files,
+    # reparse points and unreadability before canonicalizing a missing tail.
+    target = _reference_path(value, base)
+    try:
+        target.lstat()
+        return None
+    except FileNotFoundError:
+        pass
+    except OSError:
+        raise MigrationError('consumer-evidence-unavailable') from None
+    scopes = [_reference(str(path), base) for path in protected]
+    for candidate in (_reference(str(target), base), _reference(str(base), base)):
+        if any(candidate == scope or candidate.startswith(scope + '/') or scope.startswith(candidate + '/')
+               for scope in scopes):
+            return None
+    return target
+
+
 def _consumer_checkouts(root):
     """Include archived/staged consumers, stopping at checkout metadata roots."""
     started, inspected = time.monotonic(), 0
@@ -246,8 +281,10 @@ def _consumer_checkouts(root):
 
 def _consumers(root, source, original_source=None):
     stores = {_reference(str(item / '.git'), root) for item in (source, original_source or source)}
+    protected = (source, original_source or source)
+    isolated = []
 
-    def read_reference(record, base, prefix=''):
+    def read_reference(record, base, prefix='', *, text=False):
         try:
             info = record.lstat()
             if (stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400
@@ -264,7 +301,7 @@ def _consumers(root, source, original_source=None):
                 value = value[len(prefix):]
             if not value or '\n' in value or '\0' in value:
                 raise MigrationError('consumer-evidence-unavailable')
-            return _reference_path(value, base)
+            return value if text else _reference_path(value, base)
         except FileNotFoundError:
             if prefix:
                 raise MigrationError('consumer-evidence-unavailable') from None
@@ -285,11 +322,21 @@ def _consumers(root, source, original_source=None):
         if _same(checkout, source):
             continue
         marker = checkout / '.git'
-        admin = read_reference(marker, checkout, 'gitdir: ') if marker.is_file() else marker
+        if marker.is_file():
+            raw = read_reference(marker, checkout, 'gitdir: ', text=True)
+            absent = _isolated_missing_admin(raw, checkout, protected)
+            if absent is not None:
+                isolated.append({'checkout': str(checkout), 'administrationPath': str(absent),
+                                 'reason': 'missing-unrelated-administration'})
+                continue
+            admin = _reference_path(raw, checkout)
+        else:
+            admin = marker
         admin = inspect_directory(admin)
         common = read_reference(admin / 'commondir', admin)
         if common is not None:
             inspect_directory(common)
+    return {'isolatedDanglingConsumers': sorted(isolated, key=lambda row: row['checkout'].casefold())}
 
 
 def _git_state(path):
@@ -415,7 +462,7 @@ def create_plan(root, state, source, *, profile=None, activity_probe=None):
         layout = _load_state(root, state)
         _require_alias_available(layout, result['destination'], source)
         identity = _git_state(path)
-        _consumers(root, path)
+        consumer_evidence = _consumers(root, path)
         if identity['repository'].split('/')[-1].casefold() != source.casefold():
             raise MigrationError('repository-container-name-mismatch')
         if any(repo.casefold() == identity['repository'] for repo in layout['maintenance']):
@@ -423,7 +470,8 @@ def create_plan(root, state, source, *, profile=None, activity_probe=None):
         result.update(repository=identity['repository'], rootIdentity=_identity(root), sourceIdentity=_identity(path),
                       gitIdentity=_identity(path / '.git'), git=identity, inventory=_inventory(path),
                       layoutDigest=_digest(layout), writerProtocol=1,
-                      writerStoreIdentity=workspace_writer.store_identity(path / '.git'))
+                      writerStoreIdentity=workspace_writer.store_identity(path / '.git'),
+                      consumerEvidence=consumer_evidence)
         result['activity'] = _activity(path, profile, state, activity_probe)
         if not result['activity']['allow']:
             result['reasons'].append(result['activity']['reason'])
@@ -591,7 +639,9 @@ def _matches(plan, root, path):
         raise MigrationError('git-state-changed')
     if _inventory(path) != plan['inventory']:
         raise MigrationError('contents-changed')
-    _consumers(root, path, root / plan['source'])
+    consumers = _consumers(root, path, root / plan['source'])
+    if plan.get('consumerEvidence') is not None and consumers != plan['consumerEvidence']:
+        raise MigrationError('consumer-evidence-changed')
 
 
 @contextmanager
