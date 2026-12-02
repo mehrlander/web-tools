@@ -174,7 +174,7 @@
         "pages/chat-results.html",
         "pages/passage-reader.html",
         "pages/audit-render.html",
-        "pages/inquiry.html",
+        "pages/shortcut-errand.html",
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/session-brief.js",
         "lib/alpineComponents/waiting.js",
