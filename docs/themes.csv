@@ -55,7 +55,6 @@ skills/notes/SKILL.md,skills/tend/SKILL.md,8,,lib kits findings js https github 
 skills/design-sprint/SKILL.md,skills/doc-craft/SKILL.md,8,,the user calls https github com mehrlander web tools blob main skills user calls skill md skill,10,232
 pages/drop/fills-concepts/2-tagged-factory/PROMPT.md,pages/drop/fills-concepts/3-reactive-surface/PROMPT.md,8,,each was pasted into its own fresh session see catalog md for the cross page analysis;the prompt that generated the pages in this folder aic,10,232
 pages/drop/fills-concepts/1-chain-constructor/PROMPT.md,pages/drop/fills-concepts/3-reactive-surface/PROMPT.md,8,,each was pasted into its own fresh session see catalog md for the cross page analysis;the prompt that generated the pages in this folder aic,10,232
-docs/house-policies.md,skills/agents/owner-proxy.md,8,,doc craft https github com mehrlander web tools blob main skills doc craft skill md general principles,10,232
 docs/environment/container.md,docs/environment/extending.md,8,,a cloud setup script https code claude com docs en claude code on the web environment caching,10,232
 skills/gold-set/SKILL.md,skills/wayback/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,232
 skills/gold-set/SKILL.md,skills/scour/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,232
@@ -65,7 +64,6 @@ docs/environment/capabilities.md,skills/scour/SKILL.md,7,true,the webfetch summa
 docs/envelopes/README.md,docs/envelopes/workbook-extract.md,7,true,no change to lib kits data payload js lib kits data payload js;why this is a profile over data view rather than a sibling,10,232
 skills/doc-craft/SKILL.md,skills/user-calls/SKILL.md,6,,review https github com mehrlander web tools blob main docs envelopes user call md review,10,232
 skills/default/SKILL.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,232
-skills/agents/owner-proxy.md,skills/default/SKILL.md,6,,doc craft https github com mehrlander web tools blob main skills doc craft skill md,10,232
 programs/discovery/manager.md,skills/tend/SKILL.md,6,,json https github com mehrlander web tools private blob background state;json https github com mehrlander web tools private blob main state;readme md https github com mehrlander web tools private blob main,10,232
 evals/portable/quick-answer/graders/plain-dry.md,skills/peeves/peeves.md,6,,'it does one thing' 'is the floor' 'held to' 'carries weight' 'does the work' 'deliberately',10,232
 evals/portable/choice/graders/plain-dry.md,skills/peeves/peeves.md,6,,'it does one thing' 'is the floor' 'held to' 'carries weight' 'does the work' 'deliberately',10,232
@@ -87,7 +85,6 @@ docs/house-policies.md,skills/tree/SKILL.md,4,,conversation md https github com 
 docs/house-policies.md,skills/agents/work-caster.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,232
 docs/environment/capabilities.md,docs/environment/extending.md,4,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab,10,232
 docs/CONVERSATION.md,skills/default/SKILL.md,4,,https github com mehrlander web tools blob main skills doc craft skill md,10,232
-docs/CONVERSATION.md,skills/agents/owner-proxy.md,4,,https github com mehrlander web tools blob main skills doc craft skill md,10,232
 courier/README.md,sites/wsldocs.sos.wa.gov/README.md,4,,which route reaches a page bookmarklets readme md which route reaches a page,10,232
 skills/tend/SKILL.md,skills/tree/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,232
 skills/doc-audit/SKILL.md,skills/passage-reading/SKILL.md,3,,md https github com mehrlander web tools blob main docs envelopes;https mehrlander github io web tools pages toss render html,10,232
