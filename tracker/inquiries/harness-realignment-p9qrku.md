@@ -1,8 +1,10 @@
 ---
 id: harness-realignment-p9qrku
 title: Decide where the files that equip and run a session are governed
-status: open
+status: closed
+closed: 2026-12-01
 initiative: process-structures
+program: sessions
 opened: 2026-11-30
 ---
 # Decide where the files that equip and run a session are governed
@@ -31,3 +33,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
 - 2026-11-30: The goal is met by web-tools#1547. To close: web-tools#1538 and its two calls are closed as superseded, and the owner keeps or closes web-tools-private#241 as a research record. Those three PRs and calls are Codex's or the owner's to close, not this worker's.
 - 2026-11-30: Next: the owner says whether to close web-tools#1538 and keep web-tools-private#241.
+- 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): its goal met by web-tools#1547; the remaining close conditions (web-tools#1538 and its calls, web-tools-private#241) are PR actions.
