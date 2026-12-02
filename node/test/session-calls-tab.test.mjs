@@ -393,7 +393,7 @@ test("a card leads with the turn its call came from, by Gemini's headline, and n
   assert.doesNotMatch(line.textContent, /Alpha/, 'the list heading names the topic');
 });
 
-test("a topic's heading opens its panel: its status and what set it, its turns, and the ways to the Overview and Turns", async () => {
+test("a topic's heading opens its panel: its status and what set it, its turns, and the way to Turns", async () => {
   const s = data('topics');
   const head = () => el('topics').querySelector('[data-call-list] [data-call-topic="alpha"]');
   const panel = () => el('topics').querySelector('[data-topic-panel]');
@@ -402,6 +402,7 @@ test("a topic's heading opens its panel: its status and what set it, its turns, 
   assert.equal(s.factTip.kind, 'topic');
   assert.equal(s.factTip.pinned, true, 'a tap pins it');
   assert.match(panel().textContent, /Alpha/);
+  assert.equal(panel().querySelector('[data-topic-pill]').textContent, 'topic', 'the panel names what it describes');
   assert.equal(panel().querySelector('[data-topic-status]').textContent.replace(/\s+/g, ' ').trim().split(' Corrected')[0], 'Waits on you: the mid call');
   assert.equal(panel().querySelector('[data-topic-basis]').textContent, 'Corrected by this session, Oct 20', 'a correction says who made it');
   assert.equal(panel().querySelector('[data-topic-meta]').textContent, 'New work \u00b7 Sessions \u00b7 2 turns: 1\u20132');
@@ -418,12 +419,7 @@ test("a topic's heading opens its panel: its status and what set it, its turns, 
   assert.equal(s.factTip, null, 'a second tap closes it');
   head().click();
   await until(panel);
-  panel().querySelector('[data-topic-overview]').click();
-  await tick(2);
-  assert.equal(s.factTip, null);
-  assert.equal(s.pane, 'overview');
-  assert.equal(s.topicLit, 'alpha');
-  assert.match(el('topics').querySelector('[data-topic="alpha"]').className, /bg-primary\/10/, 'the topic is lit on the Overview');
+  assert.equal(panel().querySelector('[data-topic-overview]'), null, 'the panel has no way to the Overview');
 });
 
 test('a topic past six turns shows its first three and last three, a return to it opening with a rule', () => {
