@@ -237,6 +237,7 @@ const DECLARED = [
   ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Docs Inventory, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public and Names searches", 16],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
+  ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
 ];
 
 test('every declared view search box carries the attribute', () => {
