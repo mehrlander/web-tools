@@ -203,8 +203,6 @@
   // your repos, code for you to run, and material only you have. The kit
   // performs the reads itself, when an errand's Run is tapped.
   await gh.load('kits/errands.js');
-  // The write-side channel: proposed cross-repo edits, applied only on confirm.
-  await gh.load('kits/repo-proposals.js');
   // What waits on the owner: user calls, and the Text collection's proposed
   // edits by file, behind the Waiting view and the Docs tab's markers.
   await gh.load('kits/user-calls.js');
@@ -504,7 +502,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            codebook.md, "Slots"): these view buttons are the shell's Tabs. -->
       <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar" data-slot="frame:tabs">
         <!-- An entry's badge is a count waiting on the reader (Waiting's open
-             user calls, Proposals' pending edits); it carried a `badge` that
+             user calls); it carried a `badge` that
              nothing drew until 2026-10-04. -->
         <template x-for="v in estateNav" :key="v.view">
           <button @click="v.go()" :data-title-tip="v.label" :data-nav="v.view"
@@ -2409,21 +2407,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </template>
     </div>
 
-    <!-- The Proposals view: cross-repo edits an agent session proposed but
-         could not make, applied here on the user's confirm with the user's
-         token. Estate-level, token-gated, its own component and lazy mount;
-         the nav entry appears only while something is pending. -->
-    <div x-show="view==='proposals'" data-pane="proposals" class="h-full overflow-y-auto">
-      <div class="mx-auto px-4 lg:px-6 pt-4 pb-8 lg:pt-6">
-        <template x-if="proposalsSeen">
-          <div x-data="proposals()"></div>
-        </template>
-      </div>
-    </div>
-
     <!-- The Calls view (once Waiting): the open user calls, one tab per kind,
          documentation calls first (lib/alpineComponents/waiting.js,
-         lib/kits/user-calls.js). Lazy-mounted like Proposals. The pane does not
+         lib/kits/user-calls.js). Lazy-mounted like Tending. The pane does not
          scroll: the view is two containers that split its height, a list
          beside or over a strip of detail cards, and each scrolls inside itself. -->
     <div x-show="view==='calls'" data-pane="calls" class="h-full overflow-hidden">
@@ -2449,7 +2435,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     <!-- The Tending view: findings from tending passes, kept as notes in the
          registry's notes store (lib/kits/findings.js), each linked to the
          branches, pull requests, tasks, snags and sessions it concerns. Its own
-         component and lazy mount, like Tools and Proposals. -->
+         component and lazy mount, like Tools and Calls. -->
     <div x-show="view==='tending'" data-pane="tending" class="h-full overflow-y-auto">
       <div class="mx-auto px-4 lg:px-6 pt-4 pb-8 lg:pt-6 !max-w-none">
         <template x-if="tendingSeen">
@@ -2911,8 +2897,6 @@ function app(){ return {
   // a failed write; the Unfiled rows carry the same idiom for the same reason.
   _hiddenOverride: null,
   stageTab: '',     // the Stage's sub-address; 'errands' opens the errand panel
-  proposalCount: 0, // pending cross-repo edit proposals; gates the nav entry
-  proposalsSeen: false,
   waitingCount: 0,  // open user calls; the Waiting entry's badge
   waitingSeen: false,
   // The Inquiries view (lib/alpineComponents/inquiries.js): mounted on the
@@ -3070,7 +3054,7 @@ function app(){ return {
       // checkCache, so a commit reaches the pane.
       //
       // ONE BOOT PATH. This watcher used to repeat the sidebar read, the
-      // mailbox and the proposals count that init() had already fired, and
+      // mailbox and the pending counts that init() had already fired, and
       // then ran the deep activity crawl and the sessions crawl whatever view
       // was open. Measured 2026-09-02 on a plain README landing: configs.json
       // read four to seven times, /user/repos five to seven, both crawls'
@@ -3102,7 +3086,6 @@ function app(){ return {
         this._routed.then(() => this.ensureFresh('boot'));
         if (this._inboxToken !== window.TOKEN) {
           this._inboxToken = window.TOKEN;
-          this.loadProposalCount();
           this.loadWaitingCount();
         }
       }
@@ -3139,7 +3122,6 @@ function app(){ return {
     // from both places was the double-fire the watcher's note describes.
     this._sidebarToken = this.hasToken() ? window.TOKEN : '';
     this._inboxToken = this._sidebarToken;
-    this.loadProposalCount();
     this.loadWaitingCount();
 
     // A ref switch keeps the ?ref deep link honest. It used to fire only in the
@@ -4856,10 +4838,6 @@ function app(){ return {
 
   // Nothing a session files is answered here. A read is an errand, and it waits
   // on the Stage for a tap like every other (lib/kits/errands.js).
-  // How many proposals are waiting. One cheap pair of directory reads at boot,
-  // token-gated like everything that touches the registry; the count is what
-  // gates the nav entry, so an empty channel is invisible rather than a stop
-  // with nothing behind it. The Proposals component does the real work.
   // How many user calls are open: one listing of the store's user-calls/ and
   // a read per call, so it runs at boot. The Waiting view's proposed edits are
   // not counted here, since counting them means reading the Text collection.
@@ -4871,20 +4849,6 @@ function app(){ return {
       this.waitingCount = list.filter(c => c.open).length;
     }
     catch { this.waitingCount = 0; }
-  },
-  async loadProposalCount(){
-    if (!this.hasToken() || !window.RepoProposals) { this.proposalCount = 0; return; }
-    const P = window.RepoProposals;
-    try {
-      const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
-      let pend = [], done = [];
-      try { pend = await reg.ls(P.PENDING_DIR); } catch { this.proposalCount = 0; return; }  // 404 = no channel
-      try { done = await reg.ls(P.APPLIED_DIR); } catch {}
-      this.proposalCount = P.pending(
-        pend.filter(f => f.type === 'file').map(f => f.name),
-        done.filter(f => f.type === 'file').map(f => f.name),
-      ).length;
-    } catch { this.proposalCount = 0; }
   },
 
   // web-tools -> its pages index ('gallery'); a repo whose manifest designates a
@@ -6864,7 +6828,6 @@ function app(){ return {
         if (this.filesFile && this.filesAt) { p.set('col', this.filesAt.col); p.set('row', this.filesAt.row); }
       } },
     { key: 'tools',     open(){ this.goTools(); } },
-    { key: 'proposals', open(){ this.goProposals(); } },
     // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
     // decision, merge, other) and the call in view (`call`). ?view=waiting,
     // its name until 2026-11-30, is read as calls (urlParams).
@@ -7619,18 +7582,9 @@ function app(){ return {
       // the others, though the page is a view of its own.
       { view: 'map', views: ['map', 'program'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
       // State: what the estate keeps derived, and how old each piece is. A
-      // standing entry rather than a conditional one (Proposals is the only
-      // conditional): the answer to "is what I am looking at current" has to be
+      // standing entry: the answer to "is what I am looking at current" has to be
       // reachable before you know you need it, which is the failure the four
       // scattered Refresh buttons had.
-      // Proposals is the one conditional entry: an empty channel should cost no
-      // attention, so it appears only while something is pending (or while the
-      // view is open, so the nav does not vanish under the user on the apply
-      // that empties it).
-      ...(this.proposalCount || this.view === 'proposals'
-        ? [{ view: 'proposals', icon: 'ph-git-pull-request', label: 'Proposals',
-             badge: this.proposalCount, go: () => this.goProposals() }]
-        : []),
     ];
   },
   // The header's second nav group: the repo-sponsored views, the same list the
@@ -7762,8 +7716,6 @@ function app(){ return {
     }
     this.searchSeen = true; this.view = 'search'; this.syncUrl();
   },
-  // The Proposals view: pending cross-repo edits awaiting the user's confirm.
-  goProposals(){ this.proposalsSeen = true; this.view = 'proposals'; this.syncUrl(); },
   // The Calls view. With a call id it opens on that call: a mounted view
   // hears the event, one mounting reads waitingCall when its list lands. A
   // tab names one of its tabs; an unknown one is Docs.
@@ -9560,8 +9512,8 @@ function app(){ return {
   },
 
   // ── Swipe paging between dashboard views (touch only) ─────────────────────
-  // The estateNav set (Activity / Repos / Stage / Tools / Map, plus
-  // Proposals while it is showing) is a closed, ordered carousel. The header's
+  // The estateNav set (Activity / Repos / Stage / Tools / Map) is a closed,
+  // ordered carousel. The header's
   // second group (the repo-sponsored views) stays out of it: each renders as an
   // iframe, which owns its own gesture surface, so a swipe could page IN and
   // never back out. Paging remains the app's own panes; the tabs reach
@@ -9595,7 +9547,7 @@ function app(){ return {
   //
   // CARRYING data-pane IS WHAT MAKES A VIEW SWIPEABLE, and the two lists have
   // to agree: this used to answer only 'estate' and 'stage', while estateNav
-  // already carried Tools, Map, and Proposals. Swiping INTO one of those worked
+  // already carried Tools and Map. Swiping INTO one of those worked
   // (the commit runs the tab's own go()), and then the gesture found no pane
   // and no-op'd, so the carousel was a one-way trip and paging out again took
   // the header. Nothing reported it: a pager whose pane lookup returns null
