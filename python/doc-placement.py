@@ -114,7 +114,7 @@ def main(argv):
     print()
     print("A residual is documentation-shaped markdown that no docs/ folder, README,")
     print("or agent contract accounts for. It is a question rather than a defect: read")
-    print("the directory rows, and see CONSTELLATION.md, "Where a document goes", for the two answers.")
+    print("the directory rows, and see CONSTELLATION.md, 'Where a document goes', for the two answers.")
     return 0
 
 
