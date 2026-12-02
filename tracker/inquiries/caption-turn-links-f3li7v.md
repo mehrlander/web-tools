@@ -31,6 +31,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 
 ## Related
 - [app-link-drop-jur75f](app-link-drop-jur75f.md): open; asks whether dropping this turn link onto an open app window should navigate there.
+- [record-addresses-j78nq4](record-addresses-j78nq4.md): open; gives the turn an app address, which the caption could link to.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
@@ -40,3 +41,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-12-02: A helper of the Sessions standing session checked the held wording against the hook. The caption bullet on `claude/docs/docs` ([web-tools#1572](https://github.com/mehrlander/web-tools/pull/1572), open draft) now links the count to `pages/turn.html` and shows a non-owner turn as `💬[22 ↯](…)`. That matches what `skills/hooks/session-detail-caption.py` prints on main, where emoji follow the number directly and text glyphs follow one space. The glyph edit the 2026-11-30 entry asked for is drafted, so nothing remains but the owner's ruling. Close conditions: the owner answers the fourth edit of call `04ad1bc1-docs-conversation`, and #1572 lands the bullet on main. Next: the owner answers that call; then the Sessions standing session closes this record.
 - 2026-12-02: Closed by the Sessions standing session under the owner's word of 2026-12-02, "things don't get blocked by document calls", which the close rule staged on [web-tools#1693](https://github.com/mehrlander/web-tools/pull/1693) states. The record has no open question: the owner chose the five glyphs, and the turn page, the turn card and the glyphs in the caption hook are merged. What remains is the caption bullet's wording in `docs/CONVERSATION.md`, the fourth edit of the open documentation call 04ad1bc1-docs-conversation on web-tools#1572, listed under Landing. Next: the owner answers that call.
 - 2026-12-02: The Content standing session linked [app-link-drop-jur75f](app-link-drop-jur75f.md), which takes up dropping the turn link onto an open app window. Next: unchanged, the owner answers call 04ad1bc1-docs-conversation.
+- 2026-12-02: The Content standing session linked [record-addresses-j78nq4](record-addresses-j78nq4.md). Next: unchanged.
