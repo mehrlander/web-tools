@@ -33,6 +33,7 @@
         "./scour",
         "./gold-set",
         "./term-explorer",
+        "./work-caster",
         "./facets",
         "./apple-shortcuts-actions",
         "./session-logging",
