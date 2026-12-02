@@ -1,13 +1,16 @@
 ---
 id: inquiry-branch-f1qjbx
 title: Dedicate a branch to each inquiry
-status: open
+status: closed
+closed: 2026-12-02
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: process-structures
 program: sessions
 opened: 2026-11-30
 ---
 # Dedicate a branch to each inquiry
+
+Goal: a stated rule for how a branch corresponds to an inquiry, and a way for a tool to find the correspondence without reading branch names.
 
 No document says what a branch may hold. The nearest guidance is [h:align](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#align-on-sight--halign), which asks for a fix when a conflict is noticed and says nothing about where the fix goes. The inquiry records on main each land across several branches: [program-processes](program-processes-xs5vkz.md) lists seven PRs over four programs. The question is how a branch corresponds to an inquiry, and how a tool finds the correspondence.
 
@@ -19,6 +22,9 @@ No document says what a branch may hold. The nearest guidance is [h:align](https
 - Owner, 2026-11-30 15:57Z: open this inquiry and try it on the existing records ("a way to use the new system and dogfood it").
 
 ## Landing
+Read 2026-12-02 08:55Z.
+- [web-tools#1639](https://github.com/mehrlander/web-tools/pull/1639): the inquiries skill, with the `branch` key ("one branch holds all the remaining work") and the Tend check for a stale `branch:`. Merged 2026-12-01.
+- [web-tools#1656](https://github.com/mehrlander/web-tools/pull/1656): the Inquiries view's "call waiting" badge, which joins a record to its user calls through the call links the record already holds. Merged 2026-12-02.
 
 ## Related
 - [doc-staging](doc-staging-9v46bw.md): folder staging, the reason one to one fails.
@@ -48,3 +54,4 @@ No document says what a branch may hold. The nearest guidance is [h:align](https
 - 2026-11-30: Naming note: commit [`8df0c1b3`](https://github.com/mehrlander/web-tools/commit/8df0c1b3) called the ten records it added "initiative records". They are inquiry records, each keyed to an aims initiative by its `initiative:` field.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: added inquiry-view to Related. Of the two records that fit, glossary's branch moved to `claude/docs/docs.glossary` (web-tools#1526 closed), and working-mandate's still fits. The draft inquiries skill on `claude/docs/skills.inquiries` defines `branch:`. Next: unchanged from 2026-11-30, the lead drafts the field and the call tag as documentation calls, which that skill draft may carry.
 - 2026-12-01: Added [inquiry-process](inquiry-process-0pwst1.md) to Related, by the Discovery standing session. Next: unchanged.
+- 2026-12-02: Closed by a Sessions worker for the lead; the question is answered on `main`. Correspondence: the skill's `branch` key names the one branch that holds a record's remaining work, and Tend flags it once that branch merges or closes (web-tools#1639). Two records carry it: glossary (`claude/docs/docs.glossary`, web-tools#1609, open) and working-mandate (`claude/docs/skills.default`, web-tools#1576, open). The trial's finding stands: a branch fits a record only when the remaining work is one change in one place, so the key is optional rather than one branch per inquiry. Finding: the inquiry tag proposed for documentation calls is not needed. The Inquiries view already joins a record to its calls by reading the call links in the record (web-tools#1656), so the join runs from the record and no call format change is wanted. Next: none; a new question about branches opens a new record.
