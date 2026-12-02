@@ -9,8 +9,8 @@
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
 
 <!--
-  turn.html — one turn of a recorded session: what the owner asked, how the
-  reply closed, and every page and document the turn changed, as cards to
+  turn.html: one turn of a recorded session (what the owner asked, how the
+  reply closed, and every page and document the turn changed) as cards to
   swipe through and write a note on.
 
   The per-turn counterpart of session.html, and the replacement for the list
@@ -20,18 +20,37 @@
 
   Address, fragment preferred and query accepted:
 
-    #id=<short>&turn=<n>[&card=<i>]
+    #id=<short or stem>&turn=<n>[&card=<i>]
     #id=<short or stem>&at=<ISO>     the turn whose window holds the instant,
                                      as the session-detail caption's 💬 links it
 
-  The ✕ and the Session quick link go to this turn's card in session.html's
-  Turns tab (`turn=<n>`), where the same view sits compact under the card. A record
-  whose last Stop predates `at`, or no record yet, reads as not published,
-  with a reload: the caption link is tapped in that window often.
-
   `turn` is 1-based and is the Turns tab's numbering: turn n is the card
   session.html opens with `card=<n-1>`, labelled "Exchange n". `card` is the
-  0-based card to land on, stamped as the reader swipes.
+  0-based card to land on, stamped as the reader swipes. A record whose last
+  Stop predates `at`, or no record yet, reads as not published, with a
+  reload: the caption link is tapped in that window often.
+
+  THE FRAME IS THE SWIPE DECK TAKEOVER (kits/swipe-deck.js open(), house
+  style rule 4), a deck of one, as session.html and branch.html frame
+  theirs. The turn sits one level below its session, so the deck opens with
+  `back: true`: its dismiss is the ‹ Back that leads the header, and Back,
+  Escape and the phone's back button all land on this turn's card in
+  session.html's Turns tab (`turn=<n>`, `file=` for the card in view). The
+  deck's own history entry is what they spend, so a page loaded on its own
+  leaves for the session rather than for whatever came before it.
+
+  The header carries the session (its repositories and short id) as the
+  title and the turn's start as the subtitle, and the turn pager (‹ turn n/N
+  ›) sits at the header's right end, where a deck of several shows its
+  count: the deck's footer pager is for slides and this deck has one, while
+  the cards within the turn page inside the slide. Turns are a level above
+  the cards, so a turn step is a fresh load of this page at the new turn,
+  replacing this entry rather than adding one. The subheader holds the quick
+  links, the ask and the closing line.
+
+  Inside an iframe (a toss) the page draws the same parts inline under a
+  header of its own with the same ‹ Back at the left, since a fixed root in
+  an iframe loses its right-hand column on iOS (house style rule 5).
 
   What the page reads: the record, through session-brief's SessionRecords
   (the same memoized read and store listing session.html uses); the turn's
@@ -109,62 +128,80 @@
   <template x-if="turn">
   <div class="flex min-h-0 grow flex-col">
 
-    <!-- THE TURN: where it sits in the session, the ask, the close. -->
+    <!-- THE TURN: where it sits in the session, the ask, the close. On a
+         top-level load the pager, the brief and the view move into the
+         takeover (openDeck); in a toss they stay here, under this header. -->
     <header class="shrink-0 border-b border-base-300 px-4 pt-2 pb-2.5 flex flex-col gap-1.5" data-at="turn-head">
-      <div class="flex items-center gap-1 min-w-0">
-        <span class="min-w-0 truncate text-sm font-semibold" x-text="title"></span>
-        <div class="ml-auto flex shrink-0 items-center">
-          <a class="btn btn-xs btn-ghost btn-square" :class="turn.n <= 1 && 'btn-disabled'" :href="turnUrl(turn.n - 1)"
+      <div x-show="!inDeck" class="flex items-center gap-1 min-w-0">
+        <a class="btn btn-sm btn-ghost btn-circle -ml-2 shrink-0" :href="sessionUrl" data-at="back"
+           aria-label="Back to this turn in the session" data-title-tip="Back to this turn in the session"><i class="ph ph-caret-left text-xl"></i></a>
+        <span class="min-w-0 truncate text-sm font-semibold" x-text="name + ' · ' + when"></span>
+        <div x-ref="pager" class="ml-auto flex shrink-0 items-center" data-at="turn-pager">
+          <a class="btn btn-sm btn-ghost btn-square" :class="turn.n <= 1 && 'btn-disabled'" :href="turnUrl(turn.n - 1)" @click="toTurn($event, turn.n - 1)"
              aria-label="Previous turn" data-title-tip="Previous turn"><i class="ph ph-caret-left"></i></a>
-          <span class="px-1 font-mono text-xs tabular-nums text-base-content/60" x-text="'turn ' + turn.n + '/' + turn.total"></span>
-          <a class="btn btn-xs btn-ghost btn-square" :class="turn.n >= turn.total && 'btn-disabled'" :href="turnUrl(turn.n + 1)"
+          <span class="px-0.5 font-mono text-xs tabular-nums text-base-content/60"><span class="max-sm:hidden">turn </span><span x-text="turn.n + '/' + turn.total"></span></span>
+          <a class="btn btn-sm btn-ghost btn-square" :class="turn.n >= turn.total && 'btn-disabled'" :href="turnUrl(turn.n + 1)" @click="toTurn($event, turn.n + 1)"
              aria-label="Next turn" data-title-tip="Next turn"><i class="ph ph-caret-right"></i></a>
-          <a class="btn btn-sm btn-ghost btn-square ml-1" :href="sessionUrl" data-at="close"
-             aria-label="Close, to this turn in the session" data-title-tip="This turn in the session"><i class="ph ph-x text-lg"></i></a>
         </div>
       </div>
-      <nav class="flex items-center gap-1 -ml-2 overflow-x-auto [scrollbar-width:none]" data-at="quick" aria-label="Quick links">
-        <template x-for="q in quick" :key="q.at">
-          <a :href="q.href" :data-at="q.at" class="btn btn-xs btn-ghost gap-1 font-normal text-base-content/70 hover:text-primary">
-            <i x-show="q.icon" class="ph text-sm" :class="q.icon"></i>
-            <span :class="q.mono && 'font-mono'" x-text="q.label"></span>
-          </a>
-        </template>
-      </nav>
-      <button type="button" @click="askOpen = !askOpen" data-at="ask"
-              class="flex items-start gap-2 text-left cursor-pointer hover:text-primary">
-        <i class="ph ph-user text-base mt-0.5 shrink-0 text-base-content/50"></i>
-        <span class="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6"
-              :class="askOpen ? 'max-h-[40vh] overflow-y-auto' : 'line-clamp-2'" x-text="ask"></span>
-      </button>
-      <div x-show="turn.closing" class="flex items-start gap-2 text-base leading-6" data-at="closing">
-        <span class="shrink-0" x-text="turn.closing?.glyph"></span>
-        <span class="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] [&_a]:link" x-html="closingHtml"></span>
+      <div x-ref="brief" class="flex w-full min-w-0 flex-col gap-1.5" :class="inDeck && 'py-1'">
+        <nav class="flex items-center gap-1 -ml-2 overflow-x-auto [scrollbar-width:none]" data-at="quick" aria-label="Quick links">
+          <template x-for="q in quick" :key="q.at">
+            <a :href="q.href" :data-at="q.at" class="btn btn-xs btn-ghost gap-1 font-normal text-base-content/70 hover:text-primary">
+              <i x-show="q.icon" class="ph text-sm" :class="q.icon"></i>
+              <span :class="q.mono && 'font-mono'" x-text="q.label"></span>
+            </a>
+          </template>
+        </nav>
+        <button type="button" @click="askOpen = !askOpen" data-at="ask"
+                class="flex items-start gap-2 text-left cursor-pointer hover:text-primary">
+          <i class="ph ph-user text-base mt-0.5 shrink-0 text-base-content/50"></i>
+          <span class="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6"
+                :class="askOpen ? 'max-h-[40vh] overflow-y-auto' : 'line-clamp-2'" x-text="ask"></span>
+        </button>
+        <div x-show="turn.closing" class="flex items-start gap-2 text-base leading-6" data-at="closing">
+          <span class="shrink-0" x-text="turn.closing?.glyph"></span>
+          <span class="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] [&_a]:link" x-html="closingHtml"></span>
+        </div>
       </div>
     </header>
 
     <!-- THE FILES: kits/turn-view.js in its full form, the same view the
          session page's Turns tab draws compact under each card. -->
-    <div x-ref="view" class="flex min-h-0 grow flex-col"></div>
+    <div x-ref="view" class="flex h-full min-h-0 grow flex-col"></div>
   </div>
   </template>
 
 <script>
   const STORE = 'mehrlander/web-tools-private';
   const SITE = 'https://mehrlander.github.io/web-tools/';
+  // The takeover's handle, outside Alpine's reactive state: `inDeck` is the
+  // reactive half the markup reads.
+  let DECK = null;
+  // An address's turn, without the card: two addresses naming one turn are
+  // the same page, whatever card each stands on.
+  const keyOf = (a) => a ? [a.id, a.n || '', a.at].join('|') : '';
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
       input: '', want: null, busy: false, err: '', askOpen: false,
       record: null, turn: null, pending: false, path: '', card: 0,
+      inDeck: false, shown: '', leaving: false, moving: '',
+      // Whether this page sits in an iframe (a toss): then it draws inline.
+      framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
 
       async init() {
-        // The turn arrows and a reader's edit change the hash alone; the
-        // page reads its address once, so a new one is a fresh load.
-        window.addEventListener('hashchange', () => location.reload());
+        // A reader's edit to the address names another turn; the page reads
+        // its address once, so that is a fresh load. A card stamp, or a deck
+        // above this one popping back over an older stamp, is not.
+        window.addEventListener('hashchange', () => {
+          if (this.leaving || this.moving || !this.shown) return;
+          if (keyOf(this.address()) !== this.shown) location.reload();
+        });
         await window.__depsReady;
         this.want = this.address();
         if (!this.want) return;
+        this.shown = keyOf(this.want);
         this.input = this.want.id + (this.want.n ? ' ' + this.want.n : '');
         await this.open();
       },
@@ -213,19 +250,64 @@
           // A file, by `card` (0-based); -1, the default, is the discussion.
           this.card = this.want.card >= 0 && t.files.length ? Math.min(this.want.card, t.files.length - 1) : -1;
           document.title = 'Turn ' + t.n + ' · ' + this.short;
-          this.$nextTick(() => this.mountView());
+          this.$nextTick(() => { this.openDeck(); this.mountView(); });
         } catch (e) {
           this.err = e?.message || String(e);
         } finally { this.busy = false; }
       },
 
-      get short() { return String(this.record?.short || this.want?.id || '').slice(0, 8); },
-      get owner() { return STORE.split('/')[0]; },
-      get title() {
-        const r = this.record || {};
-        return (r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', ') + ' · ' + this.short
-          + (this.turn?.from ? ' · ' + this.turn.from.slice(5, 16).replace('T', ' ') : '');
+      // TOP-LEVEL, THE TAKEOVER: a deck of one, one level below the session,
+      // so its dismiss is the ‹ Back. The pager, the brief and the view are
+      // this page's own Alpine markup, moved in whole as audit-render.html
+      // moves its controls, so they stay reactive. In a toss they stay put.
+      openDeck() {
+        if (this.framed || DECK || !window.swipeDeck) return;
+        const { pager, brief, view } = this.$refs;
+        if (!pager || !brief || !view) return;
+        DECK = window.swipeDeck.open({
+          count: 1, back: true, slideScroll: false, innerClass: 'h-full w-full min-w-0',
+          icon: 'ph-chats', title: this.name, subtitle: this.when,
+          actions: [pager], subheader: brief,
+          render: (i, slide) => { slide.append(view); },
+          release: () => {},
+          onClose: () => { DECK = null; this.inDeck = false; this.leave(); },
+        });
+        this.inDeck = true;
       },
+
+      // The deck has been dismissed and history is back on this page's own
+      // entry. Three ways here: a turn step (moving), an address the reader
+      // edited to another turn, or Back, which leaves for the session.
+      leave() {
+        if (this.moving) {
+          history.replaceState(history.state, '', this.moving);
+          location.reload();
+          return;
+        }
+        this.leaving = true;
+        if (keyOf(this.address()) !== this.shown) { location.reload(); return; }
+        location.replace(this.sessionUrl);
+      },
+
+      // A turn step in the takeover spends the deck's entry first, so the
+      // next turn replaces this one in history instead of stacking on it. In
+      // a toss the link's own fragment change is the step.
+      toTurn(e, n) {
+        if (!DECK) return;
+        e.preventDefault();
+        if (!(n >= 1 && n <= (this.turn?.total || 0))) return;
+        this.moving = this.turnUrl(n);
+        DECK.close();
+      },
+
+      get short() { return String(this.record?.short || this.want?.id || '').replace(/^\d{4}-\d{2}-\d{2}-/, '').slice(0, 8); },
+      get owner() { return STORE.split('/')[0]; },
+      // The session: its repositories and short id. The turn's start is `when`.
+      get name() {
+        const r = this.record || {};
+        return [(r.repos || []).map((x) => x.name).filter(Boolean).slice(0, 2).join(', '), this.short].filter(Boolean).join(' · ');
+      },
+      get when() { return this.turn?.from ? this.turn.from.slice(5, 16).replace('T', ' ') : ''; },
       get ask() {
         // A wake's prompt is the harness's envelope; its first line names it.
         return String(this.turn?.ask || '').replace(/^\s*<[^>]+>\s*/, '').trim() || '(no prompt captured)';
@@ -245,12 +327,11 @@
         return [
           { href: this.sessionUrl, icon: 'ph-chat-circle-text', label: 'Session', at: 'quick-session' },
           { href: SITE + 'pages/data-view.html?src=mehrlander/web-tools@main:docs/CONVERSATION.md', icon: 'ph-book-open-text', label: 'Conventions', at: 'quick-conversation' },
-          { href: SITE + 'app/?view=program&program=sessions', icon: '', label: '\u2039\u22ef\u203a', at: 'quick-program', mono: true },
+          { href: SITE + 'app/?view=program&program=sessions', icon: '', label: '‹⋯›', at: 'quick-program', mono: true },
         ];
       },
-      turnUrl(n) { return '#id=' + this.short + '&turn=' + n; },
-      get otherCount() { return (this.turn?.other || []).length; },
-      plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); },
+      // The id as the address gave it: a stem saves the store listing.
+      turnUrl(n) { return '#id=' + encodeURIComponent(this.want?.id || this.short) + '&turn=' + n; },
       // The discussion, the files, their cards and the note bar are the
       // shared view's. The discussion is drawn as the Turns tab's card draws
       // it: lumped, with compactions and messages between sessions as rows
