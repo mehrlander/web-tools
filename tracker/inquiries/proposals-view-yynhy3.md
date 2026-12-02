@@ -1,7 +1,8 @@
 ---
 id: proposals-view-yynhy3
 title: Decide whether to retire the Proposals view and its channel
-status: open
+status: closed
+closed: 2026-12-02
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 program: sessions
 origin: session_01Ug8CX9xPk1ZyngCSXmxb2a
@@ -54,3 +55,4 @@ Read 2026-12-02 08:55Z.
 - 2026-12-02: The owner answered "Ok yes retire it." A worker (session_01Ug8CX8624ztKWfc2QFGGg3) removes the code and files the documentation calls; Sessions closes the record once both land.
 - 2026-12-02: Code removed in web-tools#1668 (merged); web-tools-private 7eb857a marks `proposals/` retired and declines `delete-issue-498`. The documentation rows in `docs/APP.md`, `docs/manifest.md`, `docs/loader.md` and `docs/forms/README.md` wait on the doc-route gate change (holders with closed PRs); Sessions closes the record when they land.
 - 2026-12-02: Checked by a Sessions worker against GitHub and web-tools-private `main`. All four documentation edits are staged on folder branches, listed under Landing; none is on `main` yet. Closed the APP.md call as Approved, since the owner confirmed it and the edit is already on its branch. Three calls remain open: the loader.md call and the two consolidated calls for forms/README.md and manifest.md. Next: the owner answers those three calls and the folder branches merge; then Sessions closes this record.
+- 2026-12-02: Closed by the Sessions standing session under the owner's word of 2026-12-02, "things don't get blocked by document calls", which the close rule staged on [web-tools#1693](https://github.com/mehrlander/web-tools/pull/1693) states. All three questions are decided ("Ok yes retire it.") and the code is removed in web-tools#1668. What remains is documentation wording waiting on the owner, listed under Landing: the loader.md call on web-tools#1572, the forms/README.md call on web-tools#1580 and the manifest.md call on web-tools#1524, all open. Next: the owner answers those three calls on their pages; the folder branches merge without this record.
