@@ -7,7 +7,7 @@ path,role,layer,lines,invocation,callers,emits,named,tested
 .githooks/pre-merge-commit,runs the ordered refresher over a clean combined merge and pauses for gated continuation when the index tree changes,.githooks,26,git:pre-merge-commit,,no,yes,yes
 .github/workflows/activity-cache.yml,"refreshes the estate activity cache (state/activity.json in web-tools-private) when a merge lands, so the Activity view is current before anyone opens the app rather than after; runs the app's own crawl through node/activity-crawl.mjs, and does nothing until the ESTATE_CRAWL_TOKEN secret exists; the hourly pass also folds the session records into state/sessions.json and the phone's state/session-menu.json through node/sessions-crawl.mjs",.github/workflows,155,ci:push+repository_dispatch+workflow_dispatch,,no,yes,yes
 .github/workflows/desktop.yml,"builds the Windows desktop and companion and checks activity, Git isolation, phone interactions and read-only access",.github/workflows,134,ci:pull_request+push,,no,yes,yes
-.github/workflows/doc-route.yml,,.github/workflows,36,ci:pull_request+push,,no,no,no
+.github/workflows/doc-route.yml,,.github/workflows,40,ci:pull_request+push,,no,no,no
 .github/workflows/errand-browser.yml,"Runs workflow-run errands: browser checks against live GitHub in WebKit and Chromium on a hosted runner, dispatched by a session, results read from the job log.",.github/workflows,92,ci:workflow_dispatch+pull_request,,no,yes,yes
 .github/workflows/page-measures.yml,measures the pages a pull request changes in headless Chromium and reports; a finding never fails it,.github/workflows,85,ci:pull_request+workflow_dispatch,,no,yes,no
 .github/workflows/refresh-derived.yml,runs the commit hook's repair pass on main after each push and commits what moved,.github/workflows,79,ci:push+workflow_dispatch,,yes,yes,no
@@ -243,11 +243,6 @@ node/render/scenarios/project-outpost.mjs,,node/render/scenarios,79,driver,,no,n
 node/render/scenarios/project-pages-routes.mjs,"the project view's Pages pill with route cards into the workspace's app, over a public stand-in",node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/project-pages.mjs,the project view's Pages pill: the workspace's slice of the repo catalog,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/project-view.mjs,the project view with a workspace selected and its README rendered,node/render/scenarios,74,driver,,no,no,no
-node/render/scenarios/proposals-deliver-demo.mjs,"the two delivery buttons beside the staleness guard, stubbed registry",node/render/scenarios,51,driver,,no,no,no
-node/render/scenarios/proposals-demo.mjs,the Proposals view over a stubbed registry,node/render/scenarios,54,driver,,no,yes,no
-node/render/scenarios/proposals-mutation-demo.mjs,"a delete-issue card beside an ordinary set-json-field, so the first mutation kind reads as one channel with the file kinds; the GraphQL stub answers the read and refuses the mutation, so the shot cannot delete anything",node/render/scenarios,68,driver,,no,no,no
-node/render/scenarios/proposals-phone-demo.mjs,the Proposals list at phone width with the real four records,node/render/scenarios,55,driver,,no,no,no
-node/render/scenarios/proposals-stale-demo.mjs,the staleness guard and signature line on a moved target,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,no,no,no
@@ -378,10 +373,10 @@ skills/hooks/acronym-hint.py,"adds, when the user submits a prompt that names a 
 skills/hooks/ask-question-guard.sh,refuses AskUserQuestion in every session the plugin reaches and says to ask in prose; the project-settings deny in home and web-tools stays as a backstop,skills/hooks,38,hook:PreToolUse,,no,yes,yes
 skills/hooks/check-edit-policy.py,"the edit-policy gate a repo's .githooks/commit-msg calls: refuses a change that breaks the edit attribute .gitattributes gives a file, unless the message names it as an exception; --range checks a branch's commits for CI",skills/hooks,278,imported,.githooks/commit-msg;.github/workflows/test.yml,yes,no,yes
 skills/hooks/check-in.py,"has a cloud session schedule a check-in for shortly before its prompt cache lapses and move it forward at each owner prompt, and says when it is read whether to re-arm it, keep the cache warm with one line, or recap and close out",skills/hooks,649,hook:UserPromptSubmit,,yes,yes,yes
-skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,293,imported,.githooks/commit-msg,no,yes,yes
+skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,294,imported,.githooks/commit-msg,no,yes,yes
 skills/hooks/context-size-hint.py,"says, when the user submits a prompt, that the session's context has passed a size band not yet announced and that typing /compact would shrink it; silent below the threshold and within a band already announced",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/default-files-hint.py,"says, when the user submits a prompt, that the default skill files changed since the session last read them and that it should invoke /portable:default and review them; silent when they match",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
-skills/hooks/doc-route.py,,skills/hooks,495,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/merge-gate.py,yes,yes,yes
+skills/hooks/doc-route.py,,skills/hooks,535,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/merge-gate.py,yes,yes,yes
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/inquiry-pending.py,,skills/hooks,85,hook:SessionStart,,no,yes,yes
