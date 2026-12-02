@@ -24,6 +24,7 @@ Say "user call": "call" alone also means an API call or a tool call.
 
 ```
 python3 user-call.py add < call.json             # validate, stamp, commit to main; prints the call's path
+python3 user-call.py add --replaces <id> < call.json   # file a call that folds in an open call's edits, and close that call as Replaced
 python3 user-call.py link <id> [--at REPO@REF]   # the address of the call's page
 python3 user-call.py answers <id>                # what the owner answered, with each edit's decision and note, then the notes on the call
 python3 user-call.py patch <id> | git apply      # a documentation answer's patch, in a checkout of the file's repo
@@ -45,6 +46,7 @@ python3 user-call.py review <call.json> --answers <change> <trips> | --kept <tri
 
 - **File a call only for a decision that is the owner's to make.** Tidy a PR, split work or rename a thing within the task, then report it. A call that offers a choice the session could have made is not ready.
 - **Write for a glance:** one plain question, and answers short enough for a button. Fill the contract's [summary fields](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#summary-fields), `addresses` among them. Put the reasoning and evidence in the materials.
+- **One open documentation call per document.** `add` refuses a second one on the same file, on any branch. File one call that carries every pending edit to the file, against main, with `--replaces <old id>`.
 
 ## Bundled
 
