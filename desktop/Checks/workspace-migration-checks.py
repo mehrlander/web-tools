@@ -48,6 +48,67 @@ def idle(_path, _profile, **_kwargs):
     return {'allow': True, 'reason': None}
 
 
+class CanonicalAdmissionChecks(unittest.TestCase):
+    def deadline(self, remaining=240, fingerprint='a' * 64):
+        return {'scope': 'ordinary-primary', 'observedAt': 1000, 'expiresAt': 1300,
+                'remainingSeconds': remaining, 'receiptFingerprint': fingerprint}
+
+    def test_missing_receipt_uses_strict_baseline_without_opting_in(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline', return_value=None), \
+                patch.object(migration.workspace_activity, 'probe', return_value={'allow': True}) as probe:
+            self.assertTrue(migration._activity('fixture', None, 'state', None, canonical_primary=True)['allow'])
+            probe.assert_called_once_with('fixture', None, state='state')
+
+    def test_valid_receipt_is_revalidated_before_and_after_explicit_ordinary_probe(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline',
+                          side_effect=[self.deadline(240), self.deadline(239)]) as deadline, \
+                patch.object(migration.workspace_activity, 'probe', return_value={'allow': True}) as probe:
+            self.assertTrue(migration._activity('fixture', None, 'state', None, canonical_primary=True)['allow'])
+            self.assertEqual(deadline.call_count, 2)
+            probe.assert_called_once_with('fixture', None, state='state', canonical_scope='ordinary-primary')
+
+    def test_receipt_with_insufficient_scan_margin_never_starts_probe(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline',
+                          return_value=self.deadline(migration.CANONICAL_MIN_REMAINING_SECONDS - 1)), \
+                patch.object(migration.workspace_activity, 'probe') as probe:
+            result = migration._activity('fixture', None, 'state', None, canonical_primary=True)
+            self.assertEqual(result, {'allow': False, 'reason': 'activity-uncertain'})
+            probe.assert_not_called()
+
+    def test_receipt_disappearance_replacement_and_elapsed_margin_block(self):
+        for after in (None, self.deadline(239, 'b' * 64),
+                      self.deadline(migration.CANONICAL_MIN_REMAINING_SECONDS - 1)):
+            with self.subTest(after=after), \
+                    patch.object(migration.workspace_activity, 'canonical_interruption_deadline',
+                                 side_effect=[self.deadline(), after]), \
+                    patch.object(migration.workspace_activity, 'probe', return_value={'allow': True}):
+                result = migration._activity('fixture', None, 'state', None, canonical_primary=True)
+                self.assertEqual(result, {'allow': False, 'reason': 'activity-uncertain'})
+
+    def test_default_family_and_recovery_style_calls_do_not_consume_receipt(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline') as deadline, \
+                patch.object(migration.workspace_activity, 'probe', return_value={'allow': False, 'reason': 'active-session'}) as probe:
+            self.assertFalse(migration._activity('fixture', None, 'state', None)['allow'])
+            deadline.assert_not_called()
+            probe.assert_called_once_with('fixture', None, state='state')
+
+    def test_receipt_never_overrides_other_activity_or_probe_failure(self):
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline', return_value=self.deadline()), \
+                patch.object(migration.workspace_activity, 'probe', return_value={'allow': False, 'reason': 'active-session'}):
+            self.assertEqual(migration._activity('fixture', None, 'state', None, canonical_primary=True),
+                             {'allow': False, 'reason': 'active-session'})
+
+    def test_isolated_injected_probe_keeps_original_interface_and_no_native_receipt_reads(self):
+        calls = []
+        def fixture(path, profile, *, state):
+            calls.append((path, profile, state))
+            return {'allow': True}
+        with patch.object(migration.workspace_activity, 'canonical_interruption_deadline') as deadline:
+            self.assertTrue(migration._activity('fixture', None, 'state', fixture, canonical_primary=True)['allow'])
+            self.assertEqual(calls, [('fixture', None, 'state')])
+            deadline.assert_not_called()
+
+
 class MetadataConsumerChecks(unittest.TestCase):
     def test_only_plain_absolute_missing_foreign_admin_is_isolated_without_changing_material(self):
         with tempfile.TemporaryDirectory(prefix='workspace-dangling-consumer-') as temporary:
