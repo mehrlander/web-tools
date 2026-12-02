@@ -119,7 +119,7 @@ test('a run\'s card names each trip\'s peeve, quotes it, says how it was answere
   assert.equal(trips[1].querySelector('[data-trip-why]').textContent.trim(), 'The row names the mode; the paragraph says when.');
   assert.deepEqual(inlined[0], { a: 'with no base, the default branch', b: 'Without a base, the default branch stands in.' });
   assert.ok(card().querySelector('[data-run-change] [data-inline]'), 'the change is md-diff\'s inline reading');
-  assert.equal(card().querySelector('[data-run-clear]').textContent, 'P01P07');
+  assert.equal(card().querySelector('[data-run-clear]'), null, 'the critic\'s Clear line stays in the report');
   assert.match(card().querySelector('[data-run-face="findings"]').textContent, /A table cell that holds a condition\./);
 });
 

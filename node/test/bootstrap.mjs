@@ -29,9 +29,22 @@ import jsdomPkg from 'jsdom';
 
 const { JSDOM } = jsdomPkg;
 const require = createRequire(import.meta.url);
-// Re-exported, not defined: it moved to node/repo-root.mjs so a consumer
-// outside the suite (a git merge driver, run by git in a clone with no
-// node_modules) can have it without this file's jsdom import.
+
+// jsdom's MutationObserver.disconnect() keeps the observer's list of nodes,
+// and observe() appends to it. Alpine disconnects and observes again around
+// every DOM write, and each disconnect walks the whole list. No node is
+// observed after disconnect(), and the patch empties the list there.
+// jsdom-observer.test.mjs fails if the patch stops applying.
+export let observerPatched = false;
+try {
+  const { implementation: Observer } = require('jsdom/lib/jsdom/living/mutation-observer/MutationObserver-impl.js');
+  const disconnect = Observer.prototype.disconnect;
+  Observer.prototype.disconnect = function () { disconnect.call(this); this._nodeList = []; };
+  observerPatched = true;
+} catch {}
+// Re-exported, not defined: it lives in node/repo-root.mjs so a consumer that
+// needs no window, such as a git merge driver or a test, can have it without
+// this file's jsdom import.
 import { repoRoot } from '../repo-root.mjs';
 export { repoRoot };
 
