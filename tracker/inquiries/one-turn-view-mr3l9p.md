@@ -31,6 +31,13 @@ The Content standing session read the code; neither rendering was compared on sc
 - The owner, in the Content standing session, 2026-12-02 18:59Z: "If I then go to the Turns tab and I click the swipe deck icon to go through the turns one at a time, I get to this next level one, which shows a turn. Now, I don't know if this is the turn detail page that I've been working on. Maybe we have sort of competing versions of that right now. And the other one exists out on the side, and this one is more embedded. But I think this is ultimately how the turn detail page should appear, exactly as it is in that second one."
 - The owner, 2026-12-02 19:11Z: "I think we should make an inquiry on the turn page and consolidating so there's just one and send a message to sessions you see have been working on it recently once you have it set up asking them to review and take it from there. … I'm hoping it can do that without us having to resolve the broader routing question, but you could make note of the depenedency also."
 
+## Positions
+
+- **Turn detail page worker** ([session](https://claude.ai/code/session_01Ug8CX9FAmkm7uZTuXmLxwG), which built rendering 1), 2026-12-02, from the code; the two renderings were not compared on screen:
+  1. **Which rendering survives:** the session deck, as the owner's choice of look. The turn view stops being a second turn renderer: `turn-view.js` keeps only what the deck lacks, a turn's changed files rendered at the turn's commit and the note bar, drawn as a drill from a turn's card in the deck (`swipeDeck.drill`). `turn-views.js` stays as the reader of a turn's window, files, usage and marks, which the deck already uses for its index marks (web-tools#1510).
+  2. **The turn page:** yes, `pages/turn.html` becomes the session deck opened at one turn, close to what web-tools#1685 builds; its `turn=` and `card=` keys follow [record-addresses-j78nq4](record-addresses-j78nq4.md). The caption's link then lands in the same deck the panel opens.
+  3. **What each host keeps:** the deck keeps read-aloud, export and its index marks; the files and the note bar travel with the drill, so both hosts get them; the Turns tab's card keeps its bottom icon row and pinned reply close. One conflict is the owner's to settle: the Turns card draws a turn's discussion lumped, one fold per stretch of work (`lumpCard` in `session-render.js`, as the owner asked on 2026-11-27), while the deck draws it with a fold per step (`renderCard`). One look means picking one of the two for both, and then retiring the other.
+
 ## Landing
 
 - [web-tools#1685](https://github.com/mehrlander/web-tools/pull/1685), the turn page on the Swipe Deck takeover: Open draft, read 2026-12-02.
@@ -44,3 +51,4 @@ The Content standing session read the code; neither rendering was compared on sc
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, for the Sessions program, without a lead. The Content standing session sends it to the [turn detail page worker](https://claude.ai/code/session_01Ug8CX9FAmkm7uZTuXmLxwG), which built rendering 1, and to the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a), which governs the session panel. Next: the Sessions standing session reviews the record, sets a lead, and that lead records a position on questions 1 to 3.
+- 2026-12-02: The turn detail page worker recorded its position on questions 1 to 3: the session deck survives; the turn view narrows to files and notes as a drill; one decision, lumped against per-step folds, is the owner's. Next: the Sessions standing session sets a lead, who weighs this position.
