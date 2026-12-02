@@ -50,7 +50,6 @@ web-tools:view/project/files,linked-swiper,linked-swiper,none of swipe-deck (cor
 web-tools:view/project/outpost,list-detail,list-detail,no kit draws this code,list 1; group 6; meta 9; item 5; title 5; actions 5; detail 1,,,holds: the pick changed the detail; the selection moved to it,tabs;count-chips;subtabs (hidden),,,e6ddd80861f0
 web-tools:view/project/overview,document,document,,,,document is not a code with parts,no promise checked for this code,tabs;subtabs (hidden),,,e6ddd80861f0
 web-tools:view/project/pages,card-grid,card-grid,no kit draws this code,list 1; item 3; body 3; title 3; links 3; summary 3,,,holds: 3 items shown,tabs;subtabs (hidden),,,e6ddd80861f0
-web-tools:view/proposals,list,list,no kit draws this code,list 1; item 2; meta 4; title 2; summary 2; body 4; actions 2; links 4,,,holds: 2 items shown,lede,,,9a538b571eff
 web-tools:view/public,list-detail,list-detail,no kit draws this code,list 1; item 2770; title 2770; meta 2770; detail 1,,,holds: the pick changed the detail; the selection moved to it,selector;search,,,9a538b571eff
 web-tools:view/repos,card-grid,card-grid,no kit draws this code,list 1; group 1; meta 10; actions 3; item 2; title 2; links 5; summary 2,,,holds: 2 items shown,,,,9a538b571eff
 web-tools:view/search,list-detail,list-detail,no kit draws this code,list 1; item 52; meta 103; title 52; detail 1,,,holds: the pick changed the detail; the selection moved to it,search;tabs;rail-filter;selector,,,9a538b571eff
