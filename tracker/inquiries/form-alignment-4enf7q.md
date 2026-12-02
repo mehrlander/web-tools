@@ -4,6 +4,7 @@ title: Align the kinds of form in docs/forms/README.md
 status: open
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: clarify-terminology
+program: sessions
 opened: 2026-11-30
 ---
 # Align the kinds of form in docs/forms/README.md

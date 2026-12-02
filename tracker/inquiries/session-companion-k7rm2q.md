@@ -4,6 +4,7 @@ title: Design a session companion page for split screen beside a session
 status: open
 lead: session_01Ug8CXB2X4D93vPynFL1XZJ
 initiative: support-daily-work
+program: sessions
 opened: 2026-11-30
 ---
 # Design a session companion page for split screen beside a session

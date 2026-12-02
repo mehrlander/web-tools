@@ -5,6 +5,7 @@ status: closed
 closed: 2026-12-01
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 initiative: process-structures
+program: content
 opened: 2026-11-30
 ---
 # Show the state of every document in the Activity view's Docs tab
