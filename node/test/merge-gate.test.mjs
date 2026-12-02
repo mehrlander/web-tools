@@ -127,8 +127,15 @@ test('a trailer in the branch commits, or in the merge message, cites the approv
   try {
     assert.equal(t.mcp({ commit_message: 'Doc-branch-approved: "yes" -> docs/guide.md' }).out, '');
     assert.ok(denied(t.mcp({ commit_message: 'Doc-change-approved: "yes" -> docs/other.md' })), 'another path does not count');
-    assert.equal(t.mcp({ commit_message: 'Approved: abc123' }).out, '', 'Approved: <id> covers every document');
+    assert.equal(t.mcp({ commit_message: 'Approved: abc123' }).out, '', 'an id that names no call covers every document');
   } finally { t.done(); }
+  const u = sandbox({ files: [{ filename: DOC, status: 'modified' }, { filename: 'docs/other.md', status: 'modified' }],
+                      calls: [call({ status: 'open', closed: undefined })] });
+  try {
+    const r = u.mcp({ commit_message: 'Approved: abcd1234-guide' });
+    assert.ok(denied(r), 'a call id covers only its own file');
+    assert.match(r.json.permissionDecisionReason, /approval: docs\/other\.md\.$/m);
+  } finally { u.done(); }
 });
 
 test('a closed approving call on the head branch cites the approval; other calls are named', () => {

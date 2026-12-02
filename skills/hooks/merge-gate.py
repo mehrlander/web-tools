@@ -11,8 +11,12 @@ where commit-consent.py lets them through. This hook checks that merge:
   - an MCP call to merge_pull_request (owner, repo, pullNumber);
   - a Bash command whose text names repos/<owner>/<repo>/pulls/<n>/merge or
     .../pulls/<n>/ccr/auto_merge with a writing method (gh api with -X PUT, or
-    with fields and no method). The match is on the command's text, so a
-    command built another way passes: a speed bump, not a lock.
+    with fields and no method).
+
+It checks direct merge commands only, and is not a lock. The hook reads the
+command's text, so a merge it does not spell out passes unseen: one run inside
+a script file (bash chain.sh, where chain.sh runs gh api -X PUT), or one whose
+URL is built from variables.
 
 WHICH FILES. The pull request's files from the GitHub API. A file whose status
 is modified or renamed is checked when governing-docs.py counts it as
@@ -25,8 +29,9 @@ vendored copy) is covered by evidence for either.
 
 WHAT COUNTS AS APPROVAL, for each such document, any one of:
   a. in the pull request's commits, Doc-change-approved: "<words>" -> <path>,
-     Doc-branch-approved: "<words>" -> <path>, or Approved: <id> (which, as in
-     doc-route.py --ci, covers every document);
+     Doc-branch-approved: "<words>" -> <path>, or Approved: <id>, which covers
+     the path its user call's file names when <id> is a call in the store, and
+     every document otherwise, as doc-route.py --ci treats it;
   b. the same trailer in the merge call's commit message (the MCP input's
      commit_title or commit_message, or gh's -f/-F commit_message=...);
   c. a closed documentation user call whose answer approves (Approved, Apply,
@@ -154,13 +159,13 @@ def merges(data):
 
 def trailer_paths(text):
     """Paths named by Doc-change-approved / Doc-branch-approved trailers, and
-    whether an Approved: <id> trailer is present."""
+    the ids of Approved: <id> trailers."""
     paths = set()
     for key in TRAILERS:
         for m in re.finditer(rf"^{key}:\s*(.+)$", text, re.M):
             if "->" in m.group(1):
                 paths |= {p.strip() for p in re.split(r"[;,]", m.group(1).rsplit("->", 1)[1]) if p.strip()}
-    return paths, bool(re.search(r"^Approved:\s*\S", text, re.M))
+    return paths, re.findall(r"^Approved:\s*(\S+)", text, re.M)
 
 
 def answer_of(c):
@@ -224,10 +229,15 @@ def check(owner, repo, number, message):
         twins.setdefault((os.path.basename(f["filename"]), f.get("sha")), set()).add(f["filename"])
     msgs = "\n".join(c["commit"]["message"] for c in pages(f"repos/{full}/pulls/{number}/commits", cap=3))
     paths, cited = trailer_paths(msgs + "\n" + message)
-    if cited:
-        return None
     dr = load("doc_route", "doc-route.py")
     calls = dr.store_calls(root or project_root()) or []
+    ids = {c.get("id"): c for c in calls}
+    for i in cited:
+        if i not in ids:
+            return None
+        f = dr.call_file(ids[i])
+        if f and f[0] == full:
+            paths.add(f[2])
     by_path = {f["filename"]: f for f in files}
 
     def covered(p):
