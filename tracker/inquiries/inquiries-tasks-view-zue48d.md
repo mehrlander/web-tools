@@ -55,7 +55,7 @@ The Inquiries view is its own stop in the Web Tools app's header, beside Calls. 
 - The owner, 2026-12-01 17:37Z (quoted under Prior discussion), places Inquiries in Activity. This settles Q1 for the view itself; a joint view of inquiries and tasks stays open as Q2 and Q3.
 
 ## Landing
-- [#1698](https://github.com/mehrlander/web-tools/pull/1698), Inquiries as an Activity pill: Open draft, read 2026-12-02.
+- [#1698](https://github.com/mehrlander/web-tools/pull/1698), Inquiries as an Activity pill: Merged 2026-12-02.
 - [#1638](https://github.com/mehrlander/web-tools/pull/1638) and [#1639](https://github.com/mehrlander/web-tools/pull/1639), the inquiries skill and its checker: Merged 2026-12-01.
 
 ## Related
@@ -67,3 +67,4 @@ The Inquiries view is its own stop in the Web Tools app's header, beside Calls. 
 ## Progress log
 - 2026-12-01: Opened by the Content standing session at the owner's request; Content leads. Next: put the open questions to the owner, starting with whether Inquiries moves under Activity before a joint view is designed.
 - 2026-12-02: Sessions, on a pass over the open records: moved the owner's words to Prior discussion and recorded them as the decision on Q1; opened #1698 to carry it; recorded that Q4 is answered by the inquiries skill on main; added a Goal line and renamed the questions heading per the skill's Structure. Q2, Q3 and Q5's joint-view part remain. Next: Sessions merges #1698 once CI is green; Content puts Q2 and Q3 to the owner.
+- 2026-12-02: [#1698](https://github.com/mehrlander/web-tools/pull/1698) merged with CI green: Inquiries is an Activity pill after Walkthroughs, and `?view=inquiries&item=<id>` lands there. Q1, Q4 and Q5 are settled for the view as it stands; Q2 and Q3, the joint view and the schema, remain. Close conditions: the owner rules on Q2 and Q3, or drops the joint view. Next: Content puts Q2 and Q3 to the owner.
