@@ -7,11 +7,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const dir = path.join(repoRoot, 'tracker', 'inquiries');
 const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
-const STATUS = new Set(['open', 'closed', 'dropped']);
+const STATUS = new Set(['draft', 'open', 'closed', 'dropped']);
 
 const front = (text) => {
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
@@ -31,6 +31,7 @@ test('every inquiry file meets the record contract', () => {
     if (!k.title) bad.push(`${f}: no title`);
     if (!STATUS.has(k.status)) bad.push(`${f}: status ${k.status} is not one of ${[...STATUS].join(', ')}`);
     if (k.lead && !/^session_[A-Za-z0-9]+$/.test(k.lead)) bad.push(`${f}: lead ${k.lead} is not a session id`);
+    if (k.status === 'draft' && !k.lead) bad.push(`${f}: draft without lead:`);
     if (['closed', 'dropped'].includes(k.status) && !k.closed) bad.push(`${f}: ${k.status} without closed:`);
     if (text.includes('—')) bad.push(`${f}: em dash`);
     const heads = text.split('\n').filter((l) => l.startsWith('## '));

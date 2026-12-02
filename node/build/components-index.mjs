@@ -77,6 +77,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeCsv, parseCsv } from './registries-load.mjs';
+import { matcher } from './needles.mjs';
 import { headlineOf } from './kits-index.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -186,10 +187,21 @@ export function deriveComponents(root) {
     const attr = (k) => (tag.match(new RegExp('\\b' + k + '="([^"]*)"')) || [])[1] || '';
     return { at: attr('data-seen-at').replace(/&amp;/g, '&'), as: attr('data-seen') };
   };
+  // One scan of each source for every load path and component name; a mount
+  // regex runs only on a source that holds one of its component's names.
+  const srcOf = new Map(comps.map(rel => [rel, sources.get(rel) ?? read(root, rel)]));
+  const namesBy = new Map(comps.map(rel => [rel, namesOf(srcOf.get(rel))]));
+  const texts = [...sources.values()];
+  const paths = [...sources.keys()];
+  const holders = matcher([
+    ...comps.map(rel => 'alpineComponents/' + path.posix.basename(rel)),
+    ...[...namesBy.values()].flat(),
+  ]).within(texts);
+  const inTests = matcher(comps.map(rel => path.posix.basename(rel))).present(tests);
   const rows = comps.map(rel => {
-    const src = sources.get(rel) ?? read(root, rel);
+    const src = srcOf.get(rel);
     const base = path.posix.basename(rel);
-    const names = namesOf(src);
+    const names = namesBy.get(rel);
     // A mount is a line that carries x-data and one of the names as a whole
     // word: `x-data="viewer()"` in a page, and equally a string a script
     // builds (`'x-data', 'sessionBrief(' + …`), which a quote-anchored match
@@ -198,13 +210,11 @@ export function deriveComponents(root) {
       ? new RegExp('x-data[^\\n]*\\b(?:' + names.map(n => n.replace(/[$]/g, '\\$&')).join('|') + ')\\b')
       : null;
     const load = 'alpineComponents/' + base;
-    let loads = 0;
-    const mounters = [];
-    for (const [f, text] of sources) {
-      if (f === rel) continue;
-      if (text.includes(load)) loads++;
-      if (mount && mount.test(text)) mounters.push(f);
-    }
+    const loads = holders.get(load).filter(i => paths[i] !== rel).length;
+    const candidates = [...new Set(names.flatMap(n => holders.get(n)))].sort((a, b) => a - b);
+    const mounters = mount
+      ? candidates.filter(i => paths[i] !== rel && mount.test(texts[i])).map(i => paths[i])
+      : [];
     const mounts = mounters.length;
     const named = routes.filter(r => list(r.files).includes(rel));
     const code = src.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
@@ -236,7 +246,7 @@ export function deriveComponents(root) {
       setups: setupsOf(base),
       seen_at: seenOf(base).at,
       seen_label: seenOf(base).as,
-      tested: tests.includes(base) ? 'yes' : 'no',
+      tested: inTests.has(base) ? 'yes' : 'no',
     };
   });
   // LEADS: a route's top component. Of the components a route names, the ones

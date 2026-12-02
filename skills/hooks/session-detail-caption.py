@@ -4,7 +4,7 @@ the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
     `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) scheduled task `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a
@@ -63,6 +63,11 @@ names; documents with the same text in one checkout count once, so a copy the
 commit hook writes from its source goes with it. The ✍️ links the first open
 documentation call, `session.html#id=<short>&user-call=<slug>`, or with none
 open the session page alone. Without the archive there is no ✍️.
+
+NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
+part of the caption, names each of the session's calls that gained an answer
+or a comment since the last prompt; heard() below says how, and why it reads
+the archive's fetched origin/main rather than the checkout.
 
 THE OWNER'S MESSAGES are told by the harness's own test for a person's words.
 A `user` entry whose origin is {"kind": "human"} is a message typed between
@@ -136,6 +141,7 @@ any failure along the way. It never blocks a prompt.
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -566,6 +572,76 @@ def awaiting(repos, names, store, short):
     return len(open_calls) + len(uncalled), open_calls[0][1] if open_calls else ""
 
 
+HEARD_EVERY = 120  # seconds between background fetches of the archive
+
+
+def heard(store, short, state, now):
+    """One line naming this session's calls that gained an answer or a comment
+    since the last prompt, or "".
+
+    The owner answers and comments in the app, which commits to the archive's
+    GitHub main, and nothing pulls this checkout during a session. So each run
+    reads `origin/main` as last fetched and starts a detached fetch for the
+    next run, at most once in HEARD_EVERY seconds: news lags one prompt at
+    most. A call's count is its answer lines, in
+    `user-calls/<name>.answers.jsonl`, plus the notes about its file whose
+    author is not this session. The first sight of a call sets its count and
+    says nothing, so a new session or a cleared state reports no backlog."""
+    def git(*args, data=None):
+        try:
+            return subprocess.run(["git", "-C", store, *args], input=data, capture_output=True,
+                                  timeout=5, check=False).stdout
+        except (OSError, subprocess.SubprocessError):
+            return b""
+    if now - float(state.get("heard_fetch") or 0) >= HEARD_EVERY:
+        state["heard_fetch"] = now
+        try:
+            subprocess.Popen(["timeout", "90", "git", "-C", store, "fetch", "-q", "origin", "main"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError:
+            pass
+    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/").decode("utf-8", "replace").split()
+    mine = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
+            and not p.endswith(".answers.json")]
+    if not mine:
+        return ""
+    answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.endswith(".answers.jsonl")}
+    want = [f"origin/main:user-calls/{n}.answers.jsonl" for n in mine if n in answers] + ["origin/main:notes/notes.jsonl"]
+    out, blobs, at = git("cat-file", "--batch", data="\n".join(want).encode() + b"\n"), {}, 0
+    for spec in want:
+        nl = out.find(b"\n", at)
+        if nl < 0:
+            break
+        head = out[at:nl].split()
+        if len(head) == 3 and head[1] == b"blob":
+            size = int(head[2])
+            blobs[spec] = out[nl + 1:nl + 1 + size].decode("utf-8", "replace")
+            at = nl + 1 + size + 1
+        else:
+            at = nl + 1
+    counts = {n: [sum(1 for l in blobs.get(f"origin/main:user-calls/{n}.answers.jsonl", "").splitlines() if l.strip()), 0]
+              for n in mine}
+    for line in blobs.get("origin/main:notes/notes.jsonl", "").splitlines():
+        about = re.search(r'"about":\s*"[^"]*:user-calls/(' + re.escape(short) + r'-[^"]+)\.json"', line)
+        if about and about.group(1) in counts and short not in (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]:
+            counts[about.group(1)][1] += 1
+    seen, news = state.get("heard") if isinstance(state.get("heard"), dict) else {}, []
+    for n, (a, c) in sorted(counts.items()):
+        was = seen.get(n)
+        if isinstance(was, list) and len(was) == 2:
+            more = [f"{a - was[0]} new answer" + ("s" if a - was[0] > 1 else "")] if a > was[0] else []
+            more += [f"{c - was[1]} new comment" + ("s" if c - was[1] > 1 else "")] if c > was[1] else []
+            if more:
+                news.append(f"{n} ({', '.join(more)})")
+        seen[n] = [a, c]
+    state["heard"] = seen
+    if not news:
+        return ""
+    return ("Your user calls changed since the last prompt: " + "; ".join(news)
+            + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
+
+
 def branch_page(repos, counts, cwd):
     """The branch page of the current checkout, or "" when none can be named."""
     if not repos:
@@ -697,12 +773,14 @@ def main():
     program = standing(os.environ)
     parts.append(f"[`‹⋯›`]({PROGRAM.rsplit('=', 1)[0]}={program['name'] if program else 'sessions'})")
 
+    news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""
     state["waiting"] = waiting
     save(path, state)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": event,
         "additionalContext": joined([f"`{clock(now)}`"] + parts)
-                             + "\nClose the reply with that line, unchanged, as its session detail caption.",
+                             + "\nClose the reply with that line, unchanged, as its session detail caption."
+                             + (f"\n{news}" if news else ""),
     }}))
 
 
