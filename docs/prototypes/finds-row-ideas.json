@@ -18,7 +18,7 @@
       "n": 2,
       "title": "Ledger",
       "kind": "borrowed form",
-      "commentary": "A table like a library circulation ledger: asked, sought, found, state. Rows that share columns compare well on a wide screen, but four columns do not fit 390 px without shrinking the type or scrolling sideways.",
+      "commentary": "A table like a library circulation ledger, with a column each for where it was asked, what was sought and what was found. Rows that share columns compare well on a wide screen, but at 390 px even three columns crowd each cell to a few words, and a fourth for the outcome would need sideways scrolling.",
       "sketch": "<table class=\"table table-xs\"><thead><tr><th>Asked</th><th>Sought</th><th>Found</th></tr></thead><tbody><tr><td>Search 12/01</td><td>Areas as concerns</td><td>Discovery, chat</td></tr><tr><td>Content 11/28</td><td>Peek and prove</td><td>not found</td></tr></tbody></table>"
     },
     {
