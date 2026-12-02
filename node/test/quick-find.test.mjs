@@ -649,3 +649,26 @@ test('a sha offers a commit tap that finds the commit in every repo and its sess
   assert.equal(data.sections.find(s => s.id === 'commits').rows[0].label, 'No repo has this commit');
   COMMITS = {};
 });
+
+test('kind: lists every file of that kind, narrows by name, and offers the kind\'s own view', async () => {
+  await armPolicies();
+  const went = [];
+  shell.goMap = (tab) => went.push('map:' + tab);
+  data.q = 'skill:';
+  const skills = data.sections.find(s => s.id === 'skills');
+  // The policy's generated skill file is the policy's, not a skill's.
+  assert.deepEqual(j(skills.rows.filter(r => r.kind !== 'go').map(r => r.label)), ['salt-water']);
+  assert.equal(data.sections.length, 1, 'the kind lane answers alone');
+  data.act(skills.rows.find(r => r.label === 'All skills'));
+  assert.deepEqual(went, ['map:skills']);
+  data.q = 'agents:salt';
+  assert.deepEqual(j(data.sections[0].rows.filter(r => r.kind === 'file').map(r => r.label)), ['salt-critic']);
+  data.q = 'agent:nomatch';
+  assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['All agents']);
+  data.q = 'call:';
+  assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['ab12cd34-salt-wording']);
+  data.q = 'inquiry:';
+  assert.equal(data.sections[0].rows[0].kind, 'go', 'an inquiry opens its view');
+  data.q = 'policy:sa';
+  assert.deepEqual(j(data.rows.filter(r => r.kind === 'policy').map(r => r.label)), ['h:salt']);
+});
