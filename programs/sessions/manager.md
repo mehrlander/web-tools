@@ -36,3 +36,7 @@ Return one line per session, newest first, with the sum of each total last:
 ```
 
 Name any session without a usage file.
+
+## Session survey
+
+Follow [`survey.md`](survey.md), which defines the survey's inputs, output and grading.
