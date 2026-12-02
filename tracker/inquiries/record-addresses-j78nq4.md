@@ -54,7 +54,9 @@ The owner raised the question in the Content standing session on 2026-12-02, aft
 - [app-link-drop-jur75f](app-link-drop-jur75f.md): open; a dropped turn or session link should open the address this record defines.
 - [caption-turn-links-f3li7v](caption-turn-links-f3li7v.md): closed; built the turn page and the caption's link to it.
 - [sessions-list-table-0pgckp](sessions-list-table-0pgckp.md): open; changes the Sessions view's tabs, which share `&tab=` with the keys here.
+- [one-turn-view-mr3l9p](one-turn-view-mr3l9p.md): open; one rendering of a turn for the turn page and the session deck. Its address keys depend on this record; its rendering does not.
 
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position; Content leads, since the question spans views that several programs govern. Next: the owner answers questions 1 to 3, or tells the Content standing session to build the position on a branch.
+- 2026-12-02: The Content standing session linked [one-turn-view-mr3l9p](one-turn-view-mr3l9p.md). web-tools#1685, open draft, stamps `turn=` (an index) and `card=` on the turn page and drops `at=`, which bears on question 3 here; this record's position (`at=`) and that PR's keys must be reconciled before either lands. Next: unchanged.

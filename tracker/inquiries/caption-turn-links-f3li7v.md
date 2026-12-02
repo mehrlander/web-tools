@@ -32,6 +32,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 ## Related
 - [app-link-drop-jur75f](app-link-drop-jur75f.md): open; asks whether dropping this turn link onto an open app window should navigate there.
 - [record-addresses-j78nq4](record-addresses-j78nq4.md): open; gives the turn an app address, which the caption could link to.
+- [one-turn-view-mr3l9p](one-turn-view-mr3l9p.md): open; consolidates the turn page and the session deck into one turn view.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
@@ -42,3 +43,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-12-02: Closed by the Sessions standing session under the owner's word of 2026-12-02, "things don't get blocked by document calls", which the close rule staged on [web-tools#1693](https://github.com/mehrlander/web-tools/pull/1693) states. The record has no open question: the owner chose the five glyphs, and the turn page, the turn card and the glyphs in the caption hook are merged. What remains is the caption bullet's wording in `docs/CONVERSATION.md`, the fourth edit of the open documentation call 04ad1bc1-docs-conversation on web-tools#1572, listed under Landing. Next: the owner answers that call.
 - 2026-12-02: The Content standing session linked [app-link-drop-jur75f](app-link-drop-jur75f.md), which takes up dropping the turn link onto an open app window. Next: unchanged, the owner answers call 04ad1bc1-docs-conversation.
 - 2026-12-02: The Content standing session linked [record-addresses-j78nq4](record-addresses-j78nq4.md). Next: unchanged.
+- 2026-12-02: The Content standing session linked [one-turn-view-mr3l9p](one-turn-view-mr3l9p.md). Next: unchanged.
