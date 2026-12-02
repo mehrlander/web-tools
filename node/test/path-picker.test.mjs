@@ -7,7 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
@@ -159,6 +159,67 @@ test('listing many roots costs no tree calls until one is entered', async () => 
   d.jump(0);
   await d.choose(d.tree[3]);
   assert.equal(treeCalls.length, 1, 're-entering a loaded repo refetches nothing');
+});
+
+test('a starting repository opens lazily without locking out the repository list or resetting on reopen', async () => {
+  const host = window.document.createElement('div');
+  let startReads = 0;
+  globalThis.START_REPO = () => { startReads++; return 'me/current'; };
+  globalThis.START_ROOTS = async () => [
+    { repo: 'me/other', ref: 'trunk' },
+    { repo: 'me/current', ref: 'main' },
+    { repo: 'me/last', ref: 'HEAD' },
+  ];
+  globalThis.START_GH = new CountingGH({ token: 't' });
+  host.setAttribute('x-data', "pathPicker({ trigger: false, roots: () => START_ROOTS(), gh: () => START_GH, startRepo: () => START_REPO() })");
+  treeCalls.length = 0;
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick();
+  const d = Alpine.$data(host);
+  assert.equal(d.open, false);
+  assert.equal(d.tree.length, 0, 'mounting the closed picker does not list or read trees');
+  assert.equal(treeCalls.length, 0);
+  assert.equal(startReads, 0, 'the initial repository is resolved on first open');
+  d.toggle();
+  await until(() => d.scope[0]?.repo === 'me/current' && !d.loading, 'the requested starting repository');
+  assert.equal(d.tree.length, 3);
+  assert.equal(d.scope[0], d.tree[1], 'the starting repo is matched by name rather than its position');
+  assert.equal(d.scope[0].ref, 'main');
+  assert.equal(d.floor, 0, 'the starting repository is not a navigation floor');
+  assert.equal(startReads, 1);
+  assert.deepEqual(treeCalls, [{ repo: 'me/current', path: 'git/trees/main?recursive=1' }]);
+  assert.equal(d.tree[0].children, null, 'other repositories remain unread');
+  assert.equal(d.tree[2].children, null);
+  assert.deepEqual(plain_(d.children().map(n => n.name)), ['src', 'LICENSE']);
+  await d.choose(byName(d, 'src'));
+  d.toggle(); d.toggle();
+  await tick();
+  assert.deepEqual(plain_(d.scope.map(n => n.name)), ['me/current@main', 'src'], 'reopening keeps the browsed folder');
+  assert.equal(treeCalls.length, 1, 'reopening does not load the starting repository again');
+  assert.equal(startReads, 1);
+  d.up(); d.up();
+  assert.equal(d.scope.length, 0, 'Up still reaches the repository list');
+  assert.deepEqual(plain_(d.children().map(n => n.repo)), ['me/other', 'me/current', 'me/last']);
+  await d.choose(d.tree[0]);
+  assert.deepEqual(treeCalls[1], { repo: 'me/other', path: 'git/trees/trunk?recursive=1' });
+});
+
+test('an unmatched starting repository leaves the repository list without reading trees', async () => {
+  const host = window.document.createElement('div');
+  globalThis.START_GH = new CountingGH({ token: 't' });
+  host.setAttribute('x-data', "pathPicker({ roots: () => ['me/other'], gh: () => START_GH, startRepo: 'me/missing' })");
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick();
+  const d = Alpine.$data(host);
+  treeCalls.length = 0;
+  d.toggle();
+  await until(() => d.tree.length === 1, 'the repository list without a starting match');
+  assert.equal(d.scope.length, 0);
+  assert.equal(d.floor, 0);
+  assert.equal(d.error, '');
+  assert.equal(treeCalls.length, 0);
 });
 
 test('an async roots function is awaited', async () => {
@@ -348,7 +409,7 @@ class DeepGH {
 test('a based, inline picker opens on its folder and never climbs out of it', async () => {
   Alpine.store('browser').gh = new DeepGH({ token: 't', repo: 'me/home' });
   const host = window.document.createElement('div');
-  host.setAttribute('x-data', "pathPicker({ inline: true, trigger: false, base: { repo: 'me/home', ref: 'dev', dir: 'projects/wps/' } })");
+  host.setAttribute('x-data', "pathPicker({ inline: true, trigger: false, base: { repo: 'me/home', ref: 'dev', dir: 'projects/wps/' }, startRepo: 'me/home' })");
   window.document.body.appendChild(host);
   Alpine.initTree(host);
   const d = Alpine.$data(host);
