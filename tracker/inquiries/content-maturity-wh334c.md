@@ -1,0 +1,39 @@
+---
+id: content-maturity-wh334c
+title: Assess the content maturity model's state and implementation
+status: open
+opened: 2026-12-02
+program: content
+origin: session_01Ug8CX9c2PcM1454jNwGA5H
+---
+# Assess the content maturity model's state and implementation
+
+Goal: a decision on what the content maturity model is for and where it lives, so that it either becomes a model sessions apply, with a recorded level per piece of content, or is retired to a record.
+
+The owner raised the question in the Alignment standing session on 2026-12-02. The model describes how a piece of content develops from a Markdown summary toward a page designed for it. It exists as two prototype pages and an idea board, and nothing yet records a level for any document or page.
+
+## Where things stand (2026-12-02, at 9015fed11)
+
+- **The figure.** [`docs/prototypes/content-maturity.html`](https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/content-maturity.html) draws four levels: 1 Summary (Markdown), 2 Rich page, 3 Modeled page, 4 Designed page (HTML). Its last content change, 2026-11-14 (`b047ebbe4`), gave the Designed page level its kind, affordances and five markers. [`content-maturity-options.html`](https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/content-maturity-options.html) holds the alternatives.
+- **The idea board.** [`docs/prototypes/content-maturity-ideas.json`](https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/content-maturity-ideas.json), from the 2026-11-05 design sprint, states the subject as "four levels from Markdown notes to a view built into the app" and selects the staircase with three grafts: an empty data step labeled as the gap, one entry test per level, and a return arrow for content whose use fades. Its open assumptions include whether a check is part of level 2's entry test or a level of its own. The levels the figure now draws (Summary to Designed page) are not the levels the board names (notes to a view in the app). [`docs/docs.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/docs.csv) marks the board an orphan.
+- **Where it is cited.** One sentence in the [html-style](https://github.com/mehrlander/web-tools/blob/main/skills/html-style/SKILL.md) skill calls the prototype "background on the progression from a summary to a designed page". [`docs/README.md`](https://github.com/mehrlander/web-tools/blob/main/docs/README.md) lists the board. No registry, check or view reads a level, and the [Content program](https://github.com/mehrlander/web-tools/blob/main/programs/content/README.md) names no maturity measure; its Measures section reads "None yet".
+
+## Questions
+
+1. **What the model classifies.** (A) documents and pages, one level each, as a property a registry holds; (B) a topic's body of content, whichever files carry it; (C) nothing recorded: a figure that guides a session choosing what to build next.
+2. **Which levels.** The figure's four (Summary, Rich page, Modeled page, Designed page), the board's (notes to a view in the app), or a reconciliation; and whether the data step the board grafted is a level.
+3. **Entry tests.** Whether each level gets the one repeatable entry test the board selected, and whether the test can be mechanical (a page that reads a data file, a page with a check) rather than judged.
+4. **Home.** (A) stay a prototype under `docs/prototypes/`; (B) move into the Content program as a measure or a process; (C) become a section of html-style or page-design-loop, which already decide when a page is warranted.
+5. **Relation to document kinds.** The owner has asked whether a Markdown file's kind should be declared rather than inferred. Whether maturity is one of those declared properties or stays separate.
+
+## Prior discussion
+
+- The owner, in the Alignment standing session ([c145e062](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H)), 2026-12-02 21:48Z: "I'll look at those in a moment. For now can you start an inquiry on the Activity Local work page focused on its overall layout and wanting it to align with more mature pages. Also start an inquiry on our content maturity model, to assess its state and implementation. And do we have an inquiry that has touched on walkthroughs? We have a walkthroughs tab under Activity but hmm I wonder if we could reconceive of Walkthroughs as Views or Pages and then we'd see activity from a page focus and walkthroughs would naturally fit in. That could be a nice way to see activity from more of an output perspective. Could even be like Results or Outputs but maybe the rendered concept makes more sense. And we could try to have docs as a form of activity but we have the Calls process for that and possibly that works better. We could also start an inquiry on the Usage/State/Traffic set and whether they belong in Activity"
+
+## Related
+
+- [page-changes-abbayb](page-changes-abbayb.md): open; a page's change history, one reading of how a page matured.
+
+## Progress log
+
+- 2026-12-02: Opened by the Alignment standing session at the owner's request, under the Content program; no lead set. `inquiry_check.py related` found no open record containing the question. Next: the owner names a lead, likely the Content standing session, which records a position on questions 1 to 5.
