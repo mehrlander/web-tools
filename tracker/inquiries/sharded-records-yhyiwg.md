@@ -3,6 +3,7 @@ id: sharded-records-yhyiwg
 title: Shard session records so web-tools-private stays fast to fetch
 status: closed
 closed: 2026-12-01
+program: sessions
 opened: 2026-11-30
 ---
 # Shard session records so web-tools-private stays fast to fetch
