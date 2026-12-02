@@ -3,6 +3,7 @@ id: content-maturity-wh334c
 title: Assess the content maturity model's state and implementation
 status: open
 opened: 2026-12-02
+lead: session_01Ug8CX8EkCAFrqStmn38YoP
 program: content
 origin: session_01Ug8CX9c2PcM1454jNwGA5H
 ---
@@ -37,3 +38,4 @@ The owner raised the question in the Alignment standing session on 2026-12-02. T
 ## Progress log
 
 - 2026-12-02: Opened by the Alignment standing session at the owner's request, under the Content program; no lead set. `inquiry_check.py related` found no open record containing the question. Next: the owner names a lead, likely the Content standing session, which records a position on questions 1 to 5.
+- 2026-12-02: The owner asked Alignment to choose leads; Alignment set the Content standing session as lead, since the record sits under the Content program and the prototypes came from its design sprint, and briefed it. Next: the Content standing session records a position on questions 1 to 5.

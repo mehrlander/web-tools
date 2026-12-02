@@ -3,6 +3,7 @@ id: local-work-layout-egsu2t
 title: Bring the Local work view's layout in line with the app's mature views
 status: open
 opened: 2026-12-02
+lead: session_01Ug8CX9c2PcM1454jNwGA5H
 origin: session_01Ug8CX9c2PcM1454jNwGA5H
 ---
 # Bring the Local work view's layout in line with the app's mature views
@@ -31,6 +32,15 @@ The owner raised the question in the Alignment standing session on 2026-12-02. L
 
 - The owner, in the Alignment standing session ([c145e062](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H)), 2026-12-02 21:48Z: "I'll look at those in a moment. For now can you start an inquiry on the Activity Local work page focused on its overall layout and wanting it to align with more mature pages. Also start an inquiry on our content maturity model, to assess its state and implementation. And do we have an inquiry that has touched on walkthroughs? We have a walkthroughs tab under Activity but hmm I wonder if we could reconceive of Walkthroughs as Views or Pages and then we'd see activity from a page focus and walkthroughs would naturally fit in. That could be a nice way to see activity from more of an output perspective. Could even be like Results or Outputs but maybe the rendered concept makes more sense. And we could try to have docs as a form of activity but we have the Calls process for that and possibly that works better. We could also start an inquiry on the Usage/State/Traffic set and whether they belong in Activity"
 
+## Positions
+
+- Alignment, the lead ([c145e062](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H)), 2026-12-02, read on main at `aa6f22b32` from the component's markup; the observation itself needs the owner's token, so no shot of live rows yet.
+  1. **Pattern.** (B) with (C): take the Branches view's flat list with state scopes, and name each part by the UI codebook so the choice can be checked. A checkout is a branch-like artifact, not an act, so the Sessions list's nesting fits less well.
+  2. **Panes.** Keep three panes, moved into the frame's segmented tablist (`data-slot="frame:tabs"`). The Conversations pane lists captures with no checkout, so folding it into checkout rows would drop them.
+  3. **Caveats.** Drop both paragraphs from the page. The observation time gets a title tip saying the counts describe the Lenovo at that time and keep no file contents; the Standalone pane's sentence moves to a tip on its tab. A coverage shortfall stays a visible line, since it is a fact about this reading and not a standing caveat.
+  4. **States as chips.** Yes: count chips for clean, working-file changes, ahead, behind and unreadable, filtering the Checkouts pane, as the Sessions list's state chips do.
+  5. **Phone width.** The row keeps repo name and a state glyph on its first line; path and branch go to a second mono line, truncated with the full value in a title tip. "Read latest" and the two links move into the header row's controls, with the links as icons below `sm`.
+
 ## Related
 
 - [activity-scope-51a6xp](activity-scope-51a6xp.md): open; asks which views belong under Activity, which bears on where Local work sits.
@@ -39,3 +49,4 @@ The owner raised the question in the Alignment standing session on 2026-12-02. L
 ## Progress log
 
 - 2026-12-02: Opened by the Alignment standing session at the owner's request; no lead set. `inquiry_check.py related` found no open record containing the question. Next: the owner names a lead, or Alignment takes it and records a position on questions 1 to 5 with a phone-width shot of the view as it stands.
+- 2026-12-02: The owner asked Alignment to choose leads and push ahead; Alignment took the lead and recorded its position on questions 1 to 5. Next: Alignment builds the layout in one draft PR, with phone and desktop shots, and the owner's look decides it.

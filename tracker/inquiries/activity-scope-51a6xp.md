@@ -3,6 +3,7 @@ id: activity-scope-51a6xp
 title: Decide which views belong under Activity, and whether Walkthroughs becomes a page-focused view
 status: open
 opened: 2026-12-02
+lead: session_01Ug8CX9c2PcM1454jNwGA5H
 origin: session_01Ug8CX9c2PcM1454jNwGA5H
 ---
 # Decide which views belong under Activity, and whether Walkthroughs becomes a page-focused view
@@ -30,6 +31,15 @@ The owner raised two related questions in the Alignment standing session on 2026
 
 - The owner, in the Alignment standing session ([c145e062](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H)), 2026-12-02 21:48Z: "I'll look at those in a moment. For now can you start an inquiry on the Activity Local work page focused on its overall layout and wanting it to align with more mature pages. Also start an inquiry on our content maturity model, to assess its state and implementation. And do we have an inquiry that has touched on walkthroughs? We have a walkthroughs tab under Activity but hmm I wonder if we could reconceive of Walkthroughs as Views or Pages and then we'd see activity from a page focus and walkthroughs would naturally fit in. That could be a nice way to see activity from more of an output perspective. Could even be like Results or Outputs but maybe the rendered concept makes more sense. And we could try to have docs as a form of activity but we have the Calls process for that and possibly that works better. We could also start an inquiry on the Usage/State/Traffic set and whether they belong in Activity"
 
+## Positions
+
+- Alignment, the lead ([c145e062](https://claude.ai/code/session_01Ug8CX9c2PcM1454jNwGA5H)), 2026-12-02, at `aa6f22b32`. Counts: the registry in web-tools-private holds four saved walkthroughs, three opening `app/?view=map` and one `app/?view=calls`. A GitHub search finds 40 of 1,594 merged pull requests whose body says "walkthrough", 15 of them since 2026-11-01.
+  1. **Usage, State and Traffic.** (C), held loosely. State and Traffic read this browser's caches and calls, which is what This browser (`?view=here`) is about, and the FAB already carries Traffic per page. Usage reads token spending across sessions, which is a reading of the work, so it stays in Activity. The set-apart group in `estate.js` already concedes that State is not a kind of work.
+  2. **A page-focused view.** Yes, but walkthroughs cannot fill it: four saved walkthroughs cover two views. Its rows need merged pull requests by the page or view their changed files reach, with a walkthrough attached where one exists. That makes it the estate-wide index of [page-changes-abbayb](page-changes-abbayb.md)'s per-page list.
+  3. **Name.** "Rendered", tentatively: it covers pages and app views alike and names what the reader sees. "Outputs" and "Results" would also admit data files and documents, which question 5 keeps out.
+  4. **Overlap.** One source for both: a mapping from a merged PR's changed files to the pages and views they reach. abbayb's sidebar list reads one page's rows; this view reads all of them.
+  5. **Documents.** Stay with Calls, as the owner leaned. A document appears here only if it renders as a page.
+
 ## Related
 
 - [page-changes-abbayb](page-changes-abbayb.md): open; the per-page change list with walkthrough links, the FAB sidebar's counterpart of question 2.
@@ -39,3 +49,4 @@ The owner raised two related questions in the Alignment standing session on 2026
 ## Progress log
 
 - 2026-12-02: Opened by the Alignment standing session at the owner's request; no lead set. `inquiry_check.py related` found page-changes-abbayb, the one open record on walkthroughs, which is linked both ways. Next: the owner names a lead, or Alignment takes it and counts the saved walkthroughs by the page each opens, which bears on question 2.
+- 2026-12-02: The owner asked Alignment to choose leads and push ahead; Alignment took the lead, counted the saved walkthroughs and recorded its position. Next: Alignment sends the shared-source point (question 4) to the Content session, abbayb's lead, and on agreement drafts the file-to-page mapping in one PR; the owner rules on question 1.
