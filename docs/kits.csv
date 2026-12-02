@@ -35,7 +35,7 @@ lib/kits/docx.js,docxKit,"WordprocessingML (.docx) preparation: what a Word file
 lib/kits/dom-shot.js,DomShot,render a live DOM node to a PNG in the browser.,224,no,no,1,yes
 lib/kits/drag-splitter.js,dragSplitter,"the drag-splitter: the line a reader drags to resize two adjoining areas, after WPF's GridSplitter.",270,no,yes,23,yes
 lib/kits/errands.js,Errands,one record for everything a session needs a person's browser to do.,524,no,no,8,yes
-lib/kits/estate-search.js,EstateSearch,"The estate's search calls, in one place, with one cache.",745,no,no,9,yes
+lib/kits/estate-search.js,EstateSearch,"The estate's search calls, in one place, with one cache.",746,no,no,9,yes
 lib/kits/export.js,exporter,"export a page to a portable, self-resolving copy: ""download this page plus the data it read()s"" as one zip, optionally with its code inlined.",210,no,yes,9,yes
 lib/kits/file-correspondence.js,FileCorrespondence,Associate submitted text with one file at one repository revision.,184,no,no,2,yes
 lib/kits/file-deck.js,fileDeck,"a changeset's files, read one at a time.",518,no,no,15,yes
