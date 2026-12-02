@@ -8,7 +8,7 @@ Each call is one JSON file in [web-tools-private](https://github.com/mehrlander/
 
 `user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}.
 
-Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Waiting view](https://mehrlander.github.io/web-tools/app/?view=waiting) lists open calls by it.
+Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls) lists open calls by it.
 
 Any call may also have `pr` and `materials`. A decision has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
 
