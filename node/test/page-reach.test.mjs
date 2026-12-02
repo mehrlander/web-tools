@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { repoRoot } from '../repo-root.mjs';
 const window = {};
 new Function('window', readFileSync(repoRoot + '/lib/kits/page-reach.js', 'utf8'))(window);
 const R = window.PageReach;
