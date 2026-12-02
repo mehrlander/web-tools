@@ -29,13 +29,13 @@
   - ⌨️ a link that opens the code or text given, with a Copy button;
   - ⚖️ the user call's page, `…/pages/user-call.html#src=…`, when the choice is filed as a user call.
 
-  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix its kind of link anywhere else in a reply. ✍️ may prefix a link to the session page opened at a [documentation user call](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#documentation), `…/pages/session.html#id=<short>&user-call=<slug>`.
+  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix its kind of link anywhere else in a reply. ✍️ may prefix a link to a [documentation user call](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#documentation) in the app's calls view, `…/app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`.
 
 * **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
 
 * **Session detail caption.** Use the latest line the `session-detail-caption` hook supplied:
   `` `11/14 10:14am` 💬[22](…/pages/turn.html#id=<short>&at=…) `816k` `1d 2h` [✍️1](…) [`‹⋯›`](…/app/?view=program&program=sessions) ``
-  The stamp is when the hook printed the line, in the owner's time zone. `22` counts the owner's messages and links the turn page for the latest one. `<short>` is the session id's first eight characters. `816k` is the context in tokens. `1d 2h` is the time since the owner's first message. `✍️1` counts documentation edits awaiting the owner's sign-off and links the session page. `‹⋯›` links the Sessions program page. On a turn the owner did not start, the hook puts a glyph for what started it inside the count, as `💬[22 ↯](…)` for a PR event.
+  The stamp is when the hook printed the line, in the owner's time zone. `22` counts the owner's messages and links the turn page for the latest one. `<short>` is the session id's first eight characters. `816k` is the context in tokens. `1d 2h` is the time since the owner's first message. `✍️1` counts documentation edits awaiting the owner's sign-off and links the first of their documentation user calls in the app's calls view. `‹⋯›` links the Sessions program page. On a turn the owner did not start, the hook puts a glyph for what started it inside the count, as `💬[22 ↯](…)` for a PR event.
 
 ## A reply that changed files
 
