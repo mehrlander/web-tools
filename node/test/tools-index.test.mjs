@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveTools, carryMovedRoles } from '../build/tools-index.mjs';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 test('the environment setup script, and nothing else, routes as env:build', () => {
   const derived = deriveTools(repoRoot);

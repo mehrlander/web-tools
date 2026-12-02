@@ -8,6 +8,7 @@ skill,/portable:in-flight,skills/in-flight/SKILL.md,in-flight,,plugin
 skill,/portable:programs,skills/programs/SKILL.md,programs,,plugin
 skill,/portable:process-improvement,skills/process-improvement/SKILL.md,process-improvement,,plugin
 skill,/portable:tasks,skills/tasks/SKILL.md,tasks,,plugin
+skill,/portable:inquiries,skills/inquiries/SKILL.md,inquiries,,plugin
 skill,/portable:repo-review,skills/repo-review/SKILL.md,repo-review,,plugin
 skill,/portable:sandbox-traps,skills/sandbox-traps/SKILL.md,sandbox-traps,,plugin
 skill,/portable:content-registry,skills/content-registry/SKILL.md,content-registry,,plugin
@@ -90,6 +91,7 @@ agent,,skills/agents/counterexample-hunter.md,Counterexample hunter,,plugin
 agent,,skills/agents/closer.md,Closer,,plugin
 dir,,skills,Plugin source,"the portable plugin's source tree: every skill it carries and the hook bundle, also served as static files that load-skill fetches",plugin
 script,,skills/tasks/build-board.py,build-board.py,regenerate a tracker's board.md from task frontmatter; ships inside the plugin,plugin
+script,,skills/inquiries/inquiry_check.py,inquiry_check.py,rank inquiry records related to a question and list where open records disagree with GitHub; ships inside the plugin,plugin
 script,,skills/in-flight/in-flight.py,in-flight.py,classify a branch estate into live / merged / unrelated / undecidable and reconcile tracker claims against it; ships inside the plugin,plugin
 script,,python/sunset-scan.py,sunset-scan.py,,on-demand
 script,,python/unclaimed-code.py,unclaimed-code.py,,on-demand

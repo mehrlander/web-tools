@@ -371,6 +371,7 @@ def inspect_family(root, state, source, *, profile=None, activity_probe=None, gi
         # and staging. It stops at checkouts, so nested consumers remain unknown.
         consumer_paths = migration._consumer_checkouts(root)
         consumer_snapshot = _consumer_snapshot(consumer_paths)
+        isolated = []
         for checkout in consumer_paths:
             current_scope = str(checkout)
             marker = checkout / '.git'
@@ -378,6 +379,12 @@ def inspect_family(root, state, source, *, profile=None, activity_probe=None, gi
                 _record, _raw, target = _pointer(evidence, marker)
                 if _inside(target, common) and _normal(checkout) not in represented:
                     block('unregistered-metadata-consumer', str(checkout))
+                absent = migration._isolated_missing_admin(
+                    _raw[8:], checkout, [common, anchor, *(Path(member['path']) for member in fact['members'])])
+                if absent is not None:
+                    isolated.append({'checkout': str(checkout), 'administrationPath': str(absent),
+                                     'reason': 'missing-unrelated-administration'})
+                    continue
                 migration._plain_directory(target)
             else:
                 target = migration._plain_directory(marker)
@@ -389,6 +396,8 @@ def inspect_family(root, state, source, *, profile=None, activity_probe=None, gi
                 block('unregistered-metadata-consumer', str(checkout))
             migration._plain_directory(target_common)
         fact['coverage']['estateCheckoutMarkers'] = 'complete-at-observation'
+        fact['coverage']['isolatedDanglingConsumers'] = isolated
+        fact['coverage']['foreignAdministration'] = 'partial-with-isolated-dangling-admins' if isolated else 'complete-at-observation'
         fact['coverage']['registeredExternalMembers'] = 'complete-at-observation'
         fact['coverage']['observedEstateCheckoutMarkers'] = len(consumer_paths)
         fact['coverage']['estateMarkerPaths'] = sorted(str(path) for path in consumer_paths)

@@ -21,6 +21,7 @@
         "./tree",
         "./in-flight",
         "./tasks",
+        "./inquiries",
         "./repo-review",
         "./sandbox-traps",
         "./content-registry",
