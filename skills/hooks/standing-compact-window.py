@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SessionStart (startup, resume, compact): give a program's standing session a
+"""SessionStart (startup, resume): give a program's standing session a
 larger autocompact window than other sessions.
 
 WHY. The platform writes `modelSettings.<model id>.autoCompactWindow: 300000`
@@ -22,9 +22,15 @@ ANTHROPIC_MODEL) when it has no key. Every other key is left as it was. The
 file is written only when a value changes, through a temporary file and a
 rename. STANDING_COMPACT_WINDOW overrides WINDOW.
 
+WHEN IT TAKES EFFECT. Claude Code "reads some keys only once, at session
+start", and the settings docs name modelSettings among them
+(code.claude.com/docs/en/settings, "When edits take effect", read
+2026-12-02). The hook runs after that read, so its write reaches the next
+process start in the same container, not the session that ran it. For the
+same reason it does not fire on compact: a compaction starts no process.
+
 It prints nothing and exits 0 on any failure, so it never blocks a session
-start. Whether the running session picks the change up, or only the next
-process start does, depends on how Claude Code reloads settings.
+start.
 """
 import json
 import os

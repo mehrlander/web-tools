@@ -104,10 +104,10 @@ test('bad input, a missing file or malformed settings never fail and print nothi
   assert.ok(existsSync(path.join(fresh.home, '.claude', 'settings.json')));
 });
 
-test('it is registered on SessionStart for startup, resume and compact, through the plugin root', () => {
+test('it is registered on SessionStart for startup and resume, through the plugin root', () => {
   const start = (HOOKS_JSON.hooks.SessionStart || [])
     .filter(e => e.hooks.some(h => h.command.includes('standing-compact-window.py')));
   assert.equal(start.length, 1);
-  assert.deepEqual(start[0].matcher.split('|').sort(), ['compact', 'resume', 'startup']);
+  assert.deepEqual(start[0].matcher.split('|').sort(), ['resume', 'startup']);
   assert.match(start[0].hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/standing-compact-window\.py"$/);
 });
