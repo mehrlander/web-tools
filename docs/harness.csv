@@ -12,7 +12,7 @@ path,role,layer,lines,invocation,callers,emits,named,tested
 .github/workflows/page-measures.yml,measures the pages a pull request changes in headless Chromium and reports; a finding never fails it,.github/workflows,85,ci:pull_request+workflow_dispatch,,no,yes,no
 .github/workflows/refresh-derived.yml,runs the commit hook's repair pass on main after each push and commits what moved,.github/workflows,79,ci:push+workflow_dispatch,,yes,yes,no
 .github/workflows/scheduled-tasks.yml,"the scheduled-tasks workflow: fires hourly and starts each task in web-tools-private's scheduled-tasks registry whose schedule has fired, running the statute check itself and dispatching the other workflows",.github/workflows,89,ci:schedule+workflow_dispatch,,no,yes,yes
-.github/workflows/test.yml,"runs npm test, and holds each changed file to its edit policy, on pull requests and pushes; reports, never commits",.github/workflows,239,ci:pull_request+push+workflow_dispatch,,no,yes,yes
+.github/workflows/test.yml,"runs npm test, and holds each changed file to its edit policy, on pull requests and pushes; reports, never commits",.github/workflows,261,ci:pull_request+push+workflow_dispatch,,no,yes,yes
 .github/workflows/wsl-fetch.yml,"the monthly WSL snapshot errand, started by the scheduled-tasks workflow",.github/workflows,82,ci:workflow_dispatch,,yes,yes,yes
 node/activity-crawl.mjs,"refresh the estate activity cache (state/activity.json in web-tools-private) without a browser, so a merge to main updates the Activity view instead of the cache waiting for whoever opens the app next. A second CALLER of the app's own crawl (lib/kits/activity-crawl.js), not a second crawler. Refuses to run where GraphQL is unavailable, which is every Claude session: two of the crawl's reads are GraphQL and their failure mode is a pass that looks successful and writes a wrong entry",node,348,npm:activity-refresh,.github/workflows/activity-cache.yml,no,no,yes
 node/build/bake.mjs,emit dist/<page>.html: the page's chain inlined into a standalone file,node/build,52,npm:bake,,yes,yes,no
@@ -20,7 +20,7 @@ node/build/build-app.mjs,"emit dist/app.js, the app's own pre-build: the part of
 node/build/build-lib.mjs,"emit dist/web-tools.js, the pre-build: the whole lib/ as one self-booting offline artifact",node/build,112,npm:build:lib,node/build/commit-rules.mjs;node/test/;python/showing.py,yes,yes,yes
 node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline, through lib/build.js's emitter",node/build,102,npm:build:page,node/render/screenshot.mjs,yes,yes,yes
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,125,imported,node/test/,no,yes,yes
-node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,99,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/test/,no,yes,yes
+node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,177,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/test/,no,yes,yes
 node/build/component-shots.mjs,,node/build,143,npm:component-shots,data/ui-units/README.md,yes,yes,yes
 node/build/components-index.mjs,,node/build,291,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
@@ -313,12 +313,12 @@ node/testing/publish.mjs,,node/testing,172,imported,.github/workflows/test.yml;n
 node/testing/records.mjs,,node/testing,189,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
 node/testing/run.mjs,,node/testing,261,npm:test:observe,.github/workflows/test.yml;node/test/,yes,yes,yes
 node/testing/select.mjs,,node/testing,204,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs,no,yes,yes
-node/testing/suite.mjs,,node/testing,25,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
+node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
 node/testing/summary.mjs,,node/testing,76,imported,.github/workflows/test.yml;node/test/;node/testing/publish.mjs,no,no,yes
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,475,npm:ui-units,node/test/,yes,yes,yes
 node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
-python/annotate/anchors.py,,python/annotate,298,imported,node/build/commit-rules.mjs,no,yes,yes
+python/annotate/anchors.py,,python/annotate,344,imported,node/build/commit-rules.mjs,no,yes,yes
 python/annotate/audit-payload.py,"build a standoff annotation from a document plus its segmentation and labels, and the audit/1 delivery payload that carries it into a page",python/annotate,157,argv,docs/annotation.md;skills/doc-audit/SKILL.md,no,yes,yes
 python/annotate/check.py,,python/annotate,82,argv,docs/annotation.md,no,yes,yes
 python/annotate/materialize.py,,python/annotate,174,argv,docs/annotation.md;skills/doc-audit/SKILL.md,yes,yes,yes
