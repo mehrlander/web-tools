@@ -6,7 +6,7 @@
     "ready": "node node/checkout-setup.mjs --check",
     "artifacts:refresh": "node node/build/commit-rules.mjs --all",
     "preflight": "npm run setup && npm run artifacts:refresh && npm test",
-    "test": "node --require ./node/test/runtime-command.cjs --test --test-reporter=spec \"node/test/**/*.test.mjs\"",
+    "test": "node node/testing/suite.mjs",
     "test:observe": "node node/testing/run.mjs --all --observe",
     "test:diff": "node node/testing/run.mjs",
     "preview": "node node/render/preview.mjs",
