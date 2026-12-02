@@ -6694,7 +6694,14 @@ function app(){ return {
     // home tab does.
     { key: 'lists', open(u){ this.goLists(u.tab); },
       stamp(p){ if (this.listsTab && this.listsTab !== LISTS_HOME) p.set('tab', this.listsTab); } },
-    { key: 'branches', open(){ this.goBranches(); },
+    { key: 'branches', open(u = {}){
+        this.detailSpec = u.detail || ''; this.deckSpec = u.branches || '';
+        this.goBranches();
+        // As the Sessions row below does for its swiper: the estate opens the
+        // named branches once per load, so a restore asks it to read again.
+        if (this._restoring && (this.detailSpec || this.deckSpec))
+          document.dispatchEvent(new CustomEvent('web-tools:restore-branches'));
+      },
       stamp(p){
         // The branch open in the takeover, when one is. Being inside the swiper
         // is a state worth linking to and was the one state here without an
@@ -7026,6 +7033,9 @@ function app(){ return {
              path: p.get('path') || '',
              app: p.get('app') || '', on: p.get('on') || '',
              project: p.get('project') || '', tab: p.get('tab') || '',
+             // The Branches takeover and deck, read here so a routed address
+             // (Back, a dropped link) reseeds them as a cold load does.
+             detail: p.get('detail') || '', branches: p.get('branches') || '',
              appRepo: p.get('appRepo') || '', appPath: p.get('appPath') || '', appRef: p.get('appRef') || '',
              appLabel: p.get('appLabel') || '', appIcon: p.get('appIcon') || '',
              sq: p.get('sq') || '', smode: p.get('smode') || '', srepo: p.get('srepo') || '', sref: p.get('sref') || '',

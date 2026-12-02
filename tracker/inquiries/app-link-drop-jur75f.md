@@ -46,6 +46,7 @@ Today every text drop onto the app lands on the Stage. The owner raised the case
 ## Landing
 
 - [web-tools#1705](https://github.com/mehrlander/web-tools/pull/1705), questions 1 (B) to 4 (A) in `wireAppDrop`, app addresses and repo pages: Merged 2026-12-02.
+- [web-tools#1708](https://github.com/mehrlander/web-tools/pull/1708), a dropped or restored Branches address reopens the deck or branch it names: Merged 2026-12-02.
 
 ## Related
 
@@ -64,3 +65,4 @@ Today every text drop onto the app lands on the Stage. The owner raised the case
 - 2026-12-02: The Content standing session linked [record-addresses-j78nq4](record-addresses-j78nq4.md). Next: unchanged.
 - 2026-12-02: The Content standing session linked [one-turn-view-mr3l9p](one-turn-view-mr3l9p.md). Next: unchanged.
 - 2026-12-02: The owner dropped a Branches deck link (`?view=branches&branches=…`) and landed on the plain Branches list; pasting the same link into the address bar opened the deck. Read in `app/index.html` on main: the shell seeds `deckSpec` and `detailSpec` from the address only when the page loads, and the Branches row's `open()` calls `goBranches()`, whose `syncUrl()` stamps those stale values and so drops `branches=`. The estate's `openDeckFromUrl()` also opens once per load. A drop, or Back and Forward, routes through `restoreFromUrl()` without reseeding them; `sessionSpec` is seeded the same way. The fault is in routing, not in the drop handler, and [record-addresses-j78nq4](record-addresses-j78nq4.md) takes it up. Next: the Content standing session fixes the reseeding on a branch, with a test that routes a second address into a loaded shell.
+- 2026-12-02: Correction to the earlier entry on the Branches drop: `sessionSpec` is not seeded only at boot. The Sessions row's `open(u)` reads `u.session`, so a dropped Sessions address keeps its session; only `detail=` and `branches=` were lost. [web-tools#1708](https://github.com/mehrlander/web-tools/pull/1708) reads both in `parseUrl`, seeds them in the Branches row, and on a restore has the estate reopen the named branches; its test routes a second address into a loaded shell. Next: the Content standing session looks at drops over a framed page (the app view's iframe), which do not reach the app's window.
