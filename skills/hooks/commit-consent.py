@@ -21,7 +21,8 @@ On any other branch a modified or new document passes with doc-route.py's
 guidance: its wording reaches the owner as a commit, and their approval comes
 before the merge rather than before the commit. The exception is a document
 that doc-route.py says a different branch already holds (an open documentation
-call or a staging ref names it there): edits to it accumulate on that branch, so
+call names it there, or a staging ref changes it and its branch has an open pull
+request): edits to it accumulate on that branch, so
 a commit elsewhere is refused unless it quotes the owner. A detached HEAD counts
 as main, since it can be pushed straight there.
 
