@@ -22,6 +22,7 @@ import repositories
 import repository_sync
 import workspace_activity
 import workspace_layout
+import workspace_writer
 
 
 SCHEMA = 1
@@ -146,33 +147,14 @@ def _validate_context(root, state, source):
 
 
 def _load_state(root, state):
-    path = state / LAYOUT_FILE
-    if not path.exists():
-        return {'schemaVersion': SCHEMA, 'recordedRoot': str(root), 'aliases': {}, 'maintenance': {}}
+    # Layout versions are independent of schema-1 ordinary plans and journals.
     try:
-        if _reparse(path) or not path.is_file() or path.stat().st_size > MAX_STATE_BYTES:
-            raise MigrationError('invalid-layout-state')
-        value = json.loads(path.read_text(encoding='utf-8-sig'))
-        if (not isinstance(value, dict) or type(value.get('schemaVersion')) is not int or value['schemaVersion'] != SCHEMA
-                or not isinstance(value.get('recordedRoot'), str)
-                or not Path(value['recordedRoot']).is_absolute()
-                or not _same(value['recordedRoot'], root)
-                or not isinstance(value.get('aliases'), dict)
-                or not isinstance(value.get('maintenance'), dict)):
-            raise MigrationError('invalid-layout-state')
-        if len(value['aliases']) > 2048 or len(value['maintenance']) > 256:
-            raise MigrationError('invalid-layout-state')
-        for new, old in value['aliases'].items():
-            if not _relative(new) or not _relative(old):
+        value = workspace_layout.load_layout_document(root, state)
+        for record in value['maintenance'].values():
+            if not OWNER.fullmatch(str(record.get('owner', ''))):
                 raise MigrationError('invalid-layout-state')
-        for repo, record in value['maintenance'].items():
-            if (not isinstance(repo, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo)
-                    or not isinstance(record, dict) or not OWNER.fullmatch(str(record.get('owner', '')))):
-                raise MigrationError('invalid-layout-state')
-        if not workspace_layout.load_layout(root, state)['valid']:
-            raise MigrationError('invalid-layout-state')
         return value
-    except (OSError, ValueError, TypeError, RecursionError):
+    except workspace_layout.LayoutError:
         raise MigrationError('invalid-layout-state') from None
 
 
@@ -409,6 +391,9 @@ def _activity(path, profile, state, activity_probe):
 
 
 def _require_alias_available(layout, destination, source):
+    if any(member['path'].split('/')[0].casefold() == source.casefold()
+           for record in layout.get('families', {}).values() for member in record['members']):
+        raise MigrationError('alias-conflict')
     # The reader requires one original identity per alias. Preserve case-insensitive
     # identity uniqueness on Windows rather than publishing an invalid map.
     for new, old in layout['aliases'].items():
@@ -437,14 +422,28 @@ def create_plan(root, state, source, *, profile=None, activity_probe=None):
             raise MigrationError('repository-maintenance-held')
         result.update(repository=identity['repository'], rootIdentity=_identity(root), sourceIdentity=_identity(path),
                       gitIdentity=_identity(path / '.git'), git=identity, inventory=_inventory(path),
-                      layoutDigest=_digest(layout))
+                      layoutDigest=_digest(layout), writerProtocol=1,
+                      writerStoreIdentity=workspace_writer.store_identity(path / '.git'))
         result['activity'] = _activity(path, profile, state, activity_probe)
         if not result['activity']['allow']:
             result['reasons'].append(result['activity']['reason'])
+        try:
+            import workspace_migration_runtime as runtime
+            result['runtime'] = runtime.probe(root, state, {
+                'phase': 'plan', 'commonStoreIdentity': result['writerStoreIdentity'],
+                'currentCommonPath': str(path / '.git'), 'oldRoots': [str(path)],
+                'newRoots': [str(path / 'main')], 'currentRoots': [str(path)]})
+        except ImportError:
+            result['runtime'] = {'allow': False, 'reason': 'runtime-evidence-unavailable', 'evidence': {}}
+        if not isinstance(result['runtime'], dict) or result['runtime'].get('allow') is not True:
+            result['reasons'].append(result['runtime'].get('reason') or 'runtime-evidence-unavailable'
+                                     if isinstance(result['runtime'], dict) else 'runtime-evidence-unavailable')
         result['ready'] = not result['reasons']
     except repository_sync.Blocked as error:
         result['reasons'].append(error.reason)
     except MigrationError as error:
+        result['reasons'].append(error.reason)
+    except workspace_writer.WriterBlocked as error:
         result['reasons'].append(error.reason)
     except OSError:
         result['reasons'].append('filesystem-unavailable')
@@ -455,12 +454,18 @@ def create_plan(root, state, source, *, profile=None, activity_probe=None):
 def _validate_plan(plan, *, allow_expired=False):
     if not isinstance(plan, dict) or type(plan.get('schemaVersion')) is not int or plan['schemaVersion'] != SCHEMA:
         raise MigrationError('invalid-plan')
+    try:
+        if type(plan.get('writerProtocol')) is not int or plan['writerProtocol'] != 1:
+            raise MigrationError('writer-protocol-unavailable')
+        workspace_writer.validate_store_identity(plan.get('writerStoreIdentity'))
+    except workspace_writer.WriterBlocked:
+        raise MigrationError('writer-protocol-unavailable') from None
     copy = dict(plan)
     digest = copy.pop('digest', None)
     if not isinstance(digest, str) or digest != _digest(copy) or plan.get('ready') is not True:
         raise MigrationError('invalid-or-blocked-plan')
     required = ('root', 'state', 'source', 'destination', 'repository', 'git', 'inventory',
-                'rootIdentity', 'sourceIdentity', 'gitIdentity', 'layoutDigest', 'activity')
+                'rootIdentity', 'sourceIdentity', 'gitIdentity', 'layoutDigest', 'activity', 'runtime')
     if any(key not in plan for key in required):
         raise MigrationError('invalid-plan')
     if (not isinstance(plan['root'], str) or not Path(plan['root']).is_absolute()
@@ -474,6 +479,7 @@ def _validate_plan(plan, *, allow_expired=False):
             or plan['git'].get('branch') != 'main' or not SHA.fullmatch(str(plan['git'].get('head', '')))
             or not isinstance(plan['inventory'], dict)
             or not isinstance(plan['activity'], dict) or plan['activity'].get('allow') is not True
+             or not isinstance(plan['runtime'], dict) or plan['runtime'].get('allow') is not True
             or not re.fullmatch(r'[0-9a-f]{64}', str(plan['layoutDigest']))):
         raise MigrationError('invalid-plan')
     for key in ('rootIdentity', 'sourceIdentity', 'gitIdentity'):
@@ -575,6 +581,8 @@ def _move(root, source, destination, expected_identity, rename):
 
 def _matches(plan, root, path):
     actual = _plain_directory(path)
+    if workspace_writer.store_identity(actual / '.git') != plan['writerStoreIdentity']:
+        raise MigrationError('identity-changed')
     if root not in actual.parents:
         raise MigrationError('move-outside-root')
     if _identity(root) != plan['rootIdentity'] or _identity(path) != plan['sourceIdentity']:
@@ -584,6 +592,39 @@ def _matches(plan, root, path):
     if _inventory(path) != plan['inventory']:
         raise MigrationError('contents-changed')
     _consumers(root, path, root / plan['source'])
+
+
+@contextmanager
+def _writer_barrier(root, state, identity, *, phase, candidates, old_roots, new_roots, prior_evidence=None):
+    try:
+        import workspace_migration_runtime as runtime
+    except ImportError:
+        raise MigrationError('runtime-evidence-unavailable') from None
+    request = {'phase': phase, 'commonStoreIdentity': identity,
+               'oldRoots': [str(path) for path in old_roots], 'newRoots': [str(path) for path in new_roots],
+               'priorEvidence': prior_evidence}
+    try:
+        with runtime.coordination(root, state, request) as dispatch:
+            with workspace_writer.family_writer_lock(state, identity, dispatch=dispatch) as lease:
+                common = []
+                for candidate in candidates:
+                    path = Path(candidate) / '.git'
+                    try:
+                        if workspace_writer.store_identity(path) == identity:
+                            common.append(path)
+                    except workspace_writer.WriterBlocked:
+                        continue
+                if len(common) != 1:
+                    raise MigrationError('recovery-source-ambiguous')
+                request.update(currentCommonPath=str(common[0]), currentRoots=[str(common[0].parent)],
+                               dispatchGuard=dispatch, storeLease=lease)
+                proof = runtime.probe(root, state, request)
+                if not isinstance(proof, dict) or proof.get('allow') is not True:
+                    raise MigrationError(proof.get('reason') or 'runtime-evidence-unavailable'
+                                         if isinstance(proof, dict) else 'runtime-evidence-unavailable')
+                yield
+    except (workspace_writer.WriterBlocked, runtime.RuntimeBlocked) as error:
+        raise MigrationError(error.reason) from None
 
 
 def apply_plan(plan, owner, *, root=None, state=None, profile=None, activity_probe=None, rename=None, checkpoint=None):
@@ -606,12 +647,15 @@ def apply_plan(plan, owner, *, root=None, state=None, profile=None, activity_pro
     journal_dir = state / 'workspace-migrations'
     journal_path = journal_dir / (identifier + '.json')
     journal = {'schemaVersion': SCHEMA, 'id': identifier, 'owner': owner, 'repository': plan['repository'],
+               'writerProtocol': 1, 'writerStoreIdentity': plan['writerStoreIdentity'],
                'root': str(root), 'source': plan['source'], 'destination': plan['destination'],
                'staging': staging.name, 'retainedContainer': holding.name, 'planDigest': plan['digest'],
                'plan': plan, 'startedAt': _stamp(), 'phase': 'planned', 'moves': []}
     container_identity = None
     moved = False
-    with _transaction(state):
+    with _transaction(state), _writer_barrier(root, state, plan['writerStoreIdentity'], phase='apply',
+                                             candidates=(source,), old_roots=(source,), new_roots=(destination,),
+                                             prior_evidence=plan['runtime']):
         layout = _load_state(root, state)
         if _digest(layout) != plan['layoutDigest']:
             raise MigrationError('layout-state-changed')
@@ -629,6 +673,12 @@ def apply_plan(plan, owner, *, root=None, state=None, profile=None, activity_pro
         _atomic_json(journal_path, journal)
         if checkpoint:
             checkpoint('planned')
+        initial_activity = _activity(source, profile, state, activity_probe)
+        if not initial_activity['allow']:
+            journal.update(phase='rolled-back', updatedAt=_stamp())
+            _atomic_json(journal_path, journal)
+            _atomic_json(state / LAYOUT_FILE, layout)
+            raise MigrationError(initial_activity['reason'], journal=str(journal_path))
         layout['maintenance'][plan['repository']] = {'owner': owner, 'phase': 'maintenance',
                                                     'startedAt': journal['startedAt'], 'journal': str(journal_path)}
         _atomic_json(state / LAYOUT_FILE, layout)
@@ -754,6 +804,8 @@ def recover_journal(root, state, journal_file, owner, *, profile=None, activity_
             raise MigrationError('invalid-journal')
         plan = journal.get('plan')
         _validate_plan(plan, allow_expired=True)
+        if journal.get('writerProtocol') != 1 or journal.get('writerStoreIdentity') != plan['writerStoreIdentity']:
+            raise MigrationError('writer-protocol-unavailable')
         if (not _same(plan['root'], root) or not _same(plan['state'], state)
                 or journal.get('repository') != plan['repository'] or journal.get('source') != plan['source']
                 or journal.get('destination') != plan['destination'] or journal.get('planDigest') != plan['digest']
@@ -765,7 +817,9 @@ def recover_journal(root, state, journal_file, owner, *, profile=None, activity_
     _, _, source = _validate_context(root, state, plan['source'])
     staging, holding = root / journal['staging'], root / journal['retainedContainer']
     destination = source / 'main'
-    with _transaction(state):
+    with _transaction(state), _writer_barrier(root, state, plan['writerStoreIdentity'], phase='recover',
+                                             candidates=(source, staging, destination),
+                                             old_roots=(source,), new_roots=(destination,), prior_evidence=plan['runtime']):
         layout = _load_state(root, state)
         hold = layout['maintenance'].get(plan['repository'])
         if hold is not None and (not isinstance(hold, dict) or hold.get('owner') != owner or not _same(hold.get('journal', ''), path)):

@@ -1,23 +1,19 @@
 #!/bin/bash
-# PostToolUse hook on Edit|Write: when the edited file is documentation, exit 2
-# so the warning on stderr reaches Claude immediately after the edit lands.
-# What counts as documentation is governing-docs.py beside this file, the one
-# test session-detail-caption.py also asks of a session's changed files.
-#
-# A list (lists/*.json) whose header says "critic": true is one sessions write
-# into, and the peeves critic reviews what they write. After an edit that adds
-# or changes entries there (against the file at HEAD), it also exits 2 with a
-# reminder: run the critic on those entries, and file a user call instead of
-# committing when an existing entry changed or the list says "edit": "propose".
-# Once per session for the same entries. The reminder's wording is here, in
-# code: no hook in this folder reads its text from a file.
-HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" \
+# PostToolUse hook on Edit|Write. A list (lists/*.json) whose header says
+# "critic": true is one sessions write into, and the peeves critic reviews what
+# they write. After an edit that adds or changes entries there (against the file
+# at HEAD), exit 2 so the reminder on stderr reaches Claude: run the critic on
+# those entries, and file a user call instead of committing when an existing
+# entry changed or the list says "edit": "propose". Once per session for the
+# same entries. The guidance for a documentation edit itself comes before the
+# edit, from doc-route.py beside this file (PreToolUse), so this hook says
+# nothing about it.
 HOOK_PAYLOAD="$(cat)" python3 <<'PY'
-import hashlib, importlib.util, json, os, subprocess, sys, tempfile
+import hashlib, json, os, subprocess, sys, tempfile
 
 data = json.loads(os.environ.get("HOOK_PAYLOAD") or "{}")
 path = (data.get("tool_input") or {}).get("file_path") or ""
-if not path.endswith((".md", ".json")):
+if not path.endswith(".json"):
     sys.exit(0)
 try:
     root = subprocess.run(["git", "-C", os.path.dirname(path) or ".", "rev-parse",
@@ -26,21 +22,7 @@ except OSError:
     root = ""
 rel = os.path.relpath(path, root) if root and path.startswith(root) else path
 
-# Loaded by path, not imported: the name is hyphenated, and inside a heredoc
-# `__file__` is stdin, so the bash wrapper supplies the directory.
-spec = importlib.util.spec_from_file_location(
-    "governing_docs", os.path.join(os.environ.get("HOOK_DIR", ""), "governing-docs.py"))
-engine = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(engine)
 said = False
-basis = engine.documentation(root, rel)
-if basis:
-    craft = "doc-craft and skill-prefs skills" if os.path.basename(rel) == "SKILL.md" else "doc-craft skill"
-    print(f"{rel} is documentation ({basis}). Edit it only with the user's specific "
-          "permission for this file; adjacent work does not imply it. If this edit "
-          f"was not specifically asked for, say so and offer to revert. Follow the {craft} "
-          "for the wording.", file=sys.stderr)
-    said = True
 
 
 def entries(text):

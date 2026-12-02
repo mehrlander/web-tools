@@ -711,6 +711,11 @@ def parse_report(text):
             run["verdict"] = "pass"
         return run
     trips, prose, entry = [], [], None
+    # A section that opens with None has no trips; what follows it, such as
+    # trips the critic weighed and did not report, is commentary.
+    body = [x for x in secs["trips"] if x.strip()]
+    if body and re.match(r"\s*\**none\b", body[0], re.I):
+        secs = {**secs, "trips": body[:1]}
     for line in secs["trips"]:
         t = trip_of(line) if line.strip() else None
         if t:
@@ -1612,6 +1617,8 @@ def answer_lines(r, call=None):
         frm = e.get("from")
         what = e.get("why") or (f"entry {e.get('item', '')}" if isinstance(frm, dict) else " ".join(str(frm or "").split())[:60])
         out.append(f"  {n}. {d.get('decision', '')}" + (f"  ({what})" if what else ""))
+        if d.get("to"):
+            out.append("       reworded to: " + " ".join(str(d["to"]).split()))
         if d.get("note"):
             out += ["       " + line for line in d["note"].splitlines()]
     for x in r.get("notes") or []:
@@ -1874,7 +1881,10 @@ def main(argv):
         store = Store(at_store)
         held = {}
         for c in (json.loads(t) for t in store.calls().values()):
-            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs-[^:]+):", str(c.get("file", "")))
+            # A held branch is named for its topic (claude/docs-<topic>) or its
+            # file (claude/docs/<path>); both forms are in use while the
+            # staging inquiry, tracker/inquiries/doc-staging-9v46bw.md, is open.
+            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs[-/][^:]+):", str(c.get("file", "")))
             if c.get("status") == "open" and c.get("kind") == "documentation" and m:
                 held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
         for where in sorted(held):

@@ -119,10 +119,10 @@ class CaptureChecks(unittest.TestCase):
         with patch.object(activity.inventory, 'approved_origin', return_value=True), \
              patch.object(activity.tempfile, 'TemporaryDirectory', side_effect=lambda **kw: temporary(dir=scratch, **kw)):
             with patch.object(activity.inventory, 'git', wraps=activity.inventory.git) as operations:
-                self.assertEqual(activity.publish(repo, files, 'main', 'Capture fixture'), 'published')
+                self.assertEqual(activity.publish(repo, files, 'main', 'Capture fixture', root=self.root, state=self.state), 'published')
                 writes = [c for c in operations.call_args_list if 'hash-object' in c.args]
                 self.assertEqual(len(writes), 1, 'Captured records must share one Git object-writing process')
-            self.assertEqual(activity.publish(repo, files, 'main', 'Capture fixture'), 'unchanged')
+            self.assertEqual(activity.publish(repo, files, 'main', 'Capture fixture', root=self.root, state=self.state), 'unchanged')
         self.assertEqual(list(scratch.iterdir()), [])
         for path, body in files.items():
             actual = subprocess.run(['git', '-C', str(repo), 'show', 'origin/main:' + path], capture_output=True)

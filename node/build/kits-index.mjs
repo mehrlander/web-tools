@@ -35,6 +35,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeCsv } from './registries-load.mjs';
+import { matcher } from './needles.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
@@ -125,16 +126,15 @@ export function deriveKits(repoRoot) {
     (f.startsWith('lib/') || f.startsWith('pages/') || f.startsWith('app/')) &&
     /\.(html|js|mjs)$/.test(f));
   const sources = new Map(readers.map(f => [f, read(repoRoot, f)]));
+  const names = [...sources.keys()];
+  const holders = matcher(kits.map(rel => 'kits/' + path.posix.basename(rel))).within([...sources.values()]);
+  const inTests = matcher(kits.map(rel => path.posix.basename(rel))).present(tests);
 
   return kits.map(rel => {
     const src = sources.get(rel) ?? read(repoRoot, rel);
     const base = path.posix.basename(rel);
     const load = 'kits/' + base;
-    let users = 0;
-    for (const [f, text] of sources) {
-      if (f === rel) continue;
-      if (text.includes(load)) users++;
-    }
+    const users = holders.get(load).filter(i => names[i] !== rel).length;
     return {
       path: rel,
       namespace: namespaceOf(src),
@@ -143,7 +143,7 @@ export function deriveKits(repoRoot) {
       boot: boot.has(load) ? 'yes' : 'no',
       demo: existsSync(path.join(repoRoot, 'lib/kits/demos', base.replace(/\.js$/, '.html'))) ? 'yes' : 'no',
       users,
-      tested: tests.includes(base) ? 'yes' : 'no',
+      tested: inTests.has(base) ? 'yes' : 'no',
     };
   });
 }
