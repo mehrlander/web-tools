@@ -102,7 +102,7 @@ lib/kits/row-menu.js,rowMenu,"a tap on a row, and what you can do with it",620,n
 lib/kits/session-evidence.js,SessionEvidence,"Lossless local-session evidence, inflated only when a full record is opened.",206,no,no,2,yes
 lib/kits/session-export.js,sessionExport,"a session as a list of exchanges, plus the pure function that turns any part of one into markdown.",1630,no,no,6,yes
 lib/kits/session-index.js,SessionIndex,"a token index over what sessions SAID, so the exhaustive pass stops costing the whole store.",419,no,no,9,yes
-lib/kits/session-marks.js,sessionMarks,a branch's sessions as one Claude mark.,110,yes,no,3,no
+lib/kits/session-marks.js,sessionMarks,a branch's sessions as one Claude mark.,110,yes,no,3,yes
 lib/kits/session-record.js,SessionRecord,"A session record, whole however it is stored.",102,no,no,3,yes
 lib/kits/session-render.js,sessionRender,a session record as a readable conversation.,1758,no,no,5,yes
 lib/kits/session-usage.js,SessionUsage,a session record as what each prompt cost and how much context it left behind.,256,no,no,5,yes
