@@ -1,6 +1,8 @@
 # Domain
 
-The Domain program covers the owner's content repositories, the owner's term for repositories whose work is a body of subject matter rather than shared tools. The [Content](../content/README.md) program is a different concern: writing rules, documents and pages. Most of that subject matter is Washington pension and budget material. The program maintains each repository's membership record, instructions and verification. It also watches the sessions that work in those repositories.
+The Domain program covers the owner's content repositories, the owner's term for repositories whose work is a body of subject matter rather than shared tools. The [Content](../content/README.md) program is a different concern: writing rules, documents and pages.
+
+Most of that subject matter is Washington pension and budget material. The program maintains each repository's membership record, instructions and verification. It also watches the sessions that work in those repositories.
 
 The files the Domain program governs in web-tools are declared under `programs` in [`.web-tools.json`](../../.web-tools.json) and listed in the Map view's [Programs tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=programs); a program is defined in [CONSTELLATION.md](../../docs/CONSTELLATION.md#projects-and-research).
 
@@ -27,7 +29,7 @@ A satellite is a repository of fetched files that a member's scripts read by pat
 | Area | Covers |
 | --- | --- |
 | Data between members | what members read from one another and from satellites. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of [budget-wa](https://github.com/mehrlander/budget-wa), [spend-wa](https://github.com/mehrlander/spend-wa), [fn-data](https://github.com/mehrlander/fn-data), [legal-data](https://github.com/mehrlander/legal-data) and [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr). |
-| Pension bill pages | the web-tools pages under [`pages/wsl-sync/`](../../pages/wsl-sync/README.md), which display wa-bills data, and the kits that classify bills as pension-related, [`wsl-core.js`](../../lib/kits/wsl-core.js) and [`wsl.js`](../../lib/kits/wsl.js) |
+| Pension bill pages | the web-tools pages under [`pages/wsl-sync/`](../../pages/wsl-sync/README.md), which display [wa-bills](https://github.com/mehrlander/wa-bills) data, and the kits that classify bills as pension-related, [`wsl-core.js`](../../lib/kits/wsl-core.js) and [`wsl.js`](../../lib/kits/wsl.js) |
 
 ## Processes
 
@@ -51,7 +53,7 @@ None yet. The manager proposes the first measure once a Repository health run sh
 | [Content](../content/README.md) | its writing and house-style rules apply to member documents and pages |
 | [Testing](../testing/README.md) | its [Coverage process](../testing/manager.md#coverage) answers which checks guard a path in a member |
 | [Sessions](../sessions/README.md) | it governs replies, session records, the plugin and its hooks, in members as everywhere |
-| [Alignment](../alignment/README.md) | it governs the `estate` and `satellites` manifest fields that membership rests on |
+| [Alignment](../alignment/README.md) | it governs the `estate` and `satellites` fields of [`manifest-fields.csv`](../../docs/manifest-fields.csv), which membership rests on |
 
 ## Reviewers
 
