@@ -26,9 +26,10 @@
 
   `turn` is 1-based and is the Turns tab's numbering: turn n is the card
   session.html opens with `card=<n-1>`, labelled "Exchange n". `card` is the
-  0-based card to land on, stamped as the reader swipes. A record whose last
-  Stop predates `at`, or no record yet, reads as not published, with a
-  reload: the caption link is tapped in that window often.
+  turn's card to open drilled into: a file by its 0-based index, or
+  `discussion`. A record whose last Stop predates `at`, or no record yet,
+  reads as not published, with a reload: the caption link is tapped in that
+  window often.
 
   THE FRAME IS THE SWIPE DECK TAKEOVER (kits/swipe-deck.js open(), house
   style rule 4), and its slides are the session's turns: every turn is a
@@ -37,29 +38,33 @@
   step from turn to turn, and the deck's own count (the header's n / N and
   the footer's pager under the track) is where the turn's position shows.
   Each swipe stamps the address with replaceState: `turn` becomes the turn
-  in view, `at` is dropped, and `card` is that turn's card if the reader
-  chose one there.
+  in view and `at` is dropped.
 
   The header is the session's: its repositories and short id as the title,
   the turn in view's start as the subtitle (the slide's own chrome), and the
   turns' contents behind the header mark, each named by its ask. The
   subheader holds the quick links, which are the session's too. What
-  belongs to one turn, the ask and the closing line, leads its slide, over
-  the turn's files and cards, so it moves with the turn.
+  belongs to one turn leads its slide and moves with it: the ask, the
+  closing line, then the turn's entries (the discussion and each file it
+  changed) as a still list of rows (kits/turn-view.js with `index: true`).
 
-  ONE HORIZONTAL SWIPE PER SCREEN. The turn deck owns it. Within a turn the
-  cards are still (kits/turn-view.js with `strip: false`): the list, the
-  card head's arrows and Up and Down choose the card, and the cards door in
-  that head drills a deck of the turn's cards one level down, where a swipe
-  steps the cards. Two nested horizontal tracks would give one gesture two
-  meanings, by where the finger happened to land.
+  ONE DECK ON SCREEN, ONE MEANING FOR THE SWIPE (swipe-deck's drilling
+  note). A tap on a row drills a deck of that turn's cards one level down,
+  opened at that row, the way the branch deck drills its files
+  (branch-brief.js openFileDeck, kits/file-deck.js `parent`): the header
+  becomes the card's, a swipe steps the cards, the note bar sits under a
+  file's card, and ‹ Back returns to the turn's list at the same turn.
+  While drilled, `card` is stamped for the card in view; back on the list
+  it is cleared. Turns are not aligned card by card, so there is no
+  "next turn" from inside a card.
 
   The turn sits one level below its session, so the deck opens with
   `back: true`: its dismiss is the ‹ Back that leads the header, and Back,
-  Escape and the phone's back button all land on the turn in view's card in
-  session.html's Turns tab (`turn=<n>`, `file=` for the card in view). The
-  deck's own history entry is what they spend, so a page loaded on its own
-  leaves for the session rather than for whatever came before it.
+  Escape and the phone's back button (from the turn's list) land on the turn
+  in view's card in session.html's Turns tab (`turn=<n>`, with `file=` for
+  the file the reader last opened in that turn). The deck's own history
+  entry is what they spend, so a page loaded on its own leaves for the
+  session rather than for whatever came before it.
 
   Inside an iframe (a toss) the page draws one turn inline under a header
   of its own with the same ‹ Back at the left and a turn pager (← turn n/N
@@ -72,8 +77,9 @@
   for each file one GitHub commits read, for the commit it stood at when the
   turn ended. turn-views.js's header states what the record cannot say.
 
-  The files, their cards and the note bar are kits/turn-view.js, which the
-  session page's Turns tab also draws, compact, under each card.
+  The list, the cards and the note bar are kits/turn-view.js, which the
+  session page's Turns tab also draws, compact, under each card. In a toss
+  it draws its list over a strip of cards, there being no deck around it.
 
   Boot is session.html's: the pre-build, then the kits by name; the ready gate
   is the same promise for the same reason (pages/branch.html has the account).
@@ -197,7 +203,7 @@
   // reply's closing line, then the files and their cards. Plain DOM, since
   // a slide is built and emptied as the reader swipes. Returns the view.
   function turnSlide(target, o) {
-    const { record, path, turn: t, card, onPick } = o;
+    const { record, path, turn: t, card, onPick, onDrill } = o;
     const box = el('div', 'flex h-full min-h-0 w-full flex-col');
     const brief = el('div', 'shrink-0 flex flex-col gap-1.5 border-b border-base-300 px-4 py-2');
     brief.dataset.at = 'turn-brief';
@@ -231,23 +237,24 @@
     if (!window.TurnView) return null;
     const n = t.n, spawn = t.spawn || null;
     return window.TurnView.mount(view, {
-      record, path, n, store: STORE, mode: 'full', start: card + 1, strip: o.strip,
+      record, path, n, store: STORE, mode: 'full', start: card + 1, index: !!onDrill, onDrill,
       discussion: (into) => {
         const host = el('div', 'flex flex-col gap-3');
         into.replaceChildren(host);
         window.sessionRender?.card?.(window.TurnViews.discussion(record, n), host, { lump: true, spawn })?.catch?.(() => {});
       },
-      onPick: (i) => onPick(i - 1),
+      onPick: (i) => onPick?.(i - 1),
     });
   }
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('turnPage', () => ({
       input: '', want: null, busy: false, err: '',
-      record: null, turn: null, pending: false, path: '', card: 0,
-      inDeck: false, shown: '', base: '', leaving: false,
-      // The card each turn stands on, by turn number: a swipe back to a turn
-      // finds it where the reader left it.
+      record: null, turn: null, pending: false, path: '', card: null,
+      inDeck: false, shown: '', base: '', leaving: false, drillTo: null,
+      // The card the reader last opened in each turn, by turn number, which
+      // ‹ Back hands the session as `file=`. In a toss it is also the card a
+      // turn stands on.
       cards: {},
       // Whether this page sits in an iframe (a toss): then it draws inline.
       framed: (() => { try { return window.self !== window.top; } catch { return true; } })(),
@@ -278,8 +285,9 @@
         const n = parseInt(pick('turn'), 10);
         const at = (pick('at') || '').trim();
         if (!id || !(n >= 1 || at)) return null;
-        const card = parseInt(pick('card'), 10);
-        return { id, n: n >= 1 ? n : 0, at, card: card >= 0 ? card : -1 };
+        // `card=discussion` is the discussion's card, drilled into.
+        const c = (pick('card') || '').trim(), card = c === 'discussion' ? -1 : parseInt(c, 10);
+        return { id, n: n >= 1 ? n : 0, at, card: c === 'discussion' || card >= 0 ? card : null };
       },
 
       go() {
@@ -308,8 +316,12 @@
           if (!this.want.n) this.want.n = window.TurnViews.at(rec, this.want.at);
           const t = window.TurnViews.of(rec, this.want.n);
           if (!t) throw new Error('Session ' + this.want.id + ' has ' + window.TurnViews.count(rec) + ' turns; there is no turn ' + this.want.n + '.');
-          // A file, by `card` (0-based); -1, the default, is the discussion.
-          this.cards = { [t.n]: this.want.card >= 0 && t.files.length ? Math.min(this.want.card, t.files.length - 1) : -1 };
+          // A file, by `card` (0-based); -1 is the discussion. In the
+          // takeover an address with a card opens drilled into it.
+          const c = this.want.card;
+          const card = c == null ? null : c >= 0 && t.files.length ? Math.min(c, t.files.length - 1) : -1;
+          this.cards = card == null ? {} : { [t.n]: card };
+          this.drillTo = card == null ? null : { n: t.n, item: card + 1 };
           this.select(t.n, false);
           this.$nextTick(() => { if (!this.openDeck()) this.mountInline(); });
         } catch (e) {
@@ -323,7 +335,9 @@
         const t = window.TurnViews.of(this.record, n);
         if (!t) return;
         this.turn = t;
-        this.card = this.cards[n] ?? -1;
+        // The takeover lands on a turn's list, drilled into nothing; a toss
+        // shows the turn's card.
+        this.card = this.framed ? (this.cards[n] ?? -1) : null;
         document.title = 'Turn ' + t.n + ' · ' + this.short;
         if (stamp) this.stamp();
       },
@@ -350,13 +364,26 @@
             const t = window.TurnViews.of(rec, i + 1);
             if (!t) return;
             setChrome({ sub: el('span', '', whenOf(t)) });
-            VIEWS.set(i, turnSlide(slide, {
-              record: rec, path: this.path, turn: t, card: this.cards[t.n] ?? -1, strip: false,
-              onPick: (card) => {
-                this.cards[t.n] = card;
-                if (this.turn?.n === t.n) { this.card = card; this.stamp(); }
+            const view = turnSlide(slide, {
+              record: rec, path: this.path, turn: t, card: -1,
+              // Drilled into the turn's cards, the card in view (item 0 the
+              // discussion); null back on the turn.
+              onDrill: (k) => {
+                const card = k == null ? null : k - 1;
+                if (card != null) this.cards[t.n] = card;
+                if (this.turn?.n !== t.n) return;
+                this.card = card;
+                if (DECK && !this.leaving) this.stamp();
               },
-            }));
+            });
+            VIEWS.set(i, view);
+            // An address naming a card opens drilled into it, once the deck
+            // it drills from is the one on top.
+            const d = this.drillTo;
+            if (d && d.n === t.n && view) {
+              this.drillTo = null;
+              setTimeout(() => { if (DECK && !this.leaving) view.open(d.item); }, 0);
+            }
           },
           release: (i) => { VIEWS.get(i)?.destroy?.(); VIEWS.delete(i); },
           // Not once the deck is going: its track settling back to the start
@@ -374,7 +401,7 @@
         if (!this.$refs.slot) return;
         const t = this.turn;
         turnSlide(this.$refs.slot, {
-          record: this.record, path: this.path, turn: t, card: this.card,
+          record: this.record, path: this.path, turn: t, card: this.card ?? -1,
           onPick: (card) => { this.cards[t.n] = card; this.card = card; this.stamp(); },
         });
       },
@@ -399,9 +426,11 @@
       },
       get when() { return whenOf(this.turn); },
       get sessionUrl() {
-        // The turn in view's card on the session page, at the file in view here.
+        // The turn in view's card on the session page, at the file the reader
+        // is on or last opened in that turn.
+        const c = this.turn ? (this.card ?? this.cards[this.turn.n] ?? -1) : -1;
         return SITE + 'pages/session.html#id=' + this.short
-          + (this.turn ? '&turn=' + this.turn.n + (this.card >= 0 ? '&file=' + (this.card + 1) : '') : '');
+          + (this.turn ? '&turn=' + this.turn.n + (c >= 0 ? '&file=' + (c + 1) : '') : '');
       },
       // The row of ways out: the session, the reply conventions, the program.
       get quick() {
@@ -420,7 +449,9 @@
         const h = new URLSearchParams(location.hash.replace(/^#/, ''));
         h.set('turn', String(this.turn.n));
         h.delete('at');
-        if (this.card >= 0) h.set('card', String(this.card)); else h.delete('card');
+        if (this.card != null && this.card >= 0) h.set('card', String(this.card));
+        else if (this.card === -1 && this.inDeck) h.set('card', 'discussion');
+        else h.delete('card');
         history.replaceState(history.state, '', '#' + h.toString());
         this.shown = keyOf(this.address());
       },
