@@ -1,0 +1,87 @@
+{
+  "title": "Talk tab, sketched",
+  "subject": "A Talk tab on the program view, populated from the notes on the Sessions and Testing charters",
+  "made": "2026-11-30",
+  "brief": {
+    "background": "The program view's Notes panel reads the notes addressed to a charter, and what fills it is mostly run notes, so it reads as a run log. The inquiry talk-pages-v7nh3z asks what a standing conversation beside a program would look like, how run notes relate to it, whether the owner posts from the page, and who may speak.",
+    "methodology": "Eight concepts were sketched before any was judged; each had to place the 32 real notes on the two charters and say where an owner's new note goes. Three were built as working sketches in docs/prototypes/talk-page-options.html."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "One stream",
+      "kind": "information structure",
+      "commentary": "Talk notes in full and run notes as one muted line each, newest first in one list, with a composer on top. It changes least from today's Notes panel and keeps every note one tap away, but a busy week of runs pushes talk below the fold.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"34\" rx=\"6\"/><text x=\"32\" y=\"43\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">write a note</text><path d=\"M30,80 L290,80\" stroke-width=\"1\"/><text x=\"30\" y=\"104\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\" font-weight=\"600\">talk, in full</text><path d=\"M30,130 L160,130\" stroke=\"#9ca3af\"/><path d=\"M30,150 L120,150\" stroke=\"#9ca3af\"/><path d=\"M30,170 L200,170\" stroke=\"#9ca3af\"/><path d=\"M30,190 L160,190\" stroke=\"#9ca3af\"/><path d=\"M30,210 L120,210\" stroke=\"#9ca3af\"/><text x=\"300\" y=\"214\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"end\">runs, one line</text></svg>"
+    },
+    {
+      "n": 2,
+      "title": "Threads and a Log tab",
+      "kind": "borrowed form",
+      "commentary": "Wikipedia's talk page: each talk note heads a thread with its replies, a **no reply** mark and Reply, Invite and Make a task, while run notes move to a Log tab. It gives an invited model a unit to answer and the owner a queue to scan, at the cost of a note field or rule that says which notes are runs.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"20\" y=\"16\" width=\"70\" height=\"26\" rx=\"6\"/><text x=\"55\" y=\"35\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">Talk</text><text x=\"130\" y=\"35\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\">Log</text><rect x=\"20\" y=\"56\" width=\"280\" height=\"74\" rx=\"6\"/><text x=\"32\" y=\"80\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\" font-weight=\"600\">Topic</text><text x=\"32\" y=\"104\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">↳ reply · reply</text><text x=\"290\" y=\"80\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"end\">no reply</text><rect x=\"20\" y=\"142\" width=\"280\" height=\"74\" rx=\"6\"/><text x=\"32\" y=\"166\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\" font-weight=\"600\">Topic</text><text x=\"32\" y=\"190\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">↳ summary pinned</text></svg>"
+    },
+    {
+      "n": 3,
+      "title": "Charter margin",
+      "kind": "explanatory mechanism",
+      "commentary": "Notes hang beside the charter section they address, as comments in a document's margin, with runs as a ribbon of dots. It carries over to any Markdown document unchanged, but today every charter note addresses the whole README, so most notes land in one bucket.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M140,20 L140,220\" stroke-dasharray=\"4 6\"/><text x=\"24\" y=\"46\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\" font-weight=\"600\">§ Areas</text><text x=\"24\" y=\"116\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\" font-weight=\"600\">§ Processes</text><text x=\"24\" y=\"186\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\" font-weight=\"600\">§ Measures</text><rect x=\"152\" y=\"30\" width=\"150\" height=\"40\" rx=\"6\"/><text x=\"162\" y=\"55\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">note</text><rect x=\"152\" y=\"170\" width=\"150\" height=\"40\" rx=\"6\"/><text x=\"162\" y=\"195\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">note ↳ reply</text><circle cx=\"170\" cy=\"120\" r=\"5\" fill=\"#d1d5db\" stroke=\"none\"/><circle cx=\"186\" cy=\"120\" r=\"5\" fill=\"#d1d5db\" stroke=\"none\"/><circle cx=\"202\" cy=\"120\" r=\"5\" fill=\"#d1d5db\" stroke=\"none\"/><circle cx=\"218\" cy=\"120\" r=\"5\" fill=\"#d1d5db\" stroke=\"none\"/><circle cx=\"234\" cy=\"120\" r=\"5\" fill=\"#d1d5db\" stroke=\"none\"/><circle cx=\"250\" cy=\"120\" r=\"5\" fill=\"#d1d5db\" stroke=\"none\"/><circle cx=\"266\" cy=\"120\" r=\"5\" fill=\"#d1d5db\" stroke=\"none\"/><circle cx=\"282\" cy=\"120\" r=\"5\" fill=\"#d1d5db\" stroke=\"none\"/></svg>"
+    },
+    {
+      "n": 4,
+      "title": "Waiting list",
+      "kind": "information structure",
+      "commentary": "Only the notes that no one has answered, oldest first, with their age. It is the invited model's reading list made visible, and it hides the settled talk the owner may want to reread.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><text x=\"160\" y=\"40\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">Waiting for a reply</text><rect x=\"40\" y=\"60\" width=\"240\" height=\"38\" rx=\"6\"/><text x=\"52\" y=\"84\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">note 1</text><text x=\"268\" y=\"84\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"end\">3d</text><rect x=\"40\" y=\"110\" width=\"240\" height=\"38\" rx=\"6\"/><text x=\"52\" y=\"134\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">note 2</text><text x=\"268\" y=\"134\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"end\">5d</text><rect x=\"40\" y=\"160\" width=\"240\" height=\"38\" rx=\"6\"/><text x=\"52\" y=\"184\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">note 3</text><text x=\"268\" y=\"184\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"end\">7d</text></svg>"
+    },
+    {
+      "n": 5,
+      "title": "Minutes",
+      "kind": "borrowed form",
+      "commentary": "A short running summary at the top, kept by a summarizer voice, with the threads beneath. It serves a reader arriving cold, and it adds a voice whose summary can drift from the threads it condenses.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"20\" y=\"20\" width=\"280\" height=\"90\" rx=\"6\" fill=\"#f3f4f6\"/><text x=\"32\" y=\"46\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\" font-weight=\"600\">Minutes</text><text x=\"32\" y=\"72\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">Agreed: …</text><text x=\"32\" y=\"96\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">Open: …</text><path d=\"M30,130 L290,130\" stroke-width=\"1\"/><text x=\"32\" y=\"160\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">threads beneath</text><text x=\"32\" y=\"190\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">signed by the summarizer</text></svg>"
+    },
+    {
+      "n": 6,
+      "title": "Docket",
+      "kind": "borrowed form",
+      "commentary": "Each thread is a motion with a state: open, settled into a task, settled into a charter edit. It answers open question 6 in the page itself, and it imposes a resolution step on talk that may only ever be an aside.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"20\" y=\"24\" width=\"280\" height=\"54\" rx=\"6\"/><text x=\"32\" y=\"56\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">Motion: widen scope</text><text x=\"290\" y=\"56\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"end\" font-weight=\"600\">open</text><rect x=\"20\" y=\"92\" width=\"280\" height=\"54\" rx=\"6\"/><text x=\"32\" y=\"124\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">Motion: add a measure</text><text x=\"290\" y=\"124\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"end\" font-weight=\"600\">→ task</text><rect x=\"20\" y=\"160\" width=\"280\" height=\"54\" rx=\"6\"/><text x=\"32\" y=\"192\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">Motion: rename</text><text x=\"290\" y=\"192\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"end\" font-weight=\"600\">→ charter</text></svg>"
+    },
+    {
+      "n": 7,
+      "title": "Week strip",
+      "kind": "metaphor",
+      "commentary": "Weeks as columns with talk and run notes as marks, opened by a tap. It shows the rhythm of attention to a program, and it hides what any note says until it is opened.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M40,40 L40,190\" stroke-width=\"1\" stroke=\"#d1d5db\"/><path d=\"M88,40 L88,190\" stroke-width=\"1\" stroke=\"#d1d5db\"/><path d=\"M136,40 L136,190\" stroke-width=\"1\" stroke=\"#d1d5db\"/><path d=\"M184,40 L184,190\" stroke-width=\"1\" stroke=\"#d1d5db\"/><path d=\"M232,40 L232,190\" stroke-width=\"1\" stroke=\"#d1d5db\"/><path d=\"M280,40 L280,190\" stroke-width=\"1\" stroke=\"#d1d5db\"/><circle cx=\"40\" cy=\"70\" r=\"7\" fill=\"#1f2937\"/><circle cx=\"88\" cy=\"100\" r=\"7\" fill=\"#1f2937\"/><circle cx=\"136\" cy=\"130\" r=\"7\" fill=\"#1f2937\"/><circle cx=\"184\" cy=\"70\" r=\"7\" fill=\"#1f2937\"/><circle cx=\"232\" cy=\"100\" r=\"7\" fill=\"#1f2937\"/><circle cx=\"280\" cy=\"130\" r=\"7\" fill=\"#1f2937\"/><circle cx=\"88\" cy=\"160\" r=\"6\"/><circle cx=\"184\" cy=\"160\" r=\"6\"/><circle cx=\"232\" cy=\"160\" r=\"6\"/><text x=\"160\" y=\"220\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\">weeks: talk ● run ○</text></svg>"
+    },
+    {
+      "n": 8,
+      "title": "Letters",
+      "kind": "metaphor",
+      "commentary": "Each note shows its sender and its addressee, so a note can be put to the standing session or to an invited model by name. It makes voices explicit, and it adds an addressee field that the notes format does not have.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"30\" y=\"30\" width=\"180\" height=\"80\" rx=\"6\"/><text x=\"42\" y=\"56\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">To: Testing</text><text x=\"42\" y=\"82\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">From: owner</text><rect x=\"110\" y=\"130\" width=\"180\" height=\"80\" rx=\"6\"/><text x=\"122\" y=\"156\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">To: owner</text><text x=\"122\" y=\"182\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"start\">From: invited</text><path d=\"M120,110 L150,130\"/></svg>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      2
+    ],
+    "grafts": [
+      [
+        3,
+        "a thread may name the charter section it is about, shown as a chip"
+      ],
+      [
+        4,
+        "the no-reply mark, which doubles as the invited model's reading list"
+      ]
+    ],
+    "rationale": "Threads and a Log tab separate talk from runs, give each conversation a unit that can be answered, invited or turned into a task, and keep the Log one tap away, which covers open questions 1, 3, 4 and 6 in one frame.",
+    "assumptions": [
+      "Will run notes be told apart by a field the programs skill writes, or by a rule over their text?",
+      "Will the owner post often enough from the page to justify a write path, or is copying a command enough at first?"
+    ]
+  }
+}

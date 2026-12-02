@@ -23,7 +23,7 @@ refetches and retries on the new tip. Reads come from origin/main after a fetch,
 not from the working tree, which may be days behind.
 
 Usage:
-  note.py add <about> <text> [--author A] [--anchor JSON] [--vote up|down|withdraw]
+  note.py add <about> <text> [--author A] [--anchor JSON] [--vote up|down|withdraw] [--kind run]
   note.py reply <note-id> <text> [--author A] [--vote up|down|withdraw]
   note.py show <about>        notes about a subject, replies nested
   note.py list [--author A]   every note, newest first
@@ -47,6 +47,7 @@ for stream in (sys.stdout, sys.stderr):
 
 # A vote on a user call's recommendation (lib/kits/notes.js); withdraw writes "".
 VOTES = ("up", "down", "withdraw")
+KINDS = ("run",)
 # A note's subject, with no whitespace anywhere. Two forms are the notes' own:
 # another note, and a pull request. The other two are the grammar of
 # lib/kits/repo-address.js, pattern for pattern: ADDR_RE, a file with any
@@ -201,6 +202,9 @@ def main(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("add"); a.add_argument("about"); a.add_argument("text")
     a.add_argument("--author"); a.add_argument("--anchor"); a.add_argument("--vote", choices=VOTES)
+    # A run note: the record a program run leaves on its charter, which the
+    # program view's Talk tab lists under Log rather than as a thread.
+    a.add_argument("--kind", choices=KINDS)
     r = sub.add_parser("reply"); r.add_argument("id"); r.add_argument("text"); r.add_argument("--author")
     r.add_argument("--vote", choices=VOTES)
     s = sub.add_parser("show"); s.add_argument("about")
@@ -227,6 +231,8 @@ def main(argv):
             except ValueError:
                 raise SystemExit("note.py: --anchor takes a JSON text-quote anchor (lib/kits/annotate.js), "
                                  'such as \'{"exact": "the quoted words"}\'; nothing was written')
+        if getattr(args, "kind", None):
+            note["kind"] = args.kind
         if args.vote:
             note["vote"] = "" if args.vote == "withdraw" else args.vote
         append(repo, store, note)
