@@ -29,8 +29,13 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - [web-tools#1538](https://github.com/mehrlander/web-tools/pull/1538): Codex's amendment, based on web-tools#1535's branch. Open draft; CI passes.
 - [web-tools-private#241](https://github.com/mehrlander/web-tools-private/pull/241): the exercise write-up. Open draft.
 
+## Related
+
+- [environment-in-harness](environment-in-harness-swztcn.md): charts the environment in the Map view's Harness tabs, within the Sessions program this record kept those files in.
+
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
 - 2026-11-30: The goal is met by web-tools#1547. To close: web-tools#1538 and its two calls are closed as superseded, and the owner keeps or closes web-tools-private#241 as a research record. Those three PRs and calls are Codex's or the owner's to close, not this worker's.
 - 2026-11-30: Next: the owner says whether to close web-tools#1538 and keep web-tools-private#241.
 - 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): its goal met by web-tools#1547; the remaining close conditions (web-tools#1538 and its calls, web-tools-private#241) are PR actions.
+- 2026-12-02: Tending by a helper of the Sessions standing session: added [environment-in-harness](environment-in-harness-swztcn.md) to Related, returning its link. Next: none; the record is closed.
