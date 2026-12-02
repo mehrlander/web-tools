@@ -42,7 +42,7 @@ The [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/disco
 - A worker for the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)), 2026-12-02, on questions 0, 1 and 6. It leaves 2 to 5 to the lead.
   - **0. History.** A first dated account is in [`materials/topics-view-b7jhda/history.md`](materials/topics-view-b7jhda/history.md): twenty steps from 2026-10-01 (the poller and the `sessions/topics/` namespace) through format 5's two-step summary (2026-10-11), format 7's status and the corrections file (2026-11-19), to the owner's verdict on 2026-11-30. It is built from commit subjects and bodies in shallow checkouts, so steps before 2026-10-01 in web-tools-private and before 2026-11-02 in web-tools are missing, and the session records behind the owner's three prompts are not yet read.
   - **1. Codebook.** [`materials/topics-view-b7jhda/codebook.md`](materials/topics-view-b7jhda/codebook.md) lays the 4,126 topics in the rollup along kind (improve 1,485, new 1,356, explore 928, fix 357) and the 48 areas, with an example per value, for the owner to rule on. One reading for the owner: Budget DRS alone holds 828 topics, a fifth of the whole, while the Sessions view holds 86 and the Stage 72: the areas differ in grain by an order of magnitude.
-  - **6. Status and the Open filter.** Retire the Open button now, on the owner's word, and decide the status after the codebook. Only 274 of 1,200 companions are format 7 and carry a status, so the button counted the newest quarter of sessions only. [web-tools#1696](https://github.com/mehrlander/web-tools/pull/1696) removes it; an address carrying `status:open` still filters.
+  - **6. Status and the Open filter.** Retire the Open button now, on the owner's word, and decide the status after the codebook. Only 274 of 1,200 companions are format 7 and carry a status, so the button counted the newest quarter of sessions only. [web-tools#1696](https://github.com/mehrlander/web-tools/pull/1696) removed it; an address carrying `status:open` still filters.
 
 ## Decisions
 
@@ -50,7 +50,7 @@ The [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/disco
 
 ## Landing
 
-- [web-tools#1696](https://github.com/mehrlander/web-tools/pull/1696): retire the Sessions view's Open topics button (question 6, in part). Open draft, 2026-12-02.
+- [web-tools#1696](https://github.com/mehrlander/web-tools/pull/1696): retire the Sessions view's Open topics button (question 6, in part). Merged 2026-12-02 (7ee49acb).
 
 ## Related
 
