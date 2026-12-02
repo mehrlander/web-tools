@@ -1,7 +1,8 @@
 ---
 id: inquiry-view-44hnm1
 title: Show inquiry records in the Web Tools app
-status: open
+status: closed
+closed: 2026-12-01
 origin: session_01Ug8CX8pNWnUqVDjwo1PrRi
 opened: 2026-12-01
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
@@ -40,13 +41,19 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 
 ## Landing
 
+- [web-tools#1616](https://github.com/mehrlander/web-tools/pull/1616): the Inquiries view, `?view=inquiries`, built to the lead's answers; a header stop beside Calls. Merged 2026-12-01 05:38Z.
+
 ## Related
 
 - [docs-observability](docs-observability-egsie4.md): held this question until now.
 - [form-alignment](form-alignment-4enf7q.md) and [shortcut-steps](shortcut-steps-6mfhvn.md): the other use of the word.
-- [topics-view](https://github.com/mehrlander/web-tools/blob/claude/topics-view-inquiry/tracker/inquiries/topics-view-b7jhda.md) (on [web-tools#1599](https://github.com/mehrlander/web-tools/pull/1599)): a view of session topics, which may link topics to inquiries.
+- [topics-view](topics-view-b7jhda.md): a view of session topics, which may link topics to inquiries.
+- [inquiry-branch](inquiry-branch-f1qjbx.md): defines the `branch:` field the view shows.
 
 ## Progress log
 
 - 2026-12-01: Drafted by the Testing standing session at the owner's request. Next: Discovery revises it, sets `lead:` and `program:`, and tells the lead.
 - 2026-12-01: Discovery set `lead:` to the Sessions standing session, `program: sessions` and `initiative: process-structures`, and told the lead. Next: the lead takes up the questions.
+- 2026-12-01: A Sessions worker built the view on [web-tools#1616](https://github.com/mehrlander/web-tools/pull/1616), which reads the files only. Next: the lead files the live-state follow-up (landing PR state, lead activity) and the APP.md Navigation wording for the owner's sign-off.
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1616's state corrected (merged); the topics-view link now points at `main`, where web-tools#1599 put it; inquiry-branch added to Related. The Goal reads as met by web-tools#1616, in this pass's reading. Next: the lead files the live-state follow-up, or the owner closes this record and the follow-up becomes a task.
+- 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): its goal met by web-tools#1616; live state (a landing PR's state, the lead's last activity) is proposed to the owner as a tracker task.

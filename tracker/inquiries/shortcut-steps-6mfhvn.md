@@ -43,6 +43,8 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 
 ## Landing
 
+- 2026-12-01: The owner chose to rename the page and make it the form for an errand. [web-tools#1618](https://github.com/mehrlander/web-tools/pull/1618) adds the `step-form` run method (`docs/run-methods.csv`, `lib/kits/errands.js`) and renames `pages/inquiry.html` to `pages/shortcut-errand.html`, which reads `errands/requests/<id>.json` from web-tools-private's `background` branch and writes `errands/results/<id>.json`, with screenshots as image files under `errands/output/<id>/`. The Stage's errand card links the form. The `inquiry/1` profile schema is deleted. The stored payload became the errand `steps-2026-08-23-get-filecontext` on `background`, and `inquiries/` left web-tools-private's main. A demo errand, `steps-2026-12-01-demo`, opens from `?view=stage&errand=steps-2026-12-01-demo&use=claude/shortcut-errand` until the PR merges.
+
 ## Related
 
 - [form-alignment](form-alignment-4enf7q.md): naming the kinds of form; its positions above.
@@ -55,3 +57,4 @@ In the [Sessions standing session](https://claude.ai/code/session_01Ug8CX9xPk1Zy
 - 2026-12-01: The Testing standing session added the owner's rejection of the questionnaire name to Positions.
 - 2026-12-01: The Testing standing session restated the owner's position (the page's premise is in question, retirement likely) and added to question 1 a statement of what the errand process is today. Next: the lead takes up the questions; no work on them had started as of 04:40Z.
 - 2026-12-01: The lead stated its position on all five questions. Next: the owner chooses between retiring the page now and retiring it once errands carry steps and screenshots.
+- 2026-12-01: A worker for the lead built the step-form errand and its form page in web-tools#1618, filed the demo errand and the converted Get-FileContext errand on `background`, and filed four documentation user calls for the wording in `docs/forms/README.md`, `docs/envelopes/surface.md`, `docs/envelopes/approval.md` and web-tools-private's `README.md`. Next: the owner tries the demo errand on the phone and answers the calls; `docs/manifest.md` gains a `step-form` entry once the owner names which of the three branches holding it to keep.
