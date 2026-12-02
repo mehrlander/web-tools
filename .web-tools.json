@@ -402,6 +402,7 @@
       "path": "programs/discovery",
       "governs": [
         "research/",
+        "skills/process-improvement/",
         "skills/scour/",
         "skills/wayback/",
         "skills/source-anchoring/",
