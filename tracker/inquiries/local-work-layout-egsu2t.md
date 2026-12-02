@@ -41,6 +41,10 @@ The owner raised the question in the Alignment standing session on 2026-12-02. L
   4. **States as chips.** Yes: count chips for clean, working-file changes, ahead, behind and unreadable, filtering the Checkouts pane, as the Sessions list's state chips do.
   5. **Phone width.** The row keeps repo name and a state glyph on its first line; path and branch go to a second mono line, truncated with the full value in a title tip. "Read latest" and the two links move into the header row's controls, with the links as icons below `sm`.
 
+## Landing
+
+- [#1713](https://github.com/mehrlander/web-tools/pull/1713): the layout as the lead's position proposes, with six checkout states drawn from the real observation (unreadable, changes, ahead, behind, unconfirmed, current). Merged 2026-12-02, read 2026-12-02.
+
 ## Related
 
 - [activity-scope-51a6xp](activity-scope-51a6xp.md): open; asks which views belong under Activity, which bears on where Local work sits.
@@ -50,3 +54,4 @@ The owner raised the question in the Alignment standing session on 2026-12-02. L
 
 - 2026-12-02: Opened by the Alignment standing session at the owner's request; no lead set. `inquiry_check.py related` found no open record containing the question. Next: the owner names a lead, or Alignment takes it and records a position on questions 1 to 5 with a phone-width shot of the view as it stands.
 - 2026-12-02: The owner asked Alignment to choose leads and push ahead; Alignment took the lead and recorded its position on questions 1 to 5. Next: Alignment builds the layout in one draft PR, with phone and desktop shots, and the owner's look decides it.
+- 2026-12-02: Built and merged as [#1713](https://github.com/mehrlander/web-tools/pull/1713), with CI green, under the owner's instruction to push ahead. Behind and unconfirmed states were added beyond question 4's list, because the observation puts 50 of 251 checkouts behind the default branch and 53 with unconfirmed publication. Next: the owner looks at the view; on approval the owner closes this record, and any change goes in a follow-up PR from Alignment.
