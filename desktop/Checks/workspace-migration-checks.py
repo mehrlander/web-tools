@@ -49,6 +49,70 @@ def idle(_path, _profile, **_kwargs):
 
 
 class MetadataConsumerChecks(unittest.TestCase):
+    def test_only_plain_absolute_missing_foreign_admin_is_isolated_without_changing_material(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-dangling-consumer-') as temporary:
+            root = Path(temporary).resolve() / 'gh'
+            source, foreign, consumer = root / 'project', root / 'project-other', root / 'orphan'
+            for path in (source / '.git', foreign / '.git', consumer):
+                path.mkdir(parents=True)
+            missing = foreign / '.git' / 'worktrees' / 'missing'
+            marker = consumer / '.git'
+            original = 'gitdir: ' + str(missing) + '\n'
+            marker.write_text(original)
+            result = migration._consumers(root, source)
+            self.assertEqual(result['isolatedDanglingConsumers'],
+                             [{'checkout': str(consumer), 'administrationPath': str(missing),
+                               'reason': 'missing-unrelated-administration'}])
+            self.assertEqual(marker.read_text(), original)
+            self.assertFalse(missing.exists())
+            # A missing pointer into the moving store remains a consumer.
+            marker.write_text('gitdir: ' + str(source / '.git' / 'worktrees' / 'missing') + '\n')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumers(root, source)
+            self.assertEqual(error.exception.reason, 'unregistered-metadata-consumer')
+
+    def test_relative_missing_and_existing_foreign_admins_keep_strict_inspection(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-dangling-relative-') as temporary:
+            root = Path(temporary).resolve() / 'gh'
+            source, consumer, foreign = root / 'project', root / 'orphan', root / 'foreign'
+            (source / '.git').mkdir(parents=True)
+            consumer.mkdir()
+            foreign.mkdir()
+            marker = consumer / '.git'
+            marker.write_text('gitdir: ../foreign/missing\n')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumers(root, source)
+            self.assertEqual(error.exception.reason, 'consumer-evidence-unavailable')
+            marker.write_text('gitdir: ' + str(foreign) + '\n')
+            (foreign / 'commondir').write_text(str(source / '.git') + '\n')
+            with self.assertRaises(migration.MigrationError) as error:
+                migration._consumers(root, source)
+            self.assertEqual(error.exception.reason, 'unregistered-metadata-consumer')
+
+    def test_missing_admin_cannot_be_isolated_in_moving_or_canceled_unsafe_paths(self):
+        with tempfile.TemporaryDirectory(prefix='workspace-dangling-scopes-') as temporary:
+            root = Path(temporary).resolve()
+            source, consumer = root / 'project', root / 'orphan'
+            source.mkdir()
+            consumer.mkdir()
+            for target in (source / 'main' / 'missing', source / 'archive' / 'missing',
+                           source / 'worktrees' / 'missing'):
+                self.assertIsNone(migration._isolated_missing_admin(str(target), consumer, [source]))
+            file = root / 'file'
+            file.write_text('preserve')
+            self.assertIsNone(migration._isolated_missing_admin(str(file / '..' / 'missing'), consumer, [source]))
+            with self.assertRaises(migration.MigrationError):
+                migration._isolated_missing_admin(str(file / 'missing'), consumer, [source])
+            link = root / 'link'
+            try:
+                link.symlink_to(consumer, target_is_directory=True)
+            except OSError:
+                if os.name != 'nt' or subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(consumer)],
+                                                   capture_output=True).returncode:
+                    self.skipTest('Fixture symlink and junction creation are unavailable.')
+            with self.assertRaises(migration.MigrationError):
+                migration._isolated_missing_admin(str(link / 'missing'), consumer, [source])
+
     def short_path(self, path):
         if os.name != 'nt':
             self.skipTest('Windows 8.3 aliases are platform-specific.')

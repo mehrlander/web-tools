@@ -179,11 +179,13 @@ def _native_absolute(value):
     return bool(re.match(r'^[A-Za-z]:[\\/]', str(value))) and not any(ord(c) < 32 for c in str(value))
 
 
-def _consumer_coverage(root, common, members, *, store_aliases=()):
+def _consumer_coverage(root, common, members, *, store_aliases=(), affected_roots=()):
     paths = _estate_markers(root)
     expected = {tuple(member['directoryIdentity']) for member in members}
     aliases = [common, *store_aliases]
-    stores, records = {}, []
+    stores, records, isolated = {}, [], []
+    protected = [*aliases, *(value.parent for value in aliases),
+                 *(Path(member['path']) for member in members), *affected_roots]
     evidence = family._Evidence()
     for checkout in paths:
         marker = checkout / '.git'
@@ -196,6 +198,14 @@ def _consumer_coverage(root, common, members, *, store_aliases=()):
             _record, _raw, admin = family._pointer(evidence, marker)
             if any(family._inside(admin, value) for value in aliases) and not is_member:
                 raise MigrationError('unregistered-metadata-consumer')
+            absent = ordinary._isolated_missing_admin(_raw[8:], checkout, protected)
+            if absent is not None:
+                record = {'checkout': str(checkout), 'administrationPath': str(absent),
+                          'reason': 'missing-unrelated-administration'}
+                isolated.append(record)
+                records.append([str(checkout), ordinary._identity(checkout), ordinary._identity(marker),
+                                str(absent), record['reason']])
+                continue
             if is_member:
                 member = next(member for member in members if tuple(member['directoryIdentity']) == tuple(ordinary._identity(checkout)))
                 if not member['administrativeId'] or not any(
@@ -228,6 +238,8 @@ def _consumer_coverage(root, common, members, *, store_aliases=()):
     evidence.verify()
     return {'domain': str(root), 'nestedArchiveAndStaging': 'complete-at-observation',
             'foreignMarkerDigest': ordinary._digest(records), 'markers': len(paths),
+            'isolatedDanglingConsumers': isolated,
+            'foreignAdministration': 'partial-with-isolated-dangling-admins' if isolated else 'complete-at-observation',
             'outsideUnregisteredConsumers': 'outside-supported-estate-unverified',
             'bounds': {'entries': MAX_ENTRIES, 'seconds': MAX_SECONDS}}
 
@@ -659,7 +671,10 @@ def _verify_material(root, journal, paths):
             raise MigrationError('index-changed')
     _verify_pointers(root, journal, paths)
     current = [{**member, 'path': str(path)} for member, path in zip(snapshot['members'], paths)]
-    coverage = _consumer_coverage(root, common, current, store_aliases=_common_candidates(root, journal))
+    affected = [*(Path(member['path']) for member in snapshot['members']),
+                *(root / name for name in journal['staging']),
+                *(root / member['destination'] for member in snapshot['proposal']['members']), root / snapshot['source']]
+    coverage = _consumer_coverage(root, common, current, store_aliases=_common_candidates(root, journal), affected_roots=affected)
     if coverage['foreignMarkerDigest'] != snapshot['estateCoverage']['foreignMarkerDigest']:
         raise MigrationError('estate-consumers-changed')
 
