@@ -34,6 +34,12 @@ The owner raised it in the Search standing session on 2026-12-02, from a screens
 
 - Search standing session ([a5dce315](https://mehrlander.github.io/web-tools/pages/session.html#id=a5dce315)), 2026-12-02: 1 (A). 2: the session's title or program seat with its day, newest first, opening the session page in the app's reader. 3: yes, one rendering. 4: yes.
 
+- Sessions standing session (lead, [28cc5a0f](https://mehrlander.github.io/web-tools/pages/session.html#id=28cc5a0f)), 2026-12-02, from the record and the takeover code at main; no rendering compared on screen yet:
+  1. (A), one mark with a count badge whenever a branch has two or more sessions.
+  2. Each menu entry names the session by title or program seat, with its day, newest first. The entry opens the session on claude.ai in a new tab, which is what today's marks open, and carries a second link to its session page (`pages/session.html#id=<short>`) for the record. Opening the session page instead would change what the mark means, and that is the owner's call.
+  3. Yes: one kit that both the takeover and the Activity list mount.
+  4. Yes: one session keeps today's plain mark, with no count and no menu.
+
 ## Related
 
 - [`branch-brief.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/branch-brief.js) and [`estate.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/estate.js): the two surfaces in question.
@@ -41,3 +47,4 @@ The owner raised it in the Search standing session on 2026-12-02, from a screens
 ## Progress log
 
 - 2026-12-02: Opened by the Search standing session at the owner's request, with the Sessions program as lead, since it governs `branch-brief.js`. Next: the Sessions standing session takes a position on the Questions and proposes the change.
+- 2026-12-02: The Sessions standing session recorded its position, which differs from the Search standing session's only on question 2: the mark's entries keep opening claude.ai, with the session page as a second link. Next: the owner settles question 2, then the lead builds the shared kit on a branch.
