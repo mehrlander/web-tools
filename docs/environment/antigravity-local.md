@@ -1,27 +1,13 @@
 # Antigravity Local Environment
 
 What the Google Antigravity **local host environment** is, how its engine and
-storage operate on the machine, and how state persists across sessions.
+storage operate on the machine, and how state persists across sessions. The
+machine is the `lenovo` row of [`docs/machines.csv`](../machines.csv).
 *(verified 2026-10-01)*
 
 ---
 
-## 1. The Local Host
-
-Unlike the ephemeral Claude Code container, Antigravity operates directly on the
-user's host workstation:
-
-* **Host Machine:** Windows host (`T14MAY23`), running under the user's native
-  user profile (`C:\Users\mehrl\`).
-* **Toolchain Access:** Direct access to host tools including Node.js, Python 3,
-  PowerShell, Git, and local repository clones under `C:\Users\mehrl\Code\gh\`.
-* **Persistence:** Working trees, scratch scripts, build artifacts, and databases
-  persist indefinitely on the local filesystem rather than discarding state when
-  a session ends.
-
----
-
-## 2. Process Architecture & The Language Server Engine
+## 1. Process Architecture & The Language Server Engine
 
 Antigravity couples an interface surface (the desktop application or browser) to
 a background language server:
@@ -47,7 +33,7 @@ a background language server:
 
 ---
 
-## 3. Storage Topology (`~/.gemini/antigravity/`)
+## 2. Storage Topology (`~/.gemini/antigravity/`)
 
 All Antigravity configuration, session history, and execution context live in
 the user's home directory under `~/.gemini/antigravity/`:
@@ -77,7 +63,7 @@ the user's home directory under `~/.gemini/antigravity/`:
 
 ---
 
-## 4. Session Records & The Tombstone Protocol
+## 3. Session Records & The Tombstone Protocol
 
 Antigravity tracks conversations through a two-tier database and workspace model:
 
@@ -99,7 +85,7 @@ Antigravity tracks conversations through a two-tier database and workspace model
 
 ---
 
-## 5. Headless Worker Profiles
+## 4. Headless Worker Profiles
 
 When running automated background agents (such as CI commit analyzers):
 * **Profile Isolation:** Use a separate directory such as `~/.gemini/antigravity-worker/`.
