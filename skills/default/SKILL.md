@@ -53,7 +53,8 @@ where one fits.
 - **Documentation wording**, approved before merge under
   [doc-craft's Review](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#review).
 - **Merging or closing** a pull request, unless authorized for it or for the
-  task.
+  task. Merge with a merge commit. A squash or rebase merge needs the owner's
+  permission, quoted in the merge command.
 
 While a reserved decision waits, continue the work it does not block. Keep
 looking for ways to align, simplify, resolve and connect: two names for one
