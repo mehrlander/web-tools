@@ -333,6 +333,8 @@ test('CI fails a pull request whose document another branch holds, unless a comm
     assert.equal(fail.status, 1, fail.out);
     assert.match(fail.out, /::error file=docs\/guide\.md::claude\/docs-guide already holds it/);
     assert.match(fail.out, /::notice file=docs\/guide\.md::No approval trailer/);
+    assert.match(fail.out, /Holders may be unseen \(open user calls are not read in CI\)/, 'CI names the unread store as by design');
+    assert.doesNotMatch(fail.out, /No user-call store checkout was found/);
     s.git('commit', '-q', '--allow-empty', '-m', 'Note\n\nDoc-branch-approved: "fold it in" -> docs/guide.md');
     assert.equal(s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']).status, 0);
     const own = s.run(['--ci', 'main', 'origin/claude/docs-guide', '--branch', 'claude/docs-guide']);
