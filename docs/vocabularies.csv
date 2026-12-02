@@ -238,3 +238,16 @@ boundaries,proposed,content,Content,"the Content program in web-tools, programs/
 boundaries,proposed,discovery,Discovery,"the Discovery program in web-tools, programs/discovery",
 boundaries,proposed,sessions,Sessions,"the Sessions program in web-tools, programs/sessions",
 boundaries,proposed,alignment,Alignment,"the Alignment program in web-tools, programs/alignment",
+harness-tools,family,built-in,Built-in,Part of the harness itself.,ph-cube
+harness-tools,family,mcp,MCP,From an MCP server the session connects to.,ph-plugs
+harness-tools,family,connector,Connector,"From an account connector or app, such as Gmail or a ChatGPT app.",ph-link
+harness-tools,family,skill,Skill,The harness's skills mechanism.,ph-sparkle
+harness-tools,family,extension,Extension,"A package that bundles tools, such as a plugin or a Gemini CLI extension.",ph-puzzle-piece
+harness-tools,basis,changelog,Changelog,A Claude Code changelog line announces the tool; dated by that release's npm publish.,
+harness-tools,basis,changelog-mention,Changelog mention,"The earliest changelog line names or describes the tool without announcing it, so the date is an upper bound.",
+harness-tools,basis,release-notes,Release notes,The vendor's release notes or changelog announce the tool.,
+harness-tools,basis,repo-history,Repository history,The first release of the vendor's repository containing the tool's source file; an inferred date.,
+harness-tools,basis,first-use,First use,"The earliest session record that calls the tool; it bounds when we noticed the tool, not when it shipped.",
+harness-tools,basis,docs-only,Documented,The vendor documents the tool and gives no date.,
+harness-limits,basis,observed,Observed,Measured in a session and recorded in docs/environment/.,
+harness-limits,basis,documented,Documented,Stated by the platform documentation.,
