@@ -10,7 +10,7 @@ A satellite is a repository of fetched files that a member's scripts read by pat
 
 | Repository | Holds | Satellites |
 | --- | --- | --- |
-| [budget-drs](https://github.com/mehrlander/budget-drs) | the Department of Retirement Systems (DRS, agency 124) budget: source data, the relational database and app built from it, and the working folders for the biennial budget submittal, the CEM benchmarking cycle, the Quarterly Strategy Review and each session's fiscal notes | [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr) |
+| [budget-drs](https://github.com/mehrlander/budget-drs) | the Department of Retirement Systems (DRS, agency 124) budget: source data, the relational database and app built from it, and the working folders for the biennial budget submittal, the cycle of CEM Benchmarking's comparison of pension administration costs, the quarterly review of progress against the agency's strategic plan and each session's fiscal notes | [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr) |
 | [budget-wa](https://github.com/mehrlander/budget-wa) | the Washington State budget record, organized by publishing source, including the State Actuary's pension valuations | [budget-wa-osa](https://github.com/mehrlander/budget-wa-osa), [budget-wa-abr](https://github.com/mehrlander/budget-wa-abr), [budget-wa-lbn](https://github.com/mehrlander/budget-wa-lbn), [page-captures](https://github.com/mehrlander/page-captures) |
 | [spend-wa](https://github.com/mehrlander/spend-wa) | state payments, contracts and vendor identity, with a pension corpus | |
 | [fn-data](https://github.com/mehrlander/fn-data) | Washington fiscal notes, the DRS-scored notes first | |
@@ -24,7 +24,7 @@ A satellite is a repository of fetched files that a member's scripts read by pat
 
 | Area | Covers |
 | --- | --- |
-| Members | the repositories in [Members](#members). Each member's reads of the others are part of this area. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of budget-wa, spend-wa, fn-data, legal-data and budget-drs-acfr. |
+| Members | the repositories in [Members](#members). Each member's reads of the others are part of this area. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of [budget-wa](https://github.com/mehrlander/budget-wa), [spend-wa](https://github.com/mehrlander/spend-wa), [fn-data](https://github.com/mehrlander/fn-data), [legal-data](https://github.com/mehrlander/legal-data) and [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr). |
 | Pension bill pages | the web-tools pages under [`pages/wsl-sync/`](../../pages/wsl-sync/README.md), which display wa-bills data, and the kits that classify bills as pension-related, [`wsl-core.js`](../../lib/kits/wsl-core.js) and [`wsl.js`](../../lib/kits/wsl.js) |
 
 ## Processes
@@ -35,7 +35,7 @@ A process is a recurring question or duty the program answers for; [`manager.md`
 | --- | --- |
 | Membership | a repository is created, renamed, archived or changes its declared scope, or the owner or a session asks whether a repository is a member |
 | Repository health | the owner or a session asks whether a member's README, CLAUDE.md or verification command is current, or a session starts substantial work in a member |
-| Worker oversight | the owner asks what sessions are doing in member repositories, or a session working in one stalls or fails |
+| Session oversight | the owner asks what sessions are doing in member repositories, or a session working in one stalls or fails |
 | Cross-repository reads | a member's build or verification step fails, or is skipped, because it could not find another member or a satellite |
 
 ## Measures
