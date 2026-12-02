@@ -35,6 +35,7 @@
         "./facets",
         "./apple-shortcuts-actions",
         "./session-logging",
+        "./find-session",
         "./tend",
         "./notes",
         "./claude-errands",
