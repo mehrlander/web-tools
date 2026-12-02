@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "c09ab627048e2cd535b1fe5037d2cde397f59046",
-    "head_sha": "c09ab627048e2cd535b1fe5037d2cde397f59046",
+    "checkout_sha": "60d235d860d977b382f855818e0ef6bdeebae440",
+    "head_sha": "60d235d860d977b382f855818e0ef6bdeebae440",
     "base_sha": null,
     "dirty": false
   },
@@ -12,12 +12,12 @@
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
-    "dependency_fingerprint": "b93b1632c2305291f9cb80c433837f8478a4616e03d868e863aa04eb2e32bc0b"
+    "dependency_fingerprint": "32ae747dd609cbff62413f7893510640eadf9401d144e08a7341f7828119c000"
   },
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-02T08:55:26.080Z",
+  "finished_at": "2026-12-02T22:32:49.997Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -366,6 +366,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -489,6 +490,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -591,6 +593,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -763,7 +766,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -781,6 +783,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -853,24 +856,33 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/icons/closer.svg",
         "skills/agents/icons/conservator.svg",
         "skills/agents/icons/counterexample-hunter.svg",
+        "skills/agents/icons/docent-critic.svg",
         "skills/agents/icons/house-style-critic.svg",
         "skills/agents/icons/novice-reader.svg",
         "skills/agents/icons/owner-proxy.svg",
         "skills/agents/icons/peeves-critic.svg",
         "skills/agents/icons/radical-editor.svg",
+        "skills/agents/icons/session-finder.svg",
         "skills/agents/icons/source-historian.svg",
+        "skills/agents/icons/term-explorer.svg",
+        "skills/agents/icons/work-caster.svg",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/closer/SKILL.md",
         "skills/conservator/SKILL.md",
         "skills/counterexample-hunter/SKILL.md",
+        "skills/docent-critic/SKILL.md",
         "skills/gold-set/SKILL.md",
         "skills/house-style-critic/SKILL.md",
         "skills/novice-reader/SKILL.md",
@@ -880,7 +892,10 @@
         "skills/reduction-panel/SKILL.md",
         "skills/repo-review/SKILL.md",
         "skills/screenshot-review/SKILL.md",
-        "skills/source-historian/SKILL.md"
+        "skills/session-finder/SKILL.md",
+        "skills/source-historian/SKILL.md",
+        "skills/term-explorer/SKILL.md",
+        "skills/work-caster/SKILL.md"
       ],
       "directories": [
         "skills/agents"
@@ -889,11 +904,13 @@
         "skills/closer/SKILL.md",
         "skills/conservator/SKILL.md",
         "skills/counterexample-hunter/SKILL.md",
+        "skills/docent-critic/SKILL.md",
         "skills/house-style-critic/SKILL.md",
         "skills/novice-reader/SKILL.md",
         "skills/owner-proxy/SKILL.md",
         "skills/peeves-critic/SKILL.md",
         "skills/radical-editor/SKILL.md",
+        "skills/session-finder/SKILL.md",
         "skills/source-historian/SKILL.md"
       ],
       "opaque": []
@@ -1289,6 +1306,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -1347,13 +1365,7 @@
         "lib/ops"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/app-view-address.test.mjs",
@@ -1376,13 +1388,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/app-view-inherit.test.mjs",
@@ -1619,6 +1625,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -1717,7 +1724,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -1735,6 +1741,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -1997,6 +2004,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -2095,7 +2103,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -2113,6 +2120,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -2305,7 +2313,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -2322,6 +2329,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -2817,6 +2825,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -2895,7 +2904,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -2913,6 +2921,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -3646,6 +3655,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -3746,7 +3756,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -3774,6 +3783,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -4061,6 +4071,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -4157,7 +4168,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -4175,6 +4185,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -4410,6 +4421,7 @@
         "lib/alpineComponents/idb-tree.js",
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
+        "lib/alpineComponents/local-work.js",
         "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
         "lib/alpineComponents/mention.js",
@@ -4573,6 +4585,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -4696,6 +4709,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -4798,6 +4812,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -4916,6 +4931,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -5222,6 +5238,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -5264,7 +5281,7 @@
         "node/test/session-activity-checks.py",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -5279,6 +5296,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
         "node/test/session-render.test.mjs",
@@ -5529,7 +5547,6 @@
         "pages/guides/code-layers.html",
         "pages/idea-board.html",
         "pages/image-board.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -5556,6 +5573,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -6223,13 +6241,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/crawl-runs.test.mjs",
@@ -6524,6 +6536,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -6647,6 +6660,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -6749,6 +6763,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -6867,6 +6882,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -7181,6 +7197,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -7223,7 +7240,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -7239,6 +7256,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -7481,7 +7499,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -7499,6 +7516,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -8255,7 +8273,6 @@
         "docs/envelopes/schemas/passage-reading-v1.schema.json",
         "docs/envelopes/schemas/profiles/approval-v1.schema.json",
         "docs/envelopes/schemas/profiles/branch-review-v1.schema.json",
-        "docs/envelopes/schemas/profiles/inquiry-v1.schema.json",
         "docs/envelopes/schemas/surface-v2.schema.json",
         "docs/envelopes/schemas/workbook-extract-v1.schema.json",
         "docs/envelopes/schemas/workbook-extract-v2.schema.json",
@@ -8315,6 +8332,7 @@
         "docs/prototypes/code-comments-ideas.json",
         "docs/prototypes/content-maturity-ideas.json",
         "docs/prototypes/docs-held-ideas.json",
+        "docs/prototypes/finds-row-ideas.json",
         "docs/prototypes/forms-tab-ideas.json",
         "docs/prototypes/harness-map-ideas.json",
         "docs/prototypes/md-edit-ideas.json",
@@ -8557,6 +8575,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -8660,7 +8679,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -8688,6 +8706,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -8715,12 +8734,16 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/bake-page/SKILL.md",
         "skills/bake-page/references/verify.md",
@@ -8740,6 +8763,7 @@
         "skills/doc-audit/scripts/run.py",
         "skills/doc-craft/SKILL.md",
         "skills/doc-craft/references/minimal-edit.md",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link/SKILL.md",
         "skills/excel-com/SKILL.md",
@@ -8748,6 +8772,7 @@
         "skills/file-retrieval/SKILL.md",
         "skills/file-retrieval/corpus_search.py",
         "skills/file-retrieval/read_doc.py",
+        "skills/find-session/SKILL.md",
         "skills/gold-set/SKILL.md",
         "skills/hooks/account-skills.py",
         "skills/hooks/acronym-hint.py",
@@ -8808,6 +8833,7 @@
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement/SKILL.md",
         "skills/programs/SKILL.md",
         "skills/programs/program.py",
         "skills/reduction-panel/SKILL.md",
@@ -8837,13 +8863,16 @@
         "skills/tend/SKILL.md",
         "skills/tend/branches.py",
         "skills/tend/findings.py",
+        "skills/term-explorer/SKILL.md",
         "skills/tree/SKILL.md",
         "skills/user-calls/SKILL.md",
         "skills/user-calls/user-call.py",
         "skills/userscripts/SKILL.md",
         "skills/wayback/SKILL.md",
         "skills/web-tools-app/SKILL.md",
-        "skills/windows-powershell/SKILL.md"
+        "skills/windows-powershell/SKILL.md",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint/SKILL.md"
       ],
       "directories": [
         "app",
@@ -8911,12 +8940,14 @@
         "skills/doc-craft",
         "skills/doc-craft/binding",
         "skills/doc-craft/references",
+        "skills/docent",
         "skills/document-visual-mapping",
         "skills/drop-link",
         "skills/excel-com",
         "skills/exemplars",
         "skills/facets",
         "skills/file-retrieval",
+        "skills/find-session",
         "skills/gold-set",
         "skills/hooks",
         "skills/hooks/__pycache__",
@@ -8945,6 +8976,7 @@
         "skills/phosphor-icons/references",
         "skills/power-query",
         "skills/powershell-ise-theming",
+        "skills/process-improvement",
         "skills/programs",
         "skills/reduction-panel",
         "skills/reorient-me",
@@ -8970,13 +9002,16 @@
         "skills/succinct-text",
         "skills/tasks",
         "skills/tend",
+        "skills/term-explorer",
         "skills/tree",
         "skills/user-calls",
         "skills/user-calls/__pycache__",
         "skills/userscripts",
         "skills/wayback",
         "skills/web-tools-app",
-        "skills/windows-powershell"
+        "skills/windows-powershell",
+        "skills/work-caster",
+        "skills/writing-sprint"
       ],
       "missing": [
         ".claude/skills"
@@ -9443,6 +9478,7 @@
         "lib/kits/repo-mark.js",
         "lib/kits/surface.js",
         "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/estate-created-lists.test.mjs"
@@ -10910,13 +10946,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/file-deck.test.mjs",
@@ -11410,7 +11440,6 @@
         "docs/envelopes/schemas/passage-reading-v1.schema.json",
         "docs/envelopes/schemas/profiles/approval-v1.schema.json",
         "docs/envelopes/schemas/profiles/branch-review-v1.schema.json",
-        "docs/envelopes/schemas/profiles/inquiry-v1.schema.json",
         "docs/envelopes/schemas/surface-v2.schema.json",
         "docs/envelopes/schemas/workbook-extract-v1.schema.json",
         "docs/envelopes/schemas/workbook-extract-v2.schema.json",
@@ -11431,6 +11460,7 @@
         "docs/prototypes/content-maturity.html",
         "docs/prototypes/doc-call-edit-list-options.html",
         "docs/prototypes/docs-held-ideas.json",
+        "docs/prototypes/finds-row-ideas.json",
         "docs/prototypes/forms-tab-ideas.json",
         "docs/prototypes/harness-map-ideas.json",
         "docs/prototypes/harness-map.html",
@@ -11667,6 +11697,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -11794,6 +11825,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -11896,6 +11928,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -12014,6 +12047,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -12343,6 +12377,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -12387,7 +12422,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -12403,6 +12438,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -12674,7 +12710,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -12702,6 +12737,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -12999,13 +13035,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/gh-transfer.test.mjs",
@@ -13022,13 +13052,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/git-attributes-kit.test.mjs",
@@ -13049,12 +13073,6 @@
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -13075,12 +13093,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -13109,12 +13121,6 @@
       "missing": [],
       "opaque": [
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -13410,6 +13416,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -13508,7 +13515,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -13525,6 +13531,7 @@
         "pages/repo-atlas.html",
         "pages/review.html",
         "pages/session.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -13555,12 +13562,6 @@
       "missing": [],
       "opaque": [
         "subprocess:execFileSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -13764,12 +13765,16 @@
         "skills/agents/icons/closer.svg",
         "skills/agents/icons/conservator.svg",
         "skills/agents/icons/counterexample-hunter.svg",
+        "skills/agents/icons/docent-critic.svg",
         "skills/agents/icons/house-style-critic.svg",
         "skills/agents/icons/novice-reader.svg",
         "skills/agents/icons/owner-proxy.svg",
         "skills/agents/icons/peeves-critic.svg",
         "skills/agents/icons/radical-editor.svg",
-        "skills/agents/icons/source-historian.svg"
+        "skills/agents/icons/session-finder.svg",
+        "skills/agents/icons/source-historian.svg",
+        "skills/agents/icons/term-explorer.svg",
+        "skills/agents/icons/work-caster.svg"
       ],
       "directories": [
         "docs/favicons/map",
@@ -13852,24 +13857,36 @@
         "lib/kits/inquiry-records.js",
         "node/repo-root.mjs",
         "node/test/inquiry-records.test.mjs",
+        "tracker/inquiries/activity-scope-51a6xp.md",
+        "tracker/inquiries/app-link-drop-jur75f.md",
         "tracker/inquiries/bake-off-name-tqikya.md",
+        "tracker/inquiries/branch-sessions-kwcu6s.md",
+        "tracker/inquiries/calls-docs-list-2cdqyz.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
         "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
+        "tracker/inquiries/content-maturity-wh334c.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
         "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
+        "tracker/inquiries/held-edits-on-doc-zlv2yt.md",
         "tracker/inquiries/inquiries-tasks-view-zue48d.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
         "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/list-grouping-crz1pn.md",
+        "tracker/inquiries/local-work-layout-egsu2t.md",
         "tracker/inquiries/observable-summary-bcozwv.md",
+        "tracker/inquiries/one-turn-view-mr3l9p.md",
+        "tracker/inquiries/page-changes-abbayb.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/proposals-view-yynhy3.md",
+        "tracker/inquiries/record-addresses-j78nq4.md",
+        "tracker/inquiries/refresh-shortcut-k8qopw.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
         "tracker/inquiries/session-survey-i2lak7.md",
         "tracker/inquiries/sessions-list-table-0pgckp.md",
@@ -13877,6 +13894,8 @@
         "tracker/inquiries/shortcut-steps-6mfhvn.md",
         "tracker/inquiries/talk-pages-v7nh3z.md",
         "tracker/inquiries/test-selection-70dgil.md",
+        "tracker/inquiries/testing-observability-qo80qk.md",
+        "tracker/inquiries/testing-performance-3bap0x.md",
         "tracker/inquiries/topics-view-b7jhda.md",
         "tracker/inquiries/unclaimed-docs-i3r4dt.md",
         "tracker/inquiries/working-mandate-dc3kp8.md",
@@ -14235,6 +14254,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -14329,13 +14349,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/land-parity.test.mjs",
@@ -14567,6 +14581,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -14947,7 +14962,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -14975,6 +14989,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -15337,12 +15352,16 @@
         "skills/agents/icons/closer.svg",
         "skills/agents/icons/conservator.svg",
         "skills/agents/icons/counterexample-hunter.svg",
+        "skills/agents/icons/docent-critic.svg",
         "skills/agents/icons/house-style-critic.svg",
         "skills/agents/icons/novice-reader.svg",
         "skills/agents/icons/owner-proxy.svg",
         "skills/agents/icons/peeves-critic.svg",
         "skills/agents/icons/radical-editor.svg",
+        "skills/agents/icons/session-finder.svg",
         "skills/agents/icons/source-historian.svg",
+        "skills/agents/icons/term-explorer.svg",
+        "skills/agents/icons/work-caster.svg",
         "skills/hooks/hooks.json"
       ],
       "directories": [],
@@ -15566,6 +15585,7 @@
         "data/checks-reading/explanations.csv",
         "data/csv-census.csv",
         "docs/CONVERSATION.md",
+        "docs/agents.csv",
         "docs/aims-goals.csv",
         "docs/aims-initiatives.csv",
         "docs/aims-reading.csv",
@@ -16204,7 +16224,6 @@
         "docs/envelopes/schemas/profiles",
         "docs/envelopes/schemas/profiles/approval-v1.schema.json",
         "docs/envelopes/schemas/profiles/branch-review-v1.schema.json",
-        "docs/envelopes/schemas/profiles/inquiry-v1.schema.json",
         "docs/envelopes/schemas/surface-v2.schema.json",
         "docs/envelopes/schemas/workbook-extract-v1.schema.json",
         "docs/envelopes/schemas/workbook-extract-v2.schema.json",
@@ -16432,6 +16451,7 @@
         "docs/prototypes/content-maturity.html",
         "docs/prototypes/doc-call-edit-list-options.html",
         "docs/prototypes/docs-held-ideas.json",
+        "docs/prototypes/finds-row-ideas.json",
         "docs/prototypes/forms-tab-ideas.json",
         "docs/prototypes/harness-map-ideas.json",
         "docs/prototypes/harness-map.html",
@@ -16737,6 +16757,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -16877,6 +16898,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -16979,6 +17001,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -17098,6 +17121,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -17438,6 +17462,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -17482,7 +17507,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -17498,6 +17523,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -17803,7 +17829,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -17836,6 +17861,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -18102,22 +18128,30 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/icons",
         "skills/agents/icons/closer.svg",
         "skills/agents/icons/conservator.svg",
         "skills/agents/icons/counterexample-hunter.svg",
+        "skills/agents/icons/docent-critic.svg",
         "skills/agents/icons/house-style-critic.svg",
         "skills/agents/icons/novice-reader.svg",
         "skills/agents/icons/owner-proxy.svg",
         "skills/agents/icons/peeves-critic.svg",
         "skills/agents/icons/radical-editor.svg",
+        "skills/agents/icons/session-finder.svg",
         "skills/agents/icons/source-historian.svg",
+        "skills/agents/icons/term-explorer.svg",
+        "skills/agents/icons/work-caster.svg",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/apple-shortcuts-actions",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/apple-shortcuts-actions/assets",
@@ -18162,6 +18196,8 @@
         "skills/doc-craft/binding/vocab.tsv",
         "skills/doc-craft/references",
         "skills/doc-craft/references/minimal-edit.md",
+        "skills/docent",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link",
@@ -18177,6 +18213,8 @@
         "skills/file-retrieval/corpus_search.py",
         "skills/file-retrieval/read_doc.py",
         "skills/file-retrieval/sources.csv",
+        "skills/find-session",
+        "skills/find-session/SKILL.md",
         "skills/gold-set",
         "skills/gold-set/SKILL.md",
         "skills/hooks",
@@ -18292,6 +18330,8 @@
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement",
+        "skills/process-improvement/SKILL.md",
         "skills/programs",
         "skills/programs/SKILL.md",
         "skills/programs/program.py",
@@ -18350,6 +18390,8 @@
         "skills/tend/__pycache__/findings.cpython-314.pyc",
         "skills/tend/branches.py",
         "skills/tend/findings.py",
+        "skills/term-explorer",
+        "skills/term-explorer/SKILL.md",
         "skills/tree",
         "skills/tree/SKILL.md",
         "skills/user-calls",
@@ -18365,6 +18407,10 @@
         "skills/web-tools-app/SKILL.md",
         "skills/windows-powershell",
         "skills/windows-powershell/SKILL.md",
+        "skills/work-caster",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint",
+        "skills/writing-sprint/SKILL.md",
         "tracker",
         "tracker/assessments",
         "tracker/assessments/2026-08-07.json",
@@ -18372,31 +18418,46 @@
         "tracker/board.csv",
         "tracker/board.md",
         "tracker/inquiries",
+        "tracker/inquiries/activity-scope-51a6xp.md",
+        "tracker/inquiries/app-link-drop-jur75f.md",
         "tracker/inquiries/bake-off-name-tqikya.md",
+        "tracker/inquiries/branch-sessions-kwcu6s.md",
+        "tracker/inquiries/calls-docs-list-2cdqyz.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
         "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
+        "tracker/inquiries/content-maturity-wh334c.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
         "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
+        "tracker/inquiries/held-edits-on-doc-zlv2yt.md",
         "tracker/inquiries/inquiries-tasks-view-zue48d.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
         "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/list-grouping-crz1pn.md",
+        "tracker/inquiries/local-work-layout-egsu2t.md",
         "tracker/inquiries/materials",
         "tracker/inquiries/materials/environment-in-harness",
         "tracker/inquiries/materials/environment-in-harness/README.md",
         "tracker/inquiries/materials/environment-in-harness/features-draft.csv",
         "tracker/inquiries/materials/environment-in-harness/section-verdicts.md",
+        "tracker/inquiries/materials/topics-view-b7jhda",
+        "tracker/inquiries/materials/topics-view-b7jhda/codebook.md",
+        "tracker/inquiries/materials/topics-view-b7jhda/history.md",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt/unclaimed.txt",
         "tracker/inquiries/observable-summary-bcozwv.md",
+        "tracker/inquiries/one-turn-view-mr3l9p.md",
+        "tracker/inquiries/page-changes-abbayb.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/proposals-view-yynhy3.md",
+        "tracker/inquiries/record-addresses-j78nq4.md",
+        "tracker/inquiries/refresh-shortcut-k8qopw.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
         "tracker/inquiries/session-survey-i2lak7.md",
         "tracker/inquiries/sessions-list-table-0pgckp.md",
@@ -18404,6 +18465,8 @@
         "tracker/inquiries/shortcut-steps-6mfhvn.md",
         "tracker/inquiries/talk-pages-v7nh3z.md",
         "tracker/inquiries/test-selection-70dgil.md",
+        "tracker/inquiries/testing-observability-qo80qk.md",
+        "tracker/inquiries/testing-performance-3bap0x.md",
         "tracker/inquiries/topics-view-b7jhda.md",
         "tracker/inquiries/unclaimed-docs-i3r4dt.md",
         "tracker/inquiries/working-mandate-dc3kp8.md",
@@ -18719,12 +18782,14 @@
         "skills/doc-craft",
         "skills/doc-craft/binding",
         "skills/doc-craft/references",
+        "skills/docent",
         "skills/document-visual-mapping",
         "skills/drop-link",
         "skills/excel-com",
         "skills/exemplars",
         "skills/facets",
         "skills/file-retrieval",
+        "skills/find-session",
         "skills/gold-set",
         "skills/hooks",
         "skills/hooks/__pycache__",
@@ -18755,6 +18820,7 @@
         "skills/phosphor-icons/references",
         "skills/power-query",
         "skills/powershell-ise-theming",
+        "skills/process-improvement",
         "skills/programs",
         "skills/reduction-panel",
         "skills/reorient-me",
@@ -18781,6 +18847,7 @@
         "skills/tasks",
         "skills/tend",
         "skills/tend/__pycache__",
+        "skills/term-explorer",
         "skills/tree",
         "skills/user-calls",
         "skills/user-calls/__pycache__",
@@ -18788,11 +18855,14 @@
         "skills/wayback",
         "skills/web-tools-app",
         "skills/windows-powershell",
+        "skills/work-caster",
+        "skills/writing-sprint",
         "tracker",
         "tracker/assessments",
         "tracker/inquiries",
         "tracker/inquiries/materials",
         "tracker/inquiries/materials/environment-in-harness",
+        "tracker/inquiries/materials/topics-view-b7jhda",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt",
         "tracker/tasks",
         "userscripts",
@@ -19645,7 +19715,6 @@
         "docs/envelopes/schemas/profiles",
         "docs/envelopes/schemas/profiles/approval-v1.schema.json",
         "docs/envelopes/schemas/profiles/branch-review-v1.schema.json",
-        "docs/envelopes/schemas/profiles/inquiry-v1.schema.json",
         "docs/envelopes/schemas/surface-v2.schema.json",
         "docs/envelopes/schemas/workbook-extract-v1.schema.json",
         "docs/envelopes/schemas/workbook-extract-v2.schema.json",
@@ -19873,6 +19942,7 @@
         "docs/prototypes/content-maturity.html",
         "docs/prototypes/doc-call-edit-list-options.html",
         "docs/prototypes/docs-held-ideas.json",
+        "docs/prototypes/finds-row-ideas.json",
         "docs/prototypes/forms-tab-ideas.json",
         "docs/prototypes/harness-map-ideas.json",
         "docs/prototypes/harness-map.html",
@@ -20178,6 +20248,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -20318,6 +20389,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -20420,6 +20492,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -20539,6 +20612,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -20879,6 +20953,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -20923,7 +20998,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -20939,6 +21014,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -21244,7 +21320,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -21277,6 +21352,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -21543,22 +21619,30 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/icons",
         "skills/agents/icons/closer.svg",
         "skills/agents/icons/conservator.svg",
         "skills/agents/icons/counterexample-hunter.svg",
+        "skills/agents/icons/docent-critic.svg",
         "skills/agents/icons/house-style-critic.svg",
         "skills/agents/icons/novice-reader.svg",
         "skills/agents/icons/owner-proxy.svg",
         "skills/agents/icons/peeves-critic.svg",
         "skills/agents/icons/radical-editor.svg",
+        "skills/agents/icons/session-finder.svg",
         "skills/agents/icons/source-historian.svg",
+        "skills/agents/icons/term-explorer.svg",
+        "skills/agents/icons/work-caster.svg",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/apple-shortcuts-actions",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/apple-shortcuts-actions/assets",
@@ -21603,6 +21687,8 @@
         "skills/doc-craft/binding/vocab.tsv",
         "skills/doc-craft/references",
         "skills/doc-craft/references/minimal-edit.md",
+        "skills/docent",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link",
@@ -21618,6 +21704,8 @@
         "skills/file-retrieval/corpus_search.py",
         "skills/file-retrieval/read_doc.py",
         "skills/file-retrieval/sources.csv",
+        "skills/find-session",
+        "skills/find-session/SKILL.md",
         "skills/gold-set",
         "skills/gold-set/SKILL.md",
         "skills/hooks",
@@ -21733,6 +21821,8 @@
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement",
+        "skills/process-improvement/SKILL.md",
         "skills/programs",
         "skills/programs/SKILL.md",
         "skills/programs/program.py",
@@ -21791,6 +21881,8 @@
         "skills/tend/__pycache__/findings.cpython-314.pyc",
         "skills/tend/branches.py",
         "skills/tend/findings.py",
+        "skills/term-explorer",
+        "skills/term-explorer/SKILL.md",
         "skills/tree",
         "skills/tree/SKILL.md",
         "skills/user-calls",
@@ -21806,6 +21898,10 @@
         "skills/web-tools-app/SKILL.md",
         "skills/windows-powershell",
         "skills/windows-powershell/SKILL.md",
+        "skills/work-caster",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint",
+        "skills/writing-sprint/SKILL.md",
         "tracker",
         "tracker/assessments",
         "tracker/assessments/2026-08-07.json",
@@ -21813,31 +21909,46 @@
         "tracker/board.csv",
         "tracker/board.md",
         "tracker/inquiries",
+        "tracker/inquiries/activity-scope-51a6xp.md",
+        "tracker/inquiries/app-link-drop-jur75f.md",
         "tracker/inquiries/bake-off-name-tqikya.md",
+        "tracker/inquiries/branch-sessions-kwcu6s.md",
+        "tracker/inquiries/calls-docs-list-2cdqyz.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
         "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
+        "tracker/inquiries/content-maturity-wh334c.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
         "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
+        "tracker/inquiries/held-edits-on-doc-zlv2yt.md",
         "tracker/inquiries/inquiries-tasks-view-zue48d.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
         "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/list-grouping-crz1pn.md",
+        "tracker/inquiries/local-work-layout-egsu2t.md",
         "tracker/inquiries/materials",
         "tracker/inquiries/materials/environment-in-harness",
         "tracker/inquiries/materials/environment-in-harness/README.md",
         "tracker/inquiries/materials/environment-in-harness/features-draft.csv",
         "tracker/inquiries/materials/environment-in-harness/section-verdicts.md",
+        "tracker/inquiries/materials/topics-view-b7jhda",
+        "tracker/inquiries/materials/topics-view-b7jhda/codebook.md",
+        "tracker/inquiries/materials/topics-view-b7jhda/history.md",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt/unclaimed.txt",
         "tracker/inquiries/observable-summary-bcozwv.md",
+        "tracker/inquiries/one-turn-view-mr3l9p.md",
+        "tracker/inquiries/page-changes-abbayb.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/proposals-view-yynhy3.md",
+        "tracker/inquiries/record-addresses-j78nq4.md",
+        "tracker/inquiries/refresh-shortcut-k8qopw.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
         "tracker/inquiries/session-survey-i2lak7.md",
         "tracker/inquiries/sessions-list-table-0pgckp.md",
@@ -21845,6 +21956,8 @@
         "tracker/inquiries/shortcut-steps-6mfhvn.md",
         "tracker/inquiries/talk-pages-v7nh3z.md",
         "tracker/inquiries/test-selection-70dgil.md",
+        "tracker/inquiries/testing-observability-qo80qk.md",
+        "tracker/inquiries/testing-performance-3bap0x.md",
         "tracker/inquiries/topics-view-b7jhda.md",
         "tracker/inquiries/unclaimed-docs-i3r4dt.md",
         "tracker/inquiries/working-mandate-dc3kp8.md",
@@ -22226,12 +22339,14 @@
         "skills/doc-craft",
         "skills/doc-craft/binding",
         "skills/doc-craft/references",
+        "skills/docent",
         "skills/document-visual-mapping",
         "skills/drop-link",
         "skills/excel-com",
         "skills/exemplars",
         "skills/facets",
         "skills/file-retrieval",
+        "skills/find-session",
         "skills/gold-set",
         "skills/hooks",
         "skills/hooks/__pycache__",
@@ -22262,6 +22377,7 @@
         "skills/phosphor-icons/references",
         "skills/power-query",
         "skills/powershell-ise-theming",
+        "skills/process-improvement",
         "skills/programs",
         "skills/reduction-panel",
         "skills/reorient-me",
@@ -22288,6 +22404,7 @@
         "skills/tasks",
         "skills/tend",
         "skills/tend/__pycache__",
+        "skills/term-explorer",
         "skills/tree",
         "skills/user-calls",
         "skills/user-calls/__pycache__",
@@ -22295,11 +22412,14 @@
         "skills/wayback",
         "skills/web-tools-app",
         "skills/windows-powershell",
+        "skills/work-caster",
+        "skills/writing-sprint",
         "tracker",
         "tracker/assessments",
         "tracker/inquiries",
         "tracker/inquiries/materials",
         "tracker/inquiries/materials/environment-in-harness",
+        "tracker/inquiries/materials/topics-view-b7jhda",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt",
         "tracker/tasks",
         "userscripts",
@@ -22410,13 +22530,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/no-own-cdn.test.mjs",
@@ -22782,6 +22896,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -22905,6 +23020,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -23007,6 +23123,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -23125,6 +23242,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -23439,6 +23557,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -23483,7 +23602,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -23499,6 +23618,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -23763,7 +23883,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -23791,6 +23910,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -24225,6 +24345,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -24351,7 +24472,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -24384,6 +24504,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -24555,7 +24676,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -24572,6 +24692,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -24640,13 +24761,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/page-targets.test.mjs",
@@ -24756,13 +24871,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/path-picker.test.mjs",
@@ -24898,13 +25007,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/pivot.test.mjs",
@@ -24985,6 +25088,7 @@
         "skills/doc-craft/binding/vocab.tsv",
         "skills/doc-craft/references",
         "skills/doc-craft/references/minimal-edit.md",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link/SKILL.md",
         "skills/excel-com/SKILL.md",
@@ -24994,6 +25098,7 @@
         "skills/file-retrieval/corpus_search.py",
         "skills/file-retrieval/read_doc.py",
         "skills/file-retrieval/sources.csv",
+        "skills/find-session/SKILL.md",
         "skills/gold-set/SKILL.md",
         "skills/html-style/SKILL.md",
         "skills/html-style/references",
@@ -25046,6 +25151,7 @@
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement/SKILL.md",
         "skills/programs/SKILL.md",
         "skills/programs/program.py",
         "skills/reduction-panel/SKILL.md",
@@ -25080,6 +25186,7 @@
         "skills/tend/__pycache__/findings.cpython-314.pyc",
         "skills/tend/branches.py",
         "skills/tend/findings.py",
+        "skills/term-explorer/SKILL.md",
         "skills/tree/SKILL.md",
         "skills/user-calls/SKILL.md",
         "skills/user-calls/__pycache__",
@@ -25088,7 +25195,9 @@
         "skills/userscripts/SKILL.md",
         "skills/wayback/SKILL.md",
         "skills/web-tools-app/SKILL.md",
-        "skills/windows-powershell/SKILL.md"
+        "skills/windows-powershell/SKILL.md",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint/SKILL.md"
       ],
       "directories": [
         "skills/apple-shortcuts-actions",
@@ -25109,12 +25218,14 @@
         "skills/doc-craft",
         "skills/doc-craft/binding",
         "skills/doc-craft/references",
+        "skills/docent",
         "skills/document-visual-mapping",
         "skills/drop-link",
         "skills/excel-com",
         "skills/exemplars",
         "skills/facets",
         "skills/file-retrieval",
+        "skills/find-session",
         "skills/gold-set",
         "skills/html-style",
         "skills/html-style/references",
@@ -25143,6 +25254,7 @@
         "skills/phosphor-icons/references",
         "skills/power-query",
         "skills/powershell-ise-theming",
+        "skills/process-improvement",
         "skills/programs",
         "skills/reduction-panel",
         "skills/reorient-me",
@@ -25169,13 +25281,16 @@
         "skills/tasks",
         "skills/tend",
         "skills/tend/__pycache__",
+        "skills/term-explorer",
         "skills/tree",
         "skills/user-calls",
         "skills/user-calls/__pycache__",
         "skills/userscripts",
         "skills/wayback",
         "skills/web-tools-app",
-        "skills/windows-powershell"
+        "skills/windows-powershell",
+        "skills/work-caster",
+        "skills/writing-sprint"
       ],
       "missing": [],
       "opaque": []
@@ -25249,12 +25364,16 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/apple-shortcuts-actions",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/bake-page",
@@ -25279,6 +25398,8 @@
         "skills/doc-audit/SKILL.md",
         "skills/doc-craft",
         "skills/doc-craft/SKILL.md",
+        "skills/docent",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link",
@@ -25291,6 +25412,8 @@
         "skills/facets/SKILL.md",
         "skills/file-retrieval",
         "skills/file-retrieval/SKILL.md",
+        "skills/find-session",
+        "skills/find-session/SKILL.md",
         "skills/gold-set",
         "skills/gold-set/SKILL.md",
         "skills/hooks/SKILL.md",
@@ -25333,6 +25456,8 @@
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement",
+        "skills/process-improvement/SKILL.md",
         "skills/programs",
         "skills/programs/SKILL.md",
         "skills/reduction-panel",
@@ -25382,6 +25507,8 @@
         "skills/tasks/build-board.py",
         "skills/tend",
         "skills/tend/SKILL.md",
+        "skills/term-explorer",
+        "skills/term-explorer/SKILL.md",
         "skills/tree",
         "skills/tree/SKILL.md",
         "skills/user-calls",
@@ -25393,7 +25520,11 @@
         "skills/web-tools-app",
         "skills/web-tools-app/SKILL.md",
         "skills/windows-powershell",
-        "skills/windows-powershell/SKILL.md"
+        "skills/windows-powershell/SKILL.md",
+        "skills/work-caster",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint",
+        "skills/writing-sprint/SKILL.md"
       ],
       "directories": [
         "skills",
@@ -25601,6 +25732,33 @@
       ]
     },
     {
+      "path": "node/test/program-session-search.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/alpineComponents/program.js",
+        "lib/gh-api.js",
+        "lib/kits/csv.js",
+        "lib/kits/notes.js",
+        "lib/kits/repo-address.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/program-session-search.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
+    },
+    {
       "path": "node/test/program-view.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -25711,11 +25869,11 @@
         "pages/branch.html",
         "pages/chat-results.html",
         "pages/data-view.html",
-        "pages/inquiry.html",
         "pages/news/news.html",
         "pages/pages.csv",
         "pages/passage-reader.html",
         "pages/session.html",
+        "pages/shortcut-errand.html",
         "pages/shorter.html",
         "pages/skill-lab.html",
         "pages/standing.html",
@@ -25750,13 +25908,17 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/icons",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/bake-page/SKILL.md",
         "skills/caveman/SKILL.md",
@@ -25772,12 +25934,14 @@
         "skills/doc-audit/SKILL.md",
         "skills/doc-craft",
         "skills/doc-craft/SKILL.md",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link/SKILL.md",
         "skills/excel-com/SKILL.md",
         "skills/exemplars/SKILL.md",
         "skills/facets/SKILL.md",
         "skills/file-retrieval/SKILL.md",
+        "skills/find-session/SKILL.md",
         "skills/gold-set",
         "skills/gold-set/SKILL.md",
         "skills/hooks",
@@ -25804,6 +25968,8 @@
         "skills/phosphor-icons/SKILL.md",
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement",
+        "skills/process-improvement/SKILL.md",
         "skills/programs/SKILL.md",
         "skills/reduction-panel/SKILL.md",
         "skills/reorient-me/SKILL.md",
@@ -25835,6 +26001,8 @@
         "skills/tasks/SKILL.md",
         "skills/tend",
         "skills/tend/SKILL.md",
+        "skills/term-explorer",
+        "skills/term-explorer/SKILL.md",
         "skills/tree/SKILL.md",
         "skills/user-calls",
         "skills/user-calls/SKILL.md",
@@ -25843,6 +26011,9 @@
         "skills/wayback/SKILL.md",
         "skills/web-tools-app/SKILL.md",
         "skills/windows-powershell/SKILL.md",
+        "skills/work-caster",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint/SKILL.md",
         "tracker/board.csv",
         "tracker/tasks/test-selection-by-reach-p2xtc5.md"
       ],
@@ -25866,6 +26037,7 @@
         "skills/hooks",
         "skills/html-style",
         "skills/look-markers",
+        "skills/process-improvement",
         "skills/scour",
         "skills/screenshot-review",
         "skills/show-diff",
@@ -25873,8 +26045,10 @@
         "skills/source-anchored-xlsx",
         "skills/source-anchoring",
         "skills/tend",
+        "skills/term-explorer",
         "skills/user-calls",
-        "skills/wayback"
+        "skills/wayback",
+        "skills/work-caster"
       ],
       "missing": [],
       "opaque": []
@@ -26005,7 +26179,6 @@
         "docs/envelopes/schemas/passage-reading-v1.schema.json",
         "docs/envelopes/schemas/profiles/approval-v1.schema.json",
         "docs/envelopes/schemas/profiles/branch-review-v1.schema.json",
-        "docs/envelopes/schemas/profiles/inquiry-v1.schema.json",
         "docs/envelopes/schemas/surface-v2.schema.json",
         "docs/envelopes/schemas/workbook-extract-v1.schema.json",
         "docs/envelopes/schemas/workbook-extract-v2.schema.json",
@@ -26071,6 +26244,7 @@
         "docs/prototypes/code-comments-ideas.json",
         "docs/prototypes/content-maturity-ideas.json",
         "docs/prototypes/docs-held-ideas.json",
+        "docs/prototypes/finds-row-ideas.json",
         "docs/prototypes/forms-tab-ideas.json",
         "docs/prototypes/harness-map-ideas.json",
         "docs/prototypes/md-edit-ideas.json",
@@ -26334,6 +26508,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -26461,6 +26636,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -26563,6 +26739,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -26681,6 +26858,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -26990,6 +27168,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -27032,7 +27211,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -27048,6 +27227,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -27319,7 +27499,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -27348,6 +27527,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -27456,12 +27636,16 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/atomic-decomposition/SKILL.md",
         "skills/bake-page/SKILL.md",
@@ -27478,6 +27662,7 @@
         "skills/doc-audit/SKILL.md",
         "skills/doc-craft/SKILL.md",
         "skills/doc-craft/binding/runs.csv",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link/SKILL.md",
         "skills/excel-com/SKILL.md",
@@ -27485,6 +27670,7 @@
         "skills/facets/SKILL.md",
         "skills/file-retrieval/SKILL.md",
         "skills/file-retrieval/sources.csv",
+        "skills/find-session/SKILL.md",
         "skills/gold-set/SKILL.md",
         "skills/hooks/account-skills.py",
         "skills/hooks/acronym-hint.py",
@@ -27549,6 +27735,7 @@
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement/SKILL.md",
         "skills/programs/SKILL.md",
         "skills/question-margin/SKILL.md",
         "skills/reduction-panel/SKILL.md",
@@ -27579,12 +27766,15 @@
         "skills/tasks/SKILL.md",
         "skills/tasks/build-board.py",
         "skills/tend/SKILL.md",
+        "skills/term-explorer/SKILL.md",
         "skills/tree/SKILL.md",
         "skills/user-calls/SKILL.md",
         "skills/userscripts/SKILL.md",
         "skills/wayback/SKILL.md",
         "skills/web-tools-app/SKILL.md",
         "skills/windows-powershell/SKILL.md",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint/SKILL.md",
         "tracker",
         "tracker/board-tags.csv",
         "tracker/board.csv",
@@ -28209,6 +28399,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -28311,6 +28502,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -28429,6 +28621,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -28742,6 +28935,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -28784,7 +28978,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -28800,6 +28994,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -29096,13 +29291,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/root-has-prune.test.mjs",
@@ -29120,13 +29309,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/route-join.test.mjs",
@@ -29408,7 +29591,7 @@
       ]
     },
     {
-      "path": "node/test/session-calls-deck.test.mjs",
+      "path": "node/test/session-call-redirect.test.mjs",
       "complete": true,
       "exit_code": 0,
       "elapsed_ms": null,
@@ -29420,9 +29603,10 @@
         "lib/kits/repo-address.js",
         "lib/kits/repo-sessions-cache.js",
         "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
-        "node/test/session-calls-deck.test.mjs"
+        "node/test/session-call-redirect.test.mjs"
       ],
       "directories": [],
       "missing": [],
@@ -29444,10 +29628,8 @@
         "lib/alpineComponents/session-brief.js",
         "lib/gh-api.js",
         "lib/kits/closing-state.js",
-        "lib/kits/linked-swiper.js",
         "lib/kits/repo-address.js",
         "lib/kits/repo-sessions-cache.js",
-        "lib/kits/swipe-deck.js",
         "lib/kits/traffic.js",
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
@@ -29573,13 +29755,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/session-export-open.test.mjs",
@@ -29626,13 +29802,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/session-files.test.mjs",
@@ -29753,6 +29923,28 @@
       ],
       "directories": [],
       "missing": [],
+      "opaque": []
+    },
+    {
+      "path": "node/test/session-marks.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/alpineComponents/branch-brief.js",
+        "lib/alpineComponents/estate.js",
+        "lib/gh-api.js",
+        "lib/gh-boot.js",
+        "lib/kits/claude-mark.js",
+        "lib/kits/session-marks.js",
+        "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/session-marks.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
       "opaque": [],
       "module_misses": [
         {
@@ -29847,12 +30039,6 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
-      ],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
       ]
     },
     {
@@ -29986,13 +30172,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/session-usage.test.mjs",
@@ -30010,13 +30190,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/session-views.test.mjs",
@@ -30149,13 +30323,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-app-view-mark.test.mjs",
@@ -30178,13 +30346,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-board-review.test.mjs",
@@ -30205,13 +30367,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-branch-addresses.test.mjs",
@@ -30232,13 +30388,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-errands.test.mjs",
@@ -30259,13 +30409,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-freshness.test.mjs",
@@ -30286,13 +30430,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-full-app.test.mjs",
@@ -30313,13 +30451,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-gallery-order.test.mjs",
@@ -30340,13 +30472,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-hidden.test.mjs",
@@ -30367,13 +30493,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-intake.test.mjs",
@@ -30423,13 +30543,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-powershell-intake.test.mjs",
@@ -30483,13 +30597,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-repos.test.mjs",
@@ -30510,13 +30618,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-routing.test.mjs",
@@ -30537,13 +30639,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shell-satellites.test.mjs",
@@ -30565,13 +30661,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/shortcut-evidence.test.mjs",
@@ -30723,12 +30813,14 @@
         "skills/design-sprint/SKILL.md",
         "skills/doc-audit/SKILL.md",
         "skills/doc-craft/SKILL.md",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link/SKILL.md",
         "skills/excel-com/SKILL.md",
         "skills/exemplars/SKILL.md",
         "skills/facets/SKILL.md",
         "skills/file-retrieval/SKILL.md",
+        "skills/find-session/SKILL.md",
         "skills/gold-set/SKILL.md",
         "skills/hooks/SKILL.md",
         "skills/html-style/SKILL.md",
@@ -30753,6 +30845,7 @@
         "skills/phosphor-icons/SKILL.md",
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement/SKILL.md",
         "skills/programs/SKILL.md",
         "skills/reduction-panel/SKILL.md",
         "skills/reorient-me/SKILL.md",
@@ -30777,12 +30870,15 @@
         "skills/succinct-text/SKILL.md",
         "skills/tasks/SKILL.md",
         "skills/tend/SKILL.md",
+        "skills/term-explorer/SKILL.md",
         "skills/tree/SKILL.md",
         "skills/user-calls/SKILL.md",
         "skills/userscripts/SKILL.md",
         "skills/wayback/SKILL.md",
         "skills/web-tools-app/SKILL.md",
-        "skills/windows-powershell/SKILL.md"
+        "skills/windows-powershell/SKILL.md",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint/SKILL.md"
       ],
       "directories": [
         "archive/skills",
@@ -31395,7 +31491,6 @@
         "docs/envelopes/schemas/passage-reading-v1.schema.json",
         "docs/envelopes/schemas/profiles/approval-v1.schema.json",
         "docs/envelopes/schemas/profiles/branch-review-v1.schema.json",
-        "docs/envelopes/schemas/profiles/inquiry-v1.schema.json",
         "docs/envelopes/schemas/surface-v2.schema.json",
         "docs/envelopes/schemas/workbook-extract-v1.schema.json",
         "docs/envelopes/schemas/workbook-extract-v2.schema.json",
@@ -31605,6 +31700,7 @@
         "docs/prototypes/content-maturity.html",
         "docs/prototypes/doc-call-edit-list-options.html",
         "docs/prototypes/docs-held-ideas.json",
+        "docs/prototypes/finds-row-ideas.json",
         "docs/prototypes/forms-tab-ideas.json",
         "docs/prototypes/harness-map-ideas.json",
         "docs/prototypes/harness-map.html",
@@ -31892,6 +31988,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -32024,6 +32121,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -32126,6 +32224,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -32244,6 +32343,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -32572,6 +32672,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -32616,7 +32717,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -32632,6 +32733,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -32921,7 +33023,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -32950,6 +33051,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -33143,21 +33245,29 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/icons/closer.svg",
         "skills/agents/icons/conservator.svg",
         "skills/agents/icons/counterexample-hunter.svg",
+        "skills/agents/icons/docent-critic.svg",
         "skills/agents/icons/house-style-critic.svg",
         "skills/agents/icons/novice-reader.svg",
         "skills/agents/icons/owner-proxy.svg",
         "skills/agents/icons/peeves-critic.svg",
         "skills/agents/icons/radical-editor.svg",
+        "skills/agents/icons/session-finder.svg",
         "skills/agents/icons/source-historian.svg",
+        "skills/agents/icons/term-explorer.svg",
+        "skills/agents/icons/work-caster.svg",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/apple-shortcuts-actions/assets/builder.js",
         "skills/bake-page/SKILL.md",
@@ -33184,6 +33294,7 @@
         "skills/doc-craft/binding/runs.csv",
         "skills/doc-craft/binding/vocab.tsv",
         "skills/doc-craft/references/minimal-edit.md",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link/SKILL.md",
         "skills/excel-com/SKILL.md",
@@ -33193,6 +33304,7 @@
         "skills/file-retrieval/corpus_search.py",
         "skills/file-retrieval/read_doc.py",
         "skills/file-retrieval/sources.csv",
+        "skills/find-session/SKILL.md",
         "skills/gold-set/SKILL.md",
         "skills/hooks/account-skills.py",
         "skills/hooks/acronym-hint.py",
@@ -33272,6 +33384,7 @@
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement/SKILL.md",
         "skills/programs/SKILL.md",
         "skills/programs/program.py",
         "skills/reduction-panel/SKILL.md",
@@ -33303,6 +33416,7 @@
         "skills/tend/SKILL.md",
         "skills/tend/branches.py",
         "skills/tend/findings.py",
+        "skills/term-explorer/SKILL.md",
         "skills/tree/SKILL.md",
         "skills/user-calls/SKILL.md",
         "skills/user-calls/user-call.py",
@@ -33310,32 +33424,48 @@
         "skills/wayback/SKILL.md",
         "skills/web-tools-app/SKILL.md",
         "skills/windows-powershell/SKILL.md",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint/SKILL.md",
         "tracker/assessments/2026-08-07.json",
         "tracker/board-tags.csv",
         "tracker/board.csv",
         "tracker/board.md",
+        "tracker/inquiries/activity-scope-51a6xp.md",
+        "tracker/inquiries/app-link-drop-jur75f.md",
         "tracker/inquiries/bake-off-name-tqikya.md",
+        "tracker/inquiries/branch-sessions-kwcu6s.md",
+        "tracker/inquiries/calls-docs-list-2cdqyz.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
         "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
+        "tracker/inquiries/content-maturity-wh334c.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
         "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
+        "tracker/inquiries/held-edits-on-doc-zlv2yt.md",
         "tracker/inquiries/inquiries-tasks-view-zue48d.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
         "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/list-grouping-crz1pn.md",
+        "tracker/inquiries/local-work-layout-egsu2t.md",
         "tracker/inquiries/materials/environment-in-harness/README.md",
         "tracker/inquiries/materials/environment-in-harness/features-draft.csv",
         "tracker/inquiries/materials/environment-in-harness/section-verdicts.md",
+        "tracker/inquiries/materials/topics-view-b7jhda/codebook.md",
+        "tracker/inquiries/materials/topics-view-b7jhda/history.md",
         "tracker/inquiries/materials/unclaimed-docs-i3r4dt/unclaimed.txt",
         "tracker/inquiries/observable-summary-bcozwv.md",
+        "tracker/inquiries/one-turn-view-mr3l9p.md",
+        "tracker/inquiries/page-changes-abbayb.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/proposals-view-yynhy3.md",
+        "tracker/inquiries/record-addresses-j78nq4.md",
+        "tracker/inquiries/refresh-shortcut-k8qopw.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
         "tracker/inquiries/session-survey-i2lak7.md",
         "tracker/inquiries/sessions-list-table-0pgckp.md",
@@ -33343,6 +33473,8 @@
         "tracker/inquiries/shortcut-steps-6mfhvn.md",
         "tracker/inquiries/talk-pages-v7nh3z.md",
         "tracker/inquiries/test-selection-70dgil.md",
+        "tracker/inquiries/testing-observability-qo80qk.md",
+        "tracker/inquiries/testing-performance-3bap0x.md",
         "tracker/inquiries/topics-view-b7jhda.md",
         "tracker/inquiries/unclaimed-docs-i3r4dt.md",
         "tracker/inquiries/working-mandate-dc3kp8.md",
@@ -33539,13 +33671,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/stage.test.mjs",
@@ -33877,6 +34003,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -33981,7 +34108,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -34009,6 +34135,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -34515,6 +34642,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -34593,7 +34721,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -34611,6 +34738,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -35238,6 +35366,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -35547,6 +35676,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -35589,7 +35719,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -35605,6 +35735,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -35828,13 +35959,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/text-fields-registry.test.mjs",
@@ -36132,6 +36257,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -36230,7 +36356,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -36248,6 +36373,7 @@
         "pages/review.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -36556,6 +36682,7 @@
         "node/render/scenarios/annotate-triple-tap.mjs",
         "node/render/scenarios/annotate-units-demo.mjs",
         "node/render/scenarios/app-deck-subject.mjs",
+        "node/render/scenarios/app-program-search.mjs",
         "node/render/scenarios/app-program-talk.mjs",
         "node/render/scenarios/app-waiting.mjs",
         "node/render/scenarios/approve-app-view.mjs",
@@ -36658,6 +36785,7 @@
         "node/render/scenarios/inspection-picture.mjs",
         "node/render/scenarios/jumpover-coverage.mjs",
         "node/render/scenarios/kind-labels-the-aim.mjs",
+        "node/render/scenarios/local-work.mjs",
         "node/render/scenarios/map-categories.mjs",
         "node/render/scenarios/map-context.mjs",
         "node/render/scenarios/map-data-census.mjs",
@@ -36776,6 +36904,7 @@
         "node/test/anchors.test.mjs",
         "node/test/annotate-section.test.mjs",
         "node/test/annotate.test.mjs",
+        "node/test/app-link-drop.mjs",
         "node/test/app-routes.test.mjs",
         "node/test/app-typeahead.mjs",
         "node/test/app-typeahead.test.mjs",
@@ -37105,6 +37234,7 @@
         "node/test/probes.test.mjs",
         "node/test/program-files.test.mjs",
         "node/test/program-report.test.mjs",
+        "node/test/program-session-search.test.mjs",
         "node/test/program-view.test.mjs",
         "node/test/programs-manifest.test.mjs",
         "node/test/prompt-link.test.mjs",
@@ -37149,7 +37279,7 @@
         "node/test/session-activity-hook.test.mjs",
         "node/test/session-branch-address.test.mjs",
         "node/test/session-brief.test.mjs",
-        "node/test/session-calls-deck.test.mjs",
+        "node/test/session-call-redirect.test.mjs",
         "node/test/session-calls-tab.test.mjs",
         "node/test/session-chrome-flow.mjs",
         "node/test/session-compaction.test.mjs",
@@ -37165,6 +37295,7 @@
         "node/test/session-head.test.mjs",
         "node/test/session-index.test.mjs",
         "node/test/session-main-turns.test.mjs",
+        "node/test/session-marks.test.mjs",
         "node/test/session-overflow-search.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
@@ -37489,12 +37620,16 @@
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
+        "skills/agents/docent-critic.md",
         "skills/agents/house-style-critic.md",
         "skills/agents/novice-reader.md",
         "skills/agents/owner-proxy.md",
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
+        "skills/agents/session-finder.md",
         "skills/agents/source-historian.md",
+        "skills/agents/term-explorer.md",
+        "skills/agents/work-caster.md",
         "skills/apple-shortcuts-actions/SKILL.md",
         "skills/bake-page/SKILL.md",
         "skills/bake-page/references/verify.md",
@@ -37510,12 +37645,14 @@
         "skills/doc-audit/SKILL.md",
         "skills/doc-craft/SKILL.md",
         "skills/doc-craft/references/minimal-edit.md",
+        "skills/docent/SKILL.md",
         "skills/document-visual-mapping/SKILL.md",
         "skills/drop-link/SKILL.md",
         "skills/excel-com/SKILL.md",
         "skills/exemplars/SKILL.md",
         "skills/facets/SKILL.md",
         "skills/file-retrieval/SKILL.md",
+        "skills/find-session/SKILL.md",
         "skills/gold-set/SKILL.md",
         "skills/hooks/account-skills.py",
         "skills/hooks/acronym-hint.py",
@@ -37586,6 +37723,7 @@
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
         "skills/powershell-ise-theming/SKILL.md",
+        "skills/process-improvement/SKILL.md",
         "skills/programs/SKILL.md",
         "skills/reduction-panel/SKILL.md",
         "skills/reorient-me/SKILL.md",
@@ -37611,33 +37749,50 @@
         "skills/succinct-text/SKILL.md",
         "skills/tasks/SKILL.md",
         "skills/tend/SKILL.md",
+        "skills/term-explorer/SKILL.md",
         "skills/tree/SKILL.md",
         "skills/user-calls/SKILL.md",
         "skills/userscripts/SKILL.md",
         "skills/wayback/SKILL.md",
         "skills/web-tools-app/SKILL.md",
         "skills/windows-powershell/SKILL.md",
+        "skills/work-caster/SKILL.md",
+        "skills/writing-sprint/SKILL.md",
         "tracker/board.md",
+        "tracker/inquiries/activity-scope-51a6xp.md",
+        "tracker/inquiries/app-link-drop-jur75f.md",
         "tracker/inquiries/bake-off-name-tqikya.md",
+        "tracker/inquiries/branch-sessions-kwcu6s.md",
+        "tracker/inquiries/calls-docs-list-2cdqyz.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
         "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
+        "tracker/inquiries/content-maturity-wh334c.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
         "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
+        "tracker/inquiries/held-edits-on-doc-zlv2yt.md",
         "tracker/inquiries/inquiries-tasks-view-zue48d.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
         "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/list-grouping-crz1pn.md",
+        "tracker/inquiries/local-work-layout-egsu2t.md",
         "tracker/inquiries/materials/environment-in-harness/README.md",
         "tracker/inquiries/materials/environment-in-harness/section-verdicts.md",
+        "tracker/inquiries/materials/topics-view-b7jhda/codebook.md",
+        "tracker/inquiries/materials/topics-view-b7jhda/history.md",
         "tracker/inquiries/observable-summary-bcozwv.md",
+        "tracker/inquiries/one-turn-view-mr3l9p.md",
+        "tracker/inquiries/page-changes-abbayb.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/proposals-view-yynhy3.md",
+        "tracker/inquiries/record-addresses-j78nq4.md",
+        "tracker/inquiries/refresh-shortcut-k8qopw.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
         "tracker/inquiries/session-survey-i2lak7.md",
         "tracker/inquiries/sessions-list-table-0pgckp.md",
@@ -37645,6 +37800,8 @@
         "tracker/inquiries/shortcut-steps-6mfhvn.md",
         "tracker/inquiries/talk-pages-v7nh3z.md",
         "tracker/inquiries/test-selection-70dgil.md",
+        "tracker/inquiries/testing-observability-qo80qk.md",
+        "tracker/inquiries/testing-performance-3bap0x.md",
         "tracker/inquiries/topics-view-b7jhda.md",
         "tracker/inquiries/unclaimed-docs-i3r4dt.md",
         "tracker/inquiries/working-mandate-dc3kp8.md",
@@ -38004,24 +38161,36 @@
         "node/repo-root.mjs",
         "node/test/tracker-inquiries.test.mjs",
         "tracker/inquiries",
+        "tracker/inquiries/activity-scope-51a6xp.md",
+        "tracker/inquiries/app-link-drop-jur75f.md",
         "tracker/inquiries/bake-off-name-tqikya.md",
+        "tracker/inquiries/branch-sessions-kwcu6s.md",
+        "tracker/inquiries/calls-docs-list-2cdqyz.md",
         "tracker/inquiries/caption-turn-links-f3li7v.md",
         "tracker/inquiries/closing-link-ygrtsa.md",
         "tracker/inquiries/compaction-conventions-11foo9.md",
+        "tracker/inquiries/content-maturity-wh334c.md",
         "tracker/inquiries/doc-staging-9v46bw.md",
         "tracker/inquiries/docs-observability-egsie4.md",
         "tracker/inquiries/environment-in-harness-swztcn.md",
         "tracker/inquiries/form-alignment-4enf7q.md",
         "tracker/inquiries/glossary-4xug5z.md",
         "tracker/inquiries/harness-realignment-p9qrku.md",
+        "tracker/inquiries/held-edits-on-doc-zlv2yt.md",
         "tracker/inquiries/inquiries-tasks-view-zue48d.md",
         "tracker/inquiries/inquiry-branch-f1qjbx.md",
         "tracker/inquiries/inquiry-process-0pwst1.md",
         "tracker/inquiries/inquiry-view-44hnm1.md",
+        "tracker/inquiries/list-grouping-crz1pn.md",
+        "tracker/inquiries/local-work-layout-egsu2t.md",
         "tracker/inquiries/observable-summary-bcozwv.md",
+        "tracker/inquiries/one-turn-view-mr3l9p.md",
+        "tracker/inquiries/page-changes-abbayb.md",
         "tracker/inquiries/probe-lifecycle-w5ty1b.md",
         "tracker/inquiries/program-processes-xs5vkz.md",
         "tracker/inquiries/proposals-view-yynhy3.md",
+        "tracker/inquiries/record-addresses-j78nq4.md",
+        "tracker/inquiries/refresh-shortcut-k8qopw.md",
         "tracker/inquiries/session-companion-k7rm2q.md",
         "tracker/inquiries/session-survey-i2lak7.md",
         "tracker/inquiries/sessions-list-table-0pgckp.md",
@@ -38029,6 +38198,8 @@
         "tracker/inquiries/shortcut-steps-6mfhvn.md",
         "tracker/inquiries/talk-pages-v7nh3z.md",
         "tracker/inquiries/test-selection-70dgil.md",
+        "tracker/inquiries/testing-observability-qo80qk.md",
+        "tracker/inquiries/testing-performance-3bap0x.md",
         "tracker/inquiries/topics-view-b7jhda.md",
         "tracker/inquiries/unclaimed-docs-i3r4dt.md",
         "tracker/inquiries/working-mandate-dc3kp8.md",
@@ -38303,13 +38474,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/turn-views.test.mjs",
@@ -38329,13 +38494,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/ui-recipes-budget-drs.test.mjs",
@@ -38455,13 +38614,7 @@
         "node/test/fixtures/usage"
       ],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/usage-view.test.mjs",
@@ -39101,6 +39254,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -39227,7 +39381,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -39260,6 +39413,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -39623,6 +39777,7 @@
         "lib/kits/session-evidence.js",
         "lib/kits/session-export.js",
         "lib/kits/session-index.js",
+        "lib/kits/session-marks.js",
         "lib/kits/session-record.js",
         "lib/kits/session-render.js",
         "lib/kits/session-usage.js",
@@ -39749,7 +39904,6 @@
         "pages/idea-board.html",
         "pages/image-board.html",
         "pages/index.html",
-        "pages/inquiry.html",
         "pages/inspection.html",
         "pages/launcher.html",
         "pages/links.html",
@@ -39782,6 +39936,7 @@
         "pages/scratch/web-tools-icon-preview.html",
         "pages/session.html",
         "pages/shortcut-edit.html",
+        "pages/shortcut-errand.html",
         "pages/shortcut-log.html",
         "pages/shortcut-run.html",
         "pages/shortcuts.html",
@@ -40509,13 +40664,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/visit-log.test.mjs",
@@ -40659,13 +40808,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/write-kinds.test.mjs",
@@ -40724,13 +40867,7 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": [],
-      "module_misses": [
-        {
-          "specifier": "canvas",
-          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
-        }
-      ]
+      "opaque": []
     },
     {
       "path": "node/test/x-blob.test.mjs",

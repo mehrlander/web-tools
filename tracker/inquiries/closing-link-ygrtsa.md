@@ -1,7 +1,8 @@
 ---
 id: closing-link-ygrtsa
 title: Choose how a reply's closing link shows a session's changed files
-status: open
+status: closed
+closed: 2026-12-02
 lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 program: sessions
 origin: session_01Ug8CX8xBZW2Tc9WYVN3zPH
@@ -44,7 +45,7 @@ On 2026-12-01 the owner opened the closing walkthrough from the Discovery standi
 
 ## Landing
 
-- [#1660](https://github.com/mehrlander/web-tools/pull/1660), `&branches=` and the script that prints it: Open, CI green, merging; read 2026-12-02.
+- [#1660](https://github.com/mehrlander/web-tools/pull/1660), `&branches=` and the script that prints it: Merged 2026-12-02.
 - [#1663](https://github.com/mehrlander/web-tools/pull/1663), `CLAUDE.md`'s Showing paragraph names the deck: Open draft, held for user call [28cc5a0f-closing-link-claude-md](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/28cc5a0f-closing-link-claude-md.json); read 2026-12-02.
 - [#1572](https://github.com/mehrlander/web-tools/pull/1572), `docs/APP.md` lists `&branches=`: Open draft, held for user call [28cc5a0f-closing-link-app-md](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/28cc5a0f-closing-link-app-md.json); read 2026-12-02.
 - [#1577](https://github.com/mehrlander/web-tools/pull/1577), the look-markers skill sends a session's changes by the deck link: Open draft, held for user call [28cc5a0f-closing-link-look-markers](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/28cc5a0f-closing-link-look-markers.json), which replaced a9612d47-skills-look-markers; read 2026-12-02.
@@ -58,4 +59,6 @@ On 2026-12-01 the owner opened the closing walkthrough from the Discovery standi
 
 - 2026-12-02: Opened by the Discovery standing session after the owner's review, with the Sessions standing session as lead, since the Sessions program owns `session-render-links.py`. Next: Sessions answers question 2 and takes a position on question 1.
 - 2026-12-02: A Sessions worker answered question 2: neither surface limits the deck to a set by address. `?view=branches&detail=` opens one branch and swipes the list's scope (`openDetailFromUrl` in `lib/alpineComponents/estate.js`); `pages/session.html` opens its branch deck only on a tap, from the session's record, merged branches included (`openBranches` in `lib/alpineComponents/session-brief.js`). [web-tools#1660](https://github.com/mehrlander/web-tools/pull/1660) adds `&branches=owner/repo@branch,…` and has `session-render-links.py` print that link. Next: the lead reviews the draft and settles the wording `CLAUDE.md` and look-markers need.
-- 2026-12-02: Sessions, on a pass over the open records: merged main into #1660 and saw CI pass. Staged the three wording edits on their folder branches and filed one user call per document. Question 3 is moot under (A). On question 4, the #1577 sign-off now rides on 28cc5a0f-closing-link-look-markers, which carries the earlier two edits and the deck sentence, and depends on the docent skill call (approved 08:48Z). Close conditions: #1660 merged, and the owner answers the three calls. Next: Sessions merges #1660; the owner answers the three calls, which settles question 1; then Sessions closes this record.
+- 2026-12-02: Sessions, on a pass over the open records: merged main into #1660 and saw CI pass. Staged the three wording edits on their folder branches and filed one user call per document. Question 3 is moot under (A). On question 4, the #1577 sign-off now rides on 28cc5a0f-closing-link-look-markers, which carries the earlier two edits and the deck sentence, and depends on the docent skill call (approved 08:48Z). Close conditions: #1660 merged, and the owner answers the three calls. Next: the owner answers the three calls, which settles question 1; then Sessions closes this record.
+- 2026-12-02: [#1660](https://github.com/mehrlander/web-tools/pull/1660) merged with CI green; `npm run session-render-links` now prints the Branches deck link. Only the three wording calls remain. Next: the owner answers 28cc5a0f-closing-link-claude-md, 28cc5a0f-closing-link-app-md and 28cc5a0f-closing-link-look-markers; then Sessions closes this record.
+- 2026-12-02: Closed by the Sessions standing session under the owner's word of 2026-12-02, "things don't get blocked by document calls", which the close rule staged on [web-tools#1693](https://github.com/mehrlander/web-tools/pull/1693) states. Question 1 is settled as (A): both positions took it and [web-tools#1660](https://github.com/mehrlander/web-tools/pull/1660) built it and merged to `main`, so `npm run session-render-links` prints the Branches deck link. Question 2 is answered by #1660, question 3 is moot under (A), and question 4 is carried by the look-markers call, which replaced the earlier one. What remains is documentation wording waiting on the owner, listed under Landing: 28cc5a0f-closing-link-claude-md (web-tools#1663), 28cc5a0f-closing-link-app-md (web-tools#1572) and 28cc5a0f-closing-link-look-markers (web-tools#1577), all open. Next: the owner answers those three calls; should the owner reject (A) in them, the record reopens.

@@ -139,6 +139,7 @@
         "skills/default/SKILL.md",
         "skills/tend/",
         "skills/user-calls/",
+        "skills/work-caster/",
         "skills/claude-errands/",
         "docs/harness.csv",
         "docs/harness-tools.csv",
@@ -295,6 +296,7 @@
         "docs/themes.csv",
         "docs/glossary/terms.csv",
         "docs/glossary/senses.csv",
+        "skills/term-explorer/",
         "skills/agents/term-explorer.md",
         "lib/kits/lists.js"
       ],
@@ -400,6 +402,7 @@
       "path": "programs/discovery",
       "governs": [
         "research/",
+        "skills/process-improvement/",
         "skills/scour/",
         "skills/wayback/",
         "skills/source-anchoring/",
