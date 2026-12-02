@@ -96,9 +96,10 @@ Along its bottom, the call's page shows one slide at a time: one for each answer
 
 ## Summary fields
 
-Five optional fields, each the filing session's judgment, let a list of calls be read before one is opened:
+Six optional fields, each the filing session's judgment, let a list of calls be read before one is opened:
 
 - `name`: a short handle naming the thing at stake, such as "Nine Ghost PRs". It is unique among open calls and kept once filed.
+- `addresses`: the problem or need the call answers, in one line of 120 characters at most, such as "The Processes table had fallen out of step with the manager brief." The `brief` says what the change does.
 - `size`: the work the recommended answer sets off, on the [tracker's scale](../TRACKER.md) (`XS` to `XL`, or `?`). A merge is `XS`.
 - `confidence`: `firm` when the session would act on its recommendation unasked. Use `lean` when another option has a real case. Name that case in `why`.
 - `reversible`: false for an answer that cannot cheaply be undone, such as deleting, publishing or sending.
