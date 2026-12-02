@@ -1,0 +1,48 @@
+---
+id: testing-observability-qo80qk
+title: Show what the checks on main and on pull requests found, cost and missed
+status: open
+opened: 2026-12-02
+lead: session_01Ug8CX8pNWnUqVDjwo1PrRi
+program: testing
+---
+# Show what the checks on main and on pull requests found, cost and missed
+
+Goal: a reader can see, for any test run on `main` or on a pull request, which test files failed and why, what the run cost, which files a proposed selection would have skipped, and which runs left no record, without opening a CI log. The question arose when the owner closed the tracker task [test-selection-by-reach-p2xtc5](../tasks/test-selection-by-reach-p2xtc5.md) and named testing observability as a possible inquiry.
+
+## Where things stand (2026-12-02, at main c09ab6270)
+
+The CI workflow [`.github/workflows/test.yml`](../../.github/workflows/test.yml) writes one run record per push to `main` under `data/tests/runs/` on web-tools-private's `background` branch. The Testing standing session read all 96 records, from 2026-11-24 07:56Z to 2026-12-02 08:07Z:
+
+- **Events recorded:** all 96 are `push` runs on `main`. Pull request runs write no record.
+- **Proposed selection (measure M2):** from 2026-11-30 20:34Z, when the first record proposed a subset, 58 runs ran in full. In 47 of them the record proposes a subset; in 11 it proposes a full run: 5 for a change to `docs/tests-authored.csv` (all before [web-tools#1637](https://github.com/mehrlander/web-tools/pull/1637) narrowed that rule), 3 for a dependency fingerprint mismatch, and 3 for a change to `test.yml` or `node/testing/select.mjs`.
+- **Size of a proposed subset:** median 34% of test files (range 29% to 51%) and median 34% of accumulated process time (range 24% to 59%).
+- **Omitted failures:** one run in the 58 failed (`dcce1014a`, `node/test/tracker-inquiries.test.mjs`), and its proposed subset included the failing file. No proposed subset omitted a failing file. One failure is too few to rate the selection.
+- **Earlier fallbacks:** before 2026-11-30, 23 records could not read a baseline (`git rev-parse` failed) and 11 had a dependency fingerprint mismatch.
+- **Fingerprint mismatches:** `package-lock.json` is gitignored, so CI resolves dependency ranges on each run. The Testing standing session's reading, not yet checked: a dependency release between two runs changes the fingerprint and forces a full proposal.
+- **What a reader sees today:** the Map view's Tests tab links each dated record. No view lists runs over time, and a failing CI run shows the log's tail, which can sit below the assertion that failed (snag `ci-failure-above-the-log-tail`).
+- **Full runs inside sessions (measure M3):** recorded only in each checkout's local history.
+
+## Questions
+
+1. **Pull request records:** should `test.yml` write a record for `pull_request` runs too, so selection and failures are visible before a merge? (A) Yes, under a separate path keyed by pull request number. (B) No; `main` alone suffices for M2.
+2. **Failure display:** where should a failing file and its assertion show? (A) The CI job summary, written by the runner. (B) The Map view's Tests tab, from the record. (C) Both.
+3. **Run history:** should the Map view's Tests tab list runs over time (wall time, failures, proposed subset share), or do the linked records suffice?
+4. **Dependency fingerprint:** should the fingerprint cover only the dependencies the observed tests read, or should CI pin a dependency tree, or should the mismatch stay as a full-run fallback?
+5. **Evidence for M2:** how many observed failures should the record hold before the Testing program proposes running the selection in place of the full suite? Replaying known bug-introducing patches (question 4 of [test-selection-70dgil](test-selection-70dgil.md)) is one source.
+6. **Session runs (M3):** should full runs inside sessions publish a record, and where?
+
+## Prior discussion
+
+- The owner, in the Testing standing session (`session_01Ug8CX8pNWnUqVDjwo1PrRi`), 2026-12-02 07:53Z: "I'd close the task and if there is more to do we could reopen the inquiry. But we can just keep trying to improve the testing process without it also. But maybe inquiries are useful. One might be for testing observability. And then I had thought of testing also serving performance broadly. And we could ask if that raises any good ideas."
+- The owner, same session, 2026-12-02 08:49Z: "Please proceed boldly using your judgment. Push the work ahead as much as you can. I will check back in the am." The Testing standing session took this message as assent to open this record and [testing-performance-3bap0x](testing-performance-3bap0x.md).
+
+## Related
+
+- [test-selection-70dgil](test-selection-70dgil.md): the closed inquiry on reach-based selection; its questions 3 and 4 bear on questions 1 and 5 here.
+- [testing-performance-3bap0x](testing-performance-3bap0x.md): the companion inquiry on what the suite measures about the app's own speed.
+- [Testing program](../../programs/testing/README.md): defines measures M1, M2 and M3.
+
+## Progress log
+
+- 2026-12-02: Opened by the Testing standing session with the M2 tabulation above. Next: the Testing standing session takes a position on each question.
