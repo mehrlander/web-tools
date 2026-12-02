@@ -15,7 +15,6 @@
   - 🛵 **Needs you:** Gives a task the assistant cannot itself do.
   - 👁️‍🗨️ **Have a look:** The session shows a page, a draft or a change for the reader's judgment.
   - ⌨️ **Take this:** Gives text, code, or other content intended for use outside the chat.
-  - ✍️ **Sign-off needed:** Documentation wording waits on the reader's approval, as [doc-craft's Review](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#review) describes.
   - 🟠 **Attention:** A concrete problem must be settled before proceeding.
   - ⚪ **Standing by:** No work has been requested or implied yet.
   - 🟣 **Merged:** GitHub reports this branch merged. State what shipped in one line. Further edits go in a new PR.
@@ -25,13 +24,12 @@
 
   Use 🟢 for a closing state that needs only confirmation to proceed.
 
-  **Resource-supported states.** Make the whole lead of each of these closing states its link, as `[✍️ **Sign-off needed:**](<url>)`:
+  **Resource-supported states.** Make the whole lead of each of these closing states its link, as `[⌨️ **Take this:**](<url>)`:
   - 👁️‍🗨️ a look link, described under [Displaying content](#displaying-content), with one step for each page, draft or change shown;
   - ⌨️ a link that opens the code or text given, with a Copy button;
-  - ✍️ the session page, opened at the first user call the reply files, `…/pages/session.html#id=<short>&user-call=<slug>`;
   - ⚖️ the user call's page, `…/pages/user-call.html#src=…`, when the choice is filed as a user call.
 
-  Each of 👁️‍🗨️, ⌨️, ✍️ and ⚖️ may also prefix a link of the kind its bullet above names, anywhere else in a reply.
+  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix a link of the kind its bullet above names, anywhere else in a reply. ✍️ may prefix a link to the session page opened at a documentation user call, `…/pages/session.html#id=<short>&user-call=<slug>`.
 
 * **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
 
