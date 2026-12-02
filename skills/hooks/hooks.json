@@ -271,7 +271,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/pr-conflict-hint.py\"",
-            "timeout": 20
+            "timeout": 15
           }
         ]
       },

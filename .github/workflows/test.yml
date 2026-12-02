@@ -50,11 +50,10 @@ name: Tests
 on:
   pull_request:
   push:
-    # Main only. Session branches ran here too from 2026-10-06 to cover the
-    # snag ci-run-silently-not-started, but a push run tests the branch alone,
-    # not its merge with main, so it never said the one thing the missing run
-    # meant: the PR conflicts. The plugin hook skills/hooks/pr-conflict-hint.py
-    # now reads mergeable_state and tells the session when it is `dirty`.
+    # Main only. From 2026-10-06 session branches ran here too, for the snag
+    # ci-run-silently-not-started. A push run tests the branch without main.
+    # It could not show the conflict that stops the PR run. The plugin hook
+    # skills/hooks/pr-conflict-hint.py reports that conflict to the session.
     branches: [main]
     # The monthly WSL snapshot commits data and touches no code, so there is
     # nothing for the suite to say about it.

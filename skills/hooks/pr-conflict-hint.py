@@ -1,31 +1,24 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit: say when an open pull request for a branch this session
-works on conflicts with its base, by GitHub's reckoning.
+"""UserPromptSubmit: tell the session when an open pull request for a branch it
+works on conflicts with its base.
 
-THE WHY. GitHub starts no pull_request workflow run for a PR that conflicts
-with its base, and nothing announces the missing run. A session waiting on CI
-sees silence and can read it as a pass (the snag ci-run-silently-not-started).
-GitHub does record the conflict: each PR's `mergeable_state` reads `dirty`.
-This hook reads that field and tells the session, so the silence has a name.
+GitHub starts no pull_request workflow run for a conflicted PR and reports the
+missing run nowhere; the PR's `mergeable_state` reads `dirty` instead (snag
+ci-run-silently-not-started). This hook reads that field.
 
-THE CHECKOUTS. The hook looks at the payload's cwd and the directories directly
-under it, since a cloud session's root can sit above the repository checkouts.
-A checkout counts when it is a git repository on a branch other than its
-remote's default (main or master) and its `origin` URL ends in owner/repo.
+Checkouts: the payload's cwd and the directories directly under it, on a
+branch other than main or master, with an `origin` URL ending in owner/repo.
 
-THE READ. For each such checkout, `gh api` asks for the open PR whose head is
-that branch, then reads that PR's `mergeable_state` and head sha. A branch is
-asked about at most once every PR_CONFLICT_HINT_INTERVAL seconds (default 300),
-so a run of quick prompts costs no more calls than one.
+Reads: `gh api` finds the branch's open PR, then reads its `mergeable_state`
+and head sha. One read per branch per PR_CONFLICT_HINT_INTERVAL seconds
+(default 300).
 
-THE NOTICE. The hook speaks when it reads `dirty` for a PR head it has not yet
-announced, and keeps the announced sha in a small file keyed by repo and branch
-under the temp directory. A new push that is still in conflict is announced
-again; a clean read clears the mark. `unknown` or a null state (GitHub is still
-computing it) says nothing and is read again next interval.
+Output: one notice per conflicted head sha. The sha is kept in a file under the
+temp directory, keyed by repo and branch; a clean read removes it. Any other
+state, including `unknown` while GitHub computes it, produces nothing.
 
-Silent and exit 0 on anything else: PR_CONFLICT_HINT=0, no gh, no network, no
-open PR, an unparseable payload or reply.
+Exits 0 silently on PR_CONFLICT_HINT=0, a missing gh, a network failure, no
+open PR, or an unparseable payload or reply.
 """
 import json
 import os
@@ -37,7 +30,7 @@ import time
 from pathlib import Path
 
 DEFAULT_INTERVAL = 300
-TIMEOUT = 8
+TIMEOUT = 5
 REMOTE = re.compile(r"[/:]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 
 
@@ -117,14 +110,14 @@ def main():
         if announced.exists() and announced.read_text().strip() == sha:
             continue
         announced.write_text(sha)
-        lines.append(f"PR #{number} in {owner}/{repo} (branch {branch}) conflicts with its base, "
-                     f"by GitHub's reckoning (mergeable_state dirty at {sha[:8]}), so no "
-                     "pull_request CI run will start.")
+        lines.append(f"PR #{number} in {owner}/{repo} (branch {branch}) conflicts with its base "
+                     f"at {sha[:8]}. GitHub will not run CI on it until the conflict is gone.")
     if not lines:
         return
-    msg = (" ".join(lines) + " Say so in one line of this reply. To repair, merge the base into "
-           "the branch locally and push: a local merge runs the repository's merge drivers, "
-           "which GitHub does not, so generated files GitHub calls conflicted may resolve.")
+    msg = (" ".join(lines) + " Merge the base into the branch locally and push, unless the owner "
+           "has said to leave it. A local merge runs the repository's merge drivers. GitHub does "
+           "not, and may report generated files as conflicted when they merge cleanly here. "
+           "Mention the conflict and what you did in one line of this reply.")
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "UserPromptSubmit",
         "additionalContext": msg,

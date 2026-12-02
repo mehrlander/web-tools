@@ -63,11 +63,11 @@ test('a dirty PR is announced once per head, with its number, repo and branch', 
   try {
     const msg = context(s.run({ number: 42, state: 'dirty', sha: SHA }));
     assert.match(msg, /^PR #42 in mehrlander\/web-tools \(branch claude\/topic\) conflicts with its base/);
-    assert.match(msg, /mergeable_state dirty at abcdef12/);
-    assert.match(msg, /merge the base into the branch locally and push/);
+    assert.match(msg, /conflicts with its base at abcdef12\. GitHub will not run CI on it/);
+    assert.match(msg, /Merge the base into the branch locally and push/);
     assert.ok(s.calls()[0].includes('pulls?head=mehrlander:claude/topic&state=open'));
     assert.equal(s.run({ number: 42, state: 'dirty', sha: SHA }), '', 'the same head again is silent');
-    assert.match(context(s.run({ number: 42, state: 'dirty', sha: 'f'.repeat(40) })), /dirty at ffffffff/,
+    assert.match(context(s.run({ number: 42, state: 'dirty', sha: 'f'.repeat(40) })), /base at ffffffff/,
       'a new head still in conflict speaks again');
   } finally { s.done(); }
 });
