@@ -295,6 +295,7 @@
         "docs/themes.csv",
         "docs/glossary/terms.csv",
         "docs/glossary/senses.csv",
+        "skills/term-explorer/",
         "skills/agents/term-explorer.md",
         "lib/kits/lists.js"
       ],

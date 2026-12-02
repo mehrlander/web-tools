@@ -32,6 +32,7 @@
         "./file-retrieval",
         "./scour",
         "./gold-set",
+        "./term-explorer",
         "./facets",
         "./apple-shortcuts-actions",
         "./session-logging",
