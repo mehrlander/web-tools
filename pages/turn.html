@@ -40,8 +40,8 @@
   leaves for the session rather than for whatever came before it.
 
   The header carries the session (its repositories and short id) as the
-  title and the turn's start as the subtitle, and the turn pager (‹ turn n/N
-  ›) sits at the header's right end, where a deck of several shows its
+  title and the turn's start as the subtitle, and the turn pager (← turn n/N
+  →) sits at the header's right end, in arrows so that only Back is a ‹, where a deck of several shows its
   count: the deck's footer pager is for slides and this deck has one, while
   the cards within the turn page inside the slide. Turns are a level above
   the cards, so a turn step is a fresh load of this page at the new turn,
@@ -138,10 +138,10 @@
         <span class="min-w-0 truncate text-sm font-semibold" x-text="name + ' · ' + when"></span>
         <div x-ref="pager" class="ml-auto flex shrink-0 items-center" data-at="turn-pager">
           <a class="btn btn-sm btn-ghost btn-square hover:text-primary" :class="turn.n <= 1 && 'btn-disabled'" :href="turnUrl(turn.n - 1)" @click="toTurn($event, turn.n - 1)"
-             aria-label="Previous turn" data-title-tip="Previous turn"><i class="ph ph-caret-left"></i></a>
+             aria-label="Previous turn" data-title-tip="Previous turn"><i class="ph ph-arrow-left"></i></a>
           <span class="px-0.5 font-mono text-xs tabular-nums text-base-content/60"><span class="max-sm:hidden">turn </span><span x-text="turn.n + '/' + turn.total"></span></span>
           <a class="btn btn-sm btn-ghost btn-square hover:text-primary" :class="turn.n >= turn.total && 'btn-disabled'" :href="turnUrl(turn.n + 1)" @click="toTurn($event, turn.n + 1)"
-             aria-label="Next turn" data-title-tip="Next turn"><i class="ph ph-caret-right"></i></a>
+             aria-label="Next turn" data-title-tip="Next turn"><i class="ph ph-arrow-right"></i></a>
         </div>
       </div>
       <div x-ref="brief" class="flex w-full min-w-0 flex-col gap-1.5" :class="inDeck && 'py-1'">
@@ -325,7 +325,6 @@
       // The row of ways out: the session, the reply conventions, the program.
       get quick() {
         return [
-          { href: this.sessionUrl, icon: 'ph-chat-circle-text', label: 'Session', at: 'quick-session' },
           { href: SITE + 'pages/data-view.html?src=mehrlander/web-tools@main:docs/CONVERSATION.md', icon: 'ph-book-open-text', label: 'Conventions', at: 'quick-conversation' },
           { href: SITE + 'app/?view=program&program=sessions', icon: '', label: '‹⋯›', at: 'quick-program', mono: true },
         ];
