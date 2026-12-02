@@ -100,7 +100,7 @@ const ROWS = [
 
 function seedSessions() {
   data.activityQuery = '';
-  data.sessionDiscussion = false;
+  data.discussionReach = false;
   data.sessionRows_ = ROWS;
   data.activity = {};
   data.sessionScope = 'all';
@@ -219,8 +219,7 @@ test('Discussion stays in Activity; Enter is the explicit query handoff', async 
   seedSessions();
   SEARCHES.length = 0;
   data.activityQuery = '  merge guide  ';
-  data.openSessionGrep();
-  assert.equal(data.sessionDiscussion, true);
+  data.discussionReach = true;
   assert.equal(SEARCHES.length, 0);
   window.EstateSearch = { sessions: async () => ({ hits: [], indexed: true, missing: [] }) };
   window.SessionIndex = {};
@@ -231,8 +230,6 @@ test('Discussion stays in Activity; Enter is the explicit query handoff', async 
   assert.equal(SEARCHES.length, 1);
   assert.equal(SEARCHES[0].q, 'merge guide', 'trimmed, so a stray space is not searched');
   assert.equal(SEARCHES[0].mode, 'sessions');
-  data.openSessionGrep();
-  assert.equal(data.sessionDiscussion, false);
   // An empty box hands off nothing rather than opening the whole store.
   data.activityQuery = '   ';
   data.openSessionResults();

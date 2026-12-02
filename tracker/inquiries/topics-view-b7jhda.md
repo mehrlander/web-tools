@@ -7,7 +7,6 @@ opened: 2026-11-30
 lead: session_01Ug8CX8xBZW2Tc9WYVN3zPH
 program: discovery
 initiative: settle-labeling
-branch: claude/topics-view-inquiry
 ---
 # Present session topics for exploration
 
@@ -48,10 +47,13 @@ The [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/disco
 
 ## Related
 
-- [Dissolve calls and move forward](call-buster-zy5egy.md), opened in the same session.
+- [Dissolve calls and move forward](https://github.com/mehrlander/web-tools/blob/claude/call-buster-inquiry/tracker/inquiries/call-buster-zy5egy.md), opened in the same session. Not on `main`: it waits on [web-tools#1592](https://github.com/mehrlander/web-tools/pull/1592), open draft.
 - [Survey the open sessions with a repeatable form](session-survey-i2lak7.md), a reader of topic statuses.
+- [session-companion](session-companion-k7rm2q.md): a companion page for one session, which could show its topics.
+- [inquiry-view](inquiry-view-44hnm1.md): the Inquiries view; question 4 asks how topics connect to inquiries.
 
 ## Progress log
 
 - 2026-11-30: Drafted by the Testing standing session at the owner's request, on its own branch with a draft pull request. Next: Discovery revises it, sets `lead:` and `program:`, and marks the pull request ready; the owner's merge launches it.
 - 2026-11-30: Revised by the Discovery standing session, which takes the lead under the Discovery program, with the initiative settle-labeling. Changes: questions 1 and 2 now present material for the owner's judgment, per Discovery's charter; question 0 starts from Discovery's Prior work process; the two leads Testing found are added to the starting material. Next: the owner merges the pull request to launch it.
+- 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: [web-tools#1599](https://github.com/mehrlander/web-tools/pull/1599) merged 2026-12-01 05:09Z, which the previous entry's Next awaited, so this record is on `main` and launched; `branch:` removed, since that branch's work has merged. The call-buster link pointed at a file not on `main` and now points at its branch. Next: Discovery, the lead, takes up the questions, starting with question 0.

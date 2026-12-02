@@ -24,7 +24,7 @@ function fixture() {
   data.hiddenSessionRepos = () => new Set(['hidden']);
   data.sessionRepoName = repo => repo.name;
   data.sessionRows_ = [{ id: 'aaaaaaaa', day: '2026-11-28', started: '2026-11-28T00:00:00Z' }];
-  data.sessionDiscussion = true;
+  data.discussionReach = true;
   data.activityQuery = 'overflowneedle';
   window.SessionIndex = {};
   const light = { id: 'bbbbbbbbbbbbbbbb', day: '2026-10-01',
@@ -101,7 +101,7 @@ test('Activity: clearing, leaving discussion, and stale generations remove proje
   assert.equal(data.discussionSessionRows, data.allSessionRows);
   data.activityQuery = 'overflowneedle';
   const third = data.refreshSessionDiscussion();
-  data.sessionDiscussion = false;
+  data.discussionReach = false;
   await data.refreshSessionDiscussion();
   pending[2].resolve(result);await third;
   assert.equal(data.discussionRows_.length, 0);
