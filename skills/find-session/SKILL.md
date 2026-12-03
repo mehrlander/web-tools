@@ -25,5 +25,6 @@ Each session's record in the archive (step 1) holds the claude.ai link in its `a
 2. **Search** with [`sessions/tools/search.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/search.py), starting from the most distinctive phrase the request offers. Its `--help` lists the filters, which combine with AND.
    - For a pull request, the session is named by the `Claude-Session` line in its head commit's message.
 3. **Answer** in the shape above, the clause drawn from the prompt that matched.
+4. **Log the find** in the Finds list (`lists/finds.json` in web-tools-private) with [`finds.py`](finds.py), from this skill's folder: `finds.py add "<the find in a few words>" --ask "<the owner's words>" --hit session <link> "<title>"`, one `--hit` per session in the answer. When the owner repeats an ask the list already holds, run `finds.py again <id>` instead. Paste the block the script prints into the reply.
 
 From a working session, hand the request to the [`session-finder`](../agents/session-finder.md) agent. The search output then stays out of that session's context.
