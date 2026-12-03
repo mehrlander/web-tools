@@ -5,4 +5,6 @@ documentation-standards,Establish documentation standards,"Keep our writing comp
 process-structures,Identify process structures,"Make workflows mechanical, reproducible, and visible through clear stages and automated checks."
 clarify-terminology,Clarify terminology,Stop competing terms from multiplying; retire vague words so each concept has one unambiguous name.
 reflect-progress,Reflect progress,"Reflect progress daily and weekly, by program where that helps, in a digest of what merged, opened, closed and was decided."
+infrastructure-health,Keep the infrastructure fast and dependable,"Keep repositories, checks and machines fast and dependable as the estate grows, and measure each change's cost before and after it."
+decision-rights,Divide decisions between the owner and sessions,"State which decisions sessions make on their own and which they bring to the owner as prepared proposals, so work continues while a reserved decision waits."
 app-structure,Shape the Web Tools app,"Give each view of the Web Tools app its own component and a findable place, so a session can read and change one view without the rest."
