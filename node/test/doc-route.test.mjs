@@ -257,13 +257,13 @@ test('a program without manager.md has no coupling', () => {
   } finally { s.done(); }
 });
 
-test('the program whose governs list names the file is shown with its reviewers', () => {
-  const manifest = JSON.stringify({ programs: [{ name: 'c', label: 'Content', governs: ['docs/'], reviewers: ['portable:peeves-critic'] },
+test('the program whose watches list names the file is shown with its reviewers', () => {
+  const manifest = JSON.stringify({ programs: [{ name: 'c', label: 'Content', watches: ['docs/'], reviewers: ['portable:peeves-critic'] },
                                                { name: 'd', label: 'Deep', governs: ['docs/guide.md'], reviewers: ['x'] }] });
   const s = sandbox({ seed: { '.web-tools.json': manifest, [DOC]: 'x', 'docs/b.md': 'x' } });
   try {
-    assert.match(s.run([DOC]).out, /Governed by the Deep program; reviewers: x\./, 'the longest match wins');
-    assert.match(s.run(['docs/b.md']).out, /Governed by the Content program; reviewers: portable:peeves-critic\./);
+    assert.match(s.run([DOC]).out, /Watched by the Deep program; reviewers: x\./, 'the longest match wins, `governs` read as the alias');
+    assert.match(s.run(['docs/b.md']).out, /Watched by the Content program; reviewers: portable:peeves-critic\./);
   } finally { s.done(); }
 });
 
