@@ -66,7 +66,7 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
    - a last log entry more than three days old;
    - headings outside the order above;
    - Landing pull request states GitHub contradicts, and a stale `branch:`;
-   - a link to a record not on `main`, and a `## Related` link not returned.
+   - a link to a record not on `main`, and a `## Related` link the linked record does not link back.
 
    `inquiry_check.py state` then lists each draft record with its lead and the age of its last log entry.
 2. Correct facts directly on `main`: pull request and branch states, as GitHub reports them; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
