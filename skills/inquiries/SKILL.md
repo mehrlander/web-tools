@@ -7,7 +7,7 @@ description: "Open, keep and tend inquiry records, the files in web-tools-privat
 
 ## Premise
 
-An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries) in `mehrlander/web-tools-private`, committed to that repository's `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps the record; the owner closes it. Sessions picking up the question read it, the Web Tools app's Inquiries view (`?view=inquiries`) lists it, and [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
+An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries) in `mehrlander/web-tools-private`, committed to that repository's `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps and closes the record; the owner decides its questions. Sessions picking up the question read the record. The Web Tools app's Inquiries view (`?view=inquiries`) lists it. [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
 
 ## Open
 
@@ -20,7 +20,7 @@ An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://gi
    | --- | --- | --- |
    | `id` | always | the minted id, the file name without `.md` |
    | `title` | always | the question, short; the `#` heading repeats it |
-   | `status` | always | `open`, `closed` or `dropped` |
+   | `status` | always | `draft`, `open`, `closed` or `dropped`; a `draft` has `lead:` |
    | `opened` | always | the date of the first commit |
    | `closed` | closed or dropped | the date |
    | `lead` | a lead is assigned | the lead's session id, `session_…` |
@@ -31,7 +31,7 @@ An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://gi
 
 5. **State the Goal.** The paragraph under the title opens with `Goal:` and one sentence naming the resulting capability or the decision the record ends with. The question and where it arose follow.
 6. **Link related records both ways.** Under `## Related`, name each record step 1 found, with one clause on how it bears. In the same commit, add the new record to each one's `## Related`, with a log entry there.
-7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](https://github.com/mehrlander/web-tools/blob/claude/docs/skills.work-caster/skills/work-caster/SKILL.md) skill; its part 8 names this record. Log the lead's session and the time of the brief. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
+7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](../work-caster/SKILL.md) skill; its part 8 names this record. Log the lead's session and the time of the brief. The opener may leave the record at `status: draft` for the lead to complete; the lead sets `status: open` when it takes the record up. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
 
 ## Structure
 
@@ -45,15 +45,16 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 | `## Starting material` | optional: what a worker reads first |
 | `## Prior discussion` | the exchanges that raised the question: the owner quoted verbatim, each with its session and UTC time |
 | `## Positions` | per session or the owner: who, a link to the turn or message, the position; a revised position is a new dated entry |
-| `## Decisions` | what the owner settled: a [user call](../user-calls/SKILL.md) with its answer, or an owner message quoted with its time; a superseded user call stays, marked closed with the reason |
+| `## Decisions` | what the owner settled: a [user call](../user-calls/SKILL.md) with its answer, or an owner message quoted with its time. A superseded user call stays, marked closed with the reason. An open user call whose `inquiry_record` names the record is listed here, marked open. |
 | `## Landing` | the pull requests and tasks that carry out the decisions, each with its state and when that state was read: `Open draft`, `Merged <date>`, `Closed unmerged <date>` |
 | `## Related` | other records, tasks and files, each with one clause on how it bears |
 | `## Progress log` | dated entries, oldest first; always last |
 
 - Write `## Questions`, not `## Open questions`.
 - A lead's position answers the Questions one to one, numbered as they are.
-- End every log entry with `Next:`, the next step and who takes it. Where only the close remains, write `Next: the owner closes this record.`
+- End every log entry with `Next:`, the next step and who takes it.
 - When the Goal is met or nearly met, log the close conditions: what remains and who holds each piece.
+- Close the record when the owner has decided every question and the only open user calls on it are documentation calls. An open decision call, or work other than documentation, keeps it open. To close it, set `status: closed` and `closed:`, list each open documentation call with its pull request under `## Landing`, and log why it closed.
 - Link a term's definition instead of repeating a definitions paragraph in each record.
 
 ## Tend
@@ -65,12 +66,15 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
    - a last log entry more than three days old;
    - headings outside the order above;
    - Landing pull request states GitHub contradicts, and a stale `branch:`;
-   - a link to a record not on `main`, and a `## Related` link not returned.
+   - a link to a record not on `main`, and a `## Related` link the linked record does not link back;
+   - an open user call whose `inquiry_record` names the record and that `## Decisions` does not list.
+
+   `inquiry_check.py state` then lists each draft record with its lead and the age of its last log entry.
 2. Correct facts directly on `main`: pull request and branch states, as GitHub reports them; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
-3. For a record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List one without a lead for the owner.
+3. For an open or draft record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List a record without a lead for the owner.
 4. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, recommending a close for each record whose Goal is met and each that duplicates a tracker task. For each, name where its remaining work goes.
 5. Commit the corrections together, and report the counts and the user call.
 
 ## Bundled
 
-- [`inquiry_check.py`](inquiry_check.py): `related`, `state` and `mint`, run in a web-tools-private checkout, or in a web-tools checkout with a web-tools-private checkout beside it; `--offline` skips GitHub, `--json` prints JSON.
+- [`inquiry_check.py`](inquiry_check.py): `related`, `state`, `mint` and `pending <session>` (the drafts that session leads), run in a web-tools-private checkout, or in a web-tools checkout with a web-tools-private checkout beside it; `--offline` skips GitHub, `--json` prints JSON.

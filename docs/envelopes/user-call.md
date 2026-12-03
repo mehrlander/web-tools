@@ -6,11 +6,13 @@ A **user call** is one question a session puts to the owner, answered on its pag
 
 Each call is one JSON file in [web-tools-private](https://github.com/mehrlander/web-tools-private/tree/main/user-calls)'s `user-calls/` folder, named `<session>-<slug>.json`. `<session>` is the session id's first eight characters, and `<slug>` is a short lowercase name for the call.
 
-`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}.
+`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}. A document has one open `documentation` call at a time. `add` refuses another call naming the same repo and path, on any branch, unless `--replaces <id>` names the open call. That call then closes with answer `Replaced` and a note naming the new call.
 
 Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls) lists open calls by it.
 
-Any call may also have `pr` and `materials`. A decision has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
+Any call may also have `pr`, `materials` and `inquiry_record`. `inquiry_record` names the [inquiry record](../../skills/inquiries/SKILL.md) the call answers, by its id. A call that answers particular questions of the record adds `#` and their numbers, as in `call-presentation-i0de91#1,4`. `user-call.py add` checks the record and each number against web-tools-private's `tracker/inquiries/`. A decision tree's `inquiry` is a different field.
+
+A decision has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
 
 ## `decision`
 
@@ -96,9 +98,10 @@ Along its bottom, the call's page shows one slide at a time: one for each answer
 
 ## Summary fields
 
-Five optional fields, each the filing session's judgment, let a list of calls be read before one is opened:
+Six optional fields, each the filing session's judgment, let a list of calls be read before one is opened:
 
 - `name`: a short handle naming the thing at stake, such as "Nine Ghost PRs". It is unique among open calls and kept once filed.
+- `addresses`: the problem or need the call answers, in one line of 120 characters at most, such as "The Processes table had fallen out of step with the manager brief."
 - `size`: the work the recommended answer sets off, on the [tracker's scale](../TRACKER.md) (`XS` to `XL`, or `?`). A merge is `XS`.
 - `confidence`: `firm` when the session would act on its recommendation unasked. Use `lean` when another option has a real case. Name that case in `why`.
 - `reversible`: false for an answer that cannot cheaply be undone, such as deleting, publishing or sending.
