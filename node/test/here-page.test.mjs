@@ -29,7 +29,7 @@ await new Promise((res, rej) => {
 });
 
 const asked = [];
-window.__shell = { hereTab: 'page', hereItem: '', hereNext: '', authFail: null, courierHost: 'shop.example', syncUrl() {} };
+window.__app = { hereTab: 'page', hereItem: '', hereNext: '', authFail: null, courierHost: 'shop.example', syncUrl() {} };
 window.__courier = {
   host: 'shop.example',
   ask: async (code, request) => { asked.push(request); return new window.Function('ctx', code)({ errand: request }); },
@@ -124,11 +124,11 @@ test('a page whose policy refuses the reader says so, and the list claims nothin
 });
 
 test('backHref resolves both in-app queries and sibling pages under pages/', () => {
-  window.__shell.hereNext = '?view=map&tab=skills';
+  window.__app.hereNext = '?view=map&tab=skills';
   assert.equal(data.backHref, '/catalog?view=map&tab=skills');
-  window.__shell.hereNext = 'pages/toss-render.html#gh=mehrlander/home@main:index.html';
+  window.__app.hereNext = 'pages/toss-render.html#gh=mehrlander/home@main:index.html';
   assert.equal(data.backHref, '../pages/toss-render.html#gh=mehrlander/home@main:index.html');
-  window.__shell.hereNext = '';
+  window.__app.hereNext = '';
 });
 
 test('a classic token accepted with no repo scope warns that private repos will answer 404', () => {

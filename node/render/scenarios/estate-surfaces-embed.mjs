@@ -15,7 +15,7 @@
 // envelope, neither of which exists headlessly.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const REGISTRY = {
@@ -45,7 +45,7 @@ export default async function (page) {
     const origReq = window.GH.prototype.req;
     const origLs = window.GH.prototype.ls;
     window.GH.prototype.get = async function (name) {
-      if (name === '.web-tools.json' && this.repo === window.__shell.REGISTRY_REPO) return { text: JSON.stringify(REGISTRY) };
+      if (name === '.web-tools.json' && this.repo === window.__app.REGISTRY_REPO) return { text: JSON.stringify(REGISTRY) };
       if (name === 'surfaces/trawls.surface') return { text: JSON.stringify(TRAWLS) };
       if (name === 'state/configs.json' || name === 'state/activity.json') throw Object.assign(new Error('404'), { status: 404 });
       return origGet.call(this, name);
@@ -60,7 +60,7 @@ export default async function (page) {
       return origReq.call(this, path);
     };
 
-    window.__shell.goSurfaces();
+    window.__app.goSurfaces();
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';
