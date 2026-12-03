@@ -52,8 +52,10 @@ The owner raised it on 2026-12-02 while looking at the Inquiries and Calls lists
 
 - [calls-docs-list-2cdqyz](calls-docs-list-2cdqyz.md): open; its question 6, how the Docs list groups, defers here.
 - [inquiry-view-44hnm1](inquiry-view-44hnm1.md): closed; built the Inquiries view whose pill rows and status grouping are the starting case.
+- [finds-log-0td19o](finds-log-0td19o.md): how the Finds list's row is drawn, which this record's grouping bears on.
 
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position. Next: the Content standing session finds the recent pivot exploration the owner recalls, adds it under Where things stand, and asks the owner whether to prototype questions 1 to 3 on the Inquiries view.
 - 2026-12-02: The Content standing session searched the session archive for the pivot exploration the owner recalls. It is the October work: [web-tools#1095](https://github.com/mehrlander/web-tools/pull/1095) (session [62a5ecde](https://claude.ai/code/session_01Ez3JXRTC1DuLsbFiz3iDnu), merged 2026-10-29) built `pages/pivot-concepts.html`, a drag-to-pivot board for placing fields, running on the shared pivot engine from [web-tools#1093](https://github.com/mehrlander/web-tools/pull/1093) (merged 2026-10-29). No later session built grouping on the Inquiries, Tasks, Lists or Board views. Next: the owner says whether to prototype questions 1 to 3 on the Inquiries view, starting from the pivot-concepts board's field placement.
+- 2026-12-03: Linked [finds-log-0td19o](finds-log-0td19o.md), opened by the Sessions standing session on logging finds. Next: unchanged from the entry above.

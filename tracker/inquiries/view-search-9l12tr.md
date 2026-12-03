@@ -59,6 +59,7 @@ The owner raised it in the Search standing session on 2026-12-02, starting from 
 
 - [model-diagram-2b56ww](model-diagram-2b56ww.md): open, same lead; aligns the Model tab's figure with the codebook's pattern vocabulary that question 1 reads.
 - [refresh-shortcut-k8qopw](refresh-shortcut-k8qopw.md): open, same lead; the same contract shape for refresh, and its log already checked Ctrl+F on the Inquiries and Sessions panes.
+- [finds-log-0td19o](finds-log-0td19o.md): the format for logging a find, which the Sessions program's search shows.
 
 ## Progress log
 
@@ -66,3 +67,4 @@ The owner raised it in the Search standing session on 2026-12-02, starting from 
 - 2026-12-02: The Search standing session added the per-view inventory as [starting material](materials/view-search-9l12tr/inventory.md). Of 101 addresses, 41 have a list-like pattern and no filter, 2 have a document and no find in page, 28 declare no pattern, and on 2 (Inquiries, the Map's Comments tab) a filter box exists but is hidden and neither Ctrl+F nor the magnifier reaches it. Ctrl+F reached a box on 32 addresses and went to the browser in both decks measured (the branch takeover and the file viewer). Next: the Content standing session takes a position on the Questions.
 - 2026-12-02: The Content standing session, lead, recorded its position on questions 1 to 6: (A) with a long-list qualifier, declared patterns first, find in the file for both decks, prefixes in two steps, and one declaration shared with refresh-shortcut-k8qopw. Next: the owner rules on questions 1, 3 and 4; Content then drafts the per-view declaration with refresh-shortcut-k8qopw's.
 - 2026-12-02: The Content standing session linked [model-diagram-2b56ww](model-diagram-2b56ww.md). Next: the owner rules on questions 1, 3 and 4; the Content standing session then drafts the per-view declaration with refresh-shortcut-k8qopw's.
+- 2026-12-03: Linked [finds-log-0td19o](finds-log-0td19o.md), opened by the Sessions standing session on logging finds. Next: unchanged from the entry above.
