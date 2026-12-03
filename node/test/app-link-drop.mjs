@@ -124,12 +124,35 @@ try {
     ok('the app opens the address the link names', s.view === 'sessions', JSON.stringify(s));
   }
 
+  console.log('a render link:');
+  // A toss-render link opens the page its #gh= names, not the renderer.
+  await drag('drop', `${origin}/web-tools/pages/toss-render.html#gh=mehrlander/web-tools:pages/turn.html?id=01abcdef`);
+  await page.waitForFunction(() => window.__shell.appView?.path === 'pages/turn.html', { timeout: 10000 }).catch(() => {});
+  s = await now();
+  ok('the named page opens as its app view', s.view === 'app' && s.appPath === 'pages/turn.html', JSON.stringify(s));
+  // The router then re-stamps an undeclared view in its five-key form, so
+  // the check is on what the drop decides: the page, not the renderer, and
+  // the page's query as the fragment.
+  ok('the address names the page, its query in the fragment',
+    !/toss-render/.test(s.path) && /appPath=pages%2Fturn\.html/.test(s.path) && s.path.endsWith('#id=01abcdef'), s.path);
+
   console.log('a foreign link:');
   await drag('drop', 'https://example.com/notes.md');
   await page.waitForTimeout(1500);
   s = await now();
   ok('the address is the Stage\'s, not the link\'s', /view=stage/.test(s.path) && !/example\.com/.test(s.path), s.path);
   ok('it lands on the Stage', s.view === 'stage', JSON.stringify(s));
+
+  console.log('a render link to a full app:');
+  // fullAppKeys comes from a token-gated estate crawl, which this headless
+  // browser cannot run, so the flag is stubbed. What is exercised is the
+  // route after it: the drop lands where ?app= lands, leaveForFullApp.
+  await page.evaluate(() => { window.__shell.fullAppKeys = ['mehrlander/web-tools:pages/turn.html']; });
+  await drag('drop', `${origin}/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/turn.html?id=01abcdef`);
+  await page.waitForURL(/\/pages\/toss-render\.html#gh=/, { timeout: 10000 }).catch(() => {});
+  const left = page.url();
+  ok('a full app leaves for its own render address, as ?app= does',
+    left.endsWith('/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/turn.html?id=01abcdef'), left);
 } finally {
   await browser.close();
   server.close();
