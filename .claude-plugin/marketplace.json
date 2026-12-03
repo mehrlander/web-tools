@@ -101,7 +101,10 @@
         "./agents/closer.md",
         "./agents/term-explorer.md",
         "./agents/work-caster.md",
-        "./agents/session-finder.md"
+        "./agents/session-finder.md",
+        "./agents/petrarch.md",
+        "./agents/bach.md",
+        "./agents/scheherazade.md"
       ],
       "keywords": [
         "conventions",
