@@ -19,8 +19,6 @@ One line per matching session, newest first, at most five unless the owner asks 
 
 Each session's record in the archive (step 1) holds the claude.ai link in its `agent_session` field and the `<short>` id in its `short` field. Where a record has no `agent_session`, the 💬 link stands alone. When nothing matches, say in one line which filters and terms were searched.
 
-Below those lines, step 4 adds a 📌 header line naming the owner's ask and one row per session found.
-
 ## Process
 
 1. **Reach the archive.** The session archive in [web-tools-private](https://github.com/mehrlander/web-tools-private) records the Claude Code sessions that had it checked out. Work in a web-tools-private checkout. Where none is in or beside the project root, attach and clone one as the [`session-logging`](../session-logging/SKILL.md) skill describes. Run `git pull --ff-only origin main` in it first.
