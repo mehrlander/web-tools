@@ -20,7 +20,7 @@ What each repository's `.gitattributes` declares:
 | web-tools | `* text=auto eol=lf` | yes | `merge=derived-csv`, 13 CSVs | `linguist-generated` | 1 (`pages/wsl-sync/rcw/rcw-full.json`) |
 | budget-drs | none | yes | none | `linguist-generated` | 315, of them 198 under `data/source/` and 53 under `data/derived/`; the branch adds the Agency 740 package's 60-odd files |
 | home | none | yes | none | none | 558, of them 375 under `projects/text/` |
-| web-tools-private | none | yes, write-once lines only | none | none | not counted |
+| web-tools-private | none | yes, write-once lines only | none | none | 36 |
 
 - web-tools' rule carries its own reason in the file: generators and the CSV merge driver emit LF, and byte-for-byte verification should behave the same on Windows, macOS and Linux. Its checkout here is shallow, so when the rule arrived is not visible from it.
 - The two incidents in budget-drs, both on the branch of [budget-drs#79](https://github.com/mehrlander/budget-drs/pull/79):
@@ -92,3 +92,4 @@ flowchart LR
 ## Progress log
 
 - 2026-12-03: Opened by session_01Ug8CXAiSNSBWpWwU9Vb1ge at the owner's request, with that session's position and the state of the four repositories' `.gitattributes`. Next: the owner answers question 1 for budget-drs, or names a lead to take the five questions further.
+- 2026-12-03: Filled in web-tools-private's count: Git stores 36 of its text files with CRLF or mixed endings, read from the checkout's `claude/sharp-faraday-vldker` branch. Next: the owner answers question 1 for budget-drs, or names a lead to take the five questions further.
