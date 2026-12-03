@@ -444,3 +444,19 @@ test('a filed capture carries what a screenshot cannot, joined by the load id', 
   assert.equal(typeof s.environment.hover, 'boolean');
   assert.ok('under' in s.pointer, 'what the pointer was over is part of the capture');
 });
+
+test('a draw queued before stop() does not bring the overlay back', () => {
+  // The FAB's Probe tab turns the probe off when the reader taps another tab;
+  // that tap is logged first, which queues a draw for the next frame, so the
+  // frame lands after stop() and found no live check before it.
+  const w = boot({ search: '' });
+  const frames = [];
+  w.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+  w.Probe.arm();
+  frames.splice(0).forEach((f) => f());
+  w.Probe.log('tap', 'queued');
+  assert.ok(frames.length, 'the log queued a draw');
+  w.Probe.stop();
+  frames.splice(0).forEach((f) => f());
+  assert.equal(w.document.getElementById('wt-probe'), null, 'the queued frame draws nothing');
+});
