@@ -43,7 +43,7 @@ The owner raised the question in the Content standing session on 2026-12-02. The
 
 ## Landing
 
-- [web-tools#1714](https://github.com/mehrlander/web-tools/pull/1714): the file-to-page mapping, `lib/kits/page-reach.js`, by the Alignment standing session. Open draft, read 2026-12-02.
+- [web-tools#1714](https://github.com/mehrlander/web-tools/pull/1714): the file-to-page mapping, `lib/kits/page-reach.js`, by the Alignment standing session. Merged 2026-12-02.
 
 ## Related
 
@@ -60,3 +60,4 @@ The owner raised the question in the Content standing session on 2026-12-02. The
 - 2026-12-02: The Alignment standing session linked [activity-scope-51a6xp](activity-scope-51a6xp.md) and [content-maturity-wh334c](content-maturity-wh334c.md). Next: unchanged.
 - 2026-12-02: The Content standing session recorded its position on question 1, agreeing to the shared file-to-page mapping that [activity-scope-51a6xp](activity-scope-51a6xp.md) proposes, on the condition that shared files are kept apart from a page's own. Next: Alignment drafts the mapping in one PR; Content counts guide sentences and look links per page for questions 1 and 3.
 - 2026-12-02: Alignment drafted the mapping as #1714. The Content standing session replied on its three open items: roll Map tabs up to their view, find kits a page loads directly through the existing registry generator, and wait on consumers. Next: Alignment settles #1714's target grain and direct kits; Content then builds the sidebar list.
+- 2026-12-02: #1714 merged with both of Content's items: Map tabs roll up to their view, and `docs/kits.csv` gained a `used_by` column so a kit a page loads directly counts as that page's own. Over that day's registries, 51 of 197 files are one target's own and 129 are shared. Next: the owner rules on questions 2 to 5; Content then builds the sidebar list on `PageReach`.

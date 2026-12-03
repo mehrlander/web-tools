@@ -50,13 +50,20 @@ The CI workflow [`.github/workflows/test.yml`](../../.github/workflows/test.yml)
   6. Not yet. M3 stays local until questions 1 to 3 settle where records are read.
   7. Yes, for `main` only. A workflow change needs the owner's word, so the Testing standing session holds it until the owner answers.
 
+## Decisions
+
+- Question 7 is filed for the owner as [⚖️ Stop test.yml from cancelling its runs on main?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/537f7a2a-main-test-runs-uncancelled.json), open.
+
 ## Related
 
 - [test-selection-70dgil](test-selection-70dgil.md): the closed inquiry on reach-based selection; its questions 3 and 4 bear on questions 1 and 5 here.
 - [testing-performance-3bap0x](testing-performance-3bap0x.md): the companion inquiry on what the suite measures about the app's own speed.
 - [Testing program](../../programs/testing/README.md): defines measures M1, M2 and M3.
+- [program-design-2640hf](program-design-2640hf.md): the inquiry opened 2026-12-03 on program design: concerns, areas, standing questions and the manager role.
 
 ## Progress log
 
 - 2026-12-02: Opened by the Testing standing session with the M2 tabulation above. Next: the Testing standing session takes a position on each question.
 - 2026-12-02: Added the count of cancelled `main` runs, question 7, and the Testing standing session's positions. Next: the owner answers question 7, which gates questions 1 and 3.
+- 2026-12-02: Filed question 7 as a user call (under Decisions), at the Sessions standing session's prompt. Next: the owner answers the user call; on a yes, the Testing standing session changes `test.yml`'s concurrency block for `main`.
+- 2026-12-03: The Testing standing session linked [program-design-2640hf](program-design-2640hf.md); its question 5 asks whether this record's goals belong in the Testing charter. Next: unchanged.
