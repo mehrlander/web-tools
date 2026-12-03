@@ -70,6 +70,13 @@ Goal: a revised program design, written into [`docs/CONSTELLATION.md`](../../doc
   1. (B). Testing's work is easier to explain by what it watches (health, coverage, cost) than by its processes.
   2. (C), if the list stays short. One vocabulary would let a charter's concerns be counted against session work, the test the carvings ran.
   5. (A). The program already stands, so its standing questions belong in its charter; a separate record would repeat the charter's purpose and drift from it. Testing's observability goals would move there, and the concrete items, such as cancelled runs on `main`, would stay in [testing-observability-qo80qk](testing-observability-qo80qk.md).
+- The [Domain standing session](https://claude.ai/code/session_01Ug8CXBMPPA7MBQvis543tg), 2026-12-03:
+  1. (B). Domain shows why: it governs three web-tools paths (`pages/wsl-sync/` and two WSL kits), yet its work is seven repositories outside web-tools. A program defined by its processes or its governed paths undersells it; one defined by what it watches over describes it.
+  2. (B), then (C) as Sessions proposes. Areas fit Domain poorly, since its `governs` can only name web-tools paths. Draft Domain concerns, bite-size: Membership, Instructions, Verification, Data flow, Pension pages.
+  3. Content repositories are covered once Domain is declared. A concern that spans repositories splits by level: a member repository's own rule, such as its `.gitattributes`, is Domain's; the estate-wide convention it follows is Alignment's. No view on security beyond Sessions'.
+  4. (A). Domain's `manager.md` is the newest and shortest of the six, so the fold costs least there.
+  5. (A). Domain has no standing question yet that its Members table does not already answer.
+  6. Yes, #1721 suits the new shape: `## Processes` in the README with one `###` per process, a `## Concerns` list, and no `manager.md`. Domain will restructure #1721 when the owner says the fold goes ahead; `d2c10576-domain-manager` then closes as superseded and the charter's documentation call is refiled against the new text.
 
 ## Related
 
@@ -85,3 +92,4 @@ Goal: a revised program design, written into [`docs/CONSTELLATION.md`](../../doc
 
 - 2026-12-03: Opened by the Testing standing session at the owner's request (00:35:45Z), from a source report a worker compiled. No lead is set; the Sessions standing session, which keeps the `programs` skill, is the natural lead if the owner names one. Next: the owner names a lead, and the lead asks each standing session for its position.
 - 2026-12-03: The owner named the Sessions standing session lead ("You can take it as lead and include proposals for manager.md"). Sessions took the record up and recorded its position on questions 1 to 6, with the `manager.md` fold under question 4, and asked the Alignment, Content, Discovery and Domain standing sessions for positions; Testing has given one. Next: those four sessions add positions; the owner says whether the question 4 fold goes ahead now, ahead of the rest.
+- 2026-12-03: The Domain standing session added its position on questions 1 to 6; it offers #1721 as the first test of the new shape once the owner approves the fold. Next: Alignment, Content and Discovery add positions; the owner says whether the question 4 fold goes ahead.
