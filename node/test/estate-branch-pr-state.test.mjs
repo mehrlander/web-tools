@@ -161,7 +161,7 @@ const { window } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth' };
 
 const Alpine = await startAlpine(window, [
@@ -356,8 +356,8 @@ test('the badge opens the pane already narrowed to what it counted', () => {
     branchPRs: [{ head: 'claude/dropped', number: 300, state: 'closed', draft: false, count: 1 }],
   });
   const went = [];
-  window.__shell.goBranches = () => went.push('branches');
-  window.__shell.goActivity = window.__shell.goBranches;
+  window.__app.goBranches = () => went.push('branches');
+  window.__app.goActivity = window.__app.goBranches;
   data.openAbandoned('acme/widget');
   assert.equal(data.branchScope, 'abandoned');
   assert.equal(data.openRepoFilter, 'acme/widget');
@@ -370,8 +370,8 @@ test('the branch-count badge opens the same pane, narrowed to the repo', () => {
   // what a dead call in a click handler looks like from the outside.
   seed({ branches: [{ name: 'claude/live', group: 'active' }] });
   const went = [];
-  window.__shell.goBranches = () => went.push('branches');
-  window.__shell.goActivity = window.__shell.goBranches;
+  window.__app.goBranches = () => went.push('branches');
+  window.__app.goActivity = window.__app.goBranches;
   data.openRepoBranches('acme/widget');
   assert.equal(data.openRepoFilter, 'acme/widget');
   assert.deepEqual(went, ['branches']);

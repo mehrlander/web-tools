@@ -62,7 +62,7 @@ export default async function (page) {
     st.chatFrontier = FRONTIER;
     st.chatLoadedMonths = [MONTH];
     st.chatRowsByMonth = { [MONTH]: ROWS };
-    window.__shell.hasToken = () => true;
+    window.__app.hasToken = () => true;
   }, { ROWS, FRONTIER, MONTH });
   await page.waitForTimeout(600);
 
