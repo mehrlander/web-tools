@@ -17,12 +17,12 @@ A process is a recurring question or duty the program answers for. The program's
 
 Before any process, the standing session reads the owner's rulings, the [notes](../../skills/notes/SKILL.md) addressed to `mehrlander/web-tools:programs/discovery/README.md`, and names any source it could not read.
 
-Where a process calls for judging quality, such as which bake-off candidate did better, give the owner the outputs and their recorded properties and leave the verdict to the owner, unless the owner has stated criteria for that judgment.
+Where a process calls for judging quality, such as which trial candidate did better, give the owner the outputs and their recorded properties and leave the verdict to the owner, unless the owner has stated criteria for that judgment.
 
 | Process | Starts when |
 | --- | --- |
 | Prior work | a session or the owner asks what existing probes, explorations and gathered source files already establish on a subject before starting a new investigation |
-| Bake-off | a session or the owner wants several skills, tools or methods run on the same task, or one method run on varied subjects, to compare what they produce |
+| Trial | a session or the owner wants several skills, tools or methods run on the same task, or one method run on varied subjects, to compare what they produce |
 | Research inventory | a session or the owner asks for a list of the probes, explorations or [scour](../../skills/scour/SKILL.md) and [wayback](../../skills/wayback/SKILL.md) runs that exist |
 
 ### Prior work
@@ -40,9 +40,9 @@ Return one line for each matching write-up or source folder, newest first, or on
 none found · <repositories searched>
 ```
 
-### Bake-off
+### Trial
 
-A bake-off compares methods by what they produce. It either gives several candidate methods the same task, or gives one candidate several varied subjects to find where it fails. A [design sprint](../../skills/design-sprint/SKILL.md) differs. It generates several competing outcomes, keeps one, and uses its methods only to make the outcomes vary.
+A trial compares methods by what they produce. It either gives several candidate methods the same task, or gives one candidate several varied subjects to find where it fails. A [design sprint](../../skills/design-sprint/SKILL.md) differs. It generates several competing outcomes, keeps one, and uses its methods only to make the outcomes vary.
 
 Inputs: the task, the candidates (skills, tools, prompts or processes), and two or more subjects.
 
