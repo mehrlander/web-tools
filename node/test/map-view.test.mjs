@@ -308,6 +308,54 @@ test('plugin-internal scripts cross-reference their parent skill, not Automation
   assert.equal(data.setOwner(manifest.items[2]).tab, 'harness');
 });
 
+test('a named skill or agent is marked and its tab cleared to show it, the other cards kept', async () => {
+  const keep = { mapTab: data.mapTab, shell: window.__shell, agentsReg: data.agentsReg, estateAgents: data.estateAgents, skillsReg: data.skillsReg };
+  try {
+    window.__shell = Alpine.reactive({ mapCtx: { skill: 'tasks', agent: '' } });
+    await data.loadSkillsReg();
+    data.skillQ = 'zzz'; data.skillSet = 'outside';
+    data.mapTab = 'skills';
+    data.revealMapItem('skills');
+    assert.equal(data.skillPickKey, 'yours:tasks');
+    assert.deepEqual([data.skillQ, data.skillSet], ['', 'all'], 'the filters that hid the card are cleared');
+    await tick();
+    const card = el.querySelector('[data-map-item="yours:tasks"]');
+    assert.equal(card?.getAttribute('aria-current'), 'true');
+    assert.ok(el.querySelectorAll('[data-map-item^="yours:"]').length > 1, 'the other skills stay in view');
+    // A second pass on the same name leaves the reader's own filter alone.
+    data.skillQ = 'doc';
+    data.revealMapItem('skills');
+    assert.equal(data.skillQ, 'doc');
+    data.skillQ = '';
+    window.__shell.mapCtx.skill = 'me/tools:salt-lick';
+    assert.equal(data.skillPickKey, 'estate:me/tools:salt-lick', 'owner/repo:name names an estate skill');
+    window.__shell.mapCtx.skill = 'no-such-skill';
+    assert.equal(data.skillPickKey, '', 'a name nothing holds marks nothing');
+
+    data.agentsReg = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/agents.csv'), 'utf8'));
+    data.estateAgents = [{ repo: 'me/tools', short: 'tools', agents: [{ name: 'salt-reader', repo: 'me/tools' }] }];
+    for (const [want, at] of [['closer', { set: 'panel', key: 'portable:closer' }],
+                              ['portable:peeves-critic', { set: 'critic', key: 'portable:peeves-critic' }],
+                              ['reduction-panel:judge', { set: 'inline', key: 'reduction-panel:judge' }],
+                              ['me/tools:salt-reader', { set: 'estate', key: 'estate:me/tools:salt-reader' }],
+                              ['nobody', null]]) {
+      window.__shell.mapCtx.agent = want;
+      assert.deepEqual(data.agentPickAt ? { ...data.agentPickAt } : null, at, want);
+    }
+    window.__shell.mapCtx.agent = 'closer';
+    data.agentSet = 'critic'; data.agentQ = 'zzz';
+    data.mapTab = 'agents';
+    data.revealMapItem('agents');
+    assert.deepEqual([data.agentSet, data.agentQ], ['panel', '']);
+    await tick();
+    assert.equal(el.querySelector('[data-map-item="portable:closer"]')?.getAttribute('aria-current'), 'true');
+  } finally {
+    window.__shell = keep.shell;
+    Object.assign(data, { mapTab: keep.mapTab, agentsReg: keep.agentsReg, estateAgents: keep.estateAgents, skillsReg: keep.skillsReg,
+                          skillQ: '', skillSet: 'all', agentQ: '', agentSet: 'critic' });
+  }
+});
+
 test('Distribution search spans the row name, path, command, and inherited role', () => {
   const all = data.setSections.flatMap(s => [...s.items]);
   assert.equal(all.length, manifest.items.length);
@@ -1255,7 +1303,25 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', about: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', about: '', skill: '', agent: '' });
+});
+
+test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=skills&skill=tasks' });
+  assert.equal(shell.mapCtx.skill, 'tasks', 'an address that opens Skills arms its name');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('skill'), 'tasks', 'the name survives the stamp');
+  const stamped = [];
+  history.pushState = (a, b, url) => stamped.push(url);
+  history.replaceState = (a, b, url) => stamped.push(url);
+  shell.goMapItem('agents', 'closer');
+  assert.equal(shell.mapTab, 'agents');
+  const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
+  assert.deepEqual([q.get('tab'), q.get('agent'), q.has('skill')], ['agents', 'closer', false]);
+  shell.goMapTab('docs');
+  assert.equal(shell.deepLinkParams().has('agent'), false, 'agent rode onto another tab');
+  const other = makeShell({ search: '?view=map&tab=docs&skill=tasks' }).shell;
+  assert.equal(other.mapCtx.skill, '', 'an address that does not open Skills arms none of its keys');
 });
 
 test("a policy link's entry rides with the Policies tab alone", async () => {

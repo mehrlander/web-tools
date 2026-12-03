@@ -278,7 +278,7 @@ test('Programs reads a charter cell\'s links, resolves them as repository paths,
   const from = 'programs/sessions/README.md';
   assert.equal(window.Programs.repoPath(from, '../../docs/CONVERSATION.md'), 'docs/CONVERSATION.md');
   assert.equal(window.Programs.repoPath(from, '../../docs/forms/'), 'docs/forms/', 'a folder keeps its slash');
-  assert.equal(window.Programs.repoPath(from, 'manager.md#processes'), 'programs/sessions/manager.md', 'an anchor is not the path');
+  assert.equal(window.Programs.repoPath(from, 'survey.md#processes'), 'programs/sessions/survey.md', 'an anchor is not the path');
   assert.equal(window.Programs.repoPath(from, 'https://example.com/a.md'), '', 'a link with a scheme leaves the repository');
   assert.equal(window.Programs.repoPath(from, '#scope'), '');
 

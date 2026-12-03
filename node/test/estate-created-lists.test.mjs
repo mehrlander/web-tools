@@ -61,7 +61,9 @@ window.__shell = {
   goListsTab(tab) { this.listsTab = tab; },
 };
 
+// vanilla-bundle for window.esc, which a row's note escapes (noteHtml).
 const Alpine = await startAlpine(window, [
+  'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
   'lib/kits/notes.js',
@@ -338,4 +340,133 @@ test('the jot writer keeps the file’s other top-level keys', async () => {
   await data.addJot();
   assert.equal(saved('lists/jot.json').owner, 'me');
   assert.equal(saved('lists/jot.json').items.length, 1);
+});
+
+// ── A row reads before it edits ──────────────────────────────────────────────
+// The rows are real DOM here (estate() writes its own template). A tap on a
+// row opens it for reading: the note runs in full and the pencil shows. It
+// does not open the edit form, which only the pencil does.
+const doc = window.document;
+const settle = async () => { await Alpine.nextTick(); await new Promise(r => setTimeout(r, 30)); };
+const rowOf = (text) => [...doc.querySelectorAll('[data-pattern="list"] > [data-part="item"]')]
+  .find(el => el.textContent.includes(text));
+
+test('a tap on a row opens it for reading, and only the pencil opens the edit form', async () => {
+  seed();
+  FILES['lists/aphorisms.json'] = json({ title: 'Aphorisms', icon: 'quotes', items: [
+    { id: 'l2', text: 'Testing beats guessing.', note: 'Run the check.', created_at: '2026-10-18T00:00:00Z' },
+    { id: 'l3', text: 'Reducing documentation is a virtue.', created_at: '2026-10-19T00:00:00Z' },
+  ] });
+  window.__shell.view = 'lists';
+  await data.loadCreatedLists(reg());
+  data.goList('aphorisms');
+  await settle();
+
+  const row = rowOf('Testing beats guessing.');
+  assert.ok(row, 'the row rendered');
+  const note = row.querySelector('[data-part="note"]');
+  assert.ok(note.className.includes('line-clamp-2'), 'a closed row clamps its note');
+  assert.equal(row.querySelector('i.ph-quotes'), null, 'no icon column repeating the tab');
+
+  row.querySelector('[data-part="read"] p').click();
+  await settle();
+  assert.equal(data.editId, null, 'a tap does not edit');
+  assert.equal(row.dataset.open, 'true');
+  assert.ok(!row.querySelector('[data-part="note"]').className.includes('line-clamp-2'), 'an open row shows the whole note');
+  assert.ok(!row.querySelector('[data-part="edit"]').className.includes('hover:none'), 'the pencil shows on a touch screen once the row is open');
+
+  rowOf('Reducing documentation').querySelector('[data-part="read"] p').click();
+  await settle();
+  assert.equal(row.dataset.open, 'false', 'one row is open at a time');
+
+  const other = rowOf('Reducing documentation');
+  other.querySelector('[data-part="edit"]').click();
+  await settle();
+  assert.equal(data.editId, 'l3', 'the pencil opens the edit form');
+  assert.ok(other.querySelector('textarea'));
+  data.cancelEdit();
+  data.leaveList();
+  assert.equal(data.createdOpenId, '', 'leaving the list closes the open row');
+});
+
+test('a list that cites ids leads the text with the id, not a column of its own', async () => {
+  seed();
+  FILES['lists/peeves.json'] = json({ title: 'Peeves', icon: 'prohibit', show_id: true,
+    items: [{ id: 'P01', text: 'Documentation bloat', note: 'Instructions growing.' }] });
+  window.__shell.view = 'lists';
+  await data.loadCreatedLists(reg());
+  data.goList('peeves');
+  // The stub shell's listsTab is not reactive, so the rows are drawn again by hand.
+  data.createdLists = [...data.createdLists];
+  await settle();
+  const row = rowOf('Documentation bloat');
+  const id = row.querySelector('[data-part="id"]');
+  assert.equal(id.textContent, 'P01');
+  assert.equal(id.parentElement.tagName, 'P', 'the id runs inside the title line');
+});
+
+// Finds (the asked capability): a row is the find, then one run of text that
+// traces it, from the session it was asked in, through where what it sought
+// stands, to the note naming what answered. Opening it adds the owner's words
+// and the asking session's title.
+test("an ask's row traces where it was asked to where its answer stands, and opening it shows the ask", async () => {
+  seed();
+  FILES['lists/finds.json'] = json({ title: 'Finds', icon: 'binoculars', capabilities: ['asked'], items: [
+    { id: 'f1', text: 'Areas recast as concerns', note: '[Discovery session](https://example.com/s): an outline',
+      found: 'chat', session: 'a5dce315', asked: { title: 'Search and App Finder', standing: 'Search' },
+      created_at: '2026-12-01T22:58:52.000Z', ask: 'Which session looked at recasting areas as concerns?' },
+    { id: 'f2', text: 'Session detail caption work', session: '28cc5a0f', asked: { title: 'Turn Detail Page' },
+      created_at: '2026-11-28T19:03:45.239Z', ask: 'Can you find the sessions on the caption?', backfill: true },
+  ] });
+  window.__shell.view = 'lists';
+  await data.loadCreatedLists(reg());
+  data.goList('finds');
+  data.createdLists = [...data.createdLists];
+  await settle();
+
+  const row = rowOf('Areas recast as concerns');
+  const trace = row.querySelector('[data-part="trace"]');
+  assert.ok(trace.className.includes('line-clamp-2'), 'a closed trace clamps');
+  assert.equal(row.querySelectorAll('[data-part="note"]').length, 1, 'the note runs inside the trace, once');
+  assert.ok(trace.querySelector('[data-part="note"] a[href="https://example.com/s"]'), 'its link survives');
+  const asked = trace.querySelector('[data-part="asked"]');
+  assert.ok(asked.querySelector('i.ph-armchair'), 'a standing session wears the armchair');
+  assert.match(asked.textContent, /Search/);
+  assert.match(asked.textContent, /\d\d\/\d\d/, 'and the day it was asked');
+  assert.ok(trace.querySelector('[data-part="found"]').className.includes('ph-chat-circle-dots'));
+  assert.equal(trace.querySelector('[data-part="found-label"]').style.display, 'none', 'a closed row with a note leaves the word to the icon');
+  assert.equal(row.querySelector('[data-part="ask-detail"]').style.display, 'none');
+
+  const unlogged = rowOf('Session detail caption work');
+  const t2 = unlogged.querySelector('[data-part="trace"]');
+  assert.ok(t2.querySelector('[data-part="asked"] i.ph-user-circle'));
+  assert.doesNotMatch(t2.querySelector('[data-part="asked"]').textContent, /Turn Detail/, 'a title waits for the open row');
+  assert.ok(t2.querySelector('[data-part="found"]').className.includes('ph-question'));
+  assert.equal(t2.querySelector('[data-part="found-label"]').textContent, 'Not logged');
+
+  row.querySelector('[data-part="read"] p').click();
+  await settle();
+  assert.equal(row.dataset.open, 'true');
+  assert.equal(row.querySelector('[data-part="ask-detail"]').style.display, '');
+  assert.equal(row.querySelector('[data-part="ask"]').textContent, '“Which session looked at recasting areas as concerns?”');
+  const where = row.querySelector('[data-part="asked-in"]');
+  assert.equal(where.getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=a5dce315');
+  assert.match(where.textContent, /^Search standing session: Search and App Finder · /);
+  assert.equal(row.querySelector('[data-part="found-label"]').textContent, 'In chat \u00b7', 'an open row names the state');
+  data.leaveList();
+});
+
+test('a list without the asked capability keeps its plain note and no trace', async () => {
+  seed();
+  FILES['lists/aphorisms.json'] = json({ title: 'Aphorisms', icon: 'quotes', items: [
+    { id: 'l2', text: 'Testing beats guessing.', note: 'Run the check.', session: 'a5dce315', found: 'open' },
+  ] });
+  window.__shell.view = 'lists';
+  await data.loadCreatedLists(reg());
+  data.goList('aphorisms');
+  data.createdLists = [...data.createdLists];
+  await settle();
+  const row = rowOf('Testing beats guessing.');
+  assert.equal(row.querySelector('[data-part="trace"]'), null);
+  assert.equal(row.querySelector('[data-part="note"]').textContent, 'Run the check.');
 });

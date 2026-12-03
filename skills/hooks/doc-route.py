@@ -70,7 +70,9 @@ RULES = "https://github.com/mehrlander/web-tools/blob/main/"
 REVIEW = RULES + "skills/doc-craft/SKILL.md#review"
 
 # Pairs a test in web-tools' npm test requires to change together: (glob, glob,
-# test). A same-folder pair shares a folder branch already.
+# test). A same-folder pair shares a folder branch already. A pair is named only
+# while the other file exists, so a program whose manager.md has been folded into
+# its README.md has no coupling.
 COUPLED = [("programs/*/README.md", "programs/*/manager.md", "node/test/programs-manifest.test.mjs")]
 
 # The steps in force. Each line names the rule that owns it; this script states
@@ -295,7 +297,9 @@ class Checkout:
         return best[1] if best else None
 
 
-def couplings(rel):
+def couplings(rel, root=None):
+    """(other, test) for each COUPLED pair `rel` belongs to whose other file
+    exists under `root` (every pair when `root` is None)."""
     out = []
     for a, b, t in COUPLED:
         for x, y in ((a, b), (b, a)):
@@ -304,7 +308,8 @@ def couplings(rel):
                 other = y
                 for g in m.groups():
                     other = other.replace("*", g, 1)
-                out.append((other, t))
+                if root is None or os.path.exists(os.path.join(root, other)):
+                    out.append((other, t))
     return out
 
 
@@ -322,7 +327,7 @@ def route(co, rel, branch=None, staged=False):
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
     r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
-             coupled=couplings(rel), notes=list(co.notes), blind=list(co.blind))
+             coupled=couplings(rel, co.root), notes=list(co.notes), blind=list(co.blind))
     if branch is None or branch == co.default or branch in ("main", "master"):
         verdict, target = "main", (others[0] if len(others) == 1 else here)
     elif len(others) > 1 or (others and branch in holders):
