@@ -27,12 +27,12 @@ Below those lines comes the Finds block that `finds.py` prints: a 📌 header li
 2. **Search** with [`sessions/tools/search.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/search.py), starting from the most distinctive phrase the request offers. Its `--help` lists the filters, which combine with AND.
    - For a pull request, the session is named by the `Claude-Session` line in its head commit's message.
 3. **Answer** in the shape above, the clause drawn from the prompt that matched.
-4. **Log the find.** A find is one ask of the owner's with the sessions that answered it, and the [Finds list](https://mehrlander.github.io/web-tools/app/?view=lists&tab=finds) keeps each one. Run [`finds.py`](finds.py) from this skill's folder, with one `--hit` per session in the answer:
+4. **Log the find.** A find is one ask of the owner's with the sessions that answered it. The [Finds list](https://mehrlander.github.io/web-tools/app/?view=lists&tab=finds) keeps each find. Run [`finds.py`](finds.py) from this skill's folder, with one `--hit` per session in the answer:
 
    ```
    finds.py add "<the find in a few words>" --ask "<the owner's words>" --hit session <link> "<title>"
    ```
 
-   For an ask the list already holds, run `finds.py again <id>` instead. Paste the block the script prints into the reply.
+   For an ask the list already holds, run `finds.py again <id>` instead, with the id of that find's entry. Paste the script's output into the reply.
 
 From a working session, hand the request to the [`session-finder`](../agents/session-finder.md) agent. The search output then stays out of that session's context.
