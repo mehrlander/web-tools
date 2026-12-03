@@ -17,7 +17,7 @@
 // case and reads as quiet rather than as a missing check.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const align = (verdict, extra) => Object.assign({
@@ -57,7 +57,7 @@ export default async function (page) {
     const origReq = window.GH.prototype.req;
     const origLs = window.GH.prototype.ls;
     window.GH.prototype.get = async function (name) {
-      if (/configs\.json$/.test(name) && this.repo === window.__shell.REGISTRY_REPO) {
+      if (/configs\.json$/.test(name) && this.repo === window.__app.REGISTRY_REPO) {
         return { text: JSON.stringify(CONFIGS) };
       }
       return origGet.call(this, name);
@@ -74,7 +74,7 @@ export default async function (page) {
       return origLs.call(this, path);
     };
 
-    window.__shell.goEstate();
+    window.__app.goEstate();
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';

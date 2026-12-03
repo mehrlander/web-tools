@@ -15,7 +15,7 @@ export default async function (page) {
   const reg = await page.evaluate(() => fetch('../../docs/docs.csv').then(r => r.text()));
 
   const ok = await page.evaluate(({ regText }) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
 
     // The registry is a CSV and is parsed through the app's own kit, the way
     // loadDocsReg does. It was JSON until the table moved out of docs.json.
@@ -46,9 +46,9 @@ export default async function (page) {
         throw Object.assign(new Error('404'), { status: 404 });
       return origGet.call(this, name);
     };
-    window.__shell.hasToken = () => true;
+    window.__app.hasToken = () => true;
 
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   }, { regText: reg });
   if (ok !== true) throw new Error('map-docs-cold scenario: ' + ok);
