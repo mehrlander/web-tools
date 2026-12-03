@@ -75,7 +75,7 @@ const shell = {
   goChats() { this.view = 'chats'; },
   goLists() { this.view = 'lists'; },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',

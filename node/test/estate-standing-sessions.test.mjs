@@ -37,7 +37,7 @@ const PROGRAMS = [
     session: 'session_01StandingBBB' },
   { key: 'me/tools:draft', repo: 'me/tools', name: 'draft', label: 'Draft', scope: '', icon: 'ph-gauge', session: '' },
 ];
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
                    sessionListSpec: '', setSessionList(spec){ this.sessionListSpec = spec || ''; },
                    sidebarPrograms: PROGRAMS };
@@ -70,7 +70,7 @@ const seed = () => {
   data.sessionRows_ = ROWS;
   data.sessionRepoFilter = '';
   data.sessionStateFilter = '';
-  window.__shell.sessionListSpec = '';
+  window.__app.sessionListSpec = '';
   data.sessionScope = 'all';
 };
 
@@ -87,7 +87,7 @@ test('the List leaves the standing sessions out', () => {
 
 test('an address list still draws a standing session it names', () => {
   seed();
-  window.__shell.sessionListSpec = '01Standi';
+  window.__app.sessionListSpec = '01Standi';
   data.sessionScope = 'list';
   assert.equal(data.sessionNodes.map(n => n.id).join(), '01Standi');
 });

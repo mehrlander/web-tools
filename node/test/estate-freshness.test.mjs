@@ -57,7 +57,7 @@ const shell = {
                 sessions: { at: 0, tried: 0, failed: '' } },
   refreshConfigCache() {}, refreshSessions() {}, goSessions() {}, goBranches() {},
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',

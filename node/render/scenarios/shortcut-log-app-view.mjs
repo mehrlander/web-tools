@@ -18,7 +18,7 @@ export default async function (page) {
     status: 200, contentType: 'application/json',
     body: /\/repos/.test(r.request().url()) ? '[]' : '{"login":"mehrlander"}' }));
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
     const CONFIGS = { repos: {
       'mehrlander/shortcut-tools': { config: {
@@ -38,18 +38,18 @@ export default async function (page) {
         throw Object.assign(new Error('404'), { status: 404 });
       return origGet.call(this, name);
     };
-    window.__shell.refreshConfigCache = async () => ({ skipped: true });
+    window.__app.refreshConfigCache = async () => ({ skipped: true });
     return true;
   });
   if (ok !== true) throw new Error('shortcut-log-app-view scenario: ' + ok);
-  await page.evaluate(() => (window.__shell.appViewsReady = window.__shell.loadEstateSidebar()));
+  await page.evaluate(() => (window.__app.appViewsReady = window.__app.loadEstateSidebar()));
   // The framed page reads the token from storage, as it does on the phone.
   await page.evaluate(() => localStorage.setItem('ghToken', 'fixture-token'));
   await page.evaluate(async () => {
-    const v = await window.__shell.appViewFromUrl({ app: 'shortcut-log' });
-    window.__shell.goAppView(v);
-    window.__shell.sidebarStart = '1';
-    window.__shell.sidebarOpen = true;
+    const v = await window.__app.appViewFromUrl({ app: 'shortcut-log' });
+    window.__app.goAppView(v);
+    window.__app.sidebarStart = '1';
+    window.__app.sidebarOpen = true;
   });
   const frame = async () => {
     for (let i = 0; i < 60; i++) {
