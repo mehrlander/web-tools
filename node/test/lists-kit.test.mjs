@@ -7,11 +7,13 @@
 // lost or left behind in its old file when it moved to its new name, two
 // quick writes where a lagging read drops the first, a row titled by a
 // statement two lines long where the item has a short name, and an ask whose
-// row loses where it was asked or where its answer stands.
+// row loses where it was asked or where its answer stands, and a find whose
+// rows in the Lists view differ from the block finds.py prints for the reply.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -266,4 +268,37 @@ test('the asking session is named by its seat when it is a standing one, else by
   assert.equal(other.full, 'House Policies');
   assert.equal(L.askedIn({ session: '5b1e176c' }).full, 'Session 5b1e176c', 'no title stored');
   assert.equal(L.askedIn({ asked: { standing: 'Search' } }), null, 'no session, nothing to name');
+});
+
+// The Finds rows (hits) are drawn as skills/find-session/finds.py prints them
+// for the reply: each kit row, written back as markdown, must equal finds.py's
+// row() for the same hit, so the two can only drift by failing here.
+test("a find's hit rows match finds.py's block, glyph by kind, five then +N more", () => {
+  const hits = [
+    { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content standing session', glyph: '🖋️' },
+    { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=5b1e176c' },
+    { kind: 'chat', url: 'https://claude.ai/chat/0f3c', title: 'Notes on finds' },
+    { kind: 'inquiry', url: 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/finds-log-0td19o.md', title: 'Log a find' },
+    { kind: 'task', url: 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/tasks/t-1.md' },
+    { kind: 'branch', url: 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/x' },
+    { kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Link drop' },
+    { kind: 'commit', url: 'https://github.com/mehrlander/web-tools/commit/208b1364652fb0b81b9cc3338f88b73ef1b6480f' },
+    { kind: 'file', url: 'https://github.com/mehrlander/web-tools/blob/main/lib/kits/lists.js#L10', title: 'the kit' },
+  ];
+  const md = (r) => (r.glyph ? r.glyph + ' ' : '') + '[' + (r.code ? '`' + r.label + '`' : r.label) + '](' + r.href + ')' + (r.after ? ' ' + r.after : '');
+  const py = spawnSync('python3', ['-I', '-c',
+    'import json,sys,importlib.util as u;s=u.spec_from_file_location("f",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);' +
+    'print(json.dumps([m.row(h) for h in json.loads(sys.stdin.read())], ensure_ascii=False))',
+    path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
+  assert.equal(py.status, 0, py.stderr);
+  const all = L.hitRows({ hits }, true);
+  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout));
+  assert.equal(all.more, 0);
+  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '💬', '🏷️', '🎫', '🎫', '🌿', '', '', '']);
+
+  const closed = L.hitRows({ hits });
+  assert.equal(closed.rows.length, L.HIT_CAP);
+  assert.equal(closed.more, hits.length - L.HIT_CAP);
+  assert.deepEqual(L.hitRows({ note: 'older entry' }), { rows: [], more: 0 }, 'an entry without hits draws none');
+  assert.equal(L.hitRows({ hits: [{ kind: 'pr', url: 'javascript:alert(1)' }] }).rows.length, 0, 'only https links are drawn');
 });
