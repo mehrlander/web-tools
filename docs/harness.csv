@@ -310,11 +310,11 @@ node/sessions-crawl.mjs,"refresh state/sessions.json, the phone's state/session-
 node/stage-link.mjs,"mint a Web Tools #gz= stage link that carries local files whole as text and opens the Stage reader on the first (&mode=read) or on a comparison (--diff), so a session can hand over a script with no commit, no repo and no token",node,66,npm:stage-link,,no,yes,yes
 node/testing/observe.cjs,,node/testing,282,none found,node/test/,yes,no,yes
 node/testing/publish.mjs,,node/testing,172,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,no,no,yes
-node/testing/records.mjs,,node/testing,189,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
-node/testing/run.mjs,,node/testing,261,npm:test:observe,.github/workflows/test.yml;node/test/,yes,no,yes
+node/testing/records.mjs,,node/testing,201,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
+node/testing/run.mjs,,node/testing,262,npm:test:observe,.github/workflows/test.yml;node/test/,yes,no,yes
 node/testing/select.mjs,,node/testing,204,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs,no,no,yes
 node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
-node/testing/summary.mjs,,node/testing,76,imported,.github/workflows/test.yml;node/test/;node/testing/publish.mjs,no,no,yes
+node/testing/summary.mjs,,node/testing,78,imported,.github/workflows/test.yml;node/test/;node/testing/publish.mjs,no,no,yes
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,475,npm:ui-units,node/test/,yes,yes,yes
 node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/looks-by-page.mjs;node/render/scenarios/map-categories.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
