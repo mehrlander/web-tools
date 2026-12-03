@@ -137,17 +137,17 @@ test('the Activity nav and the signed-in front door both open Sessions', () => {
   const { shell } = makeShell();
   const activity = shell.estateNav.find(v => v.label === 'Activity');
   assert.ok(activity, 'the Activity stop is still in the nav');
-  assert.equal(activity.view, 'sessions', 'its identity is the pane it opens');
+  assert.equal(activity.view, 'inquiries', 'its identity is the pane it opens');
   assert.ok(activity.views.includes('branches'),
     'and Branches still keeps the stop lit, so the group is one stop');
 
   activity.go();
-  assert.equal(shell.view, 'sessions', 'tapping Activity lands on Sessions');
+  assert.equal(shell.view, 'inquiries', 'tapping Activity lands on Inquiries');
 
   shell.view = 'repos';
   shell.hasToken = () => true;
   shell.goDashboard();
-  assert.equal(shell.view, 'sessions', 'and so does the signed-in front door');
+  assert.equal(shell.view, 'inquiries', 'and so does the signed-in front door');
 
   shell.view = 'repos';
   shell.hasToken = () => false;

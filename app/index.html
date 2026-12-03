@@ -7565,12 +7565,13 @@ function app(){ return {
   // The dashboard front door: Open for a signed-in viewer (the richer
   // all-repo read), Repos for a signed-out one (Open is token-gated, so it
   // would land on an empty state). Brand tap and a bare open route here.
-  // SESSIONS, not Branches, for a signed-in viewer. Both are Activity panes and
-  // the group opened on Branches because Branches was the pane that existed
-  // first. The front door should answer "what have I been doing", which is the
-  // session's question; a branch is what a session left behind, and the Sessions
-  // pane nests the branch row itself under the session that made it.
-  goDashboard(){ this.hasToken() ? this.goSessions() : this.goRepos(); },
+  // INQUIRIES, for a signed-in viewer, since 2026-12-02 (owner): Activity's
+  // door and the app's front door are one stop, and the standing questions,
+  // latest action first, are where the work is steered from. It was Sessions
+  // from the move off Branches until then, on the reading that the front door
+  // answers "what have I been doing". Sessions still warms its two caches on
+  // arrival (goSessions), so landing elsewhere costs that pane nothing.
+  goDashboard(){ this.hasToken() ? this.goInquiries() : this.goRepos(); },
   // The header's app-level nav: the estate's own views, in
   // display order (Activity first). Repo-sourced app views ride behind it as a
   // second group (appNav below), separated by a hairline, so the header carries
@@ -7594,12 +7595,12 @@ function app(){ return {
   get estateNav(){
     return [
       // `views` is the set that keeps this entry lit and `view` is only its
-      // identity, so moving the door to Sessions is the `go` and the `view`;
-      // ?view=branches resolves to Branches, and the pill row leads with
-      // Sessions, since a chip that moves is a target a reader has to
-      // learn twice.
-      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'inquiries', 'usage', 'state', 'traffic', 'tending'],
-        icon: 'ph-pulse',    label: 'Activity', go: () => this.goSessions() },
+      // identity, so moving the door is the `go` and the `view`; each pane
+      // keeps its own ?view= key. The door is Inquiries since 2026-12-02
+      // (owner), and the pill row leads with it, since a door that is not the
+      // first chip is a target a reader has to learn twice.
+      { view: 'inquiries', views: ['inquiries', 'sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'usage', 'state', 'traffic', 'tending'],
+        icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
       ...(this.hasToken() || this.waitingCount || this.view === 'calls'
