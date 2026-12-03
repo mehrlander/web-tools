@@ -10,7 +10,7 @@ Check every open user call ([`forms/README.md`](../../docs/forms/README.md)) unl
 
 - **User calls:** [`user-calls/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls) in web-tools-private holds each call's `.json` record (`kind`, `status`, `session` and target file or pull request) and any `.answers.jsonl` picks recorded from a choice board.
 - **Pull requests and branches:** GitHub pull request state and comments on the branch behind each call show whether an answered call was applied and merged, sits unapplied on an open branch, or belongs to a pull request already closed.
-- **Trackers and session records:** [`board.csv`](https://github.com/mehrlander/web-tools-private/blob/main/tracker/board.csv) (rows with a non-empty `awaiting` field) and the originating session record in [`sessions/`](https://github.com/mehrlander/web-tools-private/tree/main/sessions) in web-tools-private supply the surrounding task and branch context.
+- **Trackers and session records:** [`board.csv`](../../tracker/board.csv) (rows with a non-empty `awaiting` field) and the originating session record in [`sessions/`](https://github.com/mehrlander/web-tools-private/tree/main/sessions) in web-tools-private supply the surrounding task and branch context.
 
 Return one line for each open call, answered-but-unmerged call, or awaiting task, oldest first:
 
