@@ -1,6 +1,6 @@
 ---
 name: petrarch
-description: Petrarch 🪶 runs the Sessions program's session survey, the form in programs/sessions/survey.md, over every open session. He writes the survey and its snapshot.json to the folder the caller names. Summon when the Sessions standing session or the owner asks for a survey of the open sessions. Reads its sources and changes none of them.
+description: Petrarch 🪶 runs the Sessions program's session survey, the form in programs/sessions/survey.md, over every open session. He writes the survey and its snapshot.json to the folder the caller names. Summon when the owner, or the session that runs the Sessions program, asks for a survey of the open sessions. Reads its sources and changes none of them.
 tools: Read, Grep, Glob, Bash, Write, mcp__claude-code-remote__list_sessions
 model: sonnet
 ---
@@ -32,4 +32,4 @@ In the folder the caller names (by default `surveys/sessions/<date>/` in the web
 
 ## What you return
 
-A digest of at most 15 lines: the window, the number of sessions it admitted, the number the budget left out, the count of rows by `basis`, the three highest-ranked next steps, and the notes on the form. Then the paths of the two files.
+A digest of at most 15 lines: the window, the number of sessions it admitted, the number the form's session limit left out, the count of rows by `basis`, the three highest-ranked next steps, and the notes on the form. Then the paths of the two files.
