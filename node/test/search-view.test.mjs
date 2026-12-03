@@ -89,7 +89,7 @@ const shell = {
   _opened: [],
   openFile(p) { shell._opened.push(p); },
 };
-window.__shell = shell;
+window.__app = shell;
 
 ANSWER = { hits: [], total: 0 };
 const Alpine = await startAlpine(window, [

@@ -27,12 +27,12 @@ const STAGE = [
 ];
 
 export default async (page) => {
-  await page.waitForFunction(() => window.__shell && window.Alpine, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 15000 });
   const where = process.env.WHERE || 'recent';
 
   if (where === 'stage') {
     await page.evaluate((items) => {
-      window.__shell.goStage();
+      window.__app.goStage();
       window.Alpine.store('browser').stage = items;
     }, STAGE);
     await page.waitForSelector('a[data-peek$="routes.json"]', { timeout: 15000 });
@@ -48,15 +48,15 @@ export default async (page) => {
   // the estate context, which is what un-hides the sidebar's per-repo panels
   // (estateCtx gates them).
   await page.evaluate(async () => {
-    await window.__shell.ensureBrowser('mehrlander/web-tools', '');
-    window.__shell.goSearch();
+    await window.__app.ensureBrowser('mehrlander/web-tools', '');
+    window.__app.goSearch();
   });
   await page.waitForTimeout(1500);
 
   await page.evaluate((recent) => {
-    window.__shell.drawer = true;
-    window.__shell.recentLoading = false;
-    window.__shell.recent = recent;
+    window.__app.drawer = true;
+    window.__app.recentLoading = false;
+    window.__app.recent = recent;
   }, RECENT);
   await page.waitForTimeout(600);
   const icon = page.locator('aside a[data-peek$="APP.md"]').first();

@@ -36,7 +36,7 @@ export default async function (page) {
     files['state/configs.json'] = JSON.stringify({ repos: { 'mehrlander/budget-drs': { config: JSON.parse(readFileSync(path.join(estate, '.web-tools.json'), 'utf8')) } } });
   }
   const ok = await page.evaluate((files) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = files['state/configs.json'] ? 'scenario' : '';
     const origGet = window.GH.prototype.get;
     window.GH.prototype.get = async function (name) {
@@ -47,7 +47,7 @@ export default async function (page) {
         throw Object.assign(new Error('404'), { status: 404 });
       return origGet.call(this, name);
     };
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   }, files);
   if (ok !== true) throw new Error('map-tables scenario: ' + ok);

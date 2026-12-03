@@ -132,14 +132,14 @@ export default async (page) => {
 
   await page.evaluate(() => {
     window.TOKEN = 'FAKE';
-    window.__shell.estateSeen = true;
+    window.__app.estateSeen = true;
   });
   await page.waitForTimeout(600);
   await page.evaluate(({ seed, grain, cols, late }) => {
     const el = document.querySelector('[x-data="estate()"]');
     const d = window.Alpine.$data(el);
     d.authed = true; d.loading = false;
-    window.__shell.estateRepos = seed.estateRepos || [];
+    window.__app.estateRepos = seed.estateRepos || [];
     if (!late) {
       d.sessionRows_ = seed.rows;
       d.activity = seed.activity;

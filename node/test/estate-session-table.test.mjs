@@ -43,7 +43,7 @@ const { window, problems } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -267,7 +267,7 @@ test('the tab and the grain are addressable, and their defaults stay out of the 
   // Setting the tab must move the shell's copy, which is what the URL is
   // stamped from; setting only the component's own leaves it unlinkable while
   // looking, from inside the pane, as though it worked.
-  const shell = window.__shell;
+  const shell = window.__app;
   data.setSessionTab('table');
   assert.equal(data.sessionTab, 'table');
   assert.equal(shell.sessionTab, 'table');
