@@ -175,7 +175,11 @@ function relativeLinks(md) {
   return targets;
 }
 
-test('each manager.md aligns with its charter Processes table, and relative links in charters and manager briefs resolve', () => {
+// A charter's processes take one of two shapes. Where manager.md exists, its
+// `## ` headings match the Processes rows and the table links it. Where it does
+// not, the steps sit in the README itself, one `### ` subsection per row under
+// `## Processes`.
+test('each charter Processes table matches its steps, in manager.md or under ## Processes, and relative links in charters and manager briefs resolve', () => {
   const gaps = [];
   for (const { repo, root, e } of declarations()) {
     if (e?.status === 'proposed' || typeof e?.path !== 'string') continue;
@@ -186,26 +190,32 @@ test('each manager.md aligns with its charter Processes table, and relative link
     for (const rel of relativeLinks(charter)) {
       if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/README.md links missing ${rel}`);
     }
-    const managerPath = path.join(dir, 'manager.md');
-    if (!existsSync(managerPath)) continue;
-    const manager = readFileSync(managerPath, 'utf8');
-    for (const rel of relativeLinks(manager)) {
-      if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/manager.md links missing ${rel}`);
-    }
     const procSection = outsideFences(charter).match(/^## Processes\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
+    const managerPath = path.join(dir, 'manager.md');
+    const hasManager = existsSync(managerPath);
+    const manager = hasManager ? readFileSync(managerPath, 'utf8') : '';
+    if (hasManager) {
+      for (const rel of relativeLinks(manager)) {
+        if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/manager.md links missing ${rel}`);
+      }
+    }
     if (!procSection) {
-      gaps.push(`${repo}:${e.path}/README.md has manager.md without a ## Processes section`);
+      if (hasManager) gaps.push(`${repo}:${e.path}/README.md has manager.md without a ## Processes section`);
       continue;
     }
-    if (!procSection[1].includes('(manager.md)')) {
+    if (hasManager && !procSection[1].includes('(manager.md)')) {
       gaps.push(`${repo}:${e.path}/README.md ## Processes does not link manager.md`);
     }
-    const rows = [...procSection[1].matchAll(/^\| ([^|\n]+?) \|/gm)]
+    const table = procSection[1].split(/^### /m)[0];
+    const rows = [...table.matchAll(/^\| ([^|\n]+?) \|/gm)]
       .map(m => m[1].trim())
       .filter(cell => cell !== 'Process' && !/^-+$/.test(cell));
-    const headings = [...outsideFences(manager).matchAll(/^## (.+)$/gm)].map(m => m[1].trim());
+    const where = hasManager ? 'manager.md ## headings' : 'README.md ### headings under ## Processes';
+    const headings = hasManager
+      ? [...outsideFences(manager).matchAll(/^## (.+)$/gm)].map(m => m[1].trim())
+      : [...procSection[1].matchAll(/^### (.+)$/gm)].map(m => m[1].trim());
     if (JSON.stringify(rows) !== JSON.stringify(headings)) {
-      gaps.push(`${repo}:${e.path} Processes rows ${JSON.stringify(rows)} != manager.md headings ${JSON.stringify(headings)}`);
+      gaps.push(`${repo}:${e.path} Processes rows ${JSON.stringify(rows)} != ${where} ${JSON.stringify(headings)}`);
     }
   }
   assert.deepEqual(gaps, []);
