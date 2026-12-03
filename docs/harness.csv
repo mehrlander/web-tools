@@ -239,6 +239,7 @@ node/render/scenarios/pick-md.mjs,"end-to-end reproduction of pick-a-file-in-the
 node/render/scenarios/ping.mjs,,node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/placeholder-token.mjs,"set a placeholder token and reload, so a page that reads the private registry renders against the sibling checkout for a UI unit's shot",node/render/scenarios,10,driver,,no,no,no
 node/render/scenarios/powershell-outpost-home.mjs,,node/render/scenarios,99,driver,,no,no,no
+node/render/scenarios/program-progress.mjs,,node/render/scenarios,42,driver,,no,no,no
 node/render/scenarios/project-app.mjs,,node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/project-board-review.mjs,"the project Board pane's typed read, seeded token-free",node/render/scenarios,198,driver,,no,no,no
 node/render/scenarios/project-board-typed.mjs,,node/render/scenarios,46,driver,,no,no,no
