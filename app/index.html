@@ -6975,7 +6975,8 @@ function app(){ return {
         if (this.appView.slug) { p.set('app', this.appView.slug); return; }
         p.set('appRepo', this.appView.repo);
         p.set('appPath', this.appView.path);
-        if (this.appView.ref) p.set('appRef', this.appView.ref);
+        // A pinned view writes branch@commit, which the read splits back.
+        if (this.appView.ref) p.set('appRef', (this.appView.branch ? this.appView.branch + '@' : '') + this.appView.ref);
         // Carry the label/icon so a deep link is self-describing: the sidebar
         // entry reads "News" with its icon even before the config cache
         // (main-only discovery) has the entry.
@@ -8662,6 +8663,13 @@ function app(){ return {
   //                    fragment, which is the subject's namespace (see
   //                    subjectParamsFor) and the one a framed page reads.
   //
+  //   a render link    pages/toss-render.html#gh=<repo>[@ref]:<path>[?query].
+  //                    It opens as the app address of the page it NAMES, not
+  //                    as toss-render: framing the renderer as a hub page
+  //                    put a full app (budget-drs) inside this shell, and
+  //                    isFullApp never fired, since it tested toss-render's
+  //                    path. See tossDropAddress below.
+  //
   // An app address whose fragment holds `stage=` is a stage link: it already
   // means "stage these", so it returns null and stages. So does any address
   // this cannot place, which is the safe direction for a guess.
@@ -8688,6 +8696,10 @@ function app(){ return {
     const pagesDir = appDir.replace(/app\/$/, 'pages/');
     if (!u.pathname.startsWith(pagesDir) || !/\.html$/.test(u.pathname)) return null;
     const page = 'pages/' + u.pathname.slice(pagesDir.length);
+    if (page === 'pages/toss-render.html') {
+      const to = this.tossDropAddress(u, appDir);
+      if (to) return { href: to.href, here: here(to.search) };
+    }
     const q = new URLSearchParams(u.search), use = q.get('use') || '';
     q.delete('use');
     const sub = [q.toString(), u.hash.replace(/^#/, '')].filter(Boolean).join('&');
@@ -8695,6 +8707,46 @@ function app(){ return {
     if (use) app.set('use', use);
     const search = '?' + app.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':');
     return { href: appDir + search + (sub ? '#' + sub : ''), here: here(search) };
+  },
+  // A render link's app address: the page its #gh= names, addressed the way
+  // a tap on ?app= is, so the drop lands wherever ?app= lands (a full app
+  // leaves for its own address through leaveForFullApp; anything else frames).
+  //
+  //   a declared app view  ?app=<slug>, when the loaded estate holds a view
+  //                        with a slug for that repo and path, at no ref of
+  //                        its own and with no manifest query (a view with
+  //                        one would ignore the fragment; see routeFromUrl).
+  //                        The link must name no ref either, since a slug
+  //                        cannot carry one yet (the inquiry's question 3).
+  //   any other page       ?app=<repo>[@branch@commit|@ref]:<path>, the
+  //                        address appViewFromUrl reads, the pin kept whole.
+  //
+  // The page's own ?query rides as the app address's fragment, the subject's
+  // namespace (subjectParamsFor). toss-render's ?lib= is the same choice as
+  // the app's ?use= (appViewAddress forwards one as the other), so it moves
+  // there. Anything this cannot carry returns null, and the caller falls back
+  // to opening toss-render as a hub page, which loses nothing: a page-level
+  // fragment after the query, a `refs=`, `w=` or `top`, or an address
+  // RepoAddress does not read.
+  tossDropAddress(u, appDir){
+    const m = u.hash.match(/^#gh=([\s\S]+)$/);
+    if (!m || !window.RepoAddress) return null;
+    let gh = m[1];
+    try { gh = decodeURIComponent(gh); } catch (e) {}
+    if (gh.includes('#')) return null;
+    const qAt = gh.indexOf('?');
+    const addr = window.RepoAddress.parse(qAt < 0 ? gh : gh.slice(0, qAt));
+    const query = qAt < 0 ? '' : gh.slice(qAt + 1);
+    if (!addr) return null;
+    const tq = new URLSearchParams(u.search);
+    if ([...tq.keys()].some(k => k !== 'lib' && k !== 'use')) return null;
+    const use = tq.get('use') || tq.get('lib') || '';
+    const view = !addr.ref && (this.appViews || []).find(v =>
+      v.slug && !v.ref && !v.query && v.repo === addr.repo && v.path === addr.path);
+    const app = new URLSearchParams({ app: view ? view.slug : window.RepoAddress.fmt(addr) });
+    if (use) app.set('use', use);
+    const search = '?' + app.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':').replace(/%40/gi, '@');
+    return { href: appDir + search + (query ? '#' + query : ''), search };
   },
   // Open a dropped address, the way look:route opens a walkthrough's next
   // stop: push the entry, so Back returns to where the drop happened, then
@@ -9279,6 +9331,9 @@ function app(){ return {
       // a filename. See appTabName().
       return this.appViews.find(v => v.key === key) || {
         repo: addr.repo, ref: addr.ref, path: addr.path,
+        // A pinned address (branch@commit) reads as ref = the commit; the
+        // branch rides beside it so the frame's #gh= keeps the label.
+        branch: addr.branch || '',
         label: addr.path.split('/').pop(), icon: 'ph-app-window', key,
         labelFrom: 'path',
       };
@@ -9286,9 +9341,10 @@ function app(){ return {
     // Prefer the loaded entry (its viewLabel/icon/slug), since the collection
     // may not have resolved yet on a cold open; fall back to a minimal object
     // that still renders (label from the filename, a default icon).
-    const key = url.appRepo + (url.appRef ? '@' + url.appRef : '') + ':' + url.appPath;
+    const pin = window.RepoAddress ? window.RepoAddress.splitPin(url.appRef) : { ref: url.appRef || '' };
+    const key = url.appRepo + (pin.ref ? '@' + pin.ref : '') + ':' + url.appPath;
     return this.appViews.find(v => v.key === key) || {
-      repo: url.appRepo, ref: url.appRef, path: url.appPath,
+      repo: url.appRepo, ref: pin.ref, branch: pin.branch || '', path: url.appPath,
       label: url.appLabel || url.appPath.split('/').pop(),
       icon: url.appIcon || 'ph-app-window', key,
       // The five-key form carries a label of its own, which is why it exists;
@@ -9398,7 +9454,7 @@ function app(){ return {
     let own = '';
     try { own = v.query ? (new URLSearchParams(v.query).get('lib') || '') : ''; } catch (e) {}
     const lib = own ? '' : appLib;
-    const ref = at ? '@' + at : '';
+    const ref = at ? '@' + (v.branch && at === v.ref ? v.branch + '@' : '') + at : '';
     // v.query only. A live subjectParams read here would hand the NEXT app view
     // the fragment belonging to the one before it.
     const q = v.query || '';
