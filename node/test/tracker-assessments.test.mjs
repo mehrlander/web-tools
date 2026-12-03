@@ -9,34 +9,22 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 
-const findAssessmentsDir = () => {
-  const parent = path.dirname(repoRoot);
-  const cands = [
-    process.env.WEB_TOOLS_PRIVATE_DIR,
-    path.join(parent, 'web-tools-private-tracker-in-private'),
-    path.join(parent, 'web-tools-private', 'main'),
-    path.join(parent, 'web-tools-private-main'),
-    path.join(parent, 'web-tools-private'),
-    repoRoot,
-  ].filter(Boolean).map((r) => path.join(r, 'tracker', 'assessments'));
-  return cands.find((d) => existsSync(d)) || '';
-};
-
-const dir = findAssessmentsDir();
+const dir = privateDir('tracker/assessments');
+const skip = !dir && privateSkip('tracker/assessments');
 const files = dir ? readdirSync(dir).sort() : [];
 const record = (f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
 
-test('every assessment file is a dated .json, slug-suffixed only if needed', () => {
+test('every assessment file is a dated .json, slug-suffixed only if needed', { skip }, () => {
   for (const f of files)
     assert.match(f, /^\d{4}-\d{2}-\d{2}(-[a-z0-9][a-z0-9-]*)?\.json$/,
       `${f}: assessments are named YYYY-MM-DD[-slug].json`);
 });
 
-test('every assessment carries the tracker-assessment/1 required keys', () => {
+test('every assessment carries the tracker-assessment/1 required keys', { skip }, () => {
   for (const f of files) {
     const a = record(f);
     assert.equal(a.schema, 'tracker-assessment/1', `${f}: schema`);
@@ -52,7 +40,7 @@ test('every assessment carries the tracker-assessment/1 required keys', () => {
 // The filename is the handle and assessedAt is the timestamp; the two carrying
 // different dates would make the directory listing lie about when a judgment
 // was rendered.
-test('the filename date matches assessedAt', () => {
+test('the filename date matches assessedAt', { skip }, () => {
   for (const f of files)
     assert.equal(f.slice(0, 10), record(f).assessedAt.slice(0, 10), f);
 });

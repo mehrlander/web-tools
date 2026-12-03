@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { privateRoot } from '../private-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 const SIBLINGS = ['home', 'chat-histories', 'web-tools-private', 'shortcut-tools', 'fun'];
@@ -109,8 +110,8 @@ const charterAreas = md => {
 const FONT = path.join(repoRoot, 'node_modules', '@phosphor-icons', 'web', 'src', 'regular', 'style.css');
 const glyphs = existsSync(FONT) ? new Set([...readFileSync(FONT, 'utf8').matchAll(/\.ph\.ph-([a-z0-9-]+):before/g)].map(m => 'ph-' + m[1])) : null;
 
-test('every declared area names a charter row, an icon the font carries, and panels that read real columns', () => {
-  const gaps = [], KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];
+test('every declared area names a charter row, an icon the font carries, and panels that read real columns', async (t) => {
+  const gaps = [], unread = [], KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];
   for (const { repo, root, e } of declarations()) {
     if (!Array.isArray(e?.areas)) continue;
     const id = `${repo}: ${e.name}`, charter = path.join(root, e.path || '', 'README.md');
@@ -136,12 +137,10 @@ test('every declared area names a charter row, an icon the font carries, and pan
           const parent = path.dirname(repoRoot);
           const rName = pn.repo.split('/').pop();
           const cands = pn.repo === 'mehrlander/web-tools-private'
-            ? [process.env.WEB_TOOLS_PRIVATE_DIR, path.join(parent, 'web-tools-private-tracker-in-private'),
-               path.join(parent, 'web-tools-private', 'main'), path.join(parent, 'web-tools-private-main'),
-               path.join(parent, 'web-tools-private')].filter(Boolean)
+            ? [privateRoot].filter(Boolean)
             : [path.join(parent, rName, 'main'), path.join(parent, `${rName}-main`), path.join(parent, rName)];
           targetRoot = cands.find((d) => existsSync(path.join(d, pn.registry))) || '';
-          if (!targetRoot) continue;
+          if (!targetRoot) { unread.push(`${id}: ${pn.repo}:${pn.registry}`); continue; }
         }
         const file = path.join(targetRoot, pn.registry);
         if (!existsSync(file)) { gaps.push(`${id}: ${a.name} reads ${pn.registry}, which is not a CSV on disk`); continue; }
@@ -166,6 +165,10 @@ test('every declared area names a charter row, an icon the font carries, and pan
     }
   }
   assert.deepEqual(gaps, []);
+  // A panel reading another repo's registry is checked only where that repo
+  // is checked out; say so rather than counting it as passed.
+  if (unread.length) await t.test(`panels read from other repos: ${unread.join('; ')}`,
+    { skip: 'no checkout of their repo beside web-tools (for web-tools-private, also WEB_TOOLS_PRIVATE_DIR)' }, () => {});
 });
 
 function outsideFences(md) {
