@@ -105,5 +105,32 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   await d.openRecentRow(d.recentRows[1]);
   assert.equal(went[1].url.includes('#data=mehrlander/web-tools@claude/new:docs/new.md'), true);
   assert.equal(d.recentOpened, d.recentRows[1].key);
+
+  // Inside the app, a document opens in the app's own file viewer at the
+  // branch, and a page goes through the address a dropped render link takes.
+  const pushed = [];
+  const push = window.history.pushState.bind(window.history);
+  window.history.pushState = (s, t, href) => { pushed.push(href); };
+  let restored = 0, dropped = '';
+  window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() { restored++; },
+                   dropAddress(link) { dropped = link; return { href: '/app/?app=x', here: true }; } };
+  try {
+    await d.openRecentRow(d.recentRows[1]);
+    assert.match(pushed[0], /\?ref=claude\/new&file=docs\/new\.md$/);
+    await d.openRecentRow(d.recentRows[0]);
+    assert.match(dropped, /toss-render\.html#gh=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
+    assert.equal(pushed[1], '/app/?app=x');
+    assert.equal(restored, 2);
+    assert.equal(went.length, 2, 'neither tap left the app');
+  } finally { delete window.__app; window.history.pushState = push; }
+
+  // The sidebar's footer carries a button for the tab, which a second tap puts away.
+  d.closeBottom(); d.toggle(); await tick(3);
+  const btn = host.querySelector('[data-fab-footer-recent]');
+  assert.ok(btn, 'the footer has a Recent button');
+  btn.click(); await tick(3);
+  assert.equal(d.bottom, 'recent');
+  btn.click(); await tick(3);
+  assert.equal(d.bottom, '');
   window.GH = Real;
 });
