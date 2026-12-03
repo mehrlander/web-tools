@@ -17,7 +17,7 @@ A process is a recurring question or duty the program answers for. The program's
 
 Before any process, the standing session reads the owner's rulings, the [notes](../../skills/notes/SKILL.md) addressed to `mehrlander/web-tools:programs/discovery/README.md`, and names any source it could not read.
 
-Assess quality only with detailed guidance from the owner. Where a task calls for assessment, present the outputs as clearly and conveniently as possible for the owner to judge.
+Where a process calls for judging quality, such as which bake-off candidate did better, give the owner the outputs and their recorded properties and leave the verdict to the owner, unless the owner has stated criteria for that judgment.
 
 | Process | Starts when |
 | --- | --- |
@@ -50,7 +50,12 @@ Inputs: the task, the candidates (skills, tools, prompts or processes), and two 
 2. **Add baselines.** Run a session given no method, and any method Claude already has for the task.
 3. **Fix the brief.** Every run gets the same brief, its own folder and no installs beyond what vetting cleared. Each run logs its steps, minutes, tool calls and tokens.
 4. **Choose subjects that differ** in the ways the method's real use will differ.
-5. **Describe the outputs.** For each output, record its form (such as SVG, Mermaid source or Excalidraw JSON), whether it can be edited and diffed as text, the toolchain that renders it, the layouts it uses (such as lanes, sequence or graph), and where it fails to render or where its text overlaps or is clipped.
+5. **Describe the outputs.** Record for each output:
+   - its form, such as SVG, Mermaid source or Excalidraw JSON;
+   - whether it can be edited and diffed as text;
+   - the toolchain that renders it;
+   - the layouts it uses, such as lanes, sequence or graph;
+   - where it fails to render, or where its text overlaps or is clipped.
 6. **Show everything.** The owner sees, for each candidate, its vetting report, every run's full log and output, and the step 5 record. Use an [`inspection/1`](../../docs/envelopes/inspection.md) payload with one run per candidate and one output per subject. The owner's verdicts and notes then save back for the session to read.
 7. **Report.** The write-up gives the method, a table of each candidate's recorded properties and costs, and the caveats, such as runs per candidate. It states where candidates tie and where a figure rests on one run. Where adopting or dropping a candidate is the owner's decision, file a [user call](../../skills/user-calls/SKILL.md) that lists the observations.
 
