@@ -128,6 +128,7 @@
         ".claude-plugin/",
         ".githooks/",
         "plugins/",
+        "skills/agents/call-buster.md",
         "skills/agents/closer.md",
         "skills/agents/conservator.md",
         "skills/agents/counterexample-hunter.md",
