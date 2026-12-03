@@ -55,6 +55,7 @@ The owner raised the question in the Content standing session on 2026-12-02, aft
 - [caption-turn-links-f3li7v](caption-turn-links-f3li7v.md): closed; built the turn page and the caption's link to it.
 - [sessions-list-table-0pgckp](sessions-list-table-0pgckp.md): open; changes the Sessions view's tabs, which share `&tab=` with the keys here.
 - [one-turn-view-mr3l9p](one-turn-view-mr3l9p.md): open; one rendering of a turn for the turn page and the session deck. Its address keys depend on this record; its rendering does not.
+- [full-app-address-q2zvuy](full-app-address-q2zvuy.md): open; its question 2 carries a full app's own route in the app address's fragment.
 
 ## Progress log
 
@@ -62,3 +63,4 @@ The owner raised the question in the Content standing session on 2026-12-02, aft
 - 2026-12-02: The Content standing session linked [one-turn-view-mr3l9p](one-turn-view-mr3l9p.md). web-tools#1685, open draft, stamps `turn=` (an index) and `card=` on the turn page and drops `at=`, which bears on question 3 here; this record's position (`at=`) and that PR's keys must be reconciled before either lands. Next: unchanged.
 - 2026-12-02: A second fact for question 5: views seed their second keys from the address only when the page loads (`deckSpec`, `detailSpec`, `sessionSpec` in `app/index.html`), so routing a new address into a loaded app drops them ([app-link-drop-jur75f](app-link-drop-jur75f.md), today's entry). The convention should say each `VIEWS` row reads its keys from the parsed address in `open(u)`. Next: unchanged, the owner answers questions 1 to 3.
 - 2026-12-02: Correction to the second fact for question 5: `sessionSpec` is read from the parsed address in the Sessions row's `open(u)`; only the Branches row seeded its keys at boot, and [web-tools#1708](https://github.com/mehrlander/web-tools/pull/1708) moves those into `open(u)`. The convention proposed there stands. Next: unchanged, the owner answers questions 1 to 3.
+- 2026-12-03: Linked [full-app-address-q2zvuy](full-app-address-q2zvuy.md), opened the same day. Next: the owner answers questions 1 to 3.

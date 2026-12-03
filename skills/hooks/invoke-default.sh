@@ -28,6 +28,19 @@
 # dispatcher would be the first thing truncated on a heavy session, which is the
 # failure that retired the injection channel. Standing alone, it cannot be.
 #
+# AFTER A COMPACTION IT PRINTS THE TEXT ITSELF, with `--part N`. Measured
+# 2026-12-03 over 123 compactions in the standing sessions' archives: the
+# directive arrived after every one, and the session invoked the skill before
+# its first reply after 61, and after 9 of the 35 since 2026-12-02. The harness
+# re-attaches only the files a session read most recently, so a session that
+# skips the skill can run on the summary's paraphrase. The hooks reference
+# (2026-12-03) caps each hook command's stdout at 10,000 characters and replaces
+# a longer one with a file path and a 2,000-character preview, so the three
+# files (about 16,700 characters) are cut at section boundaries into parts under
+# PART_BUDGET, and hooks.json registers one `compact` entry per part. When the
+# text needs more parts than are registered, or a file is missing, part 1
+# prints the directive instead and the other parts print nothing.
+#
 # Never fails into the session: every path exits 0 and prints nothing it is not
 # sure of. Cost is a handful of small file reads, no network, no tree walk.
 set -uo pipefail
@@ -36,7 +49,11 @@ set -uo pipefail
 # it unread risks EPIPE upstream on the runs where we print nothing.
 cat >/dev/null 2>&1
 
-ROOT="${CLAUDE_PROJECT_DIR:-$PWD}" python3 <<'PY' 2>/dev/null || exit 0
+PART=""
+if [ "${1:-}" = "--part" ]; then PART="${2:-}"; fi
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd) || HERE=""
+
+ROOT="${CLAUDE_PROJECT_DIR:-$PWD}" PART="$PART" HERE="$HERE" python3 <<'PY' 2>/dev/null || exit 0
 import json, os, re, sys
 
 root = os.environ.get("ROOT") or "."
@@ -143,6 +160,64 @@ if delivered or not needing:
 # repos was showing the work; its one use is catching a false positive, and the
 # skill already covers that, since its first instruction is to stop if the
 # checkout is present.
-print("Invoke /portable:default now for plugin context intended for all sessions.")
+DIRECTIVE = "Invoke /portable:default now for plugin context intended for all sessions."
+
+part = os.environ.get("PART") or ""
+if not part:
+    print(DIRECTIVE)
+    sys.exit(0)
+
+# The parts. Registered entries and this count must agree; the test holds them
+# together. 9,000 leaves a margin under the 10,000-character cap for the header.
+PARTS, PART_BUDGET = 3, 9000
+here = os.environ.get("HERE") or ""
+FILES = [("CONVERSATION.md", "default/CONVERSATION.md"),
+         ("QUALIFIED-WRITING.md", "default/QUALIFIED-WRITING.md"),
+         ("doc-craft/SKILL.md", "doc-craft/SKILL.md")]
+
+def chunks():
+    # Sections, each a file's `## ` heading and its body, packed greedily into
+    # parts. A part opens with a line naming the file it continues.
+    out, cur = [], ""
+    for name, rel in FILES:
+        text = reads(os.path.join(here, "..", rel))
+        if not text.strip():
+            return None
+        # Split before each `## ` heading outside a code fence.
+        pieces, fence = [""], False
+        for line in text.splitlines(keepends=True):
+            if line.lstrip().startswith("```"):
+                fence = not fence
+            if not fence and line.startswith("## ") and pieces[-1]:
+                pieces.append("")
+            pieces[-1] += line
+        for i, piece in enumerate(pieces):
+            label = f"===== {name}" + (" (continued)" if i else "") + " =====\n"
+            if len(piece) + len(label) > PART_BUDGET:
+                return None
+            if cur and len(cur) + len(label) + len(piece) > PART_BUDGET:
+                out.append(cur)
+                cur = ""
+            if not cur or i == 0:
+                cur += ("\n" if cur else "") + label
+            cur += piece
+    if cur:
+        out.append(cur)
+    return out
+
+try:
+    n = int(part)
+except ValueError:
+    sys.exit(0)
+parts = chunks()
+if not parts or len(parts) > PARTS:
+    if n == 1:
+        print(DIRECTIVE)
+    sys.exit(0)
+if n > len(parts):
+    sys.exit(0)
+print(f"The plugin's conventions, part {n} of {len(parts)}, reprinted after compaction: "
+      "follow this text where the summary paraphrases it.\n")
+print(parts[n - 1])
 PY
 exit 0
