@@ -81,7 +81,7 @@ A panel along the bottom of the window leaves the page above it in view. Its tab
 
 The Probe tab shows the probe's readout of live conditions and its trace of recent events. Its **Send** button files the capture (the readout and trace as JSON) to the log repo, or hands it to the share sheet where there is no token. Its **Hold** button pauses the trace so it can be read. Leaving the Probe tab takes the probe off unless the trace is held.
 
-The panel ends 80px short of the window's right edge. The FAB stays in that bottom-right gap. Dragging the panel's top edge sets the panel's height. The height is kept in this browser's local storage.
+While the FAB is in the window's bottom-right corner, the panel ends 80px short of the right edge. The FAB sits in that gap. Dragging the panel's top edge sets the panel's height. The height is kept in this browser's local storage.
 
 ## Other controls
 
