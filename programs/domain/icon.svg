@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="domain program">
+  <title>domain program</title>
+  <desc>A columned building, pediment, three columns and a base, in rose-600 on a pale rose tile, for the public bodies whose budgets, laws and records the member repositories hold. Drawn on the drawn-mark box and rules (docs/favicons/README.md): solid fills, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#e11d48">
+    <rect fill="#f9e5e9" x="2" y="2.25" width="28" height="28" rx="7"/>
+    <path d="M16 5.5L26 11L6 11Z"/>
+    <rect x="7.25" y="13.5" width="3.5" height="9"/>
+    <rect x="14.25" y="13.5" width="3.5" height="9"/>
+    <rect x="21.25" y="13.5" width="3.5" height="9"/>
+    <rect x="6" y="25" width="20" height="2.75" rx="0.5"/>
+  </g>
+</svg>
