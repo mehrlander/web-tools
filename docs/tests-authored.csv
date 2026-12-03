@@ -166,6 +166,7 @@ node/test/fab-capture.test.mjs,behavior,Capture serializes the state the fab has
 node/test/fab-guide.test.mjs,behavior,The fab re-aims what it can render and leaves everything else alone.
 node/test/fab-inline-surface.test.mjs,behavior,Inline content keeps the selected file and pin while Inspect and capture stay scoped to the content surface.
 node/test/fab-layers.test.mjs,behavior,"The drawer names the frame stack instead of picking one layer of it silently, and a pick re-points every pane rather than only the strip."
+node/test/fab-link-drop.mjs,behavior,
 node/test/fab-link-drop.test.mjs,behavior,The FAB lights as a drop target while the app announces a link drag.
 node/test/fab-menu.test.mjs,behavior,"The fab's long-press menu and the `menu` contract a page fills it with: rows read when the MENU opens rather than from the drawer's scan, each element's own scope read so a nested component cannot re-contribute its host's rows, a failing row that reports, and the probe row arming, disarming and sending."
 node/test/fab-newer.test.mjs,behavior,"The newer-on-branch badge showing when nothing is newer, trusting a merged PR's branch, spending calls without a token, or dragging the launcher instead of redrawing at the tip."
