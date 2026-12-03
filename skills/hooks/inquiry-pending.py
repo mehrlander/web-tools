@@ -31,11 +31,17 @@ from pathlib import Path
 
 
 def checkouts(root):
-    """Web-tools checkouts at the root or one level under it."""
+    """Checkouts holding tracker/inquiries/ at root, one level under it, or sibling web-tools-private."""
     out = []
     cands = [root] + (sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else [])
+    parent = root.resolve().parent
+    cands += [
+        parent / "web-tools-private" / "main",
+        parent / "web-tools-private-main",
+        parent / "web-tools-private",
+    ]
     for c in cands:
-        if (c / "tracker" / "inquiries").is_dir() and (c / "skills" / "inquiries" / "inquiry_check.py").is_file():
+        if (c / "tracker" / "inquiries").is_dir():
             out.append(c.resolve())
     return list(dict.fromkeys(out))
 

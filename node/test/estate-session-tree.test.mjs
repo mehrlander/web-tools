@@ -32,7 +32,7 @@ const { window } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth' };
 
 const Alpine = await startAlpine(window, [
@@ -381,13 +381,13 @@ test('a set empties it, since an orphan has no record', () => {
   set([branch('a', { date: ago(0.1) })], [record('r1')]);
   // `set` needs a set to be ACTIVE, or activeSessionScope falls back to the
   // first scope and the block answers a time question instead. The ids are
-  // derived from the address (window.__shell.sessionListSpec), so the fixture
+  // derived from the address (window.__app.sessionListSpec), so the fixture
   // names one there rather than assigning a getter.
-  window.__shell.sessionListSpec = 'r1';
+  window.__app.sessionListSpec = 'r1';
   data.sessionScope = 'list';
   assert.equal(data.activeSessionScope, 'list', 'the fixture really is on the list scope');
   assert.equal(data.sessionOrphans.length, 0, 'set');
-  window.__shell.sessionListSpec = '';
+  window.__app.sessionListSpec = '';
 });
 
 test('the list is shut until it is opened', () => {

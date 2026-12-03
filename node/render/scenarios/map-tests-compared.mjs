@@ -25,7 +25,7 @@ export default async function (page) {
   const estateFiles = existsSync(path.join(BUDGET_DRS, PROBE, 'reading.csv')) ? readFileSync(path.join(BUDGET_DRS, PROBE, 'reading.csv'), 'utf8') : '';
   const estateComps = existsSync(path.join(BUDGET_DRS, PROBE, 'explanations.csv')) ? readFileSync(path.join(BUDGET_DRS, PROBE, 'explanations.csv'), 'utf8') : '';
   const ok = await page.evaluate(([regText, explText, estateFiles, estateComps, probe, authoredText]) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     const origGet = window.GH.prototype.get;
     window.GH.prototype.get = async function (name) {
       if (name === 'docs/tests.csv') return { text: regText };
@@ -43,7 +43,7 @@ export default async function (page) {
     const u = new URL(location.href);
     u.searchParams.set('checking', 'mehrlander/budget-drs@main:' + probe + 'reading.csv,' + probe + 'explanations.csv');
     history.replaceState(null, '', u.toString());
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   }, [reg, expl, estateFiles, estateComps, PROBE, authored]);
   if (ok !== true) throw new Error('map-tests-compared scenario: ' + ok);

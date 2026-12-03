@@ -21,8 +21,8 @@ export default async function (page) {
   const body = await page.evaluate(() => fetch('../../lib/kits/estate-search.js').then(r => r.text()));
 
   const ok = await page.evaluate(({ body, FILE }) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
-    const S = window.__shell;
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
+    const S = window.__app;
     S.hasToken = () => true;
     S.estateRepos = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' }];
     window.TOKEN = 'stub';

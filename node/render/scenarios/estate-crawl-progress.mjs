@@ -41,19 +41,19 @@ export default async (page) => {
       const r = m === 'none' ? { total: 11, changed: [], failed: [], committed: false }
               : m === 'fail' ? { total: 11, changed: ['me/home'], failed: ['me/scratch', 'me/wa-bills'] }
               : { total: 11, changed: ['me/web-tools', 'me/home', 'me/chat-histories'], committed: true, failed: [] };
-      window.__shell.reportActivityRefresh(r);
+      window.__app.reportActivityRefresh(r);
     }, mode);
     await page.waitForTimeout(400);
     return;
   }
 
   await page.evaluate(([k, busy, slot, done, total, start]) => {
-    window.__shell[busy] = true;
+    window.__app[busy] = true;
     // A slot with no denominator is the honest opening state, not a zero bar:
     // the click opens it and the member list takes a read or two to arrive.
     const filled = start ? { ...slot, done: 0, total: 0, active: [] }
                          : { ...slot, done, total };
-    window.__shell.crawlProgress = { ...window.__shell.crawlProgress, [k]: filled };
+    window.__app.crawlProgress = { ...window.__app.crawlProgress, [k]: filled };
   }, [key, conf.busy, conf.slot, +(process.env.DONE || conf.slot.done),
       +(process.env.TOTAL || conf.slot.total), !!process.env.START]);
   await page.waitForTimeout(500);

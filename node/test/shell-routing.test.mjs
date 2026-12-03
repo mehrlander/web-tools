@@ -70,11 +70,11 @@ test('rows are well formed, and keys and addresses are unique', () => {
   }
 });
 
-// The Activity nav stop opens Sessions, so a link copied from it carries
-// ?view=sessions.
-test('the Activity nav stop opens Sessions', () => {
+// The Activity nav stop opens Inquiries (owner, 2026-12-02), so a link
+// copied from it carries ?view=inquiries.
+test('the Activity nav stop opens Inquiries', () => {
   const nav = page.match(/label: 'Activity', go: \(\) => this\.(\w+)\(\)/);
-  assert.equal(nav?.[1], 'goSessions');
+  assert.equal(nav?.[1], 'goInquiries');
 });
 
 // What each view needs on the shell before it has anything to stamp. A row
@@ -128,6 +128,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['search', (s) => { s.searchSeed = { q: 'tracker', mode: 'names' }; }, 'sq', 'tracker'],
     ['map', (s) => { s.mapTab = 'showing'; }, 'tab', 'showing'],
     ['branches', (s) => { s.detailSpec = 'mehrlander/web-tools@main'; }, 'detail', 'mehrlander/web-tools@main'],
+    ['branches', (s) => { s.deckSpec = 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'; }, 'branches', 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'],
     ['calls', (s) => { s.waitingCall = '2708d02c-close-four-tasks'; }, 'call', '2708d02c-close-four-tasks'],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
@@ -143,7 +144,7 @@ test('the second key rides along, for the views that carry one', () => {
     // because deepLinkParams rebuilds the query from a whitelist and would
     // erase an incoming value before the estate read it. Assert the field the
     // shell actually seeds, which is what the deep link depends on.
-    const got = key === 'detail' ? reopened.detailSpec : reopened.parseUrl()[key];
+    const got = key === 'detail' ? reopened.detailSpec : key === 'branches' ? reopened.deckSpec : reopened.parseUrl()[key];
     assert.equal(got, want, `?view=${view}&${key}= did not survive the round trip`);
   }
 });
@@ -561,4 +562,19 @@ test('a branch opened from another view keeps its &detail= through the sync', ()
   assert.equal(last.get('view'), 'branches');
   assert.equal(last.get('detail'), 'mehrlander/web-tools@claude/x', 'the address the estate reads at mount');
   assert.ok(events.some((e) => e.type === 'web-tools:open-branch-detail'), 'a mounted estate is told too');
+});
+
+// A second address routed into a loaded shell (Back, or a link dropped on the
+// app) reseeds the Branches deck, which the boot alone used to seed: the view
+// opened and the deck in `branches=` was lost.
+test('a routed Branches address reseeds the deck and asks the estate to reopen it', async () => {
+  const { shell: s, location, events } = makeShell({ search: '?view=sessions', browserStore: { repo: '' } });
+  s.ensureBrowser = async () => {};
+  const deck = 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b';
+  location.search = '?view=branches&branches=' + deck;
+  await s.restoreFromUrl();
+  assert.equal(s.view, 'branches');
+  assert.equal(s.deckSpec, deck, 'the deck named by the routed address');
+  assert.ok(events.some(e => e.type === 'web-tools:restore-branches'), 'the estate is asked to read the address');
+  assert.match(s.deepLinkParams().toString(), /branches=/, 'and the address keeps the deck');
 });

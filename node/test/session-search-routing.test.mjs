@@ -5,17 +5,18 @@ import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
-test('Activity discussion query and filters survive cold links without changing branch-window grammar', async () => {
+test('Activity query and filters survive cold links, including a retired discussion=1, without changing branch-window grammar', async () => {
   const { shell, events } = makeShell({ search: '?view=sessions&aq=needle&discussion=1&ascope=week&arepo=me%2Ftools&astate=open&alaunched=hide&window=12h' });
   shell.goSessions = () => { shell.view = 'sessions'; };
   const parsed = shell.parseUrl();
   assert.equal(parsed.window, 0.5);
   await shell.routeFromUrl(parsed);
   const p = shell.deepLinkParams();
-  for (const [key, value] of Object.entries({ aq: 'needle', discussion: '1', ascope: 'week', arepo: 'me/tools', astate: 'open', alaunched: 'hide' }))
+  for (const [key, value] of Object.entries({ aq: 'needle', ascope: 'week', arepo: 'me/tools', astate: 'open', alaunched: 'hide' }))
     assert.equal(p.get(key), value);
+  assert.equal(p.has('discussion'), false, 'the filter always reaches discussion, so the address no longer says so');
   const seed = events.find(e => e.type === 'web-tools:session-search-seed').detail;
-  assert.deepEqual(seed, { q: 'needle', discussion: true, scope: 'week', repo: 'me/tools', state: 'open', launched: 'hide' });
+  assert.deepEqual(seed, { q: 'needle', scope: 'week', repo: 'me/tools', state: 'open', launched: 'hide' });
   shell.view = 'search';
   const other = shell.deepLinkParams(p);
   for (const key of ['aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched']) assert.equal(other.has(key), false);
@@ -26,7 +27,7 @@ test('Activity filter edits replace one address rather than adding history per k
   shell.view = 'sessions';
   const calls = [];
   for (const op of ['pushState', 'replaceState']) history[op] = () => calls.push(op);
-  shell.setSessionSearch({ q: 'two words', discussion: true, scope: 'day', repo: '', state: '', launched: '' });
+  shell.setSessionSearch({ q: 'two words', scope: 'day', repo: '', state: '', launched: '' });
   assert.deepEqual(calls, ['replaceState']);
   assert.equal(shell.deepLinkParams().has('ascope'), false, 'Day is retained as the default');
   assert.equal(shell.deepLinkParams().has('alaunched'), false, 'every session shown is the default, and silent');
@@ -164,7 +165,7 @@ test('only the active session slide may change the shared query', async () => {
   const Alpine = { data(_name, fn) { factory = fn; }, initTree() {} };
   const gh = { load: async () => {} };
   window.Alpine = Alpine;
-  window.__shell = { REGISTRY_REPO: 'me/store', setSession: (...args) => stamps.push(args) };
+  window.__app = { REGISTRY_REPO: 'me/store', setSession: (...args) => stamps.push(args) };
   window.swipeDeck = { open(opts) {
     opened = opts;
     return { deck: { onSlide() {} }, setTitle() {}, setSubtitle() {}, setLink() {} };

@@ -60,7 +60,7 @@ window.GH = class {
 };
 
 // The shell's config cache, as loadEstateSidebar leaves it.
-window.__shell = {
+window.__app = {
   appViewsReady: Promise.resolve(),
   REGISTRY_REPO: 'mehrlander/registry',
   DEFAULT_REPO: 'mehrlander/web-tools',
@@ -137,7 +137,7 @@ test('a page pinned to a ref keeps the ref in its preview and its app link; with
   const dev = byTitle('Dev');
   assert.equal(dev.previewUrl, 'frame:mehrlander/budget@dev:x.html');
   assert.equal(dev.appHref, '?app=mehrlander/budget@dev:x.html');
-  const shell = window.__shell, fn = shell.appViewAddress;
+  const shell = window.__app, fn = shell.appViewAddress;
   delete shell.appViewAddress;
   try { assert.equal(data.previewUrl('o/r', 'dev', 'p.html', ''), '../pages/toss-render.html#gh=o/r@dev:p.html'); }
   finally { shell.appViewAddress = fn; }

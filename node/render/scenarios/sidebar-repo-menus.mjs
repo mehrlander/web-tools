@@ -33,9 +33,9 @@ const CONFIGS = {
 };
 
 export default async (page) => {
-  await page.waitForFunction(() => window.__shell && window.Alpine, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 15000 });
   await page.evaluate(([repos, configs]) => {
-    const s = window.__shell;
+    const s = window.__app;
     s.goDashboard();
     s.estateRepos = repos;
     s.estateConfigs = configs;

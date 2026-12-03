@@ -194,7 +194,6 @@ async function filterActivity(page, text) {
   await box.fill(text);
   return box;
 }
-const discussionSwitch = page => page.locator('[data-session-discussion] input');
 
 async function readyResults(page, count) {
   await page.waitForFunction(n => document.querySelectorAll('[data-session-result]').length === n, count, { timeout: 45000 });
@@ -238,13 +237,12 @@ async function activityScenario(viewport) {
   const { page, context } = await openPage(f, viewport, routeUrl({ view: 'sessions' }));
   const estate = page.locator('[x-data="estate()"]');
   await (await filterActivity(page, 'cobalt')).blur();
-  await discussionSwitch(page).check();
   await page.waitForFunction(() => {
     const el = document.querySelector('[x-data="estate()"]');
     return el && Alpine.$data(el).sessionNodes.length === 3;
   }, null, { timeout: 45000 });
   check('cold Activity discussion stays in Day', params(page).get('view') === 'sessions' && !params(page).has('ascope'));
-  check('discussion selection is announced', await discussionSwitch(page).isChecked());
+  check('the pane has no discussion switch', await page.locator('[data-session-discussion]').count() === 0);
   check('cold discussion fetched its index', f.reads.some(p => p.startsWith('state/sessions-index/')));
   check('Activity matches without reading full records', !f.reads.some(p => p.startsWith('sessions/')));
   const ids = () => estate.evaluate(el => Alpine.$data(el).sessionNodes.map(n => n.id));
@@ -291,7 +289,7 @@ async function activityScenario(viewport) {
   check('record failure is visible', /unavailable|could not|failed|503/i.test(await briefText(page, 'a0000006')));
   await page.goBack();
   await page.waitForFunction(() => new URLSearchParams(location.search).get('view') === 'sessions');
-  check('Back restores Activity query, discussion and Week', params(page).get('aq') === 'cobalt' && params(page).get('discussion') === '1' && params(page).get('ascope') === 'week');
+  check('Back restores Activity query and Week', params(page).get('aq') === 'cobalt' && params(page).get('ascope') === 'week');
   await context.close();
 }
 
@@ -434,6 +432,8 @@ async function staleQueryScenario() {
   const { page, context } = await openPage(f, { width: 1280, height: 900 },
     routeUrl({ view: 'sessions', aq: 'cobalt', discussion: '1' }));
   await within(Promise.race([...f.gates.values()].map(gate => gate.started)), 'the held discussion index request');
+  await page.waitForFunction(() => !!document.querySelector('[x-data="estate()"] [data-find-input][data-find-busy]'));
+  check('a held discussion search marks the find box busy', true);
   await (await filterActivity(page, '東京')).blur();
   await page.waitForFunction(() => new URLSearchParams(location.search).get('aq') === '東京');
   for (const gate of f.gates.values()) gate.release();
@@ -444,6 +444,8 @@ async function staleQueryScenario() {
       && d.sessionNodes.length === 1 && d.sessionNodes[0].id === 'a0000005';
   }, null, { timeout: 45000 });
   check('a stale cold-index request cannot republish the old Activity query', params(page).get('aq') === '東京');
+  check('a settled search clears the busy mark', !(await page.locator('[x-data="estate()"] [data-find-input][data-find-busy]').count()));
+  check('a retired discussion=1 link opens and is not written back', !params(page).has('discussion'));
   check('cold query replacement does not read every record', !f.reads.some(p => p.startsWith('sessions/')));
   await context.close();
 }
