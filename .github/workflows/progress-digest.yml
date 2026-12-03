@@ -42,12 +42,13 @@ jobs:
       - uses: actions/checkout@v5
 
       # REGISTRY_WRITE_TOKEN selects web-tools-private alone, with contents
-      # write: the checkout reads the tracker, user calls, notes and session
-      # records the digest joins, and the push below writes progress/.
+      # write; where it is absent, the read token stands in, as in
+      # activity-cache.yml. The checkout reads the tracker, user calls, notes
+      # and session records the digest joins, and the push below writes progress/.
       - uses: actions/checkout@v5
         with:
           repository: mehrlander/web-tools-private
-          token: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          token: ${{ secrets.REGISTRY_WRITE_TOKEN || secrets.ESTATE_CRAWL_TOKEN }}
           path: private
 
       - name: Write the digests
