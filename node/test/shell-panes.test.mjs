@@ -102,7 +102,7 @@ test('every pill tap lands on its own pane, not merely on a method that exists',
     const { shell, win } = makeShell();
     shell.view = 'repos';
     shell.syncUrl = () => {}; shell.checkCache = () => {}; shell.hasToken = () => false;
-    win.__shell = shell;
+    win.__app = shell;
     new Function('window', 'return function ' + body.replace(/,\s*$/, ''))(win)(key);
     assert.equal(shell.view, key, `goSub('${key}') did not open the ${key} pane`);
   }

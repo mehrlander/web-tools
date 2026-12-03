@@ -15,9 +15,9 @@
 // so the shape is the repo's own; nothing else about the arrival is stubbed.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
-    window.__shell.hasToken = () => true;
-    window.__shell.estateRepos = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' }];
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
+    window.__app.hasToken = () => true;
+    window.__app.estateRepos = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' }];
     window.TOKEN = 'stub';
     const PATHS = [
       'CLAUDE.md', 'README.md', 'package.json',
@@ -34,7 +34,7 @@ export default async function (page) {
     // path's length scaled, which is arbitrary but stable across runs.
     const sizes = Object.fromEntries(PATHS.map(p => [p, p.length * 137]));
     window.EstateSearch.tree = async () => ({ paths: PATHS, sizes, truncated: false });
-    window.__shell.goSearch();   // the header nav's tap: no options at all
+    window.__app.goSearch();   // the header nav's tap: no options at all
     return true;
   });
   if (ok !== true) throw new Error('search-cold scenario: ' + ok);

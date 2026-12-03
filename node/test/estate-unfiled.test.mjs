@@ -66,7 +66,7 @@ const { window, problems } = makeWindow({
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
 window.scrollTo = () => {};        // jsdom has none; adoptUnfiled guards, this keeps the log clean
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/registry',
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -292,11 +292,11 @@ test('the GitHub route is a link out, not a call', async () => {
 });
 
 test('signed out there is no account to ask about', async () => {
-  window.__shell.hasToken = () => false;
+  window.__app.hasToken = () => false;
   await data.load();
   assert.deepEqual(plain_(data.unfiledRepos), []);
   assert.deepEqual(groups(), []);
-  window.__shell.hasToken = () => true;
+  window.__app.hasToken = () => true;
 });
 
 // ── Satellites: a fourth state, and a settled one ────────────────────────────
@@ -304,12 +304,12 @@ test('signed out there is no account to ask about', async () => {
 // plus "-" and a suffix, or that a member lists in `satellites`, belongs to
 // that member. Its row folds under Satellites with the parent named, and
 // offers no Adopt. The rule is the shell's own (satelliteClaims), lent here
-// through window.__shell as the app does.
+// through window.__app as the app does.
 import { makeShell } from './shell.mjs';
 
 test('a satellite folds into Satellites, out of Unfiled, with its parent named and no Adopt', async () => {
   const { shell } = makeShell();
-  window.__shell.satelliteClaims = (c, n) => shell.satelliteClaims(c, n);
+  window.__app.satelliteClaims = (c, n) => shell.satelliteClaims(c, n);
   try {
     // me/recent stays Unfiled: "recent" begins with the project folder's
     // name "re" but not with "re-", so its name says nothing.
@@ -336,14 +336,14 @@ test('a satellite folds into Satellites, out of Unfiled, with its parent named a
     const calls = [];
     const openRepo = data.openRepo;
     data.openRepo = (r) => calls.push(['repo', r]);
-    window.__shell.openProject = (r, p) => calls.push(['project', r, p.path]);
+    window.__app.openProject = (r, p) => calls.push(['project', r, p.path]);
     data.openSatelliteParent(row('me/tools-scans'));
     data.openSatelliteParent(row('me/re-pdfs'));
     data.openRepo = openRepo;
     assert.deepEqual(calls, [['repo', 'me/tools'], ['project', 'me/tools', 'projects/re']]);
   } finally {
-    delete window.__shell.satelliteClaims;
-    delete window.__shell.openProject;
+    delete window.__app.satelliteClaims;
+    delete window.__app.openProject;
   }
 });
 

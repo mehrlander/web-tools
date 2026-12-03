@@ -14,7 +14,7 @@
 // card, at the viewport the shot is taken at.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     // The config cache the estate reads: { repos: { name: { config } } }, each
@@ -34,7 +34,7 @@ export default async function (page) {
     const origReq = window.GH.prototype.req;
     const origLs = window.GH.prototype.ls;
     window.GH.prototype.get = async function (name) {
-      if (/configs\.json$/.test(name) && this.repo === window.__shell.REGISTRY_REPO) {
+      if (/configs\.json$/.test(name) && this.repo === window.__app.REGISTRY_REPO) {
         return { text: JSON.stringify(CONFIGS) };
       }
       return origGet.call(this, name);
@@ -55,7 +55,7 @@ export default async function (page) {
 
     // A bare open already mounted the estate (it is the front door), with the
     // pre-patch token state; re-run its load now that the fixture is in place.
-    window.__shell.goEstate();
+    window.__app.goEstate();
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';

@@ -64,19 +64,19 @@ const drag = (type, url) => page.evaluate(([type, url]) => {
   document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
 }, [type, url]);
 const depth = (f) => { let n = 0; for (let p = f.parentFrame(); p; p = p.parentFrame()) n++; return n; };
-const now = () => page.evaluate(() => ({ view: window.__shell.view, len: history.length,
+const now = () => page.evaluate(() => ({ view: window.__app.view, len: history.length,
   path: location.pathname + location.search + location.hash,
-  appPath: window.__shell.appView?.path || '', staged: (Alpine.store('stage')?.items || []).length }));
+  appPath: window.__app.appView?.path || '', staged: (Alpine.store('stage')?.items || []).length }));
 
 try {
   await page.goto(`${origin}/web-tools/app/?view=map`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__shell && window.__shell._booted, { timeout: 30000 });
+  await page.waitForFunction(() => window.__app && window.__app._booted, { timeout: 30000 });
   await page.waitForTimeout(800);
 
   console.log('the cue, mid-drag:');
   await drag('dragenter', '');
   await page.waitForTimeout(200);
-  const cue = await page.evaluate(() => ({ head: window.__shell.dragHeadline, note: window.__shell._dragNote }));
+  const cue = await page.evaluate(() => ({ head: window.__app.dragHeadline, note: window.__app._dragNote }));
   ok('the headline offers both outcomes', cue.head === 'Drop to open or stage', JSON.stringify(cue));
   ok('the note says which link does which', /opens here; any other link stages/.test(cue.note), JSON.stringify(cue));
   if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
@@ -85,18 +85,18 @@ try {
   console.log('an app address:');
   const before = await now();
   await drag('drop', `${origin}/web-tools/app/?view=sessions`);
-  await page.waitForFunction(() => window.__shell.view === 'sessions', { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
   let s = await now();
   ok('the view changes to the one the link names', s.view === 'sessions', JSON.stringify(s));
   ok('history grows by one entry', s.len === before.len + 1, `${before.len} -> ${s.len}`);
   await page.goBack();
-  await page.waitForFunction(() => window.__shell.view === 'map', { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => window.__app.view === 'map', { timeout: 10000 }).catch(() => {});
   s = await now();
   ok('Back returns to where the drop happened', s.view === 'map', JSON.stringify(s));
 
   console.log('a repo page:');
   await drag('drop', `${origin}/web-tools/pages/turn.html#id=01abcdef&at=2026-12-02T17:55:00Z`);
-  await page.waitForFunction(() => window.__shell.view === 'app', { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => window.__app.view === 'app', { timeout: 10000 }).catch(() => {});
   s = await now();
   ok('the page opens as its app view', s.view === 'app' && s.appPath === 'pages/turn.html', JSON.stringify(s));
   ok('its fragment rides as the view\'s fragment', /#id=01abcdef&at=/.test(s.path), s.path);
@@ -119,7 +119,7 @@ try {
       return over.defaultPrevented;
     }, `${origin}/web-tools/app/?view=sessions`);
     ok('the frame accepts the link drag', kept === true);
-    await page.waitForFunction(() => window.__shell.view === 'sessions', { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
     s = await now();
     ok('the app opens the address the link names', s.view === 'sessions', JSON.stringify(s));
   }
@@ -127,7 +127,7 @@ try {
   console.log('a render link:');
   // A toss-render link opens the page its #gh= names, not the renderer.
   await drag('drop', `${origin}/web-tools/pages/toss-render.html#gh=mehrlander/web-tools:pages/turn.html?id=01abcdef`);
-  await page.waitForFunction(() => window.__shell.appView?.path === 'pages/turn.html', { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => window.__app.appView?.path === 'pages/turn.html', { timeout: 10000 }).catch(() => {});
   s = await now();
   ok('the named page opens as its app view', s.view === 'app' && s.appPath === 'pages/turn.html', JSON.stringify(s));
   // The router then re-stamps an undeclared view in its five-key form, so
@@ -147,7 +147,7 @@ try {
   // fullAppKeys comes from a token-gated estate crawl, which this headless
   // browser cannot run, so the flag is stubbed. What is exercised is the
   // route after it: the drop lands where ?app= lands, leaveForFullApp.
-  await page.evaluate(() => { window.__shell.fullAppKeys = ['mehrlander/web-tools:pages/turn.html']; });
+  await page.evaluate(() => { window.__app.fullAppKeys = ['mehrlander/web-tools:pages/turn.html']; });
   await drag('drop', `${origin}/web-tools/pages/toss-render.html#gh=mehrlander/web-tools@main:pages/turn.html?id=01abcdef`);
   await page.waitForURL(/\/pages\/toss-render\.html#gh=/, { timeout: 10000 }).catch(() => {});
   const left = page.url();

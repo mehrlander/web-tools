@@ -33,7 +33,7 @@ const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 const menus = [], maps = [], picks = [];
-window.__shell = Alpine.reactive({
+window.__app = Alpine.reactive({
   _authState: 'auth', programName: 'surfacing', programTab: '', programArea: '', estateConfigs: {}, estateHidden: [],
   REGISTRY_REPO: 'mehrlander/web-tools-private',
   hasToken(){ return this._authState === 'auth'; },
@@ -754,7 +754,7 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   // Three sections, each named by the tab it shortens, which its name opens.
   assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'talk']);
   rail.querySelector('[data-rail-tab="tasks"]').click(); await frame();
-  assert.equal(window.__shell.programTab, 'tasks');
+  assert.equal(window.__app.programTab, 'tasks');
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
   assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the tasks and talk leave');
   assert.ok(['[data-rail-tasks]', '[data-rail-talk]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
@@ -850,7 +850,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   assert.equal(picks.at(-1), '', 'a commit\'s mark picks its area, and again clears it');
   rail.querySelector('[data-rail-commit][data-sha="a1a1a1a1a1"] [data-rail-mark]').click(); await frame();
   assert.equal(picks.at(-1), 'Forms');
-  window.__shell.programArea = ''; await frame();
+  window.__app.programArea = ''; await frame();
 
   // Hover: a commit marks its areas' tiles and its day in each one's heat
   // grid; a tile marks its commits.
@@ -925,7 +925,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
     'the one count whose window its tab does not say');
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
-  assert.equal(window.__shell.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');
+  assert.equal(window.__app.programTab, 'changes', 'the tab is the shell\'s, so the address carries it');
   assert.ok(shown('[data-program-commits]'));
   assert.equal(shown('[data-program-areas]'), false);
   const shas = [...page.querySelectorAll('[data-program-commit]')].map(li => li.dataset.sha);
@@ -941,7 +941,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
     'the Changes tab reads five a governed path');
 
   page.querySelector('[data-program-tab="tasks"]').click(); await frame();
-  assert.equal(window.__shell.programTab, 'tasks');
+  assert.equal(window.__app.programTab, 'tasks');
   assert.ok(shown('[data-program-tasks]'));
   assert.equal(shown('[data-program-commits]'), false);
   const tasks = [...page.querySelectorAll('[data-program-task]')];
@@ -977,7 +977,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(data.measureMarkOf(p.measures[0]), 'ok', 'the summary\'s lead category is marked');
 
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.equal(window.__shell.programTab, '', 'Areas is the first tab, so the address leaves it out');
+  assert.equal(window.__app.programTab, '', 'Areas is the first tab, so the address leaves it out');
   assert.deepEqual(problems, []);
 });
 
@@ -991,27 +991,27 @@ test('a charter without an Areas table gives its first paragraph, and a tab a pr
   assert.equal([...data.tabs({ ...plain, charter: '' }).map(t => t.k)].includes('areas'), false,
     'a program without a charter has no Areas tab');
   assert.equal([...data.tabs(plain).map(t => t.k)].includes('measures'), false, 'nor Measures without measures');
-  window.__shell.programTab = 'measures';
+  window.__app.programTab = 'measures';
   assert.equal(data.tabOf(plain), 'areas', 'an asked tab the program lacks falls back to its first');
-  window.__shell.programTab = '';
+  window.__app.programTab = '';
 });
 
 test('signed in, the estate repositories add their programs, except a hidden one and a non-member', async () => {
-  window.__shell.estateConfigs = { [home]: manifests[home], 'mehrlander/hidden': manifests['mehrlander/hidden'],
+  window.__app.estateConfigs = { [home]: manifests[home], 'mehrlander/hidden': manifests['mehrlander/hidden'],
     'mehrlander/outside': manifests['mehrlander/outside'], [hub]: { programs: [{ name: 'stale', label: 'Stale' }] } };
-  window.__shell.estateHidden = ['mehrlander/hidden'];
+  window.__app.estateHidden = ['mehrlander/hidden'];
   await tick(3);
   assert.deepEqual([...data.rows.map(p => p.key)], [hub + ':surfacing', hub + ':plain', home + ':budget'],
     'the hub at its selected revision, not the cache\'s copy');
-  window.__shell.programName = 'budget';
+  window.__app.programName = 'budget';
   await frame();
   assert.equal(el.querySelector('[data-program-page]').dataset.program, 'budget');
-  window.__shell.programName = 'nothing';
+  window.__app.programName = 'nothing';
   await frame();
   assert.equal(el.querySelector('[data-program-page]'), null);
   assert.ok(shown('[data-program-missing]'), 'a name no repository declares says so');
-  window.__shell.programName = 'surfacing';
-  window.__shell.estateConfigs = {}; window.__shell.estateHidden = [];
+  window.__app.programName = 'surfacing';
+  window.__app.estateConfigs = {}; window.__app.estateHidden = [];
   await settled();
 });
 
@@ -1021,7 +1021,7 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
   const fetched = [];
   window.fetch = async u => { fetched.push(u); const f = Object.keys(csvs).find(k => u.endsWith('/' + k));
     return f ? { ok: true, status: 200, text: async () => csvs[f] } : { ok: false, status: 404, text: async () => '' }; };
-  window.TOKEN = ''; window.__shell._authState = 'public';
+  window.TOKEN = ''; window.__app._authState = 'public';
   try {
     await settled();
     const p = data.page;
@@ -1055,14 +1055,14 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     assert.equal(data.galleryOf(p, { source: 'research', repo: 'owner/unread' }).state, 'locked', 'another repository\'s research needs a token');
   } finally {
     delete window.fetch;
-    window.TOKEN = 'fixture-token'; window.__shell._authState = 'auth';
+    window.TOKEN = 'fixture-token'; window.__app._authState = 'auth';
     await settled();
   }
   assert.deepEqual(problems, []);
 });
 
 test('Progress shows this program\'s items in the latest day\'s digest by kind, and a week or an earlier day on request', async () => {
-  window.__shell.programTab = 'progress'; await frame();
+  window.__app.programTab = 'progress'; await frame();
   for (let i = 0; i < 20 && data.progressDigest()?.state !== 'ok'; i++) await tick();
   await frame();
   assert.ok(shown('[data-program-progress]'));
@@ -1084,13 +1084,13 @@ test('Progress shows this program\'s items in the latest day\'s digest by kind, 
 
   data.pickProgress('weekly');
   assert.equal(data.progress.label, '2026-W49', 'a week opens on the latest');
-  window.__shell.programTab = ''; await frame();
+  window.__app.programTab = ''; await frame();
   assert.deepEqual(problems, []);
 });
 
 test('Talk posts a topic and a reply through the notes kit, and a write race keeps the other writer\'s note', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
-  window.__shell.programTab = 'talk'; await frame();
+  window.__app.programTab = 'talk'; await frame();
   page.querySelector('[data-talk-new]').click(); await frame();
   const form = page.querySelector('[data-talk-compose="new"]');
   assert.ok(form, 'New topic opens a composer');
@@ -1120,7 +1120,7 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   assert.match(prompt, /- n2 \(§ Measures\)/, 'names the unanswered threads');
   assert.doesNotMatch(prompt, /- n1 /, 'not an answered one');
   assert.match(prompt, /--author invited:claude:<short>/);
-  window.__shell.programTab = '';
+  window.__app.programTab = '';
   await frame();
 });
 

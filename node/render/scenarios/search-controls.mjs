@@ -14,9 +14,9 @@
 // The sandbox blocks the API, so the listing and the branch scan are stubbed.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
-    window.__shell.hasToken = () => true;
-    window.__shell.estateRepos = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' },
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
+    window.__app.hasToken = () => true;
+    window.__app.estateRepos = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' },
                                   { repo: 'mehrlander/budget-wa' }];
     window.TOKEN = 'stub';
     window.EstateSearch = {
@@ -38,7 +38,7 @@ export default async function (page) {
         { name: 'claude/portable-align-9dj3nx', ago: '6d', subject: 'older work' },
       ];
     };
-    window.__shell.goSearch();
+    window.__app.goSearch();
     return true;
   });
   if (ok !== true) throw new Error('search-controls scenario: ' + ok);
