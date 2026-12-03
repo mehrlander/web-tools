@@ -40,3 +40,21 @@ test('the registries keep the columns the index reads', () => {
   assert.ok(at('pages') > 0 && at('kits') > 0, 'components.csv keeps its pages and kits columns');
   assert.ok(readFileSync(repoRoot + '/docs/kits.csv', 'utf8').split('\n')[0].split(',').includes('used_by'), 'kits.csv names each kit\'s users');
 });
+
+test('a walkthrough\'s page names its target, and a page-focused list groups changes and walkthroughs by target', () => {
+  assert.equal(R.ofPage('app/?view=map&tab=categories'), 'web-tools:view/map');
+  assert.equal(R.ofPage('/app/index.html?view=calls'), 'web-tools:view/calls');
+  assert.equal(R.ofPage('pages/turn.html#id=1'), 'web-tools:pages/turn.html');
+  assert.equal(R.ofPage('docs/APP.md'), '');
+  const out = R.targets(R.index(rows), [
+    { number: 1, title: 'one', merged: '2026-12-01', files: ['lib/alpineComponents/local-work.js', 'lib/alpineComponents/fab.js'] },
+    { number: 2, title: 'two', merged: '2026-12-02', files: ['lib/alpineComponents/fab.js'] },
+  ], [{ page: 'app/?view=map', made: '2026-11-30' }]);
+  assert.deepEqual(out.rows.map(r => [r.target, r.changes.length, r.looks.length]),
+    [['web-tools:view/local', 1, 0], ['web-tools:view/map', 0, 1]], 'newest first; a shared-only change lists under no target');
+  assert.equal(out.sharedOnly, 1);
+});
+
+test('the CSV reader keeps quoted commas and quotes', () => {
+  assert.deepEqual(R.csv('a,b\n"x, y","say ""hi"""\n'), [{ a: 'x, y', b: 'say "hi"' }]);
+});

@@ -32,6 +32,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 ## Related
 
 - [environment-in-harness](environment-in-harness-swztcn.md): charts the environment in the Map view's Harness tabs, within the Sessions program this record kept those files in.
+- [program-design-2640hf](program-design-2640hf.md): the inquiry opened 2026-12-03 on program design: concerns, areas, standing questions and the manager role.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
@@ -39,3 +40,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-11-30: Next: the owner says whether to close web-tools#1538 and keep web-tools-private#241.
 - 2026-12-01: Closed by the Sessions standing session on the owner's approval of [⚖️ the six closes](https://mehrlander.github.io/web-tools/pages/session.html#id=5dd73bf0&user-call=inquiry-closes): its goal met by web-tools#1547; the remaining close conditions (web-tools#1538 and its calls, web-tools-private#241) are PR actions.
 - 2026-12-02: Tending by a helper of the Sessions standing session: added [environment-in-harness](environment-in-harness-swztcn.md) to Related, returning its link. Next: none; the record is closed.
+- 2026-12-03: The Testing standing session linked [program-design-2640hf](program-design-2640hf.md); it cites this record's outcome as a precedent. Next: unchanged.

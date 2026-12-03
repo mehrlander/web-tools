@@ -18,6 +18,14 @@ The owner raised the question in the Content standing session on 2026-12-02. A h
 - **Variants in use.** The owner's word is that variants have "not really" been used much. The collection is keyed on a paragraph's exact source text, so a variant stops matching once its paragraph changes.
 - **Other change views.** The viewer's history mode ([`lib/kits/md-history.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/md-history.js)) shows the commits that touched the file on its ref with md-diff. The FAB sidebar's ref bar lists branches holding another version of the page and can compare against one.
 
+### The counts (2026-12-02, web-tools main `10fbca671`, home main `5e58beb`)
+
+Taken by a subagent of the Content standing session. User calls were not counted; they live in web-tools-private, which that session could not reach.
+
+- **Held edits.** A held edit is a documentation file, as `governing-docs.py` classes it, whose version on an unmerged branch differs from main's. Of 1144 unmerged branches, 62 change 54 documents, 100 (document, branch) pairs. 16 of those pairs hold a version that was once on main and has since changed there; without them, **84 held edits on 50 documents across 53 branches**. Of the 53 branches, 23 are `claude/docs/*` folder branches, 6 old-style `claude/docs-*` and 24 others. 22 documents are held on two or more branches; `skills/look-markers/SKILL.md` leads with 5. Only 23 of the 36 `claude/docs/*` branches hold an edit main lacks.
+- **Variants.** The Text collection's `variants.jsonl` holds 4082 variants, 933 of them against 178 web-tools files; **883, in 177 files, still match main's text** by a substring test that runs slightly high. Several of the leading files are tracker task files, not documentation.
+- **Overlap.** 9 of the 54 held-edit documents also carry matching variants, `docs/TRACKER.md` (45) the largest.
+
 ## Questions
 
 1. **The source of held edits.** How the viewer learns that a document has held edits:
@@ -33,6 +41,12 @@ The owner raised the question in the Content standing session on 2026-12-02. A h
 
 - The owner, in the Content standing session, 2026-12-02 18:42Z: "Another topic and this may be its own inquiry or included with others but it's the idea that when you look at a doc in the app and it has pending holding branch changes that would be visible on the doc. We might have moved toward some ideas that way for variants concepts which we have not really made much use of. So maybe it would start from what has been done with variants and be tailored from there. I expect it to take some focus so I think it deserves an inquiry (but we'd want to look at inquiry alignment in creating it)."
 
+## Positions
+
+- **Content standing session (lead), 2026-12-02, questions 1 and 2** ([39b6c9ca](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP)).
+  1. (C), the docs-held index, with (A) as its source rather than a rival. Reading branches directly (B) finds 100 pairs, of which 16 are superseded versions and 61 sit on branches no documentation call governs; a scan of the 1144 unmerged branches also took about three minutes. A held edit the reader should act on is one with a call, so the index built from the calls is the narrower and correct set. `docs-held.js` already reads the open documentation calls (its header, lines 7 to 10), one row per call, so (C) adds no source of its own.
+  2. A separate layer that shares md-diff for display but not md-variants' marker or lookup. The two are keyed differently (branch against paragraph text), and only 9 of the 54 held-edit documents carry matching variants, so a shared margin would mostly show one kind at a time while costing each a distinction the reader needs.
+
 ## Related
 
 - [calls-docs-list-2cdqyz](calls-docs-list-2cdqyz.md): open; the Calls view's list of held documents, the other way a reader reaches a held edit (question 1, option C).
@@ -42,3 +56,4 @@ The owner raised the question in the Content standing session on 2026-12-02. A h
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request; Content leads. Alignment checked with `inquiry_check.py related`: no open record contains this question. It overlaps calls-docs-list-2cdqyz and page-changes-abbayb, which are linked both ways. Next: the Content standing session counts the variants retained against documents in this repository and the held edits on staging branches today, and records its position on questions 1 and 2.
+- 2026-12-02: The Content standing session recorded the counts under Where things stand (84 held edits on 50 documents across 53 branches; 883 variants still matching in 177 files; 9 documents with both) and its position on questions 1 and 2: the docs-held index fed by the calls, and a separate layer sharing md-diff. `docs-held.js` was then read: it builds its rows from the open documentation calls, so (C) is (A) already indexed. Next: the owner rules on questions 3 to 5.

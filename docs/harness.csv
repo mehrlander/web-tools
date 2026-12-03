@@ -198,6 +198,7 @@ node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,n
 node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered headlessly with seeded rows,node/render/scenarios,67,driver,,no,no,no
 node/render/scenarios/kind-labels-the-aim.mjs,the aim menu labelling itself from the declared kind,node/render/scenarios,53,driver,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,39,driver,,no,yes,no
+node/render/scenarios/looks-by-page.mjs,,node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/map-categories.mjs,,node/render/scenarios,160,driver,,no,no,no
 node/render/scenarios/map-context.mjs,"Context grouping and list-detail flow: visible questions, source navigation, usage sorting and phone layout.",node/render/scenarios,143,driver,,no,no,no
 node/render/scenarios/map-data-census.mjs,,node/render/scenarios,64,driver,,no,no,yes
@@ -314,7 +315,7 @@ node/testing/select.mjs,,node/testing,204,imported,node/test/;node/testing/publi
 node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
 node/testing/summary.mjs,,node/testing,76,imported,.github/workflows/test.yml;node/test/;node/testing/publish.mjs,no,no,yes
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,475,npm:ui-units,node/test/,yes,yes,yes
-node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/map-categories.mjs;node/test/,no,no,yes
+node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/looks-by-page.mjs;node/render/scenarios/map-categories.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
 python/annotate/anchors.py,,python/annotate,344,imported,node/build/commit-rules.mjs,no,yes,yes
 python/annotate/audit-payload.py,"build a standoff annotation from a document plus its segmentation and labels, and the audit/1 delivery payload that carries it into a page",python/annotate,157,argv,docs/annotation.md;skills/doc-audit/SKILL.md,no,yes,yes
@@ -374,12 +375,12 @@ python/web_tools_workspace_paths.py,"shared mixed-layout checkout discovery, est
 skills/hooks/account-skills.py,"compares the claude.ai account's synced skills with docs/account-skills.csv and the plugin's own copies, printing one line at session start only when something needs attention; by hand it lists every skill's state, writes the observation, and builds upload zips",skills/hooks,338,hook:SessionStart,,yes,yes,yes
 skills/hooks/acronym-hint.py,"adds, when the user submits a prompt that names a coined acronym in capitals (SPUR, TOUR, CDE), that acronym's entry from the Acronyms list in a web-tools-private checkout to the session's context; silent otherwise",skills/hooks,94,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/ask-question-guard.sh,refuses AskUserQuestion in every session the plugin reaches and says to ask in prose; the project-settings deny in home and web-tools stays as a backstop,skills/hooks,38,hook:PreToolUse,,no,yes,yes
-skills/hooks/check-edit-policy.py,"the edit-policy gate a repo's .githooks/commit-msg calls: refuses a change that breaks the edit attribute .gitattributes gives a file, unless the message names it as an exception; --range checks a branch's commits for CI",skills/hooks,278,imported,.githooks/commit-msg;.github/workflows/test.yml,yes,no,yes
+skills/hooks/check-edit-policy.py,"the edit-policy gate a repo's .githooks/commit-msg calls: refuses a change that breaks the edit attribute .gitattributes gives a file, unless the message names it as an exception; --range checks a branch's commits for CI",skills/hooks,278,imported,.githooks/commit-msg;.github/workflows/test.yml,yes,yes,yes
 skills/hooks/check-in.py,"has a cloud session schedule a check-in for shortly before its prompt cache lapses and move it forward at each owner prompt, and says when it is read whether to re-arm it, keep the cache warm with one line, or recap and close out",skills/hooks,649,hook:UserPromptSubmit,,yes,yes,yes
 skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,324,imported,.githooks/commit-msg,no,yes,yes
 skills/hooks/context-size-hint.py,"says, when the user submits a prompt, that the session's context has passed a size band not yet announced and that typing /compact would shrink it; silent below the threshold and within a band already announced",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/default-files-hint.py,"says, when the user submits a prompt, that the default skill files changed since the session last read them and that it should invoke /portable:default and review them; silent when they match",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
-skills/hooks/doc-route.py,,skills/hooks,546,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/merge-gate.py,yes,yes,yes
+skills/hooks/doc-route.py,,skills/hooks,551,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/merge-gate.py,yes,yes,yes
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/inquiry-pending.py,,skills/hooks,85,hook:SessionStart,,no,yes,yes
@@ -391,7 +392,7 @@ skills/hooks/merge-gate.py,"the merge gate: refuses a pull request's merge, by M
 skills/hooks/merge-method-guard.sh,,skills/hooks,84,hook:PreToolUse,,no,no,yes
 skills/hooks/pr-conflict-hint.py,"tells the session, when the user submits a prompt, that its branch's open PR conflicts with its base (GitHub's mergeable_state dirty) and to merge the base in",skills/hooks,156,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/pr-subscribe-hint.sh,reminds the session to subscribe a just-created PR,skills/hooks,53,hook:PostToolUse,,no,yes,no
-skills/hooks/program-files.sh,,skills/hooks,49,hook:PostToolUse,,yes,no,yes
+skills/hooks/program-files.sh,,skills/hooks,49,hook:PostToolUse,,yes,yes,yes
 skills/hooks/reading-column-guard.sh,refuses an Edit or Write that narrows page text to a reading column,skills/hooks,105,hook:PreToolUse,,no,no,yes
 skills/hooks/reading-column.py,the guard's classifier: decides whether a Tailwind class narrows text,skills/hooks,225,npm:reading-column,node/build/commit-rules.mjs;skills/hooks/stat-cards.py,no,yes,yes
 skills/hooks/refresh-plugin.sh,"moves the portable plugin's pin to the tip of web-tools main at session start, and uninstalls the retired daisy-alpine and google-style-clarity plugins where a snapshot still has them",skills/hooks,70,hook:SessionStart,,no,yes,yes

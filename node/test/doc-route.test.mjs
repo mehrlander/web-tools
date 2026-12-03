@@ -249,6 +249,14 @@ test('a same-folder coupling is named, and the folder branch carries both', () =
   } finally { s.done(); }
 });
 
+test('a program without manager.md has no coupling', () => {
+  const s = sandbox({ seed: { '.web-tools.json': JSON.stringify({ projects: [{ path: 'programs/p' }] }),
+                            'programs/p/README.md': 'x' } });
+  try {
+    assert.doesNotMatch(s.run(['programs/p/README.md', '--branch', 'claude/x']).out, /couples it with/);
+  } finally { s.done(); }
+});
+
 test('the program whose governs list names the file is shown with its reviewers', () => {
   const manifest = JSON.stringify({ programs: [{ name: 'c', label: 'Content', governs: ['docs/'], reviewers: ['portable:peeves-critic'] },
                                                { name: 'd', label: 'Deep', governs: ['docs/guide.md'], reviewers: ['x'] }] });
