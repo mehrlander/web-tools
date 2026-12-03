@@ -57,7 +57,7 @@ mehrlander/web-tools:lib/kits/demos/annotate.html,public,gallery,,standalone,0,n
 mehrlander/web-tools:lib/kits/demos/cm6.html,public,gallery,,standalone,0,none
 mehrlander/web-tools:lib/kits/demos/compression.html,public,gallery,,standalone,0,none
 mehrlander/web-tools:lib/kits/demos/dictate.html,public,gallery,,standalone,0,none
-mehrlander/web-tools:lib/kits/demos/dock-split.html,public,gallery,,standalone,0,none
+mehrlander/web-tools:lib/kits/demos/drag-splitter.html,public,gallery,,standalone,0,none
 mehrlander/web-tools:lib/kits/demos/export.html,public,gallery,,standalone,0,none
 mehrlander/web-tools:lib/kits/demos/io.html,public,gallery,,standalone,0,none
 mehrlander/web-tools:lib/kits/demos/land.html,public,gallery,,standalone,0,none
@@ -128,7 +128,7 @@ mehrlander/web-tools:pages/gist-editor.html,public,gallery,,standalone,0,none
 mehrlander/web-tools:pages/guides/code-layers.html,public,gallery,,standalone,0,none
 mehrlander/web-tools:pages/idea-board.html,public,gallery;units;forms,,standalone,0,none
 mehrlander/web-tools:pages/image-board.html,public,gallery;units;forms,,linked,1,none
-mehrlander/web-tools:pages/inquiry.html,public,gallery;units,,standalone,0,none
+mehrlander/web-tools:pages/shortcut-errand.html,public,gallery;units,,standalone,0,none
 mehrlander/web-tools:pages/inspection.html,public,gallery;forms,,standalone,0,none
 mehrlander/web-tools:pages/launcher.html,public,gallery,,standalone,0,none
 mehrlander/web-tools:pages/links.html,public,gallery;manifest;units,home,view,0,home

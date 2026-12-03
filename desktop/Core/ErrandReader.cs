@@ -7,7 +7,8 @@ namespace WebTools.Desktop;
 // Read a single immutable Git revision. Fetch changes remote-tracking refs only;
 // the worker's index, checkout, branches and local edits are never changed.
 public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock = null,
-    Func<string[], byte[]?, int, Task<byte[]>>? executeGit = null)
+    Func<string[], byte[]?, int, Task<byte[]>>? executeGit = null,
+    Func<string, Task>? guardedFetch = null)
 {
     private sealed record RemoteState(DateTimeOffset Attempt, DateTimeOffset? SyncedAt, bool Connected, string? Notice, double Milliseconds);
     private sealed record CachedActivity(DateTimeOffset ReadAt, DateTimeOffset? SyncedAt,
@@ -37,8 +38,15 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private Task<byte[]> RunGit(string[] args, byte[]? input = null, int timeout = 25) =>
         executeGit?.Invoke(args, input, timeout) ?? Commands.Run("git", args, repository, input, timeout);
     private async Task<string> Git(params string[] args) => Encoding.UTF8.GetString(await RunGit(args)).Trim();
-    private async Task Fetch(string branch) => _ = await RunGit(
-        ["fetch", "--quiet", "--no-tags", "origin", $"+refs/heads/{branch}:refs/remotes/origin/{branch}"], timeout: 45);
+    private async Task Fetch(string branch)
+    {
+        if (guardedFetch is not null) { await guardedFetch(branch); return; }
+        // Explicit injected transports serve isolated fixtures. Production must
+        // provide the shared workspace guard, including for unsupported state.
+        if (executeGit is null) throw new CommandFailureException(CommandFailureKind.StartFailure, null, 0, 45);
+        _ = await RunGit(["fetch", "--quiet", "--no-tags", "--no-auto-maintenance", "origin",
+            $"+refs/heads/{branch}:refs/remotes/origin/{branch}"], timeout: 45);
+    }
     private DateTimeOffset Now => clock?.Invoke() ?? DateTimeOffset.UtcNow;
 
     public SyncHealth Health { get { lock (healthGate) return new(errandsHealth, sessionsHealth, summariesHealth); } }

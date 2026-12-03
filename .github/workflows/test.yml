@@ -50,10 +50,13 @@ name: Tests
 on:
   pull_request:
   push:
-    # Session branches too: GitHub builds no merge ref for a conflicted pull
-    # request, so its pull_request run never starts and its newest commit would
-    # otherwise carry no check at all (the snag ci-run-silently-not-started).
-    branches: [main, 'claude/**', 'codex/**', 'gemini/**', 'agent/**']
+    # Main only. From 2026-10-06 session branches ran here too, for the snag
+    # ci-run-silently-not-started. A push run tests the branch without main.
+    # It could not show the conflict that stops the PR run. The plugin hook
+    # skills/hooks/pr-conflict-hint.py reports that conflict to the session.
+    # A conflicted PR therefore shows no check for its newest commit on GitHub:
+    # read its mergeable_state, or merge main in, before reading that as a pass.
+    branches: [main]
     # The monthly WSL snapshot commits data and touches no code, so there is
     # nothing for the suite to say about it.
     paths-ignore: ['pages/wsl-sync/data/**']
@@ -82,18 +85,26 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # The suite runs in about 100 seconds, so ten minutes is slack rather than a
-    # budget. It exists because the failure it catches is not a slow test, it is
-    # a test that never ENDS: `node --test` waits on the event loop, so one
-    # jsdom component left un-destroyed (the State view starts a 60s interval to
-    # age its rows) keeps the runner alive after every assertion has passed.
-    # Measured 2026-08-22 on PR #472, where exactly that left the check sitting
-    # in_progress and, with no timeout here, it would have run to GitHub's
-    # six-hour default before reporting. Ten minutes turns six wasted hours into
-    # a fast red, and a red is what a hung suite should be.
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe) && 20 || 10 }}
+    # Ordinary checks split the suite's files in three (node --test-shard), one
+    # part per runner. Measured on PR #1627: two parts took 1:56 and 2:18. An observed or
+    # preflight run needs one whole run, so it keeps a single unsplit job,
+    # shard 0.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && '[0]' || '[1, 2, 3]') }}
+    # Main's observed suite took 570 seconds in run 46173042390. PR run
+    # 46184956755 took 593 seconds overall, including 48 for repository checks.
+    # Allow twelve minutes for ordinary checks and twenty for observed or
+    # preflight runs while still bounding an unfinished event loop.
+    timeout-minutes: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && (inputs.preflight || inputs.observe))) && 20 || 12 }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Choosing files from prior observations requires their source commit
+          # and ancestry. Ordinary checks keep a shallow checkout.
+          fetch-depth: ${{ ((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe)) && '0' || '1' }}
+          filter: blob:none
 
       # 22, not 20, and not by preference: `node --test` only expands a glob
       # pattern from 22 on, so on 20 the test script looks for a directory
@@ -128,14 +139,17 @@ jobs:
         env:
           OBSERVE_FULL_RUN: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.observe) }}
           PREFLIGHT_FULL_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.preflight }}
+          SHARD: ${{ matrix.shard }}
         run: |
           if [ "$PREFLIGHT_FULL_RUN" = true ]; then
             npm run preflight
             git diff --exit-code HEAD --
           elif [ "$OBSERVE_FULL_RUN" = true ]; then
             npm run test:observe -- --out node/.test-observations/run.json
-          else
+          elif [ "$SHARD" = 0 ]; then
             npm test
+          else
+            npm test -- --test-shard=$SHARD/3
           fi
           node --input-type=module -e 'import os from "node:os"; import {dependencyFingerprint} from "./node/testing/records.mjs"; console.log("Verification runtime: " + JSON.stringify({node: process.versions.node, platform: process.platform, arch: process.arch, default_concurrency: Math.max(1, os.availableParallelism() - 1), dependency_fingerprint: dependencyFingerprint(process.cwd())}))'
 
@@ -152,11 +166,40 @@ jobs:
         if: ${{ always() && hashFiles('node/.test-observations/run.json') != '' }}
         run: node node/testing/summary.mjs node/.test-observations/run.json >> "$GITHUB_STEP_SUMMARY"
 
+  desktop-checks:
+    # The desktop checks are Python and need no npm install, so they run on a
+    # runner of their own, beside the suite rather than after it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          filter: blob:none
+
       - name: Check bounded repository subprocesses
         run: python3 desktop/Checks/repository-process-checks.py
 
       - name: Check repository observation caching
         run: python3 desktop/Checks/repository-cache-checks.py
+      - name: Check mixed workspace layouts
+        run: python3 desktop/Checks/workspace-layout-checks.py
+      - name: Check preservation-first workspace relocation
+        run: python3 desktop/Checks/workspace-migration-checks.py
+      - name: Check linked checkout family preflight and Git repair fixtures
+        run: python3 desktop/Checks/workspace-family-checks.py
+      - name: Check family transactions and interrupted recovery
+        run: python3 desktop/Checks/workspace-family-migration-checks.py
+      - name: Check shared writer protocol and runtime adoption
+        run: |
+          python3 desktop/Checks/workspace-writer-checks.py
+          python3 desktop/Checks/workspace-runtime-checks.py
+      - name: Check coordinated task creation and registration
+        run: python3 desktop/Checks/workspace-task-checks.py
+      - name: Check scoped activity evidence
+        run: python3 desktop/Checks/workspace-activity-scope-checks.py
+      - name: Check public CLI workspace paths
+        run: python3 desktop/Checks/public-workspace-path-checks.py
 
   publish-observations:
     needs: test
@@ -181,7 +224,10 @@ jobs:
         if: ${{ steps.observations.outcome == 'success' }}
         continue-on-error: true
         env:
-          REGISTRY_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          # The crawl token is the fallback, as in activity-cache.yml and
+          # scheduled-tasks.yml; the owner chose one broad token over a narrow
+          # second one that would leave the broad one able to write anyway.
+          REGISTRY_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN || secrets.ESTATE_CRAWL_TOKEN }}
         run: |
           if [ -n "$REGISTRY_WRITE_TOKEN" ]; then
             node node/testing/publish.mjs node/.test-observations/run.json

@@ -3,8 +3,8 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) scheduled task `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a
@@ -12,8 +12,14 @@ plain am or pm. One space separates the parts, and PILL_GAP below, a space and
 a no-break space, separates two code spans. In the Claude app on an iPhone,
 each single space tried between two code spans (ordinary, no-break, en, em and
 thin) drew them touching, while a code span beside plain text kept its gap (the
-owner's screenshots, 2026-11-21). 22 counts the messages the owner has typed, and is the link to the session page, named by the session id's
-first eight characters. A turn the
+owner's screenshots, 2026-11-21). 22 counts the messages the owner has typed,
+and links the turn page (pages/turn.html) for the turn of the owner's latest
+ask: `turn.html#id=<short>&at=<the ask's instant>`, the short id being the
+session id's first eight characters. An ask being submitted is not in the
+transcript yet, so its instant is this run's clock, which the turn page allows
+a few seconds for; any other run, a turn the owner did not start included,
+takes the latest owner message's timestamp. With no owner message yet the link
+is the session page, `session.html#id=<short>`. A turn the
 owner did not start names what started it next (WHAT STARTED THE TURN, below),
 as the second line does. 816k is the
 context in thousands of tokens, read the way context-size-hint.py reads it:
@@ -23,8 +29,8 @@ age are each a code span of their own, with plain unit letters. A zone that
 cannot be loaded gives UTC in 24-hour time and a plain Z, as 11/14 18:14Z.
 1d 2h is the time since the first of the owner's messages: 45m under an hour,
 7h under a day, 1d 2h after. ✍️1 counts the documents whose wording waits on
-the owner's sign-off (THE SIGN-OFF, below), linked to the session page's deck
-of calls. The changed ones are the files changed against main
+the owner's sign-off (THE SIGN-OFF, below), linked to the app's Calls view
+holding the session's calls. The changed ones are the files changed against main
 (`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
 are the checkout the project root is in and each folder directly under the
 root that holds a .git, that are documentation, by governing-docs.py beside
@@ -33,6 +39,18 @@ zero count is left off, and so is a part the transcript cannot supply: the time
 before any owner message, the context before any response. The line closes
 with ‹⋯› as a code span linking PROGRAM below, after ✍️, so that every line
 ends on the same mark.
+
+THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
+program declaration in web-tools' .web-tools.json names as its `session`, has
+its closing ‹⋯› link that program's page rather than the Sessions program's;
+the line carries no program name or emoji. The cloud id is
+CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
+`session_<id>` by the part after the first underscore; it is the id a claude.ai
+link carries, which a /clear does not change. The declarations are read from
+the plugin marketplace's clone of web-tools, which tracks main, so a declaration
+reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for
+the tests. standing() below is the lookup, and check-in.py loads it to arm no
+check-in in such a session.
 
 THE SIGN-OFF is read from the session's user calls in the archive checkout,
 `user-calls/<short>-<slug>.json` (the user-calls skill, skills/user-calls/SKILL.md,
@@ -43,8 +61,14 @@ is not. ✍️ counts the paths whose latest call is open, whether or not the te
 above takes the path for documentation, and the changed documents no call
 names; documents with the same text in one checkout count once, so a copy the
 commit hook writes from its source goes with it. The ✍️ links the first open
-documentation call, `session.html#id=<short>&user-call=<slug>`, or with none
-open the session page alone. Without the archive there is no ✍️.
+documentation call in the Calls view,
+`app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`, or with none
+open that view without `call`. Without the archive there is no ✍️.
+
+NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
+part of the caption, names each of the session's calls that gained an answer
+or a comment since the last prompt; heard() below says how, and why it reads
+the archive's fetched origin/main rather than the checkout.
 
 THE OWNER'S MESSAGES are told by the harness's own test for a person's words.
 A `user` entry whose origin is {"kind": "human"} is a message typed between
@@ -67,19 +91,26 @@ harness write the entry first, the prompt is already counted when the newest
 owner entry carries the same text and no response has followed it.
 
 WHAT STARTED THE TURN. On UserPromptSubmit for a prompt that is not the
-owner's, the part after the count names its kind, read from the prompt. One
-opening `<agent-message` or "Another Claude" is an agent message. A task
-notification names its kind in its summary. Queued remote notifications list
-their origins there, as "1 unread notification (GitHub activity on a
-subscribed PR: 1)" or "1 unread notification (scheduled trigger (the stored
-prompt of a routine or task on this account): 1)", and a background agent's
-summary reads `Agent "<description>" finished`. GitHub activity is a PR event,
-a scheduled trigger a scheduled task, and another Claude session or a finished
-agent an agent message; a summary that lists two origins names both, in its
-order. Any other prompt is a plain wake. A Stop hook that sends a turn back
-writes a `user` entry opening "Stop hook feedback" and fires no
-UserPromptSubmit (read 2026-11-16 in a Claude Code 2.1.325 transcript), so a
-turn it continues has no line of its own to name it in.
+owner's, a glyph folded into the count names its source, read from the prompt:
+◷ time (a scheduled task), ↯ an outside event (PR activity, a channel event),
+⚑ something this session left running (a background command, a Monitor),
+🧑‍🔧 this session's own helper agent, and 🧑‍💼 another session. An emoji follows
+the number directly and a text glyph after one space, as `💬[88🧑‍🔧]` and
+`💬[88 ↯]`. An opening `<agent-message` or "Another Claude" is a helper
+agent's hand-back when it carries "[Subagent hand-back]" and another session's
+message otherwise; `<cross-session-message` is another session's and `<channel`
+an outside event's. A task notification names its source in its summary.
+Queued remote notifications list their origins there, as "1 unread
+notification (GitHub activity on a subscribed PR: 1)", "scheduled trigger (the
+stored prompt of a routine or task on this account)" or "message from another
+Claude session"; a summary that lists two origins gets both glyphs, in its
+order. A background agent's summary reads `Agent "<description>" finished` and
+a background command's `Background command "<description>" ...`; any other
+task notification counts as left running. Any other prompt the owner did not
+type gets no glyph. A Stop hook that sends a turn back writes a `user` entry
+opening "Stop hook feedback" and fires no UserPromptSubmit (read 2026-11-16 in
+a Claude Code 2.1.325 transcript), so a turn it continues has no line of its
+own to name it in.
 
 THE LINK. The session page exists only where the session archive is checked
 out, found as session-record.sh finds it: a checkout among the project root,
@@ -111,6 +142,7 @@ any failure along the way. It never blocks a prompt.
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -118,10 +150,13 @@ import time
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
+CALLS = "https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs"
+PROGRAMS = os.path.join("~", ".claude", "plugins", "marketplaces", "web-tools", ".web-tools.json")
 PILL_GAP = " \u00a0"
 TAIL = 400_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-NOT_OWNER = ("<task-notification", "<agent-message", "[SYSTEM", "<system", "Another Claude")
+NOT_OWNER = ("<task-notification", "<agent-message", "<cross-session-message", "<channel",
+             "[SYSTEM", "<system", "Another Claude")
 
 
 def temp_dir():
@@ -152,6 +187,27 @@ def save(path, state):
     with open(scratch, "w", encoding="utf-8") as fh:
         json.dump(state, fh)
     os.replace(scratch, path)
+
+
+# ── The program session ─────────────────────────────────────────────────────
+
+def standing(environ):
+    """The program whose declared `session` is this cloud session, or None."""
+    remote = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
+    key = remote.split("_", 1)[1] if "_" in remote else ""
+    if not key:
+        return None
+    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            programs = json.load(fh).get("programs") or []
+    except (OSError, ValueError, AttributeError):
+        return None
+    for program in programs:
+        declared = str(program.get("session") or "") if isinstance(program, dict) else ""
+        if "_" in declared and declared.split("_", 1)[1] == key and program.get("name"):
+            return program
+    return None
 
 
 # ── The checkouts, and what moved in them ───────────────────────────────────
@@ -293,9 +349,10 @@ def count_owner(transcript, state):
     transcript's last whole line, reading only what the state does not cover."""
     size = os.path.getsize(transcript)
     seen, count, first = state.get("seen"), state.get("owner"), state.get("first")
+    last = state.get("last")
     if (state.get("transcript") != transcript or not isinstance(seen, int)
             or not isinstance(count, int) or not 0 <= seen <= size):
-        seen, count, first = 0, 0, None
+        seen, count, first, last = 0, 0, None, None
     with open(transcript, "rb") as fh:
         fh.seek(seen)
         for raw in fh:
@@ -312,7 +369,8 @@ def count_owner(transcript, state):
                 continue
             count += 1
             first = first or entry.get("timestamp")
-    state.update(transcript=transcript, seen=seen, owner=count, first=first)
+            last = entry.get("timestamp") or last
+    state.update(transcript=transcript, seen=seen, owner=count, first=first, last=last)
 
 
 def tail_facts(transcript):
@@ -356,14 +414,21 @@ def submitting(event, payload, unanswered):
     return unanswered is None or unanswered.strip() != prompt.strip()
 
 
-# The origins a task notification's summary names, and the kind each one is.
-ORIGINS = (("GitHub activity", "PR event"), ("scheduled trigger", "scheduled task"),
-           ("Claude session", "agent message"))
+# The glyph for each source of a turn the owner did not start: time, an outside
+# event, something this session left running, this session's own helper agent,
+# and another session. The two persona glyphs are emoji, which follow the count
+# with no space; the three text glyphs follow it after one.
+TIME, EVENT, LEFT_RUNNING, HELPER, OTHER_SESSION = "◷", "↯", "⚑", "🧑‍🔧", "🧑‍💼"
+EMOJI = (HELPER, OTHER_SESSION)
+
+# The origins a task notification's summary names, and the glyph for each.
+ORIGINS = (("GitHub activity", EVENT), ("scheduled trigger", TIME),
+           ("Claude session", OTHER_SESSION))
 
 
 def started_by(event, payload):
-    """What started a turn the owner did not start, or "" for an owner's
-    prompt or any other event."""
+    """The glyph, or glyphs, for what started a turn the owner did not start,
+    or "" for an owner's prompt or any other event."""
     prompt = payload.get("prompt")
     if event != "UserPromptSubmit" or not isinstance(prompt, str):
         return ""
@@ -371,15 +436,29 @@ def started_by(event, payload):
     if not text.startswith(NOT_OWNER):
         return ""
     if text.startswith(("<agent-message", "Another Claude")):
-        return "agent message"
+        return HELPER if "[Subagent hand-back]" in text else OTHER_SESSION
+    if text.startswith("<cross-session-message"):
+        return OTHER_SESSION
+    if text.startswith("<channel"):
+        return EVENT
     summary = re.search(r"<summary>(.*?)</summary>", text, re.S) if text.startswith("<task-notification") else None
     if not summary:
-        return "wake"
+        return LEFT_RUNNING if text.startswith("<task-notification") else ""
     said = summary.group(1).strip()
     if said.startswith('Agent "'):
-        return "agent message"
-    found = sorted((said.find(phrase), kind) for phrase, kind in ORIGINS if phrase in said)
-    return ", ".join(dict.fromkeys(kind for _, kind in found)) or "wake"
+        return HELPER
+    if said.startswith(('Background command "', 'Monitor')):
+        return LEFT_RUNNING
+    found = sorted((said.find(phrase), glyph) for phrase, glyph in ORIGINS if phrase in said)
+    return "".join(dict.fromkeys(glyph for _, glyph in found)) or LEFT_RUNNING
+
+
+def counted(count, glyphs):
+    """The count with the glyphs folded in: an emoji directly after the number,
+    a text glyph after one space."""
+    if not glyphs:
+        return str(count)
+    return f"{count}{glyphs}" if glyphs.startswith(EMOJI) else f"{count} {glyphs}"
 
 
 # ── The line ────────────────────────────────────────────────────────────────
@@ -455,21 +534,33 @@ def awaiting(repos, names, store, short):
         files = sorted(n for n in os.listdir(folder) if n.startswith(short + "-") and n.endswith(".json"))
     except OSError:
         files = []
-    latest = {}
+    calls = []
     for name in files:
         try:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
                 call = json.load(fh)
         except (OSError, ValueError):
             continue
+        if isinstance(call, dict):
+            calls.append({"slug": name[len(short) + 1:-5], **call})
+    return waiting(calls, repos, names, short)
+
+
+def waiting(calls, repos, names, short):
+    """awaiting's count and slug from the session's calls as parsed JSON, so
+    user-call.py's `brief` counts ✍️ the way this line does."""
+    latest = {}
+    for call in calls:
         if not isinstance(call, dict) or call.get("kind") != "documentation":
+            continue
+        if not str(call.get("id") or short + "-").startswith(short + "-"):
             continue
         named = re.fullmatch(r"([^/\s]+/[^@:\s]+)(?:@[^:\s]+)?:(\S+)", str(call.get("file") or ""))
         if not named:
             continue
         key, when = (named.group(1).lower(), named.group(2)), str(call.get("created") or "")
         if key not in latest or when >= latest[key][0]:
-            latest[key] = (when, call.get("status"), str(call.get("slug") or name[len(short) + 1:-5]))
+            latest[key] = (when, call.get("status"), str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
     open_calls = sorted((when, slug) for when, status, slug in latest.values() if status == "open")
     # A changed document that no call names waits too. Documents with the same
     # text in one checkout are one document: a copy the commit hook writes from
@@ -493,6 +584,76 @@ def awaiting(repos, names, store, short):
             groups.setdefault(text, []).append((slug, rel))
         uncalled.update(tuple(g[0]) for g in groups.values() if not any(k in latest for k in g))
     return len(open_calls) + len(uncalled), open_calls[0][1] if open_calls else ""
+
+
+HEARD_EVERY = 120  # seconds between background fetches of the archive
+
+
+def heard(store, short, state, now):
+    """One line naming this session's calls that gained an answer or a comment
+    since the last prompt, or "".
+
+    The owner answers and comments in the app, which commits to the archive's
+    GitHub main, and nothing pulls this checkout during a session. So each run
+    reads `origin/main` as last fetched and starts a detached fetch for the
+    next run, at most once in HEARD_EVERY seconds: news lags one prompt at
+    most. A call's count is its answer lines, in
+    `user-calls/<name>.answers.jsonl`, plus the notes about its file whose
+    author is not this session. The first sight of a call sets its count and
+    says nothing, so a new session or a cleared state reports no backlog."""
+    def git(*args, data=None):
+        try:
+            return subprocess.run(["git", "-C", store, *args], input=data, capture_output=True,
+                                  timeout=5, check=False).stdout
+        except (OSError, subprocess.SubprocessError):
+            return b""
+    if now - float(state.get("heard_fetch") or 0) >= HEARD_EVERY:
+        state["heard_fetch"] = now
+        try:
+            subprocess.Popen(["timeout", "90", "git", "-C", store, "fetch", "-q", "origin", "main"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError:
+            pass
+    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/").decode("utf-8", "replace").split()
+    mine = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
+            and not p.endswith(".answers.json")]
+    if not mine:
+        return ""
+    answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.endswith(".answers.jsonl")}
+    want = [f"origin/main:user-calls/{n}.answers.jsonl" for n in mine if n in answers] + ["origin/main:notes/notes.jsonl"]
+    out, blobs, at = git("cat-file", "--batch", data="\n".join(want).encode() + b"\n"), {}, 0
+    for spec in want:
+        nl = out.find(b"\n", at)
+        if nl < 0:
+            break
+        head = out[at:nl].split()
+        if len(head) == 3 and head[1] == b"blob":
+            size = int(head[2])
+            blobs[spec] = out[nl + 1:nl + 1 + size].decode("utf-8", "replace")
+            at = nl + 1 + size + 1
+        else:
+            at = nl + 1
+    counts = {n: [sum(1 for l in blobs.get(f"origin/main:user-calls/{n}.answers.jsonl", "").splitlines() if l.strip()), 0]
+              for n in mine}
+    for line in blobs.get("origin/main:notes/notes.jsonl", "").splitlines():
+        about = re.search(r'"about":\s*"[^"]*:user-calls/(' + re.escape(short) + r'-[^"]+)\.json"', line)
+        if about and about.group(1) in counts and short not in (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]:
+            counts[about.group(1)][1] += 1
+    seen, news = state.get("heard") if isinstance(state.get("heard"), dict) else {}, []
+    for n, (a, c) in sorted(counts.items()):
+        was = seen.get(n)
+        if isinstance(was, list) and len(was) == 2:
+            more = [f"{a - was[0]} new answer" + ("s" if a - was[0] > 1 else "")] if a > was[0] else []
+            more += [f"{c - was[1]} new comment" + ("s" if c - was[1] > 1 else "")] if c > was[1] else []
+            if more:
+                news.append(f"{n} ({', '.join(more)})")
+        seen[n] = [a, c]
+    state["heard"] = seen
+    if not news:
+        return ""
+    return ("Your user calls changed since the last prompt: " + "; ".join(news)
+            + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
 
 
 def branch_page(repos, counts, cwd):
@@ -539,6 +700,12 @@ def clock(now, zone=OWNER_TZ):
         return f"{at.month}/{at.day} {at.hour}:{at.minute:02d}Z"
     marker = "am" if at.hour < 12 else "pm"
     return f"{at.month}/{at.day} {(at.hour + 11) % 12 + 1}:{at.minute:02d}{marker}"
+
+
+def iso(now):
+    """An epoch time as the transcript writes one: UTC, to the millisecond."""
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{int(now * 1000) % 1000:03d}Z"
 
 
 def since(first, now):
@@ -601,30 +768,34 @@ def main():
 
     glyph, url = "💬", ""
     if store:
-        url = f"{PAGES}session.html#id={session[:8]}"
+        ask = iso(now) if submitting(event, payload, unanswered) else state.get("last")
+        url = (f"{PAGES}turn.html#id={session[:8]}&at={ask}" if isinstance(ask, str) and ask
+               else f"{PAGES}session.html#id={session[:8]}")
     else:
         url = branch_page(repos, counts, str(payload.get("cwd") or root))
         if url:
             glyph = "🌿"
-    parts = [f"{glyph}[{count}]({url})" if url else f"{glyph}{count}"]
-    kind = started_by(event, payload)
-    if kind:
-        parts.append(kind)
+    shown = counted(count, started_by(event, payload))
+    parts = [f"{glyph}[{shown}]({url})" if url else f"{glyph}{shown}"]
     if context:
         parts.append(f"`{(context + 500) // 1000}{KILO}`")
     if age is not None:
         parts.append(f"`{elapsed(age)}`")
     if waiting:
-        deck = f"{PAGES}session.html#id={session[:8]}" + (f"&user-call={call}" if call else "")
-        parts.append(f"[✍️{waiting}]({deck})")
-    parts.append(f"[`‹⋯›`]({PROGRAM})")
+        short = session[:8]
+        calls = f"{CALLS}&session={short}" + (f"&call={short}-{call}" if call else "")
+        parts.append(f"[✍️{waiting}]({calls})")
+    program = standing(os.environ)
+    parts.append(f"[`‹⋯›`]({PROGRAM.rsplit('=', 1)[0]}={program['name'] if program else 'sessions'})")
 
+    news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""
     state["waiting"] = waiting
     save(path, state)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": event,
         "additionalContext": joined([f"`{clock(now)}`"] + parts)
-                             + "\nClose the reply with that line, unchanged, as its session detail caption.",
+                             + "\nClose the reply with that line, unchanged, as its session detail caption."
+                             + (f"\n{news}" if news else ""),
     }}))
 
 

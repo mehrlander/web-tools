@@ -10,7 +10,7 @@ const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
-window.__shell = Alpine.reactive({ mapTab: 'research', _authState: 'public',
+window.__app = Alpine.reactive({ mapTab: 'research', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=research&use=codex/research-preview');
 window.TOKEN = '';
@@ -115,7 +115,7 @@ test('public deep link reads the selected hub revision without private requests'
 });
 
 test('auth arrival includes declared member research and preserves the live hub', async () => {
-  window.TOKEN = 'fixture-token'; window.__shell._authState = 'auth';
+  window.TOKEN = 'fixture-token'; window.__app._authState = 'auth';
   await settled();
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home]);
   assert.equal(data.researchAccounts.length, 5);
@@ -155,14 +155,14 @@ test('a declared lifecycle rides on the account, and an unknown one invalidates 
 });
 
 test('a repository on the registry hidden list leaves research, its strip and projects', async () => {
-  window.__shell.estateHidden = [home];
+  window.__app.estateHidden = [home];
   try {
     await tick();
     assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home], 'the read is unchanged');
     assert.deepEqual([...data.researchAccounts.map(r => r.repo)], [hub]);
     assert.ok(!data.researchRepoItems.some(i => i.key === home));
     assert.ok(!data.workProjectGroups.some(g => g.repo === home));
-  } finally { window.__shell.estateHidden = []; }
+  } finally { window.__app.estateHidden = []; }
   await tick();
   assert.equal(data.researchAccounts.length, 5);
 });
@@ -221,7 +221,7 @@ test('Programs lists each declaration on shared columns, with its open tasks fro
 // rather than under the row.
 test("a program's title opens the Program view, and a measure's name opens it on Measures", async () => {
   const opened = [];
-  window.__shell.goProgram = (name, tab) => opened.push([name, tab]);
+  window.__app.goProgram = (name, tab) => opened.push([name, tab]);
   const tip = () => el.querySelector('[data-map-chart-tip]');
   try {
     data.setTab('programs'); await settled();
@@ -257,7 +257,7 @@ test("a program's title opens the Program view, and a measure's name opens it on
     assert.equal(el.querySelector('[data-map-program-page]'), null, 'the Map draws no page of its own');
     assert.equal(el.querySelector('[data-map-programs] [data-program-measures]'), null, 'nor any measure charts');
     assert.notEqual(el.querySelector('[data-map-programs]').style.display, 'none', 'the list stays');
-  } finally { delete window.__shell.goProgram; data.closeChartTip(); data.setTab('research'); }
+  } finally { delete window.__app.goProgram; data.closeChartTip(); data.setTab('research'); }
 });
 
 test('Docs omits research folders and declared studies while keeping neighboring documents', () => {
@@ -309,7 +309,7 @@ test('a config refresh re-reads declarations asked for from any tab', async () =
 
 test('signing out removes private research even while another tab is open', async () => {
   data.setTab('harness');
-  window.TOKEN = ''; window.__shell._authState = 'public';
+  window.TOKEN = ''; window.__app._authState = 'public';
   await settled();
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub]);
   data.setTab('research'); await settled();

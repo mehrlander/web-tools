@@ -76,6 +76,47 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
+try:
+    from web_tools_workspace_paths import sibling_checkout as _workspace_sibling_checkout
+except ImportError:
+    # This script is also distributed alone. Keep mixed-layout lookup local.
+    def _workspace_sibling_checkout(source, name):
+        import stat
+        def plain(path):
+            try:
+                return all(stat.S_ISDIR(v.st_mode) and not stat.S_ISLNK(v.st_mode)
+                           and not getattr(v, 'st_file_attributes', 0) & 0x400
+                           for v in (p.lstat() for p in (path, *path.parents)))
+            except OSError:
+                return False
+        def marker(path):
+            try:
+                v = (path / '.git').lstat()
+                return (stat.S_ISREG(v.st_mode) or stat.S_ISDIR(v.st_mode)) and not (
+                    stat.S_ISLNK(v.st_mode) or getattr(v, 'st_file_attributes', 0) & 0x400)
+            except OSError:
+                return False
+        source = Path(source).absolute()
+        boundary = next((p for p in (source, *source.parents) if marker(p) and plain(p)), source)
+        container = None
+        if not any(marker(p) for p in boundary.parents):
+            if boundary.parent.name == 'worktrees':
+                container = boundary.parent.parent
+            elif boundary.name == 'main':
+                container = boundary.parent
+        if container is not None and (not plain(container) or marker(container)):
+            container = None
+        root = container.parent if container else boundary.parent
+        if not isinstance(name, str) or not name or name in ('.', '..') or any(c in name for c in '/\\\0:'):
+            return root / '.workspace-unavailable'
+        if name == (container.name if container else boundary.name):
+            return boundary
+        for candidate in (root / name / 'main', root / (name + '-main'), root / name):
+            if (plain(candidate) and marker(candidate)
+                    and not any(marker(p) for p in candidate.parents if p != root and root in p.parents)):
+                return candidate
+        return root / name
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # A lib file this many pages load says little about any one of them. Borrowed
@@ -412,7 +453,7 @@ def vendored_copies():
 # Neither side's copy is what the merge produces, so an overlay reads main's
 # and says so, and they do not count against it as files main also changed.
 WHOLE_GENERATED = ("dist/", "console/suite.js", "pages/README.md", "pages/index.html",
-                   "docs/README.md", "tracker/board.md", "tracker/board.csv", "tracker/board-tags.csv",
+                   "docs/README.md",
                    *vendored_copies())
 
 def derived_paths():
@@ -454,7 +495,10 @@ def pin_ready(base, use_git, forced=None):
         return forced
     if not use_git:
         return False
-    hub, at = (ROOT, base) if (ROOT / PIN_READERS[0]).exists() else (ROOT.parent / "web-tools", "origin/main")
+    hub, at = (ROOT, base) if (ROOT / PIN_READERS[0]).exists() else (_workspace_sibling_checkout(ROOT, 'web-tools'), "origin/main")
+    own = Path(__file__).resolve().parents[1]
+    if not (hub / '.git').exists() and (own / PIN_READERS[0]).is_file() and (own / '.git').exists():
+        hub = own
     if not (hub / ".git").exists():
         return False
     return all("splitPin" in sh("git", "show", f"{at}:{p}", cwd=hub) for p in PIN_READERS)

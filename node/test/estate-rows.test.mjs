@@ -41,7 +41,7 @@ const { window, problems } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/registry',
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -138,9 +138,9 @@ test('an ungrouped member forms the empty-name section', async () => {
 });
 
 test('signed out: just the public default card, no registry membership', async () => {
-  window.__shell.hasToken = () => false;
+  window.__app.hasToken = () => false;
   await data.load();
   assert.equal(data.authed, false);
   assert.deepEqual(plain_(data.entries.map(e => e.repo)), ['me/tools']);   // DEFAULT_REPO
-  window.__shell.hasToken = () => true;                            // restore for any later test
+  window.__app.hasToken = () => true;                            // restore for any later test
 });

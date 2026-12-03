@@ -593,6 +593,33 @@ test('a page that rewrites its fragment as it boots keeps the walkthrough the li
   assert.equal(said(w), 'and here', 'the walkthrough starts, at the stop the link named');
 });
 
+// A STOP AT ANOTHER ADDRESS ON THIS PAGE'S PATH IS OFFERED TO THE PAGE FIRST
+// (the owner, 2026-12-01: each call in a Calls walkthrough reloaded the app).
+const twoCalls = encodeURIComponent(JSON.stringify([
+  { at: 'test/?call=a!', say: 'call a' }, { at: 'test/?call=b!', say: 'call b' }]));
+test('a page that routes in place takes a stop on its own path, and nothing reloads', async () => {
+  const w = realm('<p>calls</p>', 'steps=' + twoCalls, 'https://localhost/test/?call=a');
+  await loaded(w);
+  await wait(30);
+  let went = '', offered = '';
+  w.Look.leave = (href) => { went = href; };
+  w.addEventListener('look:route', (e) => { offered = e.detail.href; e.preventDefault(); w.history.pushState(null, '', e.detail.href); });
+  card(w).querySelector('[aria-label="Next"]').click();
+  await wait(30);
+  assert.equal(went, '', 'not left');
+  assert.equal(new URL(offered).search, '?call=b');
+  assert.equal(said(w), 'call b');
+});
+test('a page that does not take the offer is left as before', async () => {
+  const w = realm('<p>calls</p>', 'steps=' + twoCalls, 'https://localhost/test/?call=a');
+  await loaded(w);
+  await wait(30);
+  let went = '';
+  w.Look.leave = (href) => { went = href; };
+  card(w).querySelector('[aria-label="Next"]').click();
+  assert.equal(new URL(went).search, '?call=b');
+});
+
 test('on the far page, Back goes to the stop before it', async () => {
   const w = realm('<p data-at="b">b</p>', 'steps=' + twoPages + '&stop=2', 'https://localhost/pages/other.html');
   await loaded(w);
@@ -1373,7 +1400,7 @@ test('a missed anchor offers Look again, and the console where a page has a FAB'
   assert.match(said(w), /^Not on this page: nowhere$/, 'looked again, and said so again');
   assert.ok(lines.some(l => /step 1: asked to look again/.test(l)), lines.join('\n'));
 
-  const v = realm('<main></main><div x-data="fab()"></div>');
+  const v = realm('<main></main><div x-data="fab()"><div data-fab-wrap style="position:absolute"></div></div>');
   let asked = null;
   v.addEventListener('web-tools:open-drawer', (e) => { asked = e.detail; });
   v.Look.start([{ at: 'nowhere', say: 'unused' }], { wait: 60 });
@@ -1493,7 +1520,7 @@ test('component:<name> prefers the instance with the most of itself in sight', (
 // arrows for it and says so on the root; the FAB's drag out of the slot is the
 // way to leave, so the corner ✕ gives way. Without a FAB the ✕ stays.
 test('a walkthrough keeps a slot for the FAB between its arrows, in place of the ✕', async () => {
-  const w = realm('<div x-data="fab()"></div><p id="a">A</p><p id="b">B</p>');
+  const w = realm('<div x-data="fab()"><div data-fab-wrap style="position:absolute"></div></div><p id="a">A</p><p id="b">B</p>');
   w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }], { wait: 0 });
   await wait(30);
   const slot = card(w).querySelector('[data-look-fab-slot]');
@@ -1501,7 +1528,7 @@ test('a walkthrough keeps a slot for the FAB between its arrows, in place of the
   const row = [...slot.parentElement.children];
   const back = row.find(b => b.getAttribute('aria-label') === 'Back');
   assert.ok(back && row.indexOf(slot) === row.indexOf(back) + 1, 'right after Back');
-  assert.equal(card(w).querySelector('[aria-label="Close"]'), null, 'and no ✕');
+  assert.equal(card(w).querySelector('[aria-label="Close"]').style.display, 'none', 'the exit gives way to the launcher');
   const next = row.find(b => b.getAttribute('aria-label') === 'Next');
   assert.ok(next, 'Next follows the slot');
   assert.doesNotMatch(next.getAttribute('style'), /background:\s*var\(--color-primary/, 'a bare chevron in the FAB\'s dock, not a solid block');
@@ -1512,13 +1539,73 @@ test('a walkthrough keeps a slot for the FAB between its arrows, in place of the
   assert.equal(w.document.documentElement.hasAttribute('data-look-open'), false, 'the end of the walkthrough says so');
 });
 
-test('with no FAB on screen, a walkthrough keeps its ✕ and leaves no slot', async () => {
+test('without a mounted FAB, a walkthrough uses the same chevrons and keeps its exit', async () => {
   const w = realm('<p id="a">A</p><p id="b">B</p>');
   w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }], { wait: 0 });
   await wait(30);
-  assert.equal(card(w).querySelector('[data-look-fab-slot]'), null);
-  assert.ok(card(w).querySelector('[aria-label="Close"]'));
+  assert.equal(card(w).querySelector('[data-look-fab-slot]').style.display, 'none');
+  assert.equal(card(w).querySelector('[aria-label="Close"]').style.display, '');
+  const next = card(w).querySelector('[aria-label="Next"]');
+  assert.match(next.getAttribute('style'), /border:\s*0px/, 'a bare chevron before equipment arrives');
+  assert.doesNotMatch(next.getAttribute('style'), /background:\s*var\(--color-primary/, 'no boxed-arrow variant');
   assert.equal(w.document.documentElement.hasAttribute('data-look-open'), false);
+});
+
+test('a late FAB attaches and leaves without replacing the focused note or changing the step', async () => {
+  const w = realm('<p id="a">A</p><p id="b">B</p>');
+  w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }], { wait: 0 });
+  await wait(30);
+  const dock = card(w), field = dock.querySelector('[data-draft]');
+  const slot = dock.querySelector('[data-look-fab-slot]'), close = dock.querySelector('[aria-label="Close"]');
+  field.focus();
+  field.value = 'Keep this note';
+  field.dispatchEvent(new w.Event('input', { bubbles: true }));
+  field.setSelectionRange(2, 7);
+  const events = [];
+  w.addEventListener('look:slot', () => events.push(w.document.documentElement.hasAttribute('data-look-open')));
+  const mount = w.document.createElement('div');
+  mount.setAttribute('x-data', 'fab()');
+  w.document.body.append(mount);
+  await wait(30);
+  assert.equal(slot.style.display, 'none', 'empty FAB markup cannot serve the slot');
+  assert.equal(close.style.display, '');
+  mount.innerHTML = '<div data-fab-wrap hidden></div>';
+  await wait(30);
+  assert.equal(slot.style.display, 'none', 'an unstyled launcher does not take away the exit');
+  mount.firstElementChild.style.position = 'absolute';
+  await wait(50);
+  assert.equal(slot.style.display, '', 'a tucked launcher can still serve the walkthrough');
+  assert.equal(close.style.display, 'none');
+  assert.equal(said(w), 'one', 'still the same step');
+  assert.equal(card(w), dock, 'still the same panel');
+  assert.equal(dock.querySelector('[data-draft]'), field, 'the field is not rebuilt');
+  assert.equal(w.document.activeElement, field);
+  assert.equal(field.value, 'Keep this note');
+  assert.deepEqual([field.selectionStart, field.selectionEnd], [2, 7]);
+  assert.deepEqual(events, [true], 'the serving window hears the slot becoming available once');
+  mount.remove();
+  await wait(50);
+  assert.equal(slot.style.display, 'none');
+  assert.equal(close.style.display, '', 'the exit returns when the launcher disappears');
+  assert.equal(w.document.activeElement, field);
+  assert.deepEqual([field.selectionStart, field.selectionEnd], [2, 7]);
+  assert.deepEqual(events, [true, false]);
+  close.click();
+  assert.equal(card(w), null, 'the available exit ends the walkthrough');
+});
+
+test('a folded panel releases its hidden FAB slot and reattaches when its note opens', async () => {
+  const w = realm('<div x-data="fab()"><div data-fab-wrap style="position:absolute"></div></div><p id="a">A</p><p id="b">B</p>');
+  w.Look.start([{ at: 'a', say: 'one' }, { at: 'b', say: 'two' }], { wait: 0, folded: true });
+  await wait(30);
+  const dock = card(w), field = dock.querySelector('[data-draft]');
+  assert.equal(dock.hasAttribute('data-folded'), true);
+  assert.equal(w.document.documentElement.hasAttribute('data-look-open'), false, 'the launcher cannot stand in an invisible slot');
+  field.focus();
+  await wait(30);
+  assert.equal(dock.hasAttribute('data-folded'), false);
+  assert.equal(w.document.documentElement.hasAttribute('data-look-open'), true);
+  assert.equal(w.document.activeElement, field);
 });
 
 test('the step list shows a step\'s message as text, never as markup', async () => {

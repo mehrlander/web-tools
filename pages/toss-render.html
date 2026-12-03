@@ -7,12 +7,12 @@
 <title>Toss Render</title>
 
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🥏</text></svg>">
-<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<link data-toss-equipment="theme" href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script data-toss-equipment="utilities" src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
 
 <!--
-  toss-render.html — full-viewport render of HTML that GitHub Pages isn't
-  serving. Formerly embed.html. Three ways in: a URL param, a paste, or the
+  toss-render.html — full-viewport rendering of pages and readable files.
+  Three ways in: a URL param, a paste, or the
   on-page GitHub-file field. Two trust levels, opposite handling:
 
   Payload modes (the 🥏 toss — content rides in on the URL, UNTRUSTED):
@@ -69,8 +69,8 @@
     e.g. #data=mehrlander/budget-drs@main:data/design/domains.csv
   The key names a registered renderer page and the value is a content
   envelope's address, so a caller addresses the CONTENT, not the renderer, and
-  this file stays schema-blind: it never parses the envelope. See showRoute
-  and TOSS_ROUTES, whose owner is docs/routes.json.
+  file content mounts directly; specialized routes keep their own readers.
+  See showRoute and docs/routes-routes.csv.
 
   Empty state (the page's second job, and the reason it is listed as a tool):
   with no input, the panel is a look at whatever is on the clipboard, whether
@@ -106,6 +106,8 @@
         class="w-full h-full border-0 block bg-base-100 hidden"
         referrerpolicy="no-referrer"
         allow="fullscreen; picture-in-picture"></iframe>
+
+<div id="toss-data" class="h-full w-full hidden bg-base-200" data-toss-content></div>
 
 <!-- Input panel (empty state). -->
 <div id="empty" class="hidden h-full w-full flex-col items-center justify-center gap-4 p-8 text-center">
@@ -249,6 +251,28 @@
 
   const frame = document.getElementById('frame');
   const empty = document.getElementById('empty');
+  const dataRoot = document.getElementById('toss-data');
+  let dataHost = null, dataSequence = 0, dataRequest = null, dataLookOff = null;
+  function clearDataView() {
+    dataSequence++;
+    if (dataLookOff) { dataLookOff(); dataLookOff = null; window.Look?.stop({ keep: true }); }
+    dataHost?.destroy(); dataHost = null;
+    dataRequest = null;
+    window.__tossDataAddress = null;
+    window.__tossSurface = null;
+    dataRoot.classList.add('hidden');
+  }
+  function dataLink(keys) {
+    if (!dataRequest) return '';
+    const params = new URLSearchParams(dataRequest.options.fragment || '');
+    for (const [key, value] of Object.entries(keys || {})) {
+      if (value == null || value === '') params.delete(key);
+      else params.set(key, String(value));
+    }
+    const fragment = params.toString().replace(/%/g, '%25').replace(/&/g, '%26');
+    return absUrl('#data=' + (dataRequest.src || 'inline') + (fragment ? '%23' + fragment : ''));
+  }
+  window.__tossDataLink = dataLink;
   const msg   = document.getElementById('empty-msg');
 
   // Each render sets this to a function returning the durable bookmark for
@@ -282,6 +306,7 @@
   }
 
   function showInput(error, tokenHint) {
+    clearDataView();
     tossLinkFn = null;
     // Back to the panel (or an error): nothing rendered, so no subject.
     setSubject(null);
@@ -305,8 +330,10 @@
   const showEmpty = showInput;
 
   function reveal() {
+    clearDataView();
     empty.classList.add('hidden'); empty.classList.remove('flex');
     frame.classList.remove('hidden');
+    applyWidth();
     // The forced-width layout owns the body's overflow, and only while there
     // is a frame under it: the input panel scrolls on its own terms.
     if (window.__tossWidthNow) document.body.style.overflow = 'hidden';
@@ -374,9 +401,13 @@
   window.__tossWidthNow = 0;
 
   function applyWidth() {
-    const s = frame.style;
+    const surface = window.__tossSurface?.root || frame;
+    const s = surface.style;
     if (!forcedWidth) {
-      s.width = s.height = s.transform = s.transformOrigin = s.marginLeft = s.outline = '';
+      for (const node of [frame, dataRoot]) {
+        const style = node.style;
+        style.width = style.height = style.transform = style.transformOrigin = style.marginLeft = style.outline = '';
+      }
       document.body.style.overflow = '';
       window.__tossWidthNow = 0;
       return;
@@ -393,7 +424,7 @@
     // Only while a frame is actually under it: a width asked for on the URL is
     // applied at boot, before anything has rendered, and the input panel that
     // may be all the viewer ever sees has to keep its own scrolling.
-    document.body.style.overflow = frame.classList.contains('hidden') ? '' : 'hidden';
+    document.body.style.overflow = surface.classList.contains('hidden') ? '' : 'hidden';
     window.__tossWidthNow = forcedWidth;
   }
 
@@ -413,6 +444,7 @@
       else u.searchParams.delete('w');
       history.replaceState(history.state, '', u.pathname + u.search + u.hash);
     } catch (e) {}
+    if (dataRequest) showFile(dataRequest.src, dataRequest.options);
     return forcedWidth;
   };
 
@@ -740,6 +772,18 @@
     }
   }
 
+  // A framed page's route write, announced by the frame's history shim, goes
+  // one window further up when this renderer is itself framed (the app), on
+  // the same terms as announceMark: same-origin hosts only.
+  window.addEventListener('toss-subject-route', () => {
+    try {
+      const p = window.parent;
+      if (!p || p === window || !p.document) return;
+      p.__tossSubjectRoute = window.__tossSubjectRoute;
+      p.dispatchEvent(new p.CustomEvent('toss-subject-route'));
+    } catch (e) { /* opaque origin: nothing to reach */ }
+  });
+
   // Watch the frame for its icon. gh-boot injects its default asynchronously
   // and a page may set its own later still, so sample on load and then keep
   // observing briefly, rather than reading once and accepting whatever was
@@ -815,7 +859,8 @@
   // own icon if the frame turns out to have one.
   function setSubject(s) {
     window.__tossSubject = s || null;
-    window.__tossFrame = s ? frame : null;
+    if (!s) window.__tossSurface = null;
+    window.__tossFrame = s && !window.__tossSurface ? frame : null;
     if (cancelIconWatch) { cancelIconWatch(); cancelIconWatch = null; }
     setFavicon(baseIcon);
     // The host's mark resets with ours. Without this, switching between two
@@ -823,8 +868,11 @@
     // for as long as the second took to resolve, which reads as the wrong app
     // being open rather than as one still loading.
     clearMark();
-    if (s) adoptSubjectIcon(s);
+    if (s && !window.__tossSurface) adoptSubjectIcon(s);
     window.dispatchEvent(new CustomEvent('toss-subject'));
+    if (window.__tossSurface && window.__fabHosted) {
+      try { window.parent.dispatchEvent(new window.parent.CustomEvent('toss-subject')); } catch (e) {}
+    }
   }
 
   function showHtml(html, frag) {
@@ -1089,10 +1137,20 @@ document.addEventListener('click',function(e){
     // blob: document URL nor the about:srcdoc it used before, so it throws a
     // SecurityError and kills hash-routing pages mid view switch. Wrap both so
     // a failed call is a no-op instead of an exception.
+    //
+    // Each write is also ANNOUNCED to this renderer (toss-subject-route,
+    // the mark's CustomEvent channel), since the failed write leaves nothing
+    // anyone outside can read: the frame's location stays the bare blob: URL.
+    // The renderer relays it one window up (relaySubjectRoute), where the app
+    // writes a framed full app's route into its own address. A hash-only
+    // write is not a route change and is not announced.
     if (!top) prelude += '<script>(function(){var H=window.history;if(!H)return;' +
       'var rs=H.replaceState,ps=H.pushState;' +
-      'H.replaceState=function(){try{return rs.apply(H,arguments)}catch(e){}};' +
-      'H.pushState=function(){try{return ps.apply(H,arguments)}catch(e){}};' +
+      'function ann(u){try{if(u==null||String(u).charAt(0)==="#"||parent===window)return;' +
+      'var t=new URL(String(u),document.baseURI);parent.__tossSubjectRoute={search:t.search,hash:t.hash};' +
+      'parent.dispatchEvent(new parent.CustomEvent("toss-subject-route"))}catch(e){}}' +
+      'H.replaceState=function(){ann(arguments[2]);try{return rs.apply(H,arguments)}catch(e){}};' +
+      'H.pushState=function(){ann(arguments[2]);try{return ps.apply(H,arguments)}catch(e){}};' +
       '})();<\/script>';
     else prelude += topHistoryShim();
     prelude += hashNavigationShim();
@@ -1322,7 +1380,7 @@ document.addEventListener('click',function(e){
   }
 
   // LOOK MARKERS ON A PAGE THAT NEVER ASKED FOR THEM. A trailing fragment
-  // carrying a look key (show=, tap=, walkthrough=, steps=, intro=; lib/kits/look.js) asks the
+  // carrying a look key (show=, tap=, walkthrough=, steps=, intro=, look=; lib/kits/look.js) asks the
   // page to land on a place and say why, and a page that loads the kit answers
   // it itself. One that does not gets the kit here, from Web Tools at the
   // version this render boots (`lib`), after its own scripts, so a look link
@@ -1330,19 +1388,103 @@ document.addEventListener('click',function(e){
   // are ids, text: or css: (the kit's header). Only when asked: a fragment with
   // no look key leaves the page byte for byte as it was, and a failed fetch
   // leaves it as it was too, since a page without its marker still renders.
-  async function withLook(text, frag, lib) {
-    if (!/(?:^|&)(?:show|tap|walkthrough|steps|intro)=/.test(frag || '')) return text;
+  // Top-mode pages have no shell to supply the FAB. A plain page gets the
+  // same loader boot as any Web Tools page; gh-boot owns the FAB and Alpine.
+  // Keep this optional: a failed equipment load must leave the page and its
+  // walkthrough usable. A page that boots itself remains responsible for its
+  // own boot sequence.
+  async function lookEquipment(lib, load = src => import(src)) {
+    try {
+      if (window.__pageBoot) { try { await window.__pageBoot; } catch (e) {} }
+      if (document.documentElement.hasAttribute('data-no-fab') || document.body?.hasAttribute('data-no-fab') ||
+          document.querySelector('[x-data^="fab"]') || window.gh?.load) return;
+      await load('https://mehrlander.github.io/web-tools/lib/entry.js?ref=' + encodeURIComponent(lib || 'main'));
+    } catch (e) { console.warn('Walkthrough equipment failed to load; the page remains usable.', e); }
+  }
+
+  // DaisyUI's full bundle includes its own global reset. Use its official
+  // chunk manifest to keep the same components and palette without changing
+  // a plain page's headings, margins or root colours. One combined stylesheet
+  // keeps the manifest's imports from becoming dozens of browser requests.
+  async function lookThemeHref(href) {
+    const source = new URL(href);
+    const pkg = source.pathname.match(/(?:^|\/)npm\/daisyui@[^/,]+/i)?.[0].replace(/^\//, '');
+    if (!pkg) throw new Error('The shell theme does not name a DaisyUI package.');
+    const manifest = source.origin + '/' + pkg + '/chunks.css';
+    const cache = lookThemeHref.cache || (lookThemeHref.cache = new Map());
+    if (!cache.has(manifest)) cache.set(manifest, (async () => {
+      const res = await fetch(manifest);
+      if (!res.ok) throw new Error('DaisyUI chunks could not be read (HTTP ' + res.status + ').');
+      const css = await res.text();
+      const paths = [...css.matchAll(/@import\s+url\(\s*["']?([^\s"'()]+)["']?\s*\)\s*;/gi)].map(m => m[1]);
+      const keep = paths.filter(p => /^(?:components|utilities|colors)\/[\w.-]+\.css$/.test(p) ||
+        p === 'base/properties.css' || p === 'base/svg.css');
+      if (!keep.some(p => p.startsWith('components/'))) throw new Error('DaisyUI chunks contain no components.');
+      return source.origin + '/combine/' + ['themes.css', ...keep].map(p => pkg + '/' + p).join(',');
+    })());
+    return cache.get(manifest);
+  }
+
+  async function withLook(text, frag, lib, top = false, source = text) {
+    if (!/(?:^|&)(?:show|tap|walkthrough|steps|intro|look)=/.test(frag || '')) return text;
+    // Match scripts, so a source link or a paragraph about a bundle is not a
+    // second boot. Inline pre-builds expose gh or __ghBlobBoot themselves.
+    // Inspect the page before the address prelude: its selection can name a
+    // loader or bundle as data without the page actually loading that file.
+    const scripts = source.match(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi) || [];
+    const boots = scripts.some(s => /(?:lib\/(?:entry|gh-api)\.js|dist\/(?:app|web-tools)\.js|window\.(?:__ghBlobBoot|gh)\s*=)/.test(s));
+    const ownsFab = /\bx-data\s*=\s*["']\s*fab(?:\s*\(|\s*["'])/.test(source);
+    const optedOut = /<(?:html|body)\b[^>]*\bdata-no-fab(?:\s|=|>)/i.test(source);
+    let tags = '';
+    if (top && !boots && !ownsFab && !optedOut) {
+      // The shell's stack, kept in one place above. A plain page may already
+      // bring one half of it; keep that copy and add only the missing half.
+      try {
+        let equipment = '';
+        for (const asset of document.querySelectorAll('head [data-toss-equipment]')) {
+          const theme = asset.dataset.tossEquipment === 'theme';
+          const present = theme
+            ? /<link\b[^>]*\bhref\s*=\s*["'][^"']*daisyui/i.test(source)
+            : /<script\b[^>]*\bsrc\s*=\s*["'][^"']*@tailwindcss\/browser/i.test(source);
+          if (present) continue;
+          if (theme) {
+            const link = asset.cloneNode(true);
+            link.href = await lookThemeHref(asset.href);
+            equipment += link.outerHTML;
+          } else {
+            // An explicit import prevents the browser compiler from adding
+            // Tailwind's default import, which includes its global preflight.
+            // Create the non-CSS input through the DOM: document.write's
+            // preload scanner otherwise requests these virtual imports from
+            // the page's base URL before Tailwind can consume them.
+            const config = '@layer theme, base, components, utilities;' +
+              '@import "tailwindcss/theme.css" layer(theme);@import "tailwindcss/utilities.css" layer(utilities);';
+            const init = '(function(){var s=document.createElement("style");s.type="text/tailwindcss";' +
+              's.textContent=' + JSON.stringify(config) + ';document.head.appendChild(s);}());';
+            equipment += '<script>' + escapeClose(init, 'script') + '<\/script>' + asset.outerHTML;
+          }
+        }
+        const boot = lookEquipment.toString() + '\nlookEquipment(' + JSON.stringify(lib || 'main') + ');';
+        tags = equipment + '<script type="module">' + escapeClose(boot, 'script') + '<\/script>';
+      } catch (e) {
+        // The compact walkthrough remains available with its own exit when
+        // its optional styling stack cannot be supplied without a reset.
+        console.warn('Walkthrough equipment styles could not be loaded; keeping the page unchanged.', e);
+      }
+    }
     // Loading a kit, not naming it: a page that links to look.js's source must
     // still get the kit. A second copy would be harmless (look.js defers to
     // the first), so the test errs toward fetching.
     const LOOK = /<script\b[^>]*\bsrc\s*=\s*["'][^"']*kits\/look\.js|gh\.load\(\s*["']kits\/look\.js|window\.Look\s*=(?!=)/;
     const LAND = /<script\b[^>]*\bsrc\s*=\s*["'][^"']*kits\/land\.js|gh\.load\(\s*["']kits\/land\.js|window\.Land\s*=(?!=)/;
-    if (LOOK.test(text)) return text;
-    const want = (LAND.test(text) ? [] : ['lib/kits/land.js']).concat('lib/kits/look.js');
-    let kits;
-    try { kits = await Promise.all(want.map(p => ghText('mehrlander', 'web-tools', lib, p))); }
-    catch (e) { return text; }
-    const tags = kits.map(src => '<script>' + escapeClose(src, 'script') + '<\/script>').join('');
+    if (!LOOK.test(text)) {
+      const want = (LAND.test(text) ? [] : ['lib/kits/land.js']).concat('lib/kits/look.js');
+      try {
+        const kits = await Promise.all(want.map(p => ghText('mehrlander', 'web-tools', lib, p)));
+        tags += kits.map(src => '<script>' + escapeClose(src, 'script') + '<\/script>').join('');
+      } catch (e) { /* the page and any equipment boot still run */ }
+    }
+    if (!tags) return text;
     const end = text.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
     return end === -1 ? text + tags : text.slice(0, end) + tags + text.slice(end);
   }
@@ -1464,6 +1606,12 @@ document.addEventListener('click',function(e){
     // selection first and falls back to that version (depOf below).
     const repoKey = owner + '/' + name;
     const addrRef = ref || '';
+    if (!repoContentsUrl(owner, name, path, ref)) return showEmpty('Invalid repository or file path in address: ' + addr);
+    if (repoKey === 'mehrlander/web-tools' && path === 'pages/data-view.html') {
+      const legacy = legacyFileOptions(pageQuery, pageFrag, ref);
+      return showFile(legacy.src, legacy.options);
+    }
+    if (!/\.(?:html?|xhtml)$/i.test(path)) return showFile(addr);
     if (!ref) ref = refForIn(SELECTED, {}, repoKey, path);
     if (!OWNERS.includes(owner)) {
       return showEmpty('Address mode renders same-origin with token access, so it only accepts ' +
@@ -1510,16 +1658,16 @@ document.addEventListener('click',function(e){
     // as window.__lib rather than on a query of its own.
     const libAsked = SELECTED['mehrlander/web-tools'] || window.__lib || new URLSearchParams(pageQuery).get('lib') || '';
     const lib = libRef(repoKey, depOf(''), libAsked);
-    const looked = await withLook(baked, pageFrag, lib);
+    const opts = { owner, name, ref, branch, depRef: depOf(''), path, pageQuery, lib, libAsked };
     // Only an address the link carries runs top-level. One pasted into the
     // panel has no URL to reload from, and pasted text reaches here with its
     // payload in the fragment, which must stay opaque in a frame.
-    if (TOP && topHidden().some(k => k !== 'top' && param(k))) {
+    if (TOP && !forcedWidth && topHidden().some(k => k !== 'top' && param(k))) {
       topAddressInQuery(pageFrag);
-      return writeTop(addressHtml(looked, { owner, name, ref, branch, depRef: depOf(''), path, pageQuery, lib, libAsked,
-                                           top: { addr, repo: repoKey, path } }));
+      // withLook runs on addressHtml's output: addressHtml writes its prelude at the first <head> or <html> in its text.
+      return writeTop(await withLook(addressHtml(baked, { ...opts, top: { addr, repo: repoKey, path } }), pageFrag, lib, true, baked));
     }
-    showTrusted(addressHtml(looked, { owner, name, ref, branch, depRef: depOf(''), path, pageQuery, lib, libAsked }),
+    showTrusted(await withLook(addressHtml(baked, opts), pageFrag, lib),
       'Toss · ' + name + (ref ? '@' + ref : '') + '/' + path, addr, pageFrag);
     // A pinned address's branch rides on the subject, so the FAB can tell
     // whether that branch has moved past the commit on screen.
@@ -1535,15 +1683,7 @@ document.addEventListener('click',function(e){
     showAddress(addr);
   };
 
-  // A ROUTED re-address, the same move for a file that is not a page: the fab's
-  // path picker can land on a .csv or a .js, and those render through a route
-  // (#data= -> the multi-mode viewer) rather than as a page. __tossNavigate
-  // cannot carry them, since it speaks #gh= only.
-  //
-  // It lives here so the route map stays owned by this file. The fab resolving
-  // `data` to pages/data-view.html itself would put a third copy of TOSS_ROUTES
-  // in the estate, next to the two that already need a test to hold them in
-  // step.
+  // Re-address content through its registered route.
   window.__tossRoute = (key, raw) => showRoute(key, String(raw || '').trim());
 
   // LEAVE ENTIRELY, which the subject cannot do for itself. The address-mode
@@ -1576,6 +1716,7 @@ document.addEventListener('click',function(e){
     const r = TOSS_ROUTES[key];
     if (!r) return showEmpty('Unknown toss route: ' + key);
     const [env, frag] = splitFrag(raw);
+    if (key === 'data') return showFile(env, { fragment: frag });
     try { history.replaceState(null, '', location.pathname + location.search + '#' + key + '=' + raw); } catch (e) {}
     // Resolve onto address mode: render the renderer page and hand it the
     // envelope via ?src=, which the params shim delivers to the page's own
@@ -1590,22 +1731,8 @@ document.addEventListener('click',function(e){
     await showAddress(`${r.repo}${onlyFile ? '' : '@' + viewerRef}:${r.path}?src=${encodeURIComponent(env)}` + (frag ? '#' + frag : ''));
     // Re-emit the pretty route form for the "Link" action, not the resolved #gh=.
     tossLinkFn = async () => absUrl(`#${key}=${raw}`);
-    // THE SUBJECT IS THE CONTENT, not the app showing it. showAddress stamps
-    // the renderer, since data-view.html is the document it fetched and
-    // mounted, so without this the drawer reports that you are looking at
-    // web-tools@main:pages/data-view.html when you are looking at a markdown
-    // file in another repo. A route is a rendering strategy for a file the same
-    // way the frame is a rendering strategy for a page, and neither is the
-    // thing addressed. Re-stamp with the envelope, keeping the renderer as
-    // `via` (the take actions really do operate on ITS dom, so something has to
-    // still name it) and the route key, so a re-address at another ref comes
-    // back through the same door.
-    //
-    // Only when showAddress actually mounted something. Its failure path is
-    // showEmpty, which clears the subject on the way to the panel, so a
-    // re-stamp here would resurrect a subject for a file that never rendered:
-    // the drawer would describe a document the viewer cannot see, and its take
-    // actions would reach into a frame that is hidden.
+    // Specialized readers keep the content address as their subject.
+    // Failed mounts leave no subject to restore.
     if (!window.__tossSubject) return;
     const a = splitAddr(env);
     if (!a) return;
@@ -1624,66 +1751,148 @@ document.addEventListener('click',function(e){
     return { repo: m[1], ref: p.ref, ...(p.branch ? { branch: p.branch } : {}), path: m[3].split(/[?#]/)[0] };
   }
 
-  // ── Look at what is on the clipboard ─────────────────────────────────────
-  //
-  // The panel's premise is that you may not know what you are holding, so the
-  // paste path has to decide rather than assume HTML: a pasted CSV, JSON blob,
-  // markdown file, log, or paragraph of prose mounted as a document renders as
-  // a wall of unstyled text, which is the right answer for exactly one of them.
-  //
-  // So everything that is not a document goes to pages/data-view.html over
-  // alpineComponents/viewer.js, which picks a mode by reading the content (a
-  // JSON array is a table, an object is a tree, .md is preview) and leaves
-  // every other mode one tap away, so a wrong guess costs a tap rather than a
-  // reload. Nothing here re-implements that judgment, and nothing here sniffs:
-  // kits/data-payload.js already names a bare payload by its bytes, so handing
-  // over the raw text is the whole handoff. Delivery needs no new machinery
-  // either, since address mode already carries a trailing #frag on the frame's
-  // blob: URL and data-view already reads `gz` fragment-first: the viewer page
-  // is addressed with the paste hanging off it, and the "Link" action re-emits
-  // the whole thing as a durable #gh= bookmark.
-  //
-  // What this mode costs elsewhere: data-view renders same-origin (address
-  // mode's trade, and what gives its repo links a token), so it is rendering
-  // content nobody vetted. Its markdown preview goes through DOMPurify for
-  // that reason; its html preview is sandboxed, and raw/code escape.
-  // The viewer is a web-tools page, so its version is the selection's for it
-  // (a path entry, else the web-tools entry, which ?lib= spells), else main,
-  // the same resolution a routed toss gives its viewer (showRoute).
+  // File payloads use the shared viewer in this document.
   const DATA_VIEWER_REPO = 'mehrlander/web-tools', DATA_VIEWER_PATH = 'pages/data-view.html';
-  const dataViewerRef = () => refForIn(SELECTED, {}, DATA_VIEWER_REPO, DATA_VIEWER_PATH) || window.__lib || 'main';
+  const dataViewerRef = () => refForIn(SELECTED, {}, DATA_VIEWER_REPO, DATA_VIEWER_PATH, true)
+    || refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'lib/alpineComponents/viewer.js') || window.__lib || 'main';
 
-  // A whole document goes to the frame; a fragment does not. `<div>x</div>` is
-  // better read as code-plus-preview in the viewer than mounted as a page, and
-  // an SVG is a document worth rendering as itself.
   const looksLikeDocument = t =>
     /^\s*<(!doctype\s+html|html|head|body|svg)[\s>]/i.test(t) ||
     /<html[\s>]/i.test(t) || /<body[\s>]/i.test(t);
-
-  // owner/repo[@ref]:path on its own line: the address the panel's field takes,
-  // which is also a thing people copy. Pasting one used to render it as HTML.
   const looksLikeAddress = t => /^[\w.-]+\/[\w.-]+(?:@[^\s:]+)?:[^\s?#]+(?:[?#]\S*)?$/.test(t);
 
-  // Hand text to the multi-mode viewer, addressed with the payload attached.
-  //
-  // Then re-stamp the subject, for the reason showRoute re-stamps its own: the
-  // address showAddress just resolved names the RENDERER, so the drawer around
-  // it would report that you are looking at web-tools@main:pages/data-view.html
-  // when you are looking at your clipboard. A paste has no address, so it
-  // stamps `local`, which the fab reads as a subject with no repo behind it:
-  // the frame stays reachable (take actions, Inspect) and every claim about a
-  // repo file is dropped.
+  function legacyFileOptions(query, fragment, ref) {
+    const q = new URLSearchParams(query), h = new URLSearchParams(fragment);
+    for (const key of ['gz', 'item', 'base']) {
+      if (!h.get(key) && q.get(key)) h.set(key, q.get(key));
+    }
+    return {
+      src: h.get('src') || q.get('src') || '',
+      options: { gz: h.get('gz') || '', fragment: h.toString(), codeRef: ref || q.get('use') || q.get('lib') || '' },
+    };
+  }
+
+  async function applyDataLook(fragment, loader, sequence, write) {
+    const params = new URLSearchParams(fragment);
+    if (!['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'].some(key => params.get(key))) return;
+    for (const path of ['kits/land.js', 'kits/look.js']) await loader.load(path);
+    if (sequence !== dataSequence) return;
+    const steps = window.Look?.fromHash('#' + fragment);
+    if (!steps) return;
+    const moved = event => write('stop', String(event.detail.i + 1));
+    const stopped = () => write('stop', '');
+    window.addEventListener('look:step', moved);
+    window.addEventListener('look:stop', stopped);
+    dataLookOff = () => {
+      window.removeEventListener('look:step', moved);
+      window.removeEventListener('look:stop', stopped);
+    };
+    // The route owns its nested fragment; Look must not rewrite the source.
+    window.Look.start(steps, { from: Math.max(0, Number(params.get('stop') || 1) - 1), link: false });
+  }
+
+  const dataRuntimes = new Map();
+  async function dataRuntime(ref) {
+    if (!dataRuntimes.has(ref)) dataRuntimes.set(ref, (async () => {
+      await import('https://mehrlander.github.io/web-tools/lib/entry.js?ref=main');
+      await window.gh.load('alpine-bundle.js');
+      if (!window.Alpine?.directive) await new Promise(resolve => document.addEventListener('alpine:initialized', resolve, { once: true }));
+      const loader = new window.GH({ repo: DATA_VIEWER_REPO, ref, token: savedToken(), loadBase: 'lib/' });
+      const load = window.GH.prototype.load;
+      // Ref-specific addresses keep the shell's path cache and loader at main.
+      loader.load = (path, opts) => {
+        if (/^https?:/.test(path)) return load.call(loader, path, opts);
+        const full = 'lib/' + path;
+        const at = refForIn(SELECTED, {}, DATA_VIEWER_REPO, full) || ref;
+        return load.call(loader, 'https://raw.githubusercontent.com/' + DATA_VIEWER_REPO + '/' + at + '/' + full, opts);
+      };
+      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
+      return { loader, host: window.DataViewHost };
+    })());
+    return dataRuntimes.get(ref);
+  }
+
+  async function showFile(src, options = {}) {
+    clearDataView();
+    const sequence = dataSequence;
+    setSubject(null);
+    frame.classList.add('hidden');
+    empty.classList.add('hidden'); empty.classList.remove('flex');
+    dataRoot.innerHTML = '<div class="flex h-full items-center justify-center"><span class="loading loading-spinner"></span></div>';
+    dataRoot.classList.remove('hidden');
+    window.__tossTopMode = false;
+    const [source, sourceFrag] = splitFrag(String(src || ''));
+    let fragment = options.fragment || sourceFrag || '';
+    const params = new URLSearchParams(fragment);
+    const gz = options.gz || params.get('gz') || '';
+    const local = options.text != null || !!gz;
+    const address = local || !source || source === 'inline' ? '' : source;
+    const ref = refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'lib/alpineComponents/viewer.js') || options.codeRef || dataViewerRef();
+    const routeHash = () => '#data=' + (address || 'inline') + (fragment ? '#' + fragment : '');
+    try {
+      if (options.text != null) fragment = 'gz=' + await gzipB64(options.text) + (fragment ? '&' + fragment : '');
+      if (forcedWidth) {
+        // A real frame preserves viewport media queries at the requested width.
+        const shellRef = refForIn(SELECTED, {}, DATA_VIEWER_REPO, 'pages/toss-render.html') || ref;
+        await showAddress(DATA_VIEWER_REPO + '@' + shellRef + ':pages/toss-render.html' + routeHash());
+        dataRequest = { src: address, options: { ...options, text: undefined, gz: '', fragment } };
+        window.__tossDataAddress = item => {
+          const params = new URLSearchParams(fragment); params.set('item', item); fragment = params.toString();
+          dataRequest.options.fragment = fragment;
+          try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        };
+        tossLinkFn = async () => absUrl(routeHash());
+        try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        return;
+      }
+      const runtime = await dataRuntime(ref);
+      if (sequence !== dataSequence) return;
+      dataRequest = { src: address, options: { ...options, text: undefined, gz: '', fragment } };
+      frame.classList.add('hidden'); frame.removeAttribute('src'); frame.removeAttribute('srcdoc');
+      empty.classList.add('hidden'); empty.classList.remove('flex');
+      dataRoot.classList.remove('hidden');
+      window.__tossPayload = null;
+      window.__tossSurface = { root: dataRoot, win: window, gh: runtime.loader };
+      window.__tossFrame = null;
+      const stamp = (it, at) => {
+        if (sequence !== dataSequence) return;
+        const spec = it.spec;
+        const subject = spec
+          ? { repo: spec.repo, ref: at, path: spec.path, ...(spec.branch ? { branch: spec.branch } : {}) }
+          : { local: true, label: local ? 'Clipboard' : 'Toss', path: '' };
+        document.title = 'Toss · ' + (it.name.split('/').pop() || subject.label);
+        setSubject({ ...subject, route: 'data', via: { repo: DATA_VIEWER_REPO, ref, path: 'pages/toss-render.html' } });
+      };
+      dataHost = runtime.host.mount(dataRoot, {
+        src: address, text: options.text, gz, base: params.get('base') || '', item: params.get('item'), loader: runtime.loader,
+        refFor: (repo, path) => refForIn(SELECTED, {}, repo, path),
+        onItem: stamp,
+        onAddress: item => {
+          fragment = window.UrlParams.withKey(fragment, 'item', item);
+          dataRequest = { src: address, options: { ...options, text: undefined, gz: '', fragment } };
+          try { if (window.__fabHosted) window.parent.__tossDataAddress?.(item); } catch (e) {}
+          try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+        },
+      });
+      tossLinkFn = async () => absUrl(routeHash());
+      try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+      applyWidth();
+      await dataHost.ready;
+      if (sequence !== dataSequence) return;
+      if (dataHost.state.error) return showEmpty(dataHost.state.error, /404|401|403/.test(dataHost.state.error));
+      await applyDataLook(fragment, runtime.loader, sequence, (key, value) => {
+        if (sequence !== dataSequence) return;
+        fragment = window.UrlParams.withKey(fragment, key, value);
+        dataRequest.options.fragment = fragment;
+        try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
+      }).catch(() => {});
+    } catch (e) {
+      if (sequence === dataSequence) showEmpty('Could not read the file: ' + (e.message || e), /404|401|403/.test(String(e)));
+    }
+  }
+
   async function showData(text) {
-    const onlyFile = refForIn(SELECTED, {}, DATA_VIEWER_REPO, DATA_VIEWER_PATH, true);
-    const viewerRef = dataViewerRef();
-    await showAddress(DATA_VIEWER_REPO + (onlyFile ? '' : '@' + viewerRef) + ':' + DATA_VIEWER_PATH + '#gz=' + await gzipB64(text));
-    // Only when something actually mounted: showAddress's failure path clears
-    // the subject on its way to the panel, and a re-stamp would resurrect one
-    // for a render that is not on screen.
-    if (!window.__tossSubject) return;
-    document.title = 'Toss · clipboard';
-    setSubject({ local: true, label: 'Clipboard', path: '', route: 'data',
-                 via: { repo: DATA_VIEWER_REPO, ref: viewerRef, path: DATA_VIEWER_PATH } });
+    return showFile('', { text });
   }
 
   // A pasted image has no modes to switch between, so it needs no viewer: a
@@ -1779,7 +1988,7 @@ document.addEventListener('click',function(e){
       description: 'Full-viewport renderer for tossed HTML, URLs, and GitHub files ' +
         '(#gz / #html / #url / #gh, plus typed #<page>= content tosses). With no address it ' +
         'is the clipboard viewer: paste anything and it is routed by shape, with data, ' +
-        'markdown, and logs handed to pages/data-view.html rather than assumed to be HTML. ' +
+        'Markdown, logs, and tables shown by the shared file viewer in this document. ' +
         'The "Link" action rebuilds the durable bookmark for what is on screen. ' +
         'A ?w=<px> on its own query renders the subject at that width instead of the ' +
         'device\'s: the frame IS a viewport, so media queries and a boot-time innerWidth ' +
@@ -1809,21 +2018,12 @@ document.addEventListener('click',function(e){
     return i === -1 ? [v, ''] : [v.slice(0, i), v.slice(i + 1)];
   };
 
-  // Routed tosses: #<route>=<envelope-address> routes to a known renderer
-  // page, fed the envelope through its own ?src=. The caller addresses the
-  // CONTENT ("this chat envelope"), and toss-render stays a schema-blind
-  // router: it never parses the envelope, it forwards the address to the page
-  // named by the key. The map is the opt-in boundary and names each renderer's
-  // repo/ref (default web-tools@main). See docs/envelopes/chat-results.md.
-  //
-  // docs/routes.json is this table's OWNER; the literal below is its inlined
-  // copy, kept inline so the critical render path stays vanilla and takes no
-  // fetch. Edit the manifest, then mirror it here (three fields per key);
-  // node/test/routes-manifest.test.mjs fails if the two drift.
+  // File content mounts directly; specialized routes mount their reader page.
+  // docs/routes-routes.csv owns the table, checked by routes-manifest.test.mjs.
   const TOSS_ROUTES = {
     'audit':        { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/audit-render.html' },
     'chat-results': { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/chat-results.html' },
-    'data':         { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/data-view.html' },
+    'data':         { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/toss-render.html' },
     'inspection':   { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/inspection.html' },
     'passage-reading': { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/passage-reader.html' },
     'pdf':          { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/pdf-inspect.html' },

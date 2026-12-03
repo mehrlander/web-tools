@@ -25,7 +25,7 @@ public sealed class UsageRunner
                 await claude.Capture(DateTimeOffset.UtcNow, stop);
                 var start = new ProcessStartInfo("python") { UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardOutput = true, RedirectStandardError = true };
-                foreach (var arg in new[] { script, "--state", state, "--repo", Path.Combine(UserSettings.Load().RepositoriesRoot, "web-tools-private") })
+                foreach (var arg in new[] { script, "--state", state, "--repo", UserSettings.Load().PrivateRepositoryPath })
                     start.ArgumentList.Add(arg);
                 using var process = Process.Start(start);
                 if (process is null) return;

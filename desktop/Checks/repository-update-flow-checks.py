@@ -55,6 +55,8 @@ class GitAuthenticationChecks(unittest.TestCase):
         stack.enter_context(patch.object(repos.shutil, 'which', return_value='fixture-gh'))
         stack.enter_context(patch.object(repos.time, 'monotonic', side_effect=lambda: self.clock))
         stack.enter_context(patch.object(repos, 'run_bounded', side_effect=self.process))
+        # The fixture names Git calls 'git'; repository-process-checks.py covers which binary is chosen.
+        stack.enter_context(patch.object(repos, 'GIT_EXECUTABLE', 'git'))
         stack.enter_context(redirect_stdout(self.output))
         stack.enter_context(redirect_stderr(self.errors))
 
@@ -77,6 +79,11 @@ class GitAuthenticationChecks(unittest.TestCase):
             return None
         if 'ls-remote' in argv:
             reply = f'ref: refs/heads/main\tHEAD\n{TARGET}\tHEAD\n{TARGET}\trefs/heads/main\n'
+        elif 'rev-parse' in argv and '--show-toplevel' in argv:
+            checkout = Path(argv[argv.index('-C') + 1])
+            reply = '\n'.join(map(str, (checkout, checkout / '.git', checkout / '.git'))) + '\n'
+        elif 'config' in argv and 'remote.origin.url' in argv:
+            reply = 'https://github.com/fixture/project.git\n'
         elif 'rev-parse' in argv:
             reply = TARGET + '\n'
         else:
@@ -248,8 +255,10 @@ class GitAuthenticationChecks(unittest.TestCase):
 
     def test_fetch_records_snapshot_and_files_never_contain_authentication(self):
         repo_key = repos.key('fixture/project')
+        checkout = self.root / 'checkout'
+        (checkout / '.git').mkdir(parents=True)
         entry = {'path': self.root / 'checkout', 'repo': 'fixture/project',
-                 'common': 'fixture-store', 'key': repo_key}
+                 'common': str(checkout / '.git'), 'key': repo_key}
         row = {'name': 'checkout', 'key': 'c' * 24, 'branch': 'main', 'upstream': 'origin/main',
                'head': TARGET, 'changed': 0, 'untracked': 0, 'conflicts': 0}
         state = self.root / 'state'
@@ -330,8 +339,14 @@ class ParallelObservationChecks(unittest.TestCase):
 
 class FreshFetchChecks(unittest.TestCase):
     def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='web-tools-fetch-flow-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.state = self.root / 'state'
+        checkout = self.root / 'fixture-main'
+        (checkout / '.git').mkdir(parents=True)
         self.repo_key = repos.key('fixture/project')
-        self.entry = {'path': Path('fixture-main'), 'repo': 'fixture/project', 'common': 'fixture-store', 'key': self.repo_key}
+        self.entry = {'path': checkout, 'repo': 'fixture/project', 'common': str(checkout / '.git'), 'key': self.repo_key}
         self.row = {'name': 'fixture-main', 'key': 'c' * 24, 'branch': 'main', 'upstream': 'origin/main', 'head': HEAD}
         self.source = {'defaultBranch': 'main', 'tips': {'main': HEAD}, 'checkedAt': repos.stamp()}
         self.ref_reply = f'ref: refs/heads/main\tHEAD\n{TARGET}\tHEAD\n{TARGET}\trefs/heads/main\n'
@@ -353,12 +368,20 @@ class FreshFetchChecks(unittest.TestCase):
         self.written = deepcopy(value)
 
     def git(self, _path, *args, **_kwargs):
+        if args[0] == 'rev-parse' and '--show-toplevel' in args:
+            return '\n'.join(map(str, (_path, self.entry['common'], self.entry['common'])))
+        if args[:3] == ('config', '--get', 'remote.origin.url'):
+            return 'https://github.com/fixture/project.git'
         if args[0] == 'ls-remote': return self.ref_reply
         if args[0] == 'check-ref-format': return ''
         if args[0] == 'fetch': return '' if self.fetch_ok else None
         raise AssertionError('Unexpected Git command: ' + repr(args))
 
-    def update(self, entries, source, state, git):
+    def update(self, entries, source, state, git, *, root=None, writer_leases=None, dispatch=None):
+        import workspace_writer
+        identity = workspace_writer.store_identity(self.entry['common'])
+        workspace_writer.require_dispatch(dispatch, self.root, self.state)
+        workspace_writer.require_lease(writer_leases[workspace_writer.store_key(identity)], self.state, identity)
         self.assertEqual(entries, [self.entry])
         self.assertEqual(source['tips']['main'], TARGET)
         self.assertIsNone(source['notice'])
@@ -367,7 +390,7 @@ class FreshFetchChecks(unittest.TestCase):
                 'checkedAt': repos.stamp(), 'updatedAt': repos.stamp()}
 
     def fetch(self, automatic=True):
-        return repos.fetch_repository(Path('.'), Path('state'), self.repo_key, update_main=automatic)
+        return repos.fetch_repository(self.root, self.state, self.repo_key, update_main=automatic)
 
     def test_manual_check_remains_fetch_only(self):
         self.assertTrue(self.fetch(automatic=False))

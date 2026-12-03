@@ -56,7 +56,7 @@ const { window, problems } = makeWindow({
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
 window.scrollTo = () => {}; // jsdom has no scrolling; adopting opens the Repos form above the row.
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
   listsTab: 'note', goListsTab(tab) { this.listsTab = tab; },
@@ -244,16 +244,16 @@ test('a list item in another repo, or in no list here, links to its file and swi
   assert.equal(pill('o/r@feat/x:lists/snag.json#a-slug'), 'ph-list-bullets | r snag.json#a-slug | https://github.com/o/r/blob/feat/x/lists/snag.json#a-slug | true | undefined');
   assert.equal(pill(REGISTRY + ':lists/no-such-list.json#x'), 'ph-list-bullets | registry no-such-list.json#x | https://github.com/me/registry/blob/HEAD/lists/no-such-list.json#x | true | undefined');
   assert.equal(pill(REGISTRY + ':lists/to-do.json#x'), 'ph-list-bullets | to-do: x | ?view=lists&tab=to-do | false | function', "this registry's own still opens its tab");
-  window.__shell.listsTab = 'note';
+  window.__app.listsTab = 'note';
   data.openListItem(window.Notes.subject('o/r:lists/to-do.json#x'));
-  assert.equal(window.__shell.listsTab, 'note');
+  assert.equal(window.__app.listsTab, 'note');
 });
 
 test('a list item pill opens its Lists tab and picks the snag it names', async () => {
   await seedKinds();
   data.snagDraft = 'filtering'; data.snagOpen = '';
   data.aboutPill('o/tools:docs/SNAGS.md#a-slug').go();
-  assert.equal(window.__shell.listsTab, 'snag');
+  assert.equal(window.__app.listsTab, 'snag');
   assert.equal(data.snagOpen, 'a-slug');
   assert.equal(data.snagDraft, '', 'out from under the add box filter');
 });

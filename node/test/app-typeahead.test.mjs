@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { makeShell, page as shellSource } from './shell.mjs';
 
 // A finder box the router can find, focus, and write into. `rects` stands in
@@ -233,9 +233,17 @@ const DECLARED = [
   // 12 to 13 on 2026-10-23: Overview's Icons. 13 to 14 the same day: Data's
   // Primitives, beside CSVs, which kept its box when it moved under Data.
   // 13 to 14 on 2026-10-29: Data's Attributes, which finds files by path.
-  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Docs Inventory, Policy, Tables, Attributes, Skills, Agents, Peeves, Public and Names searches", 14],
+  // 15 to 16 on 2026-12-01: Harness's Tools, which finds tools and limits by name or text.
+  // 16 to 17 on 2026-12-02: Comments' document lookup, the one Map tab whose
+  // box was unmarked, so Ctrl+F there fell through to the browser's find.
+  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Docs Inventory, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names and Comments searches", 17],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
+  ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
+  // 2026-12-02: the Sessions program's session search. Only that program's
+  // page draws it, and a program page is one view, so it is never laid out
+  // beside another view's box.
+  ['lib/alpineComponents/program.js', "the Sessions program's session search", 1],
 ];
 
 test('every declared view search box carries the attribute', () => {

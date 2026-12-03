@@ -6,37 +6,7 @@ Claude Code supports [skills](https://code.claude.com/docs/en/skills), [subagent
 
 Hooks come from three places: git hooks in `.githooks/`, which `npm run setup` activates; this repo's `.claude/hooks/session-*.sh` scripts, which the plugin's [dispatcher](#the-session-dispatcher) runs; and the plugin's own hooks, registered in [`skills/hooks/hooks.json`](../../skills/hooks/hooks.json). Each script's header comment is its full account.
 
-| Hook | Event | File | Purpose | Test |
-|---|---|---|---|---|
-| pre-commit | git `pre-commit` | [`.githooks/pre-commit`](../../.githooks/pre-commit) | runs the rules in [`docs/commit-rules.csv`](../../docs/commit-rules.csv), which regenerate and stage the generated files the staged changes touch; see the [refresh model](../../node/README.md#the-refresh-model) | `derived-artifacts.test.mjs` |
-| pre-merge-commit | git `pre-merge-commit` | [`.githooks/pre-merge-commit`](../../.githooks/pre-merge-commit) | runs the commit hook on an automatic merge; when that changes the index, the merge pauses for `git -c core.editor=true merge --continue` | |
-| commit-msg | git `commit-msg` | [`.githooks/commit-msg`](../../.githooks/commit-msg) | the consent gate and the machine-path gate (engines in `skills/hooks/commit-consent.py` and `machine-paths.py`) | |
-| session-start | `SessionStart`, dispatched | [`.claude/hooks/session-start.sh`](../../.claude/hooks/session-start.sh) | remote sessions only: the dependency half of `node/checkout-setup.mjs` | |
-| session-githooks | `SessionStart`, dispatched | [`.claude/hooks/session-githooks.sh`](../../.claude/hooks/session-githooks.sh) | every session: the git half (hooks path, CSV merge driver) | |
-| refresh-plugin | `SessionStart` | [`refresh-plugin.sh`](../../skills/hooks/refresh-plugin.sh) | moves `portable` to the tip of web-tools `main`; log at `/tmp/refresh-plugin.log` | `plugin-setup-hooks.test.mjs` |
-| session-dispatch | `SessionStart` | [`session-dispatch.sh`](../../skills/hooks/session-dispatch.sh) | runs every checkout's `.claude/hooks/session-*.sh` | `session-dispatch.test.mjs` |
-| invoke-default | `SessionStart`, also on compact | [`invoke-default.sh`](../../skills/hooks/invoke-default.sh) | tells the session to invoke `/portable:default` when no checkout carries a resolved `@`-import of the conventions; a repo opts out with `"conventions": "optout"` in `.web-tools.json` | `invoke-default.test.mjs` |
-| invoke-sessions | `SessionStart` | [`invoke-sessions.sh`](../../skills/hooks/invoke-sessions.sh) | tells the session to invoke `/portable:sessions` when no session store is checked out | `invoke-sessions.test.mjs` |
-| environment-report | `SessionStart` | [`environment-report.sh`](../../skills/hooks/environment-report.sh) | says which setup script built the environment and whether it changed on `main` | `environment-report.test.mjs` |
-| account-skills | `SessionStart` | [`account-skills.py`](../../skills/hooks/account-skills.py) `--hook` | the account's skills against what they should be; silent unless something needs attention | |
-| topic-context | `SessionStart`, also on compact; `UserPromptSubmit` | [`topic-context.py`](../../skills/hooks/topic-context.py) | adds this session's [topics](https://github.com/mehrlander/web-tools-private/blob/main/sessions/topics/README.md), as Gemini summarized them in the session store, with each one's status. Warns when Gemini's topics fall an hour behind the store's records | `topic-context.test.mjs` |
-| default-files-hint | `UserPromptSubmit` | [`default-files-hint.py`](../../skills/hooks/default-files-hint.py) | says the default skill files changed since the session last read them, naming the commit it read and the files, and to invoke `/portable:default`; silent once it has | `default-files-hint.test.mjs` |
-| context-size-hint | `UserPromptSubmit` | [`context-size-hint.py`](../../skills/hooks/context-size-hint.py) | tells the session to say the context's size in its reply once that size passes `CONTEXT_HINT_TOKENS`, and again every `CONTEXT_HINT_STEP` | `context-size-hint.test.mjs` |
-| check-in | `UserPromptSubmit`; `PostToolUse` on `send_later`, `ReadNotifications` | [`check-in.py`](../../skills/hooks/check-in.py) | has a cloud session schedule a check-in for shortly before its prompt cache lapses, and says when it is read what to do with it | `check-in.test.mjs` |
-| session-detail-caption | `UserPromptSubmit`; `PostToolUse` on Bash | [`session-detail-caption.py`](../../skills/hooks/session-detail-caption.py) | prints the session detail caption a reply closes with; after a Bash call, only when the file count changed | `session-detail-caption.test.mjs` |
-| reading-column-guard | `PreToolUse` on Edit, Write | [`reading-column-guard.sh`](../../skills/hooks/reading-column-guard.sh) | refuses a class that narrows text to a reading column | |
-| stat-cards-guard | `PreToolUse` on Edit, Write | [`stat-cards-guard.sh`](../../skills/hooks/stat-cards-guard.sh) | refuses a daisyUI stat card (`stats`, `stat-value`) | `stat-cards.test.mjs` |
-| send-later-guard | `PreToolUse` on `send_later` | [`send-later-guard.sh`](../../skills/hooks/send-later-guard.sh) | refuses a scheduled check-in other than the check-in hook's | `send-later-guard.test.mjs` |
-| ask-question-guard | `PreToolUse` on `AskUserQuestion` | [`ask-question-guard.sh`](../../skills/hooks/ask-question-guard.sh) | denies the tool and says to ask in prose; an `AskUserQuestion` prompt appearing means the guard is not firing | `plugin-setup-hooks.test.mjs` |
-| pr-subscribe-hint | `PostToolUse` on `create_pull_request` | [`pr-subscribe-hint.sh`](../../skills/hooks/pr-subscribe-hint.sh) | prompts a subscription to the PR just opened | |
-| wake-quiet-hint | `PostToolUse` on `ReadNotifications` | [`wake-quiet-hint.sh`](../../skills/hooks/wake-quiet-hint.sh) | says whether the PR events just read call for a reply | `wake-quiet-hint.test.mjs` |
-| warn-governing-docs | `PostToolUse` on Edit, Write | [`warn-governing-docs.sh`](../../skills/hooks/warn-governing-docs.sh) | warns after an edit to documentation; after an edit to a list whose header sets `critic`, names the entries the edit added or changed for the peeves critic to review | `warn-governing-docs.test.mjs` |
-| program-files | `PostToolUse` on Edit, Write | [`program-files.sh`](../../skills/hooks/program-files.sh) | after an edit to a file a declared program governs, names the program, its charter and the reviewing skill, once per program per session | `program-files.test.mjs` |
-| mcp-fail-hint | `PostToolUseFailure` on MCP tools | [`mcp-fail-hint.sh`](../../skills/hooks/mcp-fail-hint.sh) | turns the `-32003` approval error into its diagnosis | |
-| session-record | `Stop` | [`session-record.sh`](../../skills/hooks/session-record.sh) | records the session into the checkout that declares a session store | `session-record-hook.test.mjs` |
-| reply-check | `Stop` | [`reply-check.py`](../../skills/hooks/reply-check.py) | sends a reply back once when the turn changed a page and gave no render link | `reply-check.test.mjs` |
-
-Tests are under `node/test/`. `hook-events.test.mjs` holds every registration to an event in [`docs/hook-events.csv`](../hook-events.csv).
+The Map view's [Harness › Events](https://mehrlander.github.io/web-tools/app/?view=map&tab=events) tab lists every registration under its event. [`docs/harness.csv`](../harness.csv) gives each file's role. [`hook-events.test.mjs`](../../node/test/hook-events.test.mjs) checks that every registration names an event in [`docs/hook-events.csv`](../hook-events.csv).
 
 ### SessionStart checkout delegates
 
@@ -66,7 +36,9 @@ usable. A cloud [setup script](https://code.claude.com/docs/en/claude-code-on-th
 is the cached alternative ([container.md](container.md)). The delegates apply
 only to sessions on a branch that contains them.
 
-What no hook covers: a clone whose setup was skipped runs no committed hooks,
+#### What no hook covers
+
+A clone whose setup was skipped runs no committed hooks,
 `git commit --no-verify` is the deliberate local bypass, and a GitHub API, MCP,
 or server-side merge has no local checkout in which a hook can run. So
 `node/test/derived-artifacts.test.mjs` re-runs the generators in `--check` mode
@@ -89,13 +61,6 @@ the harness auto-continues produces no Stop. A record is therefore at risk
 until the next idle, and a long autonomous run can end its container before it
 idles once. A session with something worth keeping should end a turn
 deliberately.
-
-### SessionStart: the sessions-store directive
-
-The store name defaults to `mehrlander/web-tools-private` for every consumer of
-the marketplace, so a session with no access to that repo is told to fetch a
-store it cannot reach. The order of the overrides is in the header of
-[`invoke-sessions.sh`](../../skills/hooks/invoke-sessions.sh).
 
 ### SessionStart: the environment report
 
@@ -181,31 +146,10 @@ directory the plugin's own hooks live in; no dispatched script uses it today.
 
 [`settings.json`](https://code.claude.com/docs/en/settings) configures permissions, environment variables, hooks, model selection, plugins, and MCP servers.
 
-| Scope | Location | Applies to |
-| --- | --- | --- |
-| Managed | OS policy path (`/etc/claude-code/` on Linux) | Organization or machine |
-| User | `~/.claude/settings.json` | User across all projects |
-| Project | `.claude/settings.json` | Everyone in the repository |
-| Local | `.claude/settings.local.json` | User in this repository |
-
-**Precedence, highest → lowest:** managed → command line → local → project → user.
-
-`permissions` and `hooks` merge across scopes instead of overriding. Precedence otherwise varies by feature: settings prefer project over user; skills prefer user over project.
-
 This setup uses:
 
 - [`.claude/settings.json`](../../.claude/settings.json): denies `AskUserQuestion` and registers no hooks. A session rooted above the checkouts does not read it (see [the dispatcher](#the-session-dispatcher)), so there the plugin's `ask-question-guard.sh` is the only guard.
-- `~/.claude/settings.json`: registers the `web-tools` marketplace and enables `portable@web-tools`, and nothing else. *(verified 2026-10-06)*
-
-The Local scope is per-user and stays uncommitted.
-
-## Components
-
-- **Skills**: a directory with a `SKILL.md`; its description is always listed and its full contents load when invoked, automatically or as `/name`. `.claude/commands/` still works, but new extensions go in `.claude/skills/`.
-- **Subagents**: a separate Claude instance with its own context, tools and permissions, given a bounded task.
-- **MCP servers**: external tools and data. Their tool definitions consume context; Claude Code can defer them through tool search.
-- **LSP servers**: language diagnostics and navigation, configured through language plugins; the server executable must be installed.
-- **Plugins**: a package of the components above. Plugin skills are invoked as `/plugin-name:skill-name` and never conflict with project or user skills. Subagent precedence is managed, command line, project, user, then plugin ([feature layering](https://code.claude.com/docs/en/features-overview#understand-how-features-layer)).
+- `~/.claude/settings.json`: registers the `web-tools` marketplace, enables `portable@web-tools` and `h@web-tools`, and allows `mcp__claude-code-remote__add_repo`. [`.claude/environment-setup.sh`](../../.claude/environment-setup.sh) adds that permission entry.
 
 ## Context cost
 

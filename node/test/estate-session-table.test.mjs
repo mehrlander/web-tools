@@ -43,7 +43,7 @@ const { window, problems } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -200,7 +200,11 @@ test('every column carries a filter, which is the reason this tab is a library',
   // exact match would answer a different one.
   const failed = data.tableColumns.find(c => c.field === 'failures');
   assert.equal(failed.headerFilter, 'number');
-  assert.equal(failed.headerFilterFunc, '>=');
+  assert.equal(failed.headerFilterFunc(10, 10), true);
+  assert.equal(failed.headerFilterFunc(10, 9), false);
+  assert.equal(failed.headerFilterFunc(0, 0), true);
+  assert.equal(failed.headerFilterFunc(0, null), false, 'unavailable work is not zero');
+  assert.equal(failed.headerFilterFunc('', null), true, 'a cleared filter keeps unavailable values');
   // A closed domain gets a select rather than free text.
   assert.equal(data.tableColumns.find(c => c.field === 'state').headerFilter, 'list');
 });
@@ -263,7 +267,7 @@ test('the tab and the grain are addressable, and their defaults stay out of the 
   // Setting the tab must move the shell's copy, which is what the URL is
   // stamped from; setting only the component's own leaves it unlinkable while
   // looking, from inside the pane, as though it worked.
-  const shell = window.__shell;
+  const shell = window.__app;
   data.setSessionTab('table');
   assert.equal(data.sessionTab, 'table');
   assert.equal(shell.sessionTab, 'table');
@@ -549,7 +553,8 @@ test('Ran leaves the opening set, and its bar survives in the column menu', () =
   const ran = data.tableColumns.find(c => c.field === 'mins');
   assert.ok(ran, 'still offered');
   assert.equal(ran.dflt, false, 'but not opened on');
-  assert.match(ran.formatter({ getValue: () => 527 }), /width:50%/, 'and it still draws its band');
+  assert.match(ran.formatter({ getValue: () => 527, getRow: () => ({ getData: () => ({ _row: {} }) }) }),
+    /width:50%/, 'and it still draws its band');
 });
 
 test('the last column cannot be turned off', () => {

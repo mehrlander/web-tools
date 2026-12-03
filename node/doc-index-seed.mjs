@@ -23,10 +23,13 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlink
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot as root } from './repo-root.mjs';
+import { findRepositoryCheckout } from './workspace-paths.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1]; };
-const registry = path.resolve(root, opt('--registry', '../web-tools-private'));
+const registry = argv.includes('--registry')
+  ? path.resolve(root, opt('--registry'))
+  : findRepositoryCheckout(root, 'web-tools-private') || path.resolve(root, '../web-tools-private');
 const only = argv.flatMap((a, i) => a === '--repo' ? [argv[i + 1]] : []);
 const write = argv.includes('--write');
 const content = argv.includes('--content');
@@ -46,8 +49,7 @@ const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'u
 const got = {};
 for (const [repo, e] of Object.entries(files.repos || {})) {
   if (only.length && !only.includes(repo)) continue;
-  const dir = [path.join(root, '..', repo.split('/').pop()), path.join(root, '..', repo)]
-    .find(d => existsSync(path.join(d, '.git')));
+  const dir = findRepositoryCheckout(root, repo);
   if (!dir) { console.log(`${repo}: no checkout, left to the crawl`); continue; }
   const has = (sha) => { try { git(dir, 'cat-file', '-e', sha + '^{commit}'); return true; } catch { return false; } };
   if (!has(e.sha)) git(dir, 'fetch', '-q', 'origin');

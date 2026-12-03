@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv, splitList } from '../build/registries-load.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/route-activity.js'), 'utf8');
@@ -209,7 +209,21 @@ test('the two sub-tab encodings, counted', () => {
   // 9 to 10 on 2026-11-18: a program's page left the Map's Programs tab for a
   // view of its own (?view=program), which keeps the Map stop lit, since the
   // Map holds the list every program compares on.
-  assert.equal(flattened, 10, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 10 to 11 on 2026-11-30: Activity gained Docs (?view=docs), the
+  // documentation edits held for sign-off, a list of records after Compactions.
+  //
+  // 11 to 10 on 2026-11-30: Activity's Docs tab moved into the Calls view
+  // (once Waiting) as its default tab, addressed as &tab= there.
+  //
+  // 10 to 11 on 2026-12-01: Activity gained Walkthroughs (?view=looks), the
+  // walkthroughs stored once and opened by a short id, a list of records
+  // after Compactions.
+  //
+  // 11 to 12 on 2026-12-02: Inquiries (?view=inquiries) left the nav for a
+  // pill of Activity after Walkthroughs, on the owner's words of 2026-12-01
+  // 17:37Z, and kept its key: a demotion from stop to sub-tab.
+  assert.equal(flattened, 12, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
@@ -272,7 +286,12 @@ test('the two sub-tab encodings, counted', () => {
   // 53 to 58 on 2026-11-18: the Program view took its five tabs, Areas,
   // Measures, Changes, Tasks and Notes, which its page had held inside the
   // Map's Programs tab with no address of their own.
-  assert.equal(params, 58, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 58 to 59 on 2026-11-27: Docs took Glossary, the estate's terms of art.
+  // 59 to 60 on 2026-12-01: Harness took Tools, each assistant harness's
+  // tools and observed limits.
+  // 60 to 61 on 2026-12-02: Docs took Categories, the documentation
+  // catalog's dimensions as facets.
+  assert.equal(params, 61, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

@@ -15,7 +15,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
@@ -191,7 +191,10 @@ test('add refuses edits the last run did not read, and drops the texts the draft
   git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
   const store = ['--store', path.join(dir, 'user-calls')];
   const call = { ...CALL({ runs: [{ ...PASS, text: 'Intro.\n\nThe edit as the critic read it.\n' }] }), edits: [{ from: 'a', to: 'The edit as filed later.' }] };
-  let r = run(['add'], JSON.stringify(call), store);
+  let r = run(['add'], JSON.stringify({ ...call, review: undefined }), store);
+  assert.equal(r.status, 1, 'a documentation call with no critic run');
+  assert.match(r.stderr, /filed with the peeves critic's runs/);
+  r = run(['add'], JSON.stringify(call), store);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /last run did not read edit 1 as filed/);
   call.edits = [{ from: 'a', to: 'The edit as the critic read it.' }];
@@ -200,6 +203,47 @@ test('add refuses edits the last run did not read, and drops the texts the draft
   const filed = JSON.parse(git(dir, 'show', 'origin/main:user-calls/a710e806-tighten.json'));
   assert.equal(filed.review.runs[0].verdict, 'pass');
   assert.equal('text' in filed.review.runs[0], false, 'the kept text is not filed');
+});
+
+test('add keeps one open documentation call per document: refused, folded with --replaces, or another path', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+  git(tmp, 'clone', '-q', 'origin.git', 'store');
+  const dir = path.join(tmp, 'store');
+  const seed = (id, o) => JSON.stringify({ ...CALL({ runs: [PASS] }), id, status: 'open', ...o });
+  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
+  mkdirSync(path.join(dir, 'user-calls'));
+  // An open call on the same document from another branch, and a closed one, which holds nothing.
+  writeFileSync(path.join(dir, 'user-calls', 'b0b0b0b0-first.json'), seed('b0b0b0b0-first', { file: 'o/r@claude/docs/docs:docs/x.md' }));
+  writeFileSync(path.join(dir, 'user-calls', 'c0c0c0c0-done.json'), seed('c0c0c0c0-done', { status: 'closed' }));
+  git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
+  const store = ['--store', path.join(dir, 'user-calls')];
+  const shown = (id) => JSON.parse(git(dir, 'show', `origin/main:user-calls/${id}.json`));
+  const call = CALL({ runs: [PASS] });
+
+  let r = run(['add'], JSON.stringify(call), store);
+  assert.equal(r.status, 1, 'a second open call on docs/x.md');
+  assert.match(r.stderr, /b0b0b0b0-first already asks about o\/r:docs\/x\.md/);
+  assert.match(r.stderr, /--replaces b0b0b0b0-first/);
+  assert.equal(r.stderr.includes('c0c0c0c0-done'), false, 'a closed call holds nothing');
+
+  r = run(['add'], JSON.stringify({ ...call, slug: 'other', file: 'o/r@b:docs/y.md' }), store);
+  assert.equal(r.status, 0, `another path is free: ${r.stderr}`);
+
+  r = run(['add', '--replaces', 'c0c0c0c0-done'], JSON.stringify(call), store);
+  assert.equal(r.status, 1, 'only an open call can be replaced');
+
+  const before = git(dir, 'rev-parse', 'origin/main').trim();
+  r = run(['add', '--replaces', 'b0b0b0b0-first'], JSON.stringify(call), store);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(git(dir, 'rev-list', '--count', `${before}..origin/main`).trim(), '1', 'filed and closed in one commit');
+  assert.equal(shown('a710e806-tighten').status, 'open');
+  const old = shown('b0b0b0b0-first');
+  assert.equal(old.status, 'closed');
+  assert.equal(old.closed.answer, 'Replaced');
+  assert.equal(old.closed.note, 'replaced by a710e806-tighten');
+  r = run(['add'], JSON.stringify(call), store);
+  assert.equal(r.status, 0, `refiling the call that now holds the document: ${r.stderr}`);
 });
 
 // ── The upgrade: edits given to the critic, trips tagged with them ─────────
@@ -229,6 +273,9 @@ test('a trip carries the edit it was tagged with, E- or outside as 0; only trips
   assert.equal(outside.verdict, 'pass', 'a trip outside every edit does not fail the run');
   assert.equal(outside.stated, 'fail', 'the verdict the critic stated is kept where it differs');
   assert.equal('edit' in old.trips[0], false, 'the old form carries no tag');
+  const weighed = py('parse_report', '**Trips**\n\nNone.\n\nThree possible trips were weighed and not reported:\n- P05 \u00b7 E2 \u00b7 line 40 \u00b7 "a file" \u00b7 settled by the next sentence.\n\n**Clear**\n\nP01, P02.\n\nVerdict: PASS');
+  assert.equal(weighed.verdict, 'pass');
+  assert.deepEqual(weighed.trips, []);
   const headed = py('parse_report', 'Trips, most costly first:\n\n- P06 · E1 · line 19 · "the others" · Name them.\n\nClear: P01\n\nVerdict: FAIL');
   assert.deepEqual([headed.verdict, headed.trips.map((t) => t.peeve)], ['fail', ['P06']],
     'the Trips heading the critic copies from its definition, "Trips, most costly first:", heads the section');

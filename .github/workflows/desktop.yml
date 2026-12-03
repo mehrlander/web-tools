@@ -7,9 +7,16 @@ on:
     paths: ['desktop/**', '.github/workflows/desktop.yml']
 permissions:
   contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: pwsh
 jobs:
   desktop:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,16 +31,22 @@ jobs:
         run: dotnet run --project desktop/Checks/DesktopChecks.csproj
       - name: Check Windows file locations
         run: dotnet run --project desktop/MachineChecks/FileRootsChecks.csproj
+      - name: Check frozen migration runtime witness
+        run: dotnet run --project desktop/RuntimeChecks/WorkspaceRuntimeChecks.csproj
       - name: Build the Windows app
         run: ./desktop/build.ps1
       - name: Check published provenance and installer preflight
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           ./desktop/build.ps1 -Publish
           ./desktop/Checks/package-checks.ps1 -PublishedPackageRoot ./desktop/output/app
       - name: Check Lenovo view interactions
         run: node desktop/Checks/ui-checks.mjs
       - name: Check phone interactions
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           node desktop/Checks/phone-ui-checks.mjs
           node desktop/Checks/navigation-ui-checks.mjs
           node desktop/Checks/phone-usage-checks.mjs
@@ -49,17 +62,50 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check local work evidence and summaries
-        run: |
-          python desktop/Checks/work-summary-checks.py
-          python desktop/Checks/local-activity-checks.py
-          python desktop/Checks/local-file-checks.py
-          python desktop/Checks/lenovo-inventory-checks.py
-          python desktop/Checks/folder-explorer-checks.py
+      - name: Check local work summaries
+        run: python desktop/Checks/work-summary-checks.py
+      - name: Check local activity evidence
+        run: python desktop/Checks/local-activity-checks.py
+      - name: Check Codex session evidence
+        run: python desktop/Checks/codex-session-checks.py
+      - name: Check Gemini session evidence
+        run: python desktop/Checks/gemini-session-checks.py
+      - name: Check local session store
+        run: python desktop/Checks/local-session-store-checks.py
+      - name: Check local session collection
+        run: python desktop/Checks/local-session-collect-checks.py
+      - name: Check lossless local session evidence storage
+        run: python desktop/Checks/local-session-codec-checks.py
+      - name: Check local file evidence
+        run: python desktop/Checks/local-file-checks.py
+      - name: Check Lenovo inventory
+        run: python desktop/Checks/lenovo-inventory-checks.py
+      - name: Check folder exploration
+        run: python desktop/Checks/folder-explorer-checks.py
       - name: Check real Git fetch and update integration
         run: python desktop/Checks/repository-checks.py
       - name: Check repository observation caching
         run: python desktop/Checks/repository-cache-checks.py
+      - name: Check mixed workspace layouts
+        run: python desktop/Checks/workspace-layout-checks.py
+      - name: Check preservation-first workspace relocation
+        run: python desktop/Checks/workspace-migration-checks.py
+      - name: Check linked checkout family preflight and Git repair fixtures
+        run: python desktop/Checks/workspace-family-checks.py
+      - name: Check family transactions and interrupted recovery
+        run: python desktop/Checks/workspace-family-migration-checks.py
+      - name: Check shared writer protocol and runtime adoption
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python desktop/Checks/workspace-writer-checks.py
+          python desktop/Checks/workspace-runtime-checks.py
+      - name: Check coordinated task creation and registration
+        run: python desktop/Checks/workspace-task-checks.py
+      - name: Check scoped activity evidence
+        run: python desktop/Checks/workspace-activity-scope-checks.py
+      - name: Check public CLI workspace paths
+        run: python desktop/Checks/public-workspace-path-checks.py
       - name: Check automatic default-folder update safety
         run: python desktop/Checks/repository-sync-checks.py
       - name: Check fresh-fetch authorization and update results
@@ -68,6 +114,8 @@ jobs:
         run: python desktop/Checks/repository-process-checks.py
       - name: Check account allowance normalization and display
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           python desktop/Checks/usage-checks.py
           python desktop/Checks/usage-events-checks.py
           python desktop/Checks/daily-allowance-checks.py
@@ -79,5 +127,7 @@ jobs:
           node desktop/Checks/recent-usage-checks.mjs
       - name: Check companion access and API
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           node desktop/Checks/companion-checks.mjs
           node desktop/Checks/usage-archive-api-checks.mjs
