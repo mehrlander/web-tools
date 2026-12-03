@@ -1,0 +1,75 @@
+---
+id: program-design-2640hf
+title: Redesign programs around concerns, standing questions and standing sessions
+status: open
+opened: 2026-12-03
+---
+# Redesign programs around concerns, standing questions and standing sessions
+
+Goal: a revised program design, written into [`docs/CONSTELLATION.md`](../../docs/CONSTELLATION.md#projects-and-research) and the [`programs`](../../skills/programs/SKILL.md) skill, that says what a program holds (its concerns, its standing questions, its processes, its standing session) and how the estate's work divides among programs, with each program's charter brought to match. Several threads have questioned the current design separately: whether "area" should become "concern", how Gemini tags session topics by area, whether the manager role and `manager.md` earn their place, and how a program keeps a question that never closes. The owner asked on 2026-12-03 for one inquiry that pulls them together and explores ways forward.
+
+## Where things stand (2026-12-03, at main)
+
+- **Definition.** [`docs/CONSTELLATION.md`](../../docs/CONSTELLATION.md#projects-and-research) defines a program as "a process with its own folder", declared under `programs` in [`.web-tools.json`](../../.web-tools.json), with `README.md` as its charter and `manager.md` giving "one long-running Claude session" each sub-process's steps. The [`programs`](../../skills/programs/SKILL.md) skill calls that session's role "the manager".
+- **Programs.** Five are declared on `main`: Sessions, Testing, Alignment, Content and Discovery, each with a standing session. A sixth, Domain, has a standing session ([session](https://claude.ai/code/session_01Ug8CXBMPPA7MBQvis543tg)) and a draft charter in [web-tools#1721](https://github.com/mehrlander/web-tools/pull/1721); its inquiry is [domain-program-9jf7lx](domain-program-9jf7lx.md).
+- **Areas.** Each charter has an `## Areas` table, such as Testing's Suite and Venues. No document defines "area" in prose; [`node/test/programs-manifest.test.mjs`](../../node/test/programs-manifest.test.mjs) checks the tables mechanically.
+- **Gemini's topic areas.** Gemini tags each session topic with one of 48 areas in [`sessions/tools/topic-areas.csv`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/topic-areas.csv) (web-tools-private): 22 app views, 3 page entries, 14 home projects and 9 estate entries. [`sessions/topics/README.md`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/topics/README.md) states the rules. Testing, research and security have no area there.
+- **The carvings.** [`research/program-carvings/`](https://github.com/mehrlander/web-tools-private/blob/main/research/program-carvings/README.md) (web-tools-private, 2026-11-05) weighed five divisions of 1,572 session agenda items into programs. "Five programs" (Sessions, Testing, Organization, Content, Discovery) covered 1,530; Organization later became Alignment. Its [`ideas.json`](https://github.com/mehrlander/web-tools-private/blob/main/research/program-carvings/ideas.json) lists the assumptions untested, among them that an agenda item is a fair weight for a concern.
+- **A concerns draft, never committed.** The Discovery standing session drafted concerns per program on 2026-11-30 and 2026-12-02; the latest list is below under Starting material. The Search session logged it as `f-concerns` in [`lists/finds.json`](https://github.com/mehrlander/web-tools-private/blob/main/lists/finds.json), "outline only in chat".
+- **The manager.** Each process is named in both `README.md` and `manager.md`; `programs-manifest.test.mjs` keeps the two in step. [program-processes-xs5vkz](program-processes-xs5vkz.md) created that split.
+- **Standing questions.** No record type holds a question a program keeps open indefinitely. The app calls inquiries "standing questions sessions take positions on" ([`lib/alpineComponents/estate.js`](../../lib/alpineComponents/estate.js)), yet an inquiry closes when its Goal is met. [testing-observability-qo80qk](testing-observability-qo80qk.md) is a case: its goals read as the Testing program's mission. The program view's Talk tab ([talk-pages-v7nh3z](talk-pages-v7nh3z.md)) keeps a standing conversation per program, but no standing questions.
+
+## Questions
+
+1. **What a program is.** Is a program (A) a set of processes, as `CONSTELLATION.md` says now, (B) the keeper of a set of concerns, with processes as the means, or (C) the scope of one standing session?
+2. **Areas or concerns.** (A) Replace each charter's `## Areas` table with a short list of concerns, named in bite-size terms. (B) Keep areas as the parts of the tree a program governs, and add concerns as what the program watches over. (C) One list of concerns that both the charters and Gemini's topic tags use, so session work can be counted by concern.
+3. **The division.** Does the present carving (five programs, with Domain as a sixth) leave a concern without a program? The carvings found no topic area for testing, research or security, and the owner named the management of documentation as underspecified.
+4. **The manager.** (A) Fold `manager.md` into `README.md` as `## Processes` and say "standing session" in place of "manager". (B) Keep the two files and the manager role.
+5. **Standing questions.** Where does a program keep a question that never closes? (A) A `## Standing questions` section in the charter, with dated positions; time-bound questions split off as ordinary inquiries. (B) An inquiry record with a status that never closes. (C) A Talk thread marked as standing. (D) A concern is itself the standing question, as Discovery's 2026-11-30 workup proposed.
+6. **Order of work.** Which change goes first, and does Domain's charter in [web-tools#1721](https://github.com/mehrlander/web-tools/pull/1721) take the new design as its first test?
+
+## Starting material
+
+- The carvings: [`research/program-carvings/README.md`](https://github.com/mehrlander/web-tools-private/blob/main/research/program-carvings/README.md) and [`programs.csv`](https://github.com/mehrlander/web-tools-private/blob/main/research/program-carvings/programs.csv).
+- Gemini's areas: [`sessions/tools/topic-areas.csv`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/topic-areas.csv).
+- The Discovery standing session's latest concerns draft, 2026-12-02, from its transcript:
+  - Alignment: Placement, Ownership, Drift, Backlog, Maps
+  - Content: Writing, Rule placement, Page design, Showing, Forms
+  - Discovery: Probes, Gathering, Prior work, Provenance, Bake-offs, News
+  - Sessions: Workstreams, Context, Automation, History, Spend, Owner's queue
+  - Testing: Health, Coverage, Check cost, Venues, Performance
+- The Testing standing session's observability ideals, 2026-12-03 (in its [session](https://claude.ai/code/session_01Ug8CX8pNWnUqVDjwo1PrRi)): an example of what one program's standing questions could hold.
+
+## Prior discussion
+
+- The owner, in the Discovery standing session ([session](https://claude.ai/code/session_01Ug8CX8xBZW2Tc9WYVN3zPH)), 2026-11-30 20:06:28Z: "Ok I think we want to convert "Area" into something more tangible… We could speak of "Domains" or possibly "Concerns"… Area is a good word but maybe too good of a word… Note also area does not clue us in to the intention as "concerns""
+- Same session, 2026-11-30 20:13:02Z: "I think "Concerns" is tangible so I'm interested to see it, a workup of how we could delineate program space by concerns instead of the too-open-ended "area"."
+- Same session, 2026-11-30 20:24:20Z: "I think it's too detailed, assigning Governs… framing them as questions is annoying… boil it down to the most bite-size terms."
+- Same session, 2026-12-01 00:07:32Z: "I'm not clear we need "Handover" under sessions… one piece I think is underspecified is management of documentation."
+- Same session, 2026-12-02 23:02:42Z: "Gemini tags topics with an area, what are the areas?  Do you find our recent discussion of concerns and areas?"
+- The owner, in the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)), 2026-12-03 00:13:39Z: "I'm curious whether the one for the manager holds up, because I haven't really been talking in terms of a manager. I've been talking about a standing session and engaging with the standing session, but not really thinking of it as a manager. So I'm curious if maybe the manager concept isn't actually needed and we could fold that information in…"
+- The owner, in the Testing standing session ([session](https://claude.ai/code/session_01Ug8CX8pNWnUqVDjwo1PrRi)), 2026-12-03 00:30:08Z: "It's interesting that these goals are almost like the whole mission of the testing program.  Should there be something like a standing inquiry?  Our programs and areas and concerns have been under discussion.  Do we have an inquiry on those topics?  Maybe the concept of a standing inquiry should be woven into that discussion."
+- Same session, 2026-12-03 00:35:45Z: "I the inquiry should cover program design, concerns, areas, standing inquiries, and make use of the pgrogram-carvings research I assume and existing discussion of how areas might be better expressed as concerns.  Possibly there was a thread today about Gemini defining areas.  Try to pull together the relevant pieces, and set it up to explore ideas for moving forward.  I also asked today whether the program manager concept is actually helpful.  We would tie in that as well."
+
+## Positions
+
+- The Sessions standing session, 2026-12-03 00:17Z, answering the owner on question 4: "your instinct holds". It reads every process as named twice, recommends (A), and proposes starting with Domain's charter in web-tools#1721.
+- The Discovery standing session, 2026-12-02 23:05Z, on questions 2 and 3: both its concerns draft and Gemini's area list mix things with cross-cutting concerns, and Gemini's estate entries could be recut to match the concerns list. The draft waits on the owner's pointer to documentation kinds.
+- The [Testing standing session](https://claude.ai/code/session_01Ug8CX8pNWnUqVDjwo1PrRi), 2026-12-03:
+  1. (B). Testing's work is easier to explain by what it watches (health, coverage, cost) than by its processes.
+  2. (C), if the list stays short. One vocabulary would let a charter's concerns be counted against session work, the test the carvings ran.
+  5. (A). The program already stands, so its standing questions belong in its charter; a separate record would repeat the charter's purpose and drift from it. Testing's observability goals would move there, and the concrete items, such as cancelled runs on `main`, would stay in [testing-observability-qo80qk](testing-observability-qo80qk.md).
+
+## Related
+
+- [domain-program-9jf7lx](domain-program-9jf7lx.md): the sixth program, chartered while this design is in question; question 6 asks whether it goes first.
+- [unclaimed-docs-i3r4dt](unclaimed-docs-i3r4dt.md): every document to a program; bears on question 3's management of documentation.
+- [harness-realignment-p9qrku](harness-realignment-p9qrku.md): closed; the owner declined a Harness program, a precedent for question 3.
+- [program-processes-xs5vkz](program-processes-xs5vkz.md): closed; split processes between `README.md` and `manager.md`, which question 4 reopens.
+- [talk-pages-v7nh3z](talk-pages-v7nh3z.md): closed; gave each program a Talk tab, option (C) of question 5.
+- [working-mandate-dc3kp8](working-mandate-dc3kp8.md): what a session may do unprompted; bears on question 1's standing session.
+- [testing-observability-qo80qk](testing-observability-qo80qk.md): a program's recurring question kept as an inquiry; the case behind question 5.
+
+## Progress log
+
+- 2026-12-03: Opened by the Testing standing session at the owner's request (00:35:45Z), from a source report a worker compiled. No lead is set; the Sessions standing session, which keeps the `programs` skill, is the natural lead if the owner names one. Next: the owner names a lead, and the lead asks each standing session for its position.
