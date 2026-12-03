@@ -35,7 +35,7 @@ const manifests = {
   'mehrlander/outside': { estate: false, research: [account('research/README.md', 'Excluded')] },
   'mehrlander/gone': null,
 };
-// A program page's reads: the commits that touched each governed path (one
+// A program page's reads: the commits that touched each watched path (one
 // shared by both, so the page joins them by sha), and the notes store.
 const commit = (sha, date, message) => ({ sha, html_url: 'https://github.com/' + hub + '/commit/' + sha,
   commit: { message, committer: { date } } });
@@ -204,7 +204,8 @@ test('Programs lists each declaration on shared columns, with its open tasks fro
   const rows = data.programRows;
   assert.deepEqual([...rows.map(p => p.key)], [hub + ':surfacing'], 'a program without a name is not a row');
   const p = rows[0];
-  assert.equal(p.governs.length, 2);
+  assert.deepEqual([...p.watches.map(w => w.repo + ':' + w.path)], [hub + ':docs/CONVERSATION.md', hub + ':python/showing.py'],
+    '`governs` read as the alias of `watches`, each path in the declaring repo');
   data.programTasks(p); await tick(3);
   assert.equal(data.programTasks(p), 2, 'open rows whose project is the program');
   assert.equal(data.measureName(p.measures[0]), 'closings.json');
@@ -229,7 +230,7 @@ test("a program's title opens the Program view, and a measure's name opens it on
     row.querySelector('[data-map-program-open]').click();
     assert.deepEqual(opened.at(-1), ['surfacing', undefined]);
     const flair = [...row.querySelectorAll('[data-map-program-flair]')];
-    assert.deepEqual(flair.map(f => f.dataset.mapProgramFlair), ['governs', 'tasks', 'measures', 'reviewers'], 'one row, in one order');
+    assert.deepEqual(flair.map(f => f.dataset.mapProgramFlair), ['watches', 'tasks', 'measures', 'reviewers'], 'one row, in one order');
     assert.deepEqual(flair.map(f => f.textContent.trim()), ['2', '2', '1', ''], 'counts, the reviewers by their icons');
     assert.equal(row.querySelector('[data-map-program-measure]'), null, 'no list sits in the row');
 
@@ -240,11 +241,11 @@ test("a program's title opens the Program view, and a measure's name opens it on
     assert.deepEqual(opened.at(-1), ['surfacing', 'measures']);
     assert.equal(data.chartTip, null, 'following a link closes the panel-tip');
 
-    row.querySelector('[data-map-program-flair="governs"]').click(); await settled();
+    row.querySelector('[data-map-program-flair="watches"]').click(); await settled();
     assert.deepEqual([...tip().querySelectorAll('[x-blob]')].slice(1).map(a => a.textContent), ['CONVERSATION.md', 'showing.py'],
-      'the governed paths, by folder, each its own link');
+      'the watched paths, by folder, each its own link');
     assert.deepEqual([...data.chartTip.body.groups.map(g => g.dir)], ['docs/', 'python/']);
-    row.querySelector('[data-map-program-flair="governs"]').click(); await settled();
+    row.querySelector('[data-map-program-flair="watches"]').click(); await settled();
     assert.equal(data.chartTip, null, 'its own flair closes it again');
 
     row.querySelector('[data-map-program-flair="reviewers"]').click(); await settled();
