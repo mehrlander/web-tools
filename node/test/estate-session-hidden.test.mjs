@@ -30,7 +30,7 @@ const { window } = makeWindow({
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
 window.gh = { load: async () => {} };
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'me/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', view: 'activity',
   refreshConfigCache() {}, refreshActivity() {}, refreshSessions() {},
@@ -79,12 +79,12 @@ test('the pane has no control that shows it again', () => {
 });
 
 test('with nothing hidden every session shows, its repo chip included', () => {
-  window.__shell.estateHidden = [];
+  window.__app.estateHidden = [];
   try {
     assert.equal(data.sessionRepos.some(r => r.repo === 'fun'), true);
     assert.deepEqual(ids(data.scopedSessions), ['aaaaaaaa', 'bbbbbbbb', 'cccccccc']);
   } finally {
-    window.__shell.estateHidden = ['mehrlander/fun'];
+    window.__app.estateHidden = ['mehrlander/fun'];
   }
 });
 
@@ -107,7 +107,7 @@ test('?showhidden= shows hidden repos without touching the stored list', () => {
   try {
     setQuery('?view=sessions&showhidden=fun');
     assert.deepEqual(ids(data.scopedSessions), ['aaaaaaaa', 'bbbbbbbb', 'cccccccc'], 'the pane shows the named repo');
-    assert.deepEqual(window.__shell.estateHidden, ['mehrlander/fun'], 'the stored list is untouched');
+    assert.deepEqual(window.__app.estateHidden, ['mehrlander/fun'], 'the stored list is untouched');
   } finally {
     setQuery('?view=sessions');
   }

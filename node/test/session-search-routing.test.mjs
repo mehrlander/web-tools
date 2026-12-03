@@ -165,7 +165,7 @@ test('only the active session slide may change the shared query', async () => {
   const Alpine = { data(_name, fn) { factory = fn; }, initTree() {} };
   const gh = { load: async () => {} };
   window.Alpine = Alpine;
-  window.__shell = { REGISTRY_REPO: 'me/store', setSession: (...args) => stamps.push(args) };
+  window.__app = { REGISTRY_REPO: 'me/store', setSession: (...args) => stamps.push(args) };
   window.swipeDeck = { open(opts) {
     opened = opts;
     return { deck: { onSlide() {} }, setTitle() {}, setSubtitle() {}, setLink() {} };
