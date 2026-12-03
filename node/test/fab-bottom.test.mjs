@@ -104,3 +104,40 @@ test('the menu\'s Peek reads into the panel, takes the edge Peek asks for, and p
     assert.equal(d.bottom, '', 'and Peek ending on its own puts the panel away');
   } finally { if (window.Peek?.enabled) window.Peek.disable(); host.remove(); }
 });
+
+test('the sidebar\'s footer has a button for each of Console, Probe and Comment, and the Probe tab is always in the panel', async () => {
+  const restore = wide(true);
+  const { d, host } = await mountFab();
+  try {
+    d.toggle(); await tick(3);
+    const foot = host.querySelector('[data-fab-footer]');
+    assert.ok(foot, 'the footer is there');
+    for (const sel of ['[data-fab-console-row]', '[data-fab-footer-probe]', '[data-fab-footer-comment]'])
+      assert.ok(foot.querySelector(sel), sel + ' is in the footer');
+    foot.querySelector('[data-fab-footer-comment]').click(); await tick(3);
+    assert.equal(d.bottom, 'comment', 'Comment opens its tab');
+    foot.querySelector('[data-fab-footer-comment]').click(); await tick(2);
+    assert.equal(d.bottom, '', 'a second tap puts the panel away');
+    d.noteLoaded = true; d.notesList = [{ text: 'a' }, { text: 'b' }]; await tick(2);
+    const count = foot.querySelector('[data-fab-footer-comment-count]');
+    assert.equal(count.textContent, '2', 'the Comment button counts the page\'s comments');
+    d.openBottom('console'); await tick(3);
+    const tab = host.querySelector('[data-fab-bottom-probe]');
+    assert.ok(tab && tab.style.display !== 'none', 'the Probe tab shows with no probe armed');
+  } finally { restore(); host.remove(); }
+});
+
+test('leaving the Probe tab turns the probe off, unless its trace is held', async () => {
+  const { d, host } = await mountFab();
+  let offs = 0;
+  const off = d.probeOff;
+  d.probeOff = function () { offs++; this.probeArmed = false; };
+  try {
+    d.probeArmed = true; d.openBottom('probe'); await tick(2);
+    d.openBottom('console'); await tick(2);
+    assert.equal(offs, 1, 'tabbing away turns it off');
+    d.probeArmed = true; d.probeHeld = true; d.openBottom('probe'); await tick(2);
+    d.closeBottom(); await tick(2);
+    assert.equal(offs, 1, 'a held trace stays on');
+  } finally { d.probeOff = off; d.probeArmed = false; d.probeHeld = false; host.remove(); }
+});
