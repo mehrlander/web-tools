@@ -29,15 +29,14 @@ A satellite is a repository of fetched files that a member's scripts read by pat
 - **Membership:** which repositories the program covers.
 - **Instructions:** each member's README and CLAUDE.md match its tree.
 - **Verification:** each member's verification command exists and names what it reads.
-- **Data flow:** what members read from one another and from satellites.
-- **Pension pages:** the web-tools pages and kits that classify pension bills.
+- **Data flow** and **Pension pages:** the two rows of [Areas](#areas).
 
 ## Areas
 
 | Area | Covers |
 | --- | --- |
-| Data between members | what members read from one another and from satellites. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of [budget-wa](https://github.com/mehrlander/budget-wa), [spend-wa](https://github.com/mehrlander/spend-wa), [fn-data](https://github.com/mehrlander/fn-data), [legal-data](https://github.com/mehrlander/legal-data) and [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr). |
-| Pension bill pages | the web-tools pages under [`pages/wsl-sync/`](../../pages/wsl-sync/README.md), which display [wa-bills](https://github.com/mehrlander/wa-bills) data, and the kits that classify bills as pension-related, [`wsl-core.js`](../../lib/kits/wsl-core.js) and [`wsl.js`](../../lib/kits/wsl.js) |
+| Data flow | what members read from one another and from satellites. For example, [budget-drs's verification](https://github.com/mehrlander/budget-drs/blob/main/tools/verify-artifacts.sh) reads checkouts of [budget-wa](https://github.com/mehrlander/budget-wa), [spend-wa](https://github.com/mehrlander/spend-wa), [fn-data](https://github.com/mehrlander/fn-data), [legal-data](https://github.com/mehrlander/legal-data) and [budget-drs-acfr](https://github.com/mehrlander/budget-drs-acfr). |
+| Pension pages | the web-tools pages under [`pages/wsl-sync/`](../../pages/wsl-sync/README.md), which display [wa-bills](https://github.com/mehrlander/wa-bills) data, and the kits that classify bills as pension-related, [`wsl-core.js`](../../lib/kits/wsl-core.js) and [`wsl.js`](../../lib/kits/wsl.js) |
 
 ## Processes
 
@@ -56,15 +55,13 @@ Attach a member repository with `add_repo` (read access). Read its files through
 
 ### Membership
 
-Inputs: a repository. Read its `.web-tools.json`, the manifest each repository keeps at its root (the fields `estate`, `scope` and `satellites`, defined in [`manifest-fields.csv`](../../docs/manifest-fields.csv)) and README on main. Where its name is a member's name followed by `-` and a suffix, also read that member's `satellites`. Apply the test under [Members](#members).
+Inputs: a repository. Read its README on main. Read its `.web-tools.json`, the manifest at the repository's root, for the fields `estate`, `scope` and `satellites`, which [`manifest-fields.csv`](../../docs/manifest-fields.csv) defines. Where its name is a member's name followed by `-` and a suffix, also read that member's `satellites`. Apply the test under [Members](#members).
 
 Return one line:
 
 ```
 <repo> · member | satellite of <member> | out · <the scope or README phrase that decides>
 ```
-
-A change to the Members table is a proposed change to this charter, through its reviewers.
 
 ### Repository health
 
