@@ -15,12 +15,39 @@ Content governs how the owner's writing and pages read, the forms pages follow, 
 
 ## Processes
 
-A process is a recurring question or duty the program answers for; [`manager.md`](manager.md) says how the manager answers each one.
+A process is a recurring question or duty the program answers for. The program's standing session, which takes the program up with `/portable:programs content` ([programs skill](../../skills/programs/SKILL.md)), answers each one as its subsection below says.
+
+Before any process, the standing session reads the owner's rulings, the [notes](../../skills/notes/SKILL.md) addressed to `mehrlander/web-tools:programs/content/README.md`, and names any source it could not read.
 
 | Process | Starts when |
 | --- | --- |
 | Rule placement | a session is about to add a rule, convention or UI pattern to a living document and asks where that statement or unit already lives |
 | Pending sign-off | a session or the owner asks which documentation wording waits on the owner's approval |
+
+### Rule placement
+
+A session brings this process before adding prose to a living file, as the house policy [What earns space (`h:critical`)](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=critical) requires. Inputs: the candidate statement or page path. This process locates existing owners and duplicates; wording edits and page reviews go to the reviewers under [Reviewers](#reviewers). Read three sources:
+
+- **Rule owners:** [`house-policies.json`](../../lists/house-policies.json), [`QUALIFIED-WRITING.md`](../../docs/QUALIFIED-WRITING.md), [`peeves.json`](../../lists/peeves.json) and [`html-style`](../../skills/html-style/SKILL.md).
+- **Overlap and growth records:** [`themes.csv`](../../docs/themes.csv), [`matches.csv`](../../data/doc-overlap/matches.csv) and [`data/doc-growth/`](../../data/doc-growth/) record passages repeated across Markdown files and word-count growth over time.
+- **UI codebook:** [`codebook.md`](../../data/ui-units/codebook.md), [`coded.csv`](../../data/ui-units/coded.csv) and [`instances.csv`](../../data/ui-units/instances.csv) (plus `data/ui-units/` in [`home`](https://github.com/mehrlander/home) for surfaces outside web-tools) record each unit's layout, parts and kits ([`kits.csv`](../../docs/kits.csv)).
+
+Return one line for each existing owner, duplicate passage, or codebook entry that bears on the candidate:
+
+```
+<owner | duplicate | coded unit | uncoded> · <repo:path> · <policy id, peeve id, or unit code> · <what that entry already states or checks>
+```
+
+Send a question about which document owns a topic to the Ownership process in the [Alignment](../alignment/README.md) program.
+
+### Pending sign-off
+
+Inputs: a file path, or none. Wording that waits on the owner's approval is held in an open documentation [user call](../../skills/user-calls/SKILL.md).
+
+- **One file:** run [`doc-route.py`](../../skills/hooks/doc-route.py) on its path. It names the branches and open user calls that hold the file.
+- **Every open user call:** run [`user-call.py`](../../skills/user-calls/user-call.py) `held`, which lists them by branch.
+
+Report a user call as stale when its branch no longer exists or its pull request has merged or closed. The session that filed it, or the owner, closes it.
 
 ## Measures
 
