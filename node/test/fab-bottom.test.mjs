@@ -63,25 +63,29 @@ test('on a wide screen the panel sits beside an open sidebar', async () => {
   } finally { restore(); host.remove(); }
 });
 
-test('the launcher keeps its place beside the panel, and the fab-open event still reaches the console', async () => {
+test('the launcher keeps its place over the panel, which runs to the edge, and the fab-open event still reaches the console', async () => {
+  // The owner, 2026-12-03: "We don't adjust for the FAB. It sits on top of
+  // whatever else is there." No gutter, whatever the launcher is doing.
   const { d, host } = await mountFab();
   try {
     window.dispatchEvent(new window.CustomEvent('web-tools:open-drawer', { detail: { console: true } })); await tick(3);
     assert.equal(d.bottom, 'console', 'a caller asking for the console gets it');
     assert.equal(d.yShown, 0, 'the panel does not lift the launcher');
-    assert.match(host.querySelector('[data-fab-bottom]').className, /right-20/, 'it leaves a gutter for it instead');
     const cls = () => host.querySelector('[data-fab-bottom]').className;
-    const away = async (why, set, reset) => {
+    for (const [why, set, reset] of [
+      ['in its corner', () => {}, () => {}],
+      ['hidden from the menu', () => { d.hidden = true; }, () => { d.hidden = false; }],
+      ['dragged to the left', () => { d.x = -400; }, () => { d.x = 0; }],
+      ['docked in a walkthrough', () => { d.lookSlot = { left: 20, top: 600 }; }, () => { d.lookSlot = null; }],
+    ]) {
       set(); await tick(2);
-      assert.doesNotMatch(cls(), /right-20/, why + ': the panel runs to the edge');
-      assert.match(cls(), /right-0/);
+      assert.match(cls(), /\bright-0\b/, why + ': the panel runs to the edge');
+      assert.doesNotMatch(cls(), /right-20/, why + ': no gutter');
       reset(); await tick(2);
-      assert.match(cls(), /right-20/, 'and the gutter comes back with the launcher');
-    };
-    await away('hidden from the menu', () => { d.hidden = true; }, () => { d.hidden = false; });
-    await away('dragged to the left', () => { d.x = -400; }, () => { d.x = 0; });
-    await away('dragged above the panel', () => { d.y = -600; }, () => { d.y = 0; });
-    await away('docked in a walkthrough', () => { d.lookSlot = { left: 20, top: 600 }; }, () => { d.lookSlot = null; });
+    }
+    // Drawn over the panel: the launcher's layer is above the panel's.
+    const z = (el) => Number((el.className.match(/z-\[(\d+)\]/) || [])[1]);
+    assert.ok(z(host.querySelector('[data-fab-wrap]')) > z(host.querySelector('[data-fab-bottom-viewport]')), 'the launcher sits above the panel');
     d.closeBottom(); await tick(2);
     assert.equal(d.yShown, 0);
   } finally { host.remove(); }

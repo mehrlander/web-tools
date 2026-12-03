@@ -1,24 +1,26 @@
 // Drive the FAB's bottom panel through its three menu buttons: the launcher
 // menu with its Panel row, then Peek, Probe and Comment, each opened from that
 // row. FAB_SHOT picks where it stops: menu, peek, probe, all (Peek, then Probe)
-// or comment (default). FAB_GUTTER=away hides the launcher once the panel is
-// open, and either way the run checks the panel's right edge: 80px short of
-// the window while the launcher stands in the corner, at the edge when not.
+// or comment (default). Every probe or comment run checks that the panel
+// runs to the window's right edge, with the launcher drawn over it, above
+// the panel's layer and clear of the panel's header controls.
 //
 //   FAB_SHOT=probe npm run shot -- pages/index.html --script node/render/scenarios/fab-bottom-tabs.mjs
-// The panel leaves the launcher's 80px only while the launcher is there.
+// The panel runs to the edge; the launcher is drawn over it and must not
+// cover the controls at the right end of the panel's header.
 async function checkGutter(page) {
-  if (process.env.FAB_GUTTER === 'away') {
-    await page.evaluate(() => { window.Alpine.$data(document.querySelector('[x-data^="fab("]')).hidden = true; });
-    await page.waitForTimeout(400);
-  }
-  const { right, vw, inCorner } = await page.evaluate(() => {
-    const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    return { right: Math.round(document.querySelector('[data-fab-bottom]').getBoundingClientRect().right), vw: innerWidth, inCorner: d.bottomGutter };
+  const r = await page.evaluate(() => {
+    const p = document.querySelector('[data-fab-bottom]').getBoundingClientRect();
+    const l = document.querySelector('[data-fab-wrap]').getBoundingClientRect();
+    const head = document.querySelector('[data-fab-bottom] [role="tablist"]').getBoundingClientRect();
+    const zl = +getComputedStyle(document.querySelector('[data-fab-wrap]')).zIndex;
+    const zp = +getComputedStyle(document.querySelector('[data-fab-bottom-viewport]')).zIndex;
+    return { right: Math.round(p.right), vw: innerWidth, above: zl > zp, covers: l.top < head.bottom && l.bottom > head.top && l.left < head.right };
   });
-  const want = inCorner ? vw - 80 : vw;
-  if (right !== want) throw new Error(`fab-bottom-tabs: the panel's right edge is ${right}, expected ${want} (launcher ${inCorner ? 'in the corner' : 'away'})`);
-  console.log('fab-bottom-tabs gutter:', JSON.stringify({ right, vw, inCorner }));
+  if (r.right !== r.vw) throw new Error(`fab-bottom-tabs: the panel's right edge is ${r.right}, expected the window's ${r.vw}`);
+  if (!r.above) throw new Error('fab-bottom-tabs: the launcher is not above the panel');
+  if (r.covers) throw new Error('fab-bottom-tabs: the launcher covers the panel header\'s controls');
+  console.log('fab-bottom-tabs edge:', JSON.stringify(r));
 }
 
 export default async (page) => {
