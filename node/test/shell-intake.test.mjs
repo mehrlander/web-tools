@@ -232,6 +232,57 @@ test('a page query rides in the fragment, and its ?use= picks the build', async 
     { href: '/web-tools/app/?app=mehrlander/web-tools:pages/session.html&use=feat#id=ab', here: false });
 });
 
+// A render link names a page in its #gh=; the drop opens that page's app
+// address, not toss-render as a hub page (the full-app-address inquiry, question 5).
+const TOSS = ORIGIN + '/web-tools/pages/toss-render.html';
+const appLoc = { href: ORIGIN + '/web-tools/app/', pathname: '/web-tools/app/', search: '' };
+
+test('a render link opens the page it names, branch and pin kept, its query in the fragment', async () => {
+  const { pushed, fire } = linked();
+  await fire('drop', linkEvt(TOSS + '#gh=mehrlander/budget-drs@claude/sharp-faraday-vldker@6167b67b:app/view/app.html?view=revenue&tab=fund-882'));
+  assert.deepEqual(pushed,
+    ['/web-tools/app/?app=mehrlander/budget-drs@claude/sharp-faraday-vldker@6167b67b:app/view/app.html#view=revenue&tab=fund-882']);
+});
+
+test('a render link to a declared app view opens by its slug; a ref or a view query keeps the address', () => {
+  const { shell } = linked();
+  shell.appViews = [
+    { repo: 'mehrlander/budget-drs', ref: '', path: 'app/view/app.html', slug: 'budget-drs', query: '' },
+    { repo: 'mehrlander/web-tools', ref: '', path: 'pages/doc-growth.html', slug: 'growth', query: 'data=x' },
+  ];
+  assert.deepEqual(shell.dropAddress(TOSS + '#gh=mehrlander/budget-drs:app/view/app.html?view=revenue', appLoc),
+    { href: '/web-tools/app/?app=budget-drs#view=revenue', here: true });
+  assert.deepEqual(shell.dropAddress(TOSS + '#gh=mehrlander/budget-drs@feat:app/view/app.html', appLoc),
+    { href: '/web-tools/app/?app=mehrlander/budget-drs@feat:app/view/app.html', here: true },
+    'a slug cannot carry a ref yet');
+  assert.deepEqual(shell.dropAddress(TOSS + '#gh=mehrlander/web-tools:pages/doc-growth.html', appLoc),
+    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/doc-growth.html', here: true },
+    'a view with a manifest query would ignore the dropped one');
+});
+
+test('a render link\'s ?lib= picks the build; what the address cannot carry opens toss-render as before', () => {
+  const { shell } = linked();
+  assert.deepEqual(shell.dropAddress(TOSS + '?lib=feat#gh=owner/repo:a.html', appLoc),
+    { href: '/web-tools/app/?app=owner/repo:a.html&use=feat', here: false });
+  assert.deepEqual(shell.dropAddress(TOSS + '?w=390#gh=owner/repo:a.html', appLoc),
+    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/toss-render.html#w=390&gh=owner/repo:a.html', here: true },
+    'a width has no app equivalent, so the hub-page path keeps it, as before');
+  assert.deepEqual(shell.dropAddress(TOSS + '#gz=H4sI', appLoc),
+    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/toss-render.html#gz=H4sI', here: true },
+    'a carried page names no repo page');
+});
+
+test('a pinned app address keeps its branch through both spellings the router reads', async () => {
+  const { shell } = linked();
+  shell.appViews = [];
+  for (const u of [{ app: 'mehrlander/budget-drs@claude/x@6167b67b:app/view/app.html' },
+                   { appRepo: 'mehrlander/budget-drs', appRef: 'claude/x@6167b67b', appPath: 'app/view/app.html' }]) {
+    const v = await shell.appViewFromUrl(u);
+    assert.equal(v.ref, '6167b67b', JSON.stringify(u));
+    assert.equal(v.branch, 'claude/x', JSON.stringify(u));
+  }
+});
+
 test('a foreign link, a stage link and an unrelated path still stage', async () => {
   for (const url of ['https://example.com/a.md',
                      ORIGIN + '/web-tools/app/#stage=owner/repo:a.md',
