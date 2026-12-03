@@ -46,7 +46,7 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
     '--found', 'landed', '--standing', 'Search');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), [
-    '📌 [Logged Finds](https://mehrlander.github.io/web-tools/app/?view=lists&tab=finds): **Dropping links onto the app**',
+    '📌 [Logged Finds](https://mehrlander.github.io/web-tools/app/?view=search&tab=finds): **Dropping links onto the app**',
     `- 🖋️ [Content standing session](${SESSION})`,
     `- [web-tools#1705](${PR}) Open a dropped link in place`,
     `- [\`208b13646\`](${COMMIT}) Open inquiry finds-log`,
@@ -72,9 +72,11 @@ test('a find with no hits says nothing found and is logged as none', () => {
 });
 
 test('a hit without a found state leaves found unset rather than guessing', () => {
-  const r = run('add', 'Another find', '--ask', 'Where?', '--hit', 'chat', 'https://claude.ai/chat/x', 'A chat');
+  const r = run('add', 'Another find', '--ask', 'Where?', '--hit', 'chat', 'https://claude.ai/chat/x', 'A chat',
+    '--hit', 'page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'The Map');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /- 🏷️ \[A chat\]\(https:\/\/claude\.ai\/chat\/x\)/);
+  assert.match(r.stdout, /- 🔷 \[The Map\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=map\)/, 'a page is a diamond and its title');
   assert.equal('found' in onMain()[0], false);
 });
 

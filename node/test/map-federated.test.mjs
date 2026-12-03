@@ -69,7 +69,7 @@ const asked = [];
 // stand-in, so a card's peek can be asserted (kits/source-peek.js, addrOf).
 window.SourcePeek ??= { addr: (repo, ref, p) => repo + (ref ? '@' + ref : '') + ':' + p, seed() {} };
 window.TOKEN = 'test-token';
-window.__shell = { REGISTRY_REPO: 'mehrlander/web-tools-private', hasToken: () => true };
+window.__app = { REGISTRY_REPO: 'mehrlander/web-tools-private', hasToken: () => true };
 window.GH = class {
   constructor(opts) { this.opts = opts; }
   async get(p) {
