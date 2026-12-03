@@ -126,7 +126,7 @@ const progressFiles = {
     weekly: [{ label: '2026-W49', path: 'progress/weekly/2026-W49.json', counts: { surfacing: 3 } }] },
   'progress/daily/2026-12-02.json': { schema: 'progress-digest/1', items: [
     { kind: 'pr-merged', at: '2026-12-02T18:16:00Z', ref: 'web-tools#1727', title: 'Accept a charter', url: 'https://github.com/x/pull/1727',
-      programs: ['surfacing'], why: { surfacing: ['governs docs/CONVERSATION.md'] } },
+      programs: ['surfacing'], why: { surfacing: ['watches docs/CONVERSATION.md'] } },
     { kind: 'pr-merged', at: '2026-12-02T19:00:00Z', ref: 'web-tools#1728', title: 'Reprint the conventions', url: 'https://github.com/x/pull/1728',
       programs: ['surfacing', 'other'], why: { surfacing: ['standing session'] } },
     { kind: 'call-answered', at: '2026-12-02T20:00:00Z', title: 'Keep the wording?', answer: 'Approved', url: 'https://example.com/call',
@@ -727,7 +727,7 @@ test('Programs joins commits read under several sets of paths by sha, by local d
   assert.deepEqual([...a.areas], ['Forms', 'Reply'], 'the areas whose links it touched, in the charter\'s order');
   assert.equal(a.url, 'u-a', 'a link either read carried');
   assert.equal(a.short, 'a');
-  assert.deepEqual([...b.areas], [], 'a governed path no area links marks none');
+  assert.deepEqual([...b.areas], [], 'a watched path no area links marks none');
   assert.deepEqual([...r.days[1].commits[0].paths], ['docs/envelopes/README.md', 'docs/forms/']);
   const none = commitDays([], areas);
   assert.deepEqual([none.days.length, none.count], [0, 0]);
@@ -921,7 +921,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
   assert.equal(badges.measures, null);
-  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, /^Commits in the last 14 days, among the latest read from 2 governed paths$/,
+  assert.match(page.querySelector('[data-program-badge="changes"]').dataset.titleTip, /^Commits in the last 14 days, among the latest read from 2 watched paths$/,
     'the one count whose window its tab does not say');
 
   page.querySelector('[data-program-tab="changes"]').click(); await frame();
@@ -938,7 +938,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.deepEqual([...data.commitsOf(p).rows[0].paths], ['docs/CONVERSATION.md', 'python/showing.py']);
   const reads = asked.filter(a => a.file.startsWith('commits?') && !new URLSearchParams(a.file.slice(8)).get('since'));
   assert.ok(reads.length && reads.every(a => a.repo === hub && new URLSearchParams(a.file.slice(8)).get('per_page') === '5'),
-    'the Changes tab reads five a governed path');
+    'the Changes tab reads five a watched path');
 
   page.querySelector('[data-program-tab="tasks"]').click(); await frame();
   assert.equal(window.__app.programTab, 'tasks');
@@ -1032,9 +1032,9 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     assert.equal(el.querySelector('[data-program-talk]').style.display, 'none');
     assert.equal(el.querySelector('[data-program-tab="talk"]'), null, 'signed out, no Talk tab');
     assert.equal(data.tabCount(p, 'talk'), 0, 'nor a count of threads');
-    const big = { ...p, key: 'x:big', governs: Array.from({ length: 12 }, (_, i) => 'docs/f' + i + '.md') };
+    const big = { ...p, key: 'x:big', watches: Array.from({ length: 12 }, (_, i) => ({ repo: p.repo, path: 'docs/f' + i + '.md' })) };
     await data.loadCommits(big);
-    assert.equal(data.commitsOf(big).read, 8, 'signed out, the first eight governed paths');
+    assert.equal(data.commitsOf(big).read, 8, 'signed out, the first eight watched paths');
     assert.equal(data.measureState(p.measures[0]), 'locked', 'another repository\'s measure needs a token');
     // The areas read their linked paths to the same limit, in the charter's
     // order, and an area past it reads as unread rather than quiet.
@@ -1071,7 +1071,7 @@ test('Progress shows this program\'s items in the latest day\'s digest by kind, 
     'the kinds in the digest\'s order, and only this program\'s items: the other program\'s note is left out');
   assert.equal(sec.querySelectorAll('[data-progress-item]').length, 3);
   assert.match(sec.querySelector('[data-progress-item] a').textContent, /^web-tools#1727 Accept a charter$/);
-  assert.equal(sec.querySelector('[data-progress-item] a').dataset.titleTip, 'governs docs/CONVERSATION.md', 'why the item is this program\'s');
+  assert.equal(sec.querySelector('[data-progress-item] a').dataset.titleTip, 'watches docs/CONVERSATION.md', 'why the item is this program\'s');
   assert.match(sec.querySelector('[data-kind="call-answered"] a').textContent, /Keep the wording\?: Approved/);
   assert.deepEqual([...sec.querySelectorAll('[data-progress-pick] option')].map(o => o.textContent), ['2026-12-02 (3)', '2026-12-01 (0)']);
   assert.match(sec.querySelector('[data-progress-file]').href, /web-tools-private\/blob\/main\/progress\/daily\/2026-12-02\.md$/);
