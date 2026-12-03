@@ -64,7 +64,7 @@ A LONG PRESS or right-click on the FAB opens a short menu. Every row is one line
 - **"Latest version"** heads the menu while the arrow badge is up and does what a tap on the badge does; the branch rides in its tooltip.
 - **"Test the bridge"** appears in every token state and fires the same kind of link at Log-Repo, which commits what it is handed, so a positive answer lands in the device log. A scheme nothing is registered for fails silently, so every Shortcuts row watches for this document being backgrounded and reports the exact URL it tried when the document stays put.
 - **"Note"** carries the aims as icon buttons beside one label: the page, an element, a section (only where the page declares a kind that names one), and a region. The page aim stages a PAGE draft with the microphone off. **"Hide notes"**, shown only while the card is up, puts the card away and keeps the notes.
-- **"Panel"** opens the bottom panel on the tab it showed last. Its three buttons open one tab each: Peek, Probe and Comment. The Probe button first arms [`kits/probe.js`](../lib/kits/probe.js) on the view if it is off. The probe is armed in the WATCHED realm through the subject frame's own gh chain; a framed page with no loader of its own is told to use `?probe=` instead.
+- **"Panel"** opens the bottom panel on the tab it showed last. Its three buttons open one tab each: Peek, Probe and Comment. The Probe button first arms [`kits/probe.js`](../lib/kits/probe.js) on the view if it is off. `?probe=on` or `?probe=1` in the view's address arms the probe and opens the Probe tab when the page loads. The probe is armed in the WATCHED realm through the subject frame's own gh chain.
 - **"Paste"** puts the clipboard on the Stage: a page showing the Stage takes it in place, and any other page parks it through `kits/stage-handoff.js` and leaves for the app's Stage, which picks it up at boot.
 - **"Home"** leaves for the deployed app at the default branch: a fixed address, so it reaches the app from a toss, from a ?use= pin, and from a page that was never part of it.
 - **"Form"** sets the FAB's shape: Basic, Hide or Pad. Pad puts arrow-key chevrons round it.
@@ -77,7 +77,11 @@ A take menu sits under the render tab in every context the FAB sidebar appears i
 
 ## The bottom panel
 
-A panel along the bottom of the window leaves the page above it in view. Its tabs are Console (the page's console output) and Comment ([Notes and the annotator](#notes-and-the-annotator)), with [Peek](../lib/kits/peek.js) and Probe added while each is on. The Probe tab carries the probe's controls: file its capture (the readout and trace as JSON) to the log repo, or hand it to the share sheet where there is no token; freeze the trace; move the panel between the window's bottom and top edges; and take the probe off. Putting the panel away ends Peek and returns the probe's readout to its corner overlay.
+A panel along the bottom of the window leaves the page above it in view. Its tabs are Console (the page's console output), Probe and Comment ([Notes and the annotator](#notes-and-the-annotator)), with [Peek](../lib/kits/peek.js) added while it is on. The FAB sidebar's footer, unlike the menu's Panel row, has a button each for Console, Probe and Comment. Putting the panel away ends Peek.
+
+The Probe tab shows the probe's readout of live conditions and its trace of recent events. Its **Send** button files the capture (the readout and trace as JSON) to the log repo, or hands it to the share sheet where there is no token. Its **Hold** button pauses the trace so it can be read. Leaving the Probe tab takes the probe off unless the trace is held.
+
+The panel ends 80px short of the window's right edge. The FAB stays in that bottom-right gap. Dragging the panel's top edge sets the panel's height. The height is kept in this browser's local storage.
 
 ## Other controls
 
