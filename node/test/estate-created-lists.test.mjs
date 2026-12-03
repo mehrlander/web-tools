@@ -49,7 +49,7 @@ const { window, problems } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -82,7 +82,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 
 function seed() {
   SAVES = []; DELS = [];
-  window.__shell.listsTab = 'aphorisms';
+  window.__app.listsTab = 'aphorisms';
   data.createdNew = false;
   FILES = {
     'lists/to-do.json': json({ items: [] }),
@@ -106,9 +106,9 @@ test('loadCreatedLists reads titled files only, sorted, and the open tab picks t
   assert.equal(data.createdPick, 'lists/aphorisms.json');
   assert.equal(data.createdList.icon, 'quotes');
   assert.equal(data.createdErr, '');
-  window.__shell.listsTab = 'useful-words';
+  window.__app.listsTab = 'useful-words';
   assert.equal(data.createdPick, 'lists/useful-words.json');
-  window.__shell.listsTab = 'to-do';
+  window.__app.listsTab = 'to-do';
   assert.equal(data.createdList, null, 'a built-in tab puts no created list on screen');
 });
 
@@ -256,7 +256,7 @@ test('a rename moves the file to the new title\u2019s name, and a taken name is 
   assert.deepEqual(plain(file.items.map(i => i.id)), ['l2']);
   assert.equal(data.createdList.path, 'lists/sayings.json');
   assert.equal(data.createdPick, 'lists/sayings.json');
-  assert.equal(window.__shell.listsTab, 'sayings', 'the open tab follows the file');
+  assert.equal(window.__app.listsTab, 'sayings', 'the open tab follows the file');
   assert.match(SAVES.at(-1).message, /^Rename the list "Aphorisms" to "Sayings"/);
   assert.deepEqual(plain(data.createdLists.map(l => l.title)), ['Sayings', 'Useful words and phrases']);
 
@@ -286,7 +286,7 @@ test('creating a list writes a titled empty file and puts it on screen; a taken 
   await data.createList();
   assert.deepEqual(saved('lists/groceries.json'), { title: 'Groceries', icon: 'shopping-cart', items: [] });
   assert.equal(data.createdPick, 'lists/groceries.json');
-  assert.equal(window.__shell.listsTab, 'groceries', 'the new list opens as its own tab');
+  assert.equal(window.__app.listsTab, 'groceries', 'the new list opens as its own tab');
   assert.equal(data.createdNew, false);
 
   const before = SAVES.length;
@@ -308,7 +308,7 @@ test('only an empty list can be deleted', async () => {
   await data.deleteCreatedList();
   assert.deepEqual(DELS.map(d => d.path), ['lists/empty.json']);
   assert.ok(!data.createdLists.some(l => l.path === 'lists/empty.json'));
-  assert.equal(window.__shell.listsTab, 'aphorisms', 'the next created list opens in its place');
+  assert.equal(window.__app.listsTab, 'aphorisms', 'the next created list opens in its place');
 });
 
 test('starting another edit commits an open created-list edit first', async () => {
@@ -357,7 +357,7 @@ test('a tap on a row opens it for reading, and only the pencil opens the edit fo
     { id: 'l2', text: 'Testing beats guessing.', note: 'Run the check.', created_at: '2026-10-18T00:00:00Z' },
     { id: 'l3', text: 'Reducing documentation is a virtue.', created_at: '2026-10-19T00:00:00Z' },
   ] });
-  window.__shell.view = 'lists';
+  window.__app.view = 'lists';
   await data.loadCreatedLists(reg());
   data.goList('aphorisms');
   await settle();
@@ -393,7 +393,7 @@ test('a list that cites ids leads the text with the id, not a column of its own'
   seed();
   FILES['lists/peeves.json'] = json({ title: 'Peeves', icon: 'prohibit', show_id: true,
     items: [{ id: 'P01', text: 'Documentation bloat', note: 'Instructions growing.' }] });
-  window.__shell.view = 'lists';
+  window.__app.view = 'lists';
   await data.loadCreatedLists(reg());
   data.goList('peeves');
   // The stub shell's listsTab is not reactive, so the rows are drawn again by hand.
@@ -418,7 +418,7 @@ test("an ask's row traces where it was asked to where its answer stands, and ope
     { id: 'f2', text: 'Session detail caption work', session: '28cc5a0f', asked: { title: 'Turn Detail Page' },
       created_at: '2026-11-28T19:03:45.239Z', ask: 'Can you find the sessions on the caption?', backfill: true },
   ] });
-  window.__shell.view = 'lists';
+  window.__app.view = 'lists';
   await data.loadCreatedLists(reg());
   data.goList('finds');
   data.createdLists = [...data.createdLists];
@@ -461,7 +461,7 @@ test('a list without the asked capability keeps its plain note and no trace', as
   FILES['lists/aphorisms.json'] = json({ title: 'Aphorisms', icon: 'quotes', items: [
     { id: 'l2', text: 'Testing beats guessing.', note: 'Run the check.', session: 'a5dce315', found: 'open' },
   ] });
-  window.__shell.view = 'lists';
+  window.__app.view = 'lists';
   await data.loadCreatedLists(reg());
   data.goList('aphorisms');
   data.createdLists = [...data.createdLists];

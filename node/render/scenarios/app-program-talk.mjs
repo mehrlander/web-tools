@@ -17,8 +17,8 @@ const PROGRAM = process.env.TALK_PROGRAM || 'sessions';
 const STEP = process.env.TALK_STEP || 'talk';
 const C = 'document.querySelector(\'[data-program-page]\')?.closest(\'[x-data]\')?._x_dataStack?.[0]';
 export default async function (page) {
-  await page.waitForFunction(() => window.__shell && window.Alpine, null, { timeout: 30000 });
-  await page.evaluate((name) => { window.TOKEN = 'shot-token'; window.__shell.goProgram(name, 'talk'); }, PROGRAM);
+  await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 30000 });
+  await page.evaluate((name) => { window.TOKEN = 'shot-token'; window.__app.goProgram(name, 'talk'); }, PROGRAM);
   await page.waitForFunction(`(() => { const x = ${C}; const p = x?.page; return p && x.notesOf(p).state !== 'loading'
     && x.charterOf(p).state !== 'loading'; })()`, null, { timeout: 90000 });
   // A DOM click: at phone width the shell's chrome can sit over the controls

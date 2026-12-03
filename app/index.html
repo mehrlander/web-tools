@@ -138,7 +138,7 @@
   // the shell to pick up when the route settles (init), and one after that
   // routes at once.
   window.ghAuth?.onFail?.(info => {
-    const shell = window.__shell;
+    const shell = window.__app;
     if (!shell) return false;
     if (shell._booted) shell.routeAuthFail(info);
     else window.__authFailPending ||= info;
@@ -681,7 +681,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <div class="flex shrink-0"
            x-data="refSwitch({ repo: 'mehrlander/web-tools',
                                path: 'app/index.html',
-                               query: () => window.__shell.deepLinkParams(new URLSearchParams()).toString() })"></div>
+                               query: () => window.__app.deepLinkParams(new URLSearchParams()).toString() })"></div>
 
       <!-- THE SIDEBAR TOGGLE, at every width. It was lg:hidden, on the premise
            that a pinned desktop sidebar never needs summoning, which held right
@@ -787,7 +787,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            lives in the row menu above. The caret only appears when there is somewhere
            to switch to. -->
       <nav id="sidebarCrumbs" class="min-w-0 flex-1"
-           x-data="crumbBar({ items: () => window.__shell.sidebarCrumbs })"></nav>
+           x-data="crumbBar({ items: () => window.__app.sidebarCrumbs })"></nav>
       <!-- Every width, now that every width can close it. It was lg:hidden
            when only a phone could, and a panel that closes with no visible way
            to close it is the defect that hid. -->
@@ -3000,7 +3000,7 @@ function app(){ return {
   _recentKey: '',
 
   async init(){
-    window.__shell = this;
+    window.__app = this;
     // Read before anything paints, so the shell never flashes its full self on
     // the way to a ?header=0 load. Same read on popstate (restoreFromUrl).
     this.readDisplayParams();
@@ -5127,7 +5127,7 @@ function app(){ return {
   // on GitHub), and that README rendered.
   //
   // The state lives on the SHELL rather than in a nested component, unlike
-  // overview(). A nested x-data would have to reach back through window.__shell
+  // overview(). A nested x-data would have to reach back through window.__app
   // for which project is open (the handle is the raw object, so Alpine does not
   // track reads through it) and would go stale on selection. The pane binds
   // these properties directly instead, which is what makes picking a row in the
@@ -5981,7 +5981,7 @@ function app(){ return {
 
   // Auth state drives which pinned private repos are dimmed, the token-gated
   // sidebar sections, and the Repos dashboard's account control (which reads
-  // both of these through window.__shell, the header shield having gone).
+  // both of these through window.__app, the header shield having gone).
   _authState: 'public',
   _authUser: '',
 
@@ -9929,7 +9929,7 @@ function gallery(){
     async load(){
       const s = Alpine.store('browser');
       const repo = s.repo || DEFAULT_REPO;
-      const isDefault = repo === (window.__shell?.DEFAULT_REPO || DEFAULT_REPO);
+      const isDefault = repo === (window.__app?.DEFAULT_REPO || DEFAULT_REPO);
       this.isDefault = isDefault;
       // The watcher above settles once on every mount (config goes null then
       // set a tick later), and its comment called that redundant settle
@@ -10014,7 +10014,7 @@ function gallery(){
         // app, so it never DEFAULTS to live: without a cached shot it opens on
         // the missing-shot face, and live stays one tap away on its toggle.
         // Project view's Pages, projectPages, says why at more length.
-        const landings = new Set((window.__shell?.repoProjects(repo) || [])
+        const landings = new Set((window.__app?.repoProjects(repo) || [])
           .filter(pr => pr.landing).map(pr => {
             const t = resolveCatalogPath(pr.landing, repo, '');
             return t.repo + ':' + t.path;
@@ -10049,7 +10049,7 @@ function gallery(){
     // to it (a fast, clickable link); one without keeps its default, live for a
     // page and the missing-shot face for an app. No token, no cache read.
     async loadThumbs(items){
-      const shell = window.__shell;
+      const shell = window.__app;
       if (!shell?.hasToken?.() || !window.GH) return;
       const reg = new window.GH({ token: window.TOKEN, repo: shell.REGISTRY_REPO, ref: 'main' });
       await Promise.all(items.map(async it => {
@@ -10124,9 +10124,9 @@ function gallery(){
     // catalog card opens its file in its repo rather than the default.
     async inspect(p){
       const m = p.code.match(/\/blob\/[^/]+\/(.+)$/);
-      if (!m || !window.__shell) return;
-      await window.__shell.ensureBrowser(p.repo);
-      await window.__shell.openFile(m[1]);
+      if (!m || !window.__app) return;
+      await window.__app.ensureBrowser(p.repo);
+      await window.__app.openFile(m[1]);
     },
   };
 }
@@ -10173,7 +10173,7 @@ function findPill(){
     const lab = el.closest('label');
     return !!lab && lab.matches('[data-slot="frame:search"]') && lab.style.display !== 'none' && seen(row(lab));
   };
-  const scope = () => { const s = window.__shell; return s ? s.view + (s.view === 'map' ? ':' + s.mapTab : '') : ''; };
+  const scope = () => { const s = window.__app; return s ? s.view + (s.view === 'map' ? ':' + s.mapTab : '') : ''; };
   return {
     has: false, open: false, q: '', placeholder: 'Filter', shown: '', busy: false, also: [], recents: [], submit: '',
 
@@ -10385,7 +10385,7 @@ function overview(){ return {
     const g = Alpine.store('browser').gh, p = this.repoObj?.pushed_at;
     return (g && p && g.ago) ? g.ago(p) : '';
   },
-  goAtlas(){ window.__shell?.goAtlas(); },
+  goAtlas(){ window.__app?.goAtlas(); },
 
   async load(){
     // Every repo, the hub included. This used to skip the hub, because the hub

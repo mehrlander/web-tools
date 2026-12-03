@@ -7,7 +7,7 @@
 export default async (page) => {
   await page.evaluate(() => {
     window.TOKEN = 'FAKE';
-    window.__shell.estateSeen = true;   // mount the estate; the ?view query drives which panel shows
+    window.__app.estateSeen = true;   // mount the estate; the ?view query drives which panel shows
   });
   await page.waitForTimeout(600);
   await page.evaluate(() => {
