@@ -94,11 +94,21 @@ test('a call that depends on another call folds into it, or clears when it is an
 test('an anchor edit follows the open call that creates its heading', () => {
   const out = sweep({
     store: [
-      doc('dddddddd-rename', [{ from: '## Respond forms', to: '## Call forms' }]),
+      doc('dddddddd-rename', [{ from: '## Respond forms', to: '## Call forms' }], { file: 'o/r@b:docs/forms/README.md' }),
       doc('dddddddd-anchor', [{ from: 'see [x](README.md#respond-forms)', to: 'see [x](README.md#call-forms)' }]),
     ],
   });
   assert.equal(out['dddddddd-anchor'].pattern, 'consequence of another call');
+  // a same-file anchor, or a link into another file, is not that call's heading
+  const other = sweep({
+    store: [
+      doc('dddddddd-rename', [{ from: '## Respond forms', to: '## Call forms' }], { file: 'o/r@b:docs/forms/README.md' }),
+      doc('dddddddd-self', [{ from: 'see below', to: 'see [x](#call-forms)' }], { new: true }),
+      doc('dddddddd-elsewhere', [{ from: 'see x', to: 'see [x](other.md#call-forms)' }], { new: true }),
+    ],
+  });
+  assert.equal(other['dddddddd-self'].verdict, "owner's");
+  assert.equal(other['dddddddd-elsewhere'].verdict, "owner's");
 });
 
 test('a pick whose pull request merged weeks ago defaults to keeping what shipped', () => {
@@ -127,11 +137,13 @@ test('a failed read marks the item not checked and the sweep goes on', () => {
 test('an edit that drops a link to a path main no longer has follows the code', () => {
   const out = sweep({
     store: [doc('gggggggg-gone', [{ from: 'See [p](../pages/old.html).', to: 'See the page.' }]),
+      doc('gggggggg-placeholder', [{ from: 'See [p](…/pages/old.html).', to: 'See the page.' }]),
       doc('gggggggg-kept', [{ from: 'See [p](../pages/live.html).', to: 'See the page.' }])],
     files: { 'o/r@main:pages/live.html': 'x', 'o/r@main:docs/a.md': 'See [p](../pages/live.html).' },
   });
   assert.deepEqual(out['gggggggg-gone'], { verdict: 'reducible', pattern: 'document follows code', read: false });
   assert.equal(out['gggggggg-kept'].verdict, "owner's");
+  assert.notEqual(out['gggggggg-placeholder'].pattern, 'document follows code');
 });
 
 const news = (id, at, source, reason, url) => ({
