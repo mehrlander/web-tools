@@ -37,7 +37,7 @@ For example, if you change code that reads comma-separated values (CSV) files, t
 
 When the tool cannot use its saved record or determine which test files to rerun for a change, the tool runs all tests. Changes to shared setup also cause a full run: for example, [node/test/bootstrap.mjs](../../node/test/bootstrap.mjs) contains helpers used by many tests. The record identifies the code version used for that run. A change to the test-running software (Node.js), operating system, processor type or installed libraries can require a new recorded full run.
 
-A test can read a file without checking the behavior you changed. The [Testing program](../../programs/testing/README.md) organizes the project's checking rules, evidence and follow-up work. Its standing session follows the [checking-plan instructions](../../programs/testing/README.md#cost-and-selection) to assess which checks and additional cases the change needs. The program reviews the trial's results before proposing wider use of selective runs.
+A test can read a file without checking the behavior you changed. The [Testing program](../../programs/testing/README.md) organizes the project's checking rules, evidence and follow-up work. One Claude session, the program's standing session, runs the program's processes. For a change, the standing session follows the [Cost and selection](../../programs/testing/README.md#cost-and-selection) steps to assess which checks and additional cases the change needs. The program reviews the results of the [selection pilot](../../tracker/tasks/test-selection-by-reach-p2xtc5.md) before proposing wider use of selective runs.
 
 ## npm run shot: real pixels from the working tree
 
