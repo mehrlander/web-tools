@@ -1133,3 +1133,34 @@ test('the walkthrough badge offers a declared walkthrough, and Basic returns the
     assert.equal(badge.style.display, 'none', 'a page with no walkthrough shows no badge');
   } finally { window.Look = was; decl.remove(); host.remove(); }
 });
+
+test('armed from the Probe tab, the reading never draws in the corner, not for one frame', async () => {
+  // The owner saw the dark corner overlay flash before the reading moved into
+  // the panel (2026-12-03, on web-tools#1770): the kit was armed bare, drew
+  // its first frame in the corner, and only then was handed the panel. Every
+  // overlay inserted is recorded with where it went, on the first load and on
+  // a re-arm through the idle shape's arm().
+  clearPages();
+  const d = await mountFab();
+  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
+  window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
+  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  const seen = [];
+  const mo = new window.MutationObserver((recs) => {
+    for (const r of recs) for (const n of r.addedNodes) {
+      if (n.nodeType === 1 && n.id === 'wt-probe') seen.push({ corner: n.hasAttribute('data-corner'), hosted: !!n.closest('[data-fab-probe-host]') });
+    }
+  });
+  mo.observe(doc.documentElement, { childList: true, subtree: true });
+  try {
+    for (const pass of ['first load', 're-arm']) {
+      seen.length = 0;
+      await d.openProbe(); await tick(3);
+      mo.takeRecords().forEach(() => {});
+      await tick(1);
+      assert.ok(seen.length, pass + ': the reading was drawn');
+      assert.deepEqual(seen.filter((s) => s.corner || !s.hosted), [], pass + ': no overlay ever went to the corner');
+      d.probeOff(); await tick(2);
+    }
+  } finally { mo.disconnect(); }
+});
