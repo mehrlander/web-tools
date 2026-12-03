@@ -24,7 +24,7 @@ export default async function (page) {
         projects: ['projects/news', 'projects/bills', 'projects/budget-drs',
                    'projects/budget-wa', 'projects/fiscal-notes', 'projects/wps'],
       } },
-      'mehrlander/web-tools':         { config: { estate: true, icon: 'ph-toolbox',       group: 'core',  order: 1, tracker: 'tracker/board.md' } },
+      'mehrlander/web-tools':         { config: { estate: true, icon: 'ph-toolbox',       group: 'core',  order: 1, tracker: 'mehrlander/web-tools-private:tracker/board.md' } },
       'mehrlander/web-tools-private': { config: { estate: true, icon: 'ph-shield-check',  group: 'core',  order: 2 } },
       'mehrlander/chat-histories':    { config: { estate: true, icon: 'ph-chats',         group: 'core',  order: 3 } },
       'mehrlander/spend-wa':          { config: { estate: true, icon: 'ph-currency-dollar', group: 'data', order: 4 } },

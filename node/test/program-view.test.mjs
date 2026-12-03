@@ -278,7 +278,7 @@ test('Programs reads a charter cell\'s links, resolves them as repository paths,
   const from = 'programs/sessions/README.md';
   assert.equal(window.Programs.repoPath(from, '../../docs/CONVERSATION.md'), 'docs/CONVERSATION.md');
   assert.equal(window.Programs.repoPath(from, '../../docs/forms/'), 'docs/forms/', 'a folder keeps its slash');
-  assert.equal(window.Programs.repoPath(from, 'manager.md#processes'), 'programs/sessions/manager.md', 'an anchor is not the path');
+  assert.equal(window.Programs.repoPath(from, 'survey.md#processes'), 'programs/sessions/survey.md', 'an anchor is not the path');
   assert.equal(window.Programs.repoPath(from, 'https://example.com/a.md'), '', 'a link with a scheme leaves the repository');
   assert.equal(window.Programs.repoPath(from, '#scope'), '');
 
@@ -1075,4 +1075,33 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   assert.match(prompt, /--author invited:claude:<short>/);
   window.__shell.programTab = '';
   await frame();
+});
+
+test('a cross-repo tracker and a panel repo read from the named repository', async () => {
+  const cross = {
+    key: hub + ':cross', repo: hub, ref: 'codex/program-preview', name: 'surfacing', label: 'Cross',
+    root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'mehrlander/web-tools-private:tracker/board.md' },
+    areas: [{ name: 'Trackers', icon: 'ph-kanban', panels: [{ kind: 'breakdown', repo: 'mehrlander/web-tools-private',
+      registry: 'tracker/board.csv', by: 'status', only: ['in-progress', 'backlog'], labels: {}, icons: {}, where: {},
+      sig: '{"kind":"breakdown","repo":"mehrlander/web-tools-private","registry":"tracker/board.csv","by":"status"}' }] }],
+  };
+  const origGet = window.GH.prototype.get;
+  window.GH.prototype.get = async function (file, opts) {
+    if (this.opts.repo === 'mehrlander/web-tools-private' && file === 'tracker/board.csv') {
+      return { text: 'id,title,status,project,href\nx,Cross task,in-progress,surfacing,tasks/x.md\n' };
+    }
+    return origGet.call(this, file, opts);
+  };
+  try {
+    assert.equal(data.trackerUrl(cross), 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/board.md');
+    await data.loadPanels(cross, true);
+    await tick(3);
+    assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).state, 'ok');
+    assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).total, 1);
+    data.boardOf(cross);
+    await tick(3);
+    assert.deepEqual(JSON.parse(JSON.stringify(data.taskRows(cross).map(t => [t.repo, t.path]))), [['mehrlander/web-tools-private', 'tracker/tasks/x.md']]);
+  } finally {
+    window.GH.prototype.get = origGet;
+  }
 });

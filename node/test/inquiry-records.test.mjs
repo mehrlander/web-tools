@@ -10,14 +10,16 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 
 const window = {};
 globalThis.window = window;
 new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
 const R = window.InquiryRecords;
-const dir = path.join(repoRoot, R.DIR);
 
-test('every record on disk parses to a row named by its file', () => {
+const dir = privateDir(R.DIR);
+
+test('every record on disk parses to a row named by its file', { skip: !dir && privateSkip(R.DIR) }, () => {
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
     const row = R.parse(f, readFileSync(path.join(dir, f), 'utf8'));
     assert.ok(row, f);

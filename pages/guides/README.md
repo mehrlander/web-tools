@@ -35,4 +35,4 @@ request rather than a page; say "guide PR" when that is what is meant.
 
 | Page | What it covers |
 |---|---|
-| `code-layers.html` | Where a new code file belongs. Measures every file under `lib/`, finds that one folder tree is being asked two independent questions (what a file attaches to, and when it loads), and lays out four options plus the migration under the recommended one. Data from `npm run code-shape`, measured 2026-08-06. Supports [`lib-root-kit-migration-dind5t`](../../tracker/tasks/lib-root-kit-migration-dind5t.md). |
+| `code-layers.html` | Where a new code file belongs. Measures every file under `lib/`, finds that one folder tree is being asked two independent questions (what a file attaches to, and when it loads), and lays out four options plus the migration under the recommended one. Data from `npm run code-shape`, measured 2026-08-06. Supports [`lib-root-kit-migration-dind5t`](https://github.com/mehrlander/web-tools-private/blob/main/tracker/tasks/lib-root-kit-migration-dind5t.md). |
