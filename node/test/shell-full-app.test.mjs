@@ -2,8 +2,8 @@
 //
 // A page a manifest flags `fullApp: true` brings a shell of its own (the
 // budget-drs app: its header and its rail of views). As an app view it frames
-// edge to edge at its ?app= address with this app's header, sidebar and fab
-// hidden (the prototype for tracker/inquiries/full-app-address-q2zvuy.md,
+// edge to edge at its ?app= address with this app's header and sidebar hidden
+// and its fab kept (the prototype for tracker/inquiries/full-app-address-q2zvuy.md,
 // question 1 B); in a project's App pane the app still replaces its own
 // address with the page's. A promoted page without the flag (News, Links)
 // stays a hosted page.

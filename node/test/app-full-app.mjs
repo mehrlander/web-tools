@@ -6,7 +6,7 @@
 // The rule under test is the prototype for question 1 (B) and question 2 of
 // tracker/inquiries/full-app-address-q2zvuy.md: an app view that is a full app
 // stays at ?app= instead of leaving for its toss-render address, with the Web
-// Tools header, sidebar and fab hidden, and its own route rides the app
+// Tools header and sidebar hidden and its fab kept, and its own route rides the app
 // address's fragment both ways. budget-drs is private and this browser has no
 // token, so node/test/fixtures/full-app.html stands in for it, and the
 // full-app flag (fullAppKeys, filled by a token-gated estate crawl) and the
@@ -100,7 +100,7 @@ try {
   ok('the page arrives at the route in the fragment', await waitInner('a/t1') === 'a/t1');
   c = await chrome();
   ok('the address stays at ?app=<slug>', c.path === '/web-tools/app/?app=fixture#view=a&tab=t1', c.path);
-  ok('the header, sidebar and fab are hidden', c.framed && !c.header && !c.aside && !c.fab, JSON.stringify(c));
+  ok('the header and sidebar are hidden and the fab is kept', c.framed && !c.header && !c.aside && c.fab, JSON.stringify(c));
   ok('the frame fills the window', JSON.stringify(c.frame) === JSON.stringify([0, 0, 1280, 800]), JSON.stringify(c.frame));
   if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
 

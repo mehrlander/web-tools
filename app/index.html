@@ -2518,9 +2518,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 <!-- Toolbox: page actions, zip/offline export, component/script/console tabs.
      dist/web-tools.js's self-boot already runs fab.js (Alpine.data('fab', …)
      registered before Alpine starts), so this is only a mount point. -->
-<!-- Hidden, not unmounted, under a framed full app (fullAppFramed), which
-     brings a toolbox of its own. -->
-<div x-show="!fullAppFramed"><div x-data="fab()" data-path="app/index.html"></div></div>
+<!-- Shown under a framed full app too: a framed page's own fab yields to this
+     one (fab.js, the framed guard), so hiding it left a full app with none. -->
+<div x-data="fab()" data-path="app/index.html"></div>
 
 <script>
 window.TOKEN = '🎟️GitHubToken';
@@ -9278,8 +9278,8 @@ function app(){ return {
   get fullAppExit(){
     // PROTOTYPE (inquiry full-app-address-q2zvuy, question 1 B): an app view
     // that is a full app no longer leaves. It stays at ?app= and frames edge
-    // to edge with this shell's header, sidebar and fab hidden
-    // (fullAppFramed), so the two shells do not stack. A project's App pane
+    // to edge with this shell's header and sidebar hidden (fullAppFramed), so
+    // the two shells do not stack. The fab stays, as the one Web Tools control. A project's App pane
     // still leaves, since it sits inside a repo's own chrome.
     if (this.view === 'app') return '';
     if (this.view === 'project' && this.projectPane === 'app') {
@@ -9288,7 +9288,7 @@ function app(){ return {
     return '';
   },
   // An app view that is a full app, framed with the shell's chrome hidden.
-  // Read by the header, the sidebar and the fab mount.
+  // Read by the header and the sidebar.
   get fullAppFramed(){
     const v = this.view === 'app' && this.appView;
     return !!v && this.isFullApp(v.repo, v.path);
