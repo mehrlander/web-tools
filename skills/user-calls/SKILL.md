@@ -24,12 +24,14 @@ Say "user call": "call" alone also means an API call or a tool call.
 
 ```
 python3 user-call.py add < call.json             # validate, stamp, commit to main; prints the call's path
+python3 user-call.py add --replaces <id> < call.json   # file a call that folds in an open call's edits, and close that call as Replaced
 python3 user-call.py link <id> [--at REPO@REF]   # the address of the call's page
 python3 user-call.py answers <id>                # what the owner answered, with each edit's decision and note, then the notes on the call
 python3 user-call.py patch <id> | git apply      # a documentation answer's patch, in a checkout of the file's repo
 python3 user-call.py close <id> <answer> [note]
 python3 user-call.py list [session]              # open calls, newest first
 python3 user-call.py held                        # open documentation calls whose edits wait on a claude/docs-<topic> or claude/docs/<folder> branch, by branch
+python3 user-call.py brief [session]             # open calls, grouped by the inquiry each one names in inquiry_record; with a session, also its count of documents awaiting sign-off
 python3 user-call.py edits --base REF FILE       # a documentation call's edits, FILE against its text at REF
 python3 user-call.py edits --old A --new B       # the same, from two copies
 python3 user-call.py review <call.json> <document> --spans   # before a critic run: the edits as line ranges E1, E2, ...
@@ -44,7 +46,9 @@ python3 user-call.py review <call.json> --answers <change> <trips> | --kept <tri
 ## Key insights
 
 - **File a call only for a decision that is the owner's to make.** Tidy a PR, split work or rename a thing within the task, then report it. A call that offers a choice the session could have made is not ready.
-- **Write for a glance:** one plain question, and answers short enough for a button. Put the reasoning and evidence in the materials.
+- **Set the kind by the owner's act on the page.** Approving or revising wording is a `documentation` call; choosing a direction among options is a `decision` call. When a decision settles into a drafted edit, replace the decision call with a documentation call whose `why` names the decision.
+- **Write for a glance:** one plain question, and answers short enough for a button. Fill the contract's [summary fields](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#summary-fields), `addresses` among them. Put the reasoning and evidence in the materials.
+- **One open documentation call per document.** `add` refuses a second one on the same document, on any branch. File one call that holds every pending edit to the document, against main, with `--replaces <old id>`.
 
 ## Bundled
 
