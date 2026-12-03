@@ -32,6 +32,15 @@ The owner raised the question in the Content standing session on 2026-12-02, aft
 - The owner, in the Content standing session ([39b6c9ca](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP)), 2026-12-02 22:27Z: "Does this page have unlanded work? I see currently there is no hover or interaction on the diagram but I think clearly I would have been looking for that and I vaguely recall working on it. Do you see anything unlanded?"
 - The owner, same session, 2026-12-02 22:50Z: "Ok interesting. Well we would like the diagram to be interactive, and I assume there was insight in that direction on the prior branch. Yes please draw from what it did and adjust as needed to move ahead with the interactive features of the diagram so we can see more relevant information together with it. We can make that an inquiry if it is hepful, to focus on working through the diagram and related modeling, which I think would also benefit from attention. I looked in part to see if we use the term \"layout\" with our UI glossary there."
 
+## Positions
+
+- **Content standing session (lead), 2026-12-03, questions 1 to 5** ([39b6c9ca](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP)).
+  1. The figure adopts the codebook's names, Frame and Body, with Chrome and Content kept as the gloss in each mark's tip. The codebook is where pages are coded and counted; the figure explains it, so it should not name the same thing differently.
+  2. (A): the figure's Unit becomes Object, the `form` field's "one object", and "unit" stays the codebook's whole view, tab or page.
+  3. Strip is redrawn as the swiper patterns it stands for (`body:header-swiper`, `body:linked-swiper`), which have rows. Collection maps to the list family of Body patterns. Shell, Page and Overlay stay plain labels until a dimension or code exists for them; a registry row made only to give a mark a hover would be a registry entry with no coding behind it.
+  4. Keep "pattern" as the code's name. "Layout" goes into the Body dimension's gloss ("the page's main layout") so a reader searching for it lands there, without a second term for the same thing.
+  5. The per-pattern sketches with numbered parts, shown in [web-tools#1719](https://github.com/mehrlander/web-tools/pull/1719)'s detail pane when a pattern is picked. The parts table comes from `parts.csv` rather than being drawn again.
+
 ## Landing
 
 - [web-tools#1719](https://github.com/mehrlander/web-tools/pull/1719): each mark a registry row defines answers a hover with its definition and a tap with a detail (definition, test, and the pages coded with it, or a dimension's codes with counts). Open draft, read 2026-12-02.
@@ -43,3 +52,4 @@ The owner raised the question in the Content standing session on 2026-12-02, aft
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's suggestion; Content leads. The interactive step is on `claude/model-diagram-interactive`. Next: Content records a position on questions 1 to 5; the owner reviews the interactive branch.
+- 2026-12-03: The Content standing session, lead, recorded its position on questions 1 to 5: codebook names with the figure's as gloss, Object for the figure's Unit, Strip redrawn as the swiper patterns, "layout" in the Body gloss only, and #1267's sketches in #1719's detail pane. Next: the owner rules on questions 1 to 5 with #1719's review; Content then makes the agreed changes on that branch.
