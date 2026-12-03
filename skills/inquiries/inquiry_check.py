@@ -29,6 +29,9 @@ section, and prints records with a score above 0, highest first.
              merged or closed
   link       a relative link to a record that is not in tracker/inquiries/
   reciprocal a record this one's Related names that never links back
+  call       an open user call whose inquiry_record names this record, in
+             user-calls/ beside tracker/, that its Decisions section does not
+             list by id
 --offline skips the pr and branch checks. After the open records, `state`
 lists each draft record with its lead and the date and age of its last log
 entry.
@@ -99,6 +102,23 @@ def parse(path):
     return {"id": front.get("id", path.stem), "file": path.name, "front": front, "text": text,
             "title": front.get("title", ""), "goal": goal, "order": order,
             "sections": {k: "\n".join(v) for k, v in sections.items()}, "log": log}
+
+
+def open_calls(root):
+    """The open user calls in the checkout's user-calls/ folder that name an
+    inquiry record, as {record id: [call id, ...]}."""
+    out = {}
+    for f in sorted((root / "user-calls").glob("*.json")):
+        try:
+            c = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(c, dict) or c.get("status") != "open":
+            continue
+        rid = str(c.get("inquiry_record") or "").split("#", 1)[0]
+        if rid:
+            out.setdefault(rid, []).append(str(c.get("id") or f.stem))
+    return out
 
 
 def records(root):
@@ -252,7 +272,8 @@ def age_text(row):
     return f"last log entry {row['logged']}, {row['age']} day{'' if row['age'] == 1 else 's'} ago"
 
 
-def state(recs, days, offline, today):
+def state(recs, days, offline, today, calls=None):
+    calls = calls or {}
     ids = {r["id"] for r in recs}
     links = {r["id"]: set(REL.findall(r["text"])) - {r["id"]} for r in recs}
     named = {r["id"]: set(REL.findall(r["sections"].get("Related", ""))) - {r["id"]} for r in recs}
@@ -278,6 +299,10 @@ def state(recs, days, offline, today):
                 probs.append(f"link: {target}.md is not in tracker/inquiries/")
             elif target in named[r["id"]] and r["id"] not in links[target]:
                 probs.append(f"reciprocal: {target} does not link back")
+        listed = r["sections"].get("Decisions", "")
+        for cid in calls.get(r["id"], []):
+            if cid not in listed:
+                probs.append(f"call: open user call {cid} names this record; ## Decisions does not list it")
         if not offline:
             for line in r["sections"].get("Landing", "").splitlines():
                 for n, said in claims(line):
@@ -337,7 +362,7 @@ def main():
         for row in rows:
             print(f"{row['id']}: {row['title']} (draft, {age_text(row)})")
         return
-    rep = state(recs, a.days, a.offline, today)
+    rep = state(recs, a.days, a.offline, today, open_calls(root))
     drafted = drafts(recs, today)
     if a.json:
         print(json.dumps({"problems": rep, "drafts": drafted}, indent=1)); return
