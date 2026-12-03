@@ -46,7 +46,7 @@ Don't hand-edit a file the hook writes; edit the source and let the hook refresh
 
 The tracker for repo-wide work (conventions, build tooling, docs, environment) lives in web-tools-private, at [`tracker/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker): tasks, board, assessments and inquiry records. Follows [`docs/TRACKER.md`](docs/TRACKER.md).
 
-- **Placement:** a single tracker, no registry. Commit tracker changes to web-tools-private's `main`, and do not create `tracker/` in this repo.
+- **Placement:** a single tracker, no registry. Commit tracker changes to web-tools-private's `main`. Do not create `tracker/` in this repo.
 - **Board generator:** the [`build-board.py`](skills/tasks/build-board.py) call in the [`tasks`](skills/tasks/SKILL.md) skill's commit recipe, run in the web-tools-private checkout.
 
 ## Registries
