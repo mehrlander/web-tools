@@ -1,13 +1,13 @@
 ---
 name: inquiries
-description: "Open, keep and tend inquiry records, the files in tracker/inquiries/ that each hold one question several sessions take positions on. Use before opening an inquiry, when asked to lead one or to add a position to one, when work under way may answer an open inquiry, and on a tend pass over the records."
+description: "Open, keep and tend inquiry records, the files in web-tools-private's tracker/inquiries/ that each hold one question several sessions take positions on. Use before opening an inquiry, when asked to lead one or to add a position to one, when work under way may answer an open inquiry, and on a tend pass over the records."
 ---
 
 # inquiries
 
 ## Premise
 
-An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools/tree/main/tracker/inquiries), committed to `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps and closes the record; the owner decides its questions. Sessions picking up the question read it, the Web Tools app's Inquiries view (`?view=inquiries`) lists it, and [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
+An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries) in `mehrlander/web-tools-private`, committed to that repository's `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps and closes the record; the owner decides its questions. Sessions picking up the question read it, the Web Tools app's Inquiries view (`?view=inquiries`) lists it, and [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
 
 ## Open
 
@@ -76,4 +76,4 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
 
 ## Bundled
 
-- [`inquiry_check.py`](inquiry_check.py): `related`, `state`, `mint` and `pending <session>` (the drafts that session leads), run in a checkout of the repository; `--offline` skips GitHub, `--json` prints JSON.
+- [`inquiry_check.py`](inquiry_check.py): `related`, `state`, `mint` and `pending <session>` (the drafts that session leads), run in a web-tools-private checkout, or in a web-tools checkout with one beside it; `--offline` skips GitHub, `--json` prints JSON.
