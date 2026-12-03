@@ -8606,22 +8606,36 @@ function app(){ return {
         .observe(doc.documentElement, { childList: true, subtree: true });
     } catch (e) {}
   },
+  // KEYED ON THE FRAME'S DOCUMENT, NOT ITS WINDOW. A frame's first window
+  // holds the initial about:blank document, and the page that loads next may
+  // keep that Window object (a same-origin blob: page does, in Chromium) or get
+  // a new one, and whether listeners on a kept Window survive the new document
+  // is where engines may differ. A flag on the window said "wired" across that
+  // change, so where the listeners did not survive, the page took no link drop
+  // and nothing re-wired it (the owner's report over budget-drs, 2026-12-03,
+  // not reproduced in Chromium). So each load and each scan of the tree
+  // re-wires any frame whose document is not the one wired, first removing
+  // the listeners an earlier wiring left, so a kept Window never handles a
+  // drop twice.
   wireFrame(f){
-    if (f.__appDropHooked) return;
-    f.__appDropHooked = true;
-    const take = () => {
-      try {
-        const w = f.contentWindow;
-        if (!w || w.__appDropWired) return;
-        w.__appDropWired = true;
-        this.wireFrameDrop(w);
-        this.wireFrames(w.document);
-      } catch (e) {}
-    };
-    f.addEventListener('load', take);
-    take();
+    if (!f.__appDropTake) {
+      f.__appDropTake = () => {
+        try {
+          const w = f.contentWindow, d = w?.document;
+          if (!w || !d || w.__appDropDoc === d) return;
+          w.__appDropOff?.();
+          w.__appDropDoc = d;
+          w.__appDropOff = this.wireFrameDrop(w);
+          this.wireFrames(d);
+        } catch (e) {}
+      };
+      f.addEventListener('load', f.__appDropTake);
+    }
+    f.__appDropTake();
   },
+  // Returns a function that removes the listeners it added.
   wireFrameDrop(w){
+    const Ctl = w.AbortController || AbortController, ctl = new Ctl(), on = { signal: ctl.signal };
     const kept = (e) => e.defaultPrevented || !!e.target?.closest?.('[data-own-drop]')
       || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || !!e.target?.isContentEditable;
     const link = (e) => this.dragIsLink(e.dataTransfer);
@@ -8632,9 +8646,9 @@ function app(){ return {
       this._frameDrag = true;
       this._dragLink = true;
       if (!this._dragNote) this._dragNote = this.dragNote(e.dataTransfer);
-    });
+    }, on);
     // A null relatedTarget is the pointer leaving this frame's window.
-    w.addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); });
+    w.addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); }, on);
     w.addEventListener('drop', (e) => {
       clear();
       if (!link(e)) return;
@@ -8643,7 +8657,8 @@ function app(){ return {
       if (kept(e)) { console.info('[web-tools] a framed page kept a link drop:', w.location?.href); return; }
       e.preventDefault();
       this.takeAppDrop(e.dataTransfer);
-    });
+    }, on);
+    return () => ctl.abort();
   },
 
   // WHAT THE CUE CAN HONESTLY SAY MID-DRAG, which is less than it looks.
