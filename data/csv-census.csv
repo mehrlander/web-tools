@@ -64,7 +64,7 @@ docs/subjects.csv,9,7,2672,"[""key"",""label"",""needs"",""carrier"",""detect"",
 docs/tests-authored.csv,580,3,147235,"[""path"",""kind"",""protects""]"
 docs/tests.csv,580,6,500522,"[""path"",""test_count"",""method"",""runner"",""boot_smoke"",""test_names""]"
 docs/text-fields.csv,13,5,4165,"[""field"",""audience"",""gloss"",""use_when"",""instead_of""]"
-docs/themes.csv,135,7,40241,"[""a"",""b"",""w"",""rule"",""quoted"",""shingle"",""scanned""]"
+docs/themes.csv,135,7,39591,"[""a"",""b"",""w"",""rule"",""quoted"",""shingle"",""scanned""]"
 docs/tools.csv,5,2,190,"[""path"",""icon""]"
 docs/upstream-skills.csv,8,11,2473,"[""id"",""author"",""upstream"",""status"",""pinned"",""digest"",""rationale"",""seen"",""ours"",""held"",""group""]"
 docs/vocabularies.csv,253,6,26676,"[""registry"",""property"",""value"",""label"",""gloss"",""icon""]"
