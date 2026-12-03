@@ -63,7 +63,17 @@ def root_dir(given):
     if given:
         return Path(given)
     r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    return Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
+    top = Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
+    if (top / "tracker" / "inquiries").is_dir():
+        return top
+    for cand in (
+        top.parent / "web-tools-private" / "main",
+        top.parent / "web-tools-private-main",
+        top.parent / "web-tools-private",
+    ):
+        if (cand / "tracker" / "inquiries").is_dir():
+            return cand
+    return top
 
 
 def parse(path):
