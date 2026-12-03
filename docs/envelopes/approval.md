@@ -37,8 +37,6 @@ The gate reads the citation, resolves it to the verdict, and checks three things
 
 Both also read from `?query`, for a context that strips fragments.
 
-**In a frame, an approval cannot send its verdict.** Sending it needs the page's own origin and the viewer's token. A sandboxed frame withholds both. The page detects the frame and offers its direct address instead of failing at the moment of decision.
-
 ## What comes back
 
 The verdict is one JSON file, appended rather than mutated, because a decision is a fact about a moment:
