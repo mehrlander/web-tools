@@ -40,7 +40,7 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
           branch:'main',repo:'fixture/project',publication:'pushed',integration:'incorporated',changed:1,untracked:0,ignored:0,state:'ready'}]})};
     }
   };
-  browser.__shell = {REGISTRY_REPO:'fixture/private'};
+  browser.__app = {REGISTRY_REPO:'fixture/private'};
   const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js','lib/kits/local-work.js','lib/alpineComponents/local-work.js']);
   await tick(5);
   const host = browser.document.getElementById('local'), data = Alpine.$data(host);
