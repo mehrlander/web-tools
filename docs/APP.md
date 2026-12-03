@@ -90,12 +90,12 @@ Use `x-blob` with an `owner/repo[@ref]:path` address for exact files. It derives
 
 ## Shared gestures
 
-**Drop and paste.** A dropped or pasted link opens what it names. `wireAppDrop` and `wireAppPaste` read it through the rules in [`lib/kits/link-route.js`](../lib/kits/link-route.js), one row per rule in [routes-paste.csv](routes-paste.csv). A drop or paste that is not a link is staged. `window.StageIntake` interprets it. The Stage view then opens. The app's paste listener is the only window paste listener; do not add a second. On phones, the launcher menu and Stage's Paste button call `pasteAnywhere` → `StageIntake.takeClipboard`. Read the clipboard during the tap's user activation; await nothing first. Outside the app, the FAB parks clipboard content through `lib/kits/stage-handoff.js` for the app to collect at startup.
+**Drop and paste.** A dropped or pasted link opens what it names. `wireAppDrop` and `wireAppPaste` read it through the rules in [`lib/kits/link-route.js`](../lib/kits/link-route.js), one row per rule in [routes-paste.csv](routes-paste.csv). A drop or paste that is not a link is staged. `window.StageIntake` interprets the staged content. The Stage view then opens. The app's paste listener is the only window paste listener; do not add a second. On phones, the launcher menu and Stage's Paste button call `pasteAnywhere` → `StageIntake.takeClipboard`. Read the clipboard during the tap's user activation; await nothing first. Outside the app, the FAB parks clipboard content through `lib/kits/stage-handoff.js` for the app to collect at startup.
 
 **A page's own drops.** The app leaves a drop to the page in three cases:
 
 - a page or view handler prevented the drop;
-- the drop landed on a field;
+- the drop landed on an input, a text area, a select or an editable element;
 - on a page the app frames, the drop landed inside an element marked `data-own-drop`.
 
 **Expanded decks.** Swipe-deck takeovers fill the view pane at `lg` and above and the window below `lg`. CSS maps `--deck-left` and `--deck-top` at `lg` and above; `syncDeckFrame()` measures the header and decides whether the sidebar and header insets apply. Leaving the view calls the deck's `drop()` from `syncUrl()`.
