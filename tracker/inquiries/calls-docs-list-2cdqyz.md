@@ -56,7 +56,9 @@ The tab is [`lib/alpineComponents/docs-held.js`](https://github.com/mehrlander/w
 - [docs-observability-egsie4](docs-observability-egsie4.md): closed; built the Docs tab this record reworks.
 - [unclaimed-docs-i3r4dt](unclaimed-docs-i3r4dt.md): open; gives every governed document a program, which question 1 would show.
 - [list-grouping-crz1pn](list-grouping-crz1pn.md): open; the general grouping question that question 6 defers to.
+- [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md): open; shows a document's held edits on the document itself, the other way a reader reaches them.
 
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position. Next: the owner answers questions 1 to 5, or the Content standing session briefs a worker to prototype the lead's position on a branch for the owner to look at.
+- 2026-12-02: The Content standing session linked [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md). Next: the owner answers questions 1 to 5, or the Content standing session briefs a worker to prototype the lead's position on a branch for the owner to look at.

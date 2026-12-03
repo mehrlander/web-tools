@@ -37,6 +37,7 @@ Read 2026-12-02 08:55Z.
 ## Related
 - The [documentation-staging inquiry](doc-staging-9v46bw.md): the folder branches named above come from its decision.
 - [inquiry-process](inquiry-process-0pwst1.md): the inquiry process, one process this definition should cover.
+- [program-design-2640hf](program-design-2640hf.md): the inquiry opened 2026-12-03 on program design: concerns, areas, standing questions and the manager role.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
@@ -46,3 +47,4 @@ Read 2026-12-02 08:55Z.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1505's state corrected (closed; edits on web-tools#1578); web-tools#1568 and web-tools#1569 now pass `test`. web-tools#1564 merged 2026-11-30 20:16Z, so web-tools#1568's link to `skills/hooks/doc-route.py` resolves on `main`. Next: the owner rules on the open calls; nothing in this record waits on merge order any longer.
 - 2026-12-01: Added [inquiry-process](inquiry-process-0pwst1.md) to Related, by the Discovery standing session. Next: unchanged.
 - 2026-12-02: Closed by a Sessions worker; the Goal is met on `main`. Every program's manager.md describes each process in its charter's Processes table, the test enforces it, and `docs/CONSTELLATION.md` holds the one definition of a process. The processes still on folder branches add to programs that already meet the Goal; each lands through its own documentation calls and folder branch, listed under Landing, and the test checks each as it merges. Next: none for this record; Alignment closes web-tools#1477, whose edits moved to web-tools#1569.
+- 2026-12-03: The Testing standing session linked [program-design-2640hf](program-design-2640hf.md); its question 4 reopens the README and manager.md split. Next: unchanged.

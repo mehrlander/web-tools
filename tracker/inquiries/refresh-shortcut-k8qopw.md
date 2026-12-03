@@ -57,8 +57,12 @@ The owner raised it on 2026-12-02 while asking to remove the Inquiries view's he
 ## Related
 
 - [app-link-drop-jur75f](app-link-drop-jur75f.md): opened the same day. It also changes what the app does with a browser gesture (a drop), and both should leave the browser's own behavior one step away.
+- [page-changes-abbayb](page-changes-abbayb.md): open; also proposes a FAB sidebar section, a page's recent changes.
+- [view-search-9l12tr](view-search-9l12tr.md): open, same lead; the search contract (kinds by pattern, Ctrl+F, the magnifier, sidebar prefixes), the same shape this record proposes for refresh.
 
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position. Next: the Content standing session surveys the refresh controls and tests whether Chrome and Safari let a page take Ctrl or Cmd+R, then reports to the owner.
 - 2026-12-02: Question 6 checked headless on `claude/activity-inquiries-first` ([web-tools#1706](https://github.com/mehrlander/web-tools/pull/1706), open draft): Ctrl+F focuses the find pill on the Inquiries and Sessions panes. The pull request also removes the Inquiries header row and its refresh button, so that pane is the first with no refresh control. Next: the Content standing session surveys the refresh controls and tests whether Chrome and Safari let a page take Ctrl or Cmd+R.
+- 2026-12-02: The Content standing session linked [page-changes-abbayb](page-changes-abbayb.md), which also proposes a FAB sidebar section. Next: the Content standing session surveys the refresh controls and tests whether Chrome and Safari let a page take Ctrl or Cmd+R.
+- 2026-12-02: The Search standing session linked [view-search-9l12tr](view-search-9l12tr.md), the search contract this record's refresh shortcut mirrors. Next: the Content standing session surveys the refresh controls and tests whether Chrome and Safari let a page take Ctrl or Cmd+R.

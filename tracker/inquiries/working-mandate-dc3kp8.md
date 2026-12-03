@@ -28,6 +28,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 
 ## Related
 - [compaction-conventions](compaction-conventions-11foo9.md): stages its edit to the same `skills/default/SKILL.md` on the same branch, web-tools#1576.
+- [program-design-2640hf](program-design-2640hf.md): the inquiry opened 2026-12-03 on program design: concerns, areas, standing questions and the manager role.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
@@ -35,3 +36,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-11-30: Next: the owner rules on both calls, best together, since web-tools#1563 edits web-tools#1562's text.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1562's state corrected (closed; the section is on web-tools#1576); compaction-conventions added to Related. Next: unchanged, the owner rules on both calls, best together.
 - 2026-12-02: Checked by a worker for the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)) against GitHub and web-tools-private `main`. Both calls the last entry awaited were closed as superseded on 2026-11-30; one call, `04ad1bc1-skills-default`, now asks for the section as compacted. Compared the section on `claude/docs/skills.default` with web-tools#1563's: the compaction is in, so web-tools#1563 holds nothing more. The initiative call `1d2b60e1-initiative-rows` is still open. Close conditions: the owner answers `04ad1bc1-skills-default` and web-tools#1576 merges; web-tools#1563 is closed unmerged; the relayed-mandate question is answered or dropped. Next: the owner answers `04ad1bc1-skills-default`; the Sessions standing session closes web-tools#1563 once the owner allows it.
+- 2026-12-03: The Testing standing session linked [program-design-2640hf](program-design-2640hf.md); its question 1 bears on what a standing session is for. Next: unchanged.
