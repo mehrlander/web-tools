@@ -15,8 +15,9 @@ the edit and again at every gate, so that each gate gives the same answer.
 WHAT IT PRINTS for PATH, inside the checkout that holds it:
   - whether PATH is documentation, by governing-docs.py beside this file (the
     one test; this script adds none of its own);
-  - the program whose `governs` list in .web-tools.json names it, with that
-    program's reviewers;
+  - the program whose `watches` list in a .web-tools.json (this checkout's or
+    one beside it, skills/programs/watches.py) names it, with that program's
+    reviewers;
   - the branch to edit it on: the staging branch that already holds it, else its
     folder's branch, FOLDER_PREFIX plus the folder with "/" written as ".";
   - files a test couples it with (COUPLED), where known;
@@ -288,12 +289,21 @@ class Checkout:
         return out
 
     def program(self, rel):
+        """The program whose `watches` list covers `rel` most closely, among the
+        declarations in this checkout and the checkouts beside it
+        (skills/programs/watches.py), or None."""
+        w = self.cache.get("watches")
+        if w is None:
+            mod = load("watches", os.path.join(HERE, "..", "programs", "watches.py"))
+            me = mod.slug(self.root)
+            w = self.cache["watches"] = (mod, me, [(p, mod.watched(p, s)) for s, _, p in mod.declarations(self.root)
+                                                   if p.get("status") != "proposed"])
+        mod, me, decls = w
         best = None
-        for p in self.manifest().get("programs") or []:
-            for g in p.get("governs") or [] if isinstance(p, dict) else []:
-                if rel == g.rstrip("/") or (g.endswith("/") and rel.startswith(g)):
-                    if best is None or len(g) > len(best[0]):
-                        best = (g, p)
+        for p, pairs in decls:
+            hit = mod.match(pairs, me, rel)
+            if hit is not None and (best is None or len(hit) > len(best[0])):
+                best = (hit, p)
         return best[1] if best else None
 
 
@@ -367,9 +377,9 @@ def text(r, me=None):
     p = r.get("program")
     if p:
         who = ", ".join(p.get("reviewers") or []) or "none declared"
-        lines.append(f"Governed by the {p.get('label') or p.get('name')} program; reviewers: {who}.")
+        lines.append(f"Watched by the {p.get('label') or p.get('name')} program; reviewers: {who}.")
     else:
-        lines.append("No program's governs list in .web-tools.json names it.")
+        lines.append("No program watches it.")
     lines.append(where_line(r))
     for b, why in sorted(r["holders"].items()):
         lines.append(f"  held on {b}: {', '.join(why)}")

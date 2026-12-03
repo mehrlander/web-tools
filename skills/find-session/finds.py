@@ -3,14 +3,16 @@
 
 A find is one ask of the owner's ("which session worked on X?") and what the
 search turned up. The Finds list is lists/finds.json in the registry repo
-(web-tools-private); its `asked` capability is drawn by lib/kits/lists.js. Each
+(web-tools-private), drawn as the Search view's Finds tab
+(lib/alpineComponents/search-view.js). Each
 entry adds `hits`, one row per thing found:
 
-  {"kind": "session|chat|inquiry|task|branch|pr|commit|file", "url": "…",
+  {"kind": "session|chat|inquiry|task|branch|pr|commit|file|page", "url": "…",
    "title": "…", "glyph": "…"}
 
 `glyph` is optional and only a session reads it: a standing session's seat
-emoji in place of 💬. The printed block draws each row by kind. A PR, a commit
+emoji in place of 💬. A page (a Web Tools address) is drawn as 🔷 and its
+title. The printed block draws each row by kind. A PR, a commit
 and a file take no glyph, because their ids (repo#n, a short hash, a path)
 already say what they are; a session and a chat are shown by title, so they
 carry one. The rows are capped at five.
@@ -44,9 +46,9 @@ for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
 
 LIST = "lists/finds.json"
-LIST_URL = "https://mehrlander.github.io/web-tools/app/?view=lists&tab=finds"
+LIST_URL = "https://mehrlander.github.io/web-tools/app/?view=search&tab=finds"
 FOUND = ("landed", "open", "chat", "dropped", "none")   # lib/kits/lists.js FOUND
-KINDS = ("session", "chat", "inquiry", "task", "branch", "pr", "commit", "file")
+KINDS = ("session", "chat", "inquiry", "task", "branch", "pr", "commit", "file", "page")
 CAP = 5
 
 
@@ -132,6 +134,8 @@ def row(hit):
         return f"🏷️ [{title or 'Chat'}]({url})"
     if kind in ("inquiry", "task"):
         return f"🎫 [{kind.capitalize()}: {title or url.rsplit('/', 1)[-1]}]({url})"
+    if kind == "page":
+        return f"🔷 [{title or 'Page'}]({url})"
     if kind == "branch":
         name = title or url.rsplit("@", 1)[-1]
         return f"🌿 [{name}]({url})"

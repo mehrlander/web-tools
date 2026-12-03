@@ -40,7 +40,7 @@ test('questions and the latest progress entry come from their sections', () => {
   assert.equal(R.parse('x.md', rec('x', 'open', '', '## Progress log\n')).questions, null);
 });
 
-test('order puts drafts first, then open, closed and dropped, each by program', () => {
+test('order puts drafts first, then open, closed and dropped', () => {
   const rows = [
     R.parse('a.md', rec('a', 'dropped', 'p', '')), R.parse('b.md', rec('b', 'open', '', '')),
     R.parse('c.md', rec('c', 'closed', 'q', '')), R.parse('d.md', rec('d', 'open', 'p', '')),
@@ -48,7 +48,7 @@ test('order puts drafts first, then open, closed and dropped, each by program', 
   ];
   const g = R.order(rows);
   assert.deepEqual(g.map((x) => x.status), ['draft', 'open', 'closed', 'dropped']);
-  assert.deepEqual(g[1].programs.map((p) => p.program), ['p', '']);
+  assert.deepEqual(g[1].rows.map((r) => r.id).sort(), ['b', 'd']);
   assert.equal(R.siblingId('tracker/inquiries/b-222222.md'), 'b-222222');
   assert.equal(R.siblingId('docs/APP.md'), '');
 });
@@ -59,14 +59,14 @@ test('a row is named by its name: key, else its id without the suffix', () => {
   assert.equal(R.parse('a-111111.md', named).name, 'short handle');
 });
 
-test('callIds reads both link forms; a row with a waiting call sorts first in its program', () => {
+test('callIds reads both link forms; inside a status the latest action sorts first', () => {
   const body = 'See [⚖️ one](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/fb0a43c1-default-read.json)'
     + ' and [two](https://mehrlander.github.io/web-tools/pages/session.html#id=28cc5a0f&user-call=inquiry-taken).';
   assert.deepEqual(R.callIds(body), ['28cc5a0f-inquiry-taken', 'fb0a43c1-default-read']);
   const older = R.parse('o.md', rec('o', 'open', 'p', body).replace('opened: 2026-12-01', 'opened: 2026-11-01'));
-  const newer = R.parse('n.md', rec('n', 'open', 'p', ''));
+  const newer = R.parse('n.md', rec('n', 'open', 'q', ''));
   assert.deepEqual(older.calls, ['28cc5a0f-inquiry-taken', 'fb0a43c1-default-read']);
-  assert.deepEqual(R.order([older, newer])[0].programs[0].rows.map((r) => r.id), ['n', 'o']);
-  older.waiting = ['fb0a43c1-default-read'];
-  assert.deepEqual(R.order([older, newer])[0].programs[0].rows.map((r) => r.id), ['o', 'n']);
+  assert.deepEqual(R.order([older, newer])[0].rows.map((r) => r.id), ['n', 'o'], 'no log: the opening date stands in');
+  older.latest = { date: '2026-12-02', line: 'Next: x.' };
+  assert.deepEqual(R.order([older, newer])[0].rows.map((r) => r.id), ['o', 'n'], 'a later log entry moves a record up');
 });

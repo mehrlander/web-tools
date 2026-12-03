@@ -9,7 +9,7 @@ export default async (page) => {
   await page.route('https://api.github.com/**', (route) => (UNSERVED.test(new URL(route.request().url()).pathname + '/')
     ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not Found"}' })
     : route.fallback()));
-  await page.evaluate(() => { window.TOKEN = 'local-preview'; window.__shell.goWaiting('', 'other'); });
+  await page.evaluate(() => { window.TOKEN = 'local-preview'; window.__app.goWaiting('', 'other'); });
   await page.waitForSelector('[data-waiting-call]', { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(3000);
 };

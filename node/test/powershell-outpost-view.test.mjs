@@ -157,7 +157,7 @@ window.FileCorrespondence = {
   checksUnder: async (repo, prefix) => checks.filter(c => c.repo === repo && c.path.startsWith(prefix)),
   reopen: async c => { shellCalls.push(['reopen', c.id]); },
 };
-window.__shell = {
+window.__app = {
   powershellOutpostItem: '', powershellOutpostTab: '',
   syncUrl() { shellCalls.push(['syncUrl']); },
   goStage() { shellCalls.push(['goStage']); },
@@ -229,7 +229,7 @@ test('mounts with the corpus grouped by area and the local areas beside it', () 
 test('selecting a file shows its destination and makes it the shell\'s correspondence target', async () => {
   data.select(FORMS);
   await settle();
-  assert.equal(window.__shell.powershellOutpostItem, FORMS);
+  assert.equal(window.__app.powershellOutpostItem, FORMS);
   assert.ok(shellCalls.some(c => c[0] === 'syncUrl'));
   assert.match(el.textContent, /Documents\\WindowsPowerShell\\Modules\\Forms\\Forms\.psm1/);
   assert.equal(data.statusOf(FORMS).label, 'Shipped, waiting to be adopted');
@@ -334,7 +334,7 @@ test('the record survives a reload, and GitHub moving turns it into "changed sin
   data.select(FORMS); await settle();
   assert.match(el.querySelector('[data-status-line]').textContent, /^Shipped, newer than the adopted copy · last adopted \d{4}-\d{2}-\d{2}$/);
   // A later copy that differs from the new revision contradicts the record.
-  await window.__shell.openCorrespondence({ repo: 'mehrlander/home', ref: 'main', path: FORMS }, 'something else\n', 'Forms.psm1', 'drop');
+  await window.__app.openCorrespondence({ repo: 'mehrlander/home', ref: 'main', path: FORMS }, 'something else\n', 'Forms.psm1', 'drop');
   await settle();
   data.askCheck(data.checks.find(c => !c.exact && !c.lineEndingsOnly));
   await data.confirmRecord();
@@ -1218,7 +1218,7 @@ test('a module or form opens whole from its name, and every name in it opens whe
     assert.deepEqual(heads().map(b => b.textContent.trim()), ['Forms', 'Bookmarks'], 'a module and a form, and no heading for a script folder');
     heads()[0].click(); await settle();
     await poll(() => data.resource === 'Modules/Forms' && !data.resBusy && data.resReach, 'the module did not read');
-    assert.equal(window.__shell.powershellOutpostItem, `${P}/app/Modules/Forms/`, 'the address names the folder');
+    assert.equal(window.__app.powershellOutpostItem, `${P}/app/Modules/Forms/`, 'the address names the folder');
     assert.match(el.querySelector('[data-resource-figure]').textContent, /^1 file · 3 functions( · (1 file|\d+ changes?) to adopt)?$/);
     assert.deepEqual([...data.resReachGroups.map(g => g.key + ':' + g.list.map(f => f.name).join())], ['outside:Import-Form', 'inside:Get-Helper', 'none:Show-Nothing']);
     assert.match(el.querySelector('[data-function] [data-caller]').textContent, /Profile\.ps1/, 'its caller, named');
@@ -1262,7 +1262,7 @@ test('a module or form opens whole from its name, and every name in it opens whe
     assert.ok(q('[data-control] a').find(b => b.textContent === 'Spare').className.includes('text-base-content/40'), 'a control the controller never names is dimmed');
     assert.match(el.querySelector('[data-resource-files]').textContent, /Bookmarks\.xaml\s*\+\s*Bookmarks\.ps1/);
     data.selectResource(''); await settle();
-    assert.equal(data.resource, ''); assert.equal(window.__shell.powershellOutpostItem, '');
+    assert.equal(data.resource, ''); assert.equal(window.__app.powershellOutpostItem, '');
   } finally {
     Object.assign(files, { [mp]: saved.manifest, [FORMS]: saved.forms, [CTL]: saved.ctl, [XAML]: saved.xaml, [PROFILE]: saved.profile });
     delete files[`${P}/data/loads.csv`]; advanceHead(); await data.reload();
@@ -1293,7 +1293,7 @@ test('the address names the selected file\'s tab: a link opens it, a click write
   new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/powershell-units.js'), 'utf8'))();
   const units = window.PowerShellUnits;
   window.PowerShellUnits = { ...units, compare: (a, b, o) => units.compare(a, b, { ...o, parser }) };
-  const mp = `${P}/data/outpost.json`, saved = { manifest: files[mp], profile: files[PROFILE] }, revision = 'e'.repeat(40), shell = window.__shell;
+  const mp = `${P}/data/outpost.json`, saved = { manifest: files[mp], profile: files[PROFILE] }, revision = 'e'.repeat(40), shell = window.__app;
   const loaded = async () => { await settle(); for (let i = 0; i < 50 && (data.sourceState === 'loading' || data.unitBusy); i++) await tick(2); await settle(); };
   const pop = async search => { window.history.pushState(null, '', search); window.dispatchEvent(new window.PopStateEvent('popstate')); await loaded(); };
   const at = (item, tab) => '?item=' + encodeURIComponent(item) + (tab ? '&itemtab=' + tab : '');
