@@ -534,21 +534,33 @@ def awaiting(repos, names, store, short):
         files = sorted(n for n in os.listdir(folder) if n.startswith(short + "-") and n.endswith(".json"))
     except OSError:
         files = []
-    latest = {}
+    calls = []
     for name in files:
         try:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
                 call = json.load(fh)
         except (OSError, ValueError):
             continue
+        if isinstance(call, dict):
+            calls.append({"slug": name[len(short) + 1:-5], **call})
+    return waiting(calls, repos, names, short)
+
+
+def waiting(calls, repos, names, short):
+    """awaiting's count and slug from the session's calls as parsed JSON, so
+    user-call.py's `brief` counts ✍️ the way this line does."""
+    latest = {}
+    for call in calls:
         if not isinstance(call, dict) or call.get("kind") != "documentation":
+            continue
+        if not str(call.get("id") or short + "-").startswith(short + "-"):
             continue
         named = re.fullmatch(r"([^/\s]+/[^@:\s]+)(?:@[^:\s]+)?:(\S+)", str(call.get("file") or ""))
         if not named:
             continue
         key, when = (named.group(1).lower(), named.group(2)), str(call.get("created") or "")
         if key not in latest or when >= latest[key][0]:
-            latest[key] = (when, call.get("status"), str(call.get("slug") or name[len(short) + 1:-5]))
+            latest[key] = (when, call.get("status"), str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
     open_calls = sorted((when, slug) for when, status, slug in latest.values() if status == "open")
     # A changed document that no call names waits too. Documents with the same
     # text in one checkout are one document: a copy the commit hook writes from

@@ -55,7 +55,7 @@ const shell = {
   refreshSessions(){ calls.push('sessions'); },
   refreshConfigs(){ calls.push('configs'); },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -132,7 +132,7 @@ test('nothing on the heading escalates, because nothing here is behind', () => {
 // ── The wiring, read out of the shell ──────────────────────────────────────
 // The view names a shell method by string, since the shell is not up when the
 // component registers. That is the right call and it is also unchecked at
-// runtime: `window.__shell?.[name]?.()` on a name nobody defines is a silent
+// runtime: `window.__app?.[name]?.()` on a name nobody defines is a silent
 // no-op behind an enabled button. So the name is checked here instead.
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
 const viewSrc = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'state-view.js'), 'utf8');
