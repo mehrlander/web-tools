@@ -7,7 +7,7 @@ description: "Open, keep and tend inquiry records, the files in web-tools-privat
 
 ## Premise
 
-An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries) in `mehrlander/web-tools-private`, committed to that repository's `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps and closes the record; the owner decides its questions. Sessions picking up the question read it. The Web Tools app's Inquiries view (`?view=inquiries`) lists it. [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
+An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries) in `mehrlander/web-tools-private`, committed to that repository's `main` the way a tracker task is. It holds one question that two or more sessions take positions on, what the owner decided, the pull requests that carry the decisions out, and a dated log. A lead session keeps and closes the record; the owner decides its questions. Sessions picking up the question read the record. The Web Tools app's Inquiries view (`?view=inquiries`) lists it. [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks its front matter.
 
 ## Open
 
@@ -45,7 +45,7 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 | `## Starting material` | optional: what a worker reads first |
 | `## Prior discussion` | the exchanges that raised the question: the owner quoted verbatim, each with its session and UTC time |
 | `## Positions` | per session or the owner: who, a link to the turn or message, the position; a revised position is a new dated entry |
-| `## Decisions` | what the owner settled: a [user call](../user-calls/SKILL.md) with its answer, or an owner message quoted with its time; a superseded user call stays, marked closed with the reason; an open user call names the record in its `inquiry_record` and is listed here, marked open |
+| `## Decisions` | what the owner settled: a [user call](../user-calls/SKILL.md) with its answer, or an owner message quoted with its time. A superseded user call stays, marked closed with the reason. An open user call whose `inquiry_record` names the record is listed here, marked open. |
 | `## Landing` | the pull requests and tasks that carry out the decisions, each with its state and when that state was read: `Open draft`, `Merged <date>`, `Closed unmerged <date>` |
 | `## Related` | other records, tasks and files, each with one clause on how it bears |
 | `## Progress log` | dated entries, oldest first; always last |
