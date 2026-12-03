@@ -28,10 +28,11 @@ staging ref, refs/remotes/origin/claude/docs*, changes PATH against the default
 branch and that branch has an open pull request. Both are read from local git
 objects: the store from its checkout's origin/main, the refs from their merge
 base. A missing store, a missing ref, or a ref with no merge base (a shallow
-clone) is reported and skipped, never guessed. The pull request state is the
-one network read, `gh api` once per staging branch per run (GH_TOKEN in CI);
-when it cannot be read, the branch still holds PATH and the output says so, so
-a failed read never widens what can be edited.
+clone) is skipped, never guessed, and the verdict line then says that holders
+may be unseen, so a check that passes without them says it passed blind. The
+pull request state is the one network read, `gh api` once per staging branch
+per run (GH_TOKEN in CI); when it cannot be read, the branch still holds PATH
+and the output says so, so a failed read never widens what can be edited.
 
 VERDICTS, and the exit status each gives:
   not-doc    0  not documentation
@@ -69,7 +70,9 @@ RULES = "https://github.com/mehrlander/web-tools/blob/main/"
 REVIEW = RULES + "skills/doc-craft/SKILL.md#review"
 
 # Pairs a test in web-tools' npm test requires to change together: (glob, glob,
-# test). A same-folder pair shares a folder branch already.
+# test). A same-folder pair shares a folder branch already. A pair is named only
+# while the other file exists, so a program whose manager.md has been folded into
+# its README.md has no coupling.
 COUPLED = [("programs/*/README.md", "programs/*/manager.md", "node/test/programs-manifest.test.mjs")]
 
 # The steps in force. Each line names the rule that owns it; this script states
@@ -163,6 +166,8 @@ class Checkout:
     def __init__(self, root):
         self.root = root
         self.notes = []
+        self.blind = []     # what was not read, so holders may be unseen
+        self.in_ci = False  # CI never reads the private store, by design
         url = (git(root, "remote", "get-url", "origin") or "").strip()
         m = re.search(r"([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
         self.repo = f"{m.group(1)}/{m.group(2)}" if m else ""
@@ -200,7 +205,11 @@ class Checkout:
             return self._calls
         found = store_calls(self.root)
         if found is None:
-            self.notes.append("No user-call store checkout was found, so open calls were not read.")
+            if self.in_ci:
+                self.blind.append("open user calls are not read in CI")
+            else:
+                self.notes.append("No user-call store checkout was found, so open calls were not read.")
+                self.blind.append("open user calls were not read")
             return self._calls
         for c in found:
             if c.get("status") != "open":
@@ -233,6 +242,7 @@ class Checkout:
             for p in out.split():
                 self._refs.setdefault(p, []).append(ref[len("refs/remotes/origin/"):])
         if unread:
+            self.blind.append(f"{len(unread)} staging ref(s) have no merge base here")
             self.notes.append(f"{len(unread)} staging ref(s) have no merge base here (a shallow clone), so only "
                               "user calls show what they hold; doc-route.py --fetch deepens the clone.")
         return self._refs
@@ -287,7 +297,9 @@ class Checkout:
         return best[1] if best else None
 
 
-def couplings(rel):
+def couplings(rel, root=None):
+    """(other, test) for each COUPLED pair `rel` belongs to whose other file
+    exists under `root` (every pair when `root` is None)."""
     out = []
     for a, b, t in COUPLED:
         for x, y in ((a, b), (b, a)):
@@ -296,7 +308,8 @@ def couplings(rel):
                 other = y
                 for g in m.groups():
                     other = other.replace("*", g, 1)
-                out.append((other, t))
+                if root is None or os.path.exists(os.path.join(root, other)):
+                    out.append((other, t))
     return out
 
 
@@ -314,7 +327,7 @@ def route(co, rel, branch=None, staged=False):
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
     r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
-             coupled=couplings(rel), notes=list(co.notes))
+             coupled=couplings(rel, co.root), notes=list(co.notes), blind=list(co.blind))
     if branch is None or branch == co.default or branch in ("main", "master"):
         verdict, target = "main", (others[0] if len(others) == 1 else here)
     elif len(others) > 1 or (others and branch in holders):
@@ -341,7 +354,9 @@ def where_line(r):
         "main": f"Do not edit it on {b}. Edit it on {t}.",
         "elsewhere": f"{t} already holds it. Edit it there, not on {b}; edits accumulate on that branch until it merges.",
         "double": f"More than one branch holds it ({held}). Add no edit until the owner names the one to keep.",
-    }[v] + (f" ({REVIEW})" if v in ("unstaged", "main", "elsewhere", "double") else "")
+    }[v] + (f" ({REVIEW})" if v in ("unstaged", "main", "elsewhere", "double") else "") + (
+        f" Holders may be unseen ({'; '.join(r['blind'])}), so this verdict was reached blind."
+        if r.get("blind") else "")
 
 
 def text(r, me=None):
@@ -432,6 +447,7 @@ def ci(base, head, branch):
     trailer, which may still be approved by a user call CI cannot read."""
     co = Checkout(".")
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
+    co.in_ci = True
     rows = [l.split("\t") for l in (git(co.root, "diff", "--name-status", "--find-renames", f"{base}...{head}")
                                     or "").splitlines()]
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""

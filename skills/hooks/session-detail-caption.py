@@ -3,7 +3,7 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
     `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
@@ -29,8 +29,8 @@ age are each a code span of their own, with plain unit letters. A zone that
 cannot be loaded gives UTC in 24-hour time and a plain Z, as 11/14 18:14Z.
 1d 2h is the time since the first of the owner's messages: 45m under an hour,
 7h under a day, 1d 2h after. ✍️1 counts the documents whose wording waits on
-the owner's sign-off (THE SIGN-OFF, below), linked to the session page's deck
-of calls. The changed ones are the files changed against main
+the owner's sign-off (THE SIGN-OFF, below), linked to the app's Calls view
+holding the session's calls. The changed ones are the files changed against main
 (`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
 are the checkout the project root is in and each folder directly under the
 root that holds a .git, that are documentation, by governing-docs.py beside
@@ -61,8 +61,9 @@ is not. ✍️ counts the paths whose latest call is open, whether or not the te
 above takes the path for documentation, and the changed documents no call
 names; documents with the same text in one checkout count once, so a copy the
 commit hook writes from its source goes with it. The ✍️ links the first open
-documentation call, `session.html#id=<short>&user-call=<slug>`, or with none
-open the session page alone. Without the archive there is no ✍️.
+documentation call in the Calls view,
+`app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`, or with none
+open that view without `call`. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
 part of the caption, names each of the session's calls that gained an answer
@@ -149,6 +150,7 @@ import time
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
+CALLS = "https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs"
 PROGRAMS = os.path.join("~", ".claude", "plugins", "marketplaces", "web-tools", ".web-tools.json")
 PILL_GAP = " \u00a0"
 TAIL = 400_000
@@ -768,8 +770,9 @@ def main():
     if age is not None:
         parts.append(f"`{elapsed(age)}`")
     if waiting:
-        deck = f"{PAGES}session.html#id={session[:8]}" + (f"&user-call={call}" if call else "")
-        parts.append(f"[✍️{waiting}]({deck})")
+        short = session[:8]
+        calls = f"{CALLS}&session={short}" + (f"&call={short}-{call}" if call else "")
+        parts.append(f"[✍️{waiting}]({calls})")
     program = standing(os.environ)
     parts.append(f"[`‹⋯›`]({PROGRAM.rsplit('=', 1)[0]}={program['name'] if program else 'sessions'})")
 
