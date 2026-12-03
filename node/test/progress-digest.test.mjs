@@ -13,9 +13,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { repoRoot } from '../repo-root.mjs';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const script = path.join(repoRoot, 'python/progress-digest.py');
 const root = mkdtempSync(path.join(tmpdir(), 'progress-digest-'));
 const hub = path.join(root, 'hub'), priv = path.join(root, 'private');
