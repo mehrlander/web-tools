@@ -23,7 +23,7 @@ First read the owner's rulings, the [notes](../../skills/notes/SKILL.md) address
 | Find a session | the owner or a session asks for an earlier session |
 | Open calls | the owner or a session asks which user calls and stalled handovers are waiting on the owner or hold an unmerged answer |
 | Session cost | the owner or a session asks what one session, or the sessions of a day or a repository, cost |
-| Session survey | the owner asks for a view across open sessions: their open items, the links between them and next steps; the form is in [`survey.md`](survey.md) |
+| Session survey | the owner asks for a view across open sessions: their open items, the links between them and next steps |
 
 ### Find a session
 
@@ -33,7 +33,7 @@ Follow the [find-session](https://github.com/mehrlander/web-tools/blob/main/skil
 
 Check every open user call ([`forms/README.md`](../../docs/forms/README.md)) unless the question narrows the sweep to repositories or a session window. Read three sources, starting with the `user-calls/` folder:
 
-- **User calls:** [`user-calls/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls) in web-tools-private holds each call's `.json` record (`kind`, `status`, `session` and target file or pull request) and any `.answers.jsonl` picks recorded from a choice board.
+- **User calls:** [`user-calls/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls) in web-tools-private holds each call's `.json` record (`kind`, `status`, `session` and target file or pull request) and any `.answers.jsonl` picks the owner recorded on the call's page.
 - **Pull requests and branches:** GitHub pull request state and comments on the branch behind each call show whether an answered call was applied and merged, sits unapplied on an open branch, or belongs to a pull request already closed.
 - **Trackers and session records:** [`board.csv`](../../tracker/board.csv) (rows with a non-empty `awaiting` field) and the originating session record in [`sessions/`](https://github.com/mehrlander/web-tools-private/tree/main/sessions) in web-tools-private supply the surrounding task and branch context.
 
@@ -48,7 +48,7 @@ Return one line for each open call, answered-but-unmerged call, or awaiting task
 Inputs: a session id, or a day or a repository whose sessions to price. Without a session id, find the sessions first, as [Find a session](#find-a-session) describes. Read each session's usage file in web-tools-private, `sessions/usage/YYYY/MM/<day>-<session id[:8]>.json`, whose fields [`usage.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/usage.py) states. Report two totals from the file:
 
 - **Reported total:** `harness_cost`, Claude Code's own dollar figure for the session and its agents, or null.
-- **Priced total:** the tokens per prompt and model, priced by `SessionUsage.fromExtract` in [`session-usage.js`](../../lib/kits/session-usage.js). The priced total runs below the reported total, which also counts calls the transcript does not record.
+- **Priced total:** the tokens per prompt and model, priced by `SessionUsage.fromExtract` in [`session-usage.js`](../../lib/kits/session-usage.js). The priced total runs below the reported total. The reported total also counts calls the transcript does not record.
 
 Return one line per session, newest first, with the sum of each total last:
 
@@ -66,7 +66,7 @@ Follow [`survey.md`](survey.md), which defines the survey's inputs, output and g
 
 | Area | Measure | Working means |
 | --- | --- | --- |
-| Reply | web-tools-private `state/closings.json` on the `background` branch: the closing state each turn ends on, by day | the share of Choice needed closings falls, and a reply whose path is already clear closes on Ready to continue |
+| Reply | web-tools-private [`state/closings.json`](https://github.com/mehrlander/web-tools-private/blob/background/state/closings.json) on the `background` branch: the closing state each turn ends on, by day | the share of ⚖️ Choice needed closings falls, and a reply whose path is already clear closes on 🟢 Ready to continue ([closing states](../../docs/CONVERSATION.md#every-reply)) |
 
 ## Reviewers
 
