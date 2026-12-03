@@ -66,7 +66,7 @@ Follow [`survey.md`](survey.md), which defines the survey's inputs, output and g
 
 | Area | Measure | Working means |
 | --- | --- | --- |
-| Reply | web-tools-private [`state/closings.json`](https://github.com/mehrlander/web-tools-private/blob/background/state/closings.json) on the `background` branch: the closing state each turn ends on, by day | the share of ⚖️ Choice needed closings falls, and a reply whose path is already clear closes on 🟢 Ready to continue ([closing states](../../docs/CONVERSATION.md#every-reply)) |
+| Reply | web-tools-private [`state/closings.json`](https://github.com/mehrlander/web-tools-private/blob/background/state/closings.json) on the `background` branch: the closing state each turn ends on, by day | the share of ⚖️ Choice needed closings falls. A reply whose path is already clear closes on 🟢 Ready to continue ([closing states](../../docs/CONVERSATION.md#every-reply)) |
 
 ## Reviewers
 
