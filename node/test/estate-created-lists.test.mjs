@@ -456,6 +456,45 @@ test("an ask's row traces where it was asked to where its answer stands, and ope
   data.leaveList();
 });
 
+// A find logged by finds.py carries `hits`, and its row draws them in place
+// of the note: glyph by kind, the title as a link, five rows, then "+N more".
+// Opening the row draws them all.
+test("a find with hits draws one row per hit in place of its note", async () => {
+  seed();
+  const pr = (n) => ({ kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/' + n });
+  FILES['lists/finds.json'] = json({ title: 'Finds', icon: 'binoculars', capabilities: ['asked'], items: [
+    { id: 'f3', text: 'Dropping links onto the app', note: 'derived from hits', found: 'landed', session: 'a5dce315',
+      asked: { standing: 'Search' }, created_at: '2026-12-03T02:17:39.699Z', ask: 'Which session did link drop?',
+      hits: [{ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content standing session' },
+             { kind: 'commit', url: 'https://github.com/mehrlander/web-tools/commit/208b1364652fb0b81b9cc3338f88b73ef1b6480f', title: 'drop' },
+             pr(1), pr(2), pr(3), pr(4), pr(5)] },
+  ] });
+  window.__shell.view = 'lists';
+  await data.loadCreatedLists(reg());
+  data.goList('finds');
+  data.createdLists = [...data.createdLists];
+  await settle();
+
+  const row = rowOf('Dropping links onto the app');
+  assert.equal(row.querySelector('[data-part="note"]').style.display, 'none', 'the rows stand in for the note');
+  assert.equal(row.querySelector('[data-part="found-label"]').textContent, 'Landed', 'the state is named, with no note to follow');
+  const hits = () => [...row.querySelectorAll('[data-part="hit"]')];
+  assert.equal(hits().length, 5);
+  assert.equal(hits()[0].textContent.trim(), '💬Content standing session');
+  assert.equal(hits()[0].querySelector('a').getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca');
+  const commit = hits()[1].querySelector('a');
+  assert.equal(commit.textContent, '208b13646');
+  assert.ok(commit.className.includes('font-mono'), 'a hash is set in code font');
+  assert.equal(hits()[2].querySelector('a').textContent, 'web-tools#1');
+  assert.equal(row.querySelector('[data-part="hits-more"]').textContent, '+2 more');
+
+  row.querySelector('[data-part="read"] p').click();
+  await settle();
+  assert.equal(hits().length, 7, 'the open row draws every hit');
+  assert.equal(row.querySelector('[data-part="hits-more"]').style.display, 'none');
+  data.leaveList();
+});
+
 test('a list without the asked capability keeps its plain note and no trace', async () => {
   seed();
   FILES['lists/aphorisms.json'] = json({ title: 'Aphorisms', icon: 'quotes', items: [
