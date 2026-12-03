@@ -31,7 +31,7 @@ python3 user-call.py patch <id> | git apply      # a documentation answer's patc
 python3 user-call.py close <id> <answer> [note]
 python3 user-call.py list [session]              # open calls, newest first
 python3 user-call.py held                        # open documentation calls whose edits wait on a claude/docs-<topic> or claude/docs/<folder> branch, by branch
-python3 user-call.py brief [session]             # open calls for a reply: a block per inquiry_record, then those naming none, after the caption's ✍️ figure
+python3 user-call.py brief [session]             # open calls, grouped by the inquiry each one names in inquiry_record; with a session, also its count of documents awaiting sign-off
 python3 user-call.py edits --base REF FILE       # a documentation call's edits, FILE against its text at REF
 python3 user-call.py edits --old A --new B       # the same, from two copies
 python3 user-call.py review <call.json> <document> --spans   # before a critic run: the edits as line ranges E1, E2, ...
@@ -46,7 +46,7 @@ python3 user-call.py review <call.json> --answers <change> <trips> | --kept <tri
 ## Key insights
 
 - **File a call only for a decision that is the owner's to make.** Tidy a PR, split work or rename a thing within the task, then report it. A call that offers a choice the session could have made is not ready.
-- **Set the kind by the owner's act on the page.** Approving or revising wording is a `documentation` call; choosing a direction among options is a `decision` call. When a decision settles into a drafted edit, file a documentation call whose `why` names the decision, with `add --replaces` naming the decision call.
+- **Set the kind by the owner's act on the page.** Approving or revising wording is a `documentation` call; choosing a direction among options is a `decision` call. When a decision settles into a drafted edit, replace the decision call with a documentation call whose `why` names the decision.
 - **Write for a glance:** one plain question, and answers short enough for a button. Fill the contract's [summary fields](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#summary-fields), `addresses` among them. Put the reasoning and evidence in the materials.
 - **One open documentation call per document.** `add` refuses a second one on the same document, on any branch. File one call that holds every pending edit to the document, against main, with `--replaces <old id>`.
 
