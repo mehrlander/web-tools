@@ -265,3 +265,36 @@ test('a browser method takes no machine; a machine method takes only its own', (
   assert.equal(E.normalize({ id: 'x', note: 'n', dest: 'me/r:d', run: { script: 'me/r@main:c.js', method: 'console-enter' } }).run.venue, '');
   assert.match(v({ script: 'me/r@main:p.ps1', method: 'ise-f5', venue: 'iphone' }).error, /ise-f5 runs on lenovo or work-machine/);
 });
+
+// step-form: a person fills pages/shortcut-errand.html, and the page files the
+// result. What breaks without these: a request with no steps or a repeated step
+// id reaching the form; a grade saying green when a step was left unmarked; the
+// Stage linking the form without the branch bundle it runs.
+const STEP_RUN = { script: 'mehrlander/web-tools@main:pages/shortcut-errand.html', method: 'step-form',
+                   venue: 'iphone', outputReturn: 'self-filed' };
+const stepErrand = (steps) => E.normalize({ id: 'steps-1', note: 'Try two shortcuts', run: STEP_RUN,
+  dest: 'me/reg@background:errands/results', steps });
+
+test('a step-form errand needs steps, each with an id and something to do', () => {
+  assert.ok(E.validate(stepErrand([{ id: 'a', title: 'Run A', action: 'shortcuts://run-shortcut?name=A' }])).ok);
+  assert.match(E.validate(stepErrand([])).error, /needs steps/);
+  assert.match(E.validate(stepErrand([{ title: 'no id' }])).error, /needs an id/);
+  assert.match(E.validate(stepErrand([{ id: 'a', title: 'x' }, { id: 'a', title: 'y' }])).error, /repeat/);
+  assert.match(E.validate(stepErrand([{ id: 'a' }])).error, /title or an action/);
+});
+
+test('the steps grade is green only when every step went as expected', () => {
+  const steps = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.equal(E.stepsVerdict(steps, { a: { matched: 'yes' }, b: { matched: 'yes' }, c: { matched: 'yes' } }).level, 'green');
+  const v = E.stepsVerdict(steps, { a: { matched: 'yes' }, b: { matched: 'no' } });
+  assert.equal(v.level, 'amber');
+  assert.equal(v.text, '1 of 3 as expected; not as expected: b; unmarked: c');
+  assert.equal(E.stepsVerdict([], {}).level, 'red');
+});
+
+test('the form link carries the errand id and the opener\'s ref; a request url wins', () => {
+  assert.equal(E.formUrl({ id: 'steps-1' }), 'https://mehrlander.github.io/web-tools/pages/shortcut-errand.html?errand=steps-1');
+  assert.equal(E.formUrl({ id: 'steps-1' }, { use: 'claude/x' }),
+    'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@claude/x:pages/shortcut-errand.html&errand=steps-1');
+  assert.equal(E.formUrl({ id: 'steps-1', url: 'https://example.com/f' }), 'https://example.com/f');
+});

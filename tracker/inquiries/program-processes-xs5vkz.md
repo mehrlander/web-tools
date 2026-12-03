@@ -1,7 +1,8 @@
 ---
 id: program-processes-xs5vkz
 title: Describe each program's processes in its manager.md
-status: open
+status: closed
+closed: 2026-12-02
 initiative: process-structures
 program: alignment
 opened: 2026-11-30
@@ -25,14 +26,18 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - Open: [⚖️ Apply 1 edit to docs/CONSTELLATION.md?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/8873f981-process-definition.json), the definition of a process.
 
 ## Landing
-- Sessions: [web-tools#1475](https://github.com/mehrlander/web-tools/pull/1475) closed 2026-11-28; its edits waited in [web-tools#1505](https://github.com/mehrlander/web-tools/pull/1505), which closed unmerged 2026-11-30 09:41Z, emptied by the Sessions consolidation; they now wait on the folder branch `claude/docs/programs.sessions`, [web-tools#1578](https://github.com/mehrlander/web-tools/pull/1578), open draft.
-- Content: [web-tools#1474](https://github.com/mehrlander/web-tools/pull/1474) closed 2026-11-30; its edits moved to the folder branch [web-tools#1568](https://github.com/mehrlander/web-tools/pull/1568), open draft; `test` passes on its head as of 2026-12-01.
-- Alignment: [web-tools#1477](https://github.com/mehrlander/web-tools/pull/1477), open draft; the folder branch [web-tools#1569](https://github.com/mehrlander/web-tools/pull/1569), open draft; `test` passes on its head as of 2026-12-01.
-- Discovery: [web-tools#1565](https://github.com/mehrlander/web-tools/pull/1565), folder branch, open draft, CI passes; [web-tools#1551](https://github.com/mehrlander/web-tools/pull/1551), open draft, CI passes.
+Read 2026-12-02 08:55Z.
+- On `main`: each of the five programs (Alignment, Content, Discovery, Sessions, Testing) has a `## Processes` table in its charter and a matching heading per process in its manager.md, which [`programs-manifest.test.mjs`](https://github.com/mehrlander/web-tools/blob/main/node/test/programs-manifest.test.mjs) checks. The definition of a process is in [`docs/CONSTELLATION.md`](https://github.com/mehrlander/web-tools/blob/main/docs/CONSTELLATION.md), from [web-tools#1551](https://github.com/mehrlander/web-tools/pull/1551), merged 2026-12-02. Its call, `8873f981-process-definition`, closed Dropped, since `main` had rewritten the passage it anchored on.
+- Further processes waiting on folder branches, each under its own documentation calls:
+  - Sessions: [web-tools#1578](https://github.com/mehrlander/web-tools/pull/1578), open draft; the earlier calls were replaced by [⚖️ manager brief](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/28cc5a0f-programs-sessions-manager-survey.json) and [⚖️ charter](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/28cc5a0f-sessions-charter-survey.json), open.
+  - Content: [web-tools#1568](https://github.com/mehrlander/web-tools/pull/1568), open draft; [⚖️ manager](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c7a60459-content-manager-consolidated.json) and [⚖️ charter](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/84a39b3f-content-charter.json), open.
+  - Alignment: [web-tools#1569](https://github.com/mehrlander/web-tools/pull/1569), open draft; [⚖️ manager](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c145e062-alignment-manager.json) and [⚖️ README](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c145e062-alignment-readme.json), open. [web-tools#1477](https://github.com/mehrlander/web-tools/pull/1477) is still an open draft though its calls moved to web-tools#1569.
+  - Discovery: [web-tools#1565](https://github.com/mehrlander/web-tools/pull/1565), open draft; [⚖️ README](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/04ad1bc1-programs-discovery.json), open.
 
 ## Related
 - The [documentation-staging inquiry](doc-staging-9v46bw.md): the folder branches named above come from its decision.
 - [inquiry-process](inquiry-process-0pwst1.md): the inquiry process, one process this definition should cover.
+- [program-design-2640hf](program-design-2640hf.md): the inquiry opened 2026-12-03 on program design: concerns, areas, standing questions and the manager role.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
@@ -41,3 +46,5 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-11-30: Next: the owner rules on the open calls; Content merges web-tools#1568 after web-tools#1564, or drops the forward link until then.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1505's state corrected (closed; edits on web-tools#1578); web-tools#1568 and web-tools#1569 now pass `test`. web-tools#1564 merged 2026-11-30 20:16Z, so web-tools#1568's link to `skills/hooks/doc-route.py` resolves on `main`. Next: the owner rules on the open calls; nothing in this record waits on merge order any longer.
 - 2026-12-01: Added [inquiry-process](inquiry-process-0pwst1.md) to Related, by the Discovery standing session. Next: unchanged.
+- 2026-12-02: Closed by a Sessions worker; the Goal is met on `main`. Every program's manager.md describes each process in its charter's Processes table, the test enforces it, and `docs/CONSTELLATION.md` holds the one definition of a process. The processes still on folder branches add to programs that already meet the Goal; each lands through its own documentation calls and folder branch, listed under Landing, and the test checks each as it merges. Next: none for this record; Alignment closes web-tools#1477, whose edits moved to web-tools#1569.
+- 2026-12-03: The Testing standing session linked [program-design-2640hf](program-design-2640hf.md); its question 4 reopens the README and manager.md split. Next: unchanged.

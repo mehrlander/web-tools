@@ -1,155 +1,47 @@
-# Constellation architecture (portable kernel)
+# Constellation architecture
 
-The theory of what goes where, and why, across a set of related repos. This is
-the portable kernel: the principles that travel to any such set. The full,
-worked doctrine (with the account's own repos, the triggering cases, the history
-mechanics) lives in the private `home` repo at
-`created/2026-06-27-constellation-architecture.md`, with mechanics in the
-`2026-06-27-constellation-mechanics.md` companion. This file is the public,
-reusable statement; that one is the instance.
+The work this hub serves spans several GitHub repositories. This file says what the hub holds, what each repository holds, and how they connect.
 
-The Web Tools app's **Map** view applies it: its Distribution tab renders the
-crosswalk of what travels, and each repo's card sets the repo's own scope
-statement beside a live read of how far it carries the set.
+| Repository | Visibility | Holds |
+| --- | --- | --- |
+| [web-tools](https://github.com/mehrlander/web-tools) | public | the hub: the shared conventions, the skills, and the Web Tools app |
+| [web-tools-private](https://github.com/mehrlander/web-tools-private) | private | records the hub's tools write, such as session records |
+| [home](https://github.com/mehrlander/home) | private | a running log and standalone writing |
+| [budget-drs](https://github.com/mehrlander/budget-drs) and the other budget repositories | private | the work of one domain each |
 
-## The constraint that selects everything: the ephemeral fresh clone
+The app's [Map view](https://mehrlander.github.io/web-tools/app/?view=map) shows each repository's own statement of its scope.
 
-Every session starts from a fresh, ephemeral clone, in a container reclaimed
-afterward, holding a credential scoped to the repo being worked on. Nothing
-persists between sessions except what is committed, and nothing is reachable that
-the repo-scoped token cannot reach. The test for any structural question is:
-what does this look like when the repo is cloned cold by an agent with only its
-own credential? Mechanisms that need per-clone setup, a second credential scope,
-or a manual update step are the ones that fail quietly in this model.
+## The hub and each repository
 
-## Principle 1: commit discipline
+Shared rules live once, in the hub, and reach each repository as a Claude Code plugin, `portable`. The plugin loads the hub's rules and skills into every session ([MARKETPLACE.md](MARKETPLACE.md)). A repository subscribes with one block in its `.claude/settings.json`. The same block keeps it current. [`portable.csv`](portable.csv) indexes what the plugin contains.
 
-Committable is small, diffable source: text, code, markdown, small structured
-inputs that are the source of truth. Not committable is generated, large, or
-binary output. Keep the latter out by gitignore-and-regenerate (the default), an
-external store fetched on demand, or git-LFS in its one narrow case (a large,
-many-revision input a session usually does not need, with skip-smudge).
-"Regenerable" is safe only when the builder is committed and deterministic and
-the inputs are durably sourced; otherwise it is data loss with extra steps.
+Each repository holds its own work and a `CLAUDE.md` for rules that apply only there. Its `.web-tools.json` file declares its scope, projects, programs and research; [manifest.md](manifest.md) defines each field. Each repository writes its own; the hub reads and combines them. [estate-span.md](estate-span.md) lists which records reach across repositories.
 
-Commits follow two modes: GitHub flow, a branch and a pull request, for code,
-features, refactors and documentation; and Real-time, committed direct to `main`
-and pushed as you go, for shared state that concurrent sessions and tools rely on
-as live truth (task trackers, capture lists, session telemetry, crawl caches),
-because an ephemeral container cannot read a sibling session's unmerged branch.
-[`direct-to-main.csv`](direct-to-main.csv) lists each writer that commits to
-`main` this way and the paths it owns.
+## Why: the fresh clone
 
-## Principle 2: visibility is the (almost) only thing that forces a repo boundary
+A session starts from a fresh clone, holding only that repository's credential. A mechanism that needs per-clone setup, a second credential, or a manual update step breaks under that condition without an error.
 
-Once discipline rather than size keeps a repo clean, most reasons to split
-evaporate. "It got big" is first the commit rule's job; "it is a different
-topic" is first a folder's job. The one thing a folder cannot express is
-visibility: you cannot make one folder of a private repo public, or one folder
-of a public repo private. So the split rule is crisp: a repo boundary exists where a visibility
-boundary exists, and otherwise usually does not. Generalize "visibility" to the
-unit of publication and access (an independent collaborator set, release surface,
-or the option to open-source one part later) and it covers the near neighbors
-too.
+## When to add a repository
 
-A boundary can also be earned. A workspace that has grown into a big, discrete
-topic graduates to its own repo once it is cleaner and easier to work with as a
-distinct entity than mixed in with general work, as budget-drs did from home on
-2026-11-10. A new topic still starts as a folder.
+Add one only where visibility differs: public against private, a separate set of collaborators, or a part meant for later publication. A new topic starts as a folder. It may move to its own repository once it is easier to work with apart, as [budget-drs](https://github.com/mehrlander/budget-drs) did from [home](https://github.com/mehrlander/home).
 
-## Principle 3: bootstrapping and staying-in-sync are one operation
+## Where a document goes
 
-"How do we start a new repo from the same base" and "how do we keep repos
-current as conventions evolve" are the same question, answered by one mechanism.
-Commit the marketplace subscription block
-([MARKETPLACE.md](MARKETPLACE.md#how-to-subscribe)) into a new repo's
-`.claude/settings.json` and it pulls the current conventions on its first
-session. There is no separate initialize step to drift from the update step. The
-only thing ever copied is that block, the minimal thing that lets everything else
-be pulled; a repo cannot pull the mechanism by which it
-pulls.
+A workspace is a repository or a project folder in one. A markdown file belongs in one of four slots:
 
-## Principle 4: the repo owns its own story
+- `docs/`, at a workspace root;
+- a folder's `README.md`;
+- beside the files it describes;
+- `CLAUDE.md` or `AGENTS.md`, at a repository root.
 
-A repo's account of what it holds and why is a property of the repo, not of the
-set. It is stated on the repo's own terms and does not change when a sibling
-appears or disappears. Housing it centrally invites writing it comparatively, as
-differentiation, which rots the moment the roster changes. So each repo declares
-its own scope in its `.web-tools.json` `scope` field (see
-[`manifest.md`](manifest.md)); the cross-repo picture is a view that stacks those
-statements, never an authored central list.
+A file in none of the slots is a residual. As a document about one folder, it becomes that folder's `README.md`; as a document about the workspace, it moves to `docs/`. `npm run doc-placement` ([doc-placement.py](../python/doc-placement.py)) lists residuals.
 
 ## Projects and research
 
-A project gathers related work that needs an ongoing home. Its README states
-what belongs there. A tracker records the work to do when coordination across
-sessions needs one; a project does not need a tracker to exist. Repositories
-declare their projects in `.web-tools.json`, which the Map's Projects view and
-the project navigation both read.
+A project is a folder that gathers related work, declared under `projects` in the repository's `.web-tools.json` ([manifest.md](manifest.md)). Its `README.md` states what belongs there.
 
-A program is created to organize work and related resources around an ongoing
-concern. It has a folder of its own, `programs/<name>/`, whose README.md is its
-charter and where its material accumulates; the files it governs stay where they
-sit, declared under `programs` in `.web-tools.json`. A session takes on its
-manager role through `/portable:programs <name>`.
+A process organizes recurring work: what starts or paces it, the steps it follows, what it produces and, where useful, how to tell that it is working. Processes nest to any depth. A process is split into sub-processes when its parts start differently, produce different things, or will be measured or improved separately.
 
-Research keeps a question together with what was tried or gathered, the
-findings, and the material that lets someone inspect them. It lives outside
-`docs/`, in web-tools-private's `research/` or inside the project it serves,
-since most research reads private material; web-tools holds only the
-conventions. A small probe can stand alone. Continuing work can gain a project
-without losing the original findings or requiring a new name for every method.
+A program is a process with its own folder, declared under `programs` in `.web-tools.json` rather than as a project. The folder's `README.md` is the program's charter. The charter lists the files the program is responsible for keeping current, wherever they sit. Its Processes table lists the sub-processes. One long-running Claude session manages the program. The folder's `manager.md` gives that session each sub-process's steps, as the Discovery program's [manager.md](../programs/discovery/manager.md) does. A sub-process that accumulates material can gain its own folder inside the program's folder.
 
-The Map's Research view offers two entrances: **[Probes](probes.md)** test our tools,
-workflows, data, or assumptions, often by building something and trying it;
-**Exploration** gathers information from outside sources. These describe the
-inquiry's main direction. A mixed inquiry can stay together. Words such as
-experiment, benchmark, instrument, and lab remain ordinary descriptions, not
-additional filing categories.
-
-Each repository's `research` declarations name the retained accounts and their
-direction. The Map links to those accounts, whose own links reach scripts,
-workbooks, captures, and sources. Research is excluded from the Docs inventory;
-documentation can explain a finding we now rely on and link to the research.
-Historical captures keep their original bytes, with later corrections written
-in the surrounding account. Maintained tools stay with their callers.
-
-## Principle 5: documentation has four places, and everything else is a question
-
-Four slots. A markdown file in none of them is a **residual**. Research a repository
-declares sits outside all four, its `README.md` included, and is not a residual.
-
-| Slot | Holds |
-| --- | --- |
-| `docs/`, at a workspace root | documentation about the workspace |
-| `README.md`, in any folder | what that folder is |
-| beside the files it describes | a reference about that folder's own contents |
-| `CLAUDE.md` or `AGENTS.md`, at a repo root | the agent contract |
-
-A **workspace** is a repo, or a project folder inside one. A project that accumulates
-documents gets its own `docs/` rather than sending them up to the repo's, which is the
-same move as principle 2 one level down: a folder can express topic, and `docs/` is
-where it expresses genre.
-
-**`docs/` is the default and the third slot is narrow.** The third holds a reference
-whose subject is the files sitting with it, so it is decided by what the document is
-about, never by what moving it would cost. A folder that has quietly accumulated
-documents about the workspace is a `docs/` nobody made, whatever the inbound reference
-count says.
-
-The Web Tools project view reads the first slot: its Docs pill renders the
-workspace's `docs/README.md` above the mechanical listing (or `DOCS.md`, the older
-name, where that is all there is), and counts the markdown inside source packages
-(`data/source/`, `source-docs/`) rather than listing it, since a pull's provenance
-README is material, not documentation.
-
-A residual is a question, not a defect, and two answers close it: a document about one
-folder becomes that folder's `README.md`; a document about the workspace moves to its
-`docs/`. Where neither reading fits, leave it and say which it failed.
-
-Counted by [`python/doc-placement.py`](../python/doc-placement.py)
-(`npm run doc-placement`), which takes repo paths and reports the four slots plus the
-residual by directory. It sorts on basename shape, so it cannot separate the third slot
-from a file that drifted, and reports what else is in the directory instead: eight
-capitalised documents beside sixteen CSVs is a data-design folder documenting itself,
-one beside nothing is a document with nowhere to be. Advisory, never gates.
+Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.
