@@ -6,7 +6,7 @@
   "order": 11,
   "note": "Home of the Web Tools app, the browser tools and kits, and the portable conventions.",
   "scope": "The public hub: the Web Tools app, the browser tools and kits, and the portable conventions every repo pulls. Public on purpose, since conventions are not secret and a public hub is what lets private repos fetch them with no credentials at session start.",
-  "tracker": "tracker/board.md",
+  "tracker": "mehrlander/web-tools-private:tracker/board.md",
   "growth": "data/doc-growth/web-tools.json",
   "comments": "data/comments/web-tools.json",
   "stores": [
@@ -40,6 +40,16 @@
       "path": "pages/doc-growth.html",
       "title": "Doc Growth",
       "note": "This repo's markdown over time: every file a bubble, drifting right as it grows."
+    },
+    {
+      "path": "pages/repo-atlas.html",
+      "title": "Constellation Atlas",
+      "note": "Estate-wide treemap, packfile history bloat, cross-repo duplicates, and index hygiene from the daily daemon cache.",
+      "appView": true,
+      "viewLabel": "Constellation",
+      "icon": "ph-planet",
+      "order": 45,
+      "slug": "constellation"
     },
     {
       "path": "pages/approve.html",
@@ -80,12 +90,6 @@
   },
   "checks": [
     {
-      "kind": "tracker",
-      "path": "tracker/board.csv",
-      "staleAfterDays": 45,
-      "label": "tracker"
-    },
-    {
       "kind": "newer-than",
       "path": "data/checks-reading/explanations.csv",
       "sources": [
@@ -124,12 +128,26 @@
         ".claude-plugin/",
         ".githooks/",
         "plugins/",
-        "skills/agents/",
+        "skills/agents/closer.md",
+        "skills/agents/conservator.md",
+        "skills/agents/counterexample-hunter.md",
+        "skills/agents/novice-reader.md",
+        "skills/agents/owner-proxy.md",
+        "skills/agents/peeves-critic.md",
+        "skills/agents/radical-editor.md",
+        "skills/agents/source-historian.md",
+        "skills/agents/docent-critic.md",
+        "skills/agents/session-finder.md",
+        "skills/agents/work-caster.md",
+        "skills/agents/icons/",
         "skills/default/SKILL.md",
         "skills/tend/",
         "skills/user-calls/",
+        "skills/work-caster/",
         "skills/claude-errands/",
         "docs/harness.csv",
+        "docs/harness-tools.csv",
+        "docs/harness-limits.csv",
         "docs/context-sources.csv",
         "docs/agents.csv",
         "skills/manifest.csv",
@@ -161,7 +179,7 @@
         "pages/chat-results.html",
         "pages/passage-reader.html",
         "pages/audit-render.html",
-        "pages/inquiry.html",
+        "pages/shortcut-errand.html",
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/session-brief.js",
         "lib/alpineComponents/waiting.js",
@@ -189,6 +207,7 @@
         "?view=map&tab=skills",
         "?view=map&tab=harness",
         "?view=map&tab=events",
+        "?view=map&tab=tools",
         "?view=map&tab=scheduled",
         "?view=map&tab=set",
         "?view=map&tab=watch"
@@ -281,6 +300,8 @@
         "docs/themes.csv",
         "docs/glossary/terms.csv",
         "docs/glossary/senses.csv",
+        "skills/term-explorer/",
+        "skills/agents/term-explorer.md",
         "lib/kits/lists.js"
       ],
       "measures": [
@@ -318,7 +339,7 @@
         ] },
         { "name": "Session records and chats", "icon": "ph-chats-circle", "panels": [{ "kind": "views", "views": ["?view=sessions", "?view=chats"] }] },
         { "name": "Trackers", "icon": "ph-kanban", "panels": [
-          { "kind": "breakdown", "registry": "tracker/board.csv", "by": "status", "only": ["in-progress", "blocked", "backlog", "dormant", "done"],
+          { "kind": "breakdown", "repo": "mehrlander/web-tools-private", "registry": "tracker/board.csv", "by": "status", "only": ["in-progress", "blocked", "backlog", "dormant", "done"],
             "icons": { "in-progress": "ph-circle-half", "blocked": "ph-prohibit", "backlog": "ph-circle", "dormant": "ph-moon", "done": "ph-check-circle" } }
         ] },
         { "name": "Maps", "icon": "ph-map-trifold", "panels": [{ "kind": "breakdown", "registry": "programs/alignment/current/pages.csv", "by": "app", "icons": { "view": "ph-app-window", "full-app": "ph-browsers", "framed": "ph-frame-corners", "linked": "ph-link", "standalone": "ph-file-html" } }] },
@@ -339,6 +360,7 @@
         "skills/doc-craft/",
         "data/doc-growth/",
         "skills/html-style/",
+        "skills/agents/house-style-critic.md",
         "data/ui-units/codebook.md",
         "docs/kits.csv"
       ],
@@ -384,6 +406,7 @@
       "path": "programs/discovery",
       "governs": [
         "research/",
+        "skills/process-improvement/",
         "skills/scour/",
         "skills/wayback/",
         "skills/source-anchoring/",

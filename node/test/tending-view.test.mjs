@@ -52,7 +52,7 @@ class StubGH {
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="t" x-data="tending()"></div></body></html>` });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
-window.__shell = { REGISTRY_REPO: 'me/registry', hasToken: () => true, tendingTab: '', tendingItem: '', tendingRepo: '',
+window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, tendingTab: '', tendingItem: '', tendingRepo: '',
                    goTending(o = {}) { this.tendingTab = o.tab || ''; } };
 const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/notes.js', 'lib/kits/findings.js', 'lib/alpineComponents/tending.js']);
 const el = window.document.getElementById('t');

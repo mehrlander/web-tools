@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const window = {};
 // The URLs are RepoAddress.github's, which every page boots ahead of this kit.
@@ -109,4 +109,11 @@ test('a ref that is the default branch reaches neither the tracker nor the commi
   assert.equal(GL.url('me/r', 'commits', { ref: 'claude/x' }), 'https://github.com/me/r/commits');
   assert.equal(GL.url('me/r', 'commits', { ref: 'main', defaultRef: 'main' }),
     'https://github.com/me/r/commits');
+});
+
+test('a cross-repo tracker address resolves to the named repository and path', () => {
+  assert.equal(GL.pathUrl('mehrlander/web-tools', 'mehrlander/web-tools-private:tracker/board.md', 'claude/x'),
+    'https://github.com/mehrlander/web-tools-private/blob/HEAD/tracker/board.md');
+  assert.equal(GL.url('mehrlander/web-tools', 'tracker', { tracker: 'mehrlander/web-tools-private:tracker/board.md', ref: 'claude/x' }),
+    'https://github.com/mehrlander/web-tools-private/blob/HEAD/tracker/board.md');
 });

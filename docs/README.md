@@ -12,7 +12,7 @@ must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-24 by a skill, 45 by a page or component. The remaining 46 are
+27 by a skill, 45 by a page or component. The remaining 47 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -23,7 +23,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md) — the prose rules: qualify noun phrases, introduce before you refer, no em dashes
 - [`README.md`](README.md) — the docs folder's front door: the generated index of this registry
 - [`TRACKER.md`](TRACKER.md) — the opt-in cross-session project tracker: schema, ids, board
-- [`aims-initiatives.csv`](aims-initiatives.csv) — the five strategic initiatives the estate is pursuing
+- [`aims-initiatives.csv`](aims-initiatives.csv) — the six strategic initiatives the estate is pursuing
 - [`aims-goals.csv`](aims-goals.csv) — the five goals the estate's material is held to
 - [`aims-reading.csv`](aims-reading.csv) — the guided reading list Overview/Purpose offers a new reader
 - [`aims.json`](aims.json) — the mission sentence the estate's material serves; its goals and reading list moved to the two aims CSVs
@@ -38,6 +38,8 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`docs.csv`](docs.csv) — the documentation registry: what each file under docs/ is, on four axes
 - [`estate-span.md`](estate-span.md) *(measured)* — what the hub knows about the rest of the estate: the outbound/inbound asymmetry, the three shapes a governed area takes, and the 2026-08-20 measurement behind the span column
 - [`harness.csv`](harness.csv) — the harness registry: every script under node/, python/ and the platform folders (.githooks/, .github/workflows/, .claude/, skills/hooks/), its role, and how it is invoked
+- [`harness-limits.csv`](harness-limits.csv) — every limit observed in an assistant harness environment, with when it was recorded, last checked and retired
+- [`harness-tools.csv`](harness-tools.csv) — every tool each assistant harness offers the model, with the date it arrived and how that date was found
 - [`headless-vendoring.md`](headless-vendoring.md) *(orphan)* — building with CDN libraries and rendering headless where the CDNs are blocked
 - [`inbound.md`](inbound.md) *(measured, orphan)* — the inbound map: how work reaches a session, the push-versus-pull split across the estate's channels, and the one channel an outside agent can reach
 - [`ios-haptics.md`](ios-haptics.md) *(orphan)* — whether a web page can fire iPhone haptics on its own gesture: measured, and no
@@ -127,12 +129,11 @@ marked *(orphan)* below: nothing points at them except this index.
 ## docs/envelopes/schemas/profiles/
 
 - [`branch-review-v1.schema.json`](envelopes/schemas/profiles/branch-review-v1.schema.json) *(orphan)* — the branch-review profile schema
-- [`inquiry-v1.schema.json`](envelopes/schemas/profiles/inquiry-v1.schema.json) *(orphan)* — the inquiry profile schema
 - [`approval-v1.schema.json`](envelopes/schemas/profiles/approval-v1.schema.json) *(orphan)* — the approval profile schema
 
 ## docs/environment/
 
-- [`README.md`](environment/README.md) *(orphan)* — the environment docs' front door, and their update discipline
+- [`README.md`](environment/README.md) — the environment docs' front door, and their update discipline
 - [`capabilities.md`](environment/capabilities.md) *(measured)* — what the sandbox can run and reach
 - [`container.md`](environment/container.md) *(measured)* — what the box is and what persists across sessions
 - [`extending.md`](environment/extending.md) — the Claude Code component model, the hooks this repo and its plugin run, the settings they depend on, and the plugin's context cost
@@ -171,10 +172,13 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`session-repos-ideas.json`](prototypes/session-repos-ideas.json) *(record, orphan)* — the idea board for the Sessions view's Repos tab: eight ways to draw which repos one repo is worked alongside and how heavily
 - [`harness-map-ideas.json`](prototypes/harness-map-ideas.json) *(record, orphan)* — the idea board for the harness picture: eight ways to draw how writers, the credentials they commit with and the machines they run on reach GitHub, and the selection docs/prototypes/harness-map.html builds
 - [`forms-tab-ideas.json`](prototypes/forms-tab-ideas.json) *(record, orphan)* — the idea board for the Map's Forms tab: eight ways to show the estate's forms with the pages that carry each, and the selection the tab builds
+- [`finds-row-ideas.json`](prototypes/finds-row-ideas.json) *(record, orphan)* — the idea board for a row of the Finds list: eight ways to show where an ask was made, where its answer stands and what answered it, and the trace line selected with two grafts
+- [`docs-held-ideas.json`](prototypes/docs-held-ideas.json) *(record, orphan)* — the idea board for the Activity view's Docs tab: eight ways to show the documentation edits held for sign-off with the branches that hold them, and the selection the tab builds
 - [`code-comments-ideas.json`](prototypes/code-comments-ideas.json) *(record, orphan)* — the idea board for a view of the estate's code comments and docstrings: eight ways to show where comment text sits, how much there is beside the Markdown, and what it cites, and the selection a Docs sub-tab would build
 - [`model-diagram-ideas.json`](prototypes/model-diagram-ideas.json) *(record, orphan)* — the idea board for redrawing the Map's Model diagram: eight ways to show a reader new to the codebook what a unit, its pattern, parts and frame codes are, drawn on the Docs tab, and the selection
 - [`model-diagram-redraw.json`](prototypes/model-diagram-redraw.json) *(record, orphan)* — the second idea board for the Map's Model diagram: five ways to draw the taxonomy of screen, chrome, content, unit, collection, item, field and overlay on the Docs tab, and the selection
 - [`program-icons-ideas.json`](prototypes/program-icons-ideas.json) *(record, orphan)* — the idea board for program icons: eight family cues that mark an icon as a program's rather than a project's, drawn for Surfacing and Testing, and the selection docs/prototypes/program-icons-options.html builds six of
 - [`program-mark-picking-ideas.json`](prototypes/program-mark-picking-ideas.json) *(record, orphan)* — the idea board for choosing program marks: eight ways to star favorites, order them and send the choice, and the pick docs/prototypes/program-mark-ideas.html builds
 - [`program-areas-ideas.json`](prototypes/program-areas-ideas.json) *(record, orphan)* — the idea board for the Program view's Areas tab: eight ways to show every area of a program at once, drawn on the Sessions program's five areas, and the bento of tiles each area declares its panels for
+- [`talk-page-ideas.json`](prototypes/talk-page-ideas.json) *(record, orphan)* — the idea board for a Talk tab on the program view: eight ways to keep a standing conversation beside a program, and threads with a Log tab selected with two grafts
 - [`ui-concepts-ideas.json`](prototypes/ui-concepts-ideas.json) *(record, orphan)* — the idea board for a diagram of the UI concepts: eight ways to draw how Alpine components, kits, units, patterns, parts and slots relate, and the selection

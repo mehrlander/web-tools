@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What a declared program's manager reports from, gathered the same way each run.
+"""What a declared program's standing session reports from, gathered the same way each run.
 
 A program is declared under `programs` in a checkout's .web-tools.json
 (docs/CONSTELLATION.md, "Projects and research"). This reads the declaration

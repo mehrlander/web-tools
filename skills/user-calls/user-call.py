@@ -3,10 +3,13 @@
 docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
 
     user-call.py add < call.json [--store D]              write (validates, stamps)
+          [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit
     user-call.py close <id> <answer> [note] [--store D]   mark it decided
     user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call
     user-call.py list [session] [--store D]               open user calls, newest first
     user-call.py held [--store D]                         open documentation calls on docs-held branches, by branch
+    user-call.py brief [session] [--store D]              open user calls in chat blocks: one per inquiry record,
+                                                          then one for calls naming none
     user-call.py edits --old A --new B                    a documentation call's edits, from two copies
     user-call.py edits --base REF FILE                    the same, from FILE against its text at REF
                                                           (of a list, FILE.json: one edit per entry whose
@@ -30,6 +33,23 @@ out the changes from it and marks the trips inside an edit still unanswered as
 changed. `add` refuses a call whose edits
 the critic's last run did not read, or with a trip left unanswered, maps each
 run's spans onto the call's edits, and drops the kept texts.
+
+A call's `inquiry_record` names the inquiry record it answers, as
+`<id>` or `<id>#<n>[,<n>...]`. `add` refuses one whose record is not in the
+store repo's tracker/inquiries/ on main, or whose question numbers are not
+numbered items of that record's `## Questions`.
+
+`brief` prints the open calls (of one session, given its short id) as one
+block per inquiry record, then a block for the calls naming none. With a
+session it first prints the session detail caption's ✍️ figure, counted by the
+caption hook's own function (skills/hooks/session-detail-caption.py, waiting);
+the changed documents no call names count only for the session running it.
+
+One open documentation call per document: `add` refuses a documentation call
+when another open documentation call names the same repo and path, on any
+branch, unless --replaces names that call. The new call then carries every
+pending edit to the file, and the old one closes as Replaced, with a note
+naming the new one, in the same commit.
 
 A documentation call may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
@@ -75,6 +95,10 @@ NOTE_KINDS = {"correct", "clarify"}
 TASK_REF = r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:(\S+/)?tracker/tasks/[a-z0-9-]+\.md"
 PR_REF = r"[^/\s]+/[^#\s]+#\d+"
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
+# A call's inquiry_record: an inquiry record's id, with the numbers of the
+# questions the call answers after a #.
+INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
+INQUIRIES = "tracker/inquiries"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 
@@ -254,6 +278,8 @@ def check(c):
         errs.append("views must read owner/repo@ref:path.json")
     if c.get("tree") is not None and not re.fullmatch(CHAIN_REF + r"\.json", str(c["tree"])):
         errs.append("tree must read owner/repo@ref:path.json")
+    if c.get("inquiry_record") is not None and not re.fullmatch(INQUIRY_RECORD, str(c["inquiry_record"])):
+        errs.append("inquiry_record must read <record id> or <record id>#<n>[,<n>...]")
     errs += shape(c)
     return errs
 
@@ -447,10 +473,13 @@ def notes(ns, at):
 
 
 def shape(c):
-    """The five optional fields that say what sort of call it is."""
+    """The six optional fields that say what sort of call it is."""
     errs = []
     if "name" in c and not (isinstance(c["name"], str) and 0 < len(c["name"].strip()) <= 24):
         errs.append("name is a handle of 24 characters at most")
+    a = c.get("addresses")
+    if "addresses" in c and not (isinstance(a, str) and 0 < len(a.strip()) <= 120 and "\n" not in a.strip()):
+        errs.append("addresses is one line of 120 characters at most: the problem or need the call answers")
     if "size" in c and c["size"] not in SIZES:
         errs.append(f"size is one of {' '.join(SIZES)}")
     if "confidence" in c:
@@ -1494,6 +1523,86 @@ def git(repo, *a, env=None, check=True, data=None):
     return r
 
 
+def doc_target(c):
+    """(repo, path) a documentation call's `file` names, any branch, without an
+    entry's #id; None for another kind or an unreadable file."""
+    m = re.match(r"([\w.-]+/[\w.-]+)(?:@[^:]*)?:([^#]+)", str(c.get("file", "")))
+    return (m.group(1), m.group(2)) if c.get("kind") == "documentation" and m else None
+
+
+def same_doc(c, calls, cid):
+    """Ids of the other open documentation calls among `calls` ({id: text})
+    whose file names the same repo and path as this call's, on any branch."""
+    target = doc_target(c)
+    out = []
+    for other, text in sorted(calls.items()):
+        try:
+            o = json.loads(text)
+        except ValueError:
+            continue
+        if (o.get("id") or other) != cid and o.get("status") == "open" and target and doc_target(o) == target:
+            out.append(o.get("id") or other)
+    return out
+
+
+def record_questions(text):
+    """The numbers of an inquiry record's questions, sorted: the numbered items at the
+    left margin of its `## Questions` section."""
+    m = re.search(r"^## Questions[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return sorted({int(n) for n in re.findall(r"^(\d+)\.\s", m.group(1), re.M)}) if m else []
+
+
+def record_errors(ref, read):
+    """Why a call's inquiry_record does not hold, given read(id) -> the
+    record's text or None; [] when it does."""
+    m = re.fullmatch(INQUIRY_RECORD, str(ref))
+    if not m:
+        return []
+    text = read(m.group(1))
+    if text is None:
+        return [f"inquiry_record {ref!r}: no record {INQUIRIES}/{m.group(1)}.md on main"]
+    asked = [int(n) for n in (m.group(2) or "").split(",") if n]
+    missing = [n for n in asked if n not in record_questions(text)]
+    if missing:
+        return [f"inquiry_record {ref!r}: {m.group(1)} has no question {', '.join(map(str, missing))} under ## Questions"]
+    return []
+
+
+def caption_hook():
+    """skills/hooks/session-detail-caption.py, loaded by path since its name is
+    hyphenated, so brief counts ✍️ with the hook's own functions."""
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "hooks" / "session-detail-caption.py"
+    spec = importlib.util.spec_from_file_location("session_detail_caption", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def brief_lines(calls, titles, page, waiting=None):
+    """The chat blocks for `brief`: the ✍️ figure when given, then one block per
+    inquiry record the open calls name, by id, and last the calls naming none.
+    `titles` maps a record id to its title; `page(id)` is a call's page."""
+    groups = {}
+    for c in sorted(calls, key=lambda c: c.get("created", ""), reverse=True):
+        if c.get("status") != "open":
+            continue
+        m = re.fullmatch(INQUIRY_RECORD, str(c.get("inquiry_record") or ""))
+        groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
+    out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
+    for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
+        head = (f"**[{rid}](https://github.com/mehrlander/web-tools-private/blob/main/{INQUIRIES}/{rid}.md)**"
+                + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
+        out.append(head)
+        for c, qs in groups[rid]:
+            tail = f" (question{'s' if qs and ',' in qs else ''} {qs})" if qs else ""
+            out.append(f"- [⚖️ {c.get('question', c['id'])}]({page(c['id'])}) `{c.get('kind', 'decision')}`{tail}")
+        out.append("")
+    if not groups:
+        out.append("No open user calls.")
+    return out[:-1] if out and out[-1] == "" else out
+
+
 class Store:
     """The calls folder: `path` inside the checkout `repo`, read and written on origin/main."""
 
@@ -1535,6 +1644,11 @@ class Store:
     def read(self, name):
         """A file in the store on main, or None."""
         r = git(self.repo, "show", f"origin/main:{self.path}/{name}", check=False)
+        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+
+    def record(self, rid):
+        """An inquiry record's text on main, from the store's own repo, or None."""
+        r = git(self.repo, "show", f"origin/main:{INQUIRIES}/{rid}.md", check=False)
         return r.stdout.decode("utf-8") if r.returncode == 0 else None
 
     def call(self, cid):
@@ -1580,19 +1694,26 @@ class Store:
 
     def write(self, name, text, msg, attempts=5):
         """Commit one file onto origin/main without touching the working tree."""
-        path = f"{self.path}/{name}"
-        blob = git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
+        return self.write_many({name: text}, msg, attempts)[0]
+
+    def write_many(self, files, msg, attempts=5):
+        """Commit {name: text} onto origin/main as one commit, without touching
+        the working tree; the paths written, in order."""
+        paths = [f"{self.path}/{name}" for name in files]
+        blobs = [git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
+                 for text in files.values()]
         for _ in range(attempts):
             tip = git(self.repo, "rev-parse", "origin/main").stdout.decode().strip()
             with tempfile.TemporaryDirectory() as tmp:
                 env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
                 git(self.repo, "read-tree", tip, env=env)
-                git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+                for path, blob in zip(paths, blobs):
+                    git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
                 tree = git(self.repo, "write-tree", env=env).stdout.decode().strip()
             commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
             if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
                 git(self.repo, "fetch", "-q", "origin", "main", check=False)
-                return path
+                return paths
             time.sleep(1)
             git(self.repo, "fetch", "-q", "origin", "main")
         sys.exit("user-call: push to main kept losing the race; nothing was written")
@@ -1617,6 +1738,8 @@ def answer_lines(r, call=None):
         frm = e.get("from")
         what = e.get("why") or (f"entry {e.get('item', '')}" if isinstance(frm, dict) else " ".join(str(frm or "").split())[:60])
         out.append(f"  {n}. {d.get('decision', '')}" + (f"  ({what})" if what else ""))
+        if d.get("to"):
+            out.append("       reworded to: " + " ".join(str(d["to"]).split()))
         if d.get("note"):
             out += ["       " + line for line in d["note"].splitlines()]
     for x in r.get("notes") or []:
@@ -1646,7 +1769,7 @@ def note_lines(notes, cid, folder="user-calls"):
 
 def main(argv):
     argv, at_store = flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "edits", "link", "patch", "review"}:
+    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "brief", "edits", "link", "patch", "review"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "review":
@@ -1814,6 +1937,8 @@ def main(argv):
         print("https://mehrlander.github.io/web-tools/pages/" + page + where + ":" + rel)
         return
     if cmd == "add":
+        argv, replaces = flag(argv, "--replaces")
+        replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
         if c.get("kind") == "merge":
             sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
@@ -1835,14 +1960,36 @@ def main(argv):
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"
         store = Store(at_store)
-        other = name_taken(c, store.calls(), cid)
+        errs = record_errors(c.get("inquiry_record"), store.record) if c.get("inquiry_record") else []
+        if errs:
+            sys.exit("user-call: " + "; ".join(errs))
+        calls = store.calls()
+        other = name_taken(c, calls, cid)
         if other:
             sys.exit(f"user-call: the name {c['name']!r} is already {other}'s")
+        closing = {}
+        for rid in replaces:
+            r = json.loads(calls[rid]) if rid in calls else None
+            if rid == cid or not r or r.get("status") != "open":
+                sys.exit(f"user-call: --replaces {rid}: " + ("a call cannot replace itself" if rid == cid
+                                                              else "no open call has that id"))
+            r.update(status="closed", updated=stamp(),
+                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}"})
+            closing[f"{rid}.json"] = json.dumps(r, indent=2, ensure_ascii=False) + "\n"
+        held = [i for i in same_doc(c, calls, cid) if i not in replaces]
+        if held:
+            repo, path = doc_target(c)
+            sys.exit(f"user-call: {', '.join(held)} already asks about {repo}:{path}, and a document has one open "
+                     "documentation call at a time. Fold these edits into it: file one call that carries every "
+                     "pending edit to the file, against main, with --replaces " + ",".join(held)
+                     + ", which closes the old call as Replaced with a note naming the new one.")
         old = json.loads(store.read(f"{cid}.json") or "{}")
         c = {"schema": "user-call/1", "id": cid, "kind": "decision", "status": "open",
              "created": old.get("created") or stamp(), "updated": stamp(), **c}
-        print(store.write(f"{cid}.json", json.dumps(c, indent=2, ensure_ascii=False) + "\n",
-                          f"user call {cid}: " + ("refiled" if old else "filed")))
+        msg = f"user call {cid}: " + ("refiled" if old else "filed")
+        if closing:
+            msg += ", replacing " + ", ".join(n[:-5] for n in closing)
+        print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg)[0])
     elif cmd == "close":
         store = Store(at_store)
         c = store.call(argv[2])
@@ -1875,11 +2022,39 @@ def main(argv):
         for c in sorted(calls, key=lambda c: c.get("created", ""), reverse=True):
             if c.get("status") == "open":
                 print(f"{c['id']}: {c['question']}")
+    elif cmd == "brief":
+        short = argv[2] if len(argv) > 2 else ""
+        store = Store(at_store)
+        calls = [json.loads(t) for t in store.calls(short + "-" if short else "").values()]
+        rids = {m.group(1) for c in calls if c.get("status") == "open"
+                for m in [re.fullmatch(INQUIRY_RECORD, str(c.get("inquiry_record") or ""))] if m}
+        titles = {}
+        for rid in rids:
+            front = re.match(r"^---\n(.*?)\n---\n", store.record(rid) or "", re.S)
+            title = re.search(r"^title:\s*(.+)$", front.group(1), re.M) if front else None
+            titles[rid] = title.group(1).strip() if title else ""
+        waiting = None
+        if short:
+            hook = caption_hook()
+            root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+            repos = hook.checkouts(root)
+            # The caption also counts this session's changed documents no call
+            # names; another session's checkouts are not here to read.
+            mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
+            names = hook.changed(repos) if mine else [[] for _ in repos]
+            waiting = hook.waiting(calls, repos, names, short)[0]
+        page = lambda cid: (f"https://mehrlander.github.io/web-tools/pages/user-call.html"
+                            f"#src=mehrlander/web-tools-private:{store.path}/{cid}.json")
+        print("\n".join(brief_lines(calls, titles, page, waiting)))
     elif cmd == "held":
         store = Store(at_store)
         held = {}
         for c in (json.loads(t) for t in store.calls().values()):
-            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs-[^:]+):", str(c.get("file", "")))
+            # A held branch is named for its topic (claude/docs-<topic>) or its
+            # file (claude/docs/<path>); both forms are in use while the
+            # staging inquiry, web-tools-private tracker/inquiries/doc-staging-9v46bw.md,
+            # is open.
+            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs[-/][^:]+):", str(c.get("file", "")))
             if c.get("status") == "open" and c.get("kind") == "documentation" and m:
                 held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
         for where in sorted(held):

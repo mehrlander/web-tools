@@ -11,15 +11,26 @@ lines, and requires one named field to be filled. A session that already knows
 the rule fills the field in its first message and never sees the prompt, which
 is the property that keeps it from becoming the thing everyone dismisses.
 
-THE TWO TRIGGERS, and both are narrow on purpose.
+THE THREE TRIGGERS, all narrow on purpose.
 
   a new file under tracker/tasks/    -> Task-named-by-user, or Approved
   a MODIFIED documentation file, on main -> Doc-change-approved, or Approved
+  a document another branch holds    -> Doc-branch-approved
 
-On any other branch a modified or new document passes with a reminder: its
-wording reaches the owner as a commit, and their approval comes before the
-merge rather than before the commit. A detached HEAD counts as main, since it can be
-pushed straight there.
+On any other branch a modified or new document passes with doc-route.py's
+guidance: its wording reaches the owner as a commit, and their approval comes
+before the merge rather than before the commit. The exception is a document
+that doc-route.py says a different branch already holds (an open documentation
+call names it there, or a staging ref changes it and its branch has an open pull
+request): edits to it accumulate on that branch, so
+a commit elsewhere is refused unless it quotes the owner. A detached HEAD counts
+as main, since it can be pushed straight there.
+
+A commit that returns a document to the default branch's copy (its staged
+content equals origin/main's, or it deletes a file origin/main does not have)
+edits nothing, so it passes every documentation trigger with a one-line note.
+That is how a losing branch gives up a document when duplicate holders are
+consolidated.
 
 Modified, not added: a new document retracts nothing and overrides nothing, so
 there is no prior claim for a general go-ahead to have been stretched over. The
@@ -72,6 +83,17 @@ def engine():
     import importlib.util
     spec = importlib.util.spec_from_file_location(
         "governing_docs", os.path.join(os.path.dirname(os.path.abspath(__file__)), "governing-docs.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def router():
+    """doc-route.py beside this file: where a document is edited, and the steps
+    in force, the same answer the edit-time hook and CI give."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "doc_route", os.path.join(os.path.dirname(os.path.abspath(__file__)), "doc-route.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -133,6 +155,25 @@ def staged(root):
     return rows
 
 
+def default_ref(root):
+    """origin/main (or origin/master), else a local main or master; None when none exists."""
+    for ref in ("origin/main", "origin/master", "main", "master"):
+        if git(root, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").strip():
+            return ref
+    return None
+
+
+def returns_to_default(root, base, status, path):
+    """True when staging `path` leaves it as `base` has it: the same content,
+    or deleted where `base` has no such file."""
+    if not base:
+        return False
+    there = git(root, "rev-parse", "-q", "--verify", f"{base}:{path}").strip()
+    if status == "D":
+        return not there
+    return bool(there) and git(root, "rev-parse", "-q", "--verify", f":{path}").strip() == there
+
+
 def trailers(msg, key):
     return [m.group(1).strip() for m in re.finditer(rf"^{key}:\s*(.+)$", msg, re.M)]
 
@@ -184,22 +225,29 @@ When you share the task link in discussion, use the task marker
 
 DOC_PROMPT = """Commit rejected: {what}.
 
-On main, a documentation change needs the trailer  Doc-change-approved  (or
-Approved), one per documentation file it changes. Commit it on a branch
-instead, offer it to the user as the Review section of the doc-craft skill
-describes, and merge after they approve it. To commit it here, quote their
-approval:
-
-  Doc-change-approved: "<their words>" -> <path>
+{route}
 
 Ask plainly and quote whatever they answer; never tell them what words to use."""
 
-DOC_REMINDER = """Note: {what}.
+# What the refusal says on main when doc-route.py cannot load.
+NO_ROUTE = """On main, a documentation change needs the trailer  Doc-change-approved  (or
+Approved), one per documentation file it changes:
 
-Offer this commit's edits to the user for approval now, as the Review section of
-the doc-craft skill describes. Name this change again whenever they ask what is
-open, offer it again if they ask to merge, and merge only after they approve the
-wording."""
+  Doc-change-approved: "<their words>" -> <path>"""
+
+
+def routes(root, paths):
+    """doc-route.py's text for each path, and the paths it says are on the
+    wrong branch. A router that cannot load or fails says nothing and blocks
+    nothing."""
+    try:
+        dr = router()
+        co = dr.Checkout(root)
+        found = [dr.route(co, p, staged=True) for p in paths]
+    except Exception:
+        return "", []
+    text = "\n\n".join(dr.text(r) for r in found if r["verdict"] != "not-doc")
+    return text, [r["path"] for r in found if r["verdict"] in ("elsewhere", "double")]
 
 
 def main(argv):
@@ -223,8 +271,13 @@ def main(argv):
         test = None   # an engine that cannot load must never block a commit
     def doc(p):
         return bool(test and test(root, p, cache, staged=True)) and not is_copy(root, p)
-    docs = [p for st, p in rows if st == "M" and doc(p)]
-    new_docs = [p for st, p in rows if st == "A" and doc(p)]
+    base = default_ref(root)
+    restored = [p for st, p in rows if (st == "D" and test and test(root, p, cache))
+                or (st in "MA" and doc(p)) if returns_to_default(root, base, st, p)]
+    for p in restored:
+        print(f"Note: returns {p} to {base}'s copy; this branch stops holding it.", file=sys.stderr)
+    docs = [p for st, p in rows if st == "M" and doc(p) and p not in restored]
+    new_docs = [p for st, p in rows if st == "A" and doc(p) and p not in restored]
     if not tasks and not docs and not new_docs:
         return 0
 
@@ -243,14 +296,22 @@ def main(argv):
             print(f"\n  The Approved trailer did not settle it: {p}", file=sys.stderr)
         return 1
 
+    route, misplaced = routes(root, docs + new_docs)
+    escaped = {t.rsplit("->", 1)[-1].strip() for t in trailers(msg, "Doc-branch-approved") if "->" in t}
+    misplaced = [p for p in misplaced if p not in escaped]
+    if misplaced:
+        what = "another branch holds " + ", ".join(misplaced[:3])
+        print(DOC_PROMPT.format(what=what, route=route), file=sys.stderr)
+        return 1
+
     if (docs or new_docs) and on_branch(root) and not approved and not trailers(msg, "Doc-change-approved"):
         what = "documentation changed: " + ", ".join((docs + new_docs)[:3])
-        print(DOC_REMINDER.format(what=what), file=sys.stderr)
+        print(f"Note: {what}. Offer this commit's edits to the owner now.\n\n{route}", file=sys.stderr)
         return 0
 
     if docs and not approved and not trailers(msg, "Doc-change-approved"):
         what = "documentation changed: " + ", ".join(docs[:3])
-        print(DOC_PROMPT.format(what=what), file=sys.stderr)
+        print(DOC_PROMPT.format(what=what, route=route or NO_ROUTE), file=sys.stderr)
         for p in problems:
             print(f"\n  The Approved trailer did not settle it: {p}", file=sys.stderr)
         return 1

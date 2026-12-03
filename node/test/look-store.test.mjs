@@ -1,0 +1,215 @@
+// A walkthrough stored once and opened by a short id: `#look=<id>` in
+// lib/kits/look.js, `save` in python/look-link.py, and the Walkthroughs list
+// (lib/alpineComponents/looks.js).
+//
+// The registry is stubbed: the kit reads through window.GH with the reader's
+// token, so a GH whose get() answers from a table stands in for the contents
+// API. Pinned: an id starts the stored walkthrough exactly as steps= would,
+// intro included; a failure is one line in the dock saying why; a walkthrough
+// that came from an id travels to its next page as the id and the stop, and
+// whole once its steps have changed on the way; `save --dry-run` prints the
+// short link and the long one and writes nothing; and the list's rows.
+
+import test, { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { TextEncoder, TextDecoder } from 'node:util';
+import path from 'node:path';
+import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
+
+const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
+const LIST = readFileSync(path.join(repoRoot, 'lib/alpineComponents/looks.js'), 'utf8');
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+const open = [];
+afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
+
+const ID = '261201-abc123';
+const PATH = 'looks/2026/12/261201-abc123.json';
+
+// A GH stand-in: get(path) answers from `files`, a missing path a 404, and
+// every read is recorded with the client's repo, ref and token.
+function fakeGH(files, reads) {
+  function GH(conf) { Object.assign(this, conf); }
+  GH.prototype.get = async function (p, opts) {
+    reads.push({ repo: this.repo, ref: this.ref, token: this.token, path: p, cache: opts && opts.cache });
+    if (!(p in files)) { const e = new Error('GitHub Error 404: Not Found'); e.status = 404; throw e; }
+    return { text: JSON.stringify(files[p]) };
+  };
+  return withBase64(GH);
+}
+
+function realm(body, hash, { at = 'https://localhost/test/', files = {}, token = 't0ken' } = {}) {
+  const reads = [];
+  const { window } = makeWindow({
+    html: `<!doctype html><html><head></head><body>${body}</body></html>`,
+    url: at + (hash ? '#' + hash : ''),
+  });
+  window.Element.prototype.getClientRects = function () { return this.closest('[hidden]') ? [] : [{}]; };
+  window.Element.prototype.animate = function () { return { cancel() {} }; };
+  window.scrollTo = () => {};
+  window.TextEncoder = TextEncoder;
+  window.TextDecoder = TextDecoder;
+  window.GH = fakeGH(files, reads);
+  if (token) window.TOKEN = token;
+  else window.ghAuth = { resolve: () => '' };
+  new window.Function(KIT)();
+  open.push(window);
+  return { w: window, reads };
+}
+
+const card = (w) => w.document.querySelector('[data-look="dock"]');
+const said = (w) => card(w)?.querySelector('[data-say]')?.textContent;
+const loaded = (w) => new Promise(r => w.document.readyState === 'complete' ? r() : w.addEventListener('load', () => r()));
+
+const record = (steps, intro = '') => ({ id: ID, intro, steps, page: 'test/', session: 'abcdef12-3456', made: '2026-12-01T10:00:00Z' });
+
+test('look=<id> reads the stored walkthrough with the reader\'s token and starts it as steps= would', async () => {
+  const steps = [{ at: 'a', say: 'First' }, { at: 'b', say: 'Second' }];
+  const { w, reads } = realm('<p data-at="a">A</p><p data-at="b">B</p>', 'look=' + ID,
+    { files: { [PATH]: record(steps, 'What to look at') } });
+  await loaded(w);
+  await wait(40);
+  assert.equal(reads.length, 1);
+  assert.deepEqual({ ...reads[0] }, { repo: 'mehrlander/web-tools-private', ref: 'main', token: 't0ken', path: PATH, cache: 'no-store' },
+    'the registry on main, through the contents API, fresh');
+  assert.equal(said(w), 'What to look at', 'the stored intro is a card of its own, as intro= makes it here');
+  // The same steps carried inline read to the same sequence.
+  const inline = w.Look.fromHash('#intro=' + encodeURIComponent('What to look at') + '&steps=' + w.Look.encode(steps));
+  assert.deepEqual([...inline].map(s => s.say), ['What to look at', 'First', 'Second']);
+  card(w).querySelector('[aria-label="Next"]').click();
+  await wait(30);
+  assert.equal(said(w), 'First');
+  assert.match(w.location.hash, /look=261201-abc123/, 'the id stays in the address');
+  assert.match(w.location.hash, /stop=2/, 'and the stop rides beside it');
+});
+
+test('look=<id> opens at the stop the address names', async () => {
+  const steps = [{ at: 'a', say: 'First' }, { at: 'b', say: 'Second' }];
+  const { w } = realm('<p data-at="a">A</p><p data-at="b">B</p>', 'look=' + ID + '&stop=2', { files: { [PATH]: record(steps) } });
+  await loaded(w);
+  await wait(40);
+  assert.equal(said(w), 'Second');
+});
+
+test('a walkthrough that cannot be loaded says so in one line, and why', async () => {
+  const missing = realm('<p data-at="a">A</p>', 'look=' + ID, { files: {} });
+  await loaded(missing.w);
+  await wait(40);
+  assert.match(said(missing.w), /^This walkthrough could not be loaded: nothing is stored under 261201-abc123 in mehrlander\/web-tools-private, or this token cannot read it\.$/);
+
+  const signedOut = realm('<p data-at="a">A</p>', 'look=' + ID, { files: { [PATH]: record([{ at: 'a', say: 'x' }]) }, token: '' });
+  await loaded(signedOut.w);
+  await wait(40);
+  assert.equal(signedOut.reads.length, 0, 'nothing is asked of GitHub without a token');
+  assert.equal(said(signedOut.w), 'This walkthrough could not be loaded: no GitHub token is saved in this browser.');
+
+  const bad = realm('<p data-at="a">A</p>', 'look=nope', {});
+  await loaded(bad.w);
+  await wait(40);
+  assert.equal(bad.reads.length, 0);
+  assert.equal(said(bad.w), 'This walkthrough could not be loaded: “nope” is not a walkthrough id.');
+});
+
+test('a walkthrough from an id goes to another page as the id and the stop, not as every step', async () => {
+  const steps = [{ at: 'test/!a', say: 'here' }, { at: 'pages/other.html!b', say: 'over there' }];
+  const { w } = realm('<p data-at="a">a</p>', 'look=' + ID, { files: { [PATH]: record(steps) }, at: 'https://localhost/test/?use=abc' });
+  await loaded(w);
+  await wait(40);
+  assert.equal(said(w), 'here');
+  let went = '';
+  w.Look.leave = (href) => { went = href; };
+  card(w).querySelector('[aria-label="Next"]').click();
+  const u = new URL(went);
+  const h = new URLSearchParams(u.hash.slice(1));
+  assert.equal(u.pathname, '/pages/other.html');
+  assert.equal(u.searchParams.get('use'), 'abc', 'the pin rides along');
+  assert.equal(h.get('look'), ID);
+  assert.equal(h.get('stop'), '2');
+  assert.equal(h.get('steps'), null, 'the steps are not re-encoded');
+});
+
+test('steps changed on the way no longer match the record, so they travel whole', async () => {
+  // A tapped link stamps the stops before it with this page; the record does
+  // not say that, so the id would lose it.
+  const steps = [{ at: 'go', tap: true, say: 'Open it' }, { at: 'x', say: 'Arrived' }];
+  const { w } = realm('<a data-at="go" href="/pages/other.html">Other</a>', 'look=' + ID, { files: { [PATH]: record(steps) } });
+  await loaded(w);
+  await wait(40);
+  const a = w.document.querySelector('[data-at="go"]');
+  let seen = '';
+  a.addEventListener('click', (e) => { seen = a.getAttribute('href'); e.preventDefault(); });
+  a.click();
+  const h = new URLSearchParams(new URL(seen).hash.slice(1));
+  assert.equal(h.get('look'), null);
+  assert.ok(h.get('steps'), 'the stamped steps travel in the link');
+  assert.equal(h.get('stop'), '2');
+});
+
+test('a page that routes in place is still offered a stop on its own path for a walkthrough from an id', async () => {
+  const steps = [{ at: 'test/?v=1!a', say: 'one' }, { at: 'test/?v=2!a', say: 'two' }];
+  const { w } = realm('<p data-at="a">a</p>', 'look=' + ID, { files: { [PATH]: record(steps) }, at: 'https://localhost/test/?v=1' });
+  let offered = '';
+  w.addEventListener('look:route', (e) => { offered = e.detail.href; e.preventDefault(); w.history.pushState(null, '', e.detail.href); });
+  await loaded(w);
+  await wait(40);
+  w.Look.leave = () => assert.fail('nothing reloads');
+  card(w).querySelector('[aria-label="Next"]').click();
+  await wait(60);
+  const u = new URL(offered);
+  assert.equal(u.search, '?v=2');
+  assert.equal(new URLSearchParams(u.hash.slice(1)).get('look'), ID);
+});
+
+test('look-link.py save --dry-run prints the short link, then the long one, and commits nothing', () => {
+  const steps = JSON.stringify([{ at: 'text:Files', say: 'The files' }, { say: 'Done' }]);
+  const r = spawnSync('python3', [path.join(repoRoot, 'python/look-link.py'), 'save', '-', '--page', 'pages/branch.html',
+    '--intro', 'Read this', '--session', 'abcdef12', '--dry-run'], { cwd: repoRoot, input: steps, encoding: 'utf8', env: { ...process.env, PATH: '/nonexistent' + path.delimiter + process.env.PATH } });
+  assert.equal(r.status, 0, r.stderr);
+  const [short, long, more] = r.stdout.trim().split('\n');
+  assert.equal(more, undefined, 'two lines');
+  assert.match(short, /^https:\/\/mehrlander\.github\.io\/web-tools\/pages\/branch\.html#look=\d{6}-[a-z0-9]{6}$/);
+  const today = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+  assert.equal(short.split('#look=')[1].slice(0, 6), today, 'the id opens with the day it was made, in UTC');
+  assert.match(long, /^https:\/\/mehrlander\.github\.io\/web-tools\/pages\/branch\.html#intro=Read%20this&steps=/);
+  const enc = new URLSearchParams(long.split('#')[1]).get('steps');
+  assert.deepEqual(JSON.parse(Buffer.from(enc.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString()), JSON.parse(steps));
+});
+
+test('look-link.py save keeps its module API and names the stored file by the id', () => {
+  const r = spawnSync('python3', ['-c', [
+    'import importlib.util, json, datetime',
+    `s = importlib.util.spec_from_file_location("ll", ${JSON.stringify(path.join(repoRoot, 'python/look-link.py'))})`,
+    'm = importlib.util.module_from_spec(s); s.loader.exec_module(m)',
+    'now = datetime.datetime(2026, 12, 1, 9, 5, tzinfo=datetime.timezone.utc)',
+    'rec = m.record([{"at": "a"}], "app/?view=map", intro="Hi", session="s1", look_id="261201-zz99aa", now=now)',
+    'print(json.dumps([m.encode([{"at": "a"}]), m.store_path(rec["id"]), rec, m.page_link("app/?view=map#x=1", "look=" + rec["id"])]))',
+  ].join('\n')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const [enc, where, rec, link] = JSON.parse(r.stdout);
+  assert.equal(enc, 'W3siYXQiOiJhIn1d');
+  assert.equal(where, 'looks/2026/12/261201-zz99aa.json');
+  assert.deepEqual(rec, { id: '261201-zz99aa', intro: 'Hi', steps: [{ at: 'a' }], page: 'app/?view=map', session: 's1', made: '2026-12-01T09:05:00Z' });
+  assert.equal(link, 'https://mehrlander.github.io/web-tools/app/?view=map#x=1&look=261201-zz99aa', 'a page with a fragment of its own keeps it');
+});
+
+test('the Walkthroughs list reads the folder newest first, each row opening its short link', async () => {
+  const { window: w } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/app/' });
+  new w.Function(LIST)();
+  const L = w.Looks;
+  const older = { id: '261130-aaaaaa', intro: '', steps: [{ say: 'Only a note' }], page: 'pages/branch.html', session: 'session_01Ug8CX8EkCAFrqStmn38YoP', made: '2026-11-30T08:00:00Z' };
+  const newer = { id: '261201-bbbbbb', intro: 'The new pill', steps: [{ at: 'a' }, { at: 'b' }], page: 'app/?view=looks', session: '39b6c9ca-9ea0', made: '2026-12-01T08:00:00Z' };
+  const none = { id: '261201-cccccc', intro: 'No session', steps: [{ at: 'a' }], page: 'pages/x.html', session: '', made: '2026-12-01T07:00:00Z' };
+  const rows = [older, none, newer].sort(L.order).map(L.row);
+  assert.deepEqual(rows.map(r => r.id), ['261201-bbbbbb', '261201-cccccc', '261130-aaaaaa']);
+  assert.equal(rows[0].title, 'The new pill');
+  assert.equal(rows[0].href, 'https://mehrlander.github.io/web-tools/app/?view=looks#look=261201-bbbbbb');
+  assert.equal(rows[0].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca');
+  assert.equal(rows[0].day, '2026-12-01');
+  assert.equal(rows[0].steps, 2);
+  assert.equal(rows[1].session, '', 'no session, no link');
+  assert.equal(rows[2].title, 'Only a note', 'no intro: the first message');
+  assert.equal(rows[2].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01Ug8CX8');
+  w.close();
+});
