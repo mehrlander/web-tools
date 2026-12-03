@@ -100,3 +100,24 @@ test('a bad kind or a bare URL is refused, and nothing is written', () => {
   }
   assert.equal(onMain().length, before);
 });
+
+test('a cue and an image are stored after the text, and the block leads with the cue, bold kept', () => {
+  const r = run('add', "Defining show as the owner's request verb", '--ask', 'What do I mean by show?',
+    '--cue', 'A meaning for **show**', '--image', '👀', '--hit', 'session', SESSION, 'Content standing session');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^📌 \[Logged Finds\]\([^)]+\): 👀 A meaning for \*\*show\*\*\n/);
+  const [e] = onMain();
+  assert.deepEqual(Object.keys(e).slice(0, 4), ['id', 'text', 'cue', 'image']);
+  assert.equal(e.cue, 'A meaning for **show**');
+  assert.equal(e.image, '👀');
+  assert.equal(e.text, "Defining show as the owner's request verb");
+});
+
+test('a cue with no bold is bolded whole, and an image that is not an emoji is refused', () => {
+  const r = run('add', 'Plain', '--ask', 'x', '--cue', 'A plain cue', '--dry-run');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /: \*\*A plain cue\*\* · nothing found/);
+  const bad = run('add', 'Bad image', '--ask', 'x', '--image', 'frog');
+  assert.notEqual(bad.status, 0);
+  assert.doesNotMatch(bad.stderr, /Traceback/);
+});
