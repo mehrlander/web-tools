@@ -95,6 +95,7 @@
     "test:showing-refs": "node node/test/showing-refs-probe.mjs",
     "test:showing-refs-live": "node node/test/showing-refs-live.mjs",
     "test:toss-paste": "node node/test/toss-paste.mjs",
+    "test:link-drop": "node node/test/app-link-drop.mjs",
     "test:typeahead": "node node/test/app-typeahead.mjs",
     "test:toss-frame-focus": "node node/test/toss-frame-focus.mjs",
     "test:toss-charset": "node node/test/toss-charset.mjs",
