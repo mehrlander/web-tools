@@ -19,7 +19,7 @@ One line per matching session, newest first, at most five unless the owner asks 
 
 Each session's record in the archive (step 1) holds the claude.ai link in its `agent_session` field and the `<short>` id in its `short` field. Where a record has no `agent_session`, the 💬 link stands alone. When nothing matches, say in one line which filters and terms were searched.
 
-Below those lines comes the Finds block that `finds.py` prints: a 📌 header line naming the ask, then one row per session found.
+Below those lines comes the Finds block, which logging the find prints (step 4): a 📌 header line naming the ask, then one row per session found.
 
 ## Process
 
