@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "8851501d51c4be2ce01e07e77ae04c77c5c6e2f5",
-    "head_sha": "8851501d51c4be2ce01e07e77ae04c77c5c6e2f5",
+    "checkout_sha": "11f9c30b639c053e9a0d5b51a184179ea436ea3d",
+    "head_sha": "11f9c30b639c053e9a0d5b51a184179ea436ea3d",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-03T03:08:15.935Z",
+  "finished_at": "2026-12-03T03:25:24.400Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -13963,6 +13963,9 @@
         "docs/QUALIFIED-WRITING.md",
         "node/repo-root.mjs",
         "node/test/invoke-default.test.mjs",
+        "skills/default/CONVERSATION.md",
+        "skills/default/QUALIFIED-WRITING.md",
+        "skills/doc-craft/SKILL.md",
         "skills/hooks/hooks.json"
       ],
       "directories": [],
