@@ -1,7 +1,9 @@
 // The Map's Docs › Categories subview with the REAL catalog view and group
-// files from a web-tools-private checkout: the group cards, one picked, its
-// files as pills over the card of one file rendered. Every card is checked:
-// its pills number its count. The page must not scroll sideways.
+// files from a web-tools-private checkout: the list of group cards, one
+// turned to its files face, its files as pills, over the content pane with
+// one file rendered. Every card is checked: its pills number its count. A
+// step in the content pane moves the pill picked. The page must not scroll
+// sideways.
 //
 //   npm run shot -- app/index.html --query "view=map&tab=categories" \
 //     --script node/render/scenarios/map-categories.mjs --width 1440 --height 1000
@@ -9,8 +11,10 @@
 // Optional: CATALOG_STORE=<web-tools-private checkout> (default the one the
 // workspace holds), CAT_GROUP=<group key, or r:<review key>> (default
 // description), CAT_FILE=<pill index or repo:path> (default 0),
+// CAT_FACE=<files|summary> for the face the picked card is left on (default
+// files), CAT_STEP=<n> to step the content pane n files on (default 0),
 // CAT_TIP=<approval|rules|codes|why> to leave that icon's panel-tip open on
-// the card, CAT_CHECKOUTS=<folder holding the repo checkouts> (default the
+// the card (turned back to its summary), CAT_CHECKOUTS=<folder holding the repo checkouts> (default the
 // workspace's).
 //
 // The registry is private, so a fake token opens the gate and GH.get answers
@@ -73,9 +77,10 @@ export default async (page, ctx) => {
       const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => e.getAttribute('x-data') === 'map()'));
       return d.catCardNow?.id === id && document.querySelectorAll('[data-cat-pills] [data-row]').length === d.catList.length;
     }, id, { timeout: 20000 });
-    // The card scrolled into view, the strip settles before the count.
+    // The card turns to its files face before the count.
     await page.waitForTimeout(400);
     assert.equal((await state()).card, id, 'the card picked stays in view');
+    assert.equal(await page.locator(`[data-cat-card-id="${id}"]`).getAttribute('data-cat-face'), 'files', `${id}: the card shows its files`);
   };
 
   // Every card's pills number its count: a group card counts every file it
@@ -109,7 +114,28 @@ export default async (page, ctx) => {
     });
     await page.waitForSelector('[data-cat-root] [data-ls="body"] [data-cat-doc] > :not(.loading)', { timeout: 20000 });
   }
+  const steps = Number(process.env.CAT_STEP || 0);
+  if (steps) {
+    const before = (await state()).file;
+    for (let i = 0; i < steps; i++) {
+      await page.evaluate(() => window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => e.getAttribute('x-data') === 'map()')).catStepFile(1));
+      await page.waitForTimeout(500);
+    }
+    const now = await state();
+    assert.notEqual(now.file, before, 'a step in the content pane moves the file');
+    assert.equal(await page.locator('[data-cat-pills] [data-row][aria-selected="true"]').getAttribute('data-row'), now.file, 'the pill picked follows the content pane');
+    await page.waitForSelector('[data-cat-root] [data-ls="body"] [data-cat-doc] > :not(.loading)', { timeout: 20000 });
+  }
   const tip = process.env.CAT_TIP || '';
+  const face = tip ? 'summary' : process.env.CAT_FACE || 'files';
+  if (face === 'summary') {
+    await page.evaluate(id => {
+      const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => e.getAttribute('x-data') === 'map()'));
+      d.catFlip(d.catCards.find(c => c.id === id), -1);
+    }, target);
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator(`[data-cat-card-id="${target}"]`).getAttribute('data-cat-face'), 'summary', 'the card turns back to its summary');
+  }
   if (tip) {
     await page.locator(`[data-cat-card-id="${target}"] [data-cat-tip="${tip}"]`).click();
     await page.waitForFunction(() => {
@@ -124,5 +150,10 @@ export default async (page, ctx) => {
       pane: pane ? pane.clientWidth : 0, paneScroll: pane ? pane.scrollWidth : 0 };
   });
   assert.ok(w.scroll <= w.width + 1 && w.paneScroll <= w.pane + 1, 'no sideways scroll: ' + JSON.stringify(w));
+  // Every card is one height on either face, the turned one included.
+  const heights = await page.evaluate(() => [...document.querySelectorAll('[data-cat-card-id]')]
+    .map(e => [e.dataset.catCardId, e.dataset.catFace, Math.round(e.getBoundingClientRect().height)]));
+  assert.equal(new Set(heights.map(h => h[2])).size, 1, 'every card is one height: ' + JSON.stringify(heights));
+  console.log('Card heights:', JSON.stringify(heights.filter(h => h[0] === target || h[0] === heights[0][0])));
   console.log('Categories checks:', JSON.stringify({ group, cards: cards.length, ...(await state()) }));
 };

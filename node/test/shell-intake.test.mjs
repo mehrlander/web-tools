@@ -24,7 +24,7 @@ import { makeShell, page } from './shell.mjs';
 function wired({ view = 'repos', added = [{ name: 'one.md' }] } = {}) {
   const handlers = {};
   const win = { addEventListener: (type, fn) => { (handlers[type] ??= []).push(fn); } };
-  const { shell } = makeShell({ browserStore: { repo: '' }, win });
+  const { shell, history, location } = makeShell({ browserStore: { repo: '' }, win });
   const calls = [];
   win.StageIntake = {
     takePaste: async (cd, opts) => { calls.push({ kind: 'takePaste', cd, opts }); return { added, offers: [] }; },
@@ -36,7 +36,7 @@ function wired({ view = 'repos', added = [{ name: 'one.md' }] } = {}) {
   shell.wireAppDrop();
   shell.wireAppPaste();
   const fire = async (type, e) => { for (const fn of handlers[type] || []) await fn(e); };
-  return { shell, handlers, calls, fire, win };
+  return { shell, handlers, calls, fire, win, history, location };
 }
 
 // A ClipboardEvent stand-in: jsdom's carries no clipboardData, and what is under
@@ -173,6 +173,85 @@ test('a drop anywhere else stages, routes, and opens the one file', async () => 
   assert.ok(calls.some(c => c.kind === 'takeDrop'));
   assert.equal(shell.view, 'stage');
   assert.ok(calls.some(c => c.kind === 'focus'));
+});
+
+// ---- a dropped link to a Web Tools address navigates instead of staging ----
+// tracker/inquiries/app-link-drop-jur75f.md. The drag exposes only the types,
+// so the cue can say a link is coming but not which; the drop reads the URL.
+
+const ORIGIN = 'https://mehrlander.github.io';
+const linkEvt = (url) => {
+  const e = dragEvt(['text/uri-list', 'text/plain']);
+  e.dataTransfer.getData = (t) => (t === 'text/uri-list' || t === 'text/plain' ? url : '');
+  return e;
+};
+function linked(view = 'map') {
+  const w = wired({ view });
+  const { shell, history, location } = w;
+  location.href = ORIGIN + '/web-tools/app/?view=map';
+  location.pathname = '/web-tools/app/';
+  location.search = '?view=map';
+  const pushed = [];
+  history.pushState = (_s, _t, href) => { pushed.push(href); };
+  const restored = [];
+  shell.restoreFromUrl = async () => { restored.push(pushed.at(-1)); shell.view = 'routed'; };
+  return { ...w, pushed, restored };
+}
+
+test('a dragged link raises a cue that names both outcomes', async () => {
+  const { shell, fire } = linked();
+  await fire('dragenter', linkEvt(''));
+  assert.equal(shell.dragHeadline, 'Drop to open or stage');
+  assert.match(shell._dragNote, /Web Tools link opens.*other link stages/);
+  await fire('dragleave', { relatedTarget: null });
+  assert.equal(shell.dragHeadline, 'Drop to stage', 'the headline resets with the cue');
+});
+
+test('dropping an app address pushes it and routes there, staging nothing', async () => {
+  const { shell, calls, fire, pushed, restored } = linked();
+  const e = linkEvt(ORIGIN + '/web-tools/app/?view=sessions#x=1');
+  await fire('drop', e);
+  assert.deepEqual(pushed, ['/web-tools/app/?view=sessions#x=1'], 'one history entry, so Back returns');
+  assert.equal(restored.length, 1, 'routed through restoreFromUrl, the dispatch boot and popstate share');
+  assert.equal(shell.view, 'routed');
+  assert.equal(calls.length, 0, 'nothing reached the Stage');
+  assert.equal(e.defaultPrevented, true);
+});
+
+test('a repo page opens as its app view, its fragment handed to the page', async () => {
+  const { pushed, fire } = linked();
+  await fire('drop', linkEvt(ORIGIN + '/web-tools/pages/turn.html#id=01ab23cd&at=2026-12-02T17:55'));
+  assert.deepEqual(pushed,
+    ['/web-tools/app/?app=mehrlander/web-tools:pages/turn.html#id=01ab23cd&at=2026-12-02T17:55']);
+});
+
+test('a page query rides in the fragment, and its ?use= picks the build', async () => {
+  const { shell } = linked();
+  const loc = { href: ORIGIN + '/web-tools/app/', pathname: '/web-tools/app/', search: '' };
+  assert.deepEqual(shell.dropAddress(ORIGIN + '/web-tools/pages/session.html?id=ab&use=feat', loc),
+    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/session.html&use=feat#id=ab', here: false });
+});
+
+test('a foreign link, a stage link and an unrelated path still stage', async () => {
+  for (const url of ['https://example.com/a.md',
+                     ORIGIN + '/web-tools/app/#stage=owner/repo:a.md',
+                     ORIGIN + '/other/thing.html',
+                     ORIGIN + '/web-tools/lib/kits/csv.js']) {
+    const { shell, calls, fire, pushed } = linked();
+    await fire('drop', linkEvt(url));
+    assert.deepEqual(pushed, [], url + ' must not navigate');
+    assert.ok(calls.some(c => c.kind === 'takeDrop'), url + ' stages');
+    assert.equal(shell.view, 'stage');
+  }
+});
+
+test('plain text naming an app address is text, not a link', async () => {
+  const { calls, fire, pushed } = linked();
+  const e = dragEvt(['text/plain']);
+  e.dataTransfer.getData = () => ORIGIN + '/web-tools/app/?view=sessions';
+  await fire('drop', e);
+  assert.deepEqual(pushed, []);
+  assert.ok(calls.some(c => c.kind === 'takeDrop'));
 });
 
 // ---- the tap-driven paste, which is the phone's whole intake ----
@@ -401,4 +480,31 @@ test('a fold that throws reports rather than taking the boot down with it', asyn
   assert.equal(shell.view, 'landing', 'a failed arrival must not strand the boot on an empty Stage');
   assert.equal(toasts.length, 1);
   assert.equal(toasts[0].cls, 'alert-error');
+});
+
+// A link dropped on a framed page goes to the app, unless the page keeps it:
+// a drop the page prevented, one over a field, or one inside `data-own-drop`.
+test('a framed page hands a link drop to the app unless it keeps the drop', () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  const taken = [];
+  shell.takeAppDrop = (dt) => { taken.push(dt); };
+  const on = {};
+  shell.wireFrameDrop({ addEventListener: (t, fn) => { (on[t] ||= []).push(fn); }, location: { href: 'blob:x' } });
+  const dt = { types: ['text/uri-list'], getData: () => '' };
+  const el = (own = false, tagName = 'DIV') => ({ tagName, closest: (sel) => (own && sel === '[data-own-drop]' ? {} : null) });
+  const fire = (type, ev) => { let prevented = false;
+    on[type].forEach(fn => fn({ dataTransfer: dt, target: el(), defaultPrevented: false,
+      preventDefault(){ prevented = true; }, ...ev })); return prevented; };
+  const info = console.info; console.info = () => {};
+  try {
+    assert.equal(fire('dragover', {}), true, 'a link drag over the page is accepted');
+    fire('drop', {});
+    assert.equal(taken.length, 1, 'the drop reaches the app');
+    fire('drop', { defaultPrevented: true });
+    fire('drop', { target: el(true) });
+    fire('drop', { target: el(false, 'TEXTAREA') });
+    assert.equal(taken.length, 1, 'a prevented drop, a data-own-drop container and a field keep theirs');
+    fire('drop', { dataTransfer: { types: ['Files'] } });
+    assert.equal(taken.length, 1, 'files stay the page\'s');
+  } finally { console.info = info; }
 });

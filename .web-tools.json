@@ -42,6 +42,16 @@
       "note": "This repo's markdown over time: every file a bubble, drifting right as it grows."
     },
     {
+      "path": "pages/repo-atlas.html",
+      "title": "Constellation Atlas",
+      "note": "Estate-wide treemap, packfile history bloat, cross-repo duplicates, and index hygiene from the daily daemon cache.",
+      "appView": true,
+      "viewLabel": "Constellation",
+      "icon": "ph-planet",
+      "order": 45,
+      "slug": "constellation"
+    },
+    {
       "path": "pages/approve.html",
       "title": "Approve",
       "note": "A proposed change presented for a decision: the author's reason, the diffs, and a verdict that commits back.",
@@ -132,10 +142,14 @@
         "skills/agents/peeves-critic.md",
         "skills/agents/radical-editor.md",
         "skills/agents/source-historian.md",
+        "skills/agents/docent-critic.md",
+        "skills/agents/session-finder.md",
+        "skills/agents/work-caster.md",
         "skills/agents/icons/",
         "skills/default/SKILL.md",
         "skills/tend/",
         "skills/user-calls/",
+        "skills/work-caster/",
         "skills/claude-errands/",
         "docs/harness.csv",
         "docs/harness-tools.csv",
@@ -171,7 +185,7 @@
         "pages/chat-results.html",
         "pages/passage-reader.html",
         "pages/audit-render.html",
-        "pages/inquiry.html",
+        "pages/shortcut-errand.html",
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/session-brief.js",
         "lib/alpineComponents/waiting.js",
@@ -292,6 +306,8 @@
         "docs/themes.csv",
         "docs/glossary/terms.csv",
         "docs/glossary/senses.csv",
+        "skills/term-explorer/",
+        "skills/agents/term-explorer.md",
         "lib/kits/lists.js"
       ],
       "measures": [
@@ -396,6 +412,7 @@
       "path": "programs/discovery",
       "governs": [
         "research/",
+        "skills/process-improvement/",
         "skills/scour/",
         "skills/wayback/",
         "skills/source-anchoring/",
