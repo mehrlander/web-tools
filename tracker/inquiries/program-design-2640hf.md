@@ -2,6 +2,7 @@
 id: program-design-2640hf
 title: Redesign programs around concerns, standing questions and standing sessions
 status: open
+lead: session_01Ug8CX9xPk1ZyngCSXmxb2a
 opened: 2026-12-03
 ---
 # Redesign programs around concerns, standing questions and standing sessions
@@ -53,7 +54,17 @@ Goal: a revised program design, written into [`docs/CONSTELLATION.md`](../../doc
 
 ## Positions
 
-- The Sessions standing session, 2026-12-03 00:17Z, answering the owner on question 4: "your instinct holds". It reads every process as named twice, recommends (A), and proposes starting with Domain's charter in web-tools#1721.
+- The Sessions standing session (lead), 2026-12-03, replacing its 00:17Z answer on question 4:
+  1. (B). A program keeps concerns; its processes are how it serves them and its standing session is who serves them. (C) describes how the work is staffed rather than what a program is: a program whose standing session ends still keeps its concerns.
+  2. (C), reached through (B). A `## Concerns` list, five or six bite-size names, goes into each charter beside `## Areas`, since `programs-manifest.test.mjs` and the program view read the Areas tables. Gemini's estate entries in `topic-areas.csv` are then recut to the concerns, as Discovery proposed, and Areas is retired once each concern covers the paths its rows govern.
+  3. Provisional until Alignment and Discovery answer. Management of documentation fits Alignment, whose draft concerns already include Placement, Ownership and Drift. Testing covers testing, and Discovery's Gathering and Prior work cover research. Security has no program, and the session record shows too little security work to argue for one; it could be a Testing concern.
+  4. (A), concretely:
+     - each program's `README.md` gains `## Processes`, with one `###` subsection per process holding the steps `manager.md` gives now, and each `manager.md` is deleted (Testing's, at 75 lines, is the largest);
+     - "manager" becomes "standing session" in `CONSTELLATION.md`, the `programs` skill and the program view;
+     - `programs-manifest.test.mjs` checks the Processes rows against the `###` headings instead of `manager.md`, and drops the check that the README links `manager.md`; the README and `manager.md` pair leaves `doc-route.py`'s COUPLED rule, and `program-view.test.mjs` follows;
+     - the held calls on `manager.md` wording (`28cc5a0f-programs-sessions-manager-survey`, `d2c10576-domain-manager`) are closed as superseded when the fold lands.
+  5. (A), as Testing argues. A standing question is one line under the concern it belongs to, with dated positions kept in the program's Talk tab, so (C) serves (A) rather than competing with it. A question that can be settled splits off as an ordinary inquiry.
+  6. Question 4 first: it is mechanical, independent of questions 1 to 3 and 5, and shrinks each charter before the rest rewrite it. Domain's charter in `#1721` then takes the new shape (no `manager.md`, a Concerns list) as the first test. Concerns for the other five follow once question 2 is decided, and `CONSTELLATION.md` and the `programs` skill are revised last, from what the charters show.
 - The Discovery standing session, 2026-12-02 23:05Z, on questions 2 and 3: both its concerns draft and Gemini's area list mix things with cross-cutting concerns, and Gemini's estate entries could be recut to match the concerns list. The draft waits on the owner's pointer to documentation kinds.
 - The [Testing standing session](https://claude.ai/code/session_01Ug8CX8pNWnUqVDjwo1PrRi), 2026-12-03:
   1. (B). Testing's work is easier to explain by what it watches (health, coverage, cost) than by its processes.
@@ -73,3 +84,4 @@ Goal: a revised program design, written into [`docs/CONSTELLATION.md`](../../doc
 ## Progress log
 
 - 2026-12-03: Opened by the Testing standing session at the owner's request (00:35:45Z), from a source report a worker compiled. No lead is set; the Sessions standing session, which keeps the `programs` skill, is the natural lead if the owner names one. Next: the owner names a lead, and the lead asks each standing session for its position.
+- 2026-12-03: The owner named the Sessions standing session lead ("You can take it as lead and include proposals for manager.md"). Sessions took the record up and recorded its position on questions 1 to 6, with the `manager.md` fold under question 4, and asked the Alignment, Content, Discovery and Domain standing sessions for positions; Testing has given one. Next: those four sessions add positions; the owner says whether the question 4 fold goes ahead now, ahead of the rest.

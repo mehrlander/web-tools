@@ -50,7 +50,7 @@ The [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/disco
 
 ## Landing
 
-- [web-tools#1696](https://github.com/mehrlander/web-tools/pull/1696): retire the Sessions view's Open topics button (question 6, in part). Merged 2026-12-02 (7ee49acb).
+- [web-tools#1696](https://github.com/mehrlander/web-tools/pull/1696): merged 2026-12-02 (7ee49acb); retires the Sessions view's Open topics button (question 6, in part).
 
 ## Related
 
@@ -65,3 +65,4 @@ The [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/disco
 - 2026-11-30: Revised by the Discovery standing session, which takes the lead under the Discovery program, with the initiative settle-labeling. Changes: questions 1 and 2 now present material for the owner's judgment, per Discovery's charter; question 0 starts from Discovery's Prior work process; the two leads Testing found are added to the starting material. Next: the owner merges the pull request to launch it.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: [web-tools#1599](https://github.com/mehrlander/web-tools/pull/1599) merged 2026-12-01 05:09Z, which the previous entry's Next awaited, so this record is on `main` and launched; `branch:` removed, since that branch's work has merged. The call-buster link pointed at a file not on `main` and now points at its branch. Next: Discovery, the lead, takes up the questions, starting with question 0.
 - 2026-12-02: A worker for the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)) drafted material for questions 0 and 1 under `materials/topics-view-b7jhda/`, read from web-tools-private `background:state/session-topics.json` and the commit history, and opened web-tools#1696 for the Open button. Next: Discovery, the lead, reads the owner's three prompt sessions to complete the history, and puts the codebook to the owner for a ruling on kind and area.
+- 2026-12-03: Tending by the Sessions standing session: the Landing line for `#1696` now states its merge first, since `inquiry_check.py state` read the button's name "Open" as the pull request's state. Next: unchanged, Discovery reads the owner's three prompt sessions.
