@@ -608,12 +608,20 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   await d.openProbe();
   assert.equal(d.probeOn, true);
 
-  // Put away, the panel hands the reading back to the corner, so an armed
-  // probe is never out of sight.
+  // Leaving the tab turns the probe off (fab-sidebar-state-y2oe6d question
+  // 7), since the tab is always there to turn it on again; a held trace is
+  // being read, so it stays on, and the panel put away hands its reading back
+  // to the corner.
+  d.closeBottom(); await tick(2);
+  assert.equal(d.probeOn, false, 'put away, an unheld probe goes off');
+  assert.equal(doc.getElementById('wt-probe'), null);
+  await d.openProbe(); await tick(2);
+  assert.equal(d.probeOn, true, 'the tab arms it again');
+  d.probeVerb('hold'); await tick(2);
   d.closeBottom(); await tick(2);
   const corner = doc.getElementById('wt-probe');
   assert.ok(corner && !corner.closest('[data-fab-probe-host]') && corner.hasAttribute('data-corner'),
-    'the reading is back in its corner overlay');
+    'a held reading is back in its corner overlay');
   await d.openProbe(); await tick(2);
   assert.ok(doc.getElementById('wt-probe').closest('[data-fab-probe-host]'), 'and back in the panel on the next open');
 
@@ -659,7 +667,7 @@ test('the probe\'s verbs sit in the panel beside its reading, and only while one
   await d.openProbe();
   await tick(2);
   assert.deepEqual(verbs(),
-    ['Send the capture', 'Hold the trace', 'Move the panel to the other edge', 'Take the probe off']);
+    ['Send the capture', 'Hold the trace'], 'Move and Off are gone: leaving the tab is off, the splitter is the way out of the way');
 
   // Hold, whose glyph is the state: a mirror again, since the kit's flag is a
   // cross-realm read Alpine cannot track.
@@ -1124,4 +1132,35 @@ test('the walkthrough badge offers a declared walkthrough, and Basic returns the
     d.readPageWalks(); await tick(2); await settle();
     assert.equal(badge.style.display, 'none', 'a page with no walkthrough shows no badge');
   } finally { window.Look = was; decl.remove(); host.remove(); }
+});
+
+test('armed from the Probe tab, the reading never draws in the corner, not for one frame', async () => {
+  // The owner saw the dark corner overlay flash before the reading moved into
+  // the panel (2026-12-03, on web-tools#1770): the kit was armed bare, drew
+  // its first frame in the corner, and only then was handed the panel. Every
+  // overlay inserted is recorded with where it went, on the first load and on
+  // a re-arm through the idle shape's arm().
+  clearPages();
+  const d = await mountFab();
+  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
+  window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
+  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  const seen = [];
+  const mo = new window.MutationObserver((recs) => {
+    for (const r of recs) for (const n of r.addedNodes) {
+      if (n.nodeType === 1 && n.id === 'wt-probe') seen.push({ corner: n.hasAttribute('data-corner'), hosted: !!n.closest('[data-fab-probe-host]') });
+    }
+  });
+  mo.observe(doc.documentElement, { childList: true, subtree: true });
+  try {
+    for (const pass of ['first load', 're-arm']) {
+      seen.length = 0;
+      await d.openProbe(); await tick(3);
+      mo.takeRecords().forEach(() => {});
+      await tick(1);
+      assert.ok(seen.length, pass + ': the reading was drawn');
+      assert.deepEqual(seen.filter((s) => s.corner || !s.hosted), [], pass + ': no overlay ever went to the corner');
+      d.probeOff(); await tick(2);
+    }
+  } finally { mo.disconnect(); }
 });
