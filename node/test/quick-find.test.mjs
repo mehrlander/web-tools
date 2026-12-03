@@ -446,9 +446,10 @@ async function armPolicies() {
       'plugins/h/skills/salt': ['SKILL.md'], 'plugins/h/skills/dash': ['SKILL.md'],
       'skills/salt-water': ['SKILL.md', 'notes.md'],
       'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'],
-      'skills/agents': ['salt-critic.md'], 'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
+      'skills/agents': ['salt-critic.md'] } },
+    [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'],
+      'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
       'tracker/inquiries/materials': ['salt-notes.md'] } },
-    [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'] } },
   });
   data._polAsked = false; data.pol_ = null;
   await data.ensurePolicies();
@@ -500,8 +501,8 @@ test('a plain name answers under Policies, Skills, Tasks and Files, each hit und
   assert.deepEqual(j(by.files.rows.map(r => r.path)),
     ['docs/salted.md', 'tracker/inquiries/materials/salt-notes.md', 'skills/salt-water/notes.md']);
   assert.equal(by.files.total, 3);
-  // A skill row is still a file: it opens where files open.
-  assert.equal(by.skills.rows[0].kind, 'file');
+  // A hub skill opens its card on the Map's Skills tab, not the file.
+  assert.equal(by.skills.rows[0].kind, 'go');
 });
 
 test('a policy answers to a word of its title', () => {
@@ -551,7 +552,68 @@ test('agents, inquiries and user calls get their own headings; an inquiry opens 
   shell.goInquiries = (o) => went.push(o);
   data.act(by.inquiries.rows[0]);
   assert.deepEqual(j(went), [{ item: 'salt-or-sand-x1y2z3' }]);
-  assert.equal(by.agents.rows[0].kind, 'file');
+});
+
+test('each kind opens where it is kept: a hub agent or skill on its Map tab, a call in Calls, a task as its file', async () => {
+  await armPolicies();
+  const went = [];
+  shell.goMapItem = (tab, id) => went.push(['map', tab, id]);
+  shell.goWaiting = (id) => went.push(['calls', id]);
+  data.q = 'salt';
+  const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
+  for (const id of ['agents', 'skills', 'calls']) {
+    assert.equal(by[id].rows[0].kind, 'go', id);
+    data.act(by[id].rows[0]);
+  }
+  assert.deepEqual(j(went), [['map', 'agents', 'salt-critic'], ['map', 'skills', 'salt-water'],
+                             ['calls', 'ab12cd34-salt-wording']]);
+  // No view shows one task, so a task is a file row.
+  assert.equal(by.tasks.rows[0].kind, 'file');
+});
+
+test('a skill or agent another repo commits, which no Map roster may hold, opens as its file', async () => {
+  await armPolicies();
+  const held = data.idx_;
+  await armIndex({ ...held.repos, 'me/tools': { sha: '9', dirs: {
+    '.claude/skills/salt-lick': ['SKILL.md'], '.claude/agents': ['salt-reader.md'],
+    'archive/skills/salt-old': ['SKILL.md'] } } });
+  data.q = 'salt';
+  const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
+  const kindOf = (sec, label) => by[sec].rows.find(r => r.label === label)?.kind;
+  assert.equal(kindOf('skills', 'salt-lick'), 'file');
+  assert.equal(kindOf('agents', 'salt-reader'), 'file');
+  // An archived skill outside the hub is not a retired card either.
+  assert.equal(kindOf('skills', 'salt-old'), 'file');
+  assert.equal(kindOf('skills', 'salt-water'), 'go');
+  await armIndex(held.repos);
+});
+
+test('a file opens in the reader deck over the current view; the deck offers the Files view', async () => {
+  const opened = [], browsed = [];
+  const handle = { closed: 0, close() { this.closed++; } };
+  window.swipeDeck = { top: () => null, open: (o) => { opened.push(o); return handle; }, drill: () => { throw new Error('no parent'); } };
+  shell.ensureBrowser = async (repo, ref) => browsed.push(['browse', repo, ref]);
+  shell.openFile = (path) => browsed.push(['open', path]);
+  await data.openAddr({ repo: 'me/tools', ref: '', path: 'docs/notes.md' });
+  assert.equal(opened.length, 1);
+  assert.deepEqual(j([opened[0].title, opened[0].subtitle, opened[0].count]), ['notes.md', 'tools · docs', 1]);
+  assert.match(opened[0].link.href, /me\/tools\/blob\/HEAD\/docs\/notes\.md$/);
+  assert.deepEqual(browsed, []);
+  // The header action closes the deck and opens the Files view on the file.
+  opened[0].actions[0].onClick();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(handle.closed, 1);
+  assert.deepEqual(j(browsed), [['browse', 'me/tools', null], ['open', 'docs/notes.md']]);
+  // A file the reader has no mode for goes straight to the Files view.
+  browsed.length = 0;
+  await data.openAddr({ repo: 'me/tools', ref: 'dev', path: 'fonts/Inter.woff2' });
+  assert.equal(opened.length, 1);
+  assert.deepEqual(j(browsed), [['browse', 'me/tools', 'dev'], ['open', 'fonts/Inter.woff2']]);
+  // With no deck kit the Files view is the fallback for every file.
+  browsed.length = 0;
+  delete window.swipeDeck;
+  await data.openAddr({ repo: 'me/tools', ref: '', path: 'docs/notes.md' });
+  assert.deepEqual(j(browsed), [['browse', 'me/tools', null], ['open', 'docs/notes.md']]);
 });
 
 test('? lists the lanes and the headings from the tables that drive the box', () => {
@@ -667,16 +729,16 @@ test('kind: lists every file of that kind, narrows by name, and offers the kind\
   data.q = 'skill:';
   const skills = data.sections.find(s => s.id === 'skills');
   // The policy's generated skill file is the policy's, not a skill's.
-  assert.deepEqual(j(skills.rows.filter(r => r.kind !== 'go').map(r => r.label)), ['salt-water']);
+  assert.deepEqual(j(skills.rows.filter(r => !r.dim).map(r => r.label)), ['salt-water']);
   assert.equal(data.sections.length, 1, 'the kind lane answers alone');
   data.act(skills.rows.find(r => r.label === 'All skills'));
   assert.deepEqual(went, ['map:skills']);
   data.q = 'agents:salt';
-  assert.deepEqual(j(data.sections[0].rows.filter(r => r.kind === 'file').map(r => r.label)), ['salt-critic']);
+  assert.deepEqual(j(data.sections[0].rows.filter(r => !r.dim).map(r => [r.label, r.kind])), [['salt-critic', 'go']]);
   data.q = 'agent:nomatch';
   assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['All agents']);
   data.q = 'call:';
-  assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['ab12cd34-salt-wording']);
+  assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['ab12cd34-salt-wording', 'All user calls']);
   data.q = 'inquiry:';
   assert.equal(data.sections[0].rows[0].kind, 'go', 'an inquiry opens its view');
   data.q = 'policy:sa';

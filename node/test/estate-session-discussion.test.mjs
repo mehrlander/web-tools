@@ -35,7 +35,7 @@ function estate(search = async () => result(['aaaa1111', 'cccc3333', 'dddd4444']
     row('eeee5555', .3, 'Cobalt unreadable'), row('cccc3333', 3, 'Three'),
     row('dddd4444', 9, 'Nine'), row('ffff6666', .4, 'Unrelated')];
   data.activity = {};
-  data.sessionDiscussion = true;
+  data.discussionReach = true;
   data.activityQuery = 'cobalt';
   return { data, window, searches, stamps };
 }
@@ -52,8 +52,20 @@ test('Discussion unions indexed and row matches within the explicit time window'
   data.sessionScope = 'all';
   assert.equal(data.sessionDeckRows.length, 5);
   assert.equal(data.sessionQueryCount, '5 of 6');
-  data.openSessionGrep();
+  data.discussionReach = false;
   assert.deepEqual(ids(data.sessionDeckRows), ['bbbb2222', 'eeee5555']);
+});
+
+test('signed out, the filter quietly matches row text alone', async () => {
+  const calls = [];
+  const { data, window } = estate(async () => { calls.push(1); return result(['aaaa1111']); });
+  window.TOKEN = '';
+  await data.refreshSessionDiscussion(true);
+  assert.equal(calls.length, 0);
+  assert.equal(data.discussionError, '');
+  assert.equal(data.sessionSearchPending, false);
+  assert.deepEqual(ids(data.sessionDeckRows), ['bbbb2222', 'eeee5555']);
+  assert.equal(data.sessionQueryCount, '2 of 6');
 });
 
 test('Discussion reach never excludes the pane metadata when the index reports an empty collection', async () => {
@@ -123,12 +135,12 @@ test('late results cannot restore an old query, disabled mode or old credential'
   assert.equal(data.discussionQuery, 'new word');
   assert.deepEqual(data.discussionHits, ['cccc3333']);
   const third = data.refreshSessionDiscussion(true);
-  data.sessionDiscussion = false;
+  data.discussionReach = false;
   await data.refreshSessionDiscussion();
   calls[2].resolve(result(['aaaa1111']));
   await third;
   assert.deepEqual(data.discussionHits, []);
-  data.sessionDiscussion = true;
+  data.discussionReach = true;
   const fourth = data.refreshSessionDiscussion();
   window.TOKEN = 'replacement-token';
   const fifth = data.refreshSessionDiscussion();
@@ -214,15 +226,15 @@ test('Enter holds the pane scope as a clearable set, including an empty one', as
 
 test('route seed restores filters and stamps their normalized state', () => {
   const { data, stamps } = estate();
-  data.applySessionSearchSeed({ q: '  cobalt  ', discussion: true, scope: 'week', repo: 'tools', state: 'all', launched: 'hide' });
+  data.applySessionSearchSeed({ q: '  cobalt  ', scope: 'week', repo: 'tools', state: 'all', launched: 'hide' });
   data.stampSessionSearch();
-  assert.deepEqual(stamps[0], { q: 'cobalt', discussion: true, scope: 'week', repo: 'tools', state: '', launched: 'hide' });
+  assert.deepEqual(stamps[0], { q: 'cobalt', scope: 'week', repo: 'tools', state: '', launched: 'hide' });
   data.applySessionSearchSeed({ q: '', discussion: false, scope: 'invalid' });
   assert.equal(data.sessionScope, 'day');
-  assert.equal(data.sessionDiscussion, false);
+  assert.equal(data.discussionReach, true, 'a retired discussion=0 seed cannot turn the discussion search off');
 });
 
-test('the aggregate rail follows asynchronous membership and Discussion toggling', async () => {
+test('the aggregate rail follows asynchronous membership and the row-text fallback', async () => {
   const d = deferred();
   const { data } = estate(() => d.promise);
   data.railNow = Date.now();
@@ -232,7 +244,7 @@ test('the aggregate rail follows asynchronous membership and Discussion toggling
   d.resolve(result(['aaaa1111']));
   await run;
   assert.equal(data.sessionRailAll.reduce((n, bin) => n + bin.n, 0), 3);
-  data.openSessionGrep();
+  data.discussionReach = false;
   assert.equal(data.sessionRailAll.reduce((n, bin) => n + bin.n, 0), 2);
 });
 

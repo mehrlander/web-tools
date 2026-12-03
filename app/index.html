@@ -367,7 +367,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      lands on the window handler wireAppDrop() registered. It stands down on the
      Stage, where the bench draws its own cue over the thing being aimed at: two
      overlays for one gesture is one too many, and the specific one is better. -->
-<div x-show="_appDrag > 0 && view !== 'stage'" x-cloak
+<div x-show="(_appDrag > 0 || _frameDrag) && view !== 'stage'" x-cloak
      class="pointer-events-none fixed inset-0 z-[70] p-3 bg-base-300/60">
   <div class="w-full h-full rounded-2xl border-2 border-dashed border-primary bg-primary/10
               flex items-center justify-center">
@@ -375,7 +375,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 text-primary text-lg font-medium">
       <i class="ph ph-tray-arrow-down text-3xl"></i>
       <div class="text-left leading-tight">
-        <span x-text="selectedCorrespondence ? 'Drop to compare' : 'Drop to stage'"></span>
+        <span x-text="dragHeadline"></span>
         <div class="text-sm font-normal text-base-content/60" x-text="_dragNote"></div>
       </div>
     </div>
@@ -599,6 +599,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                          :placeholder="placeholder"
                          x-model="q" @input="push()" @focus="expand()" @blur="collapse()"
                          @keydown.enter.prevent="enter($el)" @keydown.escape.prevent="clear(); $el.blur()">
+                  <i x-show="q && busy" aria-hidden="true" class="ph ph-circle-notch animate-spin shrink-0 text-base-content/50"></i>
                   <span x-show="q && shown" class="shrink-0 text-sm tabular-nums text-base-content/50" x-text="shown"></span>
                   <!-- Where a view's box declares a results page for its term
                        (data-find-submit), Enter opens it, and this is the same
@@ -2420,18 +2421,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </div>
     </div>
 
-    <!-- The Inquiries view: the inquiry records in tracker/inquiries/, a list
-         beside or over the open record (lib/alpineComponents/inquiries.js).
-         Lazy-mounted like Calls; the list and the record each scroll inside
-         themselves. -->
-    <div x-show="view==='inquiries'" data-pane="inquiries" class="h-full overflow-hidden">
-      <div class="h-full px-4 py-3 lg:p-6">
-        <template x-if="inquiriesSeen">
-          <div x-data="inquiries()" class="h-full"></div>
-        </template>
-      </div>
-    </div>
-
     <!-- The Tending view: findings from tending passes, kept as notes in the
          registry's notes store (lib/kits/findings.js), each linked to the
          branches, pull requests, tasks, snags and sessions it concerns. Its own
@@ -2622,9 +2611,12 @@ const MAP_HOME = 'overview';
 // The Map subviews' own sub-addresses (lib/alpineComponents/map.js,
 // syncCtxAddress, syncSetAddress, syncGrowthAddress and syncPolicyAddress),
 // each key with the tab it belongs to: Context's grouping, sort, question and
-// source, Set's question, Growth's corpus, and the Policies tab's entry.
+// source, Set's question, Growth's corpus, the Policies tab's entry, and the
+// skill and the agent the Skills and Agents tabs mark (goMapItem).
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
-                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments' };
+                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents' };
+// The Map tabs that mark one item by name, and the address key each uses.
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent' };
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
 const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk'];
@@ -2752,7 +2744,9 @@ function app(){ return {
   // needs no state at all: a paste is instantaneous, so there is no in-flight
   // moment for a cue to describe.
   _appDrag: 0,
+  _frameDrag: false,      // a link drag over a framed page (wireFrameDrop)
   _dragNote: '',
+  _dragLink: false,
 
   // ── The header, and which way the sidebar starts: ?header= and ?sidebar= ──
   //
@@ -2908,6 +2902,7 @@ function app(){ return {
   // view does not leave a stale address stamped beside it.
   waitingCall: new URLSearchParams(location.search).get('call') || '',
   waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
+  waitingSession: '', // the Calls view's session filter: a short session id, or none
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -2999,8 +2994,7 @@ function app(){ return {
   // Generated artifacts a build hook writes on every commit are noise here,
   // not real edits, so they're filtered out for web-tools specifically.
   GENERATED: ['dist/web-tools.js', 'pages/README.md', 'pages/index.html',
-              'pages/pages.csv', 'tracker/board.md', 'tracker/board.csv',
-              'tracker/board-tags.csv'],
+              'pages/pages.csv'],
   recent: [],
   recentLoading: false,
   _recentKey: '',
@@ -5845,6 +5839,12 @@ function app(){ return {
     if (typeof cfg?.tracker === 'string' && cfg.tracker) return cfg.tracker;
     return 'tracker/board.md';
   },
+  get repoBoardTarget(){
+    const s = Alpine.store('browser'), f = this.repoBoardFile;
+    if (!f) return null;
+    const a = window.RepoAddress?.parse?.(f);
+    return a ? { repo: a.repo, ref: a.ref || 'main', path: a.path } : { repo: s.repo, ref: s.ref, path: f };
+  },
   get repoBoardCsvFile(){
     const f = this.repoBoardFile;
     return f ? f.replace(/\.md$/, '.csv') : '';
@@ -5886,16 +5886,19 @@ function app(){ return {
   },
   async loadRepoBoard(force){
     const s = Alpine.store('browser');
-    const file = this.repoBoardFile;
-    if (!file || !s.repo || !s.gh) return;
-    const key = s.repo + '@' + s.ref + ':' + file;
+    const target = this.repoBoardTarget;
+    if (!target || !s.repo || !s.gh) return;
+    const gh = target.repo === s.repo ? s.gh
+      : (this.hasToken() ? new window.GH({ token: window.TOKEN, repo: target.repo, ref: target.ref }) : null);
+    const key = target.repo + '@' + target.ref + ':' + target.path;
     if (key === this._repoBoardKey && !force) return;
     this._repoBoardKey = key;
     this.repoBoardLoading = true;
     this.repoBoardHtml = ''; this.repoBoardTasks = null;
+    if (!gh) { this.repoBoardLoading = false; return; }
     let tasks = null;
     try {
-      const j = await s.gh.get(this.repoBoardCsvFile);
+      const j = await gh.get(target.path.replace(/\.md$/, '.csv'));
       const rows = window.Csv.rows(j.text);
       if (rows.length) tasks = rows.map(r => ({ ...r, logEntries: Number(r.logEntries) || 0 }));
     } catch {}
@@ -5906,7 +5909,7 @@ function app(){ return {
       return;
     }
     let res = null;
-    try { res = await s.gh.get(file); } catch {}
+    try { res = await gh.get(target.path); } catch {}
     if (key !== this._repoBoardKey) return;
     if (res){
       try { await loadMarked(); this.repoBoardHtml = mdHtml(res.text); }
@@ -5931,13 +5934,26 @@ function app(){ return {
       stale: open.filter(t => (this.boardTaskAge(t, now) ?? 0) >= 21),
     };
   },
-  openRepoBoardTask(t){
-    const base = this.repoBoardFile.split('/').slice(0, -1).join('/');
+  async openRepoBoardTask(t){
+    const target = this.repoBoardTarget;
+    if (!target) return;
+    const base = target.path.split('/').slice(0, -1).join('/');
     const path = this.resolveRepoRelative(base, t?.href || '');
-    if (path) this.openFile(path);
+    if (!path) return;
+    if (target.repo !== Alpine.store('browser').repo) await this.ensureBrowser(target.repo, target.ref);
+    this.openFile(path);
   },
-  onRepoBoardClick(e){
-    this.openRelativeLink(e, this.repoBoardFile.split('/').slice(0, -1).join('/'));
+  async onRepoBoardClick(e){
+    const target = this.repoBoardTarget;
+    if (!target) return;
+    const a = e.target.closest('a');
+    const href = a?.getAttribute('href');
+    if (!href || /^(https?:|mailto:|#)/.test(href)) return;
+    e.preventDefault();
+    const path = this.resolveRepoRelative(target.path.split('/').slice(0, -1).join('/'), href);
+    if (!path) return;
+    if (target.repo !== Alpine.store('browser').repo) await this.ensureBrowser(target.repo, target.ref);
+    if (this.pinIsFile(path)) this.openFile(path); else this.openFolder(path);
   },
   onRepoReadmeClick(e){
     this.openRelativeLink(e, '');
@@ -6700,13 +6716,23 @@ function app(){ return {
     // home tab does.
     { key: 'lists', open(u){ this.goLists(u.tab); },
       stamp(p){ if (this.listsTab && this.listsTab !== LISTS_HOME) p.set('tab', this.listsTab); } },
-    { key: 'branches', open(){ this.goBranches(); },
+    { key: 'branches', open(u = {}){
+        this.detailSpec = u.detail || ''; this.deckSpec = u.branches || '';
+        this.goBranches();
+        // As the Sessions row below does for its swiper: the estate opens the
+        // named branches once per load, so a restore asks it to read again.
+        if (this._restoring && (this.detailSpec || this.deckSpec))
+          document.dispatchEvent(new CustomEvent('web-tools:restore-branches'));
+      },
       stamp(p){
         // The branch open in the takeover, when one is. Being inside the swiper
         // is a state worth linking to and was the one state here without an
         // address: the list had ?view=branches, the branch had its standalone
         // page, and the reader in between could only be reached by tapping.
         if (this.detailSpec) p.set('detail', this.detailSpec);
+        // The set the deck swipes through, when a link named one (&branches=):
+        // kept while the deck is open, so a reload reopens the same set.
+        if (this.deckSpec) p.set('branches', this.deckSpec);
         // The window is a reading parameter, so it travels with the link:
         // without it a shared ?view=branches silently lands the reader on a
         // different slice than the one that was being discussed.
@@ -6724,7 +6750,7 @@ function app(){ return {
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
         this.sessionSpec = u.session || '';
         this.sessionFind = this.sessionSpec ? String(u.find || '').trim() : '';
-        this.sessionSearchSeed = { q: u.aq || '', discussion: u.discussion === '1',
+        this.sessionSearchSeed = { q: u.aq || '',
           scope: u.ascope || 'day', repo: u.arepo || '', state: u.astate || '',
           launched: u.alaunched || '' };
         document.dispatchEvent(new CustomEvent('web-tools:session-search-seed', { detail: this.sessionSearchSeed }));
@@ -6745,7 +6771,6 @@ function app(){ return {
         if (this.sessionSpec && this.sessionFind) p.set('find', this.sessionFind);
         const search = this.sessionSearchSeed;
         if (search?.q) p.set('aq', search.q);
-        if (search?.discussion) p.set('discussion', '1');
         if (search?.scope && search.scope !== 'day') p.set('ascope', search.scope);
         if (search?.repo) p.set('arepo', search.repo);
         if (search?.state && search.state !== 'all') p.set('astate', search.state);
@@ -6829,10 +6854,15 @@ function app(){ return {
       } },
     { key: 'tools',     open(){ this.goTools(); } },
     // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
-    // decision, merge, other) and the call in view (`call`). ?view=waiting,
-    // its name until 2026-11-30, is read as calls (urlParams).
-    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || ''); },
-      stamp(p){ if (this.waitingCall) p.set('call', this.waitingCall); if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab); } },
+    // decision, merge, other), the call in view (`call`) and the session
+    // whose calls alone it lists (`session`). ?view=waiting, its name until
+    // 2026-11-30, is read as calls (urlParams).
+    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || '', u.session || ''); },
+      stamp(p){
+        if (this.waitingCall) p.set('call', this.waitingCall);
+        if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab);
+        if (this.waitingSession) p.set('session', this.waitingSession);
+      } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open one.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item }); },
       stamp(p){ if (this.inquiriesItem) p.set('item', this.inquiriesItem); } },
@@ -6982,11 +7012,11 @@ function app(){ return {
   // ANY row can stamp must be here, or the address carries it out of the only
   // screen that means it. node/test/app-routes.test.mjs now holds the two to
   // each other, so a stamp added without its key fails rather than drifts.
-  VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'item', 'itemtab', 'call', 'window',
+  VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'list', 'topic', 'lens', 'grain', 'find', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
-              'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'program', 'area', 'board', 'pick',
+              'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -7025,6 +7055,9 @@ function app(){ return {
              path: p.get('path') || '',
              app: p.get('app') || '', on: p.get('on') || '',
              project: p.get('project') || '', tab: p.get('tab') || '',
+             // The Branches takeover and deck, read here so a routed address
+             // (Back, a dropped link) reseeds them as a cold load does.
+             detail: p.get('detail') || '', branches: p.get('branches') || '',
              appRepo: p.get('appRepo') || '', appPath: p.get('appPath') || '', appRef: p.get('appRef') || '',
              appLabel: p.get('appLabel') || '', appIcon: p.get('appIcon') || '',
              sq: p.get('sq') || '', smode: p.get('smode') || '', srepo: p.get('srepo') || '', sref: p.get('sref') || '',
@@ -7099,6 +7132,16 @@ function app(){ return {
     this.detailSpec = spec || '';
     this.syncUrl();
   },
+  // &branches=owner/repo@branch,owner/repo@branch: the branch deck opened on
+  // that set rather than the list's scope, the link a session's reply closes
+  // with (python/session-render-links.py). Seeded from the URL for detailSpec's
+  // reason, and cleared when the deck closes.
+  deckSpec: new URLSearchParams(location.search).get('branches') || '',
+  setDeck(spec){
+    if (this.deckSpec === (spec || '')) return;
+    this.deckSpec = spec || '';
+    this.syncUrl();
+  },
   // The same pair for the Sessions pane's own swiper. Two keys rather than one
   // shared one, because the two decks hold different objects and a link that
   // said `detail=` for either would have to be disambiguated by the ?view= it
@@ -7138,7 +7181,7 @@ function app(){ return {
   sessionFind: (new URLSearchParams(location.search).get('find') || '').trim(),
   sessionSearchSeed: (() => {
     const p = new URLSearchParams(location.search);
-    return { q: p.get('aq') || '', discussion: p.get('discussion') === '1',
+    return { q: p.get('aq') || '',
       scope: p.get('ascope') || 'day', repo: p.get('arepo') || '', state: p.get('astate') || '',
       launched: p.get('alaunched') || '' };
   })(),
@@ -7482,7 +7525,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'looks', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'looks', 'inquiries', 'usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7491,7 +7534,7 @@ function app(){ return {
   // classes are the shell's markup, not the component's.
   // Compactions fills too, for the same reason: its list and its strip each
   // scroll inside themselves (html-style rule 11).
-  get listsFill(){ return this.view === 'lists' || this.view === 'compactions' || (this.view === 'sessions' && this.sessionTab === 'repos'); },
+  get listsFill(){ return this.view === 'lists' || this.view === 'compactions' || this.view === 'inquiries' || (this.view === 'sessions' && this.sessionTab === 'repos'); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
   // header reads "Repositories".
@@ -7555,16 +7598,13 @@ function app(){ return {
       // ?view=branches resolves to Branches, and the pill row leads with
       // Sessions, since a chip that moves is a target a reader has to
       // learn twice.
-      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'inquiries', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goSessions() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
       ...(this.hasToken() || this.waitingCount || this.view === 'calls'
-        ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting() }]
+        ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting(undefined, undefined, '') }]
         : []),
-      // Inquiries: beside Calls, since both hold questions that end with the
-      // owner. Standing: the records are public files of this repo.
-      { view: 'inquiries', icon: 'ph-seal-question', label: 'Inquiries', go: () => this.goInquiries() },
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
       // One stop, named Stage, over the two things a surface is for, switched
@@ -7675,6 +7715,17 @@ function app(){ return {
     this.goMap('policy');
     document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
   },
+  // One skill or agent on its Map tab (?view=map&tab=skills&skill=<name>,
+  // &tab=agents&agent=<name>), reached from the finder's Skills and Agents
+  // rows. The tab marks the card and scrolls to it, the other cards staying in
+  // view; map.js reads the name from mapCtx, so a mounted Map and a first
+  // mount answer alike.
+  goMapItem(tab, id){
+    const key = MAP_ITEM_KEY[tab];
+    if (!key) return this.goMap(tab);
+    this.mapCtx = { ...this.mapCtx, [key]: id || '' };
+    this.goMap(tab);
+  },
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
   goMapTab(tab){
@@ -7718,16 +7769,21 @@ function app(){ return {
   },
   // The Calls view. With a call id it opens on that call: a mounted view
   // hears the event, one mounting reads waitingCall when its list lands. A
-  // tab names one of its tabs; an unknown one is Docs.
-  goWaiting(call, tab){
+  // tab names one of its tabs; an unknown one is Docs. A session, a short
+  // session id, keeps that session's calls alone; '' drops the filter.
+  goWaiting(call, tab, session){
     if (call) this.waitingCall = call;
     if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
+    if (session !== undefined) {
+      this.waitingSession = /^[0-9a-z]{8}$/i.test(session) ? session.toLowerCase() : '';
+      document.dispatchEvent(new CustomEvent('web-tools:waiting-session', { detail: { session: this.waitingSession } }));
+    }
     this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
     if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
   },
   goInquiries(opts = {}){
-    this.inquiriesSeen = true; this.view = 'inquiries';
+    this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';
     if ('item' in opts) this.inquiriesItem = opts.item || '';
     this.syncUrl();
   },
@@ -8451,6 +8507,7 @@ function app(){ return {
       e.preventDefault();
       this._appDrag++;
       this._dragNote = this.dragNote(e.dataTransfer);
+      this._dragLink = this.dragIsLink(e.dataTransfer);
     });
     // Without a prevented dragover there is no drop event at all: this line is
     // what makes the window a drop target rather than the browser navigating
@@ -8468,25 +8525,103 @@ function app(){ return {
     // the cue standing over an app nobody is dragging onto.
     window.addEventListener('dragleave', (e) => {
       this._appDrag = e.relatedTarget ? Math.max(0, this._appDrag - 1) : 0;
-      if (!this._appDrag) this._dragNote = '';
+      if (!this._appDrag) { this._dragNote = ''; this._dragLink = false; }
     });
     window.addEventListener('drop', async (e) => {
       this._appDrag = 0;
       this._dragNote = '';
+      this._dragLink = false;
       if (e.defaultPrevented || !mine(e)) return;
       e.preventDefault();
-      const intake = this.captureCorrespondence();
-      const files = Array.from(e.dataTransfer.files || []);
-      const hasFileItems = Array.from(e.dataTransfer.items || []).some(item => item.kind === 'file');
-      if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;
-      if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(e.dataTransfer, intake), { source: 'drop', intake })) return;
-      const added = await window.StageIntake.takeDrop(e.dataTransfer);
-      if (!added.length) return;
-      this.goStage();
-      // One file opens on itself, since seeing it is the reason to drop it. A
-      // batch lands and stays listed: a modal over a set nobody has seen listed
-      // is the wrong first look at it.
-      if (added.length === 1) window.StageIntake.focus(added[0]);
+      // A LINK TO A WEB TOOLS ADDRESS IS A NAVIGATION, not something to stage
+      // (tracker/inquiries/app-link-drop-jur75f.md). It is tried first and only
+      // on a `text/uri-list` drop, so dragged selections and files never reach
+      // it, and a link that is not one of ours falls through to the Stage below.
+      await this.takeAppDrop(e.dataTransfer);
+    });
+    this.wireFrames();
+  },
+
+  // What a drop on the app does, wherever it landed: the window above, or a
+  // framed page below (wireFrameDrop).
+  async takeAppDrop(dt){
+    if (this.openDroppedAddress(dt)) return;
+    const intake = this.captureCorrespondence();
+    const files = Array.from(dt.files || []);
+    const hasFileItems = Array.from(dt.items || []).some(item => item.kind === 'file');
+    if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;
+    if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(dt, intake), { source: 'drop', intake })) return;
+    const added = await window.StageIntake.takeDrop(dt);
+    if (!added.length) return;
+    this.goStage();
+    // One file opens on itself, since seeing it is the reason to drop it. A
+    // batch lands and stays listed: a modal over a set nobody has seen listed
+    // is the wrong first look at it.
+    if (added.length === 1) window.StageIntake.focus(added[0]);
+  },
+
+  // A LINK DROPPED ON A FRAMED PAGE. A drag over an iframe is the framed
+  // window's, never this one's, so a link dropped on a page the app view
+  // hosts (app → toss-render → page) reached nothing here and the frame
+  // navigated to it. Every frame the app hosts is same-origin, so the app
+  // listens inside each one, nested frames too, and a cross-origin frame is
+  // skipped where its window refuses access.
+  //
+  // Only link drags are taken. A page keeps a drop it handles itself: one it
+  // prevented (pages/dictate.html, pages/repo-atlas.html), one over an
+  // editable field, and one over an element marked `data-own-drop`, the
+  // attribute a page or container uses to keep link drops for itself. Files
+  // and dragged text stay the page's, as they were.
+  wireFrames(doc = document){
+    try {
+      const scan = () => doc.querySelectorAll('iframe').forEach(f => this.wireFrame(f));
+      scan();
+      // Frames come and go with views (x-if templates) and inside pages, so a
+      // settled scan follows each change to the tree.
+      const View = doc.defaultView;
+      if (!View?.MutationObserver) return;
+      let t = 0;
+      new View.MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 150); })
+        .observe(doc.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+  },
+  wireFrame(f){
+    if (f.__appDropHooked) return;
+    f.__appDropHooked = true;
+    const take = () => {
+      try {
+        const w = f.contentWindow;
+        if (!w || w.__appDropWired) return;
+        w.__appDropWired = true;
+        this.wireFrameDrop(w);
+        this.wireFrames(w.document);
+      } catch (e) {}
+    };
+    f.addEventListener('load', take);
+    take();
+  },
+  wireFrameDrop(w){
+    const kept = (e) => e.defaultPrevented || !!e.target?.closest?.('[data-own-drop]')
+      || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || !!e.target?.isContentEditable;
+    const link = (e) => this.dragIsLink(e.dataTransfer);
+    const clear = () => { this._frameDrag = false; this._dragNote = ''; this._dragLink = false; };
+    w.addEventListener('dragover', (e) => {
+      if (!link(e) || kept(e)) return;
+      e.preventDefault();
+      this._frameDrag = true;
+      this._dragLink = true;
+      if (!this._dragNote) this._dragNote = this.dragNote(e.dataTransfer);
+    });
+    // A null relatedTarget is the pointer leaving this frame's window.
+    w.addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); });
+    w.addEventListener('drop', (e) => {
+      clear();
+      if (!link(e)) return;
+      // Where a page keeps a link drop, the console says which page, so the
+      // pages with their own handling can be found and coordinated.
+      if (kept(e)) { console.info('[web-tools] a framed page kept a link drop:', w.location?.href); return; }
+      e.preventDefault();
+      this.takeAppDrop(e.dataTransfer);
     });
   },
 
@@ -8502,7 +8637,76 @@ function app(){ return {
     const files = Array.from(dt?.items || []).filter(i => i.kind === 'file');
     if (files.length > 1) return files.length + ' files, landing on the Stage';
     if (files.length === 1) return this.dragKind(files[0].type) + ', opening on the Stage';
+    // A dragged link announces itself by type, but its URL is as unreadable
+    // as a filename until release, so the note names both outcomes.
+    if (this.dragIsLink(dt)) return 'A Web Tools link opens here; any other link stages';
     return 'Text, landing on the Stage';
+  },
+  dragIsLink(dt){ return Array.from(dt?.types || []).includes('text/uri-list'); },
+  // The cue's headline, from the same reading of the drag as the note.
+  get dragHeadline(){
+    if (this.selectedCorrespondence) return 'Drop to compare';
+    return this._dragLink ? 'Drop to open or stage' : 'Drop to stage';
+  },
+
+  // ── A DROPPED LINK TO WEB TOOLS OPENS IN THIS WINDOW ──────────────────────
+  // Which links count, from the inquiry's positions:
+  //
+  //   an app address   same origin, the app's own directory. Its query and
+  //                    fragment are this router's, unchanged.
+  //   a repo page      same origin, the `pages/` directory beside the app's.
+  //                    It opens as the app view `?app=<hub>:pages/<file>`,
+  //                    the route any page of a repo already has, with the
+  //                    page's own query and fragment riding as the view's
+  //                    fragment, which is the subject's namespace (see
+  //                    subjectParamsFor) and the one a framed page reads.
+  //
+  // An app address whose fragment holds `stage=` is a stage link: it already
+  // means "stage these", so it returns null and stages. So does any address
+  // this cannot place, which is the safe direction for a guess.
+  //
+  // Returns { href, here }: `here` is false when the address names another
+  // build (a different `?use=`), which this window cannot route in place.
+  dropAddress(raw, loc = location){
+    const line = String(raw || '').split(/\r?\n/).map(l => l.trim()).find(l => l && !l.startsWith('#'));
+    if (!line) return null;
+    let u;
+    try { u = new URL(line, loc.href); } catch { return null; }
+    let origin = '';
+    try { origin = new URL(loc.href).origin; } catch {}
+    if (!origin || origin === 'null' || u.origin !== origin) return null;
+    const appDir = loc.pathname.replace(/[^/]*$/, '');
+    const pin = (q) => new URLSearchParams(q).get('use') || '';
+    const here = (search) => pin(search) === pin(loc.search);
+    if (u.pathname === appDir || u.pathname === appDir + 'index.html') {
+      const frag = new URLSearchParams(u.hash.replace(/^#/, ''));
+      if (frag.has('stage')) return null;
+      return { href: u.pathname + u.search + u.hash, here: here(u.search) };
+    }
+    if (!/\/app\/$/.test(appDir)) return null;
+    const pagesDir = appDir.replace(/app\/$/, 'pages/');
+    if (!u.pathname.startsWith(pagesDir) || !/\.html$/.test(u.pathname)) return null;
+    const page = 'pages/' + u.pathname.slice(pagesDir.length);
+    const q = new URLSearchParams(u.search), use = q.get('use') || '';
+    q.delete('use');
+    const sub = [q.toString(), u.hash.replace(/^#/, '')].filter(Boolean).join('&');
+    const app = new URLSearchParams({ app: this.DEFAULT_REPO + ':' + page });
+    if (use) app.set('use', use);
+    const search = '?' + app.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':');
+    return { href: appDir + search + (sub ? '#' + sub : ''), here: here(search) };
+  },
+  // Open a dropped address, the way look:route opens a walkthrough's next
+  // stop: push the entry, so Back returns to where the drop happened, then
+  // route through the one dispatch boot and popstate share. Returns whether
+  // the drop was taken.
+  openDroppedAddress(dt){
+    if (!this.dragIsLink(dt)) return false;
+    const to = this.dropAddress(dt.getData('text/uri-list'));
+    if (!to) return false;
+    if (!to.here) { location.assign(to.href); return true; }
+    history.pushState(null, '', to.href);
+    this.restoreFromUrl();
+    return true;
   },
   // ── A PASTE ANYWHERE STAGES ───────────────────────────────────────────────
   // The same gesture as the drop above, over the same intake, and it had the
@@ -9970,7 +10174,7 @@ function findPill(){
   };
   const scope = () => { const s = window.__shell; return s ? s.view + (s.view === 'map' ? ':' + s.mapTab : '') : ''; };
   return {
-    has: false, open: false, q: '', placeholder: 'Filter', shown: '', also: [], recents: [], submit: '',
+    has: false, open: false, q: '', placeholder: 'Filter', shown: '', busy: false, also: [], recents: [], submit: '',
 
     // Retried because a view mounts its component lazily on first visit.
     resolve(){ this.$nextTick(() => [0, 250, 1000, 2500].forEach(ms => setTimeout(() => this.find(), ms))); },
@@ -9988,7 +10192,7 @@ function findPill(){
       watch?.disconnect();
       if (box) {
         watch = new MutationObserver(() => this.mark());
-        watch.observe(viewOf(box), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'data-find-count', 'data-find-noun', 'data-find-also', 'data-find-submit'] });
+        watch.observe(viewOf(box), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'data-find-count', 'data-find-busy', 'data-find-noun', 'data-find-also', 'data-find-submit'] });
       }
       this.mark();
     },
@@ -10098,6 +10302,8 @@ function findPill(){
         // query reaches other kinds of row declares those too (find-also).
         const d = box?.dataset || {};
         this.shown = d.findCount === undefined || d.findCount === '' ? '' : this.phrase(+d.findCount, d.findNoun || undefined);
+        // A view still working out its count says so (data-find-busy).
+        this.busy = d.findBusy !== undefined;
         let also = [];
         try { also = JSON.parse(d.findAlso || '[]'); } catch {}
         this.also = also.filter(a => a.n > 0).map(a => ({ ...a, text: this.phrase(a.n, a.noun) }));

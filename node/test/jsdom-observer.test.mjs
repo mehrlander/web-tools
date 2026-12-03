@@ -9,9 +9,9 @@ import { makeWindow, observerPatched } from './bootstrap.mjs';
 const require = createRequire(import.meta.url);
 
 test('the jsdom observer patch applies and keeps the node list from growing', () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body><div></div></body></html>' });
   assert.ok(observerPatched, 'bootstrap.mjs could not patch MutationObserver-impl.js; check jsdom');
   const { implForWrapper } = require('jsdom/lib/generated/idl/utils.js');
-  const { window } = makeWindow({ html: '<!doctype html><html><body><div></div></body></html>' });
   const div = window.document.querySelector('div');
   const observer = new window.MutationObserver(() => {});
   for (let i = 0; i < 5; i++) { observer.observe(div, { childList: true }); observer.disconnect(); }
