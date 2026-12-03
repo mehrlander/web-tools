@@ -71,7 +71,7 @@ window.GH = class {
     throw Object.assign(new Error('Not found'), { status: 404 });
   }
 };
-window.__shell = { powershellOutpostItem: '', syncUrl() {}, goProject() {}, goStage() {}, openFile() {},
+window.__app = { powershellOutpostItem: '', syncUrl() {}, goProject() {}, goStage() {}, openFile() {},
   compared: [], pasted: 0,
   async openCorrespondence(target, text, name, source) { this.compared.push({ path: target.path, text, name, source }); },
   pasteAnywhere() { this.pasted++; } };

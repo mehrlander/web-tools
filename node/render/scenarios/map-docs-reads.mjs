@@ -16,7 +16,7 @@
 export default async function (page) {
   const reg = await page.evaluate(() => fetch('../../docs/docs.csv').then(r => r.text()));
   const ok = await page.evaluate((regText) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
 
     // Parsed through the app's own CSV kit, as loadDocsReg does. This read
     // JSON.parse(regText).documents until 2026-08-30 and had been throwing
@@ -48,9 +48,9 @@ export default async function (page) {
       return origGet.call(this, name);
     };
     // The column is token-gated; the sandbox has no token, so say it has one.
-    window.__shell.hasToken = () => true;
+    window.__app.hasToken = () => true;
 
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   }, reg);
   if (ok !== true) throw new Error('map-docs-reads scenario: ' + ok);

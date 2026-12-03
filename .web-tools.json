@@ -6,7 +6,7 @@
   "order": 11,
   "note": "Home of the Web Tools app, the browser tools and kits, and the portable conventions.",
   "scope": "The public hub: the Web Tools app, the browser tools and kits, and the portable conventions every repo pulls. Public on purpose, since conventions are not secret and a public hub is what lets private repos fetch them with no credentials at session start.",
-  "tracker": "tracker/board.md",
+  "tracker": "mehrlander/web-tools-private:tracker/board.md",
   "growth": "data/doc-growth/web-tools.json",
   "comments": "data/comments/web-tools.json",
   "stores": [
@@ -40,6 +40,16 @@
       "path": "pages/doc-growth.html",
       "title": "Doc Growth",
       "note": "This repo's markdown over time: every file a bubble, drifting right as it grows."
+    },
+    {
+      "path": "pages/repo-atlas.html",
+      "title": "Constellation Atlas",
+      "note": "Estate-wide treemap, packfile history bloat, cross-repo duplicates, and index hygiene from the daily daemon cache.",
+      "appView": true,
+      "viewLabel": "Constellation",
+      "icon": "ph-planet",
+      "order": 45,
+      "slug": "constellation"
     },
     {
       "path": "pages/approve.html",
@@ -79,12 +89,6 @@
     ]
   },
   "checks": [
-    {
-      "kind": "tracker",
-      "path": "tracker/board.csv",
-      "staleAfterDays": 45,
-      "label": "tracker"
-    },
     {
       "kind": "newer-than",
       "path": "data/checks-reading/explanations.csv",
@@ -308,7 +312,7 @@
         ] },
         { "name": "Session records and chats", "icon": "ph-chats-circle", "panels": [{ "kind": "views", "views": ["?view=sessions", "?view=chats"] }] },
         { "name": "Trackers", "icon": "ph-kanban", "panels": [
-          { "kind": "breakdown", "registry": "tracker/board.csv", "by": "status", "only": ["in-progress", "blocked", "backlog", "dormant", "done"],
+          { "kind": "breakdown", "repo": "mehrlander/web-tools-private", "registry": "tracker/board.csv", "by": "status", "only": ["in-progress", "blocked", "backlog", "dormant", "done"],
             "icons": { "in-progress": "ph-circle-half", "blocked": "ph-prohibit", "backlog": "ph-circle", "dormant": "ph-moon", "done": "ph-check-circle" } }
         ] },
         { "name": "Maps", "icon": "ph-map-trifold", "panels": [{ "kind": "breakdown", "registry": "programs/alignment/current/pages.csv", "by": "app", "icons": { "view": "ph-app-window", "full-app": "ph-browsers", "framed": "ph-frame-corners", "linked": "ph-link", "standalone": "ph-file-html" } }] },

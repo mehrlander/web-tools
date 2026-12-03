@@ -45,7 +45,7 @@ export default async (page, { repoRoot }) => {
     const browser = document.querySelector('[data-file-browser]');
     const files = browser && Alpine.$data(browser.parentElement);
     const viewer = browser?.querySelector('[data-slide="' + files?.at + '"] [data-file-viewer]');
-    return window.__shell?.view === 'files' && files?.sel === 'docs/docs.csv' &&
+    return window.__app?.view === 'files' && files?.sel === 'docs/docs.csv' &&
       viewer?.offsetParent && viewer.querySelectorAll('.tabulator-row').length > 0;
   }, null, { timeout: 30000 });
   const opened = await page.evaluate(() => {
@@ -53,7 +53,7 @@ export default async (page, { repoRoot }) => {
     const files = Alpine.$data(browser.parentElement);
     const viewer = browser.querySelector('[data-slide="' + files.at + '"] [data-file-viewer]');
     const store = Alpine.store('browser');
-    return { view: window.__shell.view, path: files.sel, repo: store.repo, ref: store.ref,
+    return { view: window.__app.view, path: files.sel, repo: store.repo, ref: store.ref,
       rows: viewer.querySelectorAll('.tabulator-row').length };
   });
   if (opened.repo !== inventory.sources[0].repo || opened.ref !== inventory.sources[0].ref)

@@ -7,9 +7,9 @@
 export default async function (page) {
   const want = +(process.env.WINDOW || 3);
   const ok = await page.evaluate((w) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
-    const REG = window.__shell.REGISTRY_REPO;
+    const REG = window.__app.REGISTRY_REPO;
     const day = 864e5, now = Date.now();
     const at = (d, name, pr) => ({ name, date: new Date(now - d * day).toISOString(),
       sha: 's' + d + name, subject: 'work ' + d + 'd old', group: 'active',
@@ -34,8 +34,8 @@ export default async function (page) {
       if (p === 'surfaces' || p === 'pages/guides') throw Object.assign(new Error('404'), { status: 404 });
       return origLs.call(this, p);
     };
-    window.__shell.goActivity();
-    window.__shell.setBranchWindow(w);
+    window.__app.goActivity();
+    window.__app.setBranchWindow(w);
     const host = [...document.querySelectorAll('[x-data]')].find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';
     const d = window.Alpine.$data(host);

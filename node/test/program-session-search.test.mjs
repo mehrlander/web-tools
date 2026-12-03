@@ -21,7 +21,7 @@ const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 const searches = [];
-window.__shell = Alpine.reactive({
+window.__app = Alpine.reactive({
   _authState: 'auth', programName: 'sessions', programTab: '', programArea: '', estateConfigs: {}, estateHidden: [],
   REGISTRY_REPO: 'mehrlander/web-tools-private',
   hasToken(){ return this._authState === 'auth'; },
@@ -124,9 +124,9 @@ test('the box is drawn on the Sessions program alone, as the view\'s find input'
   const box = el.querySelector('[data-program-search]');
   assert.ok(shown(box));
   assert.ok(box.querySelector('input[data-find-input]'));
-  window.__shell.programName = 'content'; await tick(4);
+  window.__app.programName = 'content'; await tick(4);
   assert.equal(shown(el.querySelector('[data-program-search]')), false, 'another program has no box');
-  window.__shell.programName = 'sessions'; await tick(4);
+  window.__app.programName = 'sessions'; await tick(4);
 });
 
 test('words answer with ranked sessions named by seat or title, the match quoted, and finds, over a hidden tab body', async () => {
@@ -186,9 +186,9 @@ test('a tab tapped over the answer clears the box and shows the tab', async () =
   el.querySelector('[data-program-tab="changes"]').click();
   for (let i = 0; i < 30 && shown(el.querySelector('[data-program-search-results]')); i++) await tick();
   assert.equal(data.sfQ, '');
-  assert.equal(window.__shell.programTab, 'changes');
+  assert.equal(window.__app.programTab, 'changes');
   assert.ok(shown(el.querySelector('[data-program-body]')));
-  window.__shell.programTab = ''; await tick(3);
+  window.__app.programTab = ''; await tick(3);
 });
 
 test('clearing the box returns the tab, and a stale answer is dropped', async () => {
