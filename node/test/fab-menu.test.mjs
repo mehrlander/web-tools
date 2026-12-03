@@ -1163,3 +1163,22 @@ test('armed from the Probe tab, the reading never draws in the corner, not for o
     }
   } finally { mo.disconnect(); }
 });
+
+test('?probe=on or ?probe=1 opens the Probe tab armed; another value is the page\'s own and does nothing', async () => {
+  // The owner, 2026-12-03: every probe reading goes through the FAB's Probe
+  // tab, the address way in included. text-lab's ?probe=<id> and
+  // toss-top-probe's ?probe=<errand id> are their own parameters.
+  const was = window.location.href;
+  try {
+    for (const [v, opens] of [['on', true], ['1', true], ['p-123', false], ['off', false]]) {
+      clearPages();
+      window.history.replaceState(null, '', '/pages/index.html?probe=' + v);
+      const d = await mountFab();
+      let asked = 0;
+      d._probeAddressDone = false;
+      d.openProbe = () => { asked++; };
+      d._probeFromAddress();
+      assert.equal(asked, opens ? 1 : 0, '?probe=' + v);
+    }
+  } finally { window.history.replaceState(null, '', was); }
+});
