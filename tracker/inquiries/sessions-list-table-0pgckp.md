@@ -8,7 +8,17 @@ opened: 2026-12-01
 ---
 # Combine the Sessions view's List and Table tabs
 
+Goal: one Sessions tab in place of List and Table, with a decision on its unit, its default reading and the addresses it keeps.
+
 The Sessions view in the Web Tools app opens on a List tab and offers a Table tab beside it. Both draw the estate's session records under the same scope, topic and search filters. The question is whether they should become one tab, which unit that tab's rows would be, and what each tab gives today that the merged one must keep.
+
+## Questions
+1. **Which unit survives.** The List's node (a record or stub, with its branches nested) or the record alone. If the node, whether the branch and pair grains stay as alternate readings of the merged tab, or move to the Branches view.
+2. **What the merged tab shows by default.** The List's card rows, the Table's columns, or a switch between the two over one filtered set.
+3. **What the Table gives that the List lacks.** Sorting on any field, a filter per column with thresholds, a column menu, and a count that names its unit. Which of these the merged tab must keep, and where its controls sit on a phone.
+4. **What the List gives that the Table lacks.** Stubs, nested branch lines, unattributed branches, the rail, row cards, findings and topic chips, the Open button, and the repo and state chips. Which a table row can carry, and which stay list only.
+5. **Standing sessions.** The List leaves them out and the Table keeps them. Which rule the merged tab follows.
+6. **Addresses.** Links that say `tab=table`, `tab=list`, `lens=table`, `lens=list` or `grain=` need to land somewhere. The shell's `sessionTabOf`, the visit log key, [`docs/app-routes.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/app-routes.csv), the render scenarios and the tests all name the two tabs.
 
 ## Positions
 - The owner, 2026-12-01 17:33Z, in the Content standing session ([39b6c9ca](https://claude.ai/code/session_01Ug8CX8EkCAFrqStmn38YoP)): "Incidentally I'm looking at the Sessions view and noticing we have the List and Table tabs. But essentially they show the same content? I think the List shows a fair deal more in what it brings together, but maybe the basic unit was considered the same at one point? I'm thinking we should combine them. Can you fire up an inquiry on that?"
@@ -25,22 +35,27 @@ The Sessions view in the Web Tools app opens on a List tab and offers a Table ta
   - **Was the unit ever the same?** At the session grain, yes: both draw one session record per row from the same filtered set, and that has held since the Table was added. The List's node grew past the record before the Table existed, by nesting branches and adding stubs. It moved further on 2026-11-30, when it began to leave out standing sessions.
   - **Overlap elsewhere.** The Table's branch grain covers ground the Branches view (`?view=branches`) also covers as a flat list with state scopes. The Search view's session lane opens the same session reader. Render scenarios and tests reach both tabs: [`node/render/scenarios/session-table.mjs`](https://github.com/mehrlander/web-tools/blob/main/node/render/scenarios/session-table.mjs), [`node/test/estate-session-table.test.mjs`](https://github.com/mehrlander/web-tools/blob/main/node/test/estate-session-table.test.mjs), [`node/test/estate-session-list.test.mjs`](https://github.com/mehrlander/web-tools/blob/main/node/test/estate-session-list.test.mjs).
 
-## Open questions
-1. **Which unit survives.** The List's node (a record or stub, with its branches nested) or the record alone. If the node, whether the branch and pair grains stay as alternate readings of the merged tab, or move to the Branches view.
-2. **What the merged tab shows by default.** The List's card rows, the Table's columns, or a switch between the two over one filtered set.
-3. **What the Table gives that the List lacks.** Sorting on any field, a filter per column with thresholds, a column menu, and a count that names its unit. Which of these the merged tab must keep, and where its controls sit on a phone.
-4. **What the List gives that the Table lacks.** Stubs, nested branch lines, unattributed branches, the rail, row cards, findings and topic chips, the Open button, and the repo and state chips. Which a table row can carry, and which stay list only.
-5. **Standing sessions.** The List leaves them out and the Table keeps them. Which rule the merged tab follows.
-6. **Addresses.** Links that say `tab=table`, `tab=list`, `lens=table`, `lens=list` or `grain=` need to land somewhere. The shell's `sessionTabOf`, the visit log key, [`docs/app-routes.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/app-routes.csv), the render scenarios and the tests all name the two tabs.
+- A worker for the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)), 2026-12-02, checked at `main` `31bb2047`: one tab with a layout switch, Cards and Table, over one filtered set. Since 2026-12-01 the only change to the Sessions view is that the filter always searches prompts and replies (`27081318`).
+  1. **Unit.** The List's node: a record or a stub. In the Table layout a stub is a row with a stub mark, and a node's branches are a count column whose cell opens the row card. The pair grain stays as a Table reading, since it answers "which session touched this branch" in one row. The branch grain moves to the Branches view, which already lists branches flat with state scopes.
+  2. **Default.** Cards, as the List is the default today. The switch is remembered per viewer and carried in the address.
+  3. **What Table keeps.** All four: sort on any column, a filter per column with thresholds, the column menu, and a count that names its unit. On a phone the switch sits in the control row beside the topic filter, and the Table layout keeps the fit made in #636.
+  4. **What List keeps.** Stubs and the unattributed-branches panel in both layouts; the rail, findings and row cards in Cards only; topic chips as a column in Table. The repo and state chips show in both layouts, so the filter surface is one.
+  5. **Standing sessions.** Left out of both, as the List does since 2026-11-30; the Programs tab shows them.
+  6. **Addresses.** `tab=table` and `lens=table` open the merged tab in the Table layout, `tab=list` and `lens=list` in Cards; `grain=` keeps its meaning, with `grain=branch` sent to the Branches view. The visit log already keys both as one screen. `docs/app-routes.csv`, the render scenarios and the two tests are updated in the same PR.
 
 ## Decisions
-
-## Landing
+- Open: [⚖️ Merge Sessions List and Table into one tab with a Cards/Table switch?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/28cc5a0f-sessions-list-table.json), filed 2026-12-02.
 
 ## Related
 - [`lib/alpineComponents/estate.js`](https://github.com/mehrlander/web-tools/blob/main/lib/alpineComponents/estate.js): both tabs, their filters and the grain control.
 - [`docs/app-routes.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/app-routes.csv): the Sessions and Branches rows.
 - [`tracker/inquiries/topics-view-b7jhda.md`](https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/topics-view-b7jhda.md): session topics, which the List shows as chips.
+- [record-addresses-j78nq4](record-addresses-j78nq4.md): open; settles the second keys for a view's open record, its tab and a place inside it, beside the Sessions view's own `&tab=`.
+- [activity-scope-51a6xp](activity-scope-51a6xp.md): open; decides which views Activity groups.
+- [local-work-layout-egsu2t](local-work-layout-egsu2t.md): open; may take its row pattern from the Sessions view.
 
 ## Progress log
 - 2026-12-01: Opened by the Content standing session at the owner's request; Content leads. Next: put the open questions to the owner, and sketch a merged tab over real rows before anything is built in the app.
+- 2026-12-02: A worker for the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)) recorded a position answering the six questions, moved Questions ahead of Positions, added a `Goal:` line, and filed a decision user call putting the merge to the owner. Next: the owner answers the call; on Take, Content, the lead, or a session it names, builds the merged tab in one PR.
+- 2026-12-02: The Content standing session linked [record-addresses-j78nq4](record-addresses-j78nq4.md). Next: the owner answers the call; on Take, the Content standing session, the lead, or a session it names, builds the merged tab in one PR.
+- 2026-12-02: The Alignment standing session linked [activity-scope-51a6xp](activity-scope-51a6xp.md) and [local-work-layout-egsu2t](local-work-layout-egsu2t.md). Next: the owner answers the call; on Take, the Content standing session, the lead, or a session it names, builds the merged tab in one PR.

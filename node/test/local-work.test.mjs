@@ -45,7 +45,8 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   await tick(5);
   const host = browser.document.getElementById('local'), data = Alpine.$data(host);
   assert.equal(host.querySelectorAll('article').length, 1);
-  assert.match(host.textContent, /Working-file changes observed/);
+  assert.equal(data.stateOf(data.visible[0]).key, 'changes', 'working-file changes set the row\'s state');
+  assert.ok(host.querySelector('[role=img][aria-label=Changes]'), 'the row draws its state glyph');
   assert.match(host.textContent, /Committed content pushed/);
   assert.match(host.textContent, /1 changed · 0 untracked/);
   fail = true;
