@@ -554,6 +554,20 @@ test('a kept height is applied on mount, and seam, the former name, still opens 
   assert.equal(list.style.maxHeight, '150px');
 });
 
+test('side by side, a kept stacked height does not cap the list, nor a kept width stacked', async () => {
+  const window = page({ split: true });
+  window.localStorage.setItem('ls-both:h', '44');
+  window.localStorage.setItem('ls-both', '600');
+  const wide = mountList(window, ['a', 'b'], { extra: { dragSplitter: 'ls-both' } });
+  await tick();
+  assert.equal(wide.list.style.maxHeight, '', 'the stacked height stays out of the side-by-side list');
+  assert.equal(wide.root.style.getPropertyValue('--ls-list'), '600px', 'the side-by-side width applies');
+  const narrow = mountList(window, ['a', 'b'], { width: 400, extra: { dragSplitter: 'ls-both' } });
+  await tick();
+  assert.equal(narrow.list.style.maxHeight, '44px', 'stacked, the kept height applies');
+  assert.equal(narrow.root.style.getPropertyValue('--ls-list'), '', 'and the width does not');
+});
+
 test('without the drag-splitter kit the option is ignored and the boxes stay', async () => {
   const window = page();
   const { root, list } = mountList(window, ['a'], { extra: { dragSplitter: 'ls-test' } });
