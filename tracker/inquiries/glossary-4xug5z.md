@@ -1,7 +1,8 @@
 ---
 id: glossary-4xug5z
 title: Keep an estate glossary of terms, their senses and their usage
-status: open
+status: closed
+closed: 2026-12-02
 initiative: clarify-terminology
 program: alignment
 opened: 2026-11-30
@@ -27,6 +28,7 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - [web-tools#1557](https://github.com/mehrlander/web-tools/pull/1557): adds the term "inquiry". Merged 2026-11-30.
 - [web-tools#1526](https://github.com/mehrlander/web-tools/pull/1526): `docs/glossary/README.md`, held for wording. Closed unmerged 2026-12-01 02:15Z; the README now waits on the folder branch `claude/docs/docs.glossary`, [web-tools#1609](https://github.com/mehrlander/web-tools/pull/1609), open draft.
 - The Glossary row of `programs/alignment/README.md`: moved by Alignment on 2026-11-30 from its folder branch, [web-tools#1569](https://github.com/mehrlander/web-tools/pull/1569), to web-tools#1526, beside the README it links.
+- Waiting on the owner, read 2026-12-02: `docs/glossary/README.md`, [web-tools#1609](https://github.com/mehrlander/web-tools/pull/1609), open draft, documentation call [⚖️ Keep the new glossary format document as written?](https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/c145e062-glossary-format.json), open.
 
 ## Progress log
 - 2026-11-30: Opened by a [Sessions worker](https://claude.ai/code/session_01Ug8CXA7m4Nx7b8BRygkWEB) at the owner's request to write up the week's unfinished initiatives.
@@ -35,3 +37,4 @@ The sessions below are named as [Sessions program](https://github.com/mehrlander
 - 2026-11-30: Next: the owner rules on the glossary README call, which now covers the README and the row on one branch.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: web-tools#1526's state corrected and `branch:` moved to `claude/docs/docs.glossary` (web-tools#1609). The Decisions note on which branch the call names is now stale on both branches; Decisions are left as written. web-tools#1609 holds the README but not the Glossary row of `programs/alignment/README.md`, and this pass did not find the row on `main`, `claude/docs/programs.alignment` or `claude/docs/docs.glossary`. Next: Alignment says where the Glossary row is held; the owner rules on the glossary README call.
 - 2026-12-02: A helper of the Sessions standing session answered the 2026-12-01 question. The Glossary row of `programs/alignment/README.md` is held nowhere. It existed only on web-tools#1526 (head `465522b5`), which closed unmerged; web-tools#1609 carried the README alone, and neither `claude/docs/programs.alignment` ([web-tools#1569](https://github.com/mehrlander/web-tools/pull/1569)) nor `claude/docs/programs.alignment.current` holds it. The row's text, from #1526: `| Glossary | the terms of art in the estate's prose and the plain words a reader could confuse them with, in [docs/glossary/](../../docs/glossary/README.md), shown in the Map view's [Glossary tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=glossary) |`. It cannot be staged on #1569 until the README is on main, since `programs-manifest.test.mjs` fails a link to a file main lacks. Close conditions: the owner answers `c145e062-glossary-format`; once #1609 lands the README, Alignment stages the row above on its folder branch with its own call. Next: the owner answers `c145e062-glossary-format`.
+- 2026-12-02: Closed by the Sessions standing session under the owner's word of 2026-12-02, "things don't get blocked by document calls", which the close rule staged on [web-tools#1693](https://github.com/mehrlander/web-tools/pull/1693) states. The record has no open question: the glossary data, the Map tab and the term "inquiry" are merged. What remains is documentation: the format document on web-tools#1609, waiting on the open call c145e062-glossary-format and listed under Landing, and the Glossary row of `programs/alignment/README.md`, which Alignment stages on its folder branch with its own call once that README is on `main`. Next: the owner answers c145e062-glossary-format; Alignment then stages the row.

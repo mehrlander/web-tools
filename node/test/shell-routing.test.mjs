@@ -563,3 +563,18 @@ test('a branch opened from another view keeps its &detail= through the sync', ()
   assert.equal(last.get('detail'), 'mehrlander/web-tools@claude/x', 'the address the estate reads at mount');
   assert.ok(events.some((e) => e.type === 'web-tools:open-branch-detail'), 'a mounted estate is told too');
 });
+
+// A second address routed into a loaded shell (Back, or a link dropped on the
+// app) reseeds the Branches deck, which the boot alone used to seed: the view
+// opened and the deck in `branches=` was lost.
+test('a routed Branches address reseeds the deck and asks the estate to reopen it', async () => {
+  const { shell: s, location, events } = makeShell({ search: '?view=sessions', browserStore: { repo: '' } });
+  s.ensureBrowser = async () => {};
+  const deck = 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b';
+  location.search = '?view=branches&branches=' + deck;
+  await s.restoreFromUrl();
+  assert.equal(s.view, 'branches');
+  assert.equal(s.deckSpec, deck, 'the deck named by the routed address');
+  assert.ok(events.some(e => e.type === 'web-tools:restore-branches'), 'the estate is asked to read the address');
+  assert.match(s.deepLinkParams().toString(), /branches=/, 'and the address keeps the deck');
+});
