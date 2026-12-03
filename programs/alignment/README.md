@@ -34,7 +34,7 @@ Before any process, the standing session reads the owner's rulings, the [notes](
 Inputs: the subject, repositories and period. Read three sources, starting with the pull requests:
 
 - **Pull requests:** a GitHub search on the subject, asking for numbers and titles only, gives each pull request and whether it merged.
-- **Branches:** [`in-flight.py`](../../skills/in-flight/in-flight.py)` <repo path> ... --fetch`, run from the web-tools checkout, lists the branches holding commits `main` lacks. It also lists stale tasks: tracker tasks still marked in progress whose branch has merged or gone. In a shallow checkout its counts of commits ahead are unreliable, and its pull request column does not replace the search.
+- **Branches:** [`in-flight.py`](../../skills/in-flight/in-flight.py)` <repo path> ... --fetch`, run from the web-tools checkout, lists the branches holding commits `main` lacks. It also lists stale tasks: tracker tasks still marked in progress whose branch has merged or gone. In a shallow checkout its counts of commits ahead are unreliable. Its pull request column does not replace the search.
 - **Session records:** [`search.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/search.py) in web-tools-private finds the session behind a branch. Narrow a broad subject with `--since` and `--file <path>`; `--grep` alone matches most sessions.
 
 Return one line for each pull request, or for each branch that has none, newest first, then one for each stale task:
