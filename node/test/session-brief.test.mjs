@@ -966,9 +966,9 @@ test('marks come from the app\'s estate list, else from each manifest at the pag
   // page each repository's .web-tools.json is read once, without naming a ref,
   // so a preview link's refs= decides which branch's manifest draws.
   const d = lent();
-  const was = { record: d.record, marks: d.marks, shell: window.__shell };
+  const was = { record: d.record, marks: d.marks, shell: window.__app };
   try {
-    window.__shell = { estateRepos: [{ repo: 'me/home', icon: 'ph-house', tone: 'orange' }] };
+    window.__app = { estateRepos: [{ repo: 'me/home', icon: 'ph-house', tone: 'orange' }] };
     window.__manifests = { 'me/mark-cold': { icon: 'ph-lightning', tone: 'yellow', weight: 'fill' } };
     d.record = { ...d.rec, repos: [], attached: ['home', 'mark-cold', 'mark-none'] };
     d.marks = {};
@@ -981,7 +981,7 @@ test('marks come from the app\'s estate list, else from each manifest at the pag
     assert.ok(gets().includes('get:me/mark-cold:.web-tools.json (selection)'), 'read at the selection, not pinned to main');
     assert.equal(d.marks['mark-none'], '', 'a manifest that cannot be read declares nothing');
   } finally {
-    d.record = was.record; d.marks = was.marks; window.__shell = was.shell; delete window.__manifests;
+    d.record = was.record; d.marks = was.marks; window.__app = was.shell; delete window.__manifests;
   }
 });
 

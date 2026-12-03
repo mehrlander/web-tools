@@ -46,7 +46,7 @@ const { window, problems } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY,
   DEFAULT_REPO: 'me/tools',
   quickLinks: [],
@@ -76,7 +76,7 @@ async function seed(items) {
   FILES['lists/to-do.json'] = { items };
   await data.loadTodos(reg());
   data.todoShowDone = false;
-  window.__shell.view = 'lists';
+  window.__app.view = 'lists';
   SAVES = [];
   await settle();
 }

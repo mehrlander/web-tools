@@ -45,7 +45,7 @@ window.gh = { load: async () => {} };
 // under test is that each names the right lane, not what the Files view then
 // does with it.
 const SEARCHES = [];
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', CHATS_REPO: 'me/chats',
   quickLinks: [], hasToken: () => true, _authState: 'auth',
   goSearch: (opts) => SEARCHES.push(opts),

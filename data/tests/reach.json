@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "ba036a50d16b9a2d3e093235af8d88e056e16c7d",
-    "head_sha": "ba036a50d16b9a2d3e093235af8d88e056e16c7d",
+    "checkout_sha": "ee5077297293dc4848cb37f861d70f6ba773ef33",
+    "head_sha": "ee5077297293dc4848cb37f861d70f6ba773ef33",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-03T09:20:23.804Z",
+  "finished_at": "2026-12-03T09:28:46.530Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -14762,7 +14762,9 @@
       ],
       "directories": [],
       "missing": [],
-      "opaque": []
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
     },
     {
       "path": "node/test/local-merge-refresh.test.mjs",
@@ -18297,6 +18299,8 @@
         "skills/file-retrieval/sources.csv",
         "skills/find-session",
         "skills/find-session/SKILL.md",
+        "skills/find-session/__pycache__",
+        "skills/find-session/__pycache__/finds.cpython-314.pyc",
         "skills/find-session/finds.py",
         "skills/gold-set",
         "skills/gold-set/SKILL.md",
@@ -18705,6 +18709,7 @@
         "skills/facets",
         "skills/file-retrieval",
         "skills/find-session",
+        "skills/find-session/__pycache__",
         "skills/gold-set",
         "skills/hooks",
         "skills/hooks/__pycache__",
@@ -21625,6 +21630,8 @@
         "skills/file-retrieval/sources.csv",
         "skills/find-session",
         "skills/find-session/SKILL.md",
+        "skills/find-session/__pycache__",
+        "skills/find-session/__pycache__/finds.cpython-314.pyc",
         "skills/find-session/finds.py",
         "skills/gold-set",
         "skills/gold-set/SKILL.md",
@@ -22099,6 +22106,7 @@
         "skills/facets",
         "skills/file-retrieval",
         "skills/find-session",
+        "skills/find-session/__pycache__",
         "skills/gold-set",
         "skills/hooks",
         "skills/hooks/__pycache__",
@@ -24875,6 +24883,8 @@
         "skills/file-retrieval/read_doc.py",
         "skills/file-retrieval/sources.csv",
         "skills/find-session/SKILL.md",
+        "skills/find-session/__pycache__",
+        "skills/find-session/__pycache__/finds.cpython-314.pyc",
         "skills/find-session/finds.py",
         "skills/gold-set/SKILL.md",
         "skills/html-style/SKILL.md",
@@ -25004,6 +25014,7 @@
         "skills/facets",
         "skills/file-retrieval",
         "skills/find-session",
+        "skills/find-session/__pycache__",
         "skills/gold-set",
         "skills/html-style",
         "skills/html-style/references",
