@@ -2619,7 +2619,7 @@ const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context
 const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent' };
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
-const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk'];
+const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
 // The Talk tab was the Notes tab until 2026-11-30; an older address still
 // names it so, and opens Talk.
 const programTabOf = tab => tab === 'notes' ? 'talk' : tab;
@@ -2994,8 +2994,7 @@ function app(){ return {
   // Generated artifacts a build hook writes on every commit are noise here,
   // not real edits, so they're filtered out for web-tools specifically.
   GENERATED: ['dist/web-tools.js', 'pages/README.md', 'pages/index.html',
-              'pages/pages.csv', 'tracker/board.md', 'tracker/board.csv',
-              'tracker/board-tags.csv'],
+              'pages/pages.csv'],
   recent: [],
   recentLoading: false,
   _recentKey: '',
@@ -5840,6 +5839,12 @@ function app(){ return {
     if (typeof cfg?.tracker === 'string' && cfg.tracker) return cfg.tracker;
     return 'tracker/board.md';
   },
+  get repoBoardTarget(){
+    const s = Alpine.store('browser'), f = this.repoBoardFile;
+    if (!f) return null;
+    const a = window.RepoAddress?.parse?.(f);
+    return a ? { repo: a.repo, ref: a.ref || 'main', path: a.path } : { repo: s.repo, ref: s.ref, path: f };
+  },
   get repoBoardCsvFile(){
     const f = this.repoBoardFile;
     return f ? f.replace(/\.md$/, '.csv') : '';
@@ -5881,16 +5886,19 @@ function app(){ return {
   },
   async loadRepoBoard(force){
     const s = Alpine.store('browser');
-    const file = this.repoBoardFile;
-    if (!file || !s.repo || !s.gh) return;
-    const key = s.repo + '@' + s.ref + ':' + file;
+    const target = this.repoBoardTarget;
+    if (!target || !s.repo || !s.gh) return;
+    const gh = target.repo === s.repo ? s.gh
+      : (this.hasToken() ? new window.GH({ token: window.TOKEN, repo: target.repo, ref: target.ref }) : null);
+    const key = target.repo + '@' + target.ref + ':' + target.path;
     if (key === this._repoBoardKey && !force) return;
     this._repoBoardKey = key;
     this.repoBoardLoading = true;
     this.repoBoardHtml = ''; this.repoBoardTasks = null;
+    if (!gh) { this.repoBoardLoading = false; return; }
     let tasks = null;
     try {
-      const j = await s.gh.get(this.repoBoardCsvFile);
+      const j = await gh.get(target.path.replace(/\.md$/, '.csv'));
       const rows = window.Csv.rows(j.text);
       if (rows.length) tasks = rows.map(r => ({ ...r, logEntries: Number(r.logEntries) || 0 }));
     } catch {}
@@ -5901,7 +5909,7 @@ function app(){ return {
       return;
     }
     let res = null;
-    try { res = await s.gh.get(file); } catch {}
+    try { res = await gh.get(target.path); } catch {}
     if (key !== this._repoBoardKey) return;
     if (res){
       try { await loadMarked(); this.repoBoardHtml = mdHtml(res.text); }
@@ -5926,13 +5934,26 @@ function app(){ return {
       stale: open.filter(t => (this.boardTaskAge(t, now) ?? 0) >= 21),
     };
   },
-  openRepoBoardTask(t){
-    const base = this.repoBoardFile.split('/').slice(0, -1).join('/');
+  async openRepoBoardTask(t){
+    const target = this.repoBoardTarget;
+    if (!target) return;
+    const base = target.path.split('/').slice(0, -1).join('/');
     const path = this.resolveRepoRelative(base, t?.href || '');
-    if (path) this.openFile(path);
+    if (!path) return;
+    if (target.repo !== Alpine.store('browser').repo) await this.ensureBrowser(target.repo, target.ref);
+    this.openFile(path);
   },
-  onRepoBoardClick(e){
-    this.openRelativeLink(e, this.repoBoardFile.split('/').slice(0, -1).join('/'));
+  async onRepoBoardClick(e){
+    const target = this.repoBoardTarget;
+    if (!target) return;
+    const a = e.target.closest('a');
+    const href = a?.getAttribute('href');
+    if (!href || /^(https?:|mailto:|#)/.test(href)) return;
+    e.preventDefault();
+    const path = this.resolveRepoRelative(target.path.split('/').slice(0, -1).join('/'), href);
+    if (!path) return;
+    if (target.repo !== Alpine.store('browser').repo) await this.ensureBrowser(target.repo, target.ref);
+    if (this.pinIsFile(path)) this.openFile(path); else this.openFolder(path);
   },
   onRepoReadmeClick(e){
     this.openRelativeLink(e, '');
@@ -7544,12 +7565,13 @@ function app(){ return {
   // The dashboard front door: Open for a signed-in viewer (the richer
   // all-repo read), Repos for a signed-out one (Open is token-gated, so it
   // would land on an empty state). Brand tap and a bare open route here.
-  // SESSIONS, not Branches, for a signed-in viewer. Both are Activity panes and
-  // the group opened on Branches because Branches was the pane that existed
-  // first. The front door should answer "what have I been doing", which is the
-  // session's question; a branch is what a session left behind, and the Sessions
-  // pane nests the branch row itself under the session that made it.
-  goDashboard(){ this.hasToken() ? this.goSessions() : this.goRepos(); },
+  // INQUIRIES, for a signed-in viewer, since 2026-12-02 (owner): Activity's
+  // door and the app's front door are one stop, and the standing questions,
+  // latest action first, are where the work is steered from. It was Sessions
+  // from the move off Branches until then, on the reading that the front door
+  // answers "what have I been doing". Sessions still warms its two caches on
+  // arrival (goSessions), so landing elsewhere costs that pane nothing.
+  goDashboard(){ this.hasToken() ? this.goInquiries() : this.goRepos(); },
   // The header's app-level nav: the estate's own views, in
   // display order (Activity first). Repo-sourced app views ride behind it as a
   // second group (appNav below), separated by a hairline, so the header carries
@@ -7573,12 +7595,12 @@ function app(){ return {
   get estateNav(){
     return [
       // `views` is the set that keeps this entry lit and `view` is only its
-      // identity, so moving the door to Sessions is the `go` and the `view`;
-      // ?view=branches resolves to Branches, and the pill row leads with
-      // Sessions, since a chip that moves is a target a reader has to
-      // learn twice.
-      { view: 'sessions', views: ['sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'inquiries', 'usage', 'state', 'traffic', 'tending'],
-        icon: 'ph-pulse',    label: 'Activity', go: () => this.goSessions() },
+      // identity, so moving the door is the `go` and the `view`; each pane
+      // keeps its own ?view= key. The door is Inquiries since 2026-12-02
+      // (owner), and the pill row leads with it, since a door that is not the
+      // first chip is a target a reader has to learn twice.
+      { view: 'inquiries', views: ['inquiries', 'sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'usage', 'state', 'traffic', 'tending'],
+        icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
       ...(this.hasToken() || this.waitingCount || this.view === 'calls'

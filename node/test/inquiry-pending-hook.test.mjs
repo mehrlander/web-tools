@@ -33,12 +33,10 @@ Goal: a test record.
 - 2026-11-28: Opened; brief sent to the lead. Next: the lead takes it up.
 `;
 
-// A web-tools checkout is a folder with tracker/inquiries/ and the check
-// script; the hook finds it at the root or one level down.
+// A checkout holding tracker/inquiries/ (such as web-tools-private); the hook
+// finds it at the root, one level down, or as a sibling web-tools-private.
 const checkout = (dir, recs) => {
   mkdirSync(path.join(dir, 'tracker', 'inquiries'), { recursive: true });
-  mkdirSync(path.join(dir, 'skills', 'inquiries'), { recursive: true });
-  writeFileSync(path.join(dir, 'skills', 'inquiries', 'inquiry_check.py'), '');
   for (const [id, status, lead] of recs) writeFileSync(path.join(dir, 'tracker', 'inquiries', `${id}.md`), record(id, status, lead));
 };
 const run = (root, remote) => execFileSync('python3', [HOOK], {

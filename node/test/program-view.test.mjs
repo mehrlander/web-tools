@@ -117,6 +117,24 @@ const notes = [
   { id: 'n7', at: '2026-11-04T11:00:00Z', author: 'invited:claude:x', about: 'note:n3', text: 'A reply to the reply' },
 ];
 // The store as the fake API holds it; a PUT must name its sha, as GitHub's does.
+// The registry's progress digests (python/progress-digest.py): an index and
+// two days, each item already attributed to its programs.
+const progressFiles = {
+  'progress/index.json': { schema: 'progress-index/1',
+    daily: [{ label: '2026-12-02', path: 'progress/daily/2026-12-02.json', counts: { surfacing: 3, other: 1 } },
+            { label: '2026-12-01', path: 'progress/daily/2026-12-01.json', counts: { other: 1 } }],
+    weekly: [{ label: '2026-W49', path: 'progress/weekly/2026-W49.json', counts: { surfacing: 3 } }] },
+  'progress/daily/2026-12-02.json': { schema: 'progress-digest/1', items: [
+    { kind: 'pr-merged', at: '2026-12-02T18:16:00Z', ref: 'web-tools#1727', title: 'Accept a charter', url: 'https://github.com/x/pull/1727',
+      programs: ['surfacing'], why: { surfacing: ['governs docs/CONVERSATION.md'] } },
+    { kind: 'pr-merged', at: '2026-12-02T19:00:00Z', ref: 'web-tools#1728', title: 'Reprint the conventions', url: 'https://github.com/x/pull/1728',
+      programs: ['surfacing', 'other'], why: { surfacing: ['standing session'] } },
+    { kind: 'call-answered', at: '2026-12-02T20:00:00Z', title: 'Keep the wording?', answer: 'Approved', url: 'https://example.com/call',
+      programs: ['surfacing'], why: {} },
+    { kind: 'note', at: '2026-12-02T21:00:00Z', title: 'x', text: 'not ours', author: 'claude/x', url: 'https://example.com/n', programs: ['other'], why: {} }] },
+  'progress/daily/2026-12-01.json': { schema: 'progress-digest/1', items: [
+    { kind: 'note', at: '2026-12-01T21:00:00Z', title: 'x', text: 'not ours', url: 'https://example.com/n', programs: ['other'], why: {} }] },
+};
 const store = { text: notes.map(n => JSON.stringify(n)).join('\n') + '\n', sha: 's0', puts: 0, race: null };
 const closings = { generated: '2026-11-14T00:00:00Z', states: { ok: 'Closed', open: 'Open' },
   summary: { columns: ['week', 'from', 'turns', 'Closed'] }, caveats: ['A caveat'],
@@ -170,6 +188,8 @@ window.GH = class {
     if (file === 'notes/notes.jsonl' && this.opts.repo === 'mehrlander/web-tools-private')
       return { text: store.text, sha: store.sha };
     if (file === 'state/closings.json') return { text: JSON.stringify(closings) };
+    if (file.startsWith('progress/') && this.opts.repo === 'mehrlander/web-tools-private' && progressFiles[file])
+      return { text: JSON.stringify(progressFiles[file]) };
     if (file === 'programs/marked/icon.svg') return { text: '<svg viewBox="0 0 32 32"><title>x</title><path fill="#0891b2" d="M0 0h32v32H0z"/></svg>' };
     if (file === 'programs/wide/README.md') return { text: ['## Areas', '', '| Area | Covers |', '| --- | --- |',
       ...Array.from({ length: 5 }, (_, i) => `| A${i} | [one](../../docs/a${i}.md) and [two](../../docs/b${i}.md) |`)].join('\n') };
@@ -227,7 +247,7 @@ test('the hub is read at the selected revision, and the page opens on its masthe
   assert.equal(page.querySelector('[data-program-scope]'), null, 'the scope is the Map list\'s, not repeated over the tiles');
   assert.doesNotMatch(page.querySelector('[data-program-body]').textContent, /replies and render links/);
   assert.deepEqual([...page.querySelectorAll('[data-program-tab]')].map(b => b.dataset.programTab),
-    ['areas', 'measures', 'changes', 'tasks', 'talk']);
+    ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress']);
   assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Areas');
   assert.ok(shown('[data-program-areas]'));
   for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-talk]'])
@@ -1041,6 +1061,33 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
   assert.deepEqual(problems, []);
 });
 
+test('Progress shows this program\'s items in the latest day\'s digest by kind, and a week or an earlier day on request', async () => {
+  window.__shell.programTab = 'progress'; await frame();
+  for (let i = 0; i < 20 && data.progressDigest()?.state !== 'ok'; i++) await tick();
+  await frame();
+  assert.ok(shown('[data-program-progress]'));
+  const sec = el.querySelector('[data-program-progress]');
+  assert.deepEqual([...sec.querySelectorAll('[data-progress-group]')].map(g => g.dataset.kind), ['pr-merged', 'call-answered'],
+    'the kinds in the digest\'s order, and only this program\'s items: the other program\'s note is left out');
+  assert.equal(sec.querySelectorAll('[data-progress-item]').length, 3);
+  assert.match(sec.querySelector('[data-progress-item] a').textContent, /^web-tools#1727 Accept a charter$/);
+  assert.equal(sec.querySelector('[data-progress-item] a').dataset.titleTip, 'governs docs/CONVERSATION.md', 'why the item is this program\'s');
+  assert.match(sec.querySelector('[data-kind="call-answered"] a').textContent, /Keep the wording\?: Approved/);
+  assert.deepEqual([...sec.querySelectorAll('[data-progress-pick] option')].map(o => o.textContent), ['2026-12-02 (3)', '2026-12-01 (0)']);
+  assert.match(sec.querySelector('[data-progress-file]').href, /web-tools-private\/blob\/main\/progress\/daily\/2026-12-02\.md$/);
+
+  data.pickProgress('daily', '2026-12-01');
+  for (let i = 0; i < 20 && data.progressDigest()?.state !== 'ok'; i++) await tick();
+  await frame();
+  assert.equal(sec.querySelectorAll('[data-progress-group]').length, 0);
+  assert.notEqual(sec.querySelector('[data-progress-empty]')?.style.display, 'none');
+
+  data.pickProgress('weekly');
+  assert.equal(data.progress.label, '2026-W49', 'a week opens on the latest');
+  window.__shell.programTab = ''; await frame();
+  assert.deepEqual(problems, []);
+});
+
 test('Talk posts a topic and a reply through the notes kit, and a write race keeps the other writer\'s note', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   window.__shell.programTab = 'talk'; await frame();
@@ -1075,4 +1122,33 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   assert.match(prompt, /--author invited:claude:<short>/);
   window.__shell.programTab = '';
   await frame();
+});
+
+test('a cross-repo tracker and a panel repo read from the named repository', async () => {
+  const cross = {
+    key: hub + ':cross', repo: hub, ref: 'codex/program-preview', name: 'surfacing', label: 'Cross',
+    root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'mehrlander/web-tools-private:tracker/board.md' },
+    areas: [{ name: 'Trackers', icon: 'ph-kanban', panels: [{ kind: 'breakdown', repo: 'mehrlander/web-tools-private',
+      registry: 'tracker/board.csv', by: 'status', only: ['in-progress', 'backlog'], labels: {}, icons: {}, where: {},
+      sig: '{"kind":"breakdown","repo":"mehrlander/web-tools-private","registry":"tracker/board.csv","by":"status"}' }] }],
+  };
+  const origGet = window.GH.prototype.get;
+  window.GH.prototype.get = async function (file, opts) {
+    if (this.opts.repo === 'mehrlander/web-tools-private' && file === 'tracker/board.csv') {
+      return { text: 'id,title,status,project,href\nx,Cross task,in-progress,surfacing,tasks/x.md\n' };
+    }
+    return origGet.call(this, file, opts);
+  };
+  try {
+    assert.equal(data.trackerUrl(cross), 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/board.md');
+    await data.loadPanels(cross, true);
+    await tick(3);
+    assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).state, 'ok');
+    assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).total, 1);
+    data.boardOf(cross);
+    await tick(3);
+    assert.deepEqual(JSON.parse(JSON.stringify(data.taskRows(cross).map(t => [t.repo, t.path]))), [['mehrlander/web-tools-private', 'tracker/tasks/x.md']]);
+  } finally {
+    window.GH.prototype.get = origGet;
+  }
 });
