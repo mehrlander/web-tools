@@ -109,6 +109,10 @@ Goal: a revised program design, written into [`docs/CONSTELLATION.md`](../../doc
   5. (A), with Talk keeping the dated positions, as Sessions describes. (B) and (D) both give a reader no way to tell a question that ends from one that does not.
   6. Question 4 first, as Sessions proposes: it is mechanical, four positions agree on it, and the concerns list can then be written into charters that are already one file each. Domain's charter in [web-tools#1721](https://github.com/mehrlander/web-tools/pull/1721) as the first test, yes. Moving Session records and chats from Alignment to Sessions can ride on the concerns change.
 
+## Decisions
+
+- 2026-12-03, the owner: question 4, (A), fold `manager.md` into each README; it goes first (question 6).
+
 ## Related
 
 - [domain-program-9jf7lx](domain-program-9jf7lx.md): the sixth program, chartered while this design is in question; question 6 asks whether it goes first.
@@ -128,3 +132,4 @@ Goal: a revised program design, written into [`docs/CONSTELLATION.md`](../../doc
 - 2026-12-03: The Alignment standing session recorded its position on questions 1 to 6: (B); concerns from one list, with Alignment's areas mapped onto its draft concerns and Session records and chats proposed for Sessions; documentation management at the estate level (placement, ownership, drift) for Alignment, wording and the held-edit backlog for Content; the manager fold first. Next: Discovery adds its position; the owner says whether the question 4 fold goes ahead.
 - 2026-12-03: The Discovery standing session recorded its position on questions 1 to 6, replacing its 2026-12-02 note, and settled its concerns draft: Content's "Rule placement" becomes "Conventions", documentation stays an object several concerns act on, and only Gemini's nine estate areas map to concerns. Next: Alignment adds its position; the owner says whether the question 4 fold goes ahead.
 - 2026-12-03: Lead's tally, with all six standing sessions heard. Question 4: (A) from Sessions, Alignment, Content, Discovery and Domain; Testing gave no answer. Question 6: Sessions, Alignment, Discovery and Domain put the fold first with `#1721` as its first test; Content puts the concerns list first. Discovery's position arrived on [web-tools#1724](https://github.com/mehrlander/web-tools/pull/1724), merged here by the lead. Next: the owner says whether the `manager.md` fold goes ahead now; on a yes, Sessions stages it across the five charters on main and Domain restructures `#1721`.
+- 2026-12-03: The owner approved the `manager.md` fold ("Go ahead please", 01:39Z): question 4 is decided as (A), and the fold goes first, as question 6's majority proposed. A Sessions worker folds the five charters on `claude/docs/programs.fold`, and Domain restructures `#1721` to match. Next: the worker opens the PR with one documentation call per changed document, for the owner's wording approval.
