@@ -13,10 +13,17 @@ import { makeWindow, startAlpine } from './bootstrap.mjs';
 class StubGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
   ago() { return 'recently'; }
-  async get() { throw new Error('404'); }
+  async get(path) {
+    const f = FILES[this.repo + ':' + path];
+    if (f === undefined) throw new Error('404');
+    return { text: JSON.stringify(f) };
+  }
   async ls() { throw new Error('404'); }
   async req() { return { default_branch: 'main', description: '', private: true, pushed_at: '' }; }
 }
+
+// Registry files the stub serves, by `repo:path`.
+const FILES = {};
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
@@ -97,4 +104,28 @@ test('the Programs tab draws one row per program, with its open topics by who th
   // A program whose session has no record yet still gets its row.
   assert.equal(c.row, null);
   assert.equal(c.open.length, 0);
+});
+
+test('a standing row carries the context now and the last compaction, from the usage extract', async () => {
+  seed();
+  FILES['me/registry:sessions/usage/2026/11/2026-11-29-01Standi.json'] = {
+    context_now: 212751, last_step_at: '2026-12-03T03:02:06.949Z',
+    compactions: [
+      { at: '2026-12-02T08:52:13.100Z', context_before: 225000 },
+      { at: '2026-12-03T00:44:35.739Z', context_before: 220522 },
+    ] };
+  await data.loadStandingUsage();
+  const [s, c] = data.standingRows;
+  const u = data.standingUse(s);
+  assert.equal(u.context, 212751);
+  assert.equal(u.count, 2);
+  // The id the Compactions view opens: the record name and the UTC time.
+  assert.equal(u.last.id, '2026-11-29-01Standi-20261203T004435Z');
+  assert.equal(u.last.before, 220522);
+  // A program whose session has no record reads nothing and shows nothing.
+  assert.equal(data.standingUse(c), null);
+  // A second call inside five minutes does not read again.
+  delete FILES['me/registry:sessions/usage/2026/11/2026-11-29-01Standi.json'];
+  await data.loadStandingUsage();
+  assert.equal(data.standingUse(s).count, 2);
 });

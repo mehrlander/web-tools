@@ -23,7 +23,7 @@ const ENTRIES = [
 ];
 
 test('kit surface', () => {
-  for (const k of ['CATS', 'categorize', 'buildTree', 'catTotals', 'squarify', 'fmtBytes']) {
+  for (const k of ['CATS', 'categorize', 'buildTree', 'buildConstellationTree', 'catTotals', 'squarify', 'fmtBytes']) {
     assert.ok(treemap[k], `treemap.${k} present`);
   }
   assert.deepEqual(Object.keys(treemap.CATS),
@@ -155,4 +155,61 @@ test('fmtBytes', () => {
   assert.equal(treemap.fmtBytes(1024), '1.0 KB');
   assert.equal(treemap.fmtBytes(6672908), '6.4 MB');
   assert.equal(treemap.fmtBytes(2 ** 31), '2.0 GB');   // Traffic.fmtBytes' rule since 2026-10-24
+});
+
+test('buildConstellationTree: builds estate dirs, remainder slice, fallbacks, and catTotals', () => {
+  const payload = {
+    owner: 'mehrlander',
+    repos: [
+      {
+        name: 'small-repo',
+        full_name: 'mehrlander/small-repo',
+        head_bytes: 1000,
+        file_count: 10,
+        categories: { docs: { bytes: 700, files: 7 }, code: { bytes: 300, files: 3 } },
+        top_folders: [
+          { path: '(root)', bytes: 200, files: 2, primary_cat: 'unknown-cat' },
+          { path: 'notes', bytes: 500, files: 5, primary_cat: 'docs' },
+        ],
+      },
+      {
+        name: 'big-repo',
+        head_bytes: 5000,
+        file_count: 25,
+        categories: { code: { bytes: 5000, files: 25 } },
+        top_folders: [
+          { path: 'src', bytes: 5000, files: 25, primary_cat: 'code' },
+        ],
+      },
+      { name: 'empty-repo', head_bytes: 0, file_count: 0, top_folders: [] },
+    ],
+  };
+  const root = treemap.buildConstellationTree(payload);
+  assert.equal(root.name, 'mehrlander');
+  assert.equal(root.isConstellation, true);
+  assert.equal(root.dirCount, 2);
+  assert.equal(root.size, 6000);
+  assert.equal(root.fileCount, 35);
+  assert.deepEqual(root.children.map(c => c.name), ['big-repo', 'small-repo']);
+
+  const small = root.children[1];
+  assert.equal(small.fullName, 'mehrlander/small-repo');
+  assert.deepEqual(small.children.map(c => c.name), ['notes', '(other folders)', '(root)']);
+  const otherSlice = small.children[1];
+  assert.equal(otherSlice.size, 300);
+  assert.equal(otherSlice.fileCount, 3);
+  assert.equal(otherSlice.cat, 'docs');
+  assert.equal(otherSlice.folderPath, '');
+  const rootSlice = small.children[2];
+  assert.equal(rootSlice.cat, 'other');
+  assert.equal(rootSlice.folderPath, '');
+
+  const totals = treemap.catTotals(root);
+  assert.deepEqual(totals.code, { bytes: 5000, files: 25 });
+  assert.deepEqual(totals.docs, { bytes: 800, files: 8 });
+  assert.deepEqual(totals.other, { bytes: 200, files: 2 });
+
+  const emptyRoot = treemap.buildConstellationTree(null);
+  assert.equal(emptyRoot.name, 'constellation');
+  assert.equal(emptyRoot.children.length, 0);
 });
