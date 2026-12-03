@@ -69,8 +69,9 @@ test('mutate can change the header, and the header comes back described', async 
   assert.equal(L.describe('lists/words.json', res.header).title, 'Useful words');
 });
 
-test('discover finds titled files only, leaves out the built-ins, and sorts by title', async () => {
+test('discover finds titled files only, leaves out the built-ins and the lists read elsewhere, and sorts by title', async () => {
   const reg = registry({
+    'lists/finds.json': json({ title: 'Finds', icon: 'binoculars', capabilities: ['asked'], items: [{ id: 'f1', text: 'x' }] }),
     'lists/to-do.json': json({ title: 'To-do', items: [] }),
     'lists/jot.json': json({ items: [] }),
     'lists/pin.json': json({ title: 'Pin', items: [] }),
@@ -242,8 +243,8 @@ test("a name Gemini gave is used only for the text it was written for, and an it
 });
 
 test("an ask's answer is marked by where it stands, and an ask with none on the record reads as not logged", () => {
-  assert.ok(L.OPEN.includes('asked'), 'a created list can turn the capability on');
-  assert.deepEqual(L.describe('lists/finds.json', { title: 'Finds', capabilities: ['asked'] }).capabilities, ['asked']);
+  assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the Search view draws Finds');
+  assert.equal(L.ELSEWHERE['lists/finds.json'], 'search');
   assert.deepEqual(Object.keys(L.FOUND), ['landed', 'open', 'chat', 'dropped', 'none']);
   assert.equal(L.found({ found: 'open' }).icon, 'ph-git-pull-request');
   assert.equal(L.found({ found: 'open' }).key, 'open');
@@ -266,4 +267,41 @@ test('the asking session is named by its seat when it is a standing one, else by
   assert.equal(other.full, 'House Policies');
   assert.equal(L.askedIn({ session: '5b1e176c' }).full, 'Session 5b1e176c', 'no title stored');
   assert.equal(L.askedIn({ asked: { standing: 'Search' } }), null, 'no session, nothing to name');
+});
+
+// A find's hits (finds.py writes them): each drawn by kind, the way the
+// Search view's Finds tab and finds.py's chat block both draw them.
+test('a hit is drawn by its kind: an id where one names it, a glyph where a title does', () => {
+  const pr = L.hitOf({ kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Open a dropped link' });
+  assert.equal(pr.lead, 'web-tools#1705');
+  assert.equal(pr.glyph, '', 'a PR wears no glyph');
+  assert.equal(pr.pane, 'link');
+  const c = L.hitOf({ kind: 'commit', url: 'https://github.com/mehrlander/home/commit/729ffa2347b91869b731ee2e87068c492dd4238c', title: 'Apply repairs' });
+  assert.equal(c.lead, '729ffa234');
+  assert.equal(c.code, true);
+  const f = L.hitOf({ kind: 'file', url: 'https://github.com/mehrlander/budget-drs/blob/main/data/design/FINDINGS.md' });
+  assert.deepEqual({ ...f.file }, { repo: 'mehrlander/budget-drs', ref: 'main', path: 'data/design/FINDINGS.md' });
+  assert.equal(f.lead, 'data/design/FINDINGS.md');
+  assert.equal(f.pane, 'file');
+  const inq = L.hitOf({ kind: 'inquiry', url: 'https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/held-edits.md', title: 'Held edits' });
+  assert.equal(inq.glyph, '🎫');
+  assert.equal(inq.pane, 'file');
+  const s = L.hitOf({ kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content', glyph: '🖋️' });
+  assert.equal(s.session, '39b6c9ca');
+  assert.equal(s.glyph, '🖋️', "a standing seat's emoji stands in for 💬");
+  assert.equal(s.pane, 'session');
+  assert.equal(L.hitOf({ kind: 'session', url: 'https://example.com/s' }).pane, 'link', 'a session with no id links out');
+  assert.equal(L.hitOf({ kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' }).glyph, '🔷');
+  assert.equal(L.hitOf({ kind: 'thread', url: 'https://x.y' }), null, 'an unknown kind draws nothing');
+  assert.equal(L.hitOf({ kind: 'pr', url: 'http://x.y' }), null, 'nor a URL that is not https');
+});
+
+test("a find's flair is one entry per kind of hit present, in a fixed order, with a count", () => {
+  const it = { hits: [
+    { kind: 'pr', url: 'https://github.com/o/r/pull/1' },
+    { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca' },
+    { kind: 'pr', url: 'https://github.com/o/r/pull/2' },
+  ] };
+  assert.deepEqual(L.hitKinds(it).map(k => [k.kind, k.count]), [['session', 1], ['pr', 2]]);
+  assert.deepEqual(L.hitKinds({}), []);
 });

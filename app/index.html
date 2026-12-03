@@ -6864,12 +6864,15 @@ function app(){ return {
     // The Search view's address carries the ran search (sq + friends, stamped
     // from searchSeed, which the view updates on each run) AND the file open in
     // it (sfile, an owner/repo[@ref]:path address), so the screen can be shared
-    // as what is on it rather than as the query behind it. A bare ?view=search
-    // opens it empty. There is no `if (!sd.q) return` guard any more: since the
+    // as what is on it rather than as the query behind it. Its first tab,
+    // Finds, is `tab=finds&find=<id>&hit=<n>`; a bare ?view=search opens Finds,
+    // and an address with any search key opens Search. There is no `if (!sd.q) return` guard any more: since the
     // view browses on a repo or a folder alone, a screen with no query at all
     // is a screen worth addressing.
     { key: 'search',
-      open(u){ this.goSearch({ q: u.sq, mode: u.smode, repo: u.srepo, ref: u.sref,
+      open(u){ const searched = u.sq || u.smode || u.srepo || u.sref || u.spath || u.sfile || u.sitem || u.skind || u.sset != null;
+               this.goSearch({ tab: ['finds', 'search'].includes(u.tab) ? u.tab : searched ? '' : 'finds', find: u.find, hit: u.hit,
+                               q: u.sq, mode: u.smode, repo: u.srepo, ref: u.sref,
                                path: u.spath, file: u.sfile, sessionId: u.sitem,
                                sessionIds: u.sset == null ? null : u.sset.split(',').filter(Boolean),
                                sessionExtraIds: (u.sextra || '').split(',').filter(Boolean),
@@ -6877,6 +6880,16 @@ function app(){ return {
       stamp(p){
         const sd = this.searchSeed;
         if (!sd) return;
+        // Finds, the view's first tab, names the find and the hit open in it.
+        if (sd.tab === 'finds') {
+          p.set('tab', 'finds');
+          if (sd.find) p.set('find', sd.find);
+          if (sd.hit) p.set('hit', String(sd.hit));
+          return;
+        }
+        // A search with nothing in it yet is named by its tab, since an
+        // address naming nothing lands on Finds.
+        if (!['q', 'repo', 'ref', 'path', 'file', 'kind'].some(k => sd[k]) && (!sd.mode || sd.mode === 'names')) p.set('tab', 'search');
         if (sd.q) p.set('sq', sd.q);
         if (sd.mode && sd.mode !== 'names') p.set('smode', sd.mode);
         if (sd.repo) p.set('srepo', sd.repo);
@@ -6993,7 +7006,7 @@ function app(){ return {
   // each other, so a stamp added without its key fails rather than drifts.
   VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'list', 'topic', 'lens', 'grain', 'find', 'next',
+              'session', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -7046,7 +7059,7 @@ function app(){ return {
              aq: p.get('aq') || '', discussion: p.get('discussion') || '',
              ascope: p.get('ascope') || '', arepo: p.get('arepo') || '', astate: p.get('astate') || '',
              alaunched: p.get('alaunched') || '',
-             session: p.get('session') || '', find: p.get('find') || '',
+             session: p.get('session') || '', find: p.get('find') || '', hit: p.get('hit') || '',
              lens: p.get('lens') || '', grain: p.get('grain') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
@@ -7724,7 +7737,8 @@ function app(){ return {
   },
   // The Tools view: the curated utility-page gallery (docs/tools.csv), public.
   goTools(){ this.toolsSeen = true; this.view = 'tools'; this.syncUrl(); },
-  // Open the Search view, optionally seeded ({ q, mode, repo, ref, path, file, kind }).
+  // Open the Search view, optionally seeded ({ tab, find, hit } for Finds,
+  // { q, mode, repo, ref, path, file, kind } for Search).
   // A seed reaches a mounted view by event (the component mounts once and
   // persists behind x-show); a first mount reads shell.searchSeed in its init
   // instead.
@@ -7735,7 +7749,8 @@ function app(){ return {
   goSearch(opts){
     if (opts && Object.values(opts).some(v => v != null && v !== '')) {
       this.searchOpenFile = null;
-      this.searchSeed = { q: opts.q || '', mode: opts.mode || '', repo: opts.repo || '',
+      this.searchSeed = { tab: opts.tab || '', find: opts.find || '', hit: opts.hit || '',
+                          q: opts.q || '', mode: opts.mode || '', repo: opts.repo || '',
                           ref: opts.ref || '', path: opts.path || '', file: opts.file || '',
                           sessionId: opts.sessionId || '',
                           sessionIds: Array.isArray(opts.sessionIds) ? opts.sessionIds : null,

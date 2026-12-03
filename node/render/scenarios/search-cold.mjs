@@ -34,7 +34,9 @@ export default async function (page) {
     // path's length scaled, which is arbitrary but stable across runs.
     const sizes = Object.fromEntries(PATHS.map(p => [p, p.length * 137]));
     window.EstateSearch.tree = async () => ({ paths: PATHS, sizes, truncated: false });
-    window.__shell.goSearch();   // the header nav's tap: no options at all
+    // The first look at the Search tab: Finds is the view's bare arrival
+    // now, and this is what tapping its Search tab finds.
+    window.__shell.goSearch({ tab: 'search' });
     return true;
   });
   if (ok !== true) throw new Error('search-cold scenario: ' + ok);
