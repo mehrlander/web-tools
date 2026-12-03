@@ -7,7 +7,7 @@ The survey is a process of the [Sessions program](README.md). This file sets out
 | Process | One run covers |
 | --- | --- |
 | [`tend`](../../skills/tend/SKILL.md) | a repository object: branch, pull request, tracker task, snag |
-| [Open calls](manager.md#open-calls) | a user call |
+| [Open calls](README.md#open-calls) | a user call |
 | [`session-review`](../../skills/session-review/SKILL.md), [`reorient-me`](../../skills/reorient-me/SKILL.md) | one session |
 | Session survey | every open session, and the links between their items |
 
