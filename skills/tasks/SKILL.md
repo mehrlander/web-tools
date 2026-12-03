@@ -21,8 +21,12 @@ description: >-
 # tasks
 
 The tracker is cross-session memory on `main`: `tracker/tasks/<id>.md` is the
-source of truth, `tracker/board.md` a generated rollup. **This skill owns every
-rule about operating a tracker**, including when a task should exist.
+source of truth, `tracker/board.md` a generated rollup. The repo's `CLAUDE.md`
+names where its tracker lives, and that may be another repository. web-tools
+keeps its tracker in
+[`mehrlander/web-tools-private`](https://github.com/mehrlander/web-tools-private/tree/main/tracker).
+Work on web-tools' tasks in a web-tools-private checkout, and commit to that
+repository's `main`. **This skill owns every rule about operating a tracker**, including when a task should exist.
 [`docs/TRACKER.md`](https://raw.githubusercontent.com/mehrlander/web-tools/main/docs/TRACKER.md)
 is the contract behind it (file schema, id scheme, board shape, parser
 guarantees); fetch it for the schema in full.
@@ -84,7 +88,8 @@ the next action.
 
 ## No tracker yet
 
-If `tracker/tasks/` does not exist, say so and offer to bootstrap one (an empty
+If `tracker/tasks/` does not exist and the repo's `CLAUDE.md` places the tracker
+nowhere else, say so and offer to bootstrap one (an empty
 `tracker/tasks/` plus a first task) rather than improvising a format. A repo
 may deliberately run none.
 
@@ -200,7 +205,7 @@ inquiry file.
 Before working a question, look in the tracker's `inquiries/` folder for an
 open inquiry on it. A session with a position sends it to the lead as a
 message. Where no lead is set, the session adds its position under
-`## Positions`. It opens a PR on the question only when the lead or the owner
+`## Positions`. The session opens a PR on the question only when the lead or the owner
 asks for one.
 
 The lead keeps the record. It reconciles the positions and puts the decision to
