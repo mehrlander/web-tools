@@ -68,7 +68,7 @@ Multi-assistant coordination table: each active branch claims an explicit file s
 ## Related
 
 - [test-selection-by-reach-p2xtc5](../tasks/test-selection-by-reach-p2xtc5.md): primary tracker task holding the plan, M1/M2/M3 history, and pending owner checklist.
-- [Testing program](../../programs/testing/README.md) and [Testing manager](../../programs/testing/manager.md): program charter, processes, and measures.
+- [Testing program](../../programs/testing/README.md): program charter, processes, and measures.
 - [inquiry-branch](inquiry-branch-f1qjbx.md): notes why multi-branch, multi-assistant inquiries keep `branch:` unset and track active branches per workstream instead.
 - [testing-observability-qo80qk](testing-observability-qo80qk.md) and [testing-performance-3bap0x](testing-performance-3bap0x.md): the inquiries opened 2026-12-02 for the M2 trial, run history and the jsdom startup experiment this record's task left unfiled.
 - Draft [web-tools#1627](https://github.com/mehrlander/web-tools/pull/1627): active `claude/faster-testing` branch (commit-rules parallelism, standoff caching, and CI sharding).

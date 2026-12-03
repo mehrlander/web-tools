@@ -32,7 +32,7 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
 
 ## Starting material
 
-- [`programs/testing/README.md`](https://github.com/mehrlander/web-tools/blob/main/programs/testing/README.md) and [`manager.md`](https://github.com/mehrlander/web-tools/blob/main/programs/testing/manager.md): the shape a charter takes.
+- [`programs/testing/README.md`](https://github.com/mehrlander/web-tools/blob/main/programs/testing/README.md): the shape a charter takes.
 - The `programs` portable skill: how a program is managed and how a charter change is proposed.
 - Each candidate repository's `CLAUDE.md`, for what its sessions already must do.
 
