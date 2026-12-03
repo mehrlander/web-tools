@@ -5,3 +5,4 @@ documentation-standards,Establish documentation standards,"Keep our writing comp
 process-structures,Identify process structures,"Make workflows mechanical, reproducible, and visible through clear stages and automated checks."
 clarify-terminology,Clarify terminology,Stop competing terms from multiplying; retire vague words so each concept has one unambiguous name.
 reflect-progress,Reflect progress,"Reflect progress daily and weekly, by program where that helps, in a digest of what merged, opened, closed and was decided."
+app-structure,Shape the Web Tools app,"Give each view of the Web Tools app its own component and a findable place, so a session can read and change one view without the rest."
