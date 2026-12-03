@@ -61,4 +61,4 @@ The tab is [`lib/alpineComponents/docs-held.js`](https://github.com/mehrlander/w
 ## Progress log
 
 - 2026-12-02: Opened by the Content standing session at the owner's request, with the lead's position. Next: the owner answers questions 1 to 5, or the Content standing session briefs a worker to prototype the lead's position on a branch for the owner to look at.
-- 2026-12-02: The Content standing session linked [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md). Next: unchanged.
+- 2026-12-02: The Content standing session linked [held-edits-on-doc-zlv2yt](held-edits-on-doc-zlv2yt.md). Next: the owner answers questions 1 to 5, or the Content standing session briefs a worker to prototype the lead's position on a branch for the owner to look at.

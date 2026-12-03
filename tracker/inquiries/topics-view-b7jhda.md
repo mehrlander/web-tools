@@ -30,8 +30,8 @@ The [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/disco
 
 - The owner's prompts that shaped topics, found by a phrase match over prompts only, so leads rather than the full account:
   - 2026-10-02, session [`2b330da6`](https://mehrlander.github.io/web-tools/pages/session.html#id=2b330da6), turn 4: "maybe there is some general topic view for assessing all the topics and such and that is good to but real victory is about viewing sessions."
-  - 2026-11-12, session [`f701fa79`](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79), turn 89: "What might I call topics entered and not cleanly exited?"
-  - 2026-11-19, session [`e2518536`](https://mehrlander.github.io/web-tools/pages/session.html#id=e2518536), turn 1: "Make session topics the record of unfinished work."
+  - 2026-11-14, session [`f701fa79`](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79), turn 89: "What might I call topics entered and not cleanly exited?"
+  - 2026-11-19, session [`e2518536`](https://mehrlander.github.io/web-tools/pages/session.html#id=e2518536), turn 1: "Make session topics the record of unfinished work." This is a brief that session [`3a9763fb`](https://mehrlander.github.io/web-tools/pages/session.html#id=3a9763fb) drafted from the owner's turns 125, 126 and 130 there; the owner pasted it.
 - Two sessions found by a session-list scan, not yet read: "Session topics state tracking" ([`session_01Ug8CX7qDabdNiHbV5Jahp6`](https://claude.ai/code/session_01Ug8CX7qDabdNiHbV5Jahp6), 2026-11-19, merged [#1362](https://github.com/mehrlander/web-tools/pull/1362)), which built topic statuses; and "Documentation catalog and codebook" ([`session_01Ug8CX813RpYwPMAGkYio7X`](https://claude.ai/code/session_01Ug8CX813RpYwPMAGkYio7X), 2026-11-20), a precedent for a codebook exercise.
 - The [session survey](session-survey-i2lak7.md)'s first run found 16 items whose topic status a merged or closed pull request contradicted.
 
@@ -50,7 +50,7 @@ The [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/disco
 
 ## Landing
 
-- [web-tools#1696](https://github.com/mehrlander/web-tools/pull/1696): retire the Sessions view's Open topics button (question 6, in part). Merged 2026-12-02 (7ee49acb).
+- [web-tools#1696](https://github.com/mehrlander/web-tools/pull/1696): merged 2026-12-02 (7ee49acb); retires the Sessions view's Open topics button (question 6, in part).
 
 ## Related
 
@@ -65,3 +65,5 @@ The [Discovery](https://github.com/mehrlander/web-tools/blob/main/programs/disco
 - 2026-11-30: Revised by the Discovery standing session, which takes the lead under the Discovery program, with the initiative settle-labeling. Changes: questions 1 and 2 now present material for the owner's judgment, per Discovery's charter; question 0 starts from Discovery's Prior work process; the two leads Testing found are added to the starting material. Next: the owner merges the pull request to launch it.
 - 2026-12-01: Tending pass by a [Sessions worker](https://claude.ai/code/session_01Ug8CX83Yjr2ry2YtzzntLj), checked against GitHub at `main` `3615e517`: [web-tools#1599](https://github.com/mehrlander/web-tools/pull/1599) merged 2026-12-01 05:09Z, which the previous entry's Next awaited, so this record is on `main` and launched; `branch:` removed, since that branch's work has merged. The call-buster link pointed at a file not on `main` and now points at its branch. Next: Discovery, the lead, takes up the questions, starting with question 0.
 - 2026-12-02: A worker for the Sessions standing session ([session](https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a)) drafted material for questions 0 and 1 under `materials/topics-view-b7jhda/`, read from web-tools-private `background:state/session-topics.json` and the commit history, and opened web-tools#1696 for the Open button. Next: Discovery, the lead, reads the owner's three prompt sessions to complete the history, and puts the codebook to the owner for a ruling on kind and area.
+- 2026-12-02: Discovery, the lead, read the owner's prompt sessions `2b330da6`, `f701fa79`, `3a9763fb` and `e2518536` (by a subagent, spot-checked) and folded them into [`history.md`](materials/topics-view-b7jhda/history.md): fourteen added or corrected steps, six paths given up, and the finding that `CONVERSATION.md` and the tend skill still instruct sessions on topic status. Two corrections to the Starting material: `f701fa79` turn 89 is dated 2026-11-14, and the `e2518536` prompt is a brief drafted in `3a9763fb`. Next: the owner rules on the codebook's kind and area (user call `8873f981-topics-codebook`).
+- 2026-12-03: Tending by the Sessions standing session: the Landing line for `#1696` now states its merge first, since `inquiry_check.py state` read the button's name "Open" as the pull request's state. Next: the owner rules on the codebook's kind and area (user call `8873f981-topics-codebook`).
