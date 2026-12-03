@@ -7,7 +7,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -15,9 +15,23 @@ const window = {};
 globalThis.window = window;
 new Function(readFileSync(path.join(repoRoot, 'lib/kits/inquiry-records.js'), 'utf8'))();
 const R = window.InquiryRecords;
-const dir = path.join(repoRoot, R.DIR);
 
-test('every record on disk parses to a row named by its file', () => {
+const findInquiriesDir = () => {
+  const parent = path.dirname(repoRoot);
+  const cands = [
+    process.env.WEB_TOOLS_PRIVATE_DIR,
+    path.join(parent, 'web-tools-private-tracker-in-private'),
+    path.join(parent, 'web-tools-private', 'main'),
+    path.join(parent, 'web-tools-private-main'),
+    path.join(parent, 'web-tools-private'),
+    repoRoot,
+  ].filter(Boolean).map((r) => path.join(r, R.DIR));
+  return cands.find((d) => existsSync(d)) || '';
+};
+
+const dir = findInquiriesDir();
+
+test('every record on disk parses to a row named by its file', { skip: !dir && 'no web-tools-private checkout beside web-tools' }, () => {
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
     const row = R.parse(f, readFileSync(path.join(dir, f), 'utf8'));
     assert.ok(row, f);

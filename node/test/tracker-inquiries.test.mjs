@@ -9,8 +9,21 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
-const dir = path.join(repoRoot, 'tracker', 'inquiries');
-const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
+const findInquiriesDir = () => {
+  const parent = path.dirname(repoRoot);
+  const cands = [
+    process.env.WEB_TOOLS_PRIVATE_DIR,
+    path.join(parent, 'web-tools-private-tracker-in-private'),
+    path.join(parent, 'web-tools-private', 'main'),
+    path.join(parent, 'web-tools-private-main'),
+    path.join(parent, 'web-tools-private'),
+    repoRoot,
+  ].filter(Boolean).map((r) => path.join(r, 'tracker', 'inquiries'));
+  return cands.find((d) => existsSync(d)) || '';
+};
+
+const dir = findInquiriesDir();
+const files = dir ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
 const STATUS = new Set(['draft', 'open', 'closed', 'dropped']);
 
 const front = (text) => {

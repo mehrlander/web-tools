@@ -13,8 +13,21 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
-const dir = path.join(repoRoot, 'tracker', 'assessments');
-const files = existsSync(dir) ? readdirSync(dir).sort() : [];
+const findAssessmentsDir = () => {
+  const parent = path.dirname(repoRoot);
+  const cands = [
+    process.env.WEB_TOOLS_PRIVATE_DIR,
+    path.join(parent, 'web-tools-private-tracker-in-private'),
+    path.join(parent, 'web-tools-private', 'main'),
+    path.join(parent, 'web-tools-private-main'),
+    path.join(parent, 'web-tools-private'),
+    repoRoot,
+  ].filter(Boolean).map((r) => path.join(r, 'tracker', 'assessments'));
+  return cands.find((d) => existsSync(d)) || '';
+};
+
+const dir = findAssessmentsDir();
+const files = dir ? readdirSync(dir).sort() : [];
 const record = (f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
 
 test('every assessment file is a dated .json, slug-suffixed only if needed', () => {
