@@ -750,7 +750,8 @@ test('a probe that cannot load opens the drawer, since that is where the reason 
   await d.openProbe();
   assert.equal(d.probeArmed, false);
   assert.equal(d.open, true, 'a failure has to put its own explanation on screen');
-  assert.match(d.outMsg, /\?probe=/);
+  assert.match(d.outMsg, /cannot load/);
+  assert.doesNotMatch(d.outMsg, /\?probe=/, 'the address goes through the same load, so it is no way round');
 });
 
 // ── The gesture that raises the menu must not also toggle the drawer ────────
