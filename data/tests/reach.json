@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "7b855f948e61fbcb5cf636b3a436fbc4a926be3a",
-    "head_sha": "7b855f948e61fbcb5cf636b3a436fbc4a926be3a",
+    "checkout_sha": "59c0ce77440d375c0f995d8ffec1c8fac0c1319b",
+    "head_sha": "59c0ce77440d375c0f995d8ffec1c8fac0c1319b",
     "base_sha": null,
     "dirty": false
   },
@@ -12,12 +12,12 @@
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
-    "dependency_fingerprint": "7efc58d0aa0d85bb19e3e214461f6638d2d6cb13fee35732408ff958e00d8161"
+    "dependency_fingerprint": "791e4549703d967b90b576c37705fba621b1a69e5bef2a3356349422f0589d66"
   },
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-03T19:07:49.465Z",
+  "finished_at": "2026-12-03T20:11:59.398Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5483,6 +5483,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -7465,6 +7466,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -12679,6 +12681,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -17779,6 +17782,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -21116,6 +21120,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -23565,6 +23570,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -27229,6 +27235,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -29010,6 +29017,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -32799,6 +32807,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -35654,6 +35663,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -37232,6 +37242,7 @@
         "node/test/user-call-form-new-doc.test.mjs",
         "node/test/user-call-form-review.test.mjs",
         "node/test/user-call-form-threads.test.mjs",
+        "node/test/user-call-inquiry-record.test.mjs",
         "node/test/user-call-list.test.mjs",
         "node/test/user-call-materials.test.mjs",
         "node/test/user-call-review.test.mjs",
@@ -39573,6 +39584,22 @@
           "specifier": "canvas",
           "parent": "node_modules/jsdom/lib/jsdom/utils.js"
         }
+      ]
+    },
+    {
+      "path": "node/test/user-call-inquiry-record.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/user-call-inquiry-record.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync",
+        "subprocess:spawnSync"
       ]
     },
     {
