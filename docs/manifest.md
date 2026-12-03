@@ -152,7 +152,7 @@ registry's `consumer` column says which tool reads each field.
 
 `research` is an optional array of retained research accounts. Each entry has a
 repository-relative Markdown `path`, a short `label`, and `kind` set to `probe`,
-`exploration` or [`case-study`](case-studies.md). An optional `lifecycle`, `planning`, `investigating`, `maintaining` or `revising`, says where the account stands ([probes.md](probes.md#lifecycle)). The label names the inquiry; the account holds the findings
+`exploration` or [`case-study`](case-studies.md). An optional `lifecycle` gives the account's stage in the lifecycle that [probes.md](probes.md#lifecycle) defines. The label names the inquiry; the account holds the findings
 and links to its materials. A package's `README.md` represents its folder.
 An individual Markdown report represents itself. Do not declare research under
 `docs/`. Existing research elsewhere can be declared without renaming it.
