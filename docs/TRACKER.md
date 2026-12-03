@@ -200,7 +200,7 @@ A PR body logs by PR (a unit of delivery); the tracker logs by task (a unit of i
 
 ## Extension points (set in local CLAUDE.md)
 
-- **Placement:** where trackers live (e.g. `projects/<name>/tracker/`, with an optional repo-root `tracker/` for repo-wide meta-work that belongs to no single project).
+- **Placement:** where trackers live (e.g. `projects/<name>/tracker/`, with an optional repo-root `tracker/` for repo-wide meta-work that belongs to no single project). A repo may keep its tracker in another repository: web-tools keeps its own at [`tracker/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker) in [web-tools-private](https://github.com/mehrlander/web-tools-private).
 - **Registry:** an optional generated index of all trackers, for multi-tracker repos; single-tracker repos omit it.
 
 The board generator is not an extension point: it ships with the plugin as one canonical script (above), so placement is the only per-repo choice about the board.

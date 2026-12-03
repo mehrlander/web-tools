@@ -453,7 +453,7 @@ def vendored_copies():
 # Neither side's copy is what the merge produces, so an overlay reads main's
 # and says so, and they do not count against it as files main also changed.
 WHOLE_GENERATED = ("dist/", "console/suite.js", "pages/README.md", "pages/index.html",
-                   "docs/README.md", "tracker/board.md", "tracker/board.csv", "tracker/board-tags.csv",
+                   "docs/README.md",
                    *vendored_copies())
 
 def derived_paths():
