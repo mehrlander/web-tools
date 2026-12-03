@@ -62,6 +62,7 @@ pages/drop/fills-concepts/1-chain-constructor/PROMPT.md,pages/drop/fills-concept
 docs/environment/container.md,docs/environment/extending.md,8,,a cloud setup script https code claude com docs en claude code on the web environment caching,10,238
 skills/gold-set/SKILL.md,skills/wayback/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
 skills/gold-set/SKILL.md,skills/scour/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
+skills/agents/owner-proxy.md,skills/doc-audit/SKILL.md,7,,the outlining skill's assessment https github com mehrlander web tools blob main skills outlining assessment md,10,238
 docs/house-policies.md,skills/tend/SKILL.md,7,,md https github com mehrlander web tools blob main docs conversation md every reply;js https github com mehrlander web tools blob main lib kits,10,238
 docs/house-policies.md,skills/look-markers/SKILL.md,7,,lib kits look js https github com mehrlander web tools blob main lib kits look js,10,238
 docs/environment/capabilities.md,skills/scour/SKILL.md,7,true,the webfetch summarizer sometimes returns anthropic or anthropic's claude agent sdk as page content;webfetch returns a small model's answer rather than the page's markdown,10,238

@@ -446,7 +446,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 <!-- z-[35], one past the Map's pinned tab strip (z-30 below lg), which would
      otherwise paint over the find pill's bar hung from this header; still
      under the sidebar's backdrop (z-40). -->
-<header x-show="headerOn" class="relative shrink-0 z-[35] bg-base-100 border-b border-base-300">
+<header x-show="headerOn && !fullAppFramed" class="relative shrink-0 z-[35] bg-base-100 border-b border-base-300">
   <div class="max-w-full px-4">
     <div class="h-14 flex items-center gap-0.5">
       <!-- App-level views: Activity / Repos / Stage / Tools / Map, the
@@ -725,7 +725,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
   <!-- ── Sidebar: repo views + the file tree. One boolean at every width
        (sidebarOpen), overlaying below lg and sitting as a column at lg and up;
        ?sidebar= decides which way it starts. ────────────────────────────────── -->
-  <div x-show="sidebarOpen" @click="sidebarOpen=false" x-transition.opacity
+  <div x-show="sidebarOpen && !fullAppFramed" @click="sidebarOpen=false" x-transition.opacity
        class="fixed inset-0 bg-black/30 z-40 lg:hidden" x-cloak></div>
 
   <!-- ── What the sidebar holds, and why the app views sit in two places ───────
@@ -749,7 +749,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        put away. -->
   <aside class="fixed inset-y-0 left-0 w-72 max-w-[85vw] z-50 bg-base-100 border-r border-base-300 shadow-xl flex flex-col transition-transform duration-200 ease-out lg:static lg:z-auto lg:shadow-none lg:w-80 xl:w-[22rem] lg:shrink-0"
          data-at-open="sidebar-open"
-         :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', (!showSidebar || !sidebarOpen) && 'lg:hidden']">
+         :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', (!showSidebar || !sidebarOpen) && 'lg:hidden', fullAppFramed && '!hidden']">
     <!-- Sidebar top bar: in a repo, a CRUMB TRAIL (crumbBar, sidebarCrumbs).
          Two crumbs earn the bar back. The mark is the route to the dashboard,
          and since the header dropped its own copy of it, the only one in the
@@ -2518,6 +2518,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 <!-- Toolbox: page actions, zip/offline export, component/script/console tabs.
      dist/web-tools.js's self-boot already runs fab.js (Alpine.data('fab', …)
      registered before Alpine starts), so this is only a mount point. -->
+<!-- Shown under a framed full app too: a framed page's own fab yields to this
+     one (fab.js, the framed guard), so hiding it left a full app with none. -->
 <div x-data="fab()" data-path="app/index.html"></div>
 
 <script>
@@ -3238,6 +3240,8 @@ function app(){ return {
     // The framed page's mark, announced up by toss-render. Wired here rather
     // than on the frame so it is registered before any app view can load.
     window.addEventListener('toss-subject-mark', () => this.onSubjectMark());
+    // A framed full app's route writes, relayed the same way (onSubjectRoute).
+    window.addEventListener('toss-subject-route', () => this.onSubjectRoute());
     this.wireRevisit();
     // The view on screen, stamped on every call the traffic ledger records
     // (gh-boot.js), which is all the Traffic pane can say of a call no job
@@ -6885,12 +6889,15 @@ function app(){ return {
     // The Search view's address carries the ran search (sq + friends, stamped
     // from searchSeed, which the view updates on each run) AND the file open in
     // it (sfile, an owner/repo[@ref]:path address), so the screen can be shared
-    // as what is on it rather than as the query behind it. A bare ?view=search
-    // opens it empty. There is no `if (!sd.q) return` guard any more: since the
+    // as what is on it rather than as the query behind it. Its first tab,
+    // Finds, is `tab=finds&find=<id>&hit=<n>`; a bare ?view=search opens Finds,
+    // and an address with any search key opens Search. There is no `if (!sd.q) return` guard any more: since the
     // view browses on a repo or a folder alone, a screen with no query at all
     // is a screen worth addressing.
     { key: 'search',
-      open(u){ this.goSearch({ q: u.sq, mode: u.smode, repo: u.srepo, ref: u.sref,
+      open(u){ const searched = u.sq || u.smode || u.srepo || u.sref || u.spath || u.sfile || u.sitem || u.skind || u.sset != null;
+               this.goSearch({ tab: ['finds', 'search'].includes(u.tab) ? u.tab : searched ? '' : 'finds', find: u.find, hit: u.hit,
+                               q: u.sq, mode: u.smode, repo: u.srepo, ref: u.sref,
                                path: u.spath, file: u.sfile, sessionId: u.sitem,
                                sessionIds: u.sset == null ? null : u.sset.split(',').filter(Boolean),
                                sessionExtraIds: (u.sextra || '').split(',').filter(Boolean),
@@ -6898,6 +6905,16 @@ function app(){ return {
       stamp(p){
         const sd = this.searchSeed;
         if (!sd) return;
+        // Finds, the view's first tab, names the find and the hit open in it.
+        if (sd.tab === 'finds') {
+          p.set('tab', 'finds');
+          if (sd.find) p.set('find', sd.find);
+          if (sd.hit) p.set('hit', String(sd.hit));
+          return;
+        }
+        // A search with nothing in it yet is named by its tab, since an
+        // address naming nothing lands on Finds.
+        if (!['q', 'repo', 'ref', 'path', 'file', 'kind'].some(k => sd[k]) && (!sd.mode || sd.mode === 'names')) p.set('tab', 'search');
         if (sd.q) p.set('sq', sd.q);
         if (sd.mode && sd.mode !== 'names') p.set('smode', sd.mode);
         if (sd.repo) p.set('srepo', sd.repo);
@@ -7015,7 +7032,7 @@ function app(){ return {
   // each other, so a stamp added without its key fails rather than drifts.
   VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'list', 'topic', 'lens', 'grain', 'find', 'next',
+              'session', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -7068,7 +7085,7 @@ function app(){ return {
              aq: p.get('aq') || '', discussion: p.get('discussion') || '',
              ascope: p.get('ascope') || '', arepo: p.get('arepo') || '', astate: p.get('astate') || '',
              alaunched: p.get('alaunched') || '',
-             session: p.get('session') || '', find: p.get('find') || '',
+             session: p.get('session') || '', find: p.get('find') || '', hit: p.get('hit') || '',
              lens: p.get('lens') || '', grain: p.get('grain') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
@@ -7651,7 +7668,7 @@ function app(){ return {
   // the declared one.
   appViewTitle(v){
     return (v.baseLabel || v.label) + ' — ' + (v.declaredBy || v.repo)
-      + (v.ref ? ' · rendered at ' + v.ref : '') + (v.fullApp ? ' · opens outside Web Tools' : '');
+      + (v.ref ? ' · rendered at ' + v.ref : '') + (v.fullApp ? ' · opens full screen' : '');
   },
   // The board behind the rail, if some repo also promotes it as an app view:
   // the Links section's header icon then opens the full board, the way the
@@ -7747,7 +7764,8 @@ function app(){ return {
   },
   // The Tools view: the curated utility-page gallery (docs/tools.csv), public.
   goTools(){ this.toolsSeen = true; this.view = 'tools'; this.syncUrl(); },
-  // Open the Search view, optionally seeded ({ q, mode, repo, ref, path, file, kind }).
+  // Open the Search view, optionally seeded ({ tab, find, hit } for Finds,
+  // { q, mode, repo, ref, path, file, kind } for Search).
   // A seed reaches a mounted view by event (the component mounts once and
   // persists behind x-show); a first mount reads shell.searchSeed in its init
   // instead.
@@ -7758,7 +7776,8 @@ function app(){ return {
   goSearch(opts){
     if (opts && Object.values(opts).some(v => v != null && v !== '')) {
       this.searchOpenFile = null;
-      this.searchSeed = { q: opts.q || '', mode: opts.mode || '', repo: opts.repo || '',
+      this.searchSeed = { tab: opts.tab || '', find: opts.find || '', hit: opts.hit || '',
+                          q: opts.q || '', mode: opts.mode || '', repo: opts.repo || '',
                           ref: opts.ref || '', path: opts.path || '', file: opts.file || '',
                           sessionId: opts.sessionId || '',
                           sessionIds: Array.isArray(opts.sessionIds) ? opts.sessionIds : null,
@@ -9257,14 +9276,42 @@ function app(){ return {
   // The address to leave for, or '' where nothing framed is a full app. The
   // two frames below read it too, so a full app never starts loading here.
   get fullAppExit(){
-    if (this.view === 'app') {
-      const v = this.appView;
-      return v && this.isFullApp(v.repo, v.path) ? this.appViewUrl : '';
-    }
+    // PROTOTYPE (inquiry full-app-address-q2zvuy, question 1 B): an app view
+    // that is a full app no longer leaves. It stays at ?app= and frames edge
+    // to edge with this shell's header and sidebar hidden (fullAppFramed), so
+    // the two shells do not stack. The fab stays, as the one Web Tools control. A project's App pane
+    // still leaves, since it sits inside a repo's own chrome.
+    if (this.view === 'app') return '';
     if (this.view === 'project' && this.projectPane === 'app') {
       return this.projectLandingFull ? this.projectLandingUrl : '';
     }
     return '';
+  },
+  // An app view that is a full app, framed with the shell's chrome hidden.
+  // Read by the header and the sidebar.
+  get fullAppFramed(){
+    const v = this.view === 'app' && this.appView;
+    return !!v && this.isFullApp(v.repo, v.path);
+  },
+  // A FULL APP'S OWN ROUTE, BACK OUT. The address going in already works: the
+  // fragment rides to the page as its ?query (subjectParamsFor). Coming back
+  // was not observable at all, measured 2026-12-03 with
+  // node/test/fixtures/full-app.html: a framed page's replaceState('?view=b')
+  // throws on the blob: document (its <base> is github.io), toss-render's shim
+  // swallows it, and neither the frame's location nor any address changes.
+  // So toss-render's frame shim now announces each write it is handed
+  // (toss-subject-route, the mark's channel) and this writes the page's query
+  // into the app address's fragment, beside the shell's own fragment keys.
+  // replaceState, as the page itself asked for no history entry. Full apps
+  // only in this prototype; any app view could take the same write.
+  onSubjectRoute(){
+    const r = window.__tossSubjectRoute;
+    if (!r || !this.fullAppFramed) return;
+    const kept = String(location.hash || '').replace(/^#/, '').split('&')
+      .filter(seg => seg && this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]));
+    const body = kept.concat(r.search ? [r.search.replace(/^\?/, '')] : []).join('&');
+    const next = location.pathname + location.search + (body ? '#' + body : '');
+    if (next !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', next);
   },
   // Run by an x-effect on <main>, which also catches a cold link whose
   // manifest arrives after the route. The top window, as the FAB's bust-out

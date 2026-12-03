@@ -16,9 +16,12 @@ The digest gathers, for that window:
   user calls        user-calls/*.json filed (created) or answered (closed.at)
   notes             notes/notes.jsonl entries; a note about a program's README is a charter note
 
-ATTRIBUTION to a program, from web-tools .web-tools.json `programs`, by any of:
-  a governed path   a pull request's changed file, a user call's file, or a note's
-                    subject under the program's `governs` or its own folder (`path`);
+ATTRIBUTION to a program, from the `programs` in web-tools' and web-tools-private's
+.web-tools.json, by any of:
+  a watched path    a pull request's changed file, a user call's file, or a note's
+                    subject under the program's `watches` (read by
+                    skills/programs/watches.py, so in either repository) or its
+                    own folder (`path`, in the declaring repository);
   a session         the program's standing session id, or a worker session whose
                     opening ask names that id (session records in web-tools-private
                     sessions/YYYY/MM/), as a commit's Claude-Session trailer, a task's
@@ -47,9 +50,13 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'skills', 'programs'))
+import watches  # noqa: E402  (skills/programs/watches.py, a declaration's watched paths)
+
 TZ = ZoneInfo('America/Los_Angeles')
 REPOS = ['mehrlander/web-tools', 'mehrlander/web-tools-private']
 HUB = 'mehrlander/web-tools'
+PRIVATE = 'mehrlander/web-tools-private'
 SESSION_RE = re.compile(r'session_[0-9A-Za-z]{20,}')
 KINDS = [
     ('pr-merged', 'Pull requests merged'),
@@ -118,23 +125,30 @@ def in_days(w, day):
 
 # ── Programs and sessions ────────────────────────────────────────────────────
 
-def load_programs(hub):
-    with open(os.path.join(hub, '.web-tools.json')) as f:
-        cfg = json.load(f)
+def load_programs(hub, private=None):
+    """The programs web-tools (`hub`) and web-tools-private (`private`) declare,
+    each with its watched (repo, path) pairs and its folder in the declaring repo."""
     out = []
-    for p in cfg.get('programs') or []:
-        paths = list(p.get('governs') or [])
-        if p.get('path'):
-            paths.append(p['path'].rstrip('/') + '/')
-        out.append({'name': p['name'], 'label': p.get('label') or p['name'], 'emoji': p.get('emoji', ''),
-                    'session': p.get('session', ''), 'paths': paths,
-                    'charter': (p['path'].rstrip('/') + '/README.md') if p.get('path') else ''})
+    for root, repo in ((hub, HUB), (private, PRIVATE)):
+        if not root:
+            continue
+        try:
+            with open(os.path.join(root, '.web-tools.json')) as f:
+                cfg = json.load(f)
+        except (OSError, ValueError):
+            continue
+        for p in cfg.get('programs') or []:
+            pairs = watches.watched(p, repo)
+            if p.get('path'):
+                pairs.append((repo, p['path'].rstrip('/') + '/'))
+            out.append({'name': p['name'], 'label': p.get('label') or p['name'], 'emoji': p.get('emoji', ''),
+                        'session': p.get('session', ''), 'paths': pairs, 'repo': repo,
+                        'charter': (p['path'].rstrip('/') + '/README.md') if p.get('path') else ''})
     return out
 
 
-def governed(prog, path):
-    path = path.lstrip('/')
-    return any(path == g or (g.endswith('/') and path.startswith(g)) for g in prog['paths'])
+def watched(prog, repo, path):
+    return watches.match(prog['paths'], repo, path.lstrip('/')) is not None
 
 
 def load_sessions(private, programs):
@@ -177,12 +191,10 @@ class Attributor:
 
     def paths(self, paths, repo=HUB):
         hits = {}
-        if repo != HUB:
-            return hits
         for p in self.programs:
             for path in paths:
-                if governed(p, path):
-                    hits.setdefault(p['name'], f'governs {path}')
+                if watched(p, repo, path):
+                    hits.setdefault(p['name'], f'watches {path}' if repo == HUB else f'watches {repo}:{path}')
                     break
         return hits
 
@@ -285,7 +297,7 @@ _JOINS = {}
 
 def gather(w, hub, private, prs):
     if (hub, private) not in _JOINS:
-        programs = load_programs(hub)
+        programs = load_programs(hub, private)
         _JOINS[(hub, private)] = (programs, *load_sessions(private, programs))
     programs, by_session, short_to_session = _JOINS[(hub, private)]
     at = Attributor(programs, by_session, short_to_session)
@@ -339,7 +351,7 @@ def gather(w, hub, private, prs):
                 answer=short_text(str(closed.get('answer') or ''), 80))
 
     notes = os.path.join(private, 'notes', 'notes.jsonl')
-    charters = {f"{HUB}:{p['charter']}": p['name'] for p in programs if p['charter']}
+    charters = {f"{p['repo']}:{p['charter']}": p['name'] for p in programs if p['charter']}
     for line in open(notes) if os.path.exists(notes) else []:
         try:
             n = json.loads(line)
