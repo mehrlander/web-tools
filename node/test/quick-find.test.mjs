@@ -83,7 +83,7 @@ const shell = {
   goPolicy(id) { shell._went.push('policy:' + id); },
   goMap(tab) { shell._went.push('map:' + tab); },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',

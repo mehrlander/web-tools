@@ -72,7 +72,7 @@ export default async function (page) {
     data.activityGeneratedAt = old;
     // `pill=` picks one of the pill's three readings: checked (the default,
     // three minutes ago), checking, or failed over a copy checked 23h ago.
-    const s = window.__shell, now = Date.now();
+    const s = window.__app, now = Date.now();
     const at = pill === 'failed' ? now - 23 * 3600 * 1000 : now - 3 * 60 * 1000;
     const rec = { at, tried: at, failed: pill === 'failed' ? 'GitHub Error 409' : '' };
     s.cacheCheck = { configs: rec, activity: rec, sessions: rec };
@@ -80,7 +80,7 @@ export default async function (page) {
     // Through the shell, not by writing `tab`: the pane is a shell view and
     // the component only reads it, so a direct write is dropped on the next
     // render and the shot comes back on whichever pane the URL named.
-    if (pane === 'activity') window.__shell.goActivity(); else window.__shell.goSessions();
+    if (pane === 'activity') window.__app.goActivity(); else window.__app.goSessions();
     data.sessionScope = 'day';
     data.branchScope = 'active';
     await new Promise(r => setTimeout(r, 600));

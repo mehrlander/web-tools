@@ -72,7 +72,7 @@ const { window } = makeWindow({
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
 window.Element.prototype.scrollIntoView = function(){};   // jsdom has none
-window.__shell = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
+window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
