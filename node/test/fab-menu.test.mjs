@@ -610,8 +610,7 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
 
   // Leaving the tab turns the probe off (fab-sidebar-state-y2oe6d question
   // 7), since the tab is always there to turn it on again; a held trace is
-  // being read, so it stays on, and the panel put away hands its reading back
-  // to the corner.
+  // being read, so it stays on, in the Probe tab, while the panel is away.
   d.closeBottom(); await tick(2);
   assert.equal(d.probeOn, false, 'put away, an unheld probe goes off');
   assert.equal(doc.getElementById('wt-probe'), null);
@@ -619,11 +618,11 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   assert.equal(d.probeOn, true, 'the tab arms it again');
   d.probeVerb('hold'); await tick(2);
   d.closeBottom(); await tick(2);
-  const corner = doc.getElementById('wt-probe');
-  assert.ok(corner && !corner.closest('[data-fab-probe-host]') && corner.hasAttribute('data-corner'),
-    'a held reading is back in its corner overlay');
+  const kept = doc.getElementById('wt-probe');
+  assert.ok(kept && kept.closest('[data-fab-probe-host]') && !kept.hasAttribute('data-corner'),
+    'a held reading stays in the Probe tab, not the corner');
   await d.openProbe(); await tick(2);
-  assert.ok(doc.getElementById('wt-probe').closest('[data-fab-probe-host]'), 'and back in the panel on the next open');
+  assert.ok(doc.getElementById('wt-probe').closest('[data-fab-probe-host]'), 'and shows there on the next open');
 
   d.probeOff(); await tick(2);
   assert.equal(d.probeOn, false);
