@@ -6,6 +6,6 @@ import seedPrState from './activity-pr-state.mjs';
 
 export default async (page, ctx) => {
   await seedPrState(page, ctx);
-  await page.evaluate(() => window.__shell.goEstate?.());
+  await page.evaluate(() => window.__app.goEstate?.());
   await page.waitForTimeout(500);
 };

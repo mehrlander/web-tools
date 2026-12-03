@@ -12,7 +12,7 @@ export default async (page) => {
   await page.route('https://api.github.com/**', (route) => (UNSERVED.test(new URL(route.request().url()).pathname + '/')
     ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not Found"}' })
     : route.fallback()));
-  await page.evaluate(() => { window.TOKEN = 'local-preview'; window.__shell.goWaiting('', 'docs'); });
+  await page.evaluate(() => { window.TOKEN = 'local-preview'; window.__app.goWaiting('', 'docs'); });
   await page.waitForSelector('[data-waiting-docs] [data-docs-row]', { timeout: 30000 }).catch(() => {});
   await page.waitForSelector('[data-waiting-doc-form] [x-data]', { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(4000);

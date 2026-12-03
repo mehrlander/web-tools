@@ -52,7 +52,7 @@ export default async function (page) {
     }
     data.createdLists = lists;
     const pick = { words: 'useful-words-and-phrases', peeves: 'peeves' }[q.get('pick')];
-    window.__shell.goListsTab(pick || 'aphorisms');
+    window.__app.goListsTab(pick || 'aphorisms');
     await new Promise(r => setTimeout(r, 0));
     if (q.get('form') === 'new') { data.openCreatedNew(); data.createdNewTitle = 'Groceries'; data.createdNewIcon = 'shopping-cart'; }
     if (q.get('form') === 'settings') data.toggleCreatedSettings();

@@ -161,12 +161,12 @@ test('a closed errand is not run', async () => {
 });
 
 test('once a page speaks, the app can ask it its own reads; the answer goes to the asker, never the stage', async () => {
-  window.__shell = { courierHost: '' };
+  window.__app = { courierHost: '' };
   deliver({ type: 'courier-page', url: 'https://plain.example/q', title: 'Q', links: [] }, opener, 'https://plain.example');
   await settle();
   const link = window.__courier;
   assert.equal(link.host, 'plain.example', 'the link is to the sender origin');
-  assert.equal(window.__shell.courierHost, 'plain.example', 'and the shell says a page is on the line');
+  assert.equal(window.__app.courierHost, 'plain.example', 'and the shell says a page is on the line');
   const before = names().length;
   const answer = link.ask('return "read"', { read: 'inventory' });
   const out = sent.at(-1);
@@ -182,7 +182,7 @@ test('once a page speaks, the app can ask it its own reads; the answer goes to t
   const refused = link.ask('return 1');
   deliver({ type: 'courier-ran', id: sent.at(-1).msg.id, error: 'EvalError: unsafe-eval' }, opener, 'https://plain.example');
   await assert.rejects(refused, /unsafe-eval/);
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('mounts with no warnings or errors', () => {

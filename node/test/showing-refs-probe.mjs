@@ -249,7 +249,7 @@ for (const c of CASES) {
   if (c.top || (c.topRender && c.id === 'T1')) {
     const state = async (label) => {
       const d = await page.evaluate(() => {
-        const sh = window.__shell, out = { refs: window.__refs || null, lib: window.__lib || null, view: sh && sh.view };
+        const sh = window.__app, out = { refs: window.__refs || null, lib: window.__lib || null, view: sh && sh.view };
         if (sh) {
           const keep = sh.appView;
           sh.appView = { key: 'p1', repo: 'mehrlander/web-tools', path: 'pages/entities.html' }; out.hub = sh.appViewUrl;
@@ -264,7 +264,7 @@ for (const c of CASES) {
       console.log(`       home view -> ${d.home}`);
     };
     await state('loaded');
-    await page.evaluate(() => window.__shell.goTools()).catch(() => {});
+    await page.evaluate(() => window.__app.goTools()).catch(() => {});
     await page.waitForTimeout(600);
     await state('after the app navigates');
     await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForTimeout(c.wait);

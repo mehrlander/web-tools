@@ -52,7 +52,7 @@ const shell = {
   searchSeed: null,
   syncUrl() {},
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',

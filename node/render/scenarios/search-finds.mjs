@@ -27,8 +27,8 @@ const findsJson = () => {
 export default async function (page) {
   const q = argQuery();
   const ok = await page.evaluate(({ text, find, hit }) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
-    window.__shell.hasToken = () => true;
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
+    window.__app.hasToken = () => true;
     window.TOKEN = 'stub';
     const get = window.GH.prototype.get;
     window.GH.prototype.get = async function (p, ...rest) {
@@ -36,7 +36,7 @@ export default async function (page) {
       if (/\.md$/.test(p)) return { text: '# ' + p.split('/').pop() + '\n\nThe file the hit names, read in place.\n' };
       return get.call(this, p, ...rest);
     };
-    window.__shell.goSearch({ tab: 'finds', find, hit });
+    window.__app.goSearch({ tab: 'finds', find, hit });
     return true;
   }, { text: findsJson(), find: q.get('find') || '', hit: q.get('hit') || '' });
   if (ok !== true) throw new Error('search-finds scenario: ' + ok);

@@ -75,8 +75,8 @@ const state = () => page.evaluate(() => {
     active: a?.id || a?.dataset?.probe ||
             (a?.hasAttribute?.('data-find-input') ? 'find-input' : null) || a?.tagName || null,
     box: box?.value ?? null,
-    sidebarOpen: window.__shell.sidebarOpen,
-    showSidebar: window.__shell.showSidebar,
+    sidebarOpen: window.__app.sidebarOpen,
+    showSidebar: window.__app.showSidebar,
   };
 });
 const reset = () => page.evaluate(() => {
@@ -88,7 +88,7 @@ const reset = () => page.evaluate(() => {
 
 try {
   await page.goto(`${origin}/app/index.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__shell && document.getElementById('quick-find-input'),
+  await page.waitForFunction(() => window.__app && document.getElementById('quick-find-input'),
                              { timeout: 30000 });
   await page.waitForTimeout(600);
 
@@ -106,9 +106,9 @@ try {
   // Pages is such a view AND carries its own filter, which is the precedence
   // case; the landing carries none, which is every other case below.
   console.log('a view carrying its own search box (Pages):');
-  await page.evaluate(() => window.__shell.goPages());
-  await page.waitForFunction(() => window.__shell.showSidebar === true, { timeout: 10000 });
-  await page.evaluate(() => { window.__shell.sidebarOpen = true; });
+  await page.evaluate(() => window.__app.goPages());
+  await page.waitForFunction(() => window.__app.showSidebar === true, { timeout: 10000 });
+  await page.evaluate(() => { window.__app.sidebarOpen = true; });
   await page.waitForTimeout(400);
   await reset();
   await page.keyboard.press('t');
@@ -119,7 +119,7 @@ try {
   ok('and the character lands in it',
      (await page.evaluate(() => document.querySelector('[data-find-input]').value)) === 't');
 
-  await page.evaluate(() => window.__shell.goLanding());
+  await page.evaluate(() => window.__app.goLanding());
   await page.waitForTimeout(400);
   await reset();
 
@@ -178,7 +178,7 @@ try {
 
   console.log('the sidebar away, so the box has to be revealed first:');
   await reset();
-  await page.evaluate(() => { window.__shell.sidebarOpen = false; });
+  await page.evaluate(() => { window.__app.sidebarOpen = false; });
   await page.waitForTimeout(250);
   ok('it starts hidden', (await page.evaluate(() =>
        document.getElementById('quick-find-input').getClientRects().length === 0)));
