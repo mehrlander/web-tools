@@ -140,7 +140,7 @@ reading and triggers nothing.
 ## Inquiries
 
 The [`inquiries`](../inquiries/SKILL.md) skill's Tend section owns the pass over
-the records in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools/tree/main/tracker/inquiries):
+the records in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries):
 what to correct on `main`, and which records to propose closing.
 
 ## Prod

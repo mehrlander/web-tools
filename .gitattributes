@@ -29,8 +29,6 @@ docs/registries.csv merge=derived-csv
 docs/tests.csv merge=derived-csv
 docs/themes.csv merge=derived-csv
 docs/glossary/stats.csv merge=derived-csv
-tracker/board-tags.csv merge=derived-csv
-tracker/board.csv merge=derived-csv
 
 # Authored registries: the driver unions the rows two branches each add, and
 # keeps the row order of whichever branch changed it. That three-way order is
@@ -43,9 +41,6 @@ docs/aims-reading.csv merge=derived-csv
 # skills/hooks/check-edit-policy.py holds a commit to it. Later lines win; a
 # folder is folder/**, and a negative pattern is not allowed.
 *                                     edit=in-place
-
-# Tracker tasks: in place until done, then written once.
-tracker/tasks/*.md                    edit=by-status
 
 # Records: documents preserved as written. These lines are what make each a
 # record; docs/docs.csv leaves its status blank rather than say so again.
@@ -65,6 +60,7 @@ docs/prototypes/code-comments-ideas.json edit=write-once
 docs/prototypes/session-repos-ideas.json edit=write-once
 docs/prototypes/program-areas-ideas.json edit=write-once
 docs/prototypes/talk-page-ideas.json edit=write-once
+docs/prototypes/finds-row-ideas.json edit=write-once
 
 # Rebuilt whole by a builder, never by hand: the outputs of the commit rules
 # (docs/commit-rules.csv) and the page thumbnails.
@@ -83,9 +79,6 @@ docs/kits.csv                         edit=regenerated linguist-generated
 docs/themes.csv                       edit=regenerated linguist-generated
 docs/glossary/stats.csv               edit=regenerated linguist-generated
 data/csv-census.csv                   edit=regenerated linguist-generated
-tracker/board.md                      edit=regenerated
-tracker/board.csv                     edit=regenerated linguist-generated
-tracker/board-tags.csv                edit=regenerated linguist-generated
 skills/default/CONVERSATION.md        edit=regenerated linguist-generated
 skills/default/QUALIFIED-WRITING.md   edit=regenerated linguist-generated
 skills/peeves/peeves.csv             edit=regenerated linguist-generated
