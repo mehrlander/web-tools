@@ -27,7 +27,7 @@ const manifests = {
     { path: 'projects/text/nested', label: 'Nested', tracker: 'boards/text.md' },
     'projects/budget',
   ], research: [
-    { ...account('projects/text/probes/README.md', 'Text findings'), lifecycle: 'maintained' },
+    { ...account('projects/text/probes/README.md', 'Text findings'), lifecycle: 'maintaining' },
     account('projects/text/nested/research/README.md', 'Nested findings'),
     account('projects/budget/research/reports/README.md', 'Outside reports', 'exploration'),
     account('projects/text/studies/README.md', '<b>A study</b>'),
@@ -147,10 +147,10 @@ test('a folder account lists the files beside its write-up by kind', async () =>
 });
 
 test('a declared lifecycle rides on the account, and an unknown one invalidates it', () => {
-  assert.equal(data.researchAccounts.find(r => r.label === 'Text findings').lifecycle, 'maintained');
+  assert.equal(data.researchAccounts.find(r => r.label === 'Text findings').lifecycle, 'maintaining');
   const entry = { path: 'research/x.md', label: 'X', kind: 'probe' };
   assert.ok(data.validResearchEntry(entry));
-  for (const lifecycle of ['planning', 'active', 'maintained', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
+  for (const lifecycle of ['planning', 'investigating', 'maintaining', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
   assert.ok(!data.validResearchEntry({ ...entry, lifecycle: 'finished' }));
 });
 
