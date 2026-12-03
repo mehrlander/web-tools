@@ -70,6 +70,18 @@ test('the launcher keeps its place beside the panel, and the fab-open event stil
     assert.equal(d.bottom, 'console', 'a caller asking for the console gets it');
     assert.equal(d.yShown, 0, 'the panel does not lift the launcher');
     assert.match(host.querySelector('[data-fab-bottom]').className, /right-20/, 'it leaves a gutter for it instead');
+    const cls = () => host.querySelector('[data-fab-bottom]').className;
+    const away = async (why, set, reset) => {
+      set(); await tick(2);
+      assert.doesNotMatch(cls(), /right-20/, why + ': the panel runs to the edge');
+      assert.match(cls(), /right-0/);
+      reset(); await tick(2);
+      assert.match(cls(), /right-20/, 'and the gutter comes back with the launcher');
+    };
+    await away('hidden from the menu', () => { d.hidden = true; }, () => { d.hidden = false; });
+    await away('dragged to the left', () => { d.x = -400; }, () => { d.x = 0; });
+    await away('dragged above the panel', () => { d.y = -600; }, () => { d.y = 0; });
+    await away('docked in a walkthrough', () => { d.lookSlot = { left: 20, top: 600 }; }, () => { d.lookSlot = null; });
     d.closeBottom(); await tick(2);
     assert.equal(d.yShown, 0);
   } finally { host.remove(); }
