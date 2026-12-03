@@ -57,23 +57,42 @@ test('on a wide screen the panel sits beside an open sidebar', async () => {
     assert.equal(d.open, true, 'both stay up');
     assert.equal(d.bottom, 'console');
     assert.match(host.querySelector('[data-fab-bottom]').className, /sm:right-\[22rem\]/, 'stopping at the sidebar\'s edge');
-    assert.equal(d.bottomLift, 0, 'clear of the launcher\'s corner, so the launcher stays put');
+    assert.equal(d.yShown, 0, 'and the launcher stays put');
     d.toggleConsole(); await tick(2);
     assert.equal(d.bottom, '', 'the row puts it away again');
   } finally { restore(); host.remove(); }
 });
 
-test('the launcher stands on the panel\'s top edge, and the fab-open event still reaches the console', async () => {
+test('the launcher keeps its place beside the panel, and the fab-open event still reaches the console', async () => {
   const { d, host } = await mountFab();
   try {
     window.dispatchEvent(new window.CustomEvent('web-tools:open-drawer', { detail: { console: true } })); await tick(3);
     assert.equal(d.bottom, 'console', 'a caller asking for the console gets it');
-    const lift = Math.round(window.innerHeight * 0.38) + 12;
-    assert.equal(d.bottomLift, lift);
-    assert.equal(d.yShown, 24 - lift);
+    assert.equal(d.yShown, 0, 'the panel does not lift the launcher');
+    assert.match(host.querySelector('[data-fab-bottom]').className, /right-20/, 'it leaves a gutter for it instead');
     d.closeBottom(); await tick(2);
     assert.equal(d.yShown, 0);
   } finally { host.remove(); }
+});
+
+test('the panel opens at its default height for the width, and keeps a height the reader set', async () => {
+  const { d, host } = await mountFab();
+  try {
+    try { window.localStorage.clear(); } catch (e) {}
+    d.openBottom('console'); await tick(3);
+    assert.equal(d.bottomPct, 38, 'a phone keeps 38%');
+    assert.equal(host.querySelector('[data-fab-bottom]').style.height, '38%');
+    d.closeBottom(); await tick(2);
+    let restore = wide(true);
+    d.openBottom('console'); await tick(3);
+    assert.equal(d.bottomPct, 28, 'a wide screen opens lower');
+    d.closeBottom(); await tick(2);
+    window.localStorage.setItem('wt:fab-bottom-height:wide', '50');
+    d.openBottom('console'); await tick(3);
+    assert.equal(d.bottomPct, 50, 'a height kept in this browser wins');
+    restore();
+    assert.ok(host.querySelector('[data-fab-bottom-splitter]'), 'the panel carries a drag-splitter');
+  } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
 });
 
 test('the menu\'s Peek reads into the panel, takes the edge Peek asks for, and putting the panel away ends it', async () => {
@@ -90,7 +109,7 @@ test('the menu\'s Peek reads into the panel, takes the edge Peek asks for, and p
     window.Peek.select(doc.body); await tick(1);
     host.querySelector('[data-peek-act="dock"]')?.click(); await tick(2);
     assert.equal(d.bottomSide, 'top', 'Peek\'s other edge moves the panel');
-    assert.equal(d.bottomLift, 0, 'and the launcher keeps its place');
+    assert.equal(d.yShown, 0, 'and the launcher keeps its place');
     d.toggleConsole(); await tick(2);
     assert.equal(d.bottom, 'console', 'the console shares the panel');
     assert.equal(window.Peek.enabled, true, 'without ending Peek');
