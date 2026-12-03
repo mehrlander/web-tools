@@ -19,7 +19,7 @@ One line per matching session, newest first, at most five unless the owner asks 
 
 Each session's record in the archive (step 1) holds the claude.ai link in its `agent_session` field and the `<short>` id in its `short` field. Where a record has no `agent_session`, the 💬 link stands alone. When nothing matches, say in one line which filters and terms were searched.
 
-Below those lines, the reply carries the block that logging the find prints (step 4).
+Below those lines comes the Finds block that `finds.py` prints: a 📌 header line naming the ask, then one row per session found.
 
 ## Process
 
@@ -27,6 +27,12 @@ Below those lines, the reply carries the block that logging the find prints (ste
 2. **Search** with [`sessions/tools/search.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/search.py), starting from the most distinctive phrase the request offers. Its `--help` lists the filters, which combine with AND.
    - For a pull request, the session is named by the `Claude-Session` line in its head commit's message.
 3. **Answer** in the shape above, the clause drawn from the prompt that matched.
-4. **Log the find**, meaning the owner's ask and the sessions that answered it, in the [Finds list](https://mehrlander.github.io/web-tools/app/?view=lists&tab=finds) with [`finds.py`](finds.py) from this skill's folder: `finds.py add "<the find in a few words>" --ask "<the owner's words>" --hit session <link> "<title>"`, one `--hit` per session in the answer. When the owner repeats an ask the list already holds, run `finds.py again <id>` instead. The script prints a block of a 📌 header line and one row per session; paste it below the answer's lines.
+4. **Log the find.** A find is one ask of the owner's with the sessions that answered it, and the [Finds list](https://mehrlander.github.io/web-tools/app/?view=lists&tab=finds) keeps each one. Run [`finds.py`](finds.py) from this skill's folder, with one `--hit` per session in the answer:
+
+   ```
+   finds.py add "<the find in a few words>" --ask "<the owner's words>" --hit session <link> "<title>"
+   ```
+
+   For an ask the list already holds, run `finds.py again <id>` instead. Paste the block the script prints into the reply.
 
 From a working session, hand the request to the [`session-finder`](../agents/session-finder.md) agent. The search output then stays out of that session's context.
