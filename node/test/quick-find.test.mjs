@@ -446,9 +446,10 @@ async function armPolicies() {
       'plugins/h/skills/salt': ['SKILL.md'], 'plugins/h/skills/dash': ['SKILL.md'],
       'skills/salt-water': ['SKILL.md', 'notes.md'],
       'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'],
-      'skills/agents': ['salt-critic.md'], 'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
+      'skills/agents': ['salt-critic.md'] } },
+    [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'],
+      'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
       'tracker/inquiries/materials': ['salt-notes.md'] } },
-    [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'] } },
   });
   data._polAsked = false; data.pol_ = null;
   await data.ensurePolicies();
