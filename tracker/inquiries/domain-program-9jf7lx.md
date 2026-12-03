@@ -64,7 +64,7 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
 
 ## Landing
 
-- [web-tools#1721](https://github.com/mehrlander/web-tools/pull/1721): `programs/domain/` (charter, manager file, icon) and the `.web-tools.json` declaration. Open draft, read 2026-12-02. Waits on four user calls: `d2c10576-domain-readme` and `d2c10576-domain-manager` (documentation), `d2c10576-domain-art-of-memory` and `d2c10576-domain-home-projects` (decision).
+- [web-tools#1721](https://github.com/mehrlander/web-tools/pull/1721): `programs/domain/` (charter, manager file, icon) and the `.web-tools.json` declaration. Open draft, read 2026-12-02. Waits on three user calls: `d2c10576-domain-charter` (documentation), `d2c10576-domain-art-of-memory` and `d2c10576-domain-home-projects` (decision).
 
 ## Related
 
@@ -79,3 +79,4 @@ The owner proposed the program in the Sessions standing session on 2026-12-02. T
 - 2026-12-02: The Domain lead read the eleven candidates and three boundary repositories, and added its position on questions 2, 3, 4 and 6 (membership: seven members, five satellites covered through their parents). Next: the Domain lead drafts `programs/domain/` on `claude/domain-program` and puts art-of-memory and home to the owner as decision calls.
 - 2026-12-02: The Domain lead opened web-tools#1721 with the draft charter, manager file, icon and declaration (governs `pages/wsl-sync/` and the two WSL kits). The peeves critic passed the charter on run 9 and the manager file on run 4. Filed two documentation user calls and two decision user calls (art-of-memory kept as a member; home kept out, its four domain folders named as related). Next: the owner answers the four user calls; the Domain lead then revises or merges #1721.
 - 2026-12-03: The Testing standing session linked [program-design-2640hf](program-design-2640hf.md); its question 6 asks whether Domain's charter tests the new design first. Next: unchanged.
+- 2026-12-03: Following the owner's approval of the `manager.md` fold ([program-design-2640hf](program-design-2640hf.md), question 4, relayed by Sessions), #1721 folds the manager file into the charter's `## Processes` and adds `## Concerns`. The peeves critic passed the folded charter on run 2. `d2c10576-domain-manager` and `d2c10576-domain-readme` closed as superseded; `d2c10576-domain-charter` replaces them. Next: the owner answers the three open user calls.
