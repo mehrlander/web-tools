@@ -279,9 +279,24 @@ class Checkout:
                               "so it still counts as holding what its staging ref changes.")
         return state
 
-    def holders(self, rel):
+    def inherited(self, rel, b, head):
+        """True when staging branch `b` carries `rel` as it stood at its merge
+        base with `head`: a branch stacked on the one being checked holds that
+        branch's own edits, not edits of its own."""
+        if not head:
+            return False
+        ref = f"refs/remotes/origin/{b}"
+        mb = (git(self.root, "merge-base", head, ref) or "").strip()
+        if not mb:
+            return False
+        at = lambda r: (git(self.root, "rev-parse", "-q", "--verify", f"{r}:{rel}") or "").strip()
+        return at(mb) == at(ref) != ""
+
+    def holders(self, rel, head=None):
         out = {b: [f"user call {i}" for i in ids] for b, ids in self.calls().get(rel, {}).items()}
         for b in self.refs().get(rel, []):
+            if self.inherited(rel, b, head):
+                continue
             state = self.open_pr(b)
             if state is not False:
                 out.setdefault(b, []).append("staging ref, open pull request" if state
@@ -333,7 +348,8 @@ def route(co, rel, branch=None, staged=False):
         r.update(verdict="not-doc", exit=0)
         return r
     branch = branch or co.branch()
-    holders = co.holders(rel)
+    head = getattr(co, "head", None) or ("HEAD" if branch and branch == co.branch() else None)
+    holders = co.holders(rel, head)
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
     r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
@@ -458,6 +474,7 @@ def ci(base, head, branch):
     co = Checkout(".")
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
     co.in_ci = True
+    co.head = head
     rows = [l.split("\t") for l in (git(co.root, "diff", "--name-status", "--find-renames", f"{base}...{head}")
                                     or "").splitlines()]
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""
