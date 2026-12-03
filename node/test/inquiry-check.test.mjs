@@ -7,32 +7,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const script = path.join(repoRoot, 'skills', 'inquiries', 'inquiry_check.py');
-const dir = path.join(repoRoot, 'tracker', 'inquiries');
-const run = (...args) => execFileSync('python3', [script, '--root', repoRoot, '--json', ...args], { encoding: 'utf8' });
 
-test('state --offline reads every record and names only known records', () => {
-  const report = JSON.parse(run('state', '--offline', '--today', '2026-12-01')).problems;
-  const ids = new Set(readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, '')));
-  for (const id of Object.keys(report)) assert.ok(ids.has(id), `${id} is not a record`);
-});
-
-test('related ranks a record whose Landing names the PR', { skip: !existsSync(path.join(dir, 'doc-staging-9v46bw.md')) }, () => {
-  const rows = JSON.parse(run('related', '1564'));
-  assert.equal(rows[0]?.id, 'doc-staging-9v46bw');
-});
-
-test('mint prints a fresh <slug>-<6 random [a-z0-9]> id', () => {
-  const id = execFileSync('python3', [script, '--root', repoRoot, 'mint', 'some-question'], { encoding: 'utf8' }).trim();
-  assert.match(id, /^some-question-[0-9a-z]{6}$/);
-});
-
-const record = (id, status, lead, logged) => `---
+const record = (id, status, lead, logged, landing = '') => `---
 id: ${id}
 title: Question ${id}
 status: ${status}
@@ -41,7 +23,7 @@ ${lead ? `lead: ${lead}\n` : ''}opened: 2026-11-20
 # Question ${id}
 
 Goal: a test record.
-
+${landing ? `\n## Landing\n\n- ${landing}\n` : ''}
 ## Progress log
 
 - ${logged}: Opened. Next: the lead takes it up.
@@ -53,10 +35,29 @@ const fixture = () => {
   const put = (id, ...a) => writeFileSync(path.join(d, `${id}.md`), record(id, ...a));
   put('mine-aaaaaa', 'draft', 'session_01Lead', '2026-11-28');
   put('other-bbbbbb', 'draft', 'session_02Else', '2026-12-01');
-  put('taken-cccccc', 'open', 'session_01Lead', '2026-11-30');
+  put('taken-cccccc', 'open', 'session_01Lead', '2026-11-30', 'Landed in [web-tools#1564](https://github.com/mehrlander/web-tools/pull/1564).');
   return root;
 };
-const at = (root, ...args) => execFileSync('python3', [script, '--root', root, ...args], { encoding: 'utf8' });
+const at = (root, ...args) => execFileSync('python3', [script, '--root', root, ...args], { encoding: 'utf8' }).replace(/\r\n/g, '\n');
+
+test('state --offline reads every record and names only known records', () => {
+  const root = fixture();
+  const report = JSON.parse(at(root, '--json', 'state', '--offline', '--today', '2026-12-01')).problems;
+  const ids = new Set(readdirSync(path.join(root, 'tracker', 'inquiries')).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, '')));
+  for (const id of Object.keys(report)) assert.ok(ids.has(id), `${id} is not a record`);
+});
+
+test('related ranks a record whose Landing names the PR', () => {
+  const root = fixture();
+  const rows = JSON.parse(at(root, '--json', 'related', '1564'));
+  assert.equal(rows[0]?.id, 'taken-cccccc');
+});
+
+test('mint prints a fresh <slug>-<6 random [a-z0-9]> id', () => {
+  const root = fixture();
+  const id = at(root, 'mint', 'some-question').trim();
+  assert.match(id, /^some-question-[0-9a-z]{6}$/);
+});
 
 test('state lists each draft record with its lead and the age of its last log entry', () => {
   const root = fixture();
