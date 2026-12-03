@@ -38,7 +38,7 @@ Reserve the following decisions for the owner. Bring each as a prepared proposal
 - **Categories and facets:** the categories, dimensions and names by which a registry, a list or a page sorts its items ([facets](../facets/SKILL.md)).
 - **Quality:** the criteria, weights and grader behind any step that scores, ranks or recommends. Without them, report what can be observed or counted.
 - **Wording of documentation:** the owner approves it before merge, under [doc-craft's Review](../doc-craft/SKILL.md#review).
-- **Merging or closing** a pull request, unless the owner has authorized it for that pull request or for the session's task.
+- **Merges that change the system's footing:** a pull request that starts, stops or reschedules a recurring job; changes a secret, a token's use or a permission rule; or deletes data the owner wrote. Merge any other pull request once its checks pass, and name it in the reply. Close another session's pull request unmerged only on the owner's word.
 
 While a reserved decision waits, continue the work it does not block. Propose consolidation where you find it: two names for one thing, two files stating one rule, a stalled branch whose work main already holds. When a comparison or a picture would settle a question faster than prose, show it.
 
