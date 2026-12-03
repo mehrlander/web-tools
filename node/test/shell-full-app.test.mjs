@@ -1,10 +1,12 @@
-// A full app opens on its own, never framed inside this app.
+// A full app never stacks inside this app's shell.
 //
 // A page a manifest flags `fullApp: true` brings a shell of its own (the
-// budget-drs app: its header and its rail of views). Framed in the Web Tools
-// app, two shells stack, so the app replaces its own address with the page's
-// wherever it would have framed it: an app view, or a project's App pane.
-// A promoted page without the flag (News, Links) stays a hosted page.
+// budget-drs app: its header and its rail of views). As an app view it frames
+// edge to edge at its ?app= address with this app's header and sidebar hidden
+// and its fab kept (the prototype for tracker/inquiries/full-app-address-q2zvuy.md,
+// question 1 B); in a project's App pane the app still replaces its own
+// address with the page's. A promoted page without the flag (News, Links)
+// stays a hosted page.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,7 +33,7 @@ const CACHE = {
 };
 
 function shellOn(cache, opts = {}) {
-  const { shell, win } = makeShell(opts);
+  const { shell, win, history, location } = makeShell(opts);
   win.TOKEN = 'test-token';
   win.GH = class {
     async get(p) {
@@ -41,7 +43,7 @@ function shellOn(cache, opts = {}) {
     async repos() { return Object.keys(cache.repos).map(n => ({ full_name: n })); }
   };
   shell.REGISTRY_REPO = REGISTRY;
-  return { shell, win };
+  return { shell, win, history, location };
 }
 
 test('the flag marks the page at its path, whichever entry carries it', async () => {
@@ -58,17 +60,19 @@ test('the flag marks the page at its path, whichever entry carries it', async ()
   assert.equal(byLabel.News.fullApp, false);
 });
 
-test('an app view of a full app names its own address as the exit; a hosted page has none', async () => {
+test('an app view of a full app frames with the chrome hidden; a hosted page keeps it', async () => {
   const { shell } = shellOn(CACHE);
   await shell.loadEstateSidebar();
   shell.view = 'app';
   shell.appView = shell.appViews.find(v => v.baseLabel === 'Budget');
-  assert.match(shell.fullAppExit, /toss-render\.html.*#gh=me\/home:projects\/budget\/app\.html$/);
+  assert.equal(shell.fullAppExit, '', 'the app view stays at ?app=');
+  assert.equal(shell.fullAppFramed, true);
   shell.appView = shell.appViews.find(v => v.baseLabel === 'News');
-  assert.equal(shell.fullAppExit, '', 'News is framed as before');
+  assert.equal(shell.fullAppExit, '');
+  assert.equal(shell.fullAppFramed, false, 'News is framed with the chrome, as before');
 });
 
-test('leaving replaces the top window\'s address, once', async () => {
+test('an app view of a full app does not leave', async () => {
   const { shell, win } = shellOn(CACHE);
   await shell.loadEstateSidebar();
   const went = [];
@@ -76,9 +80,23 @@ test('leaving replaces the top window\'s address, once', async () => {
   shell.view = 'app';
   shell.appView = shell.appViews.find(v => v.baseLabel === 'Budget');
   shell.leaveForFullApp();
-  shell.leaveForFullApp();
-  assert.equal(went.length, 1, 'a re-run of the effect does not navigate twice');
-  assert.match(went[0], /^https:\/\/localhost\/pages\/toss-render\.html.*#gh=me\/home:projects\/budget\/app\.html$/);
+  assert.equal(went.length, 0);
+});
+
+test('a framed full app\'s route write lands in the fragment, beside the stage keys', async () => {
+  const { shell, win, history, location } = shellOn(CACHE);
+  await shell.loadEstateSidebar();
+  shell.view = 'app';
+  shell.appView = shell.appViews.find(v => v.baseLabel === 'Budget');
+  location.pathname = '/app/'; location.search = '?app=budget'; location.hash = '#stage=o/r:a.md&view=x';
+  const wrote = [];
+  history.replaceState = (_s, _t, href) => wrote.push(href);
+  win.__tossSubjectRoute = { search: '?view=revenue&tab=fund-882', hash: '' };
+  shell.onSubjectRoute();
+  assert.deepEqual(wrote, ['/app/?app=budget#stage=o/r:a.md&view=revenue&tab=fund-882']);
+  shell.appView = shell.appViews.find(v => v.baseLabel === 'News');
+  shell.onSubjectRoute();
+  assert.equal(wrote.length, 1, 'a hosted page\'s writes stay its own in this prototype');
 });
 
 test('the browsed repo\'s own manifest is enough, before the estate cache has it', () => {
@@ -92,8 +110,8 @@ test('the header and sidebar say so, and both frames stand aside for a full app'
   const { shell } = shellOn(CACHE);
   await shell.loadEstateSidebar();
   const budget = shell.appViews.find(v => v.baseLabel === 'Budget');
-  assert.match(shell.appViewTitle(budget), /opens outside Web Tools$/);
-  assert.doesNotMatch(shell.appViewTitle(shell.appViews.find(v => v.baseLabel === 'News')), /outside/);
+  assert.match(shell.appViewTitle(budget), /opens full screen$/);
+  assert.doesNotMatch(shell.appViewTitle(shell.appViews.find(v => v.baseLabel === 'News')), /full screen/);
   assert.match(page, /<template x-if="appView && !fullAppExit">\s*<iframe :src="appViewUrl"/);
   assert.match(page, /<template x-if="projectPane==='app' && !fullAppExit">\s*<iframe :src="projectLandingUrl"/);
   assert.match(page, /<main data-pattern="host" x-effect="leaveForFullApp\(\)"/);

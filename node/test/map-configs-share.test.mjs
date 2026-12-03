@@ -16,7 +16,7 @@ const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 Alpine.store('browser', { repo: '', ref: '' });
-window.__shell = Alpine.reactive({
+window.__app = Alpine.reactive({
   mapTab: 'data', _authState: 'auth', REGISTRY_REPO: 'mehrlander/web-tools-private',
   hasToken(){ return this._authState === 'auth'; },
 });

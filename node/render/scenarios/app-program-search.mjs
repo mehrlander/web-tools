@@ -14,8 +14,8 @@
 const Q = process.env.SEARCH_Q || 'release button';
 const C = 'document.querySelector(\'[data-program-page]\')?.closest(\'[x-data]\')?._x_dataStack?.[0]';
 export default async function (page) {
-  await page.waitForFunction(() => window.__shell && window.Alpine, null, { timeout: 30000 });
-  await page.evaluate(() => { window.TOKEN = 'shot-token'; window.__shell.goProgram('sessions'); });
+  await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 30000 });
+  await page.evaluate(() => { window.TOKEN = 'shot-token'; window.__app.goProgram('sessions'); });
   await page.waitForFunction(`(() => { const x = ${C}; return x?.page && x.searchable(x.page); })()`, null, { timeout: 90000 });
   await page.evaluate(`(() => { const x = ${C}; x.sfQ = ${JSON.stringify(Q)}; return x.sfRun(true); })()`);
   await page.waitForFunction(`(() => { const x = ${C}; return x.sf.ran && !x.sf.busy; })()`, null, { timeout: 90000 });
