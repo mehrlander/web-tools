@@ -32,7 +32,7 @@ Main's full runs retain observations under [`data/tests/`](https://github.com/me
 | M2: candidate selected files, their accumulated elapsed time and omitted failing files, compared with an actual full run | selective checking saves work while the full run supplies evidence about omitted failures; a passing comparison alone does not prove dependency completeness |
 | M3: full runs inside sessions and their elapsed time | repeated full runs during work decline; currently only the new runner's ignored local history is available, with no complete session archive measure or central rollup |
 
-The [selection pilot](../../tracker/tasks/test-selection-by-reach-p2xtc5.md) keeps full verification and evaluates observations before changing the normal testing instructions.
+The [selection pilot](https://github.com/mehrlander/web-tools-private/blob/main/tracker/tasks/test-selection-by-reach-p2xtc5.md) keeps full verification and evaluates observations before changing the normal testing instructions.
 
 The Map view's Tests tab joins protection claims to observed dependencies and separately stamped costs; an observed read or a `tested` inventory flag does not establish that the assertions protect a behavior.
 
