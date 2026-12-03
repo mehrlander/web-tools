@@ -15,27 +15,27 @@ Content governs how the owner's writing and pages read, the forms pages follow, 
 
 ## Processes
 
-A process is a recurring question or duty the program answers for. The program's standing session, which takes the program up with `/portable:programs content` ([programs skill](../../skills/programs/SKILL.md)), answers each one as its subsection below says.
+A process is a recurring question or duty the program answers for. The program's standing session, which starts the program with `/portable:programs content` ([programs skill](../../skills/programs/SKILL.md)), answers each one as its subsection below says.
 
 Before any process, the standing session reads the owner's rulings, the [notes](../../skills/notes/SKILL.md) addressed to `mehrlander/web-tools:programs/content/README.md`, and names any source it could not read.
 
 | Process | Starts when |
 | --- | --- |
-| Rule placement | a session is about to add a rule, convention or UI pattern to a living document and asks where that statement or unit already lives |
+| Rule placement | a session is about to add a rule, convention or UI pattern to a living document and asks which document already states the rule or which codebook unit already covers the pattern |
 | Pending sign-off | a session or the owner asks which documentation wording waits on the owner's approval |
 
 ### Rule placement
 
-A session brings this process before adding prose to a living file, as the house policy [What earns space (`h:critical`)](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=critical) requires. Inputs: the candidate statement or page path. This process locates existing owners and duplicates; wording edits and page reviews go to the reviewers under [Reviewers](#reviewers). Read three sources:
+A session runs this process before adding prose to a living file, as the house policy [What earns space (`h:critical`)](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=critical) requires. Inputs: the candidate statement or page path. This process finds the documents that already state the candidate and the passages that repeat it; wording edits and page reviews go to the reviewers under [Reviewers](#reviewers). Read three sources:
 
-- **Rule owners:** [`house-policies.json`](../../lists/house-policies.json), [`QUALIFIED-WRITING.md`](../../docs/QUALIFIED-WRITING.md), [`peeves.json`](../../lists/peeves.json) and [`html-style`](../../skills/html-style/SKILL.md).
+- **Governing documents:** [`house-policies.json`](../../lists/house-policies.json), [`QUALIFIED-WRITING.md`](../../docs/QUALIFIED-WRITING.md), [`peeves.json`](../../lists/peeves.json) and [`html-style`](../../skills/html-style/SKILL.md).
 - **Overlap and growth records:** [`themes.csv`](../../docs/themes.csv), [`matches.csv`](../../data/doc-overlap/matches.csv) and [`data/doc-growth/`](../../data/doc-growth/) record passages repeated across Markdown files and word-count growth over time.
-- **UI codebook:** [`codebook.md`](../../data/ui-units/codebook.md), [`coded.csv`](../../data/ui-units/coded.csv) and [`instances.csv`](../../data/ui-units/instances.csv) (plus `data/ui-units/` in [`home`](https://github.com/mehrlander/home) for surfaces outside web-tools) record each unit's layout, parts and kits ([`kits.csv`](../../docs/kits.csv)).
+- **UI codebook:** [`codebook.md`](../../data/ui-units/codebook.md), [`coded.csv`](../../data/ui-units/coded.csv) and [`instances.csv`](../../data/ui-units/instances.csv) record each unit's layout, parts and kits, and [`kits.csv`](../../docs/kits.csv) indexes the kits. For a page outside web-tools, read `data/ui-units/` in [`home`](https://github.com/mehrlander/home).
 
-Return one line for each existing owner, duplicate passage, or codebook entry that bears on the candidate:
+Return one line for each governing document, repeated passage or codebook unit that bears on the candidate. The first field is `governing` for a document that states the rule, `duplicate` for a passage that repeats it, `coded unit` for a codebook unit that covers the pattern, and `uncoded` for a page part the codebook does not yet name:
 
 ```
-<owner | duplicate | coded unit | uncoded> · <repo:path> · <policy id, peeve id, or unit code> · <what that entry already states or checks>
+<governing | duplicate | coded unit | uncoded> · <repo:path> · <policy id, peeve id, or unit code> · <what that entry already states or checks>
 ```
 
 Send a question about which document owns a topic to the Ownership process in the [Alignment](../alignment/README.md) program.
