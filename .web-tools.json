@@ -159,7 +159,6 @@
         "pages/branch.html",
         "pages/session.html",
         "pages/standing.html",
-        "pages/shortcut-errand.html",
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/session-brief.js",
         "lib/alpineComponents/waiting.js",
@@ -353,7 +352,7 @@
         "pages/chat-results.html",
         "pages/passage-reader.html",
         "pages/audit-render.html",
-        "pages/inquiry.html",
+        "pages/shortcut-errand.html",
         "app/index.html",
         "lib/alpineComponents/estate.js",
         "docs/app-routes.csv"
