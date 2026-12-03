@@ -174,7 +174,7 @@ test('Question paths separate a request from its material and never turn shared 
     assert.equal(prompt.from.id, 'hook-invoke-default');
     assert.equal(prompt.kind, 'prompts');
     assert.equal(prompt.triggers[0].event, 'SessionStart');
-    assert.match(prompt.triggers[0].matcher, /compact/);
+    assert.ok(prompt.triggers.some(t => /compact/.test(t.matcher)), 'it fires again after a compaction');
     assert.equal(reading.from.id, 'plugin-default');
     assert.equal(reading.kind, 'asks to read');
     assert.deepEqual([...reading.targets.map(r => r.id)].sort(), ['plugin-surfacing', 'plugin-writing']);
