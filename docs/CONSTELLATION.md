@@ -42,6 +42,8 @@ A project is a folder that gathers related work, declared under `projects` in th
 
 A process organizes recurring work: what starts or paces it, the steps it follows, what it produces and, where useful, how to tell that it is working. Processes nest to any depth. A process is split into sub-processes when its parts start differently, produce different things, or will be measured or improved separately.
 
-A program is a process with its own folder, declared under `programs` in `.web-tools.json` rather than as a project. The folder's `README.md` is the program's charter. The charter lists the files the program is responsible for keeping current, wherever they sit. Its Processes table lists the sub-processes. One long-running Claude session, the program's standing session, runs the program. Under the Processes table, the charter gives that session each sub-process's steps in a subsection of its own, as the Sessions program's [charter](../programs/sessions/README.md#processes) does. A sub-process that accumulates material can gain its own folder inside the program's folder.
+A program is a process with its own folder, declared under `programs` in `.web-tools.json` rather than as a project. The folder's `README.md` is the program's charter. The charter lists the files the program is responsible for keeping current, wherever they sit. Its Processes table lists the sub-processes.
+
+One long-running Claude session, the program's standing session, runs the program. Under the Processes table, the charter gives that session each sub-process's steps in a subsection of its own, as the Sessions program's [charter](../programs/sessions/README.md#processes) does. A sub-process that accumulates material can gain its own folder inside the program's folder.
 
 Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.
