@@ -9,7 +9,7 @@ const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
-window.__shell = Alpine.reactive({ mapTab: 'tests', ref: 'codex/observations', _authState: 'public',
+window.__app = Alpine.reactive({ mapTab: 'tests', ref: 'codex/observations', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=tests&use=codex/observations');
 window.TOKEN = '';
@@ -33,7 +33,7 @@ let publicPayload = reach, latestPath = capturePath, failPrivate = false, heldPu
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
-  static refFor(repo){ return repo === hub ? window.__shell.ref : 'main'; }
+  static refFor(repo){ return repo === hub ? window.__app.ref : 'main'; }
   constructor(options){ this.options = options; }
   async get(file){
     asked.push({ ...this.options, file });
@@ -158,7 +158,7 @@ test('large dependency groups keep a bounded sample and render file names and so
 });
 
 test('last observed costs retain failed, selected and incomplete status at their actual venue and source', async () => {
-  window.TOKEN = 'fixture'; window.__shell._authState = 'auth'; await settled();
+  window.TOKEN = 'fixture'; window.__app._authState = 'auth'; await settled();
   assert.equal(data.testObservedRun.source.checkout_sha, 'b'.repeat(40));
   const summary = panel().querySelector('[data-test-observed-cost]').textContent;
   assert.match(summary, /Selected run.*observations incomplete.*exit 1/);
@@ -187,7 +187,7 @@ test('sign-out clears private costs on another tab and a late response cannot re
   heldPrivate = new Promise(resolve => { release = resolve; });
   const old = data.loadTestObservations(true); await tick(3);
   await until(() => asked.at(-1)?.file === capturePath, 'private capture starts', 5000);
-  data.setTab('harness'); window.TOKEN = ''; window.__shell._authState = 'public'; await tick(3);
+  data.setTab('harness'); window.TOKEN = ''; window.__app._authState = 'public'; await tick(3);
   assert.equal(data.testObservedRun, null);
   assert.equal(data.testObservedRecord, '');
   release({ text: JSON.stringify(cost) }); await old;
@@ -200,7 +200,7 @@ test('a late public response cannot replace observations for the newly selected 
   heldPublic = new Promise(resolve => { release = resolve; });
   const old = data.loadTestObservations(true); await tick(2);
   publicPayload = { ...reach, source: { ...reach.source, checkout_sha: 'c'.repeat(40) } };
-  window.__shell.ref = 'codex/new-observations'; await settled();
+  window.__app.ref = 'codex/new-observations'; await settled();
   assert.equal(data.testReach.source.checkout_sha, 'c'.repeat(40));
   release({ text: JSON.stringify(reach) }); await old;
   assert.equal(data.testReach.source.checkout_sha, 'c'.repeat(40));

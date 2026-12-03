@@ -249,6 +249,14 @@ test('a same-folder coupling is named, and the folder branch carries both', () =
   } finally { s.done(); }
 });
 
+test('a program without manager.md has no coupling', () => {
+  const s = sandbox({ seed: { '.web-tools.json': JSON.stringify({ projects: [{ path: 'programs/p' }] }),
+                            'programs/p/README.md': 'x' } });
+  try {
+    assert.doesNotMatch(s.run(['programs/p/README.md', '--branch', 'claude/x']).out, /couples it with/);
+  } finally { s.done(); }
+});
+
 test('the program whose governs list names the file is shown with its reviewers', () => {
   const manifest = JSON.stringify({ programs: [{ name: 'c', label: 'Content', governs: ['docs/'], reviewers: ['portable:peeves-critic'] },
                                                { name: 'd', label: 'Deep', governs: ['docs/guide.md'], reviewers: ['x'] }] });
@@ -320,6 +328,34 @@ test('commit-consent refuses a document another branch holds, and the escape tra
     const yes = s.commit({}, 'Reword the guide\n\nDoc-branch-approved: "fold it in here" -> docs/guide.md\n');
     assert.equal(yes.status, 0, yes.err);
     assert.match(yes.err, /Offer this commit's edits to the owner now/);
+  } finally { s.done(); }
+});
+
+test('commit-consent passes a commit that returns a held document to main, and still refuses a real edit', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const first = s.commit({ [DOC]: 'z' }, 'Reword\n\nDoc-branch-approved: "keep it here" -> docs/guide.md\n');
+    assert.equal(first.status, 0, first.err);
+    s.git('commit', '-qm', 'Reword\n\nDoc-branch-approved: "keep it here" -> docs/guide.md');
+    const back = s.commit({ [DOC]: 'x' }, 'Return the guide to main\n');
+    assert.equal(back.status, 0, back.err);
+    assert.match(back.err, /Note: returns docs\/guide\.md to origin\/main's copy; this branch stops holding it\./);
+    assert.doesNotMatch(back.err, /Commit rejected/);
+    const edit = s.commit({ [DOC]: 'w' }, 'Reword again\n');
+    assert.equal(edit.status, 1, 'a real edit on a branch that does not hold the document');
+    assert.match(edit.err, /Commit rejected: another branch holds docs\/guide\.md/);
+  } finally { s.done(); }
+});
+
+test('commit-consent passes deleting a document main does not have', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs-guide': { 'docs/extra.md': 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work', 'origin/claude/docs-guide');
+    s.git('rm', '-q', 'docs/extra.md');
+    const r = s.commit({}, 'Drop the extra page\n');
+    assert.equal(r.status, 0, r.err);
+    assert.match(r.err, /Note: returns docs\/extra\.md to origin\/main's copy/);
   } finally { s.done(); }
 });
 

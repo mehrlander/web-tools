@@ -33,7 +33,7 @@ window.TOKEN = 'tkn';
 window.GH = StubGH;
 // The shell holds the spec, exactly as it holds `session` and `tab`; the
 // component reads it and never writes it except through setSessionList.
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
                    sessionListSpec: '',
                    setSessionList(spec){ this.sessionListSpec = spec || ''; } };
@@ -60,7 +60,7 @@ const seed = (spec) => {
   data.sessionRows_ = ROWS;
   data.sessionRepoFilter = '';
   data.sessionStateFilter = '';
-  window.__shell.sessionListSpec = spec;
+  window.__app.sessionListSpec = spec;
   data.sessionScope = spec ? 'list' : 'all';
 };
 
@@ -124,8 +124,8 @@ test('a listed session the search or a chip leaves off screen is counted, not lo
 test('the count line shows how many listed sessions a chip hides', async () => {
   // The suite's shell is a plain object, so no template follows it. A reactive
   // one is what lets the line under the chips redraw.
-  const shell = Alpine.reactive({ ...window.__shell, sessionListSpec: 'aaa11111,bbb22222' });
-  window.__shell = shell;
+  const shell = Alpine.reactive({ ...window.__app, sessionListSpec: 'aaa11111,bbb22222' });
+  window.__app = shell;
   const host = window.document.createElement('div');
   host.setAttribute('x-data', 'estate()');
   window.document.body.appendChild(host);
@@ -141,13 +141,13 @@ test('the count line shows how many listed sessions a chip hides', async () => {
   assert.notEqual(line.style.display, 'none');
   assert.equal(line.textContent, '1 hidden by the search or a chip');
   host.remove();
-  window.__shell = { ...shell };
+  window.__app = { ...shell };
 });
 
 test('the scope LAPSES when the list goes, so the pane never sits empty under a lit chip', () => {
   seed('aaa11111');
   assert.equal(data.activeSessionScope, 'list');
-  window.__shell.sessionListSpec = '';        // the list goes, the scope has not moved
+  window.__app.sessionListSpec = '';        // the list goes, the scope has not moved
   assert.equal(data.sessionScope, 'list');
   assert.equal(data.activeSessionScope, data.SESSION_SCOPES[0].key);
   assert.equal(data.sessionScopeMeta.key, data.SESSION_SCOPES[0].key);
@@ -156,7 +156,7 @@ test('the scope LAPSES when the list goes, so the pane never sits empty under a 
 test('clearing drops the list AND the scope together', () => {
   seed('aaa11111,bbb22222');
   data.clearSessionList();
-  assert.equal(window.__shell.sessionListSpec, '');
+  assert.equal(window.__app.sessionListSpec, '');
   assert.equal(data.sessionScope, data.SESSION_SCOPES[0].key);
   assert.equal(data.sessionListActive, false);
 });

@@ -5,12 +5,15 @@
 // claiming a capability the pane cannot render for it, a list created over an
 // existing file, a list deleted with its items still in it, a built-in list
 // lost or left behind in its old file when it moved to its new name, two
-// quick writes where a lagging read drops the first, and a row titled by a
-// statement two lines long where the item has a short name.
+// quick writes where a lagging read drops the first, a row titled by a
+// statement two lines long where the item has a short name, and an ask whose
+// row loses where it was asked or where its answer stands, and a find whose
+// rows in the Lists view differ from the block finds.py prints for the reply.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -238,4 +241,64 @@ test("a name Gemini gave is used only for the text it was written for, and an it
   assert.equal(L.givenName(doc, 'jot', { id: 'j2', text: 'short' }), '', 'an item recorded as needing no name');
   assert.equal(L.givenName(null, 'jot', it), '', 'no file');
   assert.equal(L.givenName({ lists: { jot: { j1: { name: 7, key: L.textKey(it.text) } } } }, 'jot', it), '', 'a name that is not text');
+});
+
+test("an ask's answer is marked by where it stands, and an ask with none on the record reads as not logged", () => {
+  assert.ok(L.OPEN.includes('asked'), 'a created list can turn the capability on');
+  assert.deepEqual(L.describe('lists/finds.json', { title: 'Finds', capabilities: ['asked'] }).capabilities, ['asked']);
+  assert.deepEqual(Object.keys(L.FOUND), ['landed', 'open', 'chat', 'dropped', 'none']);
+  assert.equal(L.found({ found: 'open' }).icon, 'ph-git-pull-request');
+  assert.equal(L.found({ found: 'open' }).key, 'open');
+  assert.equal(L.found({ found: 'none' }).tone, 'text-error', 'nothing found is colored');
+  assert.equal(L.found({ found: 'landed' }).tone, 'text-base-content/50', 'the usual outcome is left neutral');
+  assert.equal(L.found({}).label, 'Not logged');
+  assert.equal(L.found({ found: 'toString' }).key, '', 'a value the table lacks reads as not logged');
+  assert.equal(L.found(null).key, '');
+});
+
+test('the asking session is named by its seat when it is a standing one, else by its topic title', () => {
+  const seat = L.askedIn({ session: 'a5dce315', asked: { title: 'Search and App Finder', standing: 'Search' } });
+  assert.equal(seat.standing, 'Search');
+  assert.equal(seat.icon, 'ph-armchair');
+  assert.equal(seat.full, 'Search standing session: Search and App Finder');
+  assert.equal(seat.href, 'https://mehrlander.github.io/web-tools/pages/session.html#id=a5dce315');
+  const other = L.askedIn({ session: 'c35df1c1', asked: { title: 'House Policies' } });
+  assert.equal(other.standing, '');
+  assert.equal(other.icon, 'ph-user-circle');
+  assert.equal(other.full, 'House Policies');
+  assert.equal(L.askedIn({ session: '5b1e176c' }).full, 'Session 5b1e176c', 'no title stored');
+  assert.equal(L.askedIn({ asked: { standing: 'Search' } }), null, 'no session, nothing to name');
+});
+
+// The Finds rows (hits) are drawn as skills/find-session/finds.py prints them
+// for the reply: each kit row, written back as markdown, must equal finds.py's
+// row() for the same hit, so the two can only drift by failing here.
+test("a find's hit rows match finds.py's block, glyph by kind, five then +N more", () => {
+  const hits = [
+    { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content standing session', glyph: '🖋️' },
+    { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=5b1e176c' },
+    { kind: 'chat', url: 'https://claude.ai/chat/0f3c', title: 'Notes on finds' },
+    { kind: 'inquiry', url: 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/finds-log-0td19o.md', title: 'Log a find' },
+    { kind: 'task', url: 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/tasks/t-1.md' },
+    { kind: 'branch', url: 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/x' },
+    { kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Link drop' },
+    { kind: 'commit', url: 'https://github.com/mehrlander/web-tools/commit/208b1364652fb0b81b9cc3338f88b73ef1b6480f' },
+    { kind: 'file', url: 'https://github.com/mehrlander/web-tools/blob/main/lib/kits/lists.js#L10', title: 'the kit' },
+  ];
+  const md = (r) => (r.glyph ? r.glyph + ' ' : '') + '[' + (r.code ? '`' + r.label + '`' : r.label) + '](' + r.href + ')' + (r.after ? ' ' + r.after : '');
+  const py = spawnSync('python3', ['-I', '-c',
+    'import json,sys,importlib.util as u;s=u.spec_from_file_location("f",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);' +
+    'print(json.dumps([m.row(h) for h in json.loads(sys.stdin.read())], ensure_ascii=False))',
+    path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
+  assert.equal(py.status, 0, py.stderr);
+  const all = L.hitRows({ hits }, true);
+  assert.deepEqual(all.rows.map(md), JSON.parse(py.stdout));
+  assert.equal(all.more, 0);
+  assert.deepEqual(all.rows.map(r => r.glyph), ['🖋️', '💬', '🏷️', '🎫', '🎫', '🌿', '', '', '']);
+
+  const closed = L.hitRows({ hits });
+  assert.equal(closed.rows.length, L.HIT_CAP);
+  assert.equal(closed.more, hits.length - L.HIT_CAP);
+  assert.deepEqual(L.hitRows({ note: 'older entry' }), { rows: [], more: 0 }, 'an entry without hits draws none');
+  assert.equal(L.hitRows({ hits: [{ kind: 'pr', url: 'javascript:alert(1)' }] }).rows.length, 0, 'only https links are drawn');
 });

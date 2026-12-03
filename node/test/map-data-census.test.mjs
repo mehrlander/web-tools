@@ -15,7 +15,7 @@ captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 Alpine.store('browser', { repo: '', ref: '' });
 const opened = [];
-window.__shell = Alpine.reactive({
+window.__app = Alpine.reactive({
   mapTab: 'data', _authState: 'public', REGISTRY_REPO: 'mehrlander/web-tools-private',
   hasToken(){ return this._authState === 'auth'; },
   async ensureBrowser(repo, ref){ Object.assign(Alpine.store('browser'), { repo, ref }); },
@@ -94,7 +94,7 @@ test('a cold Data link reads only the public hub and follows its preview ref', (
 
 test('auth arriving loads estate inventories and preserves distinct source paths', async () => {
   window.TOKEN = 'test-token';
-  window.__shell._authState = 'auth';
+  window.__app._authState = 'auth';
   await settled();
   const states = Object.fromEntries(data.dataCensus.map(s => [s.repo, s.state]));
   assert.equal(states[home], 'declared');
@@ -129,11 +129,11 @@ test('Data opens Files at the exact repository, ref, and path', async () => {
     { repo: home, ref: 'main', file: ' leading.csv' },
     { repo: hub, ref: 'codex/census-preview', file: 'docs/data.csv' },
   ]);
-  const ensure = window.__shell.ensureBrowser;
-  window.__shell.ensureBrowser = async () => {};
+  const ensure = window.__app.ensureBrowser;
+  window.__app.ensureBrowser = async () => {};
   await data.openDataFile(source);
   assert.equal(opened.length, 2, 'a failed repository switch cannot open the path in the old repo');
-  window.__shell.ensureBrowser = ensure;
+  window.__app.ensureBrowser = ensure;
 });
 
 test('revisiting Data retries a failed inventory without resetting component state', async () => {
@@ -195,7 +195,7 @@ test('a hidden Data tab invalidates on config refresh and reads again on arrival
 
 test('auth removal clears estate rows and component teardown removes the refresh listener', async () => {
   window.TOKEN = '';
-  window.__shell._authState = 'public';
+  window.__app._authState = 'public';
   await settled();
   assert.deepEqual([...data.dataCensus.map(s => s.repo)], [hub]);
   Alpine.destroyTree(el);
