@@ -45,7 +45,7 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 | `## Starting material` | optional: what a worker reads first |
 | `## Prior discussion` | the exchanges that raised the question: the owner quoted verbatim, each with its session and UTC time |
 | `## Positions` | per session or the owner: who, a link to the turn or message, the position; a revised position is a new dated entry |
-| `## Decisions` | what the owner settled: a [user call](../user-calls/SKILL.md) with its answer, or an owner message quoted with its time; a superseded user call stays, marked closed with the reason |
+| `## Decisions` | what the owner settled: a [user call](../user-calls/SKILL.md) with its answer, or an owner message quoted with its time; a superseded user call stays, marked closed with the reason; an open user call names the record in its `inquiry_record` and is listed here, marked open |
 | `## Landing` | the pull requests and tasks that carry out the decisions, each with its state and when that state was read: `Open draft`, `Merged <date>`, `Closed unmerged <date>` |
 | `## Related` | other records, tasks and files, each with one clause on how it bears |
 | `## Progress log` | dated entries, oldest first; always last |
@@ -66,7 +66,8 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
    - a last log entry more than three days old;
    - headings outside the order above;
    - Landing pull request states GitHub contradicts, and a stale `branch:`;
-   - a link to a record not on `main`, and a `## Related` link the linked record does not link back.
+   - a link to a record not on `main`, and a `## Related` link the linked record does not link back;
+   - an open user call whose `inquiry_record` names the record and that `## Decisions` does not list.
 
    `inquiry_check.py state` then lists each draft record with its lead and the age of its last log entry.
 2. Correct facts directly on `main`: pull request and branch states, as GitHub reports them; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
