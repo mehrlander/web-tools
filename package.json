@@ -56,7 +56,6 @@
     "now-file": "node desktop/now-file.mjs",
     "pages": "npm run pages-shots && npm run pages-index",
     "wsl-fetch": "node pages/wsl-sync/fetch-data.mjs",
-    "tracker-board": "python3 skills/tasks/build-board.py tracker/tasks tracker/board.md",
     "sunset": "python3 python/sunset-scan.py --all",
     "code-scan": "python3 python/unclaimed-code.py lib python node",
     "doc-placement": "python3 python/doc-placement.py .",

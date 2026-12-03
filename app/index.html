@@ -2996,8 +2996,7 @@ function app(){ return {
   // Generated artifacts a build hook writes on every commit are noise here,
   // not real edits, so they're filtered out for web-tools specifically.
   GENERATED: ['dist/web-tools.js', 'pages/README.md', 'pages/index.html',
-              'pages/pages.csv', 'tracker/board.md', 'tracker/board.csv',
-              'tracker/board-tags.csv'],
+              'pages/pages.csv'],
   recent: [],
   recentLoading: false,
   _recentKey: '',
@@ -5844,6 +5843,12 @@ function app(){ return {
     if (typeof cfg?.tracker === 'string' && cfg.tracker) return cfg.tracker;
     return 'tracker/board.md';
   },
+  get repoBoardTarget(){
+    const s = Alpine.store('browser'), f = this.repoBoardFile;
+    if (!f) return null;
+    const a = window.RepoAddress?.parse?.(f);
+    return a ? { repo: a.repo, ref: a.ref || 'main', path: a.path } : { repo: s.repo, ref: s.ref, path: f };
+  },
   get repoBoardCsvFile(){
     const f = this.repoBoardFile;
     return f ? f.replace(/\.md$/, '.csv') : '';
@@ -5885,16 +5890,19 @@ function app(){ return {
   },
   async loadRepoBoard(force){
     const s = Alpine.store('browser');
-    const file = this.repoBoardFile;
-    if (!file || !s.repo || !s.gh) return;
-    const key = s.repo + '@' + s.ref + ':' + file;
+    const target = this.repoBoardTarget;
+    if (!target || !s.repo || !s.gh) return;
+    const gh = target.repo === s.repo ? s.gh
+      : (this.hasToken() ? new window.GH({ token: window.TOKEN, repo: target.repo, ref: target.ref }) : null);
+    const key = target.repo + '@' + target.ref + ':' + target.path;
     if (key === this._repoBoardKey && !force) return;
     this._repoBoardKey = key;
     this.repoBoardLoading = true;
     this.repoBoardHtml = ''; this.repoBoardTasks = null;
+    if (!gh) { this.repoBoardLoading = false; return; }
     let tasks = null;
     try {
-      const j = await s.gh.get(this.repoBoardCsvFile);
+      const j = await gh.get(target.path.replace(/\.md$/, '.csv'));
       const rows = window.Csv.rows(j.text);
       if (rows.length) tasks = rows.map(r => ({ ...r, logEntries: Number(r.logEntries) || 0 }));
     } catch {}
@@ -5905,7 +5913,7 @@ function app(){ return {
       return;
     }
     let res = null;
-    try { res = await s.gh.get(file); } catch {}
+    try { res = await gh.get(target.path); } catch {}
     if (key !== this._repoBoardKey) return;
     if (res){
       try { await loadMarked(); this.repoBoardHtml = mdHtml(res.text); }
@@ -5930,13 +5938,26 @@ function app(){ return {
       stale: open.filter(t => (this.boardTaskAge(t, now) ?? 0) >= 21),
     };
   },
-  openRepoBoardTask(t){
-    const base = this.repoBoardFile.split('/').slice(0, -1).join('/');
+  async openRepoBoardTask(t){
+    const target = this.repoBoardTarget;
+    if (!target) return;
+    const base = target.path.split('/').slice(0, -1).join('/');
     const path = this.resolveRepoRelative(base, t?.href || '');
-    if (path) this.openFile(path);
+    if (!path) return;
+    if (target.repo !== Alpine.store('browser').repo) await this.ensureBrowser(target.repo, target.ref);
+    this.openFile(path);
   },
-  onRepoBoardClick(e){
-    this.openRelativeLink(e, this.repoBoardFile.split('/').slice(0, -1).join('/'));
+  async onRepoBoardClick(e){
+    const target = this.repoBoardTarget;
+    if (!target) return;
+    const a = e.target.closest('a');
+    const href = a?.getAttribute('href');
+    if (!href || /^(https?:|mailto:|#)/.test(href)) return;
+    e.preventDefault();
+    const path = this.resolveRepoRelative(target.path.split('/').slice(0, -1).join('/'), href);
+    if (!path) return;
+    if (target.repo !== Alpine.store('browser').repo) await this.ensureBrowser(target.repo, target.ref);
+    if (this.pinIsFile(path)) this.openFile(path); else this.openFolder(path);
   },
   onRepoReadmeClick(e){
     this.openRelativeLink(e, '');
