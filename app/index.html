@@ -2905,6 +2905,7 @@ function app(){ return {
   waitingCall: new URLSearchParams(location.search).get('call') || '',
   waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
   waitingSession: '', // the Calls view's session filter: a short session id, or none
+  waitingGroup: '', // the Calls view's grouping: '' (the kind tabs, the default) or 'inquiry'
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -6858,14 +6859,16 @@ function app(){ return {
       } },
     { key: 'tools',     open(){ this.goTools(); } },
     // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
-    // decision, merge, other), the call in view (`call`) and the session
-    // whose calls alone it lists (`session`). ?view=waiting, its name until
-    // 2026-11-30, is read as calls (urlParams).
-    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || '', u.session || ''); },
+    // decision, merge, other), the call in view (`call`), the session
+    // whose calls alone it lists (`session`), and `group=inquiry` for every
+    // open call by the inquiry it names, the kind tabs being the default.
+    // ?view=waiting, its name until 2026-11-30, is read as calls (urlParams).
+    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || '', u.session || '', u.group || ''); },
       stamp(p){
         if (this.waitingCall) p.set('call', this.waitingCall);
         if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab);
         if (this.waitingSession) p.set('session', this.waitingSession);
+        if (this.waitingGroup) p.set('group', this.waitingGroup);
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open one.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item }); },
@@ -7032,7 +7035,7 @@ function app(){ return {
   // each other, so a stamp added without its key fails rather than drifts.
   VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
+              'session', 'group', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -7085,7 +7088,7 @@ function app(){ return {
              aq: p.get('aq') || '', discussion: p.get('discussion') || '',
              ascope: p.get('ascope') || '', arepo: p.get('arepo') || '', astate: p.get('astate') || '',
              alaunched: p.get('alaunched') || '',
-             session: p.get('session') || '', find: p.get('find') || '', hit: p.get('hit') || '',
+             session: p.get('session') || '', group: p.get('group') || '', find: p.get('find') || '', hit: p.get('hit') || '',
              lens: p.get('lens') || '', grain: p.get('grain') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
@@ -7791,8 +7794,13 @@ function app(){ return {
   // The Calls view. With a call id it opens on that call: a mounted view
   // hears the event, one mounting reads waitingCall when its list lands. A
   // tab names one of its tabs; an unknown one is Docs. A session, a short
-  // session id, keeps that session's calls alone; '' drops the filter.
-  goWaiting(call, tab, session){
+  // session id, keeps that session's calls alone; '' drops the filter. A
+  // group, 'inquiry', lists the calls by inquiry; '' is the kind tabs.
+  goWaiting(call, tab, session, group){
+    if (group !== undefined) {
+      this.waitingGroup = group === 'inquiry' ? 'inquiry' : '';
+      document.dispatchEvent(new CustomEvent('web-tools:waiting-group', { detail: { group: this.waitingGroup } }));
+    }
     if (call) this.waitingCall = call;
     if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
     if (session !== undefined) {
