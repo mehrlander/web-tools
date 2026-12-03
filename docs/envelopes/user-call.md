@@ -10,7 +10,9 @@ Each call is one JSON file in [web-tools-private](https://github.com/mehrlander/
 
 Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls) lists open calls by it.
 
-Any call may also have `pr` and `materials`. A decision has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
+Any call may also have `pr`, `materials` and `inquiry_record`. `inquiry_record` names the [inquiry record](../../skills/inquiries/SKILL.md) the call answers by its id, with `#` and the numbers of the questions it answers where it answers some: `call-presentation-i0de91#1,4`. `user-call.py add` checks the record and each number against web-tools-private's `tracker/inquiries/`. A decision tree's `inquiry` is a different field.
+
+A decision has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
 
 ## `decision`
 
