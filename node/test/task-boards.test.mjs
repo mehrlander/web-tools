@@ -14,6 +14,7 @@ import { privateDir, privateSkip } from '../private-root.mjs';
 const window = {};
 globalThis.window = window;
 new Function(readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))();
+new Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
 new Function(readFileSync(path.join(repoRoot, 'lib/kits/task-boards.js'), 'utf8'))();
 const B = window.TaskBoards;
 const NOW = Date.parse('2026-12-04T12:00:00Z');
