@@ -74,13 +74,13 @@ const SCROLLED = [];
 window.Element.prototype.scrollIntoView = function () { SCROLLED.push(this); };
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
-window.__shell = {
+window.__app = {
   REGISTRY_REPO: REGISTRY, DEFAULT_REPO: 'o/tools', quickLinks: [],
   hasToken: () => true, _authState: 'auth', refreshConfigCache() {}, refreshActivity() {},
   view: 'lists', listsTab: 'snag', goListsTab(tab) { this.listsTab = tab; },
 };
 // The shell is reactive on the page, so a tab change alone redraws the pane.
-window.document.addEventListener('alpine:init', () => { window.__shell = window.Alpine.reactive(window.__shell); });
+window.document.addEventListener('alpine:init', () => { window.__app = window.Alpine.reactive(window.__app); });
 
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js',
@@ -176,8 +176,8 @@ const track = (tab) => rootOf(tab)?.querySelector('.sd-track');
 // is revealed, and a tap before that would be answered by the strip it
 // replaces: wait for the new one.
 async function go(tab) {
-  const old = window.__shell.listsTab !== tab && track(tab);
-  window.__shell.listsTab = tab;
+  const old = window.__app.listsTab !== tab && track(tab);
+  window.__app.listsTab = tab;
   if (old) await until(() => track(tab) !== old, `the ${tab} strip to be built again`);
 }
 // Open a tab on fresh files, then tap a row if one is named.
@@ -201,7 +201,7 @@ test('mounts with no startup warnings or errors', () => {
 // are drawn and the root is asked for its strip while it still has no box.
 test('a root with no box when its strip is asked for gets the strip once it has one', async () => {
   BOXLESS = true;
-  window.__shell.listsTab = 'snag';
+  window.__app.listsTab = 'snag';
   await load();
   await until(() => rowIds('snag').length === 3, 'its rows drawn');
   await frames(8);
@@ -238,7 +238,7 @@ test('a strip asked for as its tab is left is not built, and is on the way back'
   const old = track('snag');
   data.snagItems = [...data.snagItems];
   for (let i = 0; i < 4; i++) await Promise.resolve();
-  window.__shell.listsTab = 'note';
+  window.__app.listsTab = 'note';
   await until(() => snagRoot().parentElement.style.display === 'none', 'the Snag tab to be hidden');
   await frames(3);
   assert.equal(track('snag'), old, 'no strip is built for a tab out of view');
@@ -418,7 +418,7 @@ test('a note about a snag is written in its card, under its notes, and a card wi
   await until(() => /Twice more this week\. me /.test(text(card)), 'the note among the notes in the card');
   await until(() => box.value === '' && !('a-count-off-by-one' in data.snagNoteDrafts), 'the box to empty once the note is saved');
   assert.ok(card.isConnected && noteBox(card) === box, 'in the card it was typed in');
-  assert.equal(window.__shell.listsTab, 'snag', 'and the reader is still on the Snag tab');
+  assert.equal(window.__app.listsTab, 'snag', 'and the reader is still on the Snag tab');
   const rows = [...snagRoot().querySelectorAll('[data-snag]')];
   await until(() => text(rows[0].querySelector('[data-part="meta"]').children[1]) === '3', "the row's count of notes to follow");
 });
@@ -624,7 +624,7 @@ test("a list item pill opens the Snag tab on that snag's card", async () => {
   data.snagOpen = 'a-third-thing';
   click(pill);
   await shown('snag', 'a-count-off-by-one');
-  assert.equal(window.__shell.listsTab, 'snag');
+  assert.equal(window.__app.listsTab, 'snag');
 });
 
 test('an About chip narrows the list and moves the card to a note it holds', async () => {
@@ -781,6 +781,6 @@ test('what leaves the tab from a takeover card closes the takeover first', async
   click(deckCard(2).querySelector('[data-part="links"] a'));
   await closed();
   await shown('snag', 'a-count-off-by-one');
-  assert.equal(window.__shell.listsTab, 'snag');
+  assert.equal(window.__app.listsTab, 'snag');
 });
 

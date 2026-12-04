@@ -18,10 +18,13 @@ const HOOKS_JSON = JSON.parse(
   readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
 const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
 const SESSION = 'f701fa79-e1c0-5997-b6c3-709182f8e137';
-const SESSION_PAGE = PAGES + 'session.html#id=f701fa79';
+// The ✍️ link: the app's Calls view on Docs, holding the session's calls.
+const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79';
 // The 💬 link: the turn page at an ask's instant, the session's own by default.
 const TURN = (at, id = 'f701fa79') => PAGES + 'turn.html#id=' + id + '&at=' + at;
-const MARK = '[`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)';
+// The closing mark: the Sessions program's emoji, linking its page.
+const MARK = '[🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)';
+const SESSIONS = { name: 'sessions', emoji: '🎙️' };  // the declaration the mark reads
 const GAP = ' \u00a0';  // between two code spans; one space between any other two parts
 const CLOSE = 'Close the reply with that line, unchanged, as its session detail caption.';
 const WAKE = '<task-notification>\n<task-id>a1</task-id>';  // a prompt that is not the owner's, of no kind it names
@@ -59,6 +62,7 @@ function scratch({ archive = true } = {}) {
   mkdirSync(root);
   if (archive) store(path.join(root, 'archive'));
   const transcript = path.join(dir, 'session.jsonl');
+  writeFileSync(path.join(dir, 'programs.json'), JSON.stringify({ programs: [SESSIONS] }));
   // `entries` rewrites the transcript whole, which a harness never does, so a
   // test that runs twice over different entries gives each run its own session.
   // A run passes no prompt unless it gives one, so that it neither counts an
@@ -70,7 +74,7 @@ function scratch({ archive = true } = {}) {
         session_id: SESSION, cwd: root, ...payload }),
       env: { ...ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '',
         SESSION_CAPTION_NOW: String(NOW / 1000), OWNER_TZ: 'America/Los_Angeles',
-        WEB_TOOLS_PROGRAMS: path.join(dir, 'no-programs.json'), ...env },
+        WEB_TOOLS_PROGRAMS: path.join(dir, 'programs.json'), ...env },
       encoding: 'utf8',
     }).trim();
   };
@@ -134,7 +138,7 @@ test('the line: the count as the turn link, then the context, the clock, the age
     assert.equal(caption(out), `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\``, 'changed files that are not docs show nothing');
     doc(checkout(s.root, 'docs-app'), 'docs/guide.md');
     assert.equal(caption(s.run(null, { prompt: 'And now?' })),
-      `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\` [✍️1](${SESSION_PAGE})`);
+      `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\` [✍️1](${CALLS})`);
   } finally { s.done(); }
 });
 
@@ -157,7 +161,7 @@ function call(root, slug, { kind = 'documentation', file, status = 'open', creat
     created: created || '2026-11-14T10:00:00+00:00' }));
 }
 
-test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the call deck', () => {
+test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Calls view', () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];
@@ -167,10 +171,10 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     assert.equal(waiting(0), undefined, 'no docs: changed files that are not documentation show nothing');
 
     doc(app, 'docs/guide.md');
-    assert.equal(waiting(1), `[✍️1](${SESSION_PAGE})`, 'a doc with no call waits, linked to the session page');
+    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Calls view');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md' });
-    assert.equal(waiting(2), `[✍️1](${SESSION_PAGE}&user-call=guide-words)`, 'an open call: it waits, linked to the call');
+    assert.equal(waiting(2), `[✍️1](${CALLS}&call=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md', status: 'closed' });
     assert.equal(waiting(3), undefined, 'a closed call signs it off');
@@ -183,7 +187,7 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     call(s.root, 'skill-elsewhere', { file: 'acme/lib:skills/x/SKILL.md', status: 'closed' });
     call(s.root, 'skill-other-session', { file: 'acme/app:skills/x/SKILL.md', status: 'closed', session: 'a0000001' });
     call(s.root, 'merge-1', { kind: 'merge', status: 'open', created: '2026-11-14T01:00:00+00:00' });
-    assert.equal(waiting(4), `[✍️2](${SESSION_PAGE}&user-call=other-new)`,
+    assert.equal(waiting(4), `[✍️2](${CALLS}&call=f701fa79-other-new)`,
       'mixed: the latest call for a path decides, another repo\'s or session\'s does not cover it, and the link is the first open documentation call');
   } finally { s.done(); }
 });
@@ -196,7 +200,7 @@ test('✍️ counts an open call on a path the test does not take for documentat
     const app = checkout(s.root, 'app', { changed: 1 });
     doc(app, 'notes/dump/raw.md');
     call(s.root, 'raw-words', { file: 'acme/other@claude/work:notes/dump/raw.md' });
-    assert.equal(waiting(0), `[✍️1](${SESSION_PAGE}&user-call=raw-words)`, 'an open call waits, whatever its path');
+    assert.equal(waiting(0), `[✍️1](${CALLS}&call=f701fa79-raw-words)`, 'an open call waits, whatever its path');
 
     call(s.root, 'raw-words', { file: 'acme/other@claude/work:notes/dump/raw.md', status: 'closed' });
     for (const p of ['docs/guide.md', 'skills/default/guide.md']) {
@@ -205,7 +209,7 @@ test('✍️ counts an open call on a path the test does not take for documentat
     }
     app.git('add', '.');
     app.git('commit', '-q', '-m', 'a doc and its copy');
-    assert.equal(waiting(1), `[✍️1](${SESSION_PAGE})`, 'a doc and a copy of it with the same text wait as one');
+    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc and a copy of it with the same text wait as one');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md', status: 'closed' });
     assert.equal(waiting(2), undefined, 'signing off the source signs off its copy');
@@ -353,13 +357,13 @@ test('waiting docs are summed over the checkouts under the root, and a zero sum 
     assert.equal(waiting(), undefined, 'nothing changed: no part and no separator');
     const app = checkout(s.root, 'app');
     doc(app, 'docs/a.md');
-    assert.equal(waiting(), `[✍️1](${SESSION_PAGE})`);
+    assert.equal(waiting(), `[✍️1](${CALLS})`);
     doc(checkout(s.root, 'lib'), 'docs/a.md', 'docs/b.md');
-    assert.equal(waiting(), `[✍️3](${SESSION_PAGE})`);
-    assert.equal(waiting({ cwd: app.repo }, { CLAUDE_PROJECT_DIR: app.repo }), `[✍️1](${SESSION_PAGE})`,
+    assert.equal(waiting(), `[✍️3](${CALLS})`);
+    assert.equal(waiting({ cwd: app.repo }, { CLAUDE_PROJECT_DIR: app.repo }), `[✍️1](${CALLS})`,
       'a session rooted in one checkout, the archive its sibling');
     store(path.join(app.repo, 'src', 'private'));
-    assert.equal(waiting({ cwd: path.join(app.repo, 'src') }, { CLAUDE_PROJECT_DIR: '' }), `[✍️1](${SESSION_PAGE})`,
+    assert.equal(waiting({ cwd: path.join(app.repo, 'src') }, { CLAUDE_PROJECT_DIR: '' }), `[✍️1](${CALLS})`,
       'with no project root named, the working directory\'s checkout');
   } finally { s.done(); }
 });
@@ -410,7 +414,7 @@ test('after a Bash call it speaks only when the ✍️ count moved, and asks git
     doc(app, 'docs/a.md');
     const bash = (more = {}) => s.run(null, { hook_event_name: 'PostToolUse', tool_name: 'Bash', prompt: undefined, ...more });
     assert.equal(caption(s.run([typed('one'), reply(50_000)], { prompt: 'two' })),
-      `💬[2](${TURN(SUBMIT)}) \`50k\` \`5m\` [✍️1](${SESSION_PAGE})`);
+      `💬[2](${TURN(SUBMIT)}) \`50k\` \`5m\` [✍️1](${CALLS})`);
     appendFileSync(s.transcript, typed('two') + '\n' + reply(60_000) + '\n');
     assert.equal(bash(), '', 'nothing moved');
 
@@ -426,7 +430,7 @@ test('after a Bash call it speaks only when the ✍️ count moved, and asks git
     doc(app, 'docs/b.md');
     assert.equal(bash({ agent_id: 'a1' }), '', 'a subagent\'s Bash call is passed over');
     assert.equal(caption(bash(), 'PostToolUse'),
-      `💬[2](${TURN(ago(5 * MIN))}) \`60k\` \`5m\` [✍️2](${SESSION_PAGE})`, 'a commit of a doc moved the count');
+      `💬[2](${TURN(ago(5 * MIN))}) \`60k\` \`5m\` [✍️2](${CALLS})`, 'a commit of a doc moved the count');
     assert.equal(bash(), '', 'said once');
 
     app.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -531,23 +535,29 @@ test('it is registered on both events, through the plugin root', () => {
   for (const entry of [prompt, bash]) assert.match(entry.hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\//);
 });
 
-test('a program\'s standing session carries no program mark, and ‹⋯› links its program', () => {
+test('a program\'s standing session closes on its program\'s emoji, linking its program', () => {
   const s = scratch();
   try {
     const programs = path.join(s.dir, 'programs.json');
-    writeFileSync(programs, JSON.stringify({ programs: [
+    writeFileSync(programs, JSON.stringify({ programs: [SESSIONS,
       { name: 'content', emoji: '🌱' },
       { name: 'testing', label: 'Testing', emoji: '🛡️', session: 'session_01Abc' }] }));
-    const as = (remote) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
-      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: programs }))
+    const as = (remote, file = programs) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
+      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: file }))
       .hookSpecificOutput.additionalContext.split('\n')[0];
     const mine = as('cse_01Abc');
     assert.ok(mine.startsWith(`\`${STAMP}\` 💬[`), mine);
-    assert.ok(mine.endsWith('[`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), mine);
+    assert.ok(mine.endsWith(' [🛡️](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), mine);
+    assert.ok(!mine.includes('Testing'), 'the line carries no program name');
     const other = as('cse_01Xyz');
-    assert.ok(!other.includes('Testing'), 'another session carries no program mark');
     assert.ok(other.endsWith(` ${MARK}`), other);
     const unset = as('');
     assert.ok(unset.endsWith(` ${MARK}`), 'outside a cloud session nothing matches');
+    const bare = path.join(s.dir, 'bare.json');
+    writeFileSync(bare, JSON.stringify({ programs: [{ name: 'testing', session: 'session_01Abc' }] }));
+    assert.ok(as('cse_01Abc', bare).endsWith(' [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'),
+      'a program with no emoji closes on ‹⋯›');
+    assert.ok(as('', path.join(s.dir, 'none.json')).endsWith(' [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)'),
+      'unreadable declarations close on ‹⋯›, linking the Sessions program');
   } finally { s.done(); }
 });

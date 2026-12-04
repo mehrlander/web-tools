@@ -3,10 +3,16 @@
 // skill and the program-files hook all read, so a path in it that no longer
 // exists misleads all three at once. This holds every declaration to the
 // files on disk: the program's folder and its README.md charter exist, every
-// governed path exists, no file answers
-// to two programs, and every reviewer is an agent docs/agents.csv lists.
+// watched path exists, no file is listed by two programs, and every reviewer
+// is an agent docs/agents.csv lists. A watched path is an entry of `watches`
+// (`governs` is its deprecated alias; a declaration with both is an error),
+// read by lib/kits/repo-address.js's RepoAddress.watches: a path in the
+// declaration's `repo` when it names one, else in the declaring repository,
+// or owner/repo:path in another. A path in a repository not checked out
+// beside this one is skipped, and the test says so. Declarations are read
+// from web-tools and the checkouts beside it, web-tools-private among them.
 // A program with status "proposed" has a folder and a mark but no charter,
-// and governs nothing until it is adopted. Its `areas`, the Program view's
+// and watches nothing until it is adopted. Its `areas`, the Program view's
 // tiles, name rows of its charter's Areas table, icons the font carries, and
 // registries on disk whose header has every column a panel reads. A groups
 // panel draws a chip a group, so it names an icon for every group it draws,
@@ -16,13 +22,18 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { privateRoot } from '../private-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { loadKit } from '../build/kit-shim.mjs';
+
+const { RepoAddress } = loadKit(repoRoot, 'lib/kits/repo-address.js');
 
 const SIBLINGS = ['home', 'chat-histories', 'web-tools-private', 'shortcut-tools', 'fun'];
 
 function declarations() {
   const found = [];
   const read = (repo, root) => {
+    if (!root) return;
     const p = path.join(root, '.web-tools.json');
     if (!existsSync(p)) return;
     let m;
@@ -30,8 +41,17 @@ function declarations() {
     for (const e of Array.isArray(m.programs) ? m.programs : []) found.push({ repo, root, e });
   };
   read('mehrlander/web-tools', repoRoot);
-  for (const name of SIBLINGS) read('mehrlander/' + name, path.join(repoRoot, '..', name));
+  for (const name of SIBLINGS) read('mehrlander/' + name, checkoutOf('mehrlander/' + name));
   return found;
+}
+
+// Where a repository is checked out: this one for web-tools, the private
+// checkout node/private-root.mjs finds, else a plain sibling; '' when absent.
+function checkoutOf(repo) {
+  if (repo === 'mehrlander/web-tools') return repoRoot;
+  if (repo === 'mehrlander/web-tools-private') return privateRoot;
+  const d = path.join(repoRoot, '..', repo.split('/').pop());
+  return existsSync(d) ? d : '';
 }
 
 const agents = new Set(parseCsv(readFileSync(path.join(repoRoot, 'docs', 'agents.csv'), 'utf8')).map(r => r.id));
@@ -57,26 +77,36 @@ test('every program names itself, an icon and a folder whose README.md is its ch
   assert.deepEqual(gaps, []);
 });
 
-test('every governed path exists, and no file answers to two programs', () => {
-  // An entry ending in / governs everything under it, so two entries collide
-  // when one equals the other or sits inside it.
-  const gaps = [], seen = [];
+test('every watched path exists, and no file is listed by two programs', (t) => {
+  // An entry ending in / covers everything under it, so two entries collide
+  // when one equals the other or sits inside it, in the same repository.
+  const gaps = [], seen = [], skipped = new Set();
   const inside = (a, b) => a === b || (b.endsWith('/') && a.startsWith(b));
   for (const { repo, root, e } of declarations()) {
-    const governs = Array.isArray(e?.governs) ? e.governs : [];
-    if (e?.status === 'proposed') { if (governs.length) gaps.push(`${repo}: ${e.name} is proposed and governs files`); continue; }
-    if (!governs.length) gaps.push(`${repo}: ${e?.name} governs nothing`);
-    for (const g of governs) {
-      if (typeof g !== 'string' || !existsSync(path.join(root, g))) { gaps.push(`${repo}: ${e?.name} governs missing ${g}`); continue; }
+    const id = `${repo}: ${e?.name}`;
+    if (e && 'watches' in e && 'governs' in e) gaps.push(`${id} declares both watches and governs; governs is the old name of watches`);
+    for (const k of ['watches', 'governs']) if (e && k in e && !Array.isArray(e[k])) gaps.push(`${id}: ${k} is not a list`);
+    if (e?.repo !== undefined && !(typeof e.repo === 'string' && RepoAddress.parseRepo(e.repo) && !e.repo.includes('@')))
+      gaps.push(`${id}: repo ${e.repo} is not owner/repo`);
+    for (const x of RepoAddress.watchEntries(e)) if (typeof x !== 'string') gaps.push(`${id} watches ${x}, which is not a path`);
+    const watched = RepoAddress.watches(e, repo);
+    if (e?.status === 'proposed') { if (watched.length) gaps.push(`${id} is proposed and watches files`); continue; }
+    if (!watched.length) gaps.push(`${id} watches nothing`);
+    for (const { repo: r, path: g } of watched) {
+      const where = r === repo ? root : checkoutOf(r);
+      if (!where) { skipped.add(r); continue; }
+      const name = r === repo ? g : `${r}:${g}`;
+      if (!existsSync(path.join(where, g))) { gaps.push(`${id} watches missing ${name}`); continue; }
       // The overlap check compares strings, so an entry must already be in
       // canonical form: no leading ./, directories ending in /.
-      const canon = path.posix.normalize(g).replace(/^\.\//, '') + (statSync(path.join(root, g)).isDirectory() && !g.endsWith('/') ? '/' : '');
-      if (canon !== g) gaps.push(`${repo}: ${e?.name} governs ${g}, which should be written ${canon}`);
-      const clash = seen.find(s => s.repo === repo && (inside(g, s.g) || inside(s.g, g)));
-      if (clash) gaps.push(`${repo}:${g} is governed by both ${clash.name} (${clash.g}) and ${e.name}`);
-      seen.push({ repo, g, name: e.name });
+      const canon = path.posix.normalize(g).replace(/^\.\//, '') + (statSync(path.join(where, g)).isDirectory() && !g.endsWith('/') ? '/' : '');
+      if (canon !== g) gaps.push(`${id} watches ${name}, which should be written ${canon}`);
+      const clash = seen.find(x => x.repo === r && (inside(g, x.g) || inside(x.g, g)));
+      if (clash) gaps.push(`${r}:${g} is listed by two programs, ${clash.name} (${clash.g}) and ${e.name}`);
+      seen.push({ repo: r, g, name: e.name });
     }
   }
+  if (skipped.size) t.diagnostic(`watched paths not checked, as no checkout sits beside this one: ${[...skipped].sort().join(', ')}`);
   assert.deepEqual(gaps, []);
 });
 
@@ -109,8 +139,8 @@ const charterAreas = md => {
 const FONT = path.join(repoRoot, 'node_modules', '@phosphor-icons', 'web', 'src', 'regular', 'style.css');
 const glyphs = existsSync(FONT) ? new Set([...readFileSync(FONT, 'utf8').matchAll(/\.ph\.ph-([a-z0-9-]+):before/g)].map(m => 'ph-' + m[1])) : null;
 
-test('every declared area names a charter row, an icon the font carries, and panels that read real columns', () => {
-  const gaps = [], KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];
+test('every declared area names a charter row, an icon the font carries, and panels that read real columns', async (t) => {
+  const gaps = [], unread = [], KINDS = ['measure', 'breakdown', 'gallery', 'groups', 'views'];
   for (const { repo, root, e } of declarations()) {
     if (!Array.isArray(e?.areas)) continue;
     const id = `${repo}: ${e.name}`, charter = path.join(root, e.path || '', 'README.md');
@@ -128,13 +158,24 @@ test('every declared area names a charter row, an icon the font carries, and pan
           continue;
         }
         if (!['breakdown', 'gallery', 'groups'].includes(pn.kind)) continue;
-        const file = path.join(root, pn.registry || '');
-        if (!pn.registry || !/\.csv$/.test(pn.registry) || !existsSync(file)) { gaps.push(`${id}: ${a.name} reads ${pn.registry}, which is not a CSV on disk`); continue; }
+        if ((pn.kind === 'breakdown' || pn.kind === 'groups') && !pn.by) gaps.push(`${id}: ${a.name} ${pn.kind} names no column`);
+        if ((pn.kind === 'gallery' || pn.kind === 'groups') && !pn.label) gaps.push(`${id}: ${a.name} ${pn.kind} names no label column`);
+        if (!pn.registry || !/\.csv$/.test(pn.registry)) { gaps.push(`${id}: ${a.name} reads ${pn.registry}, which is not a CSV on disk`); continue; }
+        let targetRoot = root;
+        if (pn.repo && pn.repo !== repo) {
+          const parent = path.dirname(repoRoot);
+          const rName = pn.repo.split('/').pop();
+          const cands = pn.repo === 'mehrlander/web-tools-private'
+            ? [privateRoot].filter(Boolean)
+            : [path.join(parent, rName, 'main'), path.join(parent, `${rName}-main`), path.join(parent, rName)];
+          targetRoot = cands.find((d) => existsSync(path.join(d, pn.registry))) || '';
+          if (!targetRoot) { unread.push(`${id}: ${pn.repo}:${pn.registry}`); continue; }
+        }
+        const file = path.join(targetRoot, pn.registry);
+        if (!existsSync(file)) { gaps.push(`${id}: ${a.name} reads ${pn.registry}, which is not a CSV on disk`); continue; }
         const rows = parseCsv(readFileSync(file, 'utf8')), head = new Set(Object.keys(rows[0] || {}));
         const fileCols = [...String(pn.file || '').matchAll(/\{([^{}]+)\}/g)].map(m => m[1]);
         const cols = [pn.by, pn.label, pn.icon, pn.glyph, pn.thumb, pn.href, pn.text, ...fileCols, ...Object.keys(pn.where || {})].filter(Boolean);
-        if ((pn.kind === 'breakdown' || pn.kind === 'groups') && !pn.by) gaps.push(`${id}: ${a.name} ${pn.kind} names no column`);
-        if ((pn.kind === 'gallery' || pn.kind === 'groups') && !pn.label) gaps.push(`${id}: ${a.name} ${pn.kind} names no label column`);
         const missing = cols.filter(c => !head.has(c));
         for (const c of missing) gaps.push(`${id}: ${a.name} reads column ${c}, which ${pn.registry} does not have`);
         if (pn.kind !== 'groups' || missing.length) continue;
@@ -147,12 +188,16 @@ test('every declared area names a charter row, an icon the font carries, and pan
         for (const g of drawn) if (!pn.icons?.[g]) gaps.push(`${id}: ${a.name} draws group ${g || '(empty)'} of ${pn.registry} with no icon`);
         if (pn.file) for (const r of kept.filter(r => drawn.includes(keyOf(r)))) {
           const f = pn.file.replace(/\{([^{}]+)\}/g, (_, c) => String(r[c] ?? '').trim());
-          if (!existsSync(path.join(root, f))) gaps.push(`${id}: ${a.name} opens ${f} for a row of ${pn.registry}, which is not on disk`);
+          if (!existsSync(path.join(targetRoot, f))) gaps.push(`${id}: ${a.name} opens ${f} for a row of ${pn.registry}, which is not on disk`);
         }
       }
     }
   }
   assert.deepEqual(gaps, []);
+  // A panel reading another repo's registry is checked only where that repo
+  // is checked out; say so rather than counting it as passed.
+  if (unread.length) await t.test(`panels read from other repos: ${unread.join('; ')}`,
+    { skip: 'no checkout of their repo beside web-tools (for web-tools-private, also WEB_TOOLS_PRIVATE_DIR)' }, () => {});
 });
 
 function outsideFences(md) {
@@ -175,7 +220,18 @@ function relativeLinks(md) {
   return targets;
 }
 
-test('each manager.md aligns with its charter Processes table, and relative links in charters and manager briefs resolve', () => {
+// A charter's processes take one of two shapes. Where manager.md exists, its
+// `## ` headings match the Processes rows and the table links it. Where it does
+// not, the steps sit in the README itself, one `### ` subsection per row under
+// `## Processes`.
+// Moved tracker/ links in two docs currently held on open claude/docs/*
+// branches; remove once those branches repoint them to web-tools-private.
+const HELD_MOVED_TRACKER_LINKS = new Set([
+  'mehrlander/web-tools:programs/sessions/manager.md -> ../../tracker/board.csv',
+  'mehrlander/web-tools:programs/testing/README.md -> ../../tracker/tasks/test-selection-by-reach-p2xtc5.md',
+]);
+
+test('each charter Processes table matches its steps, in manager.md or under ## Processes, and relative links in charters and manager briefs resolve', () => {
   const gaps = [];
   for (const { repo, root, e } of declarations()) {
     if (e?.status === 'proposed' || typeof e?.path !== 'string') continue;
@@ -184,28 +240,36 @@ test('each manager.md aligns with its charter Processes table, and relative link
     if (!existsSync(charterPath)) continue;
     const charter = readFileSync(charterPath, 'utf8');
     for (const rel of relativeLinks(charter)) {
+      if (HELD_MOVED_TRACKER_LINKS.has(`${repo}:${e.path}/README.md -> ${rel}`)) continue;
       if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/README.md links missing ${rel}`);
     }
-    const managerPath = path.join(dir, 'manager.md');
-    if (!existsSync(managerPath)) continue;
-    const manager = readFileSync(managerPath, 'utf8');
-    for (const rel of relativeLinks(manager)) {
-      if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/manager.md links missing ${rel}`);
-    }
     const procSection = outsideFences(charter).match(/^## Processes\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
+    const managerPath = path.join(dir, 'manager.md');
+    const hasManager = existsSync(managerPath);
+    const manager = hasManager ? readFileSync(managerPath, 'utf8') : '';
+    if (hasManager) {
+      for (const rel of relativeLinks(manager)) {
+        if (HELD_MOVED_TRACKER_LINKS.has(`${repo}:${e.path}/manager.md -> ${rel}`)) continue;
+        if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/manager.md links missing ${rel}`);
+      }
+    }
     if (!procSection) {
-      gaps.push(`${repo}:${e.path}/README.md has manager.md without a ## Processes section`);
+      if (hasManager) gaps.push(`${repo}:${e.path}/README.md has manager.md without a ## Processes section`);
       continue;
     }
-    if (!procSection[1].includes('(manager.md)')) {
+    if (hasManager && !procSection[1].includes('(manager.md)')) {
       gaps.push(`${repo}:${e.path}/README.md ## Processes does not link manager.md`);
     }
-    const rows = [...procSection[1].matchAll(/^\| ([^|\n]+?) \|/gm)]
+    const table = procSection[1].split(/^### /m)[0];
+    const rows = [...table.matchAll(/^\| ([^|\n]+?) \|/gm)]
       .map(m => m[1].trim())
       .filter(cell => cell !== 'Process' && !/^-+$/.test(cell));
-    const headings = [...outsideFences(manager).matchAll(/^## (.+)$/gm)].map(m => m[1].trim());
+    const where = hasManager ? 'manager.md ## headings' : 'README.md ### headings under ## Processes';
+    const headings = hasManager
+      ? [...outsideFences(manager).matchAll(/^## (.+)$/gm)].map(m => m[1].trim())
+      : [...procSection[1].matchAll(/^### (.+)$/gm)].map(m => m[1].trim());
     if (JSON.stringify(rows) !== JSON.stringify(headings)) {
-      gaps.push(`${repo}:${e.path} Processes rows ${JSON.stringify(rows)} != manager.md headings ${JSON.stringify(headings)}`);
+      gaps.push(`${repo}:${e.path} Processes rows ${JSON.stringify(rows)} != ${where} ${JSON.stringify(headings)}`);
     }
   }
   assert.deepEqual(gaps, []);

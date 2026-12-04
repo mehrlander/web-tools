@@ -111,7 +111,7 @@ const shell = {
   goSessions() { this.view = 'sessions'; },
   goLists() { this.view = 'lists'; },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -371,7 +371,7 @@ test('the token headline is output, not the cache reads that dwarf it', () => {
 });
 
 test('the finder\'s open-session event opens the shared brief with the submitted query', async () => {
-  const shellStub = window.__shell;
+  const shellStub = window.__app;
   shellStub.goSessions = () => { shellStub._wentSessions = true; };
   seed([rec()]);
   const mount = data.mountSessionDeck;
@@ -622,7 +622,7 @@ test('a spinner only while a crawl is actually running', () => {
   const V = window.RepoSessionsCache.ROW_V;
   const behind = statesRow([], { v: V - 1 });
   const current = statesRow([]);
-  const shellObj = window.__shell;
+  const shellObj = window.__app;
   shellObj.sessionsRefreshing = false;
   assert.equal(data.sessionStateSpinning(behind), false, 'nothing in flight, no spinner');
   shellObj.sessionsRefreshing = true;
