@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "22c17adda098f0ab37ceec0e645c7bd88697419a",
-    "head_sha": "22c17adda098f0ab37ceec0e645c7bd88697419a",
+    "checkout_sha": "89991ac490a516dcb8c459aa63a13f28f1f86a01",
+    "head_sha": "89991ac490a516dcb8c459aa63a13f28f1f86a01",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-04T21:47:53.474Z",
+  "finished_at": "2026-12-04T22:02:22.573Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -14238,7 +14238,8 @@
       "elapsed_ms": null,
       "files": [
         "node/repo-root.mjs",
-        "node/test/inquiry-pending-hook.test.mjs"
+        "node/test/inquiry-pending-hook.test.mjs",
+        "skills/hooks/hooks.json"
       ],
       "directories": [],
       "missing": [],
