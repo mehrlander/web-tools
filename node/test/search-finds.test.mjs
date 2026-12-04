@@ -2,8 +2,7 @@
 // (web-tools-private lists/finds.json) as a list read for recognition. A bare
 // arrival lands on it and reads the log from the registry; the rows run newest
 // first under a label for each month, each the find's cue with its key word
-// in bold (its text where it has none), its memory image where it has one,
-// one mark per kind of hit and where the answer stands, with no detail pane;
+// in bold (its text where it has none), one mark per kind of hit and where the answer stands, with no detail pane;
 // a mark or the cue opens the find's panel-tip, which holds the hits as links
 // out and the ask in full; and the address names the find. GH is stubbed.
 // No pixels.
@@ -23,7 +22,7 @@ const SESSION = 'https://mehrlander.github.io/web-tools/pages/session.html#id=';
 const FINDS = { title: 'Finds', icon: 'binoculars', capabilities: ['asked'], items: [
   { id: 'f-old', text: 'An old find with only a note', note: 'The [acronym session](https://example.com/s), *landed*',
     found: 'landed', session: '5b1e176c', created_at: '2026-10-20T18:02:08.104Z', ask: 'Did it land?' },
-  { id: 'f-new', text: 'Dropping links onto the app', cue: '**Drag and drop** a link <in>', image: '🔗',
+  { id: 'f-new', text: 'Dropping links onto the app', cue: '**Drag and drop** a link <in>',
     found: 'landed', session: 'a5dce315', asked: { title: 'Search and App Finder', standing: 'Search' },
     created_at: '2026-12-02T22:04:34.000Z', ask: 'Which session was working on drag and drop of links?',
     hits: [
@@ -84,14 +83,13 @@ test('a bare arrival opens Finds and reads the log from the registry, newest fir
   assert.equal(!!$('[data-finds]').querySelector('[data-part="detail"], [data-part="pane"]'), false, 'no detail pane');
 });
 
-test('a row is its image and its cue, the key word bold and the rest escaped; a find with no cue shows its text', async () => {
+test('a row is its cue, the key word bold and the rest escaped; a find with no cue shows its text', async () => {
   await until(() => row('f-new')?.querySelector('[data-part="cue"] strong'), 'the cue');
   const cue = row('f-new').querySelector('[data-part="cue"]');
   assert.equal(cue.querySelector('strong').textContent, 'Drag and drop');
   assert.equal(cue.textContent, 'Drag and drop a link <in>');
   assert.equal(!!cue.querySelector('in'), false, 'markup in a cue is text');
-  assert.equal(row('f-new').querySelector('[data-part="image"]').textContent, '🔗');
-  assert.equal(row('f-mid').querySelector('[data-part="image"]').textContent, '');
+  assert.equal(!!$('[data-finds] [data-part="image"]'), false, 'no memory image');
   assert.equal(row('f-old').querySelector('[data-part="cue"]').textContent, 'An old find with only a note');
   assert.equal(!!row('f-old').querySelector('[data-part="cue"] strong'), false);
   // Nothing in a row sets the ask, a note, a day or an id.
