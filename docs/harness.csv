@@ -184,6 +184,7 @@ node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scena
 node/render/scenarios/fab-guide.mjs,the fab's Render tab seeded token-free so the guide pane renders,node/render/scenarios,144,driver,,no,no,no
 node/render/scenarios/fab-item-notes.mjs,Checks item and page note targeting with fixture writes plus failed saves and phone keyboard geometry.,node/render/scenarios,101,driver,,no,no,no
 node/render/scenarios/fab-menu.mjs,"The launcher's long-press menu on the app: its three built-in rows, one line each, and the app answering as a stage host so its paste stays in place.",node/render/scenarios,39,driver,,no,no,no
+node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,75,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
@@ -200,6 +201,7 @@ node/render/scenarios/here-expired-token.mjs,,node/render/scenarios,50,driver,no
 node/render/scenarios/here-page.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/inbox-demo.mjs,the inbox resolution with the armed redirect button on screen,node/render/scenarios,36,driver,,no,no,no
+node/render/scenarios/inquiries-group.mjs,,node/render/scenarios,13,driver,,no,no,no
 node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,no,no,yes
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,no,no,no
 node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered headlessly with seeded rows,node/render/scenarios,67,driver,,no,no,no
@@ -368,7 +370,7 @@ python/repo_address.py,"the owner/repo[@ref]:path address and its GitHub blob UR
 python/sandbox-sizes.py,"report what has accumulated on this sandbox's disk, one row per item (each checkout's working tree, .git and fetch garbage, the sessions recorder's publish clone, the harness store, /tmp, df's used total), with the change since the last run saved under ~/.claude. Reports only; deletes nothing",python,132,argv,,no,no,no
 python/scheduled-tasks.py,"the scheduled-tasks workflow's script: reads the scheduled-tasks registry, runs the statute check by progressive action, and dispatches the other scheduled workflows",python,585,imported,.github/workflows/scheduled-tasks.yml,yes,no,yes
 python/session-render-links.py,,python,179,npm:session-render-links,node/render/scenarios/calls-tabs.mjs,no,yes,no
-python/showing.py,"decide which render link, if any, shows what a branch changed, and print it ready to paste. Executes rules already stated as data (routes.json showing.picker, showing-mechanisms.csv) rather than restating them: lib or dist to ?use=, a page file to a toss, the renderer to a nested toss, a shell change touching the top-level document to no link at all. Also checks the two failures that are silent: that the SHA it names is pushed, and that dist/ was rebuilt so ?use= carries the change. On a page that takes look links, checks any anchor the link names, and where the page declares anchors says the link can carry a marker. Advisory, never gates",python,1470,npm:showing,node/render/scenarios/estate-sessions.mjs;node/test/,no,yes,yes
+python/showing.py,"decide which render link, if any, shows what a branch changed, and print it ready to paste. Executes rules already stated as data (routes.json showing.picker, showing-mechanisms.csv) rather than restating them: lib or dist to ?use=, a page file to a toss, the renderer to a nested toss, a shell change touching the top-level document to no link at all. Also checks the two failures that are silent: that the SHA it names is pushed, and that dist/ was rebuilt so ?use= carries the change. On a page that takes look links, checks any anchor the link names, and where the page declares anchors says the link can carry a marker. Advisory, never gates",python,1532,npm:showing,node/render/scenarios/estate-sessions.mjs;node/test/,no,yes,yes
 python/source-bundles.py,"write and check a repository's declared source-bundle tables: one row per bundle from its README frontmatter, one row per file from the Git index",python,397,argv,,no,yes,yes
 python/stranded-titles.py,,python,386,npm:stranded-titles,,no,no,yes
 python/stranded-triage.py,"split a stranded branch's `missing` paths into moved, retired, stranded and unknown, using the default branch's whole tree and its deletion history, which the API-side scan reads neither of",python,269,argv,skills/tend/SKILL.md,no,yes,yes
