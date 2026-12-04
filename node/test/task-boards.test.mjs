@@ -74,3 +74,12 @@ test("the registry's board.csv reads whole", { skip: !dir && privateSkip('tracke
   assert.ok(all.length > 0);
   for (const r of all) assert.ok(B.ORDER.some(([s]) => s === r.status), r.id + ' has status ' + r.status);
 });
+
+test('an inquiry links a task by naming its id, and only its whole id', () => {
+  const links = B.inquiryLinks(['a-1', 'b-2', 'split-x-abc123'], [
+    { id: 'q-one', name: 'one', status: 'open', text: '## Landing\n- Task a-1: open.\n- See split-x-abc1234 too.' },
+    { id: 'q-two', name: 'two', status: 'closed', text: '[task](tracker/tasks/a-1.md) and xb-2' },
+  ]);
+  assert.deepEqual(links, { 'a-1': [
+    { id: 'q-one', name: 'one', status: 'open' }, { id: 'q-two', name: 'two', status: 'closed' }] });
+});
