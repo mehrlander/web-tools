@@ -21,7 +21,7 @@ const fx = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.met
 const FIXTURE = {
   calls: [
     {"schema": "user-call/1", "id": "aaaa1111-tab-order", "kind": "decision", "status": "open", "created": "2026-12-04T09:40:00+00:00", "session": "aaaa1111", "question": "Put the Calls tab before Recent in the bottom panel?"},
-    {"schema": "user-call/1", "id": "bbbb2222-glossary-row", "kind": "documentation", "status": "open", "created": "2026-12-04T08:05:00+00:00", "session": "bbbb2222", "question": "Apply 2 edits to docs/glossary.md?", "file": "mehrlander/web-tools@claude/glossary:docs/glossary.md"},
+    {"schema": "user-call/1", "id": "bbbb2222-glossary-row", "kind": "documentation", "status": "open", "created": "2026-12-04T08:05:00+00:00", "session": "bbbb2222", "question": "Apply 2 edits to the user-calls skill?", "file": "mehrlander/web-tools@claude/glossary:skills/user-calls/SKILL.md"},
     {"schema": "user-call/1", "id": "cccc3333-merge-shots", "kind": "merge", "status": "open", "created": "2026-12-03T22:15:00+00:00", "session": "cccc3333", "question": "Merge web-tools#1790, the thumbnail refresh?"},
     {"schema": "user-call/1", "id": "dddd4444-old", "kind": "decision", "status": "closed", "created": "2026-12-04T09:50:00+00:00", "session": "dddd4444", "question": "A closed call that should not list?"},
     {"schema": "user-call/1", "id": "eeee5555-answered", "kind": "decision", "status": "open", "created": "2026-12-02T10:00:00+00:00", "session": "eeee5555", "question": "An answered call that should not list?"},
