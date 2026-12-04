@@ -6,7 +6,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as nodeModule from 'node:module';
-import { collectObservations, buildRunRecord, dependencyFingerprint, gitSource, writeRecord, relativePath, repositoryName } from '../testing/records.mjs';
+import { collectObservations, buildRunRecord, bundleSizes, dependencyFingerprint, gitSource, writeRecord, relativePath, repositoryName } from '../testing/records.mjs';
 import { boundSelection, childProfile, createOwnedTemp, removeOwnedTemp, verifyModuleMisses } from '../testing/run.mjs';
 
 const cli = fileURLToPath(new URL('../testing/run.mjs', import.meta.url));
@@ -418,4 +418,17 @@ test('observed ${name}', () => fs.readFileSync(new URL('../../lib/${name}.js', i
   assert.equal(fs.readFileSync(baselinePath, 'utf8'), baselineBytes, 'selected observations do not replace the full baseline');
   assert.equal(fs.readFileSync(publicSnapshot, 'utf8'), publicBytes);
   assert.equal(fs.readdirSync(path.join(f.root, 'node/.test-observations/runs')).length, 2);
+});
+
+test('bundle sizes read each dist/*.js raw and gzipped, in name order', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bundles-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.deepEqual(bundleSizes(root), []);
+  fs.mkdirSync(path.join(root, 'dist'));
+  fs.writeFileSync(path.join(root, 'dist', 'b.js'), 'x'.repeat(4096));
+  fs.writeFileSync(path.join(root, 'dist', 'a.js'), 'const a = 1;\n');
+  fs.writeFileSync(path.join(root, 'dist', 'notes.txt'), 'not a bundle');
+  const rows = bundleSizes(root);
+  assert.deepEqual(rows.map(row => [row.path, row.bytes]), [['dist/a.js', 13], ['dist/b.js', 4096]]);
+  assert.ok(rows[1].gzip_bytes < rows[1].bytes);
 });

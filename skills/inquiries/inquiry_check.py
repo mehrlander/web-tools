@@ -11,6 +11,7 @@ state print the same lines.
     inquiry_check.py state --offline          the same, without asking GitHub
     inquiry_check.py mint <slug>              print a new record id, <slug>-<6 random [a-z0-9]>
     inquiry_check.py pending <session>        list the draft records whose lead is that session
+    inquiry_check.py queue                    group open records' next steps by the actor each names
 
 A term with a "/" or a file extension is a path; a term of digits, optionally
 after "#", is a pull request number; anything else is a word. `related` scores a
@@ -29,6 +30,9 @@ section, and prints records with a score above 0, highest first.
              merged or closed
   link       a relative link to a record that is not in tracker/inquiries/
   reciprocal a record this one's Related names that never links back
+  call       an open user call whose inquiry_record names this record, in
+             user-calls/ beside tracker/, that its Decisions section does not
+             list by id
 --offline skips the pr and branch checks. After the open records, `state`
 lists each draft record with its lead and the date and age of its last log
 entry.
@@ -63,7 +67,17 @@ def root_dir(given):
     if given:
         return Path(given)
     r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    return Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
+    top = Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
+    if (top / "tracker" / "inquiries").is_dir():
+        return top
+    for cand in (
+        top.parent / "web-tools-private" / "main",
+        top.parent / "web-tools-private-main",
+        top.parent / "web-tools-private",
+    ):
+        if (cand / "tracker" / "inquiries").is_dir():
+            return cand
+    return top
 
 
 def parse(path):
@@ -89,6 +103,23 @@ def parse(path):
     return {"id": front.get("id", path.stem), "file": path.name, "front": front, "text": text,
             "title": front.get("title", ""), "goal": goal, "order": order,
             "sections": {k: "\n".join(v) for k, v in sections.items()}, "log": log}
+
+
+def open_calls(root):
+    """The open user calls in the checkout's user-calls/ folder that name an
+    inquiry record, as {record id: [call id, ...]}."""
+    out = {}
+    for f in sorted((root / "user-calls").glob("*.json")):
+        try:
+            c = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(c, dict) or c.get("status") != "open":
+            continue
+        rid = str(c.get("inquiry_record") or "").split("#", 1)[0]
+        if rid:
+            out.setdefault(rid, []).append(str(c.get("id") or f.stem))
+    return out
 
 
 def records(root):
@@ -236,13 +267,66 @@ def drafts(recs, today, lead=None):
     return rows
 
 
+UNCHANGED = re.compile(r"^unchanged\b[^;:.]*[;:.,]?\s*", re.I)
+CONDITION = re.compile(r"^(?:then|until then|on take,|on a yes,|on \(?[a-z]\)?,)\s+", re.I)
+PROGRAMS = r"(Alignment|Content|Discovery|Domain|Search|Sessions|Testing)"
+ACTORS = [
+    (re.compile(r"^(?:the )?owner\b", re.I), lambda m, r: "the owner"),
+    (re.compile(r"^(?:the )?([A-Z][\w-]*) standing session\b"), lambda m, r: m.group(1) + " standing session"),
+    (re.compile(r"^(?:an? )?" + PROGRAMS + r"(?: worker)?\b"), lambda m, r: m.group(1) + " standing session"),
+    (re.compile(r"^the (?:name|record)\b", re.I), lambda m, r: "no one (a standing condition)"),
+    (re.compile(r"^questions?\b.*\bstay open\b", re.I), lambda m, r: "no one (a standing condition)"),
+    (re.compile(r"^(?:the )?lead\b", re.I), lambda m, r: lead_name(r)),
+    (re.compile(r"^(?:a|any|the) (?:worker|session)\b", re.I), lambda m, r: "any session"),
+]
+
+
+def lead_name(r):
+    lead = r["front"].get("lead", "")
+    return f"the lead ({lead})" if lead else "the lead (none set)"
+
+
+def next_step(r):
+    """The record's current Next: text, following "unchanged" back to the step it repeats."""
+    for line in reversed(r["log"]):
+        if "Next:" not in line:
+            continue
+        text = line.split("Next:", 1)[1].strip()
+        rest = UNCHANGED.sub("", text)
+        if rest == text:
+            return text
+        if rest and not re.match(r"^(?:from|as in) the entry above\.?$", rest, re.I):
+            return rest
+    return ""
+
+
+def queue(recs):
+    """{actor: [(record id, step)]} for open records, one row per step their Next: names."""
+    out = {}
+    for r in recs:
+        if r["front"].get("status") != "open":
+            continue
+        text = next_step(r)
+        steps = [t.strip() for t in re.split(r";\s+|\.\s+(?=[A-Z])", text) if t.strip()] or ["(no Next:)"]
+        for step in steps:
+            step = CONDITION.sub("", step)
+            actor = "unnamed actor"
+            for rx, name in ACTORS:
+                m = rx.match(step)
+                if m:
+                    actor = name(m, r); break
+            out.setdefault(actor, []).append((r["id"], step.rstrip(".")))
+    return dict(sorted(out.items(), key=lambda kv: (-len(kv[1]), kv[0])))
+
+
 def age_text(row):
     if row["logged"] is None:
         return "no dated log entry"
     return f"last log entry {row['logged']}, {row['age']} day{'' if row['age'] == 1 else 's'} ago"
 
 
-def state(recs, days, offline, today):
+def state(recs, days, offline, today, calls=None):
+    calls = calls or {}
     ids = {r["id"] for r in recs}
     links = {r["id"]: set(REL.findall(r["text"])) - {r["id"]} for r in recs}
     named = {r["id"]: set(REL.findall(r["sections"].get("Related", ""))) - {r["id"]} for r in recs}
@@ -268,6 +352,10 @@ def state(recs, days, offline, today):
                 probs.append(f"link: {target}.md is not in tracker/inquiries/")
             elif target in named[r["id"]] and r["id"] not in links[target]:
                 probs.append(f"reciprocal: {target} does not link back")
+        listed = r["sections"].get("Decisions", "")
+        for cid in calls.get(r["id"], []):
+            if cid not in listed:
+                probs.append(f"call: open user call {cid} names this record; ## Decisions does not list it")
         if not offline:
             for line in r["sections"].get("Landing", "").splitlines():
                 for n, said in claims(line):
@@ -297,6 +385,7 @@ def main():
     s.add_argument("--offline", action="store_true"); s.add_argument("--today")
     s = sub.add_parser("mint"); s.add_argument("slug")
     s = sub.add_parser("pending"); s.add_argument("session"); s.add_argument("--today")
+    sub.add_parser("queue")
     a = ap.parse_args()
     root = root_dir(a.root)
     recs = records(root)
@@ -319,6 +408,15 @@ def main():
         if not rows:
             print("no record matches; check the terms, then consider opening one")
         return
+    if a.cmd == "queue":
+        rows = queue(recs)
+        if a.json:
+            print(json.dumps(rows, indent=1)); return
+        for actor, items in rows.items():
+            print(f"{actor} ({len(items)})")
+            for rid, step in items:
+                print(f"  {rid}: {step}")
+        return
     today = date.fromisoformat(a.today) if a.today else date.today()
     if a.cmd == "pending":
         rows = drafts(recs, today, lead=a.session)
@@ -327,7 +425,7 @@ def main():
         for row in rows:
             print(f"{row['id']}: {row['title']} (draft, {age_text(row)})")
         return
-    rep = state(recs, a.days, a.offline, today)
+    rep = state(recs, a.days, a.offline, today, open_calls(root))
     drafted = drafts(recs, today)
     if a.json:
         print(json.dumps({"problems": rep, "drafts": drafted}, indent=1)); return

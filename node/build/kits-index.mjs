@@ -26,6 +26,8 @@
 //   users      how many other files under lib/, pages/ and app/ name the kit
 //              by its load path (kits/<name>.js); the demo counts, the kit
 //              itself does not
+//   used_by    those files, `;`-joined, so a reader can tell which pages
+//              and components a kit reaches (lib/kits/page-reach.js)
 //   tested     its basename appears in a file under node/test/
 //
 // Run `npm run kits-index` to restamp; `--check` compares instead of writing.
@@ -39,7 +41,7 @@ import { matcher } from './needles.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
-export const KITS_COLS = ['path', 'namespace', 'gloss', 'lines', 'boot', 'demo', 'users', 'tested'];
+export const KITS_COLS = ['path', 'namespace', 'gloss', 'lines', 'boot', 'demo', 'users', 'used_by', 'tested'];
 
 const HEADLINE_MAX = 160;
 
@@ -134,7 +136,8 @@ export function deriveKits(repoRoot) {
     const src = sources.get(rel) ?? read(repoRoot, rel);
     const base = path.posix.basename(rel);
     const load = 'kits/' + base;
-    const users = holders.get(load).filter(i => names[i] !== rel).length;
+    const usedBy = holders.get(load).filter(i => names[i] !== rel).map(i => names[i]).sort();
+    const users = usedBy.length;
     return {
       path: rel,
       namespace: namespaceOf(src),
@@ -143,6 +146,7 @@ export function deriveKits(repoRoot) {
       boot: boot.has(load) ? 'yes' : 'no',
       demo: existsSync(path.join(repoRoot, 'lib/kits/demos', base.replace(/\.js$/, '.html'))) ? 'yes' : 'no',
       users,
+      used_by: usedBy.join(';'),
       tested: inTests.has(base) ? 'yes' : 'no',
     };
   });

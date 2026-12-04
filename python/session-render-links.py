@@ -1,27 +1,23 @@
 #!/usr/bin/env python3
-"""session-render-links.py - the render links a reply closes with, for every branch this session has.
+"""session-render-links.py - the render link a reply closes with, for every branch this session has.
 
 A session works on one branch name in each repo it touches, and each checkout
-sits beside the others under the project root. This runs showing.py once per
-checkout whose branch is ahead of origin/main and prints only what the reader
-gets: ONE link, a walkthrough with a step for every changed file, plus a line
-for each change no link reaches. showing.py's working notes (why:, look:, !
-warnings) are for the session, so they print only with --notes.
+sits beside the others under the project root. This prints ONE link: the Web
+Tools app's Branches view opened as a swipe deck on exactly those branches
+(?view=branches&branches=owner/repo@branch,...), each card a branch-brief with
+its file-review diffs. Nothing per file is written or stored, and swiping
+reloads nothing. A branch whose pull request merged with no commits since is
+left out, as is a checkout whose branch has no commits origin/main lacks.
 
-The walkthrough opens on a card naming the branches, then steps through the
-files in showing.py's order, one note step each, its message the file's path.
-A document's step is its data-view address and a page's is the toss as the tab
-(?top), the two routes whose addresses the look kit can tell apart
-(lib/kits/look.js, matches()), so the dock's Go link reaches the next file in
-any repo. A link showing.py printed in another shape (a merge preview, the
-renderer itself) has no such address and prints on its own line after the
-walkthrough. The owner asked for one link on 2026-11-27: a list of links, each
-with a gloss, made the close of every reply long and the files hard to review.
+Under the link, a `No render link:` line for each change the deck cannot reach:
+commits not pushed to GitHub, and whatever showing.py says no link reaches
+(a shell change to the top-level document, a file list it could not read).
+showing.py's per-file links and working notes print with --each and --notes.
 
     python3 python/session-render-links.py            # the one link
     python3 python/session-render-links.py --each     # showing's links, one per line
     python3 python/session-render-links.py --notes    # plus showing's notes
-    python3 python/session-render-links.py --json     # [{repo, branch, lines, notes}]
+    python3 python/session-render-links.py --json     # [{repo, slug, branch, merged, unpushed, lines, notes}]
     python3 python/session-render-links.py --root DIR # the folder holding the checkouts
 
 A single checkout, a look link (--at) or an arbitrary file (--path) is
@@ -36,10 +32,10 @@ from pathlib import Path
 from web_tools_workspace_paths import discover_checkouts, estate_root, repository_name
 
 SHOWING = Path(__file__).resolve().parent / "showing.py"
-LOOK = Path(__file__).resolve().parent / "look-link.py"
-SITE = "https://mehrlander.github.io/web-tools/"
+APP = "https://mehrlander.github.io/web-tools/app/"
 NOTE = re.compile(r"^(why: |look: |! |\()")
-LINK = re.compile(r"\[([^\]]*)\]\((https://[^)\s]+)\)")
+# What showing.py prints when no link reaches a change; these pass through.
+UNREACHED = re.compile(r"^(No render link: |CANNOT TELL: )")
 
 
 def git(cwd, *args):
@@ -74,51 +70,46 @@ def showing(checkout):
     return [l for l in rows if not NOTE.match(l)], [l for l in rows if NOTE.match(l)]
 
 
-def look_link():
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("look_link", LOOK)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+def slug_of(checkout):
+    """owner/repo from the checkout's origin URL, or None."""
+    url = git(checkout, "remote", "get-url", "origin") or ""
+    m = re.search(r"([^/:]+)/([^/]+?)(?:\.git)?/?$", url)
+    return m.group(1) + "/" + m.group(2) if m else None
 
 
-def stop_of(url):
-    """A walkthrough stop's page for one of showing.py's links, read from the
-    site root, or None for a link of another shape. A page's own fragment (an
-    --at address) does not survive: the walkthrough's keys take the fragment."""
-    u = url.split("%23")[0]
-    m = re.search(r"toss-render\.html#data=([^#]+)", u)
-    if m:
-        return "pages/data-view.html?src=" + m.group(1)
-    m = re.search(r"pages/data-view\.html\?src=[^#]+", u)
-    if m:
-        return m.group(0)
-    m = re.search(r"toss-render\.html(?:\?top)?#gh=([^#?]+)(?:\?([^#]*))?$", u)
-    if m and "refs=" not in u:
-        return "pages/toss-render.html?top&gh=" + m.group(1) + ("&" + m.group(2) if m.group(2) else "")
-    return None
+def merged(slug, branch, head):
+    """Whether the branch's latest pull request merged with HEAD as its head,
+    so the branch holds nothing unlanded. Unknown (no gh, no network) is False:
+    a branch left in is a slide too many, one left out is work unshown."""
+    owner = slug.split("/")[0]
+    r = subprocess.run(["gh", "api", "-X", "GET", f"repos/{slug}/pulls",
+                        "-f", f"head={owner}:{branch}", "-f", "state=all", "-f", "per_page=1"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        pr = (json.loads(r.stdout) or [None])[0] if r.returncode == 0 else None
+    except ValueError:
+        return False
+    return bool(pr and pr.get("merged_at") and pr.get("head", {}).get("sha") == head)
 
 
-def one_link(found):
-    """(the walkthrough line or None, the lines it could not take)."""
-    many = len(found) > 1
-    steps, rest = [], []
-    for f in found:
-        for l in f["lines"]:
-            m = LINK.search(l)
-            page = stop_of(m.group(2)) if m else None
-            if not page:
-                rest.append(l if not many else (re.sub(r"\[", "[" + f["repo"] + ": ", l, count=1)
-                                                if "](" in l else f["repo"] + ": " + l))
-                continue
-            steps.append({"at": page + "!", "say": (f["repo"] + ": " if many else "") + m.group(1)})
-    if not steps:
-        return None, rest
-    branches = sorted({f["branch"] for f in found})
-    intro = f"{len(steps)} changed file{'s' * (len(steps) != 1)} on " + ", ".join(branches)
-    first = steps[0]["at"][:-1]
-    url = SITE + first + "#" + look_link().fragment(steps=steps, intro=intro)
-    return f"🥏 [Walk through {len(steps)} changed file{'s' * (len(steps) != 1)}]({url})", rest
+def unpushed(checkout, branch):
+    """Commits on HEAD that origin/<branch> lacks; all of them when it has none."""
+    if not git(checkout, "rev-parse", "--verify", "-q", "refs/remotes/origin/" + branch):
+        return int(git(checkout, "rev-list", "--count", "origin/main..HEAD") or 0)
+    return int(git(checkout, "rev-list", "--count", "origin/" + branch + "..HEAD") or 0)
+
+
+def deck_link(found):
+    """The one link and its caption, or None when no branch is left to show."""
+    shown = [f for f in found if f["slug"] and not f["merged"]]
+    if not shown:
+        return None
+    specs = ",".join(f["slug"] + "@" + f["branch"] for f in shown)
+    n = len(shown)
+    what = "this session's branch" if n == 1 else f"this session's {n} branches"
+    return (f"🔷 [Open {what} in Web Tools]({APP}?view=branches&branches={specs}): "
+            + ("one card" if n == 1 else "a swipe deck, one card per branch,")
+            + " showing each changed file rendered or as a diff")
 
 
 def main():
@@ -135,7 +126,11 @@ def main():
     found = []
     for checkout, branch in active(root):
         lines, notes = showing(checkout)
-        found.append({"repo": repository_name(checkout), "branch": branch, "lines": lines, "notes": notes})
+        slug = slug_of(checkout)
+        head = git(checkout, "rev-parse", "HEAD") or ""
+        found.append({"repo": repository_name(checkout), "slug": slug, "branch": branch,
+                      "merged": bool(slug) and merged(slug, branch, head),
+                      "unpushed": unpushed(checkout, branch), "lines": lines, "notes": notes})
 
     if a.json:
         print(json.dumps(found, indent=2, ensure_ascii=False))
@@ -143,24 +138,38 @@ def main():
     if not found:
         print("No render link: no checkout under " + str(root) + " has commits origin/main lacks.")
         return
-    if not a.each:
-        line, rest = one_link(found)
-        for l in ([line] if line else []) + rest:
-            print(l)
-        if a.notes:
-            for f in found:
-                for n in f["notes"]:
-                    print(f["repo"] + ": " + n)
-        return
     many = len(found) > 1
+    tag = lambda f: (f["repo"] + ": ") if many else ""
+    if a.each:
+        for f in found:
+            for l in f["lines"]:
+                if many:
+                    l = re.sub(r"\[", "[" + f["repo"] + ": ", l, count=1) if "](" in l else f["repo"] + ": " + l
+                print(l)
+            if a.notes:
+                for n in f["notes"]:
+                    print(("  " if many else "") + n)
+        return
+    line = deck_link(found)
+    if line:
+        print(line)
     for f in found:
+        if f["merged"]:
+            continue
+        if not f["slug"]:
+            print(f"No render link: {f['repo']}@{f['branch']} has no GitHub origin, so the deck cannot read it.")
+        elif f["unpushed"]:
+            k = f["unpushed"]
+            print(f"No render link: {tag(f)}{k} commit{'s' * (k != 1)} on {f['branch']} "
+                  "not pushed, so the deck shows the branch without them.")
         for l in f["lines"]:
-            if many:
-                l = re.sub(r"\[", "[" + f["repo"] + ": ", l, count=1) if "](" in l else f["repo"] + ": " + l
-            print(l)
+            if UNREACHED.match(l):
+                print(tag(f) + l)
         if a.notes:
             for n in f["notes"]:
-                print(("  " if many else "") + n)
+                print(tag(f) + n)
+    if not line and all(f["merged"] for f in found):
+        print("No render link: every branch ahead of main has a merged pull request.")
 
 
 if __name__ == "__main__":

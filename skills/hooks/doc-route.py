@@ -15,8 +15,9 @@ the edit and again at every gate, so that each gate gives the same answer.
 WHAT IT PRINTS for PATH, inside the checkout that holds it:
   - whether PATH is documentation, by governing-docs.py beside this file (the
     one test; this script adds none of its own);
-  - the program whose `governs` list in .web-tools.json names it, with that
-    program's reviewers;
+  - the program whose `watches` list in a .web-tools.json (this checkout's or
+    one beside it, skills/programs/watches.py) names it, with that program's
+    reviewers;
   - the branch to edit it on: the staging branch that already holds it, else its
     folder's branch, FOLDER_PREFIX plus the folder with "/" written as ".";
   - files a test couples it with (COUPLED), where known;
@@ -70,7 +71,9 @@ RULES = "https://github.com/mehrlander/web-tools/blob/main/"
 REVIEW = RULES + "skills/doc-craft/SKILL.md#review"
 
 # Pairs a test in web-tools' npm test requires to change together: (glob, glob,
-# test). A same-folder pair shares a folder branch already.
+# test). A same-folder pair shares a folder branch already. A pair is named only
+# while the other file exists, so a program whose manager.md has been folded into
+# its README.md has no coupling.
 COUPLED = [("programs/*/README.md", "programs/*/manager.md", "node/test/programs-manifest.test.mjs")]
 
 # The steps in force. Each line names the rule that owns it; this script states
@@ -276,9 +279,24 @@ class Checkout:
                               "so it still counts as holding what its staging ref changes.")
         return state
 
-    def holders(self, rel):
+    def inherited(self, rel, b, head):
+        """True when staging branch `b` carries `rel` as it stood at its merge
+        base with `head`: a branch stacked on the one being checked holds that
+        branch's own edits, not edits of its own."""
+        if not head:
+            return False
+        ref = f"refs/remotes/origin/{b}"
+        mb = (git(self.root, "merge-base", head, ref) or "").strip()
+        if not mb:
+            return False
+        at = lambda r: (git(self.root, "rev-parse", "-q", "--verify", f"{r}:{rel}") or "").strip()
+        return at(mb) == at(ref) != ""
+
+    def holders(self, rel, head=None):
         out = {b: [f"user call {i}" for i in ids] for b, ids in self.calls().get(rel, {}).items()}
         for b in self.refs().get(rel, []):
+            if self.inherited(rel, b, head):
+                continue
             state = self.open_pr(b)
             if state is not False:
                 out.setdefault(b, []).append("staging ref, open pull request" if state
@@ -286,16 +304,27 @@ class Checkout:
         return out
 
     def program(self, rel):
+        """The program whose `watches` list covers `rel` most closely, among the
+        declarations in this checkout and the checkouts beside it
+        (skills/programs/watches.py), or None."""
+        w = self.cache.get("watches")
+        if w is None:
+            mod = load("watches", os.path.join(HERE, "..", "programs", "watches.py"))
+            me = mod.slug(self.root)
+            w = self.cache["watches"] = (mod, me, [(p, mod.watched(p, s)) for s, _, p in mod.declarations(self.root)
+                                                   if p.get("status") != "proposed"])
+        mod, me, decls = w
         best = None
-        for p in self.manifest().get("programs") or []:
-            for g in p.get("governs") or [] if isinstance(p, dict) else []:
-                if rel == g.rstrip("/") or (g.endswith("/") and rel.startswith(g)):
-                    if best is None or len(g) > len(best[0]):
-                        best = (g, p)
+        for p, pairs in decls:
+            hit = mod.match(pairs, me, rel)
+            if hit is not None and (best is None or len(hit) > len(best[0])):
+                best = (hit, p)
         return best[1] if best else None
 
 
-def couplings(rel):
+def couplings(rel, root=None):
+    """(other, test) for each COUPLED pair `rel` belongs to whose other file
+    exists under `root` (every pair when `root` is None)."""
     out = []
     for a, b, t in COUPLED:
         for x, y in ((a, b), (b, a)):
@@ -304,7 +333,8 @@ def couplings(rel):
                 other = y
                 for g in m.groups():
                     other = other.replace("*", g, 1)
-                out.append((other, t))
+                if root is None or os.path.exists(os.path.join(root, other)):
+                    out.append((other, t))
     return out
 
 
@@ -318,11 +348,12 @@ def route(co, rel, branch=None, staged=False):
         r.update(verdict="not-doc", exit=0)
         return r
     branch = branch or co.branch()
-    holders = co.holders(rel)
+    head = getattr(co, "head", None) or ("HEAD" if branch and branch == co.branch() else None)
+    holders = co.holders(rel, head)
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
     r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
-             coupled=couplings(rel), notes=list(co.notes), blind=list(co.blind))
+             coupled=couplings(rel, co.root), notes=list(co.notes), blind=list(co.blind))
     if branch is None or branch == co.default or branch in ("main", "master"):
         verdict, target = "main", (others[0] if len(others) == 1 else here)
     elif len(others) > 1 or (others and branch in holders):
@@ -362,9 +393,9 @@ def text(r, me=None):
     p = r.get("program")
     if p:
         who = ", ".join(p.get("reviewers") or []) or "none declared"
-        lines.append(f"Governed by the {p.get('label') or p.get('name')} program; reviewers: {who}.")
+        lines.append(f"Watched by the {p.get('label') or p.get('name')} program; reviewers: {who}.")
     else:
-        lines.append("No program's governs list in .web-tools.json names it.")
+        lines.append("No program watches it.")
     lines.append(where_line(r))
     for b, why in sorted(r["holders"].items()):
         lines.append(f"  held on {b}: {', '.join(why)}")
@@ -443,6 +474,7 @@ def ci(base, head, branch):
     co = Checkout(".")
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
     co.in_ci = True
+    co.head = head
     rows = [l.split("\t") for l in (git(co.root, "diff", "--name-status", "--find-renames", f"{base}...{head}")
                                     or "").splitlines()]
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""

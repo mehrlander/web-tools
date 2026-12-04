@@ -19,7 +19,7 @@ const { window } = makeWindow({
 window.TOKEN = 'tkn';
 window.GH = StubGH;
 const went = [];
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
                    goTending: (o) => went.push(o) };
 

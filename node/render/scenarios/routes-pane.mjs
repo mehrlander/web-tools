@@ -58,8 +58,8 @@ export default async (page) => {
   const touches = touchesFromGit();
   await page.evaluate(() => {
     window.TOKEN = 'FAKE';
-    window.__shell.estateSeen = true;
-    window.__shell.view = 'routes';
+    window.__app.estateSeen = true;
+    window.__app.view = 'routes';
   });
   await page.waitForTimeout(600);
   await page.evaluate(async ({ touches, prs }) => {

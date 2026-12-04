@@ -1,0 +1,87 @@
+name: Progress digest
+
+# Writes the reflect-progress initiative's digests (python/progress-digest.py)
+# into mehrlander/web-tools-private progress/: yesterday's daily digest, in the
+# owner's time zone, and the ISO week it falls in, which is the week to date
+# until its Sunday. The inquiry that holds the design is web-tools-private
+# tracker/inquiries/reflect-progress-qskjlm.md.
+#
+# No cron here: the scheduled-tasks workflow starts this one through
+# workflow_dispatch when the progress-digest row of web-tools-private's
+# data/design/scheduled-tasks.csv is due (node/test/scheduled-tasks.test.mjs
+# holds that no other workflow carries a schedule). It lives in this public
+# repo for the reason activity-cache.yml gives: free minutes, and the generator
+# is here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'A day to write (YYYY-MM-DD, owner time). Blank is yesterday.'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Write the digests and print them, commit nothing.'
+        type: boolean
+        required: false
+        default: false
+
+# Read-only here. The write goes to web-tools-private through the PAT below.
+permissions:
+  contents: read
+
+concurrency:
+  group: progress-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      # REGISTRY_WRITE_TOKEN selects web-tools-private alone, with contents
+      # write; where it is absent, the read token stands in, as in
+      # activity-cache.yml. The checkout reads the tracker, user calls, notes
+      # and session records the digest joins, and the push below writes progress/.
+      - uses: actions/checkout@v5
+        with:
+          repository: mehrlander/web-tools-private
+          token: ${{ secrets.REGISTRY_WRITE_TOKEN || secrets.ESTATE_CRAWL_TOKEN }}
+          path: private
+
+      - name: Write the digests
+        env:
+          # Pull requests in both repos are read through gh api.
+          GH_TOKEN: ${{ secrets.ESTATE_CRAWL_TOKEN }}
+          INPUT_DAY: ${{ inputs.day }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_DAY" ]; then
+            [[ "$INPUT_DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "day must be YYYY-MM-DD"; exit 1; }
+            day="$INPUT_DAY"
+          else
+            day=$(TZ=America/Los_Angeles date -d yesterday +%F)
+          fi
+          week=$(date -d "$day" +%G-W%V)
+          echo "day=$day" >> "$GITHUB_ENV"
+          echo "week=$week" >> "$GITHUB_ENV"
+          python3 python/progress-digest.py --day "$day" --private private --write
+          python3 python/progress-digest.py --week "$week" --private private --write
+          git -C private status --short progress/
+
+      - name: Commit to web-tools-private main
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          cd private
+          git add progress/
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "progress: digest for $day and week $week"
+          for i in 1 2 3 4; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

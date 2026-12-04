@@ -38,4 +38,10 @@ A file in none of the slots is a residual. As a document about one folder, it be
 
 ## Projects and research
 
-A project or a program is a folder that gathers related work. Its `README.md` states what belongs there. Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.
+A project is a folder that gathers related work, declared under `projects` in the repository's `.web-tools.json` ([manifest.md](manifest.md)). Its `README.md` states what belongs there.
+
+A process organizes recurring work: what starts or paces it, the steps it follows, what it produces and, where useful, how to tell that it is working. Processes nest to any depth. A process is split into sub-processes when its parts start differently, produce different things, or will be measured or improved separately.
+
+A program is a process with its own folder, declared under `programs` in `.web-tools.json` rather than as a project. The folder's `README.md` is the program's charter. The charter lists the files the program is responsible for keeping current, wherever they sit. Its Processes table lists the sub-processes. One long-running Claude session manages the program. The folder's `manager.md` gives that session each sub-process's steps, as the Discovery program's [manager.md](../programs/discovery/manager.md) does. A sub-process that accumulates material can gain its own folder inside the program's folder.
+
+Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.

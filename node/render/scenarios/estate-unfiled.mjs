@@ -19,7 +19,7 @@
 // ESTATE_UNFILED_OPEN=1 unfolds Set aside and Retired, for the second shot.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const ACCOUNT = [
@@ -50,7 +50,7 @@ export default async function (page) {
     const origLs = window.GH.prototype.ls;
     window.GH.prototype.repos = async function () { return ACCOUNT; };
     window.GH.prototype.get = async function (name) {
-      if (/configs\.json$/.test(name) && this.repo === window.__shell.REGISTRY_REPO) {
+      if (/configs\.json$/.test(name) && this.repo === window.__app.REGISTRY_REPO) {
         return { text: JSON.stringify(CONFIGS) };
       }
       return origGet.call(this, name);
@@ -68,7 +68,7 @@ export default async function (page) {
       return origLs.call(this, path);
     };
 
-    window.__shell.goEstate();
+    window.__app.goEstate();
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';

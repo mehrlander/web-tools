@@ -127,7 +127,7 @@ export async function mountMap(window, Alpine) {
       return { text: toCsv(manifest.items) };
     }
   };
-  // No window.__shell in the test, so hasToken() is falsy and the token-gated
+  // No window.__app in the test, so hasToken() is falsy and the token-gated
   // adoption probe never runs; only the public set half loads.
 
   // The Registries tab reads three CSVs, so the kit that parses them has to be in
