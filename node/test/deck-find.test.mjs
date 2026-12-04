@@ -1,0 +1,84 @@
+// kits/deck-find.js — Ctrl+F inside a deck finds in the slide on screen
+// (inquiry view-search-9l12tr, question 3). Pinned here, browser-free: which
+// presses it takes and which it leaves (the session reader's own find, a key
+// a slide already took, the second press), and that it counts the matches in
+// the slide in front and not in a neighbour. Painting is the CSS Custom
+// Highlight API, which jsdom lacks, so nothing here asserts about pixels.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeWindow, loadKit } from './bootstrap.mjs';
+
+const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+const doc = window.document;
+// jsdom lays nothing out; every element counts as on screen, and the track's
+// children answer the centre-line probe by the slide marked `data-front`.
+window.Element.prototype.getClientRects = function () { return [{}]; };
+window.Element.prototype.getBoundingClientRect = function () {
+  if (this.hasAttribute?.('data-front')) return { left: 0, right: 100, width: 100 };
+  if (this.hasAttribute?.('data-slide')) return { left: 100, right: 200, width: 100 };
+  return { left: 0, right: 100, width: 100 };
+};
+window.Element.prototype.scrollIntoView = function () {};
+loadKit('deck-find', { window });
+const DF = window.DeckFind;
+
+function deck({ session = false } = {}) {
+  const el = doc.createElement('div');
+  const track = doc.createElement('div');
+  const front = doc.createElement('section');
+  front.setAttribute('data-front', '');
+  front.textContent = 'alpha beta Alpha gamma alpha';
+  const next = doc.createElement('section');
+  next.setAttribute('data-slide', '');
+  next.textContent = 'alpha alpha alpha';
+  track.append(front, next);
+  el.append(track);
+  if (session) {
+    const f = doc.createElement('input');
+    f.setAttribute('data-conversation-find', '');
+    el.append(f);
+  }
+  doc.body.append(el);
+  window.swipeDeck = { stack: [{}], top: () => ({ el, deck: { track } }) };
+  return el;
+}
+const press = (ev = {}) => {
+  let prevented = false;
+  const e = { key: 'f', ctrlKey: true, defaultPrevented: false, preventDefault() { prevented = true; }, ...ev };
+  return { took: DF.key(e), prevented };
+};
+
+test('Ctrl+F in a deck opens a find bar over the slide in front', async () => {
+  const el = deck();
+  const { took, prevented } = press();
+  assert.equal(took, true);
+  assert.equal(prevented, true);
+  const input = el.querySelector('[data-deck-find] input');
+  assert.ok(input, 'the bar is in the deck');
+  assert.equal(doc.activeElement, input);
+  input.value = 'alpha';
+  input.dispatchEvent(new window.Event('input'));
+  await new Promise(r => setTimeout(r, 220));
+  // Three in the front slide, case-insensitive; the neighbour's three are not counted.
+  assert.equal(DF.state().hits, 3);
+  input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }));
+  assert.equal(DF.state().at, 1);
+  // Pressed again with the field focused, the key is the browser's.
+  assert.equal(press().took, false);
+  DF.close();
+  assert.equal(el.querySelector('[data-deck-find]'), null);
+  assert.equal(DF.state().hits, 0);
+  el.remove();
+});
+
+test('the session reader and a slide that took the key keep it', () => {
+  const s = deck({ session: true });
+  assert.equal(press().took, false, 'the session reader answers Ctrl+F itself');
+  s.remove();
+  const p = deck();
+  assert.equal(press({ defaultPrevented: true }).took, false, 'the PDF stage took it first');
+  assert.equal(press({ shiftKey: true }).took, false);
+  assert.equal(press({ ctrlKey: false }).took, false);
+  p.remove();
+});
