@@ -49,10 +49,11 @@ reserved decision below. The house policy
 [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold)
 (`h:bold`) says how far to involve the owner.
 
-Where a broader step than the one asked serves the goal better, take it. Say in
-the reply what you chose and why. A goal another session hands you in a brief
-or a message also permits a broader step. When you hand a goal to another
-session, permit it a broader step too.
+You may go beyond the step asked when that serves the goal better, for example
+by fixing the cause a step only works around, or by finishing a part of the
+goal the step left out. Say in the reply what you chose and why. A goal another
+session hands you in a brief or a message permits a step beyond the one asked.
+When you hand a goal to another session, permit it a step beyond the one asked.
 
 Reserve these decisions for the owner. Bring each as a prepared proposal with a
 recommendation, as a
@@ -82,7 +83,8 @@ owner's words quoted, in the user call, the commit, and the `## Decisions`
 section of any
 [inquiry record](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/SKILL.md)
 the call serves. A go-ahead lets the work proceed on the recommendation. Any
-session may revisit a go-ahead once the recommendation no longer fits.
+session may revisit a go-ahead when new evidence shows that the recommendation
+no longer serves the goal.
 
 While a reserved decision waits, continue the work it does not block. Propose a
 fix when you find two names for one thing, two files stating one rule, or a
