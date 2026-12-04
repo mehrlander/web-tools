@@ -1807,7 +1807,9 @@ document.addEventListener('click',function(e){
         const at = refForIn(SELECTED, {}, DATA_VIEWER_REPO, full) || ref;
         return load.call(loader, 'https://raw.githubusercontent.com/' + DATA_VIEWER_REPO + '/' + at + '/' + full, opts);
       };
-      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
+      // kits/link-route.js again at the viewer's ref: entry.js booted main's, and
+      // the data view's Map link (mapLink, below) reads this ref's rule.
+      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'kits/link-route.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
       return { loader, host: window.DataViewHost };
     })());
     return dataRuntimes.get(ref);
@@ -1867,6 +1869,12 @@ document.addEventListener('click',function(e){
       dataHost = runtime.host.mount(dataRoot, {
         src: address, text: options.text, gz, base: params.get('base') || '', item: params.get('item'), loader: runtime.loader,
         refFor: (repo, path) => refForIn(SELECTED, {}, repo, path),
+        // A file the app's Map holds links to its entry there, pinned or not:
+        // a pinned link keeps this page (kits/link-route.js, the document rule).
+        mapLink: spec => {
+          const search = window.LinkRoute?.mapSearch?.(spec.repo, spec.path, DATA_VIEWER_REPO);
+          return search ? { href: new URL('../app/' + search, location.href).href, label: window.LinkRoute.place(spec.path).label } : null;
+        },
         onItem: stamp,
         onAddress: item => {
           fragment = window.UrlParams.withKey(fragment, 'item', item);
