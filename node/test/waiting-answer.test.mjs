@@ -230,7 +230,7 @@ test('the call in view rides in the address, so a reload lands back on it, once 
   const [merge, decision] = CALLS, was = [merge.open, decision.open, data.picked.decision, data.moved];
   merge.open = true; decision.open = true;
   window.__app.view = 'calls';
-  const call = () => new URL(window.location.href).searchParams.get('call');
+  const call = () => new URL(window.location.href).searchParams.get('item');
   data.moved = false;
   pick('s1-merge-7'); await tick(40);
   assert.equal(call(), null, 'a row the view selects on its own leaves the address bare');
