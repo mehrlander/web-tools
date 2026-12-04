@@ -52,7 +52,7 @@ reserved decision below. The house policy
 You may go beyond the step asked when that serves the goal better, for example
 by fixing the cause a step only works around, or by finishing a part of the
 goal the step left out. Say in the reply what you chose and why. The permission
-covers a goal another session hands you, and extends to each session you hand a
+covers a goal another session hands you. Extend it to each session you hand a
 goal to.
 
 Reserve these decisions for the owner. Bring each as a prepared proposal with a
@@ -78,9 +78,9 @@ where one fits.
   rebase merge needs the owner's permission, quoted in the merge command.
 
 The owner may approve a recommendation without deciding the question, as in "I
-just want you to keep going". Record such an approval as `Go-ahead`, with the
-owner's words quoted, in the user call, the commit, and the `## Decisions`
-section of any
+just want you to keep going". Record such an approval as `Go-ahead` and quote
+the owner's words. Record it in the user call, in the commit, and in the
+`## Decisions` section of any
 [inquiry record](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/SKILL.md)
 the call serves. A go-ahead lets the work proceed on the recommendation. Any
 session may revisit a go-ahead when new evidence shows that the recommendation
