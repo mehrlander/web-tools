@@ -111,7 +111,7 @@ test('the panel opens at its default height for the width, and keeps a height th
   } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
 });
 
-test('the menu\'s Peek reads into the panel, takes the edge Peek asks for, and putting the panel away ends it', async () => {
+test('the menu\'s Peek reads into the panel, which stays on the bottom edge whatever Peek asks, and putting the panel away ends it', async () => {
   const { d, host } = await mountFab();
   try {
     await d.openPeek(); await tick(3);
@@ -124,7 +124,9 @@ test('the menu\'s Peek reads into the panel, takes the edge Peek asks for, and p
     assert.equal(doc.documentElement.hasAttribute('data-peek-open'), false, 'nor announced one');
     window.Peek.select(doc.body); await tick(1);
     host.querySelector('[data-peek-act="dock"]')?.click(); await tick(2);
-    assert.equal(d.bottomSide, 'top', 'Peek\'s other edge moves the panel');
+    const panel = host.querySelector('[data-fab-bottom]');
+    assert.match(panel.className, /\bbottom-0\b/, 'Peek\'s request for the other edge leaves the panel on the bottom');
+    assert.doesNotMatch(panel.className, /\btop-0\b/);
     assert.equal(d.yShown, 0, 'and the launcher keeps its place');
     d.toggleConsole(); await tick(2);
     assert.equal(d.bottom, 'console', 'the console shares the panel');
