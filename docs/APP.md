@@ -18,7 +18,7 @@ The estate's goals are in [`aims.json`](aims.json), shown in Map → Docs → Pu
 
 ## Product boundary
 
-Views of the estate are built into the app. Views of repository content are app views, declared by the owning repo in `.web-tools.json` ([manifest.md](manifest.md)). A page with its own header and navigation, such as the [budget-drs app](https://github.com/mehrlander/budget-drs/tree/main/app), is a full app ([`fullApp`](manifest-fields.csv)). As an app view it fills the window, with the Web Tools header and sidebar hidden and the FAB kept.
+Views of the estate are built into the app. Views of repository content are app views, declared by the owning repo in `.web-tools.json` ([manifest.md](manifest.md)). A page with its own header and navigation, such as the [budget-drs app](https://github.com/mehrlander/budget-drs/tree/main/app), is a full app ([`fullApp`](manifest-fields.csv)). As an app view it fills the window, with the Web Tools header and sidebar hidden and the [FAB](fab.md) kept.
 
 The app browses and transfers files. `toss-render` runs pages. Artifacts publish snapshots to claude.ai ([artifacts.md](artifacts.md)).
 
