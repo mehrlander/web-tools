@@ -2500,7 +2500,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          :style="{ '--dock-pct': dockPct + '%' }">
     <div class="shrink-0 flex items-center gap-1.5 px-2 py-1 border-b border-base-300">
       <i class="ph text-base text-base-content/70" :class="dockDef?.icon"></i>
-      <select class="select select-ghost select-sm w-auto text-sm font-semibold" data-dock-pick aria-label="The docked view"
+      <select class="select select-ghost select-sm w-auto min-w-28 pe-8 text-sm font-semibold" data-dock-pick aria-label="The docked view"
               @change="setDock($event.target.value)">
         <template x-for="c in dockChoices" :key="c.key">
           <option :value="c.key" :selected="c.key === dock" x-text="c.title"></option>
