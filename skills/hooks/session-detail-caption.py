@@ -34,10 +34,15 @@ holding the session's calls. The changed ones are the files changed against main
 (`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
 are the checkout the project root is in and each folder directly under the
 root that holds a .git, that are documentation, by governing-docs.py beside
-this file (the test warn-governing-docs.sh applies). A
+this file (the test warn-governing-docs.sh applies). After ✍️,
+🌿2 counts the session's branches and links the app's Branches view as a swipe
+deck on them; the count, the deck and the merged-branch rule are
+python/session-render-links.py's branch_mark(), loaded from the repository
+this plugin is a folder of, which asks git and never GitHub (its docstring, THE
+MERGED CACHE). Where that script is absent or fails, the mark is left off. A
 zero count is left off, and so is a part the transcript cannot supply: the time
 before any owner message, the context before any response. The line closes,
-after ✍️, with the Sessions program's emoji (🎙️, its `emoji` in the
+after those, with the Sessions program's emoji (🎙️, its `emoji` in the
 declarations below) linking PROGRAM below, so that every line ends on the
 same mark; ‹⋯› as a code span stands in where the program has no emoji.
 
@@ -691,6 +696,21 @@ def branch_page(repos, counts, cwd):
     return f"{PAGES}branch.html#gh={slug.group(1)}/{slug.group(2)}" + (f"@{branch}" if branch else "")
 
 
+def branch_mark(root):
+    """The 🌿N mark, from session-render-links.py's branch_mark(), or "" on
+    any failure or where that script is not beside this plugin."""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir,
+                          "python", "session-render-links.py")
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_session_render_links", os.path.normpath(script))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.branch_mark(root)
+    except Exception:
+        return ""
+
+
 KILO, DAY, HOUR, MINUTE = "k", "d", "h", "m"
 
 
@@ -801,6 +821,9 @@ def main():
         short = session[:8]
         calls = f"{CALLS}&session={short}" + (f"&call={short}-{call}" if call else "")
         parts.append(f"[✍️{waiting}]({calls})")
+    deck = branch_mark(root)
+    if deck:
+        parts.append(deck)
     parts.append(closing(os.environ))
 
     news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""

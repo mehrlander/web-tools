@@ -401,6 +401,7 @@ node/test/session-overflow-search.test.mjs,behavior,Indexed archived sessions re
 node/test/session-place.test.mjs,behavior,"The session panel's place in an app address: an &at= that does not open the Turns tab on the turn holding that instant, or a tab or turn change the panel does not report to its host, by the ask's instant that reopens it."
 node/test/session-record-hook.test.mjs,behavior,The session recorder finds its declared store even when the project root sits above the checkouts.
 node/test/session-record.test.mjs,behavior,"A sharded session record assembles to its whole form exactly, a middle-row edit included, and is refused when a shard is missing or fails its sha256; shard files never list as records in the crawl or in doc-reads.py."
+node/test/session-render-links.test.mjs,behavior,
 node/test/session-render.test.mjs,behavior,"A session record merges into one ordered conversation and groups into cards small enough to page, each classified ask / answer / work / note, which is the one distinction a reader cannot make by eye."
 node/test/session-repos.test.mjs,behavior,"The Repos tab's fold of session rows per repo and its orbit: an owner-qualified and a bare name counted as two repos, a default branch counted as a branch, companions miscounting shared sessions, or a companion with the larger share drawn further from the hub."
 node/test/session-search-browser.mjs,behavior,Opening a search hit must reach its source exchange and preserve each session query through browser history and adjacent sessions.
