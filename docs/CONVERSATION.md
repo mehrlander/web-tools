@@ -34,8 +34,8 @@
 * **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
 
 * **Session detail caption.** Use the latest line the `session-detail-caption` hook supplied:
-  `` `11/14 10:14am` 💬[22](…/pages/turn.html#id=<short>&at=…) `816k` `1d 2h` [✍️1](…) [`‹⋯›`](…/app/?view=program&program=sessions) ``
-  The stamp is when the hook printed the line, in the owner's time zone. `22` counts the owner's messages and links the turn page for the latest one. `<short>` is the session id's first eight characters. `816k` is the context in tokens. `1d 2h` is the time since the owner's first message. `✍️1` counts documentation edits awaiting the owner's sign-off and links the first of their documentation user calls in the app's calls view. `‹⋯›` links the Sessions program page. On a turn the owner did not start, the hook puts a glyph for what started it inside the count, as `💬[22 ↯](…)` for a PR event.
+  `` `11/14 10:14am` 💬[22](…/pages/turn.html#id=<short>&at=…) `816k` `1d 2h` [✍️1](…) [🎙️](…/app/?view=program&program=sessions) ``
+  The stamp is when the hook printed the line, in the owner's time zone. `22` counts the owner's messages and links the turn page for the latest one. `<short>` is the session id's first eight characters. `816k` is the context in tokens. `1d 2h` is the time since the owner's first message. `✍️1` counts documentation edits awaiting the owner's sign-off and links the first of their documentation user calls in the app's calls view. `🎙️` links the Sessions program page; a program's standing session shows its own program's emoji, linking that program's page. On a turn the owner did not start, the hook puts a glyph for what started it inside the count, as `💬[22 ↯](…)` for a PR event.
 
 ## A reply that changed files
 
