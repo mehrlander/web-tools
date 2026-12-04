@@ -32,8 +32,8 @@ When a path is missing, fetch the file from web-tools main:
 Where the three files give URL templates, substitute the current repo; where
 the current repo's own CLAUDE.md conflicts on a point, the current repo wins.
 
-Documentation edits that wait for the owner's sign-off are held, normally on
-`claude/docs/<folder>` branches, each with an open documentation [user
+Documentation edits waiting for the owner's sign-off are held on a branch,
+normally `claude/docs/<folder>`. Each held edit has an open documentation [user
 call](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md).
 Main does not contain held wording, and the owner may still revise or refuse
 it. Before editing or relying on a document, read the edits
@@ -70,12 +70,12 @@ where one fits.
   unmerged only on the owner's word. Merge with a merge commit. A squash or
   rebase merge needs the owner's permission, quoted in the merge command.
 
-While a reserved decision waits, continue the work it does not block. When the
-work turns up two names for one thing, two files stating one rule, or a stalled
-branch whose work main already holds, propose resolving it. When a comparison
-or a picture would answer a question in fewer words than prose, show it.
+While a reserved decision waits, continue the work it does not block. Propose a
+fix when you find two names for one thing or two files stating one rule. Propose
+closing a stalled branch whose work main already holds. Show a comparison or a
+picture when one answers a question in fewer words than prose.
 
-Delegate to an agent for independent work or heavy reading, not for a check of a
-few tool calls.
+Delegate to an agent for work that runs independently or reads many files. Run
+a check of a few tool calls yourself.
 [review-panel](https://github.com/mehrlander/web-tools/blob/main/skills/review-panel/SKILL.md#cost-and-fit)
 weighs the cost of running several agents at once.
