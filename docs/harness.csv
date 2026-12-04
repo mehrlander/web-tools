@@ -197,6 +197,7 @@ node/render/scenarios/fab-watch.mjs,,node/render/scenarios,123,driver,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
+node/render/scenarios/finder-lists.mjs,,node/render/scenarios,69,driver,,no,no,no
 node/render/scenarios/here-expired-token.mjs,,node/render/scenarios,50,driver,node/render/scenarios/here-stored.mjs,no,no,no
 node/render/scenarios/here-page.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no
