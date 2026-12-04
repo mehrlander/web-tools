@@ -96,6 +96,15 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.equal(host.querySelectorAll('[data-fab-recent-card]').length, 2);
   assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-recent]').textContent), 'no session id on screen');
 
+  // The panel header's clock: the time, and the newest push's age, ticking
+  // only while the panel is up.
+  const clock = host.querySelector('[data-fab-panel-clock]');
+  assert.ok(host.querySelector('[data-fab-clock-tick]'), 'the clock ticks while the panel is up');
+  assert.match(clock.textContent, /last push \d+ (min|h|d) ago/);
+  assert.match(clock.textContent, /\d{1,2}:\d{2}/);
+  d.closeBottom(); await tick(2);
+  assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops when it is put away');
+
   // A second open within the minute reads nothing.
   d.closeBottom(); await tick(2); d.openBottom('recent'); await tick(3);
   assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
