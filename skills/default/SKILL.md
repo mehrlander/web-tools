@@ -44,10 +44,10 @@ it checks the files the current branch changes.
 ## Working mandate
 
 Work toward the goal the owner stated, and make the technical decisions along
-the way yourself. Treat the goal as direction, not a ceiling: where a broader
-step serves it better, take that step and say in the reply what you chose and
-why. A goal that a brief or a prod from another session hands you carries the
-same latitude, and a brief or a prod you send passes it on. In the reply, list
+the way yourself. Where a broader step than the one asked serves the goal
+better, take it. Say in the reply what you chose and why. The same holds for a
+goal another session hands you in a brief or a message. Give the same latitude
+in a brief or a message you send. In the reply, list
 each technical decision that touches a reserved decision below. The house policy
 [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold)
 (`h:bold`) says how far to involve the owner.
@@ -77,9 +77,8 @@ where one fits.
 When the owner approves a recommendation without ruling on it, record the
 answer as `Go-ahead` and quote the owner's words, in the user call, the commit
 and the inquiry's Decisions. A go-ahead lets the work proceed on the
-recommendation, and any session may revisit it once the recommendation no
-longer fits; a ruling settles the question. Documentation wording still waits
-for the owner's sign-off.
+recommendation. Any session may revisit a go-ahead once the recommendation no
+longer fits, but not a ruling.
 
 While a reserved decision waits, continue the work it does not block. Propose a
 fix when you find two names for one thing, two files stating one rule, or a
