@@ -1,5 +1,5 @@
 // A walkthrough stored once and opened by a short id: `#look=<id>` in
-// lib/kits/look.js, `save` in python/look-link.py, and the Walkthroughs list
+// lib/kits/look.js, `save` in python/look-link.py, and the Rendered view's Walkthroughs tab
 // (lib/alpineComponents/looks.js).
 //
 // The registry is stubbed: the kit reads through window.GH with the reader's
@@ -199,17 +199,49 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
   new w.Function(LIST)();
   const L = w.Looks;
   const older = { id: '261130-aaaaaa', intro: '', steps: [{ say: 'Only a note' }], page: 'pages/branch.html', session: 'session_01Ug8CX8EkCAFrqStmn38YoP', made: '2026-11-30T08:00:00Z' };
-  const newer = { id: '261201-bbbbbb', intro: 'The new pill', steps: [{ at: 'a' }, { at: 'b' }], page: 'app/?view=looks', session: '39b6c9ca-9ea0', made: '2026-12-01T08:00:00Z' };
+  const newer = { id: '261201-bbbbbb', intro: 'The new pill', steps: [{ at: 'a' }, { at: 'b' }], page: 'app/?view=rendered', session: '39b6c9ca-9ea0', made: '2026-12-01T08:00:00Z' };
   const none = { id: '261201-cccccc', intro: 'No session', steps: [{ at: 'a' }], page: 'pages/x.html', session: '', made: '2026-12-01T07:00:00Z' };
   const rows = [older, none, newer].sort(L.order).map(L.row);
   assert.deepEqual(rows.map(r => r.id), ['261201-bbbbbb', '261201-cccccc', '261130-aaaaaa']);
   assert.equal(rows[0].title, 'The new pill');
-  assert.equal(rows[0].href, 'https://mehrlander.github.io/web-tools/app/?view=looks#look=261201-bbbbbb');
+  assert.equal(rows[0].href, 'https://mehrlander.github.io/web-tools/app/?view=rendered#look=261201-bbbbbb');
   assert.equal(rows[0].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca');
   assert.equal(rows[0].day, '2026-12-01');
   assert.equal(rows[0].steps, 2);
   assert.equal(rows[1].session, '', 'no session, no link');
   assert.equal(rows[2].title, 'Only a note', 'no intro: the first message');
   assert.equal(rows[2].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01Ug8CX8');
+  w.close();
+});
+
+test('Rendered\'s By page rows link each change to its PR, the target at the merge, its walkthrough there and its session', async () => {
+  const { window: w } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/app/' });
+  new w.Function(readFileSync(path.join(repoRoot, 'lib/kits/page-reach.js'), 'utf8'))();
+  new w.Function(LIST)();
+  const L = w.Looks, R = w.PageReach;
+  const index = R.index([
+    { path: 'lib/alpineComponents/local-work.js', pages: 'web-tools:view/local', kits: '' },
+    { path: 'lib/alpineComponents/fab.js', pages: 'web-tools:view/local;web-tools:pages/branch.html', kits: '' },
+  ], []);
+  const body = '[//]: # (guide)\n## What this PR does\nLocal work reads cleaner.\nWalk: #look=261204-abc\n[//]: # (/guide)\nhttps://claude.ai/code/session_01AbCdEfGh';
+  const out = L.pageRows(R, index, [
+    { number: 9, title: 'Local', merged_at: '2026-12-04T10:00:00Z', merge_commit_sha: 'abcdef1234567890', body, files: ['lib/alpineComponents/local-work.js'] },
+    { number: 8, title: 'FAB', merged_at: '2026-12-03T10:00:00Z', merge_commit_sha: '1111111111112222', body: '', files: ['lib/alpineComponents/fab.js'] },
+  ], [{ id: '261204-zzz', page: 'pages/branch.html', made: '2026-12-02T00:00:00Z', href: 'x' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.rows.map(r => [r.id, r.label, r.view]))), [['view/local', '?view=local', true], ['pages/branch.html', 'branch.html', false]]);
+  const [local, branch] = out.rows;
+  const c = local.changes[0];
+  assert.equal(c.sentence, 'Local work reads cleaner.');
+  assert.equal(c.href, 'https://github.com/mehrlander/web-tools/pull/9');
+  assert.equal(c.pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@abcdef123456:app/index.html&view=local');
+  assert.equal(c.walk, c.pinned + '#look=261204-abc');
+  assert.equal(c.session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01AbCdEf');
+  assert.deepEqual([...local.shared.map(s => s.number)], [8], 'a shared change sits apart under a row that exists');
+  assert.equal(local.shared[0].pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@111111111111:app/index.html&view=local');
+  assert.equal(branch.changes.length, 0);
+  assert.equal(branch.looks.length, 1, 'a page with only a walkthrough still has its row');
+  assert.equal(L.pinnedHref('web-tools:pages/branch.html', 'abc'), 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@abc:pages/branch.html');
+  const card = L.cardHtml(local);
+  assert.ok(card.includes('data-part="own"') && card.includes('data-part="shared"') && !card.includes('data-part="looks"'));
   w.close();
 });
