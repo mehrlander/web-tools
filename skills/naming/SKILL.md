@@ -7,7 +7,7 @@ description: "Lay out a wide field of candidate names for a concept, grouped by 
 
 ## Premise
 
-Effective naming should pinpoint an idea and avoid muddle. A skill can help explore terms to promote focus, attention and retrieval, by scouring possibilities and guarding against internal conflicts that cause confusion.
+Effective naming should pinpoint an idea. A skill can help explore terms to promote focus, attention and retrieval, by scouring possibilities and guarding against internal conflicts that cause confusion.
 
 ## Goal and output
 
