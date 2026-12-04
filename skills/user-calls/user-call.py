@@ -1620,12 +1620,20 @@ class Store:
             top = git(probe, "rev-parse", "--show-toplevel").stdout.decode().strip()
             return top, os.path.relpath(path, top)
         root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-        cands = [root]
-        for base in (root, os.path.dirname(root)):
+        def kids(base):
             try:
-                cands += [os.path.join(base, d) for d in sorted(os.listdir(base))]
+                return [os.path.join(base, d) for d in sorted(os.listdir(base))]
             except OSError:
-                pass
+                return []
+        cands = [root] + kids(root) + kids(os.path.dirname(root))
+        # A linked worktree's siblings may be only other worktrees, so after the
+        # candidates above, also search its main checkout, found from the common
+        # git directory, with that checkout's children and its parent's children.
+        r = git(root, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", check=False)
+        dirs = r.stdout.decode().splitlines() if r.returncode == 0 else []
+        if len(dirs) == 2 and dirs[0] != dirs[1] and os.path.basename(dirs[1]) == ".git":
+            main = os.path.dirname(dirs[1])
+            cands += [main] + kids(main) + kids(os.path.dirname(main))
         for repo in cands:
             r = git(repo, "show", "origin/main:.web-tools.json", check=False)
             try:
