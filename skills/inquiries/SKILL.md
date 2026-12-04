@@ -31,7 +31,11 @@ An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://gi
 
 5. **State the Goal.** The paragraph under the title opens with `Goal:` and one sentence naming the resulting capability or the decision the record ends with. The question and where it arose follow.
 6. **Link related records both ways.** Under `## Related`, name each record step 1 found, with one clause on how it bears. In the same commit, add the new record to each one's `## Related`, with a log entry there.
-7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](../work-caster/SKILL.md) skill; the skill's part 8 names this record. Log the lead's session and the time of the brief. The opener may leave the record at `status: draft` for the lead to complete; the lead sets `status: open` when it takes the record up. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
+7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](../work-caster/SKILL.md) skill; the skill's part 8 names this record. Log the lead's session and the time of the brief.
+
+   The opener may leave the record at `status: draft` for the lead to complete; the lead sets `status: open` when it takes the record up.
+
+   A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
 
 ## Structure
 
@@ -61,7 +65,7 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 
 On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
 
-1. Run `inquiry_check.py state`. For each open record it lists:
+1. Run [`inquiry_check.py state`](inquiry_check.py). For each open record it lists:
    - a missing `Goal:` or `Next:`;
    - a last log entry more than three days old;
    - headings outside the order above;
