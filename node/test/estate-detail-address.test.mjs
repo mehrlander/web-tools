@@ -222,7 +222,8 @@ test('the copyable link names the view and the branch', () => {
   data.openBranchDetail(ROWS[0]);
   const url = data.detailLink();
   assert.match(url, /view=branches/);
-  assert.match(url, /detail=me%2Ftools%40claude%2Ffeat-a/);
+  assert.match(url, /[?&]item=me%2Ftools%40claude%2Ffeat-a/);
+  assert.doesNotMatch(url, /[?&]detail=/);
 });
 
 test('a deep link opens even when the branch list could not be read at all', async () => {
