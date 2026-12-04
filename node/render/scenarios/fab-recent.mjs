@@ -10,8 +10,9 @@
 // list from fixtures/recent-pull-files.json (an empty list for a PR it does not
 // name). The token is a placeholder the routes never check.
 //
-// RECENT_TAP=<n> taps row n after the shot's rows draw and prints where the
-// tap went: `recent-tap: <address>`, the location after an in-app route.
+// RECENT_SEEN=<n,n> marks those PR numbers as already rendered, so the shot
+// shows seen cards and up next moving on. RECENT_TAP=<n> renders card n's first
+// file and prints where the tap went: `recent-tap: <address>`.
 import { readFileSync } from 'node:fs';
 
 const fx = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.meta.url), 'utf8'));
@@ -25,6 +26,9 @@ export default async (page) => {
     for (const p of e.openPRs) p.updatedAt = new Date(Date.parse(p.updatedAt) + shift).toISOString().replace(/\.\d+Z$/, 'Z');
   }
   const body = JSON.stringify(activity);
+  const seen = (process.env.RECENT_SEEN || '').split(',').filter(Boolean);
+  const seenKeys = Object.entries(activity.repos).flatMap(([repo, e]) => e.openPRs
+    .filter(p => seen.includes(String(p.number))).map(p => repo + '#' + p.number + '@' + p.updatedAt));
 
   await page.route(/api\.github\.com\/repos\/mehrlander\/web-tools-private\/contents\/state\/activity\.json/, (route) => {
     const raw = /vnd\.github\.raw/.test(route.request().headers().accept || '');
@@ -39,18 +43,20 @@ export default async (page) => {
   });
 
   await page.waitForFunction(() => document.querySelector('[x-data^="fab("]') && window.Alpine, null, { timeout: 15000 });
-  await page.evaluate(() => {
+  await page.evaluate((k) => {
     try { localStorage.setItem('ghToken', 'FIXTURE'); } catch (e) {}
+    try { localStorage.setItem('wt:recentSeen', JSON.stringify(Object.fromEntries(k.map(x => [x, 1])))); } catch (e) {}
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     d.openBottom('recent');
-  });
+  }, seenKeys);
   await page.waitForFunction(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     return d.recentAt || d.recentError;
   }, null, { timeout: 15000 });
   const state = await page.evaluate(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    return { error: d.recentError, rows: d.recentRows.map(r => r.repo.split('/').pop() + '#' + r.number + ' ' + r.path) };
+    return { error: d.recentError, next: d.recentNext && d.recentNext.number,
+             cards: d.recentCards.map(c => c.repo.split('/').pop() + '#' + c.number + ' ' + c.files.join(',')) };
   });
   console.log('recent-rows: ' + JSON.stringify(state));
   await page.waitForTimeout(400);
@@ -59,7 +65,8 @@ export default async (page) => {
   if (tap != null && tap !== '') {
     await page.evaluate(async (i) => {
       const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-      await d.openRecentRow(d.recentRows[+i]);
+      const c = d.recentCards[+i];
+      await d.openRecentFile(c, c.files[0]);
     }, tap);
     await page.waitForTimeout(1500);
     console.log('recent-tap: ' + await page.evaluate(() => location.pathname + location.search + location.hash));

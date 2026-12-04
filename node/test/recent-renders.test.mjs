@@ -85,26 +85,33 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   d.openBottom('recent');
   await until(() => d.recentAt, 'the Recent tab read the cache');
   assert.equal(d.bottom, 'recent');
-  // The fake lists docs/new.md for every PR, so each gains a document row.
-  assert.deepEqual(d.recentRows.map(r => r.number + ':' + r.path),
-    ['2:pages/b.html', '2:docs/new.md', '9:cem/x.html', '9:docs/new.md', '1:docs/new.md']);
+  // One card per PR, newest push first; the fake lists docs/new.md for every PR.
+  assert.deepEqual(d.recentCards.map(c => c.number + ':' + c.files.join(',')),
+    ['2:pages/b.html,docs/new.md', '9:cem/x.html,docs/new.md', '1:docs/new.md']);
+  assert.equal(d.recentNext.number, 2, 'up next is the newest card not yet rendered');
   assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
   assert.equal(calls.filter(c => c.includes('/files')).length, 3, 'one file list per PR, newest few only');
   await tick(3);
-  assert.equal(host.querySelectorAll('[data-fab-recent-row]').length, 5);
+  assert.equal(host.querySelectorAll('[data-fab-recent-up-next]').length, 1);
+  assert.equal(host.querySelectorAll('[data-fab-recent-card]').length, 2);
+  assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-recent]').textContent), 'no session id on screen');
 
   // A second open within the minute reads nothing.
   d.closeBottom(); await tick(2); d.openBottom('recent'); await tick(3);
   assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
 
-  // A tap: a framed repo's page opens the app on its view, at the branch.
+  // A tap renders through the showing rules, and marks its card seen, so up
+  // next moves on to the newest card still unseen.
   const went = [];
   d.goTarget = (t) => went.push(t);
-  await d.openRecentRow(d.recentRows[2]);
+  const card = (n) => d.recentCards.find(c => c.number === n);
+  await d.openRecentFile(card(9), 'cem/x.html');
   assert.equal(went[0].addr, 'mehrlander/budget-drs@claude/mid:app/view/app.html?view=cem');
-  await d.openRecentRow(d.recentRows[1]);
+  assert.equal(card(9).seen, true);
+  await d.openRecentFile(card(2), 'docs/new.md');
   assert.equal(went[1].url.includes('#data=mehrlander/web-tools@claude/new:docs/new.md'), true);
-  assert.equal(d.recentOpened, d.recentRows[1].key);
+  assert.equal(d.recentOpened, card(2).key);
+  assert.equal(d.recentNext.number, 1, 'with 2 and 9 rendered, 1 is up next');
 
   // Inside the app, a document opens in the app's own file viewer at the
   // branch, and a page goes through the address a dropped render link takes.
@@ -115,13 +122,15 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() { restored++; },
                    dropAddress(link) { dropped = link; return { href: '/app/?app=x', here: true }; } };
   try {
-    await d.openRecentRow(d.recentRows[1]);
+    await d.openRecentFile(card(2), 'docs/new.md');
     assert.match(pushed[0], /\?ref=claude\/new&file=docs\/new\.md$/);
-    await d.openRecentRow(d.recentRows[0]);
+    await d.openRecentFile(card(2), 'pages/b.html');
     assert.match(dropped, /toss-render\.html#gh=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
     assert.equal(pushed[1], '/app/?app=x');
-    assert.equal(restored, 2);
-    assert.equal(went.length, 2, 'neither tap left the app');
+    d.recentGoPage(d.recentBranchPage(card(2)));
+    assert.match(dropped, /pages\/branch\.html#gh=mehrlander\/web-tools&pr=2$/);
+    assert.equal(restored, 3);
+    assert.equal(went.length, 2, 'none of these taps left the app');
   } finally { delete window.__app; window.history.pushState = push; }
 
   // The sidebar's footer carries a button for the tab, which a second tap puts away.
