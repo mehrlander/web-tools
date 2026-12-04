@@ -52,7 +52,7 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 
 - Write `## Questions`, not `## Open questions`.
 - A lead's position answers the Questions one to one, numbered as they are.
-- End every log entry with `Next:` and the next step, opening with who takes it: the owner, the lead, a session by its id, or the session [`.web-tools.json`](../../.web-tools.json) declares for a program, written as `the <Program> standing session`. Write the step again rather than "unchanged". Where the owner takes the step, name the user call that puts it to the owner.
+- End every log entry with `Next:` and the next step, opening with who takes it. Name the owner, the lead, or a session by its id. Name the session that [`.web-tools.json`](../../.web-tools.json) declares for a program as `the <Program> standing session`. Write the step again rather than "unchanged". Where the owner takes the step, name the user call that puts it to the owner.
 - When the Goal is met or nearly met, log the close conditions: what remains and who holds each piece.
 - Close the record when the owner has decided every question and the only open user calls on it are documentation calls. An open decision call, or work other than documentation, keeps it open. To close it, set `status: closed` and `closed:`, list each open documentation call with its pull request under `## Landing`, and log why it closed.
 - Link a term's definition instead of repeating a definitions paragraph in each record.
@@ -71,7 +71,9 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
 
    `inquiry_check.py state` then lists each draft record with its lead and the age of its last log entry. `inquiry_check.py queue` groups each open record's current `Next:` step by the actor its opening words name.
 2. Correct facts directly on `main`: pull request and branch states, as GitHub reports them; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
-3. For an open or draft record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List a record without a lead for the owner. File a user call with the [`user-calls`](../user-calls/SKILL.md) skill for each owner step in `queue` that no open user call covers.
+3. For an open or draft record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List a record without a lead for the owner.
+
+   File a user call with the [`user-calls`](../user-calls/SKILL.md) skill for each owner step in `queue` that no open user call covers.
 4. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, recommending a close for each record whose Goal is met and each that duplicates a tracker task. For each, name where its remaining work goes.
 5. Commit the corrections together, and report the counts and the user call.
 
