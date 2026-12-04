@@ -38,7 +38,7 @@ call](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.
 Main does not contain held wording. The owner may still revise or refuse it.
 Before editing or relying on a document, read the edits
 held for it. `python3 ${CLAUDE_SKILL_DIR}/../hooks/held-edits.py <path>` lists
-those that have an open call, with links to each branch and call; with no path,
+those that have an open call, with links to each branch and call. With no path,
 it checks the files the current branch changes.
 
 ## Working mandate
