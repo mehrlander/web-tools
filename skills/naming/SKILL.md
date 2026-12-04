@@ -9,18 +9,27 @@ description: "Lay out a wide field of candidate names for a concept, grouped by 
 
 Effective naming should pinpoint an idea. A skill can help explore terms to promote focus, attention and retrieval, by scouring possibilities and guarding against internal conflicts that cause confusion.
 
+## Resources
+
+- The glossary of the owner's repositories, in web-tools' `docs/glossary/`: [`terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) has a row per term, and [`senses.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/senses.csv) a row per sense of a term, with its `domain`, its `status`, a retired sense's successor in `replaced_by`, and in `home` the file that defines the sense.
+- [`peeves.csv`](../peeves/peeves.csv), the owner's pet peeves. P10, P12, P13 and P66 concern names.
+- web-tools-private's [`tracker/inquiries/materials/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries/materials) folder, where a study is saved when an inquiry asked for it.
+- The [`naming` agent](../agents/naming.md), which runs this skill as a subagent and returns the study to its caller.
+
+No script. The checks in Process step 3 run with `grep` and `git`.
+
 ## Goal and output
 
 A naming study in four parts, in this order:
 
-1. **The concept**, the sentence from Process step 1, and the distinctions the name must carry.
+1. **The concept**: one sentence saying what the thing is, where it ends and where the name will appear, then the distinctions the name must carry.
 2. **Candidates**, grouped under a heading for each field they come from. Include every candidate the sweep finds worth showing, commonly 20 or more. Each group is a table with the columns Candidate, What it means in its source, and Notes. Notes gives what the word says about the concept, what it gets wrong, and its collisions.
 3. **Ruled out**: each word set aside for a standing collision, with the collision.
 4. **What would separate them**: the axes on which the strongest candidates differ, such as lineage against plainness, or a kind against a size.
 
 The study makes no pick. The owner picks, and approves any new category name bound for a registry column, a file name or a document sessions read (the house policy on [new category names](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt)). A caller who asks for a recommendation gets one after part 4, marked as the caller's request.
 
-When an inquiry asked for the name, save the study in that inquiry's materials, in web-tools-private's [`tracker/inquiries/materials/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries/materials) folder, under the inquiry's id. Otherwise it stays in chat. When the owner picks a name, add a row for it to the glossary's [`senses.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/senses.csv). If the study was saved, put its path in the row's `home` column. That column names the file that defines the sense.
+When an inquiry asked for the name, save the study in the inquiry materials folder, under the inquiry's id. Otherwise it stays in chat. When the owner picks a name, add a row for it to `senses.csv`. If the study was saved, put its path in the row's `home` column.
 
 ## Process
 
@@ -35,8 +44,8 @@ When an inquiry asked for the name, save the study in that inquiry's materials, 
 
    Add the caller's candidates only after the sweep.
 3. **Check each candidate.**
-   - In the glossary's [`terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) and [`senses.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/senses.csv): a sense in another domain is a collision. A sense whose `status` is `retired` names its successor in `replaced_by`.
+   - In the glossary's `terms.csv` and `senses.csv`: a sense in another domain is a collision. Follow a retired sense to its successor.
    - In the files, with `grep -rliw '<term>'` over web-tools and the repository checkouts beside it, skipping `node_modules/` and `dist/`: give the count per repository. Read three hits for the sense each uses.
    - In history, with `git log -S '<term>' --oneline`: a name tried for this concept before, and why it was dropped. In a shallow clone (`git rev-parse --is-shallow-repository` prints `true`), an empty result does not show that the name was never tried.
    - For a file name or an id: a skill, agent, registry or page that already has the name.
-4. **Weigh, without ranking.** Note against each candidate the faults that the owner's naming peeves P10, P12, P13 and P66 in [peeves.csv](../peeves/peeves.csv) record. The art of memory judges a place and its image by three qualities. Note whether each candidate has them: distinct from its neighbours, stable in its order, vivid enough to recall. Move a candidate to Ruled out only for a standing collision.
+4. **Weigh, without ranking.** Note against each candidate the faults that the owner's naming peeves P10, P12, P13 and P66 record. The art of memory judges a place and its image by three qualities. Note whether each candidate has them: distinct from its neighbours, stable in its order, vivid enough to recall. Move a candidate to Ruled out only for a standing collision.
