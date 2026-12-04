@@ -375,12 +375,12 @@ test('with the archive checked out the count links the turn page, wherever the s
   try {
     const entries = [typed('one'), reply(50_000)];
     const app = checkout(s.root, 'app', { changed: 1 });
-    assert.match(caption(s.run(entries)), /^🌿/, 'no archive yet');
+    assert.match(caption(s.run(entries)), /^🗨️/, 'no archive yet');
     // Two folders down from the scratch folder, where the search does not look.
     const far = path.join(s.dir, 'far', 'away');
-    assert.match(caption(s.run(entries, {}, { SESSIONS_STORE: path.join(far, 'sessions') })), /^🌿/, 'a named store that is not there');
+    assert.match(caption(s.run(entries, {}, { SESSIONS_STORE: path.join(far, 'sessions') })), /^🗨️/, 'a named store that is not there');
     store(far);
-    assert.match(caption(s.run(entries)), /^🌿/, 'and not found unnamed');
+    assert.match(caption(s.run(entries)), /^🗨️/, 'and not found unnamed');
     assert.equal(caption(s.run(entries, {}, { SESSIONS_STORE: path.join(far, 'sessions') })),
       `💬[1](${TURN(ago(5 * MIN))}) \`50k\` \`5m\` ${DECK('acme/app@claude/work')}`, 'named by SESSIONS_STORE');
     store(path.join(s.root, 'private'));
@@ -388,7 +388,7 @@ test('with the archive checked out the count links the turn page, wherever the s
     assert.match(caption(s.run(entries, { cwd: app.repo }, { CLAUDE_PROJECT_DIR: app.repo })), /^💬\[1\]\(/, 'a sibling of the root');
     writeFileSync(path.join(s.root, 'private', 'sessions', 'tools', 'on-stop.sh.off'), '');
     rmSync(path.join(s.root, 'private', 'sessions', 'tools', 'on-stop.sh'));
-    assert.match(caption(s.run(entries)), /^🌿/, 'a declared store without its runner is not the archive');
+    assert.match(caption(s.run(entries)), /^🗨️/, 'a declared store without its runner is not the archive');
   } finally { s.done(); }
 });
 
@@ -400,12 +400,12 @@ test('without the archive the count links the branch page of the current checkou
     const app = checkout(s.root, 'app', { changed: 1 });
     const lib = checkout(s.root, 'lib', { changed: 2, branch: 'claude/busy-bell' });
     assert.equal(caption(s.run(entries)),
-      `🌿[1](${PAGES}branch.html#gh=acme/lib@claude/busy-bell) \`50k\` \`5m\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`,
+      `🗨️[1](${PAGES}branch.html#gh=acme/lib@claude/busy-bell) \`50k\` \`5m\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`,
       'from above the checkouts, the one with the most files changed');
     assert.equal(caption(s.run(entries, { cwd: path.join(app.repo, 'src') })),
-      `🌿[1](${PAGES}branch.html#gh=acme/app@claude/work) \`50k\` \`5m\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`, 'the one the working directory is in');
+      `🗨️[1](${PAGES}branch.html#gh=acme/app@claude/work) \`50k\` \`5m\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`, 'the one the working directory is in');
     lib.git('checkout', '-q', '--detach');
-    assert.match(caption(s.run(entries)), /^🌿\[1\]\(\S+branch\.html#gh=acme\/lib\) /, 'a detached HEAD names no branch');
+    assert.match(caption(s.run(entries)), /^🗨️\[1\]\(\S+branch\.html#gh=acme\/lib\) /, 'a detached HEAD names no branch');
   } finally { s.done(); }
 });
 

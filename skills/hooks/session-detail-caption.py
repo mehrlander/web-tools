@@ -123,9 +123,10 @@ out, found as session-record.sh finds it: a checkout among the project root,
 its children and its siblings whose .web-tools.json declares "sessions" and
 whose store holds tools/on-stop.sh, or SESSIONS_STORE, whose checkout is the
 nearest folder above it holding a .git. Without one the count
-links the 🌿 branch page of the current checkout instead: the one the working
-directory is in or, with that directory above the checkouts, the one with the
-most files changed. With no checkout to link either, the count stands alone.
+links the branch page of the current checkout instead, under 🗨️ rather than
+💬 (not 🌿, which is the branch mark's alone): the one the working directory is
+in or, with that directory above the checkouts, the one with the most files
+changed. With no checkout to link either, the count stands alone.
 
 WHEN IT SPEAKS. On UserPromptSubmit, always. On PostToolUse only when the ✍️
 count differs from the one it last printed, so that a reply made after a
@@ -810,7 +811,7 @@ def main():
     else:
         url = branch_page(repos, counts, str(payload.get("cwd") or root))
         if url:
-            glyph = "🌿"
+            glyph = "🗨️"
     shown = counted(count, started_by(event, payload))
     parts = [f"{glyph}[{shown}]({url})" if url else f"{glyph}{shown}"]
     if context:
