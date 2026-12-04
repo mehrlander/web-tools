@@ -24,7 +24,7 @@ export default async (page) => {
     d.open = true;
     d.activeTab = 'render';
     // Hold off the live read, which would clear the seed for want of a token.
-    d._changesFor = d.repo + '|' + d.path;
+    d._changesFor = d.repo + '|' + d.path + '|';
     d.pageChangesNote = '';
     d.pageChanges = rows.map(([number, title, sentence, ago, look], i) => {
       const sha = (i + 1).toString(16).padStart(12, 'a');
@@ -35,7 +35,7 @@ export default async (page) => {
   // A path change resets the list (and the tab may refresh it), so seed again.
   await page.evaluate((rows) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab"]'));
-    d._changesFor = d.repo + '|' + d.path; d.pageChangesNote = ''; d.pageChangesBusy = false;
+    d._changesFor = d.repo + '|' + d.path + '|'; d.pageChangesNote = ''; d.pageChangesBusy = false;
     d.pageChanges = rows.map(([number, title, sentence, ago, look], i) => {
       const sha = (i + 1).toString(16).padStart(12, 'a');
       return { number, title, sentence, ago, sha, ref: 'main@' + sha, walk: look ? '#look=' + look : '' };
