@@ -117,6 +117,7 @@ showing-mechanisms,reaches,recorded,,none,column,yes,,,value,what it does show
 showing-mechanisms,misses,recorded,,value,column,yes,,,value,what it does not show
 showing-mechanisms,use,recorded,,value,column,yes,,,value,when to pick it
 showing-mechanisms,narrative,recorded,,none,column,yes,,,value,"the full account behind the short cells: how to address it, the conditions it holds under, and what was measured"
+routes-paste,gesture,recorded,,value,column,yes,paste;drop;both,,label,"which gesture the surface takes the thing by: a paste, a drop, or both"
 routes-paste,path,recorded,,none,column,yes,,,locator,"the file that implements the behavior; absent on the form-field row, which names a browser behavior rather than one of ours"
 routes-paste,recognizes,recorded,,value,column,yes,,,value,what the surface reads out of the clipboard and acts on
 routes-paste,becomes,recorded,,value,column,yes,,,value,what a recognized paste turns into there
