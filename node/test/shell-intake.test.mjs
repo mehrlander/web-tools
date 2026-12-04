@@ -24,6 +24,7 @@ import { makeShell, page } from './shell.mjs';
 function wired({ view = 'repos', added = [{ name: 'one.md' }] } = {}) {
   const handlers = {};
   const win = { addEventListener: (type, fn) => { (handlers[type] ??= []).push(fn); } };
+  win.dispatchEvent = (e) => { (win.announced ||= []).push(e.detail?.active); return true; };
   const { shell, history, location } = makeShell({ browserStore: { repo: '' }, win });
   const calls = [];
   win.StageIntake = {
@@ -271,6 +272,18 @@ test('a dropped Claude session link opens its deck, as a pasted one does', async
   assert.deepEqual(opened, ['session_01Ug8CXAqWHW6BgX6YjgMpTe']);
   assert.deepEqual(pushed, []);
   assert.equal(calls.length, 0, 'nothing reached the Stage');
+});
+
+test('a link drag announces itself for the FAB, and the drop ends it', async () => {
+  const { fire, win } = linked();
+  await fire('dragenter', linkEvt(''));
+  await fire('dragover', linkEvt(''));
+  assert.deepEqual(win.announced, [true], 'one announcement for the whole drag');
+  await fire('drop', linkEvt(ORIGIN + '/web-tools/app/?view=sessions'));
+  assert.deepEqual(win.announced, [true, false]);
+  const files = wired();
+  await files.fire('dragenter', dragEvt(['Files']));
+  assert.equal(files.win.announced, undefined, 'a file drag is no link drag');
 });
 
 test('plain text naming an app address is text, not a link', async () => {
@@ -566,4 +579,19 @@ test('a framed page hands a link drop to the app unless it keeps the drop', () =
     fire('drop', { dataTransfer: { types: ['Files'] } });
     assert.equal(taken.length, 1, 'files stay the page\'s');
   } finally { console.info = info; }
+});
+
+// The FAB stays a drop target over a page that keeps its drops: the drag is
+// announced, and the page's drop is left alone.
+test('a link drag over a page that keeps its drops still lights the FAB', () => {
+  const { shell, winEvents } = makeShell({ browserStore: { repo: '' } });
+  const on = {};
+  shell.wireFrameDrop({ addEventListener: (t, fn) => { (on[t] ||= []).push(fn); }, location: { href: 'blob:x' } });
+  let prevented = false;
+  on.dragover.forEach(fn => fn({ dataTransfer: { types: ['text/uri-list'] }, defaultPrevented: false,
+    target: { tagName: 'DIV', closest: (sel) => (sel === '[data-own-drop]' ? {} : null) }, preventDefault(){ prevented = true; } }));
+  assert.equal(prevented, false, 'the page keeps the drag');
+  assert.deepEqual(winEvents.map(e => [e.type, e.detail.active]), [['web-tools:link-drag', true]]);
+  shell.endLinkDrag();
+  assert.deepEqual(winEvents.map(e => e.detail.active), [true, false]);
 });

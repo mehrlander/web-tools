@@ -8529,6 +8529,7 @@ function app(){ return {
       this._appDrag++;
       this._dragNote = this.dragNote(e.dataTransfer);
       this._dragLink = this.dragIsLink(e.dataTransfer);
+      if (this._dragLink) this.noteLinkDrag();
     });
     // Without a prevented dragover there is no drop event at all: this line is
     // what makes the window a drop target rather than the browser navigating
@@ -8539,6 +8540,7 @@ function app(){ return {
       if (!mine(e)) return;
       e.preventDefault();
       if (!this._dragNote) this._dragNote = this.dragNote(e.dataTransfer);
+      if (this.dragIsLink(e.dataTransfer)) this.noteLinkDrag();
     });
     // A null relatedTarget means the pointer left the WINDOW, not a child, and
     // the counter must clear rather than decrement: an enter/leave pair that
@@ -8549,6 +8551,7 @@ function app(){ return {
       if (!this._appDrag) { this._dragNote = ''; this._dragLink = false; }
     });
     window.addEventListener('drop', async (e) => {
+      this.endLinkDrag();
       this._appDrag = 0;
       this._dragNote = '';
       this._dragLink = false;
@@ -8642,6 +8645,9 @@ function app(){ return {
     const link = (e) => this.dragIsLink(e.dataTransfer);
     const clear = () => { this._frameDrag = false; this._dragNote = ''; this._dragLink = false; };
     w.addEventListener('dragover', (e) => {
+      // The FAB lights over a page that keeps its drops too: it is the drop
+      // target that stays the app's wherever the page underneath stands.
+      if (link(e)) this.noteLinkDrag();
       if (!link(e) || kept(e)) return;
       e.preventDefault();
       this._frameDrag = true;
@@ -8652,6 +8658,7 @@ function app(){ return {
     w.addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); }, on);
     w.addEventListener('drop', (e) => {
       clear();
+      this.endLinkDrag();
       if (!link(e)) return;
       // Where a page keeps a link drop, the console says which page, so the
       // pages with their own handling can be found and coordinated.
@@ -8660,6 +8667,29 @@ function app(){ return {
       this.takeAppDrop(e.dataTransfer);
     }, on);
     return () => ctl.abort();
+  },
+
+  // A LINK DRAG IN FLIGHT, ANYWHERE IN THE APP, announced for the FAB
+  // (lib/alpineComponents/fab.js), which lights as a drop target for it. The
+  // FAB sits in this document above any framed page, so a drop on it reaches
+  // wireAppDrop and the link rules even where the page under it keeps its own
+  // drops. A drag that leaves without a drop fires nothing reliable here (a
+  // dragend goes to the drag's source, and a window's dragleave also fires on
+  // the way into a frame), so the announcement lapses once dragover, which a
+  // browser repeats about every 350 ms while the pointer is over the window or
+  // a frame, stops arriving.
+  noteLinkDrag(){
+    clearTimeout(this._linkDragT);
+    this._linkDragT = setTimeout(() => this.endLinkDrag(), 700);
+    if (this._linkDragOn) return;
+    this._linkDragOn = true;
+    window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: true } }));
+  },
+  endLinkDrag(){
+    clearTimeout(this._linkDragT);
+    if (!this._linkDragOn) return;
+    this._linkDragOn = false;
+    window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
 
   // WHAT THE CUE CAN HONESTLY SAY MID-DRAG, which is less than it looks.

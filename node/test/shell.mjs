@@ -40,6 +40,9 @@ export function makeShell({ browserStore, search = '', win = {} } = {}) {
                 dispatchEvent: (e) => { events.push(e); return true; }, hidden: false,
                 title: '', ...linkDom() };
   if (!win.addEventListener) win.addEventListener = on(listeners.window);
+  // Window announcements (a link drag in flight, for the FAB), recorded.
+  const winEvents = [];
+  if (!win.dispatchEvent) win.dispatchEvent = (e) => { winEvents.push(e); return true; };
   // The 'toast' store is the function notify() prefers; recording it lets
   // tests assert that a code path SPOKE, not just that it declined to act.
   const toasts = [];
@@ -70,7 +73,7 @@ export function makeShell({ browserStore, search = '', win = {} } = {}) {
   // suite can stage rather than something only a phone can produce.
   const fire = (target, type, ev = {}) =>
     (listeners[target][type] || []).forEach(fn => fn({ type, ...ev }));
-  return { shell: exports.app(), gallery: exports.gallery(), browserStore: store,
+  return { shell: exports.app(), gallery: exports.gallery(), browserStore: store, winEvents,
            win, toasts, history: hist, location: loc, doc, events, listeners, fire };
 }
 
