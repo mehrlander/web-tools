@@ -50,6 +50,7 @@
   ```markdown
   ## What this PR does
   <one sentence: the resulting capability>
+  👁️‍🗨️ [Walkthrough](<page>#look=<id>)
   ## Why this branch exists
   <the problem and the decisions behind the change, in plain prose>
   ## Open threads
@@ -61,7 +62,7 @@
   🌿 [Open the branch](<branch URL>)
   ```
 
-  List only threads still open on this branch, and omit an empty section. Record work left after the branch merges as a topic status (Topic status, below).
+  When the PR changes a page, save a walkthrough of the change with `python3 python/look-link.py save` and link its id on the Walkthrough line, which the page's change list in the FAB sidebar opens at the merge commit; otherwise omit the line. List only threads still open on this branch, and omit an empty section. Record work left after the branch merges as a topic status (Topic status, below).
 
 * **Topic status.** Correct a missing or wrong status of one of the session's [topics](https://github.com/mehrlander/web-tools-private/blob/main/sessions/topics/README.md) with [`topic_correct.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/topic_correct.py) from a web-tools-private checkout. First list the session's topics:
 
