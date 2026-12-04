@@ -31,7 +31,7 @@ An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://gi
 
 5. **State the Goal.** The paragraph under the title opens with `Goal:` and one sentence naming the resulting capability or the decision the record ends with. The question and where it arose follow.
 6. **Link related records both ways.** Under `## Related`, name each record step 1 found, with one clause on how it bears. In the same commit, add the new record to each one's `## Related`, with a log entry there.
-7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](../work-caster/SKILL.md) skill; its part 8 names this record. Log the lead's session and the time of the brief. The opener may leave the record at `status: draft` for the lead to complete; the lead sets `status: open` when it takes the record up. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
+7. **Brief the lead.** Set `lead:` when the owner wants the question coordinated. Write the lead's brief with the [`work-caster`](../work-caster/SKILL.md) skill; the skill's part 8 names this record. Log the lead's session and the time of the brief. The opener may leave the record at `status: draft` for the lead to complete; the lead sets `status: open` when it takes the record up. A session with a position on a record that has a lead sends the position to the lead; on a record without one, it adds the position itself.
 
 ## Structure
 
@@ -69,7 +69,7 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
    - a link to a record not on `main`, and a `## Related` link the linked record does not link back;
    - an open user call whose `inquiry_record` names the record and that `## Decisions` does not list.
 
-   `inquiry_check.py state` then lists each draft record with its lead and the age of its last log entry. `inquiry_check.py queue` lists each open record's current `Next:` step under the actor named by the step's first words. File a user call with the [`user-calls`](../user-calls/SKILL.md) skill for each step `queue` lists under the owner, unless an open user call already puts that step to the owner.
+   `inquiry_check.py state` then lists each draft record with its lead and the age of its last log entry. [`inquiry_check.py queue`](inquiry_check.py) lists each open record's current `Next:` step under the actor named by the step's first words. File a user call with the [`user-calls`](../user-calls/SKILL.md) skill for each step `queue` lists under the owner, unless an open user call already puts that step to the owner.
 2. Correct facts directly on `main`: pull request and branch states, as GitHub reports them; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
 3. For an open or draft record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List a record without a lead for the owner.
 4. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, recommending a close for each record whose Goal is met and each that duplicates a tracker task. For each, name where its remaining work goes.
