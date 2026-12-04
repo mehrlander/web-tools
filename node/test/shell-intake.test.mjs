@@ -523,6 +523,37 @@ test('a fold that throws reports rather than taking the boot down with it', asyn
   assert.equal(toasts[0].cls, 'alert-error');
 });
 
+// A frame's wiring follows its document: a new page in the same Window (or a
+// new Window) is wired again, and the earlier listeners go first, so a drop is
+// taken once. A flag on the window used to skip the new page entirely.
+test('a framed page is re-wired when its document changes, and a drop is taken once', () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  const taken = [];
+  shell.takeAppDrop = (dt) => { taken.push(dt); };
+  const win = (document) => { const ls = [];
+    return { document, AbortController, ls, addEventListener: (type, fn, o) => ls.push({ type, fn, signal: o?.signal }),
+      fire(type, ev) { ls.filter(l => l.type === type && !l.signal?.aborted).forEach(l => l.fn(ev)); } }; };
+  const doc = () => ({ querySelectorAll: () => [] });
+  const frame = { on: {}, addEventListener(t, fn) { this.on[t] = fn; } };
+  const drop = () => ({ dataTransfer: { types: ['text/uri-list'] }, target: { tagName: 'DIV', closest: () => null },
+    defaultPrevented: false, preventDefault(){} });
+  const w1 = win(doc());
+  frame.contentWindow = w1;
+  shell.wireFrame(frame);
+  shell.wireFrame(frame);
+  w1.fire('drop', drop());
+  assert.equal(taken.length, 1, 'wired once, however often the frame is scanned');
+  w1.document = doc();
+  frame.on.load();
+  w1.fire('drop', drop());
+  assert.equal(taken.length, 2, 'a new page in the same Window is wired again, and the old listeners are gone');
+  const w2 = win(doc());
+  frame.contentWindow = w2;
+  shell.wireFrame(frame);
+  w2.fire('drop', drop());
+  assert.equal(taken.length, 3, 'a new Window is wired at the next scan, without waiting for load');
+});
+
 // A link dropped on a framed page goes to the app, unless the page keeps it:
 // a drop the page prevented, one over a field, or one inside `data-own-drop`.
 test('a framed page hands a link drop to the app unless it keeps the drop', () => {
