@@ -58,8 +58,8 @@ where one fits.
   reschedules a recurring job; changes a secret, a token's use or a permission
   rule; or deletes data the owner wrote. Merge any other pull request once its
   checks pass, and name it in the reply. Close another session's pull request
-  unmerged only on the owner's word. Merge with a merge commit. A squash or rebase merge needs the owner's
-  permission, quoted in the merge command.
+  unmerged only on the owner's word. Merge with a merge commit. A squash or
+  rebase merge needs the owner's permission, quoted in the merge command.
 
 While a reserved decision waits, continue the work it does not block. Keep
 looking for ways to align, simplify, resolve and connect: two names for one
