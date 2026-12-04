@@ -1,13 +1,13 @@
 ---
 name: naming
-description: "Lay out a wide field of candidate names for a concept, grouped by the field each comes from, with each checked against the glossary of the owner's repositories and the files that use it, and leave the pick to the owner. Use when a session or the owner asks what to call something, compares names, renames a concept, or is about to name a new category in a registry column, a file name or a document sessions read."
+description: "Lay out a wide field of candidate names for a concept, grouped by the field each comes from. Check each against the glossary of the owner's repositories and the files that use it. Use when a session or the owner asks what to call something, compares names, renames a concept, or is about to name a new category in a registry column, a file name or a document sessions read."
 ---
 
 # naming
 
 ## Premise
 
-Effective naming should pinpoint an idea and avoid muddle. A skill can help explore terms to promote focus, attention and retrieval, by scouring possibilities and guarding against internal conflicts that cause confusion. The owner wants to see the field of possibilities, not one name distilled from it.
+Effective naming should pinpoint an idea and avoid muddle. A skill can help explore terms to promote focus, attention and retrieval, by scouring possibilities and guarding against internal conflicts that cause confusion.
 
 ## Goal and output
 
@@ -20,15 +20,23 @@ A naming study in four parts, in this order:
 
 The study makes no pick. The owner picks, and approves any new category name bound for a registry column, a file name or a document sessions read (the house policy on [new category names](https://mehrlander.github.io/web-tools/app/?view=map&tab=policy&h=salt)). A caller who asks for a recommendation gets one after part 4, marked as the caller's request.
 
-When an inquiry or a task asked for the name, save the study in that record's materials, at `tracker/inquiries/materials/<id>/` in web-tools-private for an inquiry. Otherwise it stays in chat.
+When an inquiry or a task asked for the name, save the study in that record's materials, in web-tools-private's [`tracker/inquiries/materials/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries/materials) folder, under the inquiry's id. Otherwise it stays in chat.
 
 ## Process
 
 1. **State the concept** in one sentence: what the thing is, where it ends, and where the name will appear. List the distinctions the name must carry, such as one of a kind or one of several, a process or its product, a file or what the file describes. Where the caller cannot say which side of a distinction holds, stop and ask the caller which.
-2. **Sweep** widely before narrowing. Collect candidates from plain English, the concept's own discipline (library science, software engineering, law, statistics, editing), neighbouring trades (journalism, archaeology, cartography, medicine), the art of memory and the commonplace book (heads, loci, rooms, images), the platform's vocabulary (Claude Code, GitHub, Git) and the terms the repositories already use. Add the caller's candidates only after the sweep.
+2. **Sweep** widely before narrowing. Collect candidates from these sources:
+   - plain English;
+   - the concept's own discipline, such as library science, software engineering, law, statistics or editing;
+   - neighbouring trades, such as journalism, archaeology, cartography or medicine;
+   - the art of memory and the commonplace book. A head is the subject an excerpt is filed under. A locus is a place in an imagined building where a memory image is set, and a room holds several loci;
+   - the platform's vocabulary: Claude Code, GitHub, Git;
+   - the terms the repositories already use.
+
+   Add the caller's candidates only after the sweep.
 3. **Check each candidate.**
    - In the glossary's [`terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) and [`senses.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/senses.csv): a sense in another domain is a collision. A sense whose `status` is `retired` names its successor in `replaced_by`.
    - In the files, with `grep -rliw '<term>'` over web-tools and the repository checkouts beside it, skipping `node_modules/` and `dist/`: give the count per repository, and read three hits for the sense each uses.
    - In history, with `git log -S '<term>' --oneline`: a name tried for this concept before, and why it was dropped. In a shallow clone (`git rev-parse --is-shallow-repository` prints `true`), an empty result does not show that the name was never tried.
    - For a file name or an id: a skill, agent, registry or page that already has the name.
-4. **Weigh, without ranking.** Note against each candidate the faults that the owner's naming peeves P10, P13 and P66 in [peeves.csv](../peeves/peeves.csv) record: a collision, a metaphor where a literal word exists, a second name for a concept that has one. Note also the qualities the art of memory asks of a place and its image: distinct from its neighbours, stable in its order, vivid enough to recall. Move a candidate to Ruled out only for a standing collision.
+4. **Weigh, without ranking.** Note against each candidate the faults that the owner's naming peeves P10, P12, P13 and P66 in [peeves.csv](../peeves/peeves.csv) record. They are a collision, a metaphor where a literal word exists, and a second name for a concept that has one. Note also the qualities the art of memory asks of a place and its image: distinct from its neighbours, stable in its order, vivid enough to recall. Move a candidate to Ruled out only for a standing collision.
