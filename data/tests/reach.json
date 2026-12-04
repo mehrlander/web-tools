@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "673bfcc9b3c40bfce7835b541fc83bd0a03cf556",
-    "head_sha": "673bfcc9b3c40bfce7835b541fc83bd0a03cf556",
+    "checkout_sha": "b24557f22ea412ae5fb364d81a945c83dd92fc7a",
+    "head_sha": "b24557f22ea412ae5fb364d81a945c83dd92fc7a",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-04T21:28:05.723Z",
+  "finished_at": "2026-12-04T21:38:23.681Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -24260,7 +24260,8 @@
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
         "node/test/notes.test.mjs",
-        "skills/notes/SKILL.md"
+        "skills/notes/SKILL.md",
+        "skills/notes/note.py"
       ],
       "directories": [],
       "missing": [],
