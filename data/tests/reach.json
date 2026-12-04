@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "f386f54387bb049445b6fd662bc62cb86a0a5c08",
-    "head_sha": "f386f54387bb049445b6fd662bc62cb86a0a5c08",
+    "checkout_sha": "ec86e26655fb1931a1dd39d6b1fa29106fa861cf",
+    "head_sha": "ec86e26655fb1931a1dd39d6b1fa29106fa861cf",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-03T22:30:59.040Z",
+  "finished_at": "2026-12-04T00:14:06.942Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -8309,6 +8309,7 @@
         "docs/app-routes.csv",
         "docs/artifacts.md",
         "docs/assistant-branches.csv",
+        "docs/case-studies.md",
         "docs/code-layers.md",
         "docs/column-primitives.md",
         "docs/commit-rules.csv",
@@ -9100,6 +9101,7 @@
         "docs/TRACKER.md",
         "docs/annotation.md",
         "docs/artifacts.md",
+        "docs/case-studies.md",
         "docs/code-layers.md",
         "docs/column-primitives.md",
         "docs/context.md",
@@ -16296,6 +16298,7 @@
         "docs/app-routes.csv",
         "docs/artifacts.md",
         "docs/assistant-branches.csv",
+        "docs/case-studies.md",
         "docs/code-layers.md",
         "docs/column-primitives.md",
         "docs/commit-rules.csv",
@@ -18129,7 +18132,6 @@
         "programs/testing/alternatives/icon.nodes.svg",
         "programs/testing/alternatives/icon.solid.svg",
         "programs/testing/icon.svg",
-        "programs/testing/manager.md",
         "python",
         "python/__pycache__",
         "python/__pycache__/comment-blocks.cpython-314.pyc",
@@ -19638,6 +19640,7 @@
         "docs/app-routes.csv",
         "docs/artifacts.md",
         "docs/assistant-branches.csv",
+        "docs/case-studies.md",
         "docs/code-layers.md",
         "docs/column-primitives.md",
         "docs/commit-rules.csv",
@@ -21471,7 +21474,6 @@
         "programs/testing/alternatives/icon.nodes.svg",
         "programs/testing/alternatives/icon.solid.svg",
         "programs/testing/icon.svg",
-        "programs/testing/manager.md",
         "python",
         "python/__pycache__",
         "python/__pycache__/comment-blocks.cpython-314.pyc",
@@ -25899,7 +25901,9 @@
         "skills/wayback",
         "skills/work-caster"
       ],
-      "missing": [],
+      "missing": [
+        "programs/testing/manager.md"
+      ],
       "opaque": []
     },
     {
@@ -26018,6 +26022,7 @@
         "docs/app-routes.csv",
         "docs/artifacts.md",
         "docs/assistant-branches.csv",
+        "docs/case-studies.md",
         "docs/code-layers.md",
         "docs/column-primitives.md",
         "docs/commit-rules.csv",
@@ -31395,6 +31400,7 @@
         "docs/app-routes.csv",
         "docs/artifacts.md",
         "docs/assistant-branches.csv",
+        "docs/case-studies.md",
         "docs/code-layers.md",
         "docs/column-primitives.md",
         "docs/commit-rules.csv",
@@ -33109,7 +33115,6 @@
         "programs/testing/alternatives/icon.nodes.svg",
         "programs/testing/alternatives/icon.solid.svg",
         "programs/testing/icon.svg",
-        "programs/testing/manager.md",
         "python/annotate/LOG.md",
         "python/annotate/anchors.py",
         "python/annotate/audit-payload.py",
@@ -36326,6 +36331,7 @@
         "docs/TRACKER.md",
         "docs/annotation.md",
         "docs/artifacts.md",
+        "docs/case-studies.md",
         "docs/code-layers.md",
         "docs/column-primitives.md",
         "docs/commit-rules.csv",
@@ -37370,7 +37376,6 @@
         "programs/sessions/README.md",
         "programs/sessions/manager.md",
         "programs/testing/README.md",
-        "programs/testing/manager.md",
         "python/annotate/LOG.md",
         "python/annotate/anchors.py",
         "python/annotate/audit-payload.py",

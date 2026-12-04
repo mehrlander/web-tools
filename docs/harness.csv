@@ -13,7 +13,7 @@ path,role,layer,lines,invocation,callers,emits,named,tested
 .github/workflows/progress-digest.yml,,.github/workflows,88,ci:workflow_dispatch,,yes,no,no
 .github/workflows/refresh-derived.yml,runs the commit hook's repair pass on main after each push and commits what moved,.github/workflows,79,ci:push+workflow_dispatch,,yes,yes,no
 .github/workflows/scheduled-tasks.yml,"the scheduled-tasks workflow: fires hourly and starts each task in web-tools-private's scheduled-tasks registry whose schedule has fired, running the statute check itself and dispatching the other workflows",.github/workflows,89,ci:schedule+workflow_dispatch,,no,yes,yes
-.github/workflows/test.yml,"runs npm test, and holds each changed file to its edit policy, on pull requests and pushes; reports, never commits",.github/workflows,264,ci:pull_request+push+workflow_dispatch,,no,yes,yes
+.github/workflows/test.yml,"runs npm test, and holds each changed file to its edit policy, on pull requests and pushes; reports, never commits",.github/workflows,269,ci:pull_request+push+workflow_dispatch,,no,yes,yes
 .github/workflows/wsl-fetch.yml,"the monthly WSL snapshot errand, started by the scheduled-tasks workflow",.github/workflows,82,ci:workflow_dispatch,,yes,yes,yes
 node/activity-crawl.mjs,"refresh the estate activity cache (state/activity.json in web-tools-private) without a browser, so a merge to main updates the Activity view instead of the cache waiting for whoever opens the app next. A second CALLER of the app's own crawl (lib/kits/activity-crawl.js), not a second crawler. Refuses to run where GraphQL is unavailable, which is every Claude session: two of the crawl's reads are GraphQL and their failure mode is a pass that looks successful and writes a wrong entry",node,348,npm:activity-refresh,.github/workflows/activity-cache.yml,no,no,yes
 node/build/bake.mjs,emit dist/<page>.html: the page's chain inlined into a standalone file,node/build,52,npm:bake,,yes,yes,no
@@ -175,7 +175,7 @@ node/render/scenarios/estate-skills.mjs,,node/render/scenarios,106,driver,,no,no
 node/render/scenarios/estate-snags.mjs,,node/render/scenarios,115,driver,,no,no,no
 node/render/scenarios/estate-surfaces-embed.mjs,"the Surfaces view rendering a kind:embed item, collapsed",node/render/scenarios,81,driver,,no,no,no
 node/render/scenarios/estate-unfiled.mjs,,node/render/scenarios,99,driver,,no,no,no
-node/render/scenarios/fab-bottom-tabs.mjs,,node/render/scenarios,39,driver,,no,no,no
+node/render/scenarios/fab-bottom-tabs.mjs,,node/render/scenarios,60,driver,,no,no,no
 node/render/scenarios/fab-console-cost.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot controls and preview output,node/render/scenarios,93,driver,,no,no,no
 node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scenarios,31,driver,,no,yes,no
@@ -385,7 +385,7 @@ skills/hooks/check-in.py,"has a cloud session schedule a check-in for shortly be
 skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,324,imported,.githooks/commit-msg,no,yes,yes
 skills/hooks/context-size-hint.py,"says, when the user submits a prompt, that the session's context has passed a size band not yet announced and that typing /compact would shrink it; silent below the threshold and within a band already announced",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/default-files-hint.py,"says, when the user submits a prompt, that the default skill files changed since the session last read them and that it should invoke /portable:default and review them; silent when they match",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
-skills/hooks/doc-route.py,,skills/hooks,561,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,no,yes
+skills/hooks/doc-route.py,,skills/hooks,578,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,no,yes
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/held-edits.py,,skills/hooks,211,hook:PreToolUse,,yes,no,yes

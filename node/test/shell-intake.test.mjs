@@ -225,51 +225,15 @@ test('a repo page opens as its app view, its fragment handed to the page', async
     ['/web-tools/app/?app=mehrlander/web-tools:pages/turn.html#id=01ab23cd&at=2026-12-02T17:55']);
 });
 
-test('a page query rides in the fragment, and its ?use= picks the build', async () => {
-  const { shell } = linked();
-  const loc = { href: ORIGIN + '/web-tools/app/', pathname: '/web-tools/app/', search: '' };
-  assert.deepEqual(shell.dropAddress(ORIGIN + '/web-tools/pages/session.html?id=ab&use=feat', loc),
-    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/session.html&use=feat#id=ab', here: false });
-});
-
 // A render link names a page in its #gh=; the drop opens that page's app
 // address, not toss-render as a hub page (the full-app-address inquiry, question 5).
 const TOSS = ORIGIN + '/web-tools/pages/toss-render.html';
-const appLoc = { href: ORIGIN + '/web-tools/app/', pathname: '/web-tools/app/', search: '' };
 
 test('a render link opens the page it names, branch and pin kept, its query in the fragment', async () => {
   const { pushed, fire } = linked();
   await fire('drop', linkEvt(TOSS + '#gh=mehrlander/budget-drs@claude/sharp-faraday-vldker@6167b67b:app/view/app.html?view=revenue&tab=fund-882'));
   assert.deepEqual(pushed,
     ['/web-tools/app/?app=mehrlander/budget-drs@claude/sharp-faraday-vldker@6167b67b:app/view/app.html#view=revenue&tab=fund-882']);
-});
-
-test('a render link to a declared app view opens by its slug; a ref or a view query keeps the address', () => {
-  const { shell } = linked();
-  shell.appViews = [
-    { repo: 'mehrlander/budget-drs', ref: '', path: 'app/view/app.html', slug: 'budget-drs', query: '' },
-    { repo: 'mehrlander/web-tools', ref: '', path: 'pages/doc-growth.html', slug: 'growth', query: 'data=x' },
-  ];
-  assert.deepEqual(shell.dropAddress(TOSS + '#gh=mehrlander/budget-drs:app/view/app.html?view=revenue', appLoc),
-    { href: '/web-tools/app/?app=budget-drs#view=revenue', here: true });
-  assert.deepEqual(shell.dropAddress(TOSS + '#gh=mehrlander/budget-drs@feat:app/view/app.html', appLoc),
-    { href: '/web-tools/app/?app=mehrlander/budget-drs@feat:app/view/app.html', here: true },
-    'a slug cannot carry a ref yet');
-  assert.deepEqual(shell.dropAddress(TOSS + '#gh=mehrlander/web-tools:pages/doc-growth.html', appLoc),
-    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/doc-growth.html', here: true },
-    'a view with a manifest query would ignore the dropped one');
-});
-
-test('a render link\'s ?lib= picks the build; what the address cannot carry opens toss-render as before', () => {
-  const { shell } = linked();
-  assert.deepEqual(shell.dropAddress(TOSS + '?lib=feat#gh=owner/repo:a.html', appLoc),
-    { href: '/web-tools/app/?app=owner/repo:a.html&use=feat', here: false });
-  assert.deepEqual(shell.dropAddress(TOSS + '?w=390#gh=owner/repo:a.html', appLoc),
-    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/toss-render.html#w=390&gh=owner/repo:a.html', here: true },
-    'a width has no app equivalent, so the hub-page path keeps it, as before');
-  assert.deepEqual(shell.dropAddress(TOSS + '#gz=H4sI', appLoc),
-    { href: '/web-tools/app/?app=mehrlander/web-tools:pages/toss-render.html#gz=H4sI', here: true },
-    'a carried page names no repo page');
 });
 
 test('a pinned app address keeps its branch through both spellings the router reads', async () => {
@@ -294,6 +258,19 @@ test('a foreign link, a stage link and an unrelated path still stage', async () 
     assert.ok(calls.some(c => c.kind === 'takeDrop'), url + ' stages');
     assert.equal(shell.view, 'stage');
   }
+});
+
+// The rules themselves are kits/link-route.js's, tabled in link-route.test.mjs.
+// What is pinned here is that the drop reaches them: a link the paste always
+// took now opens from a drop too.
+test('a dropped Claude session link opens its deck, as a pasted one does', async () => {
+  const { shell, calls, fire, pushed } = linked();
+  const opened = [];
+  shell.openSessionByAgent = async (id) => { opened.push(id); return true; };
+  await fire('drop', linkEvt('https://claude.ai/code/session_01Ug8CXAqWHW6BgX6YjgMpTe'));
+  assert.deepEqual(opened, ['session_01Ug8CXAqWHW6BgX6YjgMpTe']);
+  assert.deepEqual(pushed, []);
+  assert.equal(calls.length, 0, 'nothing reached the Stage');
 });
 
 test('plain text naming an app address is text, not a link', async () => {
@@ -531,6 +508,37 @@ test('a fold that throws reports rather than taking the boot down with it', asyn
   assert.equal(shell.view, 'landing', 'a failed arrival must not strand the boot on an empty Stage');
   assert.equal(toasts.length, 1);
   assert.equal(toasts[0].cls, 'alert-error');
+});
+
+// A frame's wiring follows its document: a new page in the same Window (or a
+// new Window) is wired again, and the earlier listeners go first, so a drop is
+// taken once. A flag on the window used to skip the new page entirely.
+test('a framed page is re-wired when its document changes, and a drop is taken once', () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  const taken = [];
+  shell.takeAppDrop = (dt) => { taken.push(dt); };
+  const win = (document) => { const ls = [];
+    return { document, AbortController, ls, addEventListener: (type, fn, o) => ls.push({ type, fn, signal: o?.signal }),
+      fire(type, ev) { ls.filter(l => l.type === type && !l.signal?.aborted).forEach(l => l.fn(ev)); } }; };
+  const doc = () => ({ querySelectorAll: () => [] });
+  const frame = { on: {}, addEventListener(t, fn) { this.on[t] = fn; } };
+  const drop = () => ({ dataTransfer: { types: ['text/uri-list'] }, target: { tagName: 'DIV', closest: () => null },
+    defaultPrevented: false, preventDefault(){} });
+  const w1 = win(doc());
+  frame.contentWindow = w1;
+  shell.wireFrame(frame);
+  shell.wireFrame(frame);
+  w1.fire('drop', drop());
+  assert.equal(taken.length, 1, 'wired once, however often the frame is scanned');
+  w1.document = doc();
+  frame.on.load();
+  w1.fire('drop', drop());
+  assert.equal(taken.length, 2, 'a new page in the same Window is wired again, and the old listeners are gone');
+  const w2 = win(doc());
+  frame.contentWindow = w2;
+  shell.wireFrame(frame);
+  w2.fire('drop', drop());
+  assert.equal(taken.length, 3, 'a new Window is wired at the next scan, without waiting for load');
 });
 
 // A link dropped on a framed page goes to the app, unless the page keeps it:
