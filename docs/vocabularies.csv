@@ -252,3 +252,6 @@ harness-tools,basis,first-use,First use,"The earliest session record that calls 
 harness-tools,basis,docs-only,Documented,The vendor documents the tool and gives no date.,
 harness-limits,basis,observed,Observed,Measured in a session and recorded in docs/environment/.,
 harness-limits,basis,documented,Documented,Stated by the platform documentation.,
+routes-paste,gesture,paste,Paste,"The surface acts on what the clipboard holds when a paste reaches it.",
+routes-paste,gesture,drop,Drop,"The surface acts on what a drag carries when it is dropped there.",
+routes-paste,gesture,both,Paste or drop,"The surface reads a paste and a drop through the same rule.",
