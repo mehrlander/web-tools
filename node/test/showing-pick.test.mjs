@@ -725,3 +725,37 @@ test('the cases the script emits are the toss row\'s, and its glyphs name rows',
   assert.equal(d.mechanism, 'toss');
   assert.ok(cases.includes(d.case));
 });
+
+// THE APP ADDRESS (tracker/inquiries/full-app-address-q2zvuy.md, question 4):
+// a page the manifest declares as an app view or a full app is linked by
+// app/?app=, its query in the fragment; an undeclared page keeps the toss, as
+// does a link the app address cannot carry (--at, ?top, --refs).
+test('a declared page is linked by its app address; an undeclared one keeps the toss', () => {
+  const pin = ['--pin', 'yes', '--branch', 'claude/x'];
+  const d = run('pages/approve.html,pages/branch.html', pin);
+  const by = Object.fromEntries(d.links.map(l => [l.page, l.url]));
+  assert.equal(by['pages/approve.html'], `https://mehrlander.github.io/web-tools/app/?app=approve@claude/x@${Z12}`,
+    'a declared slug is the short form, its ref after it (question 3)');
+  assert.match(by['pages/branch.html'], /pages\/toss-render\.html#gh=/);
+  assert.equal(d.mechanism, 'toss', 'the app frames the same toss, so the row is unchanged');
+  assert.match(run('pages/approve.html', [...pin, '--at', 'tap=x']).links[0].url, /toss-render\.html#gh=/,
+    'a fragment of the page\'s own stays on the toss');
+  assert.match(run('pages/approve.html', [...pin, '--top']).links[0].url, /toss-render\.html\?top#gh=/);
+  assert.match(run('pages/approve.html', [...pin, '--refs', 'mehrlander/home@main']).links[0].url,
+    /toss-render\.html\?refs=/);
+});
+
+test('a framed full app\'s view rides the app address\'s fragment', () => {
+  const dir = framedRepo();
+  const m = JSON.parse(readFileSync(path.join(dir, '.web-tools.json'), 'utf8'));
+  m.pages = [{ path: 'projects/budget-drs/app/view/app.html', appView: true, fullApp: true, slug: 'budget' },
+             { path: 'me/hub:pages/news.html', appView: true }];
+  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify(m));
+  const d = runIn(dir, 'projects/budget-drs/submittal/data.js', ['--query', 'tab=filed']);
+  assert.equal(d.links[0].url, `https://mehrlander.github.io/web-tools/app/?app=budget@${Z12}#view=submittal&tab=filed`);
+  // Without a slug, the page's address.
+  m.pages[0].slug = undefined;
+  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify(m));
+  assert.equal(runIn(dir, 'projects/budget-drs/submittal/data.js').links[0].url,
+    `https://mehrlander.github.io/web-tools/app/?app=mehrlander/home@${Z12}:projects/budget-drs/app/view/app.html#view=submittal`);
+});
