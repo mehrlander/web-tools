@@ -35,7 +35,7 @@ const { window } = makeWindow({
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true,
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools', quickLinks: [], hasToken: () => true,
                    _authState: 'auth', tendingTab: '', tendingItem: '', tendingRepo: '', goTending() {} };
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js', 'lib/kits/branch-status.js', 'lib/kits/surface.js',

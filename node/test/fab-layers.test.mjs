@@ -148,7 +148,7 @@ test('the shell on the window supplies the nav label', async () => {
   const d = await mountFab();
   const shell = { estateCtx: true,
     estateNav: [{ view: 'sessions', views: ['sessions', 'branches'], label: 'Activity' }] };
-  const [L] = d.readLayers({ frames: [], __shell: shell, location: { search: '?view=branches', hash: '' } });
+  const [L] = d.readLayers({ frames: [], __app: shell, location: { search: '?view=branches', hash: '' } });
   assert.equal(L.typeLabel, 'Activity › Branches');
 });
 

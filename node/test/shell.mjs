@@ -40,6 +40,9 @@ export function makeShell({ browserStore, search = '', win = {} } = {}) {
                 dispatchEvent: (e) => { events.push(e); return true; }, hidden: false,
                 title: '', ...linkDom() };
   if (!win.addEventListener) win.addEventListener = on(listeners.window);
+  // Window announcements (a link drag in flight, for the FAB), recorded.
+  const winEvents = [];
+  if (!win.dispatchEvent) win.dispatchEvent = (e) => { winEvents.push(e); return true; };
   // The 'toast' store is the function notify() prefers; recording it lets
   // tests assert that a code path SPOKE, not just that it declined to act.
   const toasts = [];
@@ -57,6 +60,9 @@ export function makeShell({ browserStore, search = '', win = {} } = {}) {
   // The assistant prefixes a pasted bare branch is recognized by, from the
   // boot list too (kits/assistant-mark.js).
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/assistant-mark.js'), 'utf8'))(win);
+  // The rules a dropped or pasted link is read by (kits/link-route.js), boot
+  // list as well; it reads the two kits above at call time.
+  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))(win);
   // And the byte-count rule every size on screen goes through (kits/traffic.js).
   withTraffic(win);
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',
@@ -67,7 +73,7 @@ export function makeShell({ browserStore, search = '', win = {} } = {}) {
   // suite can stage rather than something only a phone can produce.
   const fire = (target, type, ev = {}) =>
     (listeners[target][type] || []).forEach(fn => fn({ type, ...ev }));
-  return { shell: exports.app(), gallery: exports.gallery(), browserStore: store,
+  return { shell: exports.app(), gallery: exports.gallery(), browserStore: store, winEvents,
            win, toasts, history: hist, location: loc, doc, events, listeners, fire };
 }
 

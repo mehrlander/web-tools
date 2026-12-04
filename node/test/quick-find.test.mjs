@@ -82,8 +82,11 @@ const shell = {
   goSearch(opts) { shell._searched.push(opts); },
   goPolicy(id) { shell._went.push('policy:' + id); },
   goMap(tab) { shell._went.push('map:' + tab); },
+  goPages() { shell._went.push('pages'); },
+  goSessions() { shell._went.push('sessions'); },
+  goInquiries() { shell._went.push('inquiries'); },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -622,7 +625,7 @@ test('? lists the lanes and the headings from the tables that drive the box', ()
   assert.equal(about.label, 'How search works');
   data.act(about);
   assert.equal(data.q, '?');
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-kinds', 'guide-keys', 'guide-further']);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-views', 'guide-kinds', 'guide-keys', 'guide-further']);
   const kinds = data.sections.find(s => s.id === 'guide-kinds').rows.map(r => r.label);
   assert.deepEqual(j(kinds), ['Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls']);
   // A short lane row types its prefix, so the guide is also a launcher.
@@ -743,4 +746,109 @@ test('kind: lists every file of that kind, narrows by name, and offers the kind\
   assert.equal(data.sections[0].rows[0].kind, 'go', 'an inquiry opens its view');
   data.q = 'policy:sa';
   assert.deepEqual(j(data.rows.filter(r => r.kind === 'policy').map(r => r.label)), ['h:salt']);
+});
+
+// ── Views by prefix (inquiry view-search-9l12tr, question 4) ────────────────
+
+// Replace seedView for one case, recording what it was asked to type. An
+// earlier case replaced goMap with its own recorder, so the shared one is put
+// back too.
+function spySeed() {
+  shell.goMap = (tab) => shell._went.push('map:' + tab);
+  const seeded = [];
+  const was = data.seedView;
+  data.seedView = (q) => seeded.push(q);
+  return { seeded, restore: () => { data.seedView = was; } };
+}
+
+test('a view prefix opens that view and types the rest into its filter', () => {
+  const spy = spySeed();
+  try {
+    data.q = 'pages:hero';
+    assert.deepEqual(j(data.sections.map(s => s.id)), ['view-pages']);
+    const row = data.rows[0];
+    assert.equal(row.kind, 'view-seed');
+    assert.equal(row.label, 'Filter Pages for "hero"');
+    shell._went = [];
+    data.act(row);
+    assert.deepEqual(j(shell._went), ['pages']);
+    assert.deepEqual(j(spy.seeded), ['hero']);
+    // A Map tab by its own prefix, and a bare prefix only opens the view.
+    data.q = 'glossary:';
+    assert.equal(data.rows[0].label, 'Open Glossary');
+    shell._went = []; spy.seeded.length = 0;
+    data.act(data.rows[0]);
+    assert.deepEqual(j(shell._went), ['map:glossary']);
+    assert.deepEqual(j(spy.seeded), []);
+  } finally { spy.restore(); }
+});
+
+test('search: carries the query into the Search view itself, with no seeding', () => {
+  const spy = spySeed();
+  try {
+    data.q = 'search:wayback';
+    shell._searched = [];
+    data.act(data.rows[0]);
+    assert.deepEqual(j(shell._searched), [{ q: 'wayback' }]);
+    assert.deepEqual(j(spy.seeded), []);
+  } finally { spy.restore(); }
+});
+
+test('a prefix that is also an estate repo short name stays an address', () => {
+  // me/tools is an estate repo, so tools: is its address head, not the Map's
+  // Tools tab.
+  data.q = 'tools:lib/gh-api.js';
+  assert.equal(data.sections[0].id, 'address');
+});
+
+test('session: lists matching sessions in place, above the row that opens Sessions', async () => {
+  const X = window.SessionIndex;
+  window.EstateSearch.reset();
+  FILES['state/sessions.json'] = { rows: [{ id: 'aaaa1111', day: '2026-08-02', ask: 'wayback urls' }] };
+  FILES['state/sessions-index/2026-08.json'] = X.buildShard({
+    aaaa1111: X.tokens('Can you use this api for the wayback urls? the archive prefix query'),
+  });
+  data.q = 'session:archive prefix';
+  await data.searchSessions('archive prefix');
+  const hits = data.rows.filter(r => r.kind === 'session');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].id, 'aaaa1111');
+  const last = data.rows[data.rows.length - 1];
+  assert.equal(last.kind, 'view-seed');
+  assert.equal(last.label, 'Filter Sessions for "archive prefix"');
+  data.q = 'session:nothing at all here';
+  await data.searchSessions('nothing at all here');
+  assert.ok(data.rows.some(r => r.label === 'No session holds it'));
+});
+
+test('an "All" row of a kind lane seeds its tab with the words typed', () => {
+  const spy = spySeed();
+  try {
+    data.q = 'skill:sa';
+    shell._went = [];
+    data.act(data.rows.find(r => r.key === 'skills-all'));
+    assert.deepEqual(j(shell._went), ['map:skills']);
+    assert.deepEqual(j(spy.seeded), ['sa']);
+    data.q = 'h:salt';
+    data.act(data.rows.find(r => r.key === 'h-all'));
+    assert.deepEqual(j(spy.seeded), ['sa', 'salt']);
+  } finally { spy.restore(); }
+});
+
+test('seedView types into the view box on screen and dispatches input', async () => {
+  const doc = window.document;
+  const box = doc.createElement('input');
+  box.setAttribute('data-find-input', '');
+  box.getClientRects = () => [{}];
+  let inputs = 0;
+  box.addEventListener('input', () => inputs++);
+  // Earlier cases acted on rows that seed for real; let their retries lapse.
+  await new Promise(r => setTimeout(r, 2600));
+  doc.body.append(box);
+  try {
+    data.seedView('hero');
+    await new Promise(r => setTimeout(r, 150));
+    assert.equal(box.value, 'hero');
+    assert.equal(inputs, 1);
+  } finally { box.remove(); }
 });

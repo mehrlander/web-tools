@@ -18,7 +18,7 @@
 // scenario is about the chrome around it.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     // The live cache, read 2026-08-28: two repos declare a payload, in two
@@ -40,7 +40,7 @@ export default async function (page) {
       return origGet.call(this, name);
     };
 
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   });
   if (ok !== true) throw new Error('map-growth scenario: ' + ok);
