@@ -575,6 +575,7 @@ node/test/visit-log.test.mjs,behavior,"The visit log's allowlist: a row is re-mi
 node/test/waiting-answer.test.mjs,behavior,"Answering a call in the Waiting view: one tap must not write, the answer must land beside the call and on its PR, the card must say what moved since filing without counting an older close, the expander must open the same cards in the deck, and a session filter must hold one session's calls until its chip drops it."
 node/test/wake-quiet-hint.test.mjs,behavior,"The wake hint in both directions: echoes and green rollups are told to stay silent, and a failing check or unknown kind never is."
 node/test/warn-governing-docs.test.mjs,behavior,"The critic-list reminder speaking at the wrong time: a critic list's added or changed entries not named, named twice a session, or a changed entry not sent to a user call."
+node/test/watch-feed.test.mjs,behavior,
 node/test/webkit-reload-isolate.mjs,behavior,"Which ingredient of top mode WebKit's page death at a reload after Back needs: the launcher's document.write, the page write, the reload before Back, the app, or the reload itself."
 node/test/windows-names.test.mjs,behavior,"A tracked path Windows refuses (a character in <>:""\\|?*, a trailing dot or space, or a reserved device name), which fails every checkout of this repo on the Lenovo."
 node/test/word-select-touch.mjs,behavior,"Word selection survives touch input, which no jsdom event can reproduce."
