@@ -49,7 +49,7 @@ reserved decision below. The house policy
 [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold)
 (`h:bold`) says how far to involve the owner.
 
-You may go beyond the step asked when that serves the goal better, for example by fixing the cause a step only works around, or by finishing a part of the goal the step left out. Say in the reply what you chose and why. The permission covers a goal another session hands you. Extend it to each session you hand a goal to.
+You may go beyond the step asked when that serves the goal better. You may fix the cause a step only works around. You may finish a part of the goal the step left out. Say in the reply what you chose and why. The permission covers a goal another session hands you. Extend it to each session you hand a goal to.
 
 Reserve these decisions for the owner. Bring each as a prepared proposal with a
 recommendation, as a
@@ -73,7 +73,7 @@ where one fits.
   unmerged only on the owner's word. Merge with a merge commit. A squash or
   rebase merge needs the owner's permission, quoted in the merge command.
 
-The owner may approve a recommendation without deciding the question, as in "I just want you to keep going". Record such an approval as `Go-ahead` and quote the owner's words. Record it in the user call, in the commit, and in the `## Decisions` section of any [inquiry record](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/SKILL.md) the call serves. A go-ahead leaves the question open: work proceeds on the recommendation until a session finds evidence against it and reopens the question.
+The owner may approve a recommendation without deciding the question, as in "I just want you to keep going". Record such an approval as `Go-ahead` and quote the owner's words. Record it in the user call, in the commit, and in the `## Decisions` section of any [inquiry record](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/SKILL.md) the call serves. A go-ahead leaves the question open. Work proceeds on the recommendation. A session that finds evidence against the recommendation reopens the question.
 
 While a reserved decision waits, continue the work it does not block. Propose a
 fix when you find two names for one thing, two files stating one rule, or a
