@@ -14,8 +14,9 @@ whose `about` is `note:<id>`.
 
 The store is found the way the session recorder finds its own: a checkout whose
 .web-tools.json on origin/main declares "notes" (a path relative to that
-checkout), searched in the project root, its children and its siblings.
---store overrides.
+checkout), searched in the project root, its children and its siblings, and
+then the same way from the top of the checkout holding this script. --store
+overrides.
 
 Writes land on the store's origin/main by git plumbing, never through the
 working tree, so the checkout can sit on any branch. A push that loses a race
@@ -81,16 +82,19 @@ def git(repo, *args, env=None, check=True):
     return r
 
 
-def find_store(explicit):
-    """(checkout, store path relative to it). The store is a folder in a checkout."""
-    if explicit:
-        path = os.path.abspath(explicit)
-        probe = path
-        while not os.path.isdir(probe):   # the folder may not exist before the first note
-            probe = os.path.dirname(probe)
-        top = git(probe, "rev-parse", "--show-toplevel").stdout.strip()
-        return top, os.path.relpath(path, top)
-    root = os.path.abspath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+def checkout_top(path):
+    """The top of the git checkout holding path, by its .git entry, or None."""
+    while True:
+        if os.path.exists(os.path.join(path, ".git")):
+            return path
+        parent = os.path.dirname(path)
+        if parent == path:
+            return None
+        path = parent
+
+
+def search_store(root, seen):
+    """(checkout, store) from root, its children and its parent's children, or None."""
     cands = [root]
     for base in (root, os.path.dirname(root)):
         try:
@@ -100,7 +104,7 @@ def find_store(explicit):
     # Working declarations are cheap hints, never authority over origin/main.
     # Most neighboring paths are files or unrelated folders; avoid launching
     # Git for each one before looking at a plausible store.
-    candidates, working, seen = [], {}, set()
+    candidates, working = [], {}
     for repo in cands:
         if not os.path.isdir(repo):
             continue
@@ -131,6 +135,32 @@ def find_store(explicit):
             continue
         if isinstance(declared, str) and declared:
             return repo, declared.strip("/")
+    return None
+
+
+def find_store(explicit):
+    """(checkout, store path relative to it). The store is a folder in a checkout."""
+    if explicit:
+        path = os.path.abspath(explicit)
+        probe = path
+        while not os.path.isdir(probe):   # the folder may not exist before the first note
+            probe = os.path.dirname(probe)
+        top = git(probe, "rev-parse", "--show-toplevel").stdout.strip()
+        return top, os.path.relpath(path, top)
+    root = os.path.abspath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    # The project root comes first. A script run from inside a checkout (as
+    # skills/tend/findings.py is, from skills/tend) would reach only that
+    # folder's neighbors, so the checkout holding this file, and its siblings,
+    # are searched next, after every candidate of the project root.
+    tiers = [root]
+    own = checkout_top(os.path.dirname(os.path.abspath(__file__)))
+    if own:
+        tiers.append(own)
+    seen = set()
+    for base in tiers:
+        found = search_store(base, seen)
+        if found:
+            return found
     raise SystemExit("note.py: no checkout declares a notes store (.web-tools.json \"notes\"); "
                      "attach the store repo or pass --store")
 

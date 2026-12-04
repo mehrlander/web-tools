@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -83,6 +83,23 @@ test('the store is found by the declaration on main, whatever branch the checkou
   git(path.join(root, 'store'), 'rm', '-rqf', '.');
   const r = spawnSync('python3', [NOTE, 'show', 'mehrlander/web-tools#803'],
     { env: { ...ENV, CLAUDE_PROJECT_DIR: root }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Merged cleanly\./);
+});
+
+test('the store is found beside the checkout holding note.py, when run from deep inside that checkout', () => {
+  // As skills/tend/findings.py runs: from skills/tend, with the store's checkout
+  // beside the one holding the script, and no project directory to start from.
+  const estate = path.join(tmp, 'estate');
+  git(tmp, 'clone', '-q', 'origin.git', 'estate/store');
+  const tools = path.join(estate, 'tools');
+  mkdirSync(path.join(tools, 'skills', 'notes'), { recursive: true });
+  mkdirSync(path.join(tools, 'skills', 'tend'), { recursive: true });
+  git(tools, 'init', '-q');
+  copyFileSync(NOTE, path.join(tools, 'skills', 'notes', 'note.py'));
+  const { CLAUDE_PROJECT_DIR, ...env } = ENV;
+  const r = spawnSync('python3', [path.join('..', 'notes', 'note.py'), 'show', 'mehrlander/web-tools#803'],
+    { cwd: path.join(tools, 'skills', 'tend'), env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Merged cleanly\./);
 });
