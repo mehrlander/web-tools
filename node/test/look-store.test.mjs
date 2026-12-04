@@ -217,6 +217,7 @@ test('the Walkthroughs list reads the folder newest first, each row opening its 
 test('Rendered\'s By page rows link each change to its PR, the target at the merge, its walkthrough there and its session', async () => {
   const { window: w } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/app/' });
   new w.Function(readFileSync(path.join(repoRoot, 'lib/kits/page-reach.js'), 'utf8'))();
+  new w.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
   new w.Function(LIST)();
   const L = w.Looks, R = w.PageReach;
   const index = R.index([
