@@ -130,6 +130,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['branches', (s) => { s.detailSpec = 'mehrlander/web-tools@main'; }, 'detail', 'mehrlander/web-tools@main'],
     ['branches', (s) => { s.deckSpec = 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'; }, 'branches', 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'],
     ['calls', (s) => { s.waitingCall = '2708d02c-close-four-tasks'; }, 'call', '2708d02c-close-four-tasks'],
+    ['calls', (s) => { s.waitingGroup = 'branch'; }, 'group', 'branch'],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
   ];
