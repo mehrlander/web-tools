@@ -51,9 +51,9 @@ reserved decision below. The house policy
 
 You may go beyond the step asked when that serves the goal better, for example
 by fixing the cause a step only works around, or by finishing a part of the
-goal the step left out. Say in the reply what you chose and why. A goal another
-session hands you in a brief or a message permits a step beyond the one asked.
-When you hand a goal to another session, permit it a step beyond the one asked.
+goal the step left out. Say in the reply what you chose and why. The permission
+covers a goal another session hands you, and extends to each session you hand a
+goal to.
 
 Reserve these decisions for the owner. Bring each as a prepared proposal with a
 recommendation, as a
