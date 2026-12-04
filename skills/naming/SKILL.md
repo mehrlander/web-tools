@@ -11,7 +11,7 @@ Effective naming should pinpoint an idea. A skill can help explore terms to prom
 
 ## Resources
 
-- The glossary of the owner's repositories, in web-tools' `docs/glossary/`. [`terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) has a row per term. [`senses.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/senses.csv) has a row per sense; its columns include `domain`, `status`, `replaced_by` (a retired sense's successor) and `home` (the file that defines the sense).
+- The glossary of the owner's repositories, in web-tools' `docs/glossary/`. [`terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) has a row per term. [`senses.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/senses.csv) has a row per sense, one meaning of a term in one domain; its columns include `domain`, `status`, `replaced_by` (a retired sense's successor) and `home` (the file that defines the sense).
 - [`peeves.csv`](../peeves/peeves.csv), the owner's pet peeves, a row per peeve; Process step 4 names the ones about names.
 - web-tools-private's [`tracker/inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries) folder. Each inquiry there records one open question that several sessions take positions on. Supporting files go in `materials/<inquiry id>/`.
 - The [`naming` agent](../agents/naming.md), which runs this skill as a subagent and returns the study to its caller.
