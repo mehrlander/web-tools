@@ -152,3 +152,17 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.equal(d.bottom, '');
   window.GH = Real;
 });
+
+test('cards follow one session: only the PRs whose commits name it', () => {
+  const { cards } = R.cards(repos, { follow: 'https://claude.ai/code/session_01AbCdEfGh' });
+  assert.deepEqual(cards.map(c => c.number), [2]);
+  assert.deepEqual(R.cards(repos, { follow: 'https://claude.ai/code/session_none' }).cards, []);
+});
+
+test('label names SKILL.md and README.md by their folder, and anything else by its name', () => {
+  assert.equal(R.label('skills/user-calls/SKILL.md'), 'skills/user-calls');
+  assert.equal(R.label('plugins/h/skills/tasks/SKILL.md'), 'skills/tasks');
+  assert.equal(R.label('docs/envelopes/README.md'), 'docs/envelopes');
+  assert.equal(R.label('README.md'), 'README.md');
+  assert.equal(R.label('pages/index.html'), 'index.html');
+});
