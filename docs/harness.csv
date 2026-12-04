@@ -184,6 +184,7 @@ node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scena
 node/render/scenarios/fab-guide.mjs,the fab's Render tab seeded token-free so the guide pane renders,node/render/scenarios,144,driver,,no,no,no
 node/render/scenarios/fab-item-notes.mjs,Checks item and page note targeting with fixture writes plus failed saves and phone keyboard geometry.,node/render/scenarios,101,driver,,no,no,no
 node/render/scenarios/fab-menu.mjs,"The launcher's long-press menu on the app: its three built-in rows, one line each, and the app answering as a stage host so its paste stays in place.",node/render/scenarios,39,driver,,no,no,no
+node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,75,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
@@ -201,6 +202,7 @@ node/render/scenarios/here-page.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/inbox-demo.mjs,the inbox resolution with the armed redirect button on screen,node/render/scenarios,36,driver,,no,no,no
 node/render/scenarios/inquiries-group.mjs,,node/render/scenarios,13,driver,,no,no,no
+node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,no,no,yes
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,no,no,no
 node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered headlessly with seeded rows,node/render/scenarios,67,driver,,no,no,no
 node/render/scenarios/kind-labels-the-aim.mjs,the aim menu labelling itself from the declared kind,node/render/scenarios,53,driver,,no,no,no
@@ -278,6 +280,7 @@ node/render/scenarios/session-list.mjs,"seed a token and wait for the list's own
 node/render/scenarios/session-table.mjs,"the Sessions pane's Table tab at any of its three grains, seeded from a sibling web-tools-private checkout where there is one and from invented rows where there is not; LATE=1 seeds the rows after the mount instead of before it, which is the order the app boots in and the only one that shows a table left empty by late-arriving rows",node/render/scenarios,166,driver,,no,no,no
 node/render/scenarios/session-topic-card.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/session-topics.mjs,,node/render/scenarios,81,driver,,no,no,no
+node/render/scenarios/sheet-cell-links.mjs,,node/render/scenarios,125,driver,,no,no,no
 node/render/scenarios/shortcut-log-app-view.mjs,,node/render/scenarios,75,driver,,no,no,no
 node/render/scenarios/showing-paste-rows.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/sidebar-compare.mjs,,node/render/scenarios,194,driver,,no,no,yes
