@@ -71,11 +71,11 @@ On a [`tend`](../tend/SKILL.md) pass, or when asked to tend the inquiries:
 
    `inquiry_check.py state` then lists each draft record with its lead and the age of its last log entry. `inquiry_check.py queue` groups each open record's current `Next:` step by the actor its opening words name.
 2. Correct facts directly on `main`: pull request and branch states, as GitHub reports them; `branch:` values; broken links; missing reciprocal Related entries. In each record changed, log the date, what tending changed, and `Next:`. Leave the Goal, Positions and Decisions as written; where one is stale, say so in the log entry.
-3. For an open or draft record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List a record without a lead for the owner. For each step `queue` lists under the owner that no open user call carries, file one with the [`user-calls`](../user-calls/SKILL.md) skill.
+3. For an open or draft record whose last log entry is more than three days old, send its lead one line naming the record and its last `Next:`. List a record without a lead for the owner. File a user call with the [`user-calls`](../user-calls/SKILL.md) skill for each owner step in `queue` that no open user call carries.
 4. File one user call of kind `decision` with the [`user-calls`](../user-calls/SKILL.md) skill, recommending a close for each record whose Goal is met and each that duplicates a tracker task. For each, name where its remaining work goes.
 5. Commit the corrections together, and report the counts and the user call.
 
 ## Bundled
 
-- [`inquiry_check.py`](inquiry_check.py): `related`, `state`, `mint`, `queue` and `pending <session>` (the drafts that session leads and the open records whose current `Next:` names it), run in a web-tools-private checkout, or in a web-tools checkout with a web-tools-private checkout beside it; `--offline` skips GitHub, `--json` prints JSON.
+- [`inquiry_check.py`](inquiry_check.py): `related`, `state`, `mint`, `queue` and `pending <session>`. `pending` lists the drafts a session leads and the open records whose current `Next:` names it. Run the script in a web-tools-private checkout, or in a web-tools checkout with a web-tools-private checkout beside it; `--offline` skips GitHub, `--json` prints JSON.
 - [`inquiry-pending.py`](../hooks/inquiry-pending.py): a SessionStart hook that prints `pending` for the starting session at start, on resume and after a compaction, each line with the record's Goal and its `Next:`.
