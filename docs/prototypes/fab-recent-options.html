@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recent tab: three layouts</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<script>
+// Populated sketches for the FAB bottom panel's Recent tab (web-tools#1760).
+// The rows are node/render/fixtures/recent-activity.json and recent-pull-files.json
+// grouped by pull request; #1757 is marked as already rendered. #a, #b or #c picks
+// the layout; the body stands for the panel's content area.
+window.PRS = [{"repo":"web-tools","number":1757,"title":"One resolver for a dropped or pasted link","branch":"claude/link-route","ago":"25m","draft":true,"files":["app/index.html","docs/link-routes.csv"]},{"repo":"web-tools","number":1583,"title":"Docs held: skills/user-calls","branch":"claude/docs/skills.user-calls","ago":"40m","draft":true,"files":["skills/user-calls/SKILL.md"]},{"repo":"web-tools","number":1579,"title":"Docs held: docs/envelopes","branch":"claude/docs/docs.envelopes","ago":"40m","draft":true,"files":["docs/envelopes/user-call.md"]},{"repo":"web-tools","number":1693,"title":"Docs held: skills/inquiries","branch":"claude/docs/skills.inquiries","ago":"41m","draft":true,"files":["skills/inquiries/SKILL.md"]},{"repo":"web-tools","number":1755,"title":"Calls view groups by inquiry; Inquiries view lists the calls naming a record","branch":"claude/calls-by-inquiry","ago":"52m","draft":true,"files":["app/index.html"]},{"repo":"web-tools","number":1753,"title":"programs: watches replaces governs, read across repositories","branch":"claude/programs-watches","ago":"5h","draft":true,"files":["programs/alignment/current/boundaries.html"]},{"repo":"budget-drs","number":81,"title":"App: write the route inside a toss frame, so the Web Tools app can relay it","branch":"claude/toss-route-writes","ago":"11h","draft":false,"files":["app/view/app.html"]},{"repo":"web-tools-private","number":241,"title":"Document the Harness and Sessions process improvement exercise","branch":"codex/harness-sessions-exercise","ago":"3d","draft":true,"files":["research/2026-11-29-harness-sessions/map.html"]}];
+window.SEEN = new Set([1757]);
+document.addEventListener('alpine:init', () => Alpine.data('sk', () => ({
+  layout: (location.hash.slice(1) || 'a'),
+  prs: window.PRS.map(p => ({ ...p, seen: window.SEEN.has(p.number) })),
+  get next() { return this.prs.find(p => !p.seen); },
+  get rest() { return this.prs.filter(p => p !== this.next); },
+  name(f) { return f.split('/').pop(); },
+  dir(f) { return f.split('/').slice(0, -1).join('/'); },
+  icon(f) { return /\.html?$/.test(f) ? 'ph-browser' : /\.md$/.test(f) ? 'ph-file-text' : 'ph-table'; },
+  day(p) { return /m$/.test(p.ago) || parseInt(p.ago) < 8 && /h$/.test(p.ago) ? 'Last hours' : /h$/.test(p.ago) ? 'Today' : 'Earlier'; },
+  get days() { return ['Last hours', 'Today', 'Earlier'].map(d => ({ d, prs: this.prs.filter(p => this.day(p) === d) })); },
+})));
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="bg-base-100 text-base-content" x-data="sk()">
+<template x-if="layout === 'a'">
+  <!-- A. Up next, then the queue: one featured card, the rest as a grid of PR cards. -->
+  <div class="p-3 grid gap-3 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] items-start">
+    <section class="rounded-box border-2 border-primary/40 bg-primary/5 p-4 flex flex-col gap-3" x-show="next">
+      <div class="flex items-center gap-2 text-sm text-primary font-semibold"><i class="ph ph-arrow-circle-right text-lg"></i>Up next<span class="ml-auto font-normal text-base-content/60 font-mono text-xs" x-text="next.ago + ' ago'"></span></div>
+      <h2 class="text-lg font-semibold leading-snug" x-text="next.title"></h2>
+      <div class="text-sm text-base-content/60 flex gap-2 flex-wrap"><span x-text="next.repo"></span><span class="font-mono" x-text="next.branch"></span></div>
+      <div class="flex flex-col gap-2">
+        <template x-for="f in next.files" :key="f">
+          <button class="btn btn-primary justify-start gap-2"><i class="ph ph-play"></i><span x-text="'Render ' + name(f)"></span><span class="font-mono text-xs opacity-70 truncate" x-text="dir(f)"></span></button>
+        </template>
+      </div>
+      <div class="flex gap-1 border-t border-base-300 pt-2">
+        <button class="btn btn-ghost btn-sm gap-1"><i class="ph ph-git-pull-request"></i>Pull request</button>
+        <button class="btn btn-ghost btn-sm gap-1"><i class="ph ph-git-branch"></i>Branch</button>
+        <button class="btn btn-ghost btn-sm gap-1"><i class="ph ph-chat-circle-text"></i>Session</button>
+      </div>
+    </section>
+    <section class="grid gap-2 grid-cols-[repeat(auto-fill,minmax(19rem,1fr))]">
+      <template x-for="p in rest" :key="p.number">
+        <article class="rounded-box border border-base-300 p-3 flex flex-col gap-2" :class="p.seen ? 'opacity-60' : ''">
+          <div class="flex items-start gap-2"><h3 class="font-medium leading-snug flex-1" x-text="p.title"></h3><span class="font-mono text-xs text-base-content/60 shrink-0" x-text="p.ago"></span></div>
+          <div class="text-xs text-base-content/60 flex gap-2 items-center"><i x-show="p.seen" class="ph ph-check-circle text-success"></i><span x-text="p.repo"></span><span class="font-mono truncate" x-text="p.branch"></span></div>
+          <div class="flex flex-wrap gap-1">
+            <template x-for="f in p.files" :key="f"><button class="btn btn-sm btn-outline gap-1"><i class="ph" :class="icon(f)"></i><span x-text="name(f)"></span></button></template>
+          </div>
+          <div class="flex gap-1 mt-auto text-base-content/60"><button class="btn btn-ghost btn-xs btn-square"><i class="ph ph-git-pull-request"></i></button><button class="btn btn-ghost btn-xs btn-square"><i class="ph ph-git-branch"></i></button><button class="btn btn-ghost btn-xs btn-square"><i class="ph ph-chat-circle-text"></i></button></div>
+        </article>
+      </template>
+    </section>
+  </div>
+</template>
+<template x-if="layout === 'b'">
+  <!-- B. Lanes by recency: columns for the last hours, today and earlier, newest at the top of each. -->
+  <div class="p-3 grid gap-3 md:grid-cols-3 items-start">
+    <template x-for="col in days" :key="col.d">
+      <section class="flex flex-col gap-2">
+        <h2 class="text-sm font-semibold text-base-content/70 flex gap-2"><span x-text="col.d"></span><span class="font-mono text-base-content/50" x-text="col.prs.length"></span></h2>
+        <template x-for="p in col.prs" :key="p.number">
+          <article class="rounded-box border p-3 flex flex-col gap-1" :class="p === next ? 'border-primary bg-primary/5' : 'border-base-300' + (p.seen ? ' opacity-60' : '')">
+            <div x-show="p === next" class="text-xs text-primary font-semibold flex gap-1 items-center"><i class="ph ph-arrow-circle-right"></i>Up next</div>
+            <h3 class="font-medium leading-snug" x-text="p.title"></h3>
+            <div class="text-xs text-base-content/60 flex gap-2"><span x-text="p.repo"></span><span class="font-mono truncate" x-text="p.branch"></span><span class="ml-auto font-mono" x-text="p.ago"></span></div>
+            <template x-for="f in p.files" :key="f"><button class="flex items-center gap-2 text-sm hover:text-primary cursor-pointer"><i class="ph" :class="icon(f)"></i><span class="font-mono" x-text="name(f)"></span><span class="font-mono text-xs text-base-content/50 truncate" x-text="dir(f)"></span></button></template>
+          </article>
+        </template>
+      </section>
+    </template>
+  </div>
+</template>
+<template x-if="layout === 'c'">
+  <!-- C. One table: a row per PR with its files as render chips and its actions in fixed columns; up next is the highlighted first row. -->
+  <div class="p-3 overflow-x-auto">
+    <table class="table table-sm">
+      <thead><tr><th></th><th>Change</th><th>Render</th><th class="max-md:hidden">Where</th><th class="text-right">Pushed</th><th></th></tr></thead>
+      <tbody>
+        <template x-for="p in [next, ...rest]" :key="p.number">
+          <tr :class="p === next ? 'bg-primary/5' : p.seen ? 'opacity-60' : ''">
+            <td class="w-6"><i class="ph text-lg" :class="p === next ? 'ph-arrow-circle-right text-primary' : p.seen ? 'ph-check-circle text-success' : 'ph-circle text-base-content/30'"></i></td>
+            <td class="font-medium" x-text="p.title"></td>
+            <td><div class="flex flex-wrap gap-1"><template x-for="f in p.files" :key="f"><button class="btn btn-xs gap-1" :class="p === next ? 'btn-primary' : 'btn-outline'"><i class="ph" :class="icon(f)"></i><span x-text="name(f)"></span></button></template></div></td>
+            <td class="max-md:hidden text-xs text-base-content/60"><span x-text="p.repo"></span> <span class="font-mono" x-text="p.branch"></span></td>
+            <td class="text-right font-mono text-xs text-base-content/60" x-text="p.ago"></td>
+            <td class="whitespace-nowrap text-base-content/60"><button class="btn btn-ghost btn-xs btn-square"><i class="ph ph-git-pull-request"></i></button><button class="btn btn-ghost btn-xs btn-square"><i class="ph ph-git-branch"></i></button><button class="btn btn-ghost btn-xs btn-square"><i class="ph ph-chat-circle-text"></i></button></td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+</template>
+</body>
+</html>
