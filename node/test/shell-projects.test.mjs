@@ -327,8 +327,9 @@ test('a project deep-links as ?repo&view=project&project=', () => {
   shell.goProject('projects/budget-wa');
   const last = stamped.at(-1);
   assert.match(last, /view=project/);
-  assert.match(last, /project=projects%2Fbudget-wa/);
-  assert.match(last, /repo=mehrlander%2Fhome/);
+  // `/` is written plain, as the address grammar's own separator (syncUrl).
+  assert.match(last, /project=projects\/budget-wa/);
+  assert.match(last, /repo=mehrlander\/home/);
   // Leaving the view drops both keys rather than stranding them on the next URL.
   shell.view = 'landing';
   shell.syncUrl();

@@ -70,3 +70,20 @@ test('callIds reads both link forms; inside a status the latest action sorts fir
   older.latest = { date: '2026-12-02', line: 'Next: x.' };
   assert.deepEqual(R.order([older, newer])[0].rows.map((r) => r.id), ['o', 'n'], 'a later log entry moves a record up');
 });
+
+test('a record\'s subject: names one view or page, read for its label', () => {
+  const row = R.parse('s-333333.md', '---\nid: s-333333\ntitle: S\nstatus: open\nsubject: page:pages/turn.html\n---\n# S\n');
+  assert.equal(row.subject, 'page:pages/turn.html');
+  assert.deepEqual(R.subject(row.subject), { kind: 'page', target: 'pages/turn.html', label: 'turn' });
+  assert.deepEqual(R.subject('view:calls'), { kind: 'view', target: 'calls', label: 'calls' });
+  assert.equal(R.subject('calls'), null);
+  assert.equal(R.subject(''), null);
+  assert.equal(R.parse('t.md', rec('t', 'open', '', '')).subject, '');
+});
+
+test('byAction sorts by latest action as order() does inside a status', () => {
+  const a = R.parse('a.md', rec('a', 'closed', '', '## Progress log\n\n- 2026-12-03: late.'));
+  const b = R.parse('b.md', rec('b', 'open', '', '## Progress log\n\n- 2026-12-02: early.'));
+  assert.deepEqual(R.byAction([b, a]).map((r) => r.id), ['a', 'b']);
+  assert.ok(R.statusRank('draft') < R.statusRank('dropped') && R.statusRank('x') === R.STATUS.length);
+});
