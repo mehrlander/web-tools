@@ -22,7 +22,7 @@ data/ui-units/units.csv,210,30,76335,"[""unit"",""as_of"",""at"",""repo"",""app_
 docs/account-skills.csv,44,4,3594,"[""name"",""want"",""twin"",""note""]"
 docs/agents.csv,22,11,6017,"[""id"",""kind"",""team"",""path"",""icon"",""anchor"",""model"",""tools"",""preloads"",""memory"",""role""]"
 docs/aims-goals.csv,5,3,374,"[""key"",""name"",""gloss""]"
-docs/aims-initiatives.csv,8,3,1422,"[""key"",""name"",""gloss""]"
+docs/aims-initiatives.csv,9,3,1598,"[""key"",""name"",""gloss""]"
 docs/aims-reading.csv,5,4,372,"[""repo"",""path"",""private"",""gloss""]"
 docs/app-routes.csv,30,11,23589,"[""key"",""address"",""label"",""stop"",""group"",""what"",""files"",""note"",""tabs"",""reads"",""lands""]"
 docs/assistant-branches.csv,7,5,1090,"[""branch"",""repo"",""assistant"",""basis"",""declared""]"
