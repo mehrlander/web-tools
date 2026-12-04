@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inquiry</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧭</text></svg>">
+<!-- Typography rides along for the Record tab, which renders the record's
+     Markdown whole; without it Tailwind's preflight strips list markers. -->
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+
+<!--
+  inquiry.html: one inquiry record as a page, the third follow form beside
+  session.html and branch.html (docs/forms/README.md).
+
+  The page owns the address and nothing else; the view is
+  alpineComponents/inquiry-brief.js, mounted below as session.html mounts
+  sessionBrief, so another host can mount the same view.
+
+  Address grammar, fragment preferred and query accepted:
+
+    #id=<inquiry id>                  tracker/inquiries/<id>.md in
+                                      web-tools-private at main
+    #gh=owner/repo[@ref]:path         a record elsewhere, such as on a branch
+    #gz=<base64url>                   the record's text gzipped, for a reader
+                                      with no token
+
+  Any of the three takes `q=<n>` (land on question n, marked) and
+  `pane=timeline|sessions|record` (the tab a phone opens on; at desktop width
+  the questions and the side column stand together). Picking a question or a
+  tab stamps them back into the address.
+
+  The records are private, so #id= and #gh= read through the viewer's stored
+  token; #gz= carries the text and needs none.
+
+  ?use=<branch|tag|sha> pins this page's own lib chain to a ref, as on
+  session.html, fetched with `cache: 'no-store'`.
+-->
+<!-- The ready gate: importing the pre-build boots Alpine as part of the
+     import, so this page's own gh.load calls have not run by the time a
+     component's init() does. Full account in pages/branch.html. -->
+<script>
+  window.__depsReady = new Promise(r => { window.__depsDone = r; });
+</script>
+<script type="module">
+  // A boot failure has to say so: the body is x-cloak until Alpine starts,
+  // so a throw here would otherwise leave a white page (session.html).
+  const bootFailed = (e) => {
+    document.body?.removeAttribute('x-cloak');
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;border:1px solid #d9dee3;'
+      + 'border-radius:.75rem;background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
+    box.textContent = 'This page could not start. ' + (e?.message || String(e));
+    document.body?.replaceChildren(box);
+  };
+  try {
+    const q = new URLSearchParams(location.search);
+    const ref = q.get('use') || (q.getAll('refs').map(v => (String(v).match(/^mehrlander\/web-tools@([^:]+)$/) || [])[1]).find(Boolean));
+    if (ref) {
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+    try {
+      await gh.load('kits/gz-payload.js');      // the #gz= codec
+      await gh.load('kits/inquiry-records.js'); // the record's reader
+      await gh.load('kits/title-tip.js');
+    } finally { window.__depsDone(); }
+  } catch (e) {
+    bootFailed(e);
+    throw e;
+  }
+</script>
+<style>
+  /* exempt(no-utility): Alpine's [x-cloak] attribute selector has no utility, and must hide before Tailwind compiles */
+  [x-cloak]{display:none!important}
+</style>
+</head>
+<body class="min-h-[100dvh] flex flex-col bg-base-100 text-base-content" x-data="inquiryPage()" x-cloak>
+
+  <!-- Shown only while no record is named: the page's one way in. -->
+  <div x-show="!target" class="shrink-0 border-b border-base-300 bg-base-100">
+    <div class="px-4 py-2 flex items-center gap-2">
+      <i class="ph ph-seal-question text-lg"></i>
+      <input x-model="input" @keydown.enter="go()" placeholder="inquiry id, or owner/repo:path"
+             class="input input-sm input-bordered font-mono flex-1 min-w-0" aria-label="Inquiry id">
+      <button @click="go()" class="btn btn-sm btn-primary">Open</button>
+    </div>
+  </div>
+  <div x-show="err" class="mt-4 px-4"><div class="alert alert-warning" x-text="err"></div></div>
+
+  <!-- THE VIEW IS NOT HERE: alpineComponents/inquiry-brief.js, mounted below. -->
+  <div id="mount" class="min-h-0 grow flex flex-col"></div>
+
+<script>
+  const STORE = 'mehrlander/web-tools-private';
+
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('inquiryPage', () => ({
+      input: '', target: null, err: '', shown: '',
+
+      async init(){
+        await window.__depsReady;
+        const t = this.resolve();
+        if (t) { this.input = t.label || ''; await this.open(t); }
+        // A link that changes only the fragment does not reload the page: a
+        // Related record's link, or a walkthrough step.
+        addEventListener('hashchange', () => {
+          const n = this.resolve();
+          if (n && this.keyOf(n) !== this.shown) { this.input = n.label || ''; this.open(n); }
+        });
+      },
+
+      keyOf(t){ return t ? t.kind + ':' + (t.id || t.spec || t.gz || '') : ''; },
+
+      // Read through URLSearchParams: inside a toss, toss-render's shim
+      // patches URLSearchParams.get and leaves location.search empty.
+      resolve(){
+        const q = new URLSearchParams(location.search);
+        const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        const pick = k => hash.get(k) || q.get(k);
+        const at = { q: parseInt(pick('q'), 10) || 0, pane: ['timeline', 'sessions', 'record'].includes(pick('pane')) ? pick('pane') : '' };
+        const gz = pick('gz');
+        if (gz) return { kind: 'gz', gz, at };
+        const id = (pick('id') || '').trim().replace(/\.md$/, '');
+        if (id) return { kind: 'id', id, label: id, at };
+        const gh = pick('gh');
+        if (gh) return { kind: 'path', spec: gh, label: gh, at };
+        return null;
+      },
+
+      async open(t){
+        this.err = ''; this.target = null; this.shown = this.keyOf(t);
+        try {
+          let opts;
+          if (t.kind === 'gz') opts = { text: await window.GzPayload.decode(t.gz) };
+          else if (t.kind === 'id') opts = { id: t.id, repo: STORE };
+          else {
+            // owner/repo[@ref]:path, by the estate's one address grammar.
+            const a = window.RepoAddress?.parse?.(t.spec);
+            if (!a?.repo || !a?.path) throw new Error('Not an owner/repo[@ref]:path address: ' + t.spec);
+            opts = { repo: a.repo, ref: a.ref || 'main', path: a.path };
+          }
+          opts = { ...opts, q: t.at.q, pane: t.at.pane || 'questions',
+                   onMeta: (m) => { document.title = m.title ? m.title + ' · Inquiry' : 'Inquiry'; },
+                   onState: (patch) => this.stamp(patch) };
+          this.target = opts;
+          window.__inquiryTarget = opts;
+          this.$nextTick(() => {
+            // A fresh element each time: Alpine cannot re-initialise a tree
+            // it already owns (session.html's note).
+            const old = document.getElementById('mount');
+            const el = document.createElement('div');
+            el.id = 'mount';
+            el.className = 'min-h-0 grow flex flex-col';
+            el.setAttribute('x-data', 'inquiryBrief(window.__inquiryTarget)');
+            old.replaceWith(el);
+            Alpine.initTree(el);
+          });
+        } catch (e) { this.err = e?.message || String(e); }
+      },
+
+      // The reader's question and tab, written back to the address in place,
+      // where the address belongs to this page (not inside a toss frame).
+      stamp(patch){
+        if (!/^https?:$/.test(location.protocol)) return;
+        const url = new URL(location.href);
+        const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
+        const p = ['id', 'gh', 'gz'].some(k => hash.has(k)) ? hash : url.searchParams;
+        for (const [k, v] of Object.entries(patch)) { if (v) p.set(k, v); else p.delete(k); }
+        url.hash = hash.toString();
+        history.replaceState(history.state, '', url.href);
+      },
+
+      async go(){
+        const v = (this.input || '').trim();
+        if (!v) return;
+        const t = v.includes(':') ? { kind: 'path', spec: v, label: v, at: { q: 0, pane: '' } }
+          : { kind: 'id', id: v.replace(/\.md$/, ''), label: v, at: { q: 0, pane: '' } };
+        try { history.replaceState(null, '', '#' + (t.kind === 'id' ? 'id=' : 'gh=') + encodeURIComponent(v)); } catch {}
+        await this.open(t);
+      },
+    }));
+  });
+</script>
+</body>
+</html>

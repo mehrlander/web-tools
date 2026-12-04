@@ -126,6 +126,21 @@ test('Ctrl or Cmd+F opens the view\'s filter, and a second press is the browser\
   assert.equal(other.type('f', { ctrlKey: true, shiftKey: true }), false);
 });
 
+test('Ctrl+F over a deck goes to the deck find, not to a view box behind it', () => {
+  const own = fakeBox();
+  const h = wired({ box: fakeBox(), viewBoxes: [own], deck: 1 });
+  // No kit loaded: the key is left to the browser, as before.
+  assert.equal(h.type('f', { ctrlKey: true }), false);
+  assert.equal(h.doc.activeElement, null);
+  // With kits/deck-find.js loaded, the router hands it the event and stops.
+  const seen = [];
+  const withKit = wired({ box: fakeBox(), viewBoxes: [fakeBox()], deck: 1 });
+  withKit.win.DeckFind = { key(e){ seen.push(e.key); e.preventDefault(); return true; } };
+  assert.equal(withKit.type('f', { metaKey: true }), true);
+  assert.deepEqual(seen, ['f']);
+  assert.equal(withKit.doc.activeElement, null, 'no view box behind the deck takes focus');
+});
+
 test('an overlay that owns the screen takes the key off the router', () => {
   for (const [why, opts] of [['a deck', { deck: 1 }], ['a modal dialog', { dialogOpen: true }]]) {
     const box = fakeBox();
