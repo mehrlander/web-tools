@@ -75,7 +75,7 @@ test('pasteRoute navigates to branch detail on branch paste', async () => {
 
   assert.equal(handled, true, 'pasteRoute should handle branch paste');
   assert.equal(shell.view, 'branches', 'should switch view to branches');
-  assert.ok(stamped.some(u => /detail=mehrlander%2Fweb-tools%40claude%2Fmy-test-branch|detail=mehrlander\/web-tools@claude\/my-test-branch/.test(u)),
+  assert.ok(stamped.some(u => /item=mehrlander%2Fweb-tools%40claude%2Fmy-test-branch|item=mehrlander\/web-tools@claude\/my-test-branch/.test(u)),
     'should stamp branch detail in address bar');
 
   const branchEvent = events.find(e => e.type === 'web-tools:open-branch-detail');
@@ -121,7 +121,7 @@ test('pasteRoute navigates to session detail on Claude session URL paste', async
 
   assert.equal(handled, true, 'pasteRoute should handle Claude session URL');
   assert.equal(shell.view, 'sessions', 'should switch view to sessions');
-  assert.ok(stamped.some(u => /session=8656253f/.test(u)), 'should stamp session ID in address bar');
+  assert.ok(stamped.some(u => /item=8656253f/.test(u)), 'should stamp session ID in address bar');
 
   const sessEvent = events.find(e => e.type === 'web-tools:open-session-detail');
   assert.ok(sessEvent, 'should dispatch web-tools:open-session-detail');
@@ -199,7 +199,7 @@ test('pasteRoute opens session detail for a rundown copy line', async () => {
 
   assert.equal(handled, true);
   assert.equal(shell.view, 'sessions');
-  assert.ok(stamped.some(u => /session=8fbc1397/.test(u)), 'should stamp the session in the address bar');
+  assert.ok(stamped.some(u => /item=8fbc1397/.test(u)), 'should stamp the session in the address bar');
   const ev = events.find(e => e.type === 'web-tools:open-session-detail');
   assert.equal(ev?.detail?.id, '8fbc1397');
 });
