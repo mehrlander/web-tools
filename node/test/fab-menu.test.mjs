@@ -610,8 +610,7 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
 
   // Leaving the tab turns the probe off (fab-sidebar-state-y2oe6d question
   // 7), since the tab is always there to turn it on again; a held trace is
-  // being read, so it stays on, and the panel put away hands its reading back
-  // to the corner.
+  // being read, so it stays on, in the Probe tab, while the panel is away.
   d.closeBottom(); await tick(2);
   assert.equal(d.probeOn, false, 'put away, an unheld probe goes off');
   assert.equal(doc.getElementById('wt-probe'), null);
@@ -619,11 +618,11 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   assert.equal(d.probeOn, true, 'the tab arms it again');
   d.probeVerb('hold'); await tick(2);
   d.closeBottom(); await tick(2);
-  const corner = doc.getElementById('wt-probe');
-  assert.ok(corner && !corner.closest('[data-fab-probe-host]') && corner.hasAttribute('data-corner'),
-    'a held reading is back in its corner overlay');
+  const kept = doc.getElementById('wt-probe');
+  assert.ok(kept && kept.closest('[data-fab-probe-host]') && !kept.hasAttribute('data-corner'),
+    'a held reading stays in the Probe tab, not the corner');
   await d.openProbe(); await tick(2);
-  assert.ok(doc.getElementById('wt-probe').closest('[data-fab-probe-host]'), 'and back in the panel on the next open');
+  assert.ok(doc.getElementById('wt-probe').closest('[data-fab-probe-host]'), 'and shows there on the next open');
 
   d.probeOff(); await tick(2);
   assert.equal(d.probeOn, false);
@@ -751,7 +750,8 @@ test('a probe that cannot load opens the drawer, since that is where the reason 
   await d.openProbe();
   assert.equal(d.probeArmed, false);
   assert.equal(d.open, true, 'a failure has to put its own explanation on screen');
-  assert.match(d.outMsg, /\?probe=/);
+  assert.match(d.outMsg, /cannot load/);
+  assert.doesNotMatch(d.outMsg, /\?probe=/, 'the address goes through the same load, so it is no way round');
 });
 
 // ── The gesture that raises the menu must not also toggle the drawer ────────
@@ -1163,4 +1163,23 @@ test('armed from the Probe tab, the reading never draws in the corner, not for o
       d.probeOff(); await tick(2);
     }
   } finally { mo.disconnect(); }
+});
+
+test('?probe=on or ?probe=1 opens the Probe tab armed; another value is the page\'s own and does nothing', async () => {
+  // The owner, 2026-12-03: every probe reading goes through the FAB's Probe
+  // tab, the address way in included. text-lab's ?probe=<id> and
+  // toss-top-probe's ?probe=<errand id> are their own parameters.
+  const was = window.location.href;
+  try {
+    for (const [v, opens] of [['on', true], ['1', true], ['p-123', false], ['off', false]]) {
+      clearPages();
+      window.history.replaceState(null, '', '/pages/index.html?probe=' + v);
+      const d = await mountFab();
+      let asked = 0;
+      d._probeAddressDone = false;
+      d.openProbe = () => { asked++; };
+      d._probeFromAddress();
+      assert.equal(asked, opens ? 1 : 0, '?probe=' + v);
+    }
+  } finally { window.history.replaceState(null, '', was); }
 });
