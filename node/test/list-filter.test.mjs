@@ -56,7 +56,7 @@ test('a short list owes no filter; a long one gets a hidden stand-in box before 
   const long = list(10, { pattern: 'card-grid' });
   const box = LF.boxFor(long.root);
   assert.ok(box);
-  assert.equal(box.nextElementSibling, long.l, 'the box sits just before the list');
+  assert.equal(box.nextElementSibling.nextElementSibling, long.l, 'the box and its empty note sit just before the list');
   assert.ok(box.hasAttribute('data-list-filter'));
   assert.ok(!box.hasAttribute('data-find-input'), 'not a view box for the key router');
   assert.equal(box.placeholder, 'Filter these cards');
@@ -83,7 +83,12 @@ test('typing hides the rows that lack a word, and the groups left empty; reset s
   g2.append(late);
   await new Promise(r => setTimeout(r, 0));
   assert.equal(late.hidden, true);
+  type(box, 'nowhere');
+  const empty = root.querySelector('[data-list-filter-empty]');
+  assert.equal(empty.hidden, false);
+  assert.equal(empty.textContent, 'No rows match "nowhere".');
   LF.reset(box);
+  assert.equal(empty.hidden, true);
   assert.equal(shown(l), 11);
   assert.equal(g1.hidden, false);
   root.remove();
