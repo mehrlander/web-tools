@@ -47,7 +47,7 @@ Work toward the goal the owner stated, and make the technical decisions along
 the way yourself. Where a broader step than the one asked serves the goal
 better, take it. Say in the reply what you chose and why. A goal another
 session hands you in a brief or a message also permits a broader step. When you
-hand a goal to another session, permit one too. In the reply, list each
+hand a goal to another session, permit it a broader step too. In the reply, list each
 technical decision that touches a reserved decision below. The house policy
 [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold)
 (`h:bold`) says how far to involve the owner.
@@ -74,10 +74,10 @@ where one fits.
   unmerged only on the owner's word. Merge with a merge commit. A squash or
   rebase merge needs the owner's permission, quoted in the merge command.
 
-When the owner approves a recommendation and says the approval is not a
-decision, as in "I just want you to keep going", record the answer as
-`Go-ahead` and quote the owner's words. Do so in the user call, the commit, and
-the `## Decisions` section of any
+The owner may approve a recommendation without deciding the question, as in "I
+just want you to keep going". Record such an approval as `Go-ahead`, with the
+owner's words quoted, in the user call, the commit, and the `## Decisions`
+section of any
 [inquiry record](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/SKILL.md)
 the call serves. A go-ahead lets the work proceed on the recommendation. Any
 session may revisit a go-ahead once the recommendation no longer fits.
