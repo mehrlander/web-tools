@@ -48,7 +48,7 @@ test('the sidebar\'s Console row opens the console in the bottom panel, and on a
   } finally { host.remove(); }
 });
 
-test('on a wide screen the panel sits beside an open sidebar', async () => {
+test('on a wide screen the panel spans the width under an open sidebar, which ends at its top edge and drops its footer', async () => {
   const restore = wide(true);
   const { d, host } = await mountFab();
   try {
@@ -56,10 +56,17 @@ test('on a wide screen the panel sits beside an open sidebar', async () => {
     d.toggleConsole(); await tick(3);
     assert.equal(d.open, true, 'both stay up');
     assert.equal(d.bottom, 'console');
-    assert.match(host.querySelector('[data-fab-bottom]').className, /sm:right-\[22rem\]/, 'stopping at the sidebar\'s edge');
+    assert.doesNotMatch(host.querySelector('[data-fab-bottom]').className, /sm:right-/, 'the panel keeps the full width');
+    const drawer = host.querySelector('[data-fab-viewport] > div');
+    assert.match(drawer.className, /sm:bottom-\[var\(--fab-floor\)\]/, 'the sidebar ends at the panel\'s top edge');
+    d.bottomPct = 50; await tick(2);
+    assert.equal(drawer.style.getPropertyValue('--fab-floor'), '50%', 'following the splitter');
+    assert.match(host.querySelector('[data-fab-footer]').className, /sm:hidden/, 'and its footer hides');
     assert.equal(d.yShown, 0, 'and the launcher stays put');
     d.toggleConsole(); await tick(2);
     assert.equal(d.bottom, '', 'the row puts it away again');
+    assert.doesNotMatch(drawer.className, /sm:bottom-/, 'and the sidebar runs full height again');
+    assert.doesNotMatch(host.querySelector('[data-fab-footer]').className, /sm:hidden/, 'with its footer back');
   } finally { restore(); host.remove(); }
 });
 
