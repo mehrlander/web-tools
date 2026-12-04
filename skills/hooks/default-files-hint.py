@@ -73,12 +73,12 @@ def files(folder):
 
 def changed(read, now):
     """Names of the files that differ between two copies of the folder, with
-    doc-craft/SKILL.md from beside each."""
+    documentation/SKILL.md from beside each."""
     a, b = files(read), files(now)
     for side, folder in ((a, read), (b, now)):
-        craft = folder.parent / "doc-craft" / "SKILL.md"
+        craft = folder.parent / "documentation" / "SKILL.md"
         if craft.is_file():
-            side["doc-craft/SKILL.md"] = craft
+            side["documentation/SKILL.md"] = craft
     return sorted(n for n in a.keys() | b.keys()
                   if n not in a or n not in b or a[n].read_bytes() != b[n].read_bytes())
 

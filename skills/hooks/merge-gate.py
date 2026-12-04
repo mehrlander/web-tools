@@ -59,7 +59,7 @@ TRAILERS = ("Doc-change-approved", "Doc-branch-approved")
 APPROVING = re.compile(r"^\s*(approv|appl(y|ied)|keep|take|accept|yes\b|amended|already applied|merge approved)", re.I)
 URL = re.compile(r"repos/([\w.-]+)/([\w.-]+)/pulls/(\d+)/(merge|ccr/auto_merge)\b")
 WRITES = {"PUT", "POST", "PATCH"}
-REVIEW = "https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#review"
+REVIEW = "https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#review"
 
 
 def load(name, file):
