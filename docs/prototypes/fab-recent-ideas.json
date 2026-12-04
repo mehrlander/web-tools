@@ -1,0 +1,92 @@
+{
+ "title": "The Recent tab, laid out for a wide screen",
+ "subject": "The FAB bottom panel's Recent tab (web-tools#1760)",
+ "made": "2026-12-04",
+ "brief": {
+  "background": "The owner tried the first Recent tab on a monitor about 2000 pixels wide and found single-line rows across the full width with opaque session ids, and asked for a layout that uses the width, shows no identifiers, offers actions of different kinds and makes clear what is up next.",
+  "methodology": "The eight concepts were written before any was judged. Each had to show pull request titles rather than ids, a render action per file, the pull request, branch and session actions, and a clear next item, using the fixture of eight open pull requests the tab's headless scenario serves. Three were built as populated sketches (docs/prototypes/fab-recent-options.html, #a #b #c) and shot at 2000 and 390 pixels."
+ },
+ "ideas": [
+  {
+   "n": 1,
+   "title": "Up next, then the queue",
+   "kind": "information structure",
+   "commentary": "One featured card holds the newest change the reader has **not yet rendered**, with a button per file; every other pull request follows as a grid of cards that fills a wide panel and stacks on a phone.",
+   "sketch": "<div class=\"grid grid-cols-3 gap-2\"><div class=\"rounded border border-primary bg-primary/5 p-2 text-sm\"><div class=\"font-medium\">Up next: Docs held: skills/user-calls</div><div class=\"btn btn-primary btn-xs mt-1\">Render SKILL.md</div></div><div class=\"col-span-2 grid grid-cols-2 gap-2\"><div class=\"rounded border border-base-300 p-2 text-sm\"><div class=\"font-medium\">One resolver for a dropped link</div><span class=\"badge badge-outline badge-sm mr-1\">index.html</span></div><div class=\"rounded border border-base-300 p-2 text-sm\"><div class=\"font-medium\">Docs held: docs/envelopes</div><span class=\"badge badge-outline badge-sm mr-1\">user-call.md</span></div></div></div>"
+  },
+  {
+   "n": 2,
+   "title": "Lanes by recency",
+   "kind": "information structure",
+   "commentary": "Columns for the last hours, today and earlier put age in the layout itself, so a wide panel reads like a board; the newest unseen card is tinted within its lane.",
+   "sketch": "<div class=\"grid grid-cols-3 gap-2 text-xs\"><div><b>Last hours</b><div class=\"rounded border border-primary p-2 text-sm\"><div class=\"font-medium\">Docs held: skills/user-calls</div></div></div><div><b>Today</b><div class=\"rounded border border-base-300 p-2 text-sm\"><div class=\"font-medium\">App: write the route</div></div></div><div><b>Earlier</b><div class=\"rounded border border-base-300 p-2 text-sm\"><div class=\"font-medium\">Harness exercise</div></div></div></div>"
+  },
+  {
+   "n": 3,
+   "title": "One table",
+   "kind": "information structure",
+   "commentary": "A row per pull request with **fixed columns** for the change, its render chips, where it lives, its age and its actions; the most comparable layout, and the least inviting to act on.",
+   "sketch": "<table class=\"table table-xs\"><tr class=\"bg-primary/5\"><td>→</td><td>Docs held: skills/user-calls</td><td><span class=\"badge badge-outline badge-sm mr-1\">SKILL.md</span></td><td>40m</td></tr><tr><td>✓</td><td>One resolver for a dropped link</td><td><span class=\"badge badge-outline badge-sm mr-1\">index.html</span></td><td>25m</td></tr></table>"
+  },
+  {
+   "n": 4,
+   "title": "Session threads",
+   "kind": "metaphor",
+   "commentary": "Each session becomes a conversation thread whose messages are its renderable changes, which matches how work is made, but titles are missing for every current session, so the threads would be anonymous.",
+   "sketch": "<div class=\"rounded border border-base-300 p-2 text-sm\"><div class=\"font-medium\">A session, untitled</div><div class=\"text-xs\">→ index.html · → link-routes.csv</div></div>"
+  },
+  {
+   "n": 5,
+   "title": "Contact sheet",
+   "kind": "borrowed form",
+   "commentary": "A strip of live thumbnails, one per changed page, tapped to render full size above; the most visual, but a thumbnail of a branch page costs a full render each and documents have no thumbnail.",
+   "sketch": "<div class=\"flex gap-2\"><div class=\"w-20 h-14 bg-base-200 rounded\"></div><div class=\"w-20 h-14 bg-base-200 rounded\"></div><div class=\"w-20 h-14 bg-base-200 rounded\"></div></div>"
+  },
+  {
+   "n": 6,
+   "title": "Playlist",
+   "kind": "borrowed form",
+   "commentary": "A queue with a **Next** control that renders the next unseen change and advances, so reviewing becomes pressing one button repeatedly.",
+   "sketch": "<div class=\"flex items-center gap-2 text-sm\"><span class=\"btn btn-xs\">⏭ Next</span><span>then: Docs held: docs/envelopes</span></div>"
+  },
+  {
+   "n": 7,
+   "title": "Inbox",
+   "kind": "borrowed form",
+   "commentary": "Unread and read, as in mail: a render marks a pull request read until its next push, which answers what is new since the reader last looked.",
+   "sketch": "<div class=\"text-sm\"><div class=\"font-semibold\">● Docs held: skills/user-calls</div><div class=\"opacity-60\">○ One resolver for a dropped link</div></div>"
+  },
+  {
+   "n": 8,
+   "title": "Repository columns",
+   "kind": "information structure",
+   "commentary": "A column per repository, so a reader following one project sees its open work together; on this estate most work is in web-tools, so one column would hold nearly everything.",
+   "sketch": "<div class=\"grid grid-cols-3 gap-2 text-xs\"><div><b>web-tools 6</b></div><div><b>budget-drs 1</b></div><div><b>web-tools-private 1</b></div></div>"
+  }
+ ],
+ "selection": {
+  "pick": [
+   1
+  ],
+  "grafts": [
+   [
+    3,
+    "a status glyph per card: an open circle unseen, a check once rendered since its last push"
+   ],
+   [
+    6,
+    "a Next control in the panel toolbar that renders the up next card's first file"
+   ],
+   [
+    7,
+    "seen state recorded per viewer when a render opens, and reset by a push"
+   ]
+  ],
+  "rationale": "Up next answers the owner's question directly, a featured card with large render buttons is the action the tab exists for, and the grid uses a wide panel without asking a phone for more than one column. Lanes spent most of their width on empty columns when work clusters in the last hours, and the table read well but made acting on a row a small target.",
+  "assumptions": [
+   "Is one card per pull request the right unit, rather than one per session, given that sessions and pull requests are nearly one to one here?",
+   "Is 'rendered since its last push', kept in this browser only, a good enough meaning of seen?",
+   "Should the featured card carry a live preview of the page, at the cost of a render per open?"
+  ]
+ }
+}

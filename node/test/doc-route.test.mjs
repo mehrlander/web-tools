@@ -159,6 +159,38 @@ test('a staging ref that changes the document holds it: right there, wrong elsew
   } finally { s.done(); }
 });
 
+test('a staging branch stacked on the checked branch does not hold that branch\'s own edits', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' } });
+  try {
+    git(s.work, 'checkout', '-q', '-b', 'claude/work', 'main');
+    put(s.work, { [DOC]: 'w' });
+    git(s.work, 'commit', '-qam', 'work');
+    git(s.work, 'push', '-q', 'origin', 'claude/work');
+    git(s.work, 'checkout', '-q', '-b', 'claude/docs-stacked');
+    put(s.work, { 'docs/other.md': 'o' });
+    git(s.work, 'add', '-A');
+    git(s.work, 'commit', '-qm', 'stacked');
+    git(s.work, 'push', '-q', 'origin', 'claude/docs-stacked');
+    git(s.work, 'checkout', '-q', 'claude/work');
+    git(s.work, 'fetch', '-q', 'origin');
+    const r = s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']);
+    assert.equal(r.status, 0, r.out);
+    assert.doesNotMatch(r.out, /docs-stacked already holds it/);
+    put(s.work, { [DOC]: 'w2' });
+    git(s.work, 'commit', '-qam', 'work again');
+    assert.equal(s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']).status, 0, 'a later edit here still is not held there');
+    git(s.work, 'checkout', '-q', 'claude/docs-stacked');
+    put(s.work, { [DOC]: 's' });
+    git(s.work, 'commit', '-qam', 'stacked edits the doc');
+    git(s.work, 'push', '-q', 'origin', 'claude/docs-stacked');
+    git(s.work, 'checkout', '-q', 'claude/work');
+    git(s.work, 'fetch', '-q', 'origin');
+    const held = s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']);
+    assert.equal(held.status, 1, 'an edit of its own makes the stacked branch a holder');
+    assert.match(held.out, /claude\/docs-stacked already holds it/);
+  } finally { s.done(); }
+});
+
 test('a staging branch holds the document only while it has an open pull request', () => {
   const s = sandbox({ seed: { [DOC]: 'x' },
                       staged: { 'claude/docs-open': { [DOC]: 'o' }, 'claude/docs-closed': { [DOC]: 'c' },
