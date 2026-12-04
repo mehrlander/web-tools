@@ -100,6 +100,11 @@ try {
   await waitInner('a/t1');
   let c = await chrome();
   ok('keeps the Web Tools header', c.header && !c.framed, JSON.stringify(c));
+  await inner().evaluate(() => go('b', 't2', true));
+  await page.waitForTimeout(300);
+  ok('its push reaches the app address too', (await chrome()).path.endsWith('#view=b&tab=t2'));
+  await page.goBack();
+  ok('and Back reloads it at the route before', await waitInner('a/t1') === 'a/t1');
 
   console.log('a full app by its slug:');
   await open('/web-tools/app/?app=fixture#view=a&tab=t1', true);

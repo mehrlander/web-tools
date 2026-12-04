@@ -92,8 +92,8 @@ test('a slug waits for the crawl it can only be resolved against', () => {
   assert.ok(slugBranch, 'the slug branch of appViewFromUrl was not found');
   assert.match(slugBranch[1], /await this\.appViewsReady/,
     'the slug lookup must await the crawl');
-  assert.match(slugBranch[1], /this\.appViews\.find\(v => v\.slug === url\.app\)/,
-    'the slug resolves against the collected app views');
+  assert.match(slugBranch[1], /this\.appViews\.find\(v => v\.slug === \(at < 0 \? url\.app : url\.app\.slice\(0, at\)\)\)/,
+    'the slug, up to any @<ref>, resolves against the collected app views');
   // And the promise has to be held, not dropped, or the await never settles
   // against anything real.
   assert.match(shell, /this\.appViewsReady = this\.loadEstateSidebar\(\)/,
@@ -112,8 +112,8 @@ test('a slug naming nothing lands somewhere real', () => {
 test('the slug is what gets written back, when there is one', () => {
   // A short link that is only ever READ becomes the long one the moment the
   // reader touches anything, which is not an address anybody can keep.
-  assert.match(appRoute, /if \(this\.appView\.slug\) \{ p\.set\('app', this\.appView\.slug\); return; \}/,
-    'stamp must emit ?app=<slug> and stop there');
+  assert.match(appRoute, /if \(this\.appView\.slug\) \{\s*const v = this\.appView;\s*p\.set\('app', v\.slug \+ \(v\.pinned \? [^\n]*\);\s*return;\s*\}/,
+    'stamp must emit ?app=<slug>, with the ref of a pinned view after it, and stop there');
 });
 
 test('the promoting repo is where a slug is declared', () => {

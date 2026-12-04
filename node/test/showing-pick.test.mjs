@@ -734,8 +734,8 @@ test('a declared page is linked by its app address; an undeclared one keeps the 
   const pin = ['--pin', 'yes', '--branch', 'claude/x'];
   const d = run('pages/approve.html,pages/branch.html', pin);
   const by = Object.fromEntries(d.links.map(l => [l.page, l.url]));
-  assert.equal(by['pages/approve.html'],
-    `https://mehrlander.github.io/web-tools/app/?app=mehrlander/web-tools@claude/x@${Z12}:pages/approve.html`);
+  assert.equal(by['pages/approve.html'], `https://mehrlander.github.io/web-tools/app/?app=approve@claude/x@${Z12}`,
+    'a declared slug is the short form, its ref after it (question 3)');
   assert.match(by['pages/branch.html'], /pages\/toss-render\.html#gh=/);
   assert.equal(d.mechanism, 'toss', 'the app frames the same toss, so the row is unchanged');
   assert.match(run('pages/approve.html', [...pin, '--at', 'tap=x']).links[0].url, /toss-render\.html#gh=/,
@@ -752,6 +752,10 @@ test('a framed full app\'s view rides the app address\'s fragment', () => {
              { path: 'me/hub:pages/news.html', appView: true }];
   writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify(m));
   const d = runIn(dir, 'projects/budget-drs/submittal/data.js', ['--query', 'tab=filed']);
-  assert.equal(d.links[0].url, `https://mehrlander.github.io/web-tools/app/?app=mehrlander/home@${Z12}`
-    + ':projects/budget-drs/app/view/app.html#view=submittal&tab=filed');
+  assert.equal(d.links[0].url, `https://mehrlander.github.io/web-tools/app/?app=budget@${Z12}#view=submittal&tab=filed`);
+  // Without a slug, the page's address.
+  m.pages[0].slug = undefined;
+  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify(m));
+  assert.equal(runIn(dir, 'projects/budget-drs/submittal/data.js').links[0].url,
+    `https://mehrlander.github.io/web-tools/app/?app=mehrlander/home@${Z12}:projects/budget-drs/app/view/app.html#view=submittal`);
 });

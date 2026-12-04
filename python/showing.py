@@ -1382,26 +1382,47 @@ def named(paths, ref, at="", query=""):
 # the page is never the tab), a --refs selection (it rides the renderer's own
 # query) and an --at fragment (the app reads its fragment as the page's query,
 # so a look link or a page's own hash would land on the app).
-def declared_pages():
+def declared_pages(base=None):
+    """{path: slug} for the pages this repo's manifest declares as an app view or
+    a full app, slug '' where none is declared. With `base`, a slug counts only
+    where the base declares it too: the app resolves a slug from main's
+    manifests, so a slug new on the branch would land on the estate."""
+    def read(text):
+        try:
+            pages = json.loads(text).get("pages") or []
+        except Exception:
+            return {}
+        out = {}
+        for pg in pages:
+            if (isinstance(pg, dict) and isinstance(pg.get("path"), str) and ":" not in pg["path"]
+                    and (pg.get("appView") is True or pg.get("fullApp") is True)):
+                out[pg["path"]] = out.get(pg["path"]) or (pg.get("slug") or "")
+        return out
     try:
-        pages = json.loads((ROOT / ".web-tools.json").read_text()).get("pages") or []
+        here = read((ROOT / ".web-tools.json").read_text())
     except Exception:
-        return set()
-    return {pg["path"] for pg in pages if isinstance(pg, dict) and isinstance(pg.get("path"), str)
-            and ":" not in pg["path"] and (pg.get("appView") is True or pg.get("fullApp") is True)}
+        return {}
+    if base:
+        there = read(sh("git", "show", f"{base}:.web-tools.json", cwd=ROOT) or "")
+        here = {p: (slug if slug and there.get(p) == slug else "") for p, slug in here.items()}
+    return here
 
 
-def app_address(d, at="", query="", refs=()):
+def app_address(d, at="", query="", refs=(), base=None):
     if d.get("case") not in ("page", "app") or d.get("top") or at or refs:
         return d
-    declared = declared_pages()
+    declared = declared_pages(base)
     toss = "https://mehrlander.github.io/web-tools/pages/toss-render.html#gh="
     moved = []
     for l in d.get("links", []):
         if l["page"] not in declared or not l["url"].startswith(toss):
             continue
-        addr = l["url"][len(toss):]
-        target, _, q = addr.partition("?")
+        target, _, q = l["url"][len(toss):].partition("?")
+        slug = declared[l["page"]]
+        if slug:
+            # The ref is what follows the repo's `@` up to the path's `:`.
+            ref = target.partition(":")[0].partition("@")[2]
+            target = slug + ("@" + ref if ref else "")
         l["url"] = "https://mehrlander.github.io/web-tools/app/?app=" + target + ("#" + q if q else "")
         moved.append(l["page"])
     if moved:
@@ -1498,7 +1519,7 @@ def main():
                                            "Back walks the app's views as it does in the deployed app.")
     if a.top and not d.get("top"):
         d = as_tab(d)
-    d = app_address(d, a.at, a.query, a.refs)
+    d = app_address(d, a.at, a.query, a.refs, None if a.files is not None or a.path else a.base)
     d = warn_cap(host_refs(d, a.refs, a.query))
     print(json.dumps(d, indent=2) if a.json else "\n".join(lines(d)))
     return 0
