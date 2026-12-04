@@ -54,6 +54,8 @@ The [content maturity figure](https://github.com/mehrlander/web-tools/blob/main/
 | 3 Modeled page | The page reads its facts from a model of its content, such as a data file or a registry, rather than holding them in its markup. |
 | 4 Designed page | No mechanical test yet: judge the page against the figure's markers of quality for level 4. |
 
+A tool whose content is the reader's input is level 2. A prototype over sample data is level 2. A page that renders records of one format, such as [session.html](https://github.com/mehrlander/web-tools/blob/main/pages/session.html) showing a recorded session, is level 3.
+
 ## The rules
 
 **1. No stat cards.** A row of cards, each a label over a big number, spends the page's best space on figures with no comparison, baseline, denominator, or movement. Show a count with the content or controls that give it context. Filter pills can be especially effective to associate counts with the categories and units that they speak to.
