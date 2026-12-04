@@ -23,7 +23,7 @@ No script. The checks in Process step 3 run with `grep` and `git`.
 A naming study in four parts, in this order:
 
 1. **The concept** and the distinctions the name must carry.
-2. **Candidates**, grouped under a heading for each field they come from. Include every candidate the sweep finds worth showing, commonly 20 or more. Each group is a table with the columns Candidate, What it means in its source, and Notes. Notes gives what the word says about the concept, what it gets wrong, and its collisions.
+2. **Candidates**, grouped under a heading for each field they come from. Include every candidate the sweep finds worth showing, commonly 20 or more. Each group is a table with the columns Candidate, What it means in its field, and Notes. Notes gives what the word says about the concept, what it gets wrong, and its collisions.
 3. **Ruled out**: each word set aside for a collision with a sense still in use, with the collision.
 4. **What would separate them**: the axes on which the strongest candidates differ, such as lineage against plainness, or a kind against a size.
 
@@ -34,7 +34,7 @@ When an inquiry asked for the name, save the study in that inquiry's `materials/
 ## Process
 
 1. **State the concept** in one sentence: what the thing is, where it ends, and where the name will appear. List the distinctions the name must carry, such as one of a kind or one of several, a process or its product, a file or what the file describes. Where the caller cannot say which side of a distinction holds, stop and ask the caller which.
-2. **Sweep** widely before narrowing. Collect candidates from these sources:
+2. **Sweep** widely before narrowing. Collect candidates from these fields:
    - plain English;
    - the concept's own discipline, such as library science, software engineering, law, statistics or editing;
    - neighbouring trades, such as journalism, archaeology, cartography or medicine;
@@ -48,4 +48,4 @@ When an inquiry asked for the name, save the study in that inquiry's `materials/
    - In the files: give the count per repository. Run `grep -rliw '<term>'` over web-tools and the repository checkouts beside it, skipping `node_modules/` and `dist/`. Read three hits for the sense each uses.
    - In history, with `git log -S '<term>' --oneline`: a name tried for this concept before, and why it was dropped. In a shallow clone (`git rev-parse --is-shallow-repository` prints `true`), an empty result does not show that the name was never tried.
    - For a file name or an id: a skill, agent, registry or page that already has the name.
-4. **Weigh, without ranking.** Note against each candidate the faults that the owner's naming peeves P10, P12, P13 and P66 record. The art of memory judges a place and its image by three qualities. Note whether each candidate has them: distinct from its neighbours, stable in its order, vivid enough to recall. Move a candidate to Ruled out only for a collision with a sense still in use.
+4. **Weigh, without ranking.** Note against each candidate the faults that the owner's naming peeves P10, P12, P13 and P66 record. The art of memory judges a place and its image by three qualities. Note whether each candidate has them: distinct from its neighbours, stable in its order, vivid enough to recall. Do not rule a candidate out for these faults.
