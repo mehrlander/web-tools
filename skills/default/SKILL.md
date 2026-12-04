@@ -72,8 +72,8 @@ where one fits.
   rebase merge needs the owner's permission, quoted in the merge command.
 
 While a reserved decision waits, continue the work it does not block. Propose a
-fix when you find two names for one thing or two files stating one rule. Propose
-closing a stalled branch whose work main already holds. Show a comparison or a
+fix when you find two names for one thing, two files stating one rule, or a
+stalled branch whose work main already holds. Show a comparison or a
 picture when one answers a question in fewer words than prose.
 
 Delegate to an agent for work that runs independently or reads many files. Run
