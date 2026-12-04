@@ -183,17 +183,7 @@ function cacheGH(rows) {
   };
 }
 
-test('sessionShortFromPaste reads a rundown copy line and a session page link', () => {
-  const { shell } = makeShell({ win: { RepoAddress: { fromPaste: () => null } } });
-  assert.equal(shell.sessionShortFromPaste('## 👉 Approve one rule for skill descriptions [8fbc1397]'), '8fbc1397');
-  assert.equal(shell.sessionShortFromPaste('## 👉 Approve one rule [8FBC1397]()'), '8fbc1397');
-  assert.equal(shell.sessionShortFromPaste('https://mehrlander.github.io/web-tools/pages/session.html#id=56f0064f'), '56f0064f');
-  assert.equal(shell.sessionShortFromPaste('https://mehrlander.github.io/web-tools/pages/session.html#branch=x&id=56f0064f'), '56f0064f');
-  assert.equal(shell.sessionShortFromPaste('a note that ends [draft]'), null);
-  assert.equal(shell.sessionShortFromPaste('[8fbc139]'), null);
-  assert.equal(shell.sessionShortFromPaste('[8fbc1397] then more text'), null);
-  assert.equal(shell.sessionShortFromPaste('8fbc1397'), null, 'a bare id is the router\'s separate, quieter case');
-});
+// The short-id shapes themselves are tabled in link-route.test.mjs.
 
 test('pasteRoute opens session detail for a rundown copy line', async () => {
   const stamped = [];
