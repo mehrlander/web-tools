@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "89991ac490a516dcb8c459aa63a13f28f1f86a01",
-    "head_sha": "89991ac490a516dcb8c459aa63a13f28f1f86a01",
+    "checkout_sha": "f335b7deb738c9cc77c6224738e798eee9e6e2d8",
+    "head_sha": "f335b7deb738c9cc77c6224738e798eee9e6e2d8",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-04T22:02:22.573Z",
+  "finished_at": "2026-12-04T22:13:56.325Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -1071,6 +1071,7 @@
         "lib/alpineComponents/here-view.js",
         "lib/alpineComponents/idea-board.js",
         "lib/alpineComponents/inquiries.js",
+        "lib/alpineComponents/inquiry-brief.js",
         "lib/alpineComponents/local-work.js",
         "lib/alpineComponents/looks.js",
         "lib/alpineComponents/map.js",
@@ -14221,6 +14222,7 @@
       "files": [
         "lib/alpineComponents/inquiries.js",
         "lib/alpineComponents/inquiry-brief.js",
+        "lib/alpineComponents/user-call-form.js",
         "lib/kits/inquiry-records.js",
         "node/private-root.mjs",
         "node/repo-root.mjs",
