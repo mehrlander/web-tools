@@ -1530,8 +1530,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          rendered live through toss-render's #gh= address mode, the same way a
          custom landing embeds. Full-bleed, beside Repos / Stage. -->
     <div x-show="view==='app'" class="h-full">
-      <template x-if="appView && !fullAppExit">
-        <iframe :src="appViewUrl" data-pattern="host" class="w-full h-full border-0 bg-base-100"
+      <!-- Keyed on the address, so a new address is a new frame rather than a
+           navigation of this one: a loaded frame's navigation adds a history
+           entry of its own, which Back then spends before the app's
+           (followSubjectRoute). appFrameNonce reloads it at the same address. -->
+      <template x-for="src in (appView && !fullAppExit ? [appViewUrl] : [])" :key="src + ' ' + appFrameNonce">
+        <iframe :src="src" data-pattern="host" class="w-full h-full border-0 bg-base-100"
                 sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
       </template>
     </div>
@@ -2829,6 +2833,7 @@ function app(){ return {
   hereItem: '',           // the stored item open in its detail (&item=): ls:<key> | idb:<database>/<store>
   courierHost: '',        // the host of the page a courier bookmark opened this window from, once it has spoken (stage.js)
   authFail: null,         // the gh-auth failure record that sent the reader to This browser, if one did
+  appFrameNonce: 0,       // bumped to reload the app view's frame at the same address (reloadAppFrame)
   _booted: false,         // boot routing has finished; an earlier auth failure waits for it (see init)
   _restoring: false,      // true while restoring state from a popstate (see syncUrl)
   _bootRouting: false,    // repo/ref watchers must not publish a provisional landing
@@ -6965,12 +6970,14 @@ function app(){ return {
         // and a render-time read would then find the fallback already gone. So
         // the ?on= form worked in theory and delivered nothing, which a source
         // assertion could not have seen. Measured in a browser, 2026-08-25.
+        const reload = this.followSubjectRoute(v, u);
         if (v && !v.query) v.query = this.subjectParamsFor(u);
         // A slug naming nothing lands on the estate, the page's front door,
         // rather than on an app view with no page in it. Silent, because a
         // stale bookmark is not an error worth a dialog, and the estate shows
         // what the reader can reach instead.
         if (v) this.goAppView(v); else this.goDashboard();
+        if (reload) this.reloadAppFrame();
       },
       ready(){ return !!this.appView; },
       // Self-naming in the SHORT form only. `?app=<slug>` is a whole address,
@@ -9223,17 +9230,40 @@ function app(){ return {
   // So toss-render's frame shim now announces each write it is handed
   // (toss-subject-route, the mark's channel) and this writes the page's query
   // into the app address's fragment, beside the shell's own fragment keys.
-  // replaceState, as the page itself asked for no history entry. Full apps
-  // only in this prototype; any app view could take the same write.
+  // The write mirrors the page's: a push where the page pushed (a move to
+  // another view or tab, the inquiry's question 6), otherwise a replace. Full
+  // apps only; any app view could take the same write.
   onSubjectRoute(){
     const r = window.__tossSubjectRoute;
     if (!r || !this.fullAppFramed) return;
+    const route = r.search ? r.search.replace(/^\?/, '') : '';
+    this._subjectRoute = route;
     const kept = String(location.hash || '').replace(/^#/, '').split('&')
       .filter(seg => seg && this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]));
-    const body = kept.concat(r.search ? [r.search.replace(/^\?/, '')] : []).join('&');
+    const body = kept.concat(route ? [route] : []).join('&');
     const next = location.pathname + location.search + (body ? '#' + body : '');
-    if (next !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', next);
+    if (next === location.pathname + location.search + location.hash) return;
+    if (r.push) history.pushState(history.state, '', next);
+    else history.replaceState(history.state, '', next);
   },
+  // BACK AND FORWARD INTO A FULL APP. The pushes above are entries of this
+  // address only: the frame's own history never moved, so the page cannot
+  // follow popstate itself. A restore onto the same full app takes the
+  // address's route as the view's query, which goAppView writes back and the
+  // frame's src carries, so a changed query reloads the frame at it. When the
+  // query is unchanged but the page has since moved (`_subjectRoute`, the
+  // route on screen), the src does not change, so the caller reloads the frame
+  // itself; this returns true for that case.
+  followSubjectRoute(v, u){
+    if (!this._restoring || !v || !this.appView || v.key !== this.appView.key) return false;
+    if (!this.isFullApp(v.repo, v.path)) return false;
+    const q = this.subjectParamsFor(u), was = v.query || '';
+    const shown = this._subjectRoute === undefined ? was : this._subjectRoute;
+    v.query = q;
+    this._subjectRoute = undefined;
+    return q === was && q !== shown;
+  },
+  reloadAppFrame(){ this.appFrameNonce++; },
   // Run by an x-effect on <main>, which also catches a cold link whose
   // manifest arrives after the route. The top window, as the FAB's bust-out
   // does: when this app is itself tossed, its own location is the frame.
@@ -9250,7 +9280,7 @@ function app(){ return {
     // Switching between two app views never passes through stamp()'s reset
     // (both are `view === 'app'`), so the outgoing mark is dropped here or it
     // sits on the tab naming the wrong app until the new frame resolves.
-    if (!v || !this.appView || v.key !== this.appView.key) this.resetAppIcon();
+    if (!v || !this.appView || v.key !== this.appView.key) { this.resetAppIcon(); this._subjectRoute = undefined; }
     this.appView = v;
     this.view = 'app';
     // The fragment is THIS view's address, not the shell's, so it moves with the

@@ -1371,6 +1371,46 @@ def named(paths, ref, at="", query=""):
     return d
 
 
+# THE APP ADDRESS FOR A DECLARED PAGE (tracker/inquiries/full-app-address-q2zvuy.md,
+# question 4). A page this repo's `.web-tools.json` declares as an app view
+# (`appView`) or a full app (`fullApp`) opens in the Web Tools app at
+# `app/?app=<repo>@<ref>:<path>`, its own query in the fragment, and that address
+# stays in the address bar; the toss address is what the app frames behind it.
+# The owner set the principle on 2026-12-03: "we favor the short, clean version
+# where we have a way to use it". An undeclared page keeps its toss link, and so
+# does any link the app address cannot carry: a ?top toss (the app frames, so
+# the page is never the tab), a --refs selection (it rides the renderer's own
+# query) and an --at fragment (the app reads its fragment as the page's query,
+# so a look link or a page's own hash would land on the app).
+def declared_pages():
+    try:
+        pages = json.loads((ROOT / ".web-tools.json").read_text()).get("pages") or []
+    except Exception:
+        return set()
+    return {pg["path"] for pg in pages if isinstance(pg, dict) and isinstance(pg.get("path"), str)
+            and ":" not in pg["path"] and (pg.get("appView") is True or pg.get("fullApp") is True)}
+
+
+def app_address(d, at="", query="", refs=()):
+    if d.get("case") not in ("page", "app") or d.get("top") or at or refs:
+        return d
+    declared = declared_pages()
+    toss = "https://mehrlander.github.io/web-tools/pages/toss-render.html#gh="
+    moved = []
+    for l in d.get("links", []):
+        if l["page"] not in declared or not l["url"].startswith(toss):
+            continue
+        addr = l["url"][len(toss):]
+        target, _, q = addr.partition("?")
+        l["url"] = "https://mehrlander.github.io/web-tools/app/?app=" + target + ("#" + q if q else "")
+        moved.append(l["page"])
+    if moved:
+        d.setdefault("why", []).append(
+            ", ".join(moved) + (" is" if len(moved) == 1 else " are") + " declared in .web-tools.json, so the "
+            "link is the app address, which stays in the address bar; the app frames the same toss behind it.")
+    return d
+
+
 def main():
     ap = argparse.ArgumentParser(description="Which render link shows this branch's changes.")
     ap.add_argument("--base", default="origin/main")
@@ -1458,6 +1498,7 @@ def main():
                                            "Back walks the app's views as it does in the deployed app.")
     if a.top and not d.get("top"):
         d = as_tab(d)
+    d = app_address(d, a.at, a.query, a.refs)
     d = warn_cap(host_refs(d, a.refs, a.query))
     print(json.dumps(d, indent=2) if a.json else "\n".join(lines(d)))
     return 0
