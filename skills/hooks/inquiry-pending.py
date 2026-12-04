@@ -67,6 +67,10 @@ def checker():
     return mod
 
 
+# The record's inquiry page, which shows where it stands and who holds its next step.
+PAGE = "https://mehrlander.github.io/web-tools/pages/inquiry.html#id="
+
+
 def lines(environ, today=None):
     remote = (environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "").strip()
     if not remote.startswith("cse_"):
@@ -84,12 +88,12 @@ def lines(environ, today=None):
         for row in rows["drafts"]:
             out.append(f"Draft inquiry you lead, not yet taken up: tracker/inquiries/{row['id']}.md, "
                        f"\"{row['title']}\" ({ic.age_text(row)}). Take it up and set status: open, "
-                       f"per the inquiries skill.")
+                       f"per the inquiries skill. Page: {PAGE}{row['id']}")
         for row in rows["next"]:
             out.append(f"Inquiry step naming you: tracker/inquiries/{row['id']}.md, \"{row['title']}\". "
                        f"Goal: {ic.shorten(row['goal'], GOAL_CHARS)} "
                        f"Next: {ic.shorten(row['next'], NEXT_CHARS)} "
-                       f"Take the step, or a better one toward the Goal.")
+                       f"Take the step, or a better one toward the Goal. Page: {PAGE}{row['id']}")
     out = list(dict.fromkeys(out))
     if len(out) > MAX:
         more = len(out) - (MAX - 1)

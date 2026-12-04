@@ -58,9 +58,11 @@ checkout(path.join(root, 'web-tools'), [
 test('a draft this session leads, and an open record whose Next: names its lead, are each named in one line', () => {
   assert.equal(run(root, 'cse_01Lead'),
     'Draft inquiry you lead, not yet taken up: tracker/inquiries/mine-aaaaaa.md, "Question mine-aaaaaa" '
-    + '(last log entry 2026-11-28, 4 days ago). Take it up and set status: open, per the inquiries skill.\n'
+    + '(last log entry 2026-11-28, 4 days ago). Take it up and set status: open, per the inquiries skill. '
+    + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=mine-aaaaaa\n'
     + 'Inquiry step naming you: tracker/inquiries/taken-cccccc.md, "Question taken-cccccc". '
-    + 'Goal: a test record. Next: the lead takes it up. Take the step, or a better one toward the Goal.');
+    + 'Goal: a test record. Next: the lead takes it up. Take the step, or a better one toward the Goal. '
+    + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=taken-cccccc');
 });
 
 test('the checkout may be the project root itself', () => {
