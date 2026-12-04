@@ -11,7 +11,7 @@ const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
 window.jsyaml = yaml;
-window.__shell = Alpine.reactive({ mapTab: 'tests', _authState: 'public', hasToken(){ return this._authState === 'auth'; } });
+window.__app = Alpine.reactive({ mapTab: 'tests', _authState: 'public', hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=tests&use=codex/tests-preview');
 window.TOKEN = '';
 const hub = 'mehrlander/web-tools', member = 'example/member';
@@ -97,7 +97,7 @@ test('missing or duplicate steps and invalid source paths fail visibly', () => {
 
 test('authentication and selection read a member declaration and workflow at the same revision', async () => {
   memberRef = 'codex/member-preview';
-  window.TOKEN = 'fixture'; window.__shell._authState = 'auth';
+  window.TOKEN = 'fixture'; window.__app._authState = 'auth';
   await settled();
   assert.equal(data.testExecutionGroups.length, 2);
   assert.ok(asked.some(a => a.repo === member && a.file === '.web-tools.json' && a.ref === memberRef));
@@ -126,7 +126,7 @@ test('sign-out clears private rows on another tab and invalidates an older respo
   const old = data.loadTestExecution(true);
   await tick(2);
   data.setTab('harness');
-  window.TOKEN = ''; window.__shell._authState = 'public';
+  window.TOKEN = ''; window.__app._authState = 'public';
   await tick(3);
   assert.equal(data.testExecutionGroups.length, 0);
   release({ text: workflow }); await old;

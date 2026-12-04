@@ -96,13 +96,13 @@ export default async function (page) {
   step('deck closed');
 
   await page.setViewportSize({ width: 390, height: 620 });
-  await state(() => { window.__shell.sidebarOpen = false; });
+  await state(() => { window.__app.sidebarOpen = false; });
   await page.waitForFunction(() => document.querySelector('[data-peeve-root]').hasAttribute('data-ls-stacked'));
   const short = await geometry();
   step('short phone layout');
   assert.ok(short.list <= 163 && short.detail > short.list, JSON.stringify(short));
   await page.setViewportSize({ width: 390, height: 760 });
-  await state(() => window.__shell.goMap('policy'));
+  await state(() => window.__app.goMap('policy'));
   step('opened Policy');
   await page.waitForFunction(() => document.querySelector('[data-policy-card] .sd-track'));
   const policy = await page.locator('[data-policy-root]').evaluate(el => ({
@@ -121,7 +121,7 @@ export default async function (page) {
     el.style.maxHeight = '';
     for (const row of el.querySelectorAll('[role="option"]')) row.style.paddingBlock = '';
   });
-  await state(() => window.__shell.goMap('peeves'));
+  await state(() => window.__app.goMap('peeves'));
   await root.waitFor({ state: 'visible' });
   await list.locator('[data-row="P10"] [data-part="title"]').click();
   await waitSelection('P10');
