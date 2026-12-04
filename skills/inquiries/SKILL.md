@@ -52,7 +52,7 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 
 - Write `## Questions`, not `## Open questions`.
 - A lead's position answers the Questions one to one, numbered as they are.
-- End every log entry with `Next:` and the next step, opening with who takes it: the owner, the lead, a program's standing session (`the Sessions standing session`) or a session by its id. Write the step again rather than "unchanged". Where the owner takes the step, name the user call that puts it to the owner.
+- End every log entry with `Next:` and the next step, opening with who takes it: the owner, the lead, a session by its id, or the session [`.web-tools.json`](../../.web-tools.json) declares for a program, written as `the <Program> standing session`. Write the step again rather than "unchanged". Where the owner takes the step, name the user call that puts it to the owner.
 - When the Goal is met or nearly met, log the close conditions: what remains and who holds each piece.
 - Close the record when the owner has decided every question and the only open user calls on it are documentation calls. An open decision call, or work other than documentation, keeps it open. To close it, set `status: closed` and `closed:`, list each open documentation call with its pull request under `## Landing`, and log why it closed.
 - Link a term's definition instead of repeating a definitions paragraph in each record.
