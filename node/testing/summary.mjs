@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { RUN_SCHEMA } from './records.mjs';
 
 const seconds = value => Number.isFinite(value) ? `${(value / 1000).toFixed(2)} s` : 'unknown';
+const kilobytes = value => Number.isFinite(value) ? `${(value / 1024).toFixed(1)} KB` : 'unknown';
 const cell = value => String(value ?? 'unknown').replace(/[\r\n]/g, ' ').replaceAll('|', '\\|').replaceAll('`', "'");
 
 export function runMeasures(record) {
@@ -36,6 +37,7 @@ export function runMeasures(record) {
         ['Run mode', record.mode],
         ['Exit code', record.exit_code ?? record.signal ?? 'unknown'],
         ['Worker observations', record.complete ? 'complete' : 'incomplete'],
+        ...(record.bundles || []).map(row => [`Bundle ${row.path}`, `${kilobytes(row.bytes)} (${kilobytes(row.gzip_bytes)} gzip)`]),
       ],
     },
     caveats: [

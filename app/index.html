@@ -8529,6 +8529,7 @@ function app(){ return {
       this._appDrag++;
       this._dragNote = this.dragNote(e.dataTransfer);
       this._dragLink = this.dragIsLink(e.dataTransfer);
+      if (this._dragLink) this.noteLinkDrag();
     });
     // Without a prevented dragover there is no drop event at all: this line is
     // what makes the window a drop target rather than the browser navigating
@@ -8539,6 +8540,7 @@ function app(){ return {
       if (!mine(e)) return;
       e.preventDefault();
       if (!this._dragNote) this._dragNote = this.dragNote(e.dataTransfer);
+      if (this.dragIsLink(e.dataTransfer)) this.noteLinkDrag();
     });
     // A null relatedTarget means the pointer left the WINDOW, not a child, and
     // the counter must clear rather than decrement: an enter/leave pair that
@@ -8549,6 +8551,7 @@ function app(){ return {
       if (!this._appDrag) { this._dragNote = ''; this._dragLink = false; }
     });
     window.addEventListener('drop', async (e) => {
+      this.endLinkDrag();
       this._appDrag = 0;
       this._dragNote = '';
       this._dragLink = false;
@@ -8566,7 +8569,8 @@ function app(){ return {
   // What a drop on the app does, wherever it landed: the window above, or a
   // framed page below (wireFrameDrop).
   async takeAppDrop(dt){
-    if (this.openDroppedAddress(dt)) return;
+    const route = this.droppedRoute(dt);
+    if (route) { await this.openLinkRoute(route); return; }
     const intake = this.captureCorrespondence();
     const files = Array.from(dt.files || []);
     const hasFileItems = Array.from(dt.items || []).some(item => item.kind === 'file');
@@ -8641,6 +8645,9 @@ function app(){ return {
     const link = (e) => this.dragIsLink(e.dataTransfer);
     const clear = () => { this._frameDrag = false; this._dragNote = ''; this._dragLink = false; };
     w.addEventListener('dragover', (e) => {
+      // The FAB lights over a page that keeps its drops too: it is the drop
+      // target that stays the app's wherever the page underneath stands.
+      if (link(e)) this.noteLinkDrag();
       if (!link(e) || kept(e)) return;
       e.preventDefault();
       this._frameDrag = true;
@@ -8651,6 +8658,7 @@ function app(){ return {
     w.addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); }, on);
     w.addEventListener('drop', (e) => {
       clear();
+      this.endLinkDrag();
       if (!link(e)) return;
       // Where a page keeps a link drop, the console says which page, so the
       // pages with their own handling can be found and coordinated.
@@ -8659,6 +8667,29 @@ function app(){ return {
       this.takeAppDrop(e.dataTransfer);
     }, on);
     return () => ctl.abort();
+  },
+
+  // A LINK DRAG IN FLIGHT, ANYWHERE IN THE APP, announced for the FAB
+  // (lib/alpineComponents/fab.js), which lights as a drop target for it. The
+  // FAB sits in this document above any framed page, so a drop on it reaches
+  // wireAppDrop and the link rules even where the page under it keeps its own
+  // drops. A drag that leaves without a drop fires nothing reliable here (a
+  // dragend goes to the drag's source, and a window's dragleave also fires on
+  // the way into a frame), so the announcement lapses once dragover, which a
+  // browser repeats about every 350 ms while the pointer is over the window or
+  // a frame, stops arriving.
+  noteLinkDrag(){
+    clearTimeout(this._linkDragT);
+    this._linkDragT = setTimeout(() => this.endLinkDrag(), 700);
+    if (this._linkDragOn) return;
+    this._linkDragOn = true;
+    window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: true } }));
+  },
+  endLinkDrag(){
+    clearTimeout(this._linkDragT);
+    if (!this._linkDragOn) return;
+    this._linkDragOn = false;
+    window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
 
   // WHAT THE CUE CAN HONESTLY SAY MID-DRAG, which is less than it looks.
@@ -8685,115 +8716,45 @@ function app(){ return {
     return this._dragLink ? 'Drop to open or stage' : 'Drop to stage';
   },
 
-  // ── A DROPPED LINK TO WEB TOOLS OPENS IN THIS WINDOW ──────────────────────
-  // Which links count, from the inquiry's positions:
-  //
-  //   an app address   same origin, the app's own directory. Its query and
-  //                    fragment are this router's, unchanged.
-  //   a repo page      same origin, the `pages/` directory beside the app's.
-  //                    It opens as the app view `?app=<hub>:pages/<file>`,
-  //                    the route any page of a repo already has, with the
-  //                    page's own query and fragment riding as the view's
-  //                    fragment, which is the subject's namespace (see
-  //                    subjectParamsFor) and the one a framed page reads.
-  //
-  //   a render link    pages/toss-render.html#gh=<repo>[@ref]:<path>[?query].
-  //                    It opens as the app address of the page it NAMES, not
-  //                    as toss-render: framing the renderer as a hub page
-  //                    put a full app (budget-drs) inside this shell, and
-  //                    isFullApp never fired, since it tested toss-render's
-  //                    path. See tossDropAddress below.
-  //
-  // An app address whose fragment holds `stage=` is a stage link: it already
-  // means "stage these", so it returns null and stages. So does any address
-  // this cannot place, which is the safe direction for a guess.
-  //
-  // Returns { href, here }: `here` is false when the address names another
-  // build (a different `?use=`), which this window cannot route in place.
-  dropAddress(raw, loc = location){
-    const line = String(raw || '').split(/\r?\n/).map(l => l.trim()).find(l => l && !l.startsWith('#'));
-    if (!line) return null;
-    let u;
-    try { u = new URL(line, loc.href); } catch { return null; }
-    let origin = '';
-    try { origin = new URL(loc.href).origin; } catch {}
-    if (!origin || origin === 'null' || u.origin !== origin) return null;
-    const appDir = loc.pathname.replace(/[^/]*$/, '');
-    const pin = (q) => new URLSearchParams(q).get('use') || '';
-    const here = (search) => pin(search) === pin(loc.search);
-    if (u.pathname === appDir || u.pathname === appDir + 'index.html') {
-      const frag = new URLSearchParams(u.hash.replace(/^#/, ''));
-      if (frag.has('stage')) return null;
-      return { href: u.pathname + u.search + u.hash, here: here(u.search) };
-    }
-    if (!/\/app\/$/.test(appDir)) return null;
-    const pagesDir = appDir.replace(/app\/$/, 'pages/');
-    if (!u.pathname.startsWith(pagesDir) || !/\.html$/.test(u.pathname)) return null;
-    const page = 'pages/' + u.pathname.slice(pagesDir.length);
-    if (page === 'pages/toss-render.html') {
-      const to = this.tossDropAddress(u, appDir);
-      if (to) return { href: to.href, here: here(to.search) };
-    }
-    const q = new URLSearchParams(u.search), use = q.get('use') || '';
-    q.delete('use');
-    const sub = [q.toString(), u.hash.replace(/^#/, '')].filter(Boolean).join('&');
-    const app = new URLSearchParams({ app: this.DEFAULT_REPO + ':' + page });
-    if (use) app.set('use', use);
-    const search = '?' + app.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':');
-    return { href: appDir + search + (sub ? '#' + sub : ''), here: here(search) };
+  // ── A LINK HANDED TO THE APP OPENS WHAT IT NAMES ─────────────────────────
+  // Drop and paste read a link through one rule list, kits/link-route.js
+  // (tracker/inquiries/app-link-drop-jur75f.md, question 7), and open its
+  // answer here, the half only the shell can do. A link the rules do not
+  // place resolves to null and stages, the safe direction for a guess.
+  linkRoute(text, gesture){
+    return window.LinkRoute?.resolve(text, { loc: location, hub: this.DEFAULT_REPO,
+      appViews: this.appViews || [], gesture }) || null;
   },
-  // A render link's app address: the page its #gh= names, addressed the way
-  // a tap on ?app= is, so the drop lands wherever ?app= lands (a full app
-  // leaves for its own address through leaveForFullApp; anything else frames).
-  //
-  //   a declared app view  ?app=<slug>, when the loaded estate holds a view
-  //                        with a slug for that repo and path, at no ref of
-  //                        its own and with no manifest query (a view with
-  //                        one would ignore the fragment; see routeFromUrl).
-  //                        The link must name no ref either, since a slug
-  //                        cannot carry one yet (the inquiry's question 3).
-  //   any other page       ?app=<repo>[@branch@commit|@ref]:<path>, the
-  //                        address appViewFromUrl reads, the pin kept whole.
-  //
-  // The page's own ?query rides as the app address's fragment, the subject's
-  // namespace (subjectParamsFor). toss-render's ?lib= is the same choice as
-  // the app's ?use= (appViewAddress forwards one as the other), so it moves
-  // there. Anything this cannot carry returns null, and the caller falls back
-  // to opening toss-render as a hub page, which loses nothing: a page-level
-  // fragment after the query, a `refs=`, `w=` or `top`, or an address
-  // RepoAddress does not read.
-  tossDropAddress(u, appDir){
-    const m = u.hash.match(/^#gh=([\s\S]+)$/);
-    if (!m || !window.RepoAddress) return null;
-    let gh = m[1];
-    try { gh = decodeURIComponent(gh); } catch (e) {}
-    if (gh.includes('#')) return null;
-    const qAt = gh.indexOf('?');
-    const addr = window.RepoAddress.parse(qAt < 0 ? gh : gh.slice(0, qAt));
-    const query = qAt < 0 ? '' : gh.slice(qAt + 1);
-    if (!addr) return null;
-    const tq = new URLSearchParams(u.search);
-    if ([...tq.keys()].some(k => k !== 'lib' && k !== 'use')) return null;
-    const use = tq.get('use') || tq.get('lib') || '';
-    const view = !addr.ref && (this.appViews || []).find(v =>
-      v.slug && !v.ref && !v.query && v.repo === addr.repo && v.path === addr.path);
-    const app = new URLSearchParams({ app: view ? view.slug : window.RepoAddress.fmt(addr) });
-    if (use) app.set('use', use);
-    const search = '?' + app.toString().replace(/%2F/gi, '/').replace(/%3A/gi, ':').replace(/%40/gi, '@');
-    return { href: appDir + search + (query ? '#' + query : ''), search };
+  // Open a route the way look:route opens a walkthrough's next stop: push the
+  // entry, so Back returns to where the link was handed over, then route
+  // through the one dispatch boot and popstate share. Returns whether the
+  // link was taken.
+  async openLinkRoute(r){
+    if (!r) return false;
+    if (r.kind === 'app') {
+      if (!r.here) { location.assign(r.href); return true; }
+      history.pushState(null, '', r.href);
+      await this.restoreFromUrl();
+      return true;
+    }
+    if (r.kind === 'address') return this.openAddress(r.addr);
+    if (r.kind === 'session') return await this.openSessionByAgent(r.agent);
+    if (r.kind === 'session-short') {
+      if (await this.openSessionByShort(r.id, { report: r.report && !r.fallback })) return true;
+      return this.openLinkRoute(r.fallback);
+    }
+    if (r.kind === 'branch') {
+      const b = this.placeBranch(r);
+      return b ? this.openBranchSpec(b.repo, b.name) : false;
+    }
+    return false;
   },
-  // Open a dropped address, the way look:route opens a walkthrough's next
-  // stop: push the entry, so Back returns to where the drop happened, then
-  // route through the one dispatch boot and popstate share. Returns whether
-  // the drop was taken.
-  openDroppedAddress(dt){
-    if (!this.dragIsLink(dt)) return false;
-    const to = this.dropAddress(dt.getData('text/uri-list'));
-    if (!to) return false;
-    if (!to.here) { location.assign(to.href); return true; }
-    history.pushState(null, '', to.href);
-    this.restoreFromUrl();
-    return true;
+  // The route a drop carries, read synchronously: a DataTransfer's data is
+  // readable only while its event is dispatching, so nothing may await before
+  // this, and a drop that resolves to null goes on to the Stage untouched.
+  droppedRoute(dt){
+    if (!this.dragIsLink(dt)) return null;
+    return this.linkRoute(window.LinkRoute?.firstUri(dt.getData('text/uri-list')), 'drop');
   },
   // ── A PASTE ANYWHERE STAGES ───────────────────────────────────────────────
   // The same gesture as the drop above, over the same intake, and it had the
@@ -8990,68 +8951,19 @@ function app(){ return {
   //
   // Until 2026-08-28 this app had exactly one paste behavior, unconditional:
   // everything went to the Stage as content, so an address pasted here became a
-  // staged text file. toss-render has routed a paste by shape since it was
-  // written (looksLikeAddress -> showAddress), and the estate, the one surface
-  // that can actually OPEN what an address names, was the one that could not.
-  //
-  // Three shapes route; everything else declines into the intake unchanged.
-  // Two of them are RepoAddress.fromPaste's job (the bare grammar and a toss
-  // link, whose subject is what pasting it means), and it is the whole of the
-  // recognition so that the same answer is available to any other surface. The
-  // third is this app's own address, which only this app can recognise, since
-  // "my own page" is a location read and the kit is pure.
+  // staged text file. A paste now reads through the same rules as a drop
+  // (kits/link-route.js, through linkRoute above): an app address, a Web Tools
+  // page, a toss link, an owner/repo[@ref]:path address, a Claude session URL
+  // or short id, or a branch address opens what it names, and everything else
+  // declines into the intake unchanged.
   //
   // A FILE IN THE CLIPBOARD ALWAYS WINS. A screenshot is content whatever text
   // rides beside it, and pasting one is the gesture the Stage exists for.
   async pasteRoute(cd){
-    if (!window.RepoAddress) return false;
     if ([...(cd.items || [])].some(i => i.kind === 'file')) return false;
     const text = (cd.getData('text/plain') || '').trim();
     if (!text || /[\r\n]/.test(text)) return false;
-
-    const addr = window.RepoAddress.fromPaste(text);
-    if (addr) return this.openAddress(addr);
-
-    // THIS APP'S OWN ADDRESS, replayed rather than reloaded. Writing it and
-    // re-running the boot route keeps the shell's invariant true (the address
-    // bar names what is on screen) without dropping the Stage, the token, or
-    // anything else a real navigation would take with it. Pathname-exact, so a
-    // link to some other page on this origin is content rather than a route
-    // this app can honour.
-    let u;
-    try { u = new URL(text); } catch (e) { u = null; }
-    if (u && u.origin === location.origin && u.pathname === location.pathname) {
-      history.replaceState(null, '', u.href);
-      const url = this.parseUrl();
-      await this.ensureBrowser(url?.repo, url?.ref);
-      await this.routeFromUrl(url);
-      return true;
-    }
-
-    // A CLAUDE SESSION URL, or bare session ID: resolve against the private store
-    // and open the session detail takeover deck.
-    const sm = text.match(/^(?:https?:\/\/claude\.ai\/code\/)?(session_[A-Za-z0-9]+)(?:[?#].*)?$/i);
-    if (sm) return await this.openSessionByAgent(sm[1]);
-
-    // A SESSION'S SHORT ID, in the two forms this estate hands one over: the
-    // bracketed id that ends a rundown's copy line (`## 👉 … [8fbc1397]`, or
-    // `[8fbc1397]()`, the form a phone colors green), and the session page's
-    // own link (`…/pages/session.html#id=8fbc1397`). Only this estate writes
-    // either shape, so a miss is reported rather than staged.
-    const tagged = this.sessionShortFromPaste(text);
-    if (tagged) return await this.openSessionByShort(tagged, { report: true });
-
-    // A BRANCH ADDRESS, as repo@branch, a GitHub tree URL, or an assistant branch name:
-    // opens the branch detail takeover deck.
-    const br = this.parseBranchPaste(text);
-    if (br) return this.openBranchSpec(br.repo, br.name);
-
-    // A BARE SHORT ID opens only when the sessions cache holds it. Eight hex
-    // characters is also an abbreviated commit SHA, which is content, so a
-    // miss here declines to the Stage instead of reporting.
-    if (/^[0-9a-f]{8}$/i.test(text)) return await this.openSessionByShort(text.toLowerCase(), { report: false });
-
-    return false;
+    return await this.openLinkRoute(this.linkRoute(text, 'paste'));
   },
 
   // Open the session detail page for a Claude session URL / ID: resolves against
@@ -9077,15 +8989,6 @@ function app(){ return {
     if (!report) return false;
     Alpine.store('toast')?.('warning', 'Session ' + id + ' has no record in the sessions cache. A session publishes one when it stops, and only with the sessions store checked out.', 'alert-warning', 6000);
     return true;
-  },
-
-  // The short id a rundown's copy line or a session page link carries, or null.
-  sessionShortFromPaste(text){
-    const s = String(text || '').trim();
-    const link = s.match(/\/pages\/session\.html#(?:[^#]*&)?id=([0-9a-f]{8})(?:&|$)/i);
-    if (link) return link[1].toLowerCase();
-    const tag = s.match(/\[([0-9a-f]{8})\](?:\(\))?$/i);
-    return tag ? tag[1].toLowerCase() : null;
   },
 
   // One sessions-cache row: the estate view's rows when they are loaded, else
@@ -9121,36 +9024,30 @@ function app(){ return {
     return true;
   },
 
-  // Parse a pasted string as a branch address: repo@branch, a GitHub tree URL,
-  // or an assistant-prefixed branch name. Returns { repo, name } or null.
+  // A pasted string as a branch address, its repo placed: { repo, name } or
+  // null. The shapes are kits/link-route.js's; placing a short repo name or a
+  // bare assistant branch needs the estate, so it is the shell's.
   parseBranchPaste(text){
-    if (!text || /[\r\n]/.test(text)) return null;
-    const s = String(text).trim();
-    // Form 1: GitHub tree URL: https://github.com/owner/repo/tree/branch-name
-    const gm = s.match(/^https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/tree\/(.+)$/i);
-    if (gm) {
-      return { repo: gm[1], name: gm[2].replace(/[?#].*$/, '').replace(/\/$/, '') };
-    }
-    // Form 2: repo@branch or shortRepo@branch (must not contain ':' which is RepoAddress)
-    const em = s.match(/^([\w.-]+(?:\/[\w.-]+)?)@([^:]+)$/);
-    if (em) {
-      let repo = em[1], name = em[2].replace(/[?#].*$/, '').replace(/\/$/, '');
-      if (!repo.includes('/')) {
-        const S = Alpine.store('browser');
-        const m = (S?.estateRepos || []).filter(r => (r.repo.split('/')[1] || '').toLowerCase() === repo.toLowerCase());
-        if (m.length === 1) repo = m[0].repo;
-      }
-      if (repo.includes('/') && name) return { repo, name };
-    }
-    // Form 3: a bare branch carrying an assistant prefix, from kits/assistant-mark.js's list
-    if (window.AssistantMark.PREFIX_RE.test(s) && /^[^/]+\/[A-Za-z0-9_.-]+$/.test(s)) {
+    const r = window.LinkRoute?.branch(text);
+    return r ? this.placeBranch(r) : null;
+  },
+  // A short repo name resolves when exactly one estate repo carries it; a
+  // bare assistant branch takes the repo of the estate row that holds it,
+  // else the browser's repo.
+  placeBranch({ repo, name }){
+    if (!name) return null;
+    if (!repo) {
       const es = document.querySelector('[x-data^="estate"]');
       const esData = es ? window.Alpine?.$data(es) : null;
-      const hit = esData?.allBranchRows?.find(r => r.name === s);
-      const repo = hit ? hit.repo : (Alpine.store('browser')?.repo || this.DEFAULT_REPO);
-      return { repo, name: s };
+      const hit = esData?.allBranchRows?.find(r => r.name === name);
+      return { repo: hit ? hit.repo : (Alpine.store('browser')?.repo || this.DEFAULT_REPO), name };
     }
-    return null;
+    if (!repo.includes('/')) {
+      const S = Alpine.store('browser');
+      const m = (S?.estateRepos || []).filter(r => (r.repo.split('/')[1] || '').toLowerCase() === repo.toLowerCase());
+      if (m.length === 1) repo = m[0].repo;
+    }
+    return repo.includes('/') ? { repo, name } : null;
   },
 
   // Open the branch takeover deck for a repo@name branch.

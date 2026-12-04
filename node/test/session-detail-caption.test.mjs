@@ -22,7 +22,9 @@ const SESSION = 'f701fa79-e1c0-5997-b6c3-709182f8e137';
 const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79';
 // The 💬 link: the turn page at an ask's instant, the session's own by default.
 const TURN = (at, id = 'f701fa79') => PAGES + 'turn.html#id=' + id + '&at=' + at;
-const MARK = '[`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)';
+// The closing mark: the Sessions program's emoji, linking its page.
+const MARK = '[🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)';
+const SESSIONS = { name: 'sessions', emoji: '🎙️' };  // the declaration the mark reads
 const GAP = ' \u00a0';  // between two code spans; one space between any other two parts
 const CLOSE = 'Close the reply with that line, unchanged, as its session detail caption.';
 const WAKE = '<task-notification>\n<task-id>a1</task-id>';  // a prompt that is not the owner's, of no kind it names
@@ -60,6 +62,7 @@ function scratch({ archive = true } = {}) {
   mkdirSync(root);
   if (archive) store(path.join(root, 'archive'));
   const transcript = path.join(dir, 'session.jsonl');
+  writeFileSync(path.join(dir, 'programs.json'), JSON.stringify({ programs: [SESSIONS] }));
   // `entries` rewrites the transcript whole, which a harness never does, so a
   // test that runs twice over different entries gives each run its own session.
   // A run passes no prompt unless it gives one, so that it neither counts an
@@ -71,7 +74,7 @@ function scratch({ archive = true } = {}) {
         session_id: SESSION, cwd: root, ...payload }),
       env: { ...ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '',
         SESSION_CAPTION_NOW: String(NOW / 1000), OWNER_TZ: 'America/Los_Angeles',
-        WEB_TOOLS_PROGRAMS: path.join(dir, 'no-programs.json'), ...env },
+        WEB_TOOLS_PROGRAMS: path.join(dir, 'programs.json'), ...env },
       encoding: 'utf8',
     }).trim();
   };
@@ -532,23 +535,29 @@ test('it is registered on both events, through the plugin root', () => {
   for (const entry of [prompt, bash]) assert.match(entry.hooks[0].command, /^python3 "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\//);
 });
 
-test('a program\'s standing session carries no program mark, and ‹⋯› links its program', () => {
+test('a program\'s standing session closes on its program\'s emoji, linking its program', () => {
   const s = scratch();
   try {
     const programs = path.join(s.dir, 'programs.json');
-    writeFileSync(programs, JSON.stringify({ programs: [
+    writeFileSync(programs, JSON.stringify({ programs: [SESSIONS,
       { name: 'content', emoji: '🌱' },
       { name: 'testing', label: 'Testing', emoji: '🛡️', session: 'session_01Abc' }] }));
-    const as = (remote) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
-      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: programs }))
+    const as = (remote, file = programs) => JSON.parse(s.run([typed('Hi.'), reply(120_000)], { prompt: 'Hi.' },
+      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: file }))
       .hookSpecificOutput.additionalContext.split('\n')[0];
     const mine = as('cse_01Abc');
     assert.ok(mine.startsWith(`\`${STAMP}\` 💬[`), mine);
-    assert.ok(mine.endsWith('[`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), mine);
+    assert.ok(mine.endsWith(' [🛡️](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'), mine);
+    assert.ok(!mine.includes('Testing'), 'the line carries no program name');
     const other = as('cse_01Xyz');
-    assert.ok(!other.includes('Testing'), 'another session carries no program mark');
     assert.ok(other.endsWith(` ${MARK}`), other);
     const unset = as('');
     assert.ok(unset.endsWith(` ${MARK}`), 'outside a cloud session nothing matches');
+    const bare = path.join(s.dir, 'bare.json');
+    writeFileSync(bare, JSON.stringify({ programs: [{ name: 'testing', session: 'session_01Abc' }] }));
+    assert.ok(as('cse_01Abc', bare).endsWith(' [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=testing)'),
+      'a program with no emoji closes on ‹⋯›');
+    assert.ok(as('', path.join(s.dir, 'none.json')).endsWith(' [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)'),
+      'unreadable declarations close on ‹⋯›, linking the Sessions program');
   } finally { s.done(); }
 });
