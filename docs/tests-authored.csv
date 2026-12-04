@@ -394,6 +394,7 @@ node/test/session-index.test.mjs,behavior,"An index silently returning fewer ses
 node/test/session-main-turns.test.mjs,behavior,"The sessions row and the swipe deck agree on which assistant turns are the conversation and which are narration folded into the work: two implementations of one rule, held to the same answer so a card cannot fill with turns the deck hides."
 node/test/session-marks.test.mjs,behavior,"A branch's sessions draw as one Claude mark: a single session stays a plain link, and two or more show a count that opens a menu of every session, in the takeover and the Activity row alike."
 node/test/session-overflow-search.test.mjs,behavior,Indexed archived sessions remain discoverable without inventing metadata or changing the recent-session cache.
+node/test/session-place.test.mjs,behavior,
 node/test/session-record-hook.test.mjs,behavior,The session recorder finds its declared store even when the project root sits above the checkouts.
 node/test/session-record.test.mjs,behavior,"A sharded session record assembles to its whole form exactly, a middle-row edit included, and is refused when a shard is missing or fails its sha256; shard files never list as records in the crawl or in doc-reads.py."
 node/test/session-render.test.mjs,behavior,"A session record merges into one ordered conversation and groups into cards small enough to page, each classified ask / answer / work / note, which is the one distinction a reader cannot make by eye."
