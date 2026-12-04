@@ -24,7 +24,7 @@ lib/kits/crawl-runs.js,CrawlRuns,The `runs` ring: the few facts about a crawl th
 lib/kits/csv.js,Csv,"CSV, small and shared.",68,no,no,14,app/index.html;lib/alpineComponents/branch-brief.js;lib/alpineComponents/demos/index.html;lib/alpineComponents/map.js;lib/alpineComponents/user-call-form.js;lib/kits/content-registry.js;lib/kits/demos/report-layout.html;lib/kits/demos/source-peek.html;lib/kits/powershell-outpost.js;lib/kits/repo-checks.js;lib/kits/source-peek.js;pages/branch.html;pages/stepwise.html;pages/text-lab.html,yes
 lib/kits/data-payload.js,DataPayload,Reading a data toss.,190,no,no,3,pages/branch.html;pages/session.html;pages/toss-render.html,yes
 lib/kits/data-shelf.js,dataShelf,shelf record schema + helpers.,73,no,no,1,pages/guides/code-layers.html,yes
-lib/kits/deck-find.js,DeckFind,Ctrl+F inside a deck: find in the slide on screen.,171,no,no,1,app/index.html,yes
+lib/kits/deck-find.js,DeckFind,Ctrl+F inside a deck: find in the slide on screen.,186,no,no,1,app/index.html,yes
 lib/kits/deck-host.js,deckHost,"the host half of swipe-deck's placement contract, for a page that has no host of its own.",291,no,yes,3,lib/kits/demos/deck-host.html;lib/kits/demos/index.html;lib/kits/swipe-deck.js,yes
 lib/kits/dictate-handoff.js,dictateHandoff,carry a draft from a composer on a page to the dictation page.,78,no,no,2,lib/kits/annotate.js;pages/dictate.html,yes
 lib/kits/dictate-record.js,DictateRecord,"an edit to one file as data: its changes, and notes kept as records anchored to GitHub's copy, serialized as a `dictate/1` record.",353,no,no,1,pages/dictate.html,yes

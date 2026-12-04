@@ -72,6 +72,16 @@ test('Ctrl+F in a deck opens a find bar over the slide in front', async () => {
   el.remove();
 });
 
+test('the header magnifier over a deck opens the find bar, unless no deck is in front', () => {
+  const el = deck();
+  assert.equal(DF.openTop(), true);
+  assert.ok(el.querySelector('[data-deck-find]'));
+  DF.close();
+  el.remove();
+  window.swipeDeck = { stack: [], top: () => null };
+  assert.equal(DF.openTop(), false, 'with no deck the magnifier keeps its own job');
+});
+
 test('the session reader and a slide that took the key keep it', () => {
   const s = deck({ session: true });
   assert.equal(press().took, false, 'the session reader answers Ctrl+F itself');
