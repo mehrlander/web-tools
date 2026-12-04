@@ -1503,6 +1503,10 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        here (a 1280 window with the sidebar open leaves main 928px, and `xl:`
        called that three columns too); the dock is just where being wrong got
        loud. Adoption is per view, `lg:` to `@3xl:`, as each is touched. -->
+  <!-- THE DOCK (?dock=<key>, the DOCKS table in the script): a second view
+       after <main>, beside it from lg and below it on a phone, sized by the
+       drag-splitter between them. -->
+  <div class="flex-1 min-w-0 min-h-0 flex flex-col lg:flex-row">
   <main data-pattern="host" x-effect="leaveForFullApp()" class="@container flex-1 min-w-0 min-h-0"
         @touchstart.passive="onSwipeStart($event)" @touchmove="onSwipeMove($event)"
         @touchend.passive="onSwipeEnd($event)" @touchcancel.passive="onSwipeCancel()">
@@ -2494,6 +2498,35 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          Estate-level, token-gated, its own component and lazy mount. -->
 
   </main>
+  <div x-show="dockDef" x-cloak data-dock-splitter class="shrink-0 h-3 lg:h-auto lg:w-3" x-init="dockSplitterAt($el)"></div>
+  <aside x-show="dockDef" x-cloak data-dock-pane :data-dock="dock"
+         class="@container shrink-0 grow-0 basis-[var(--dock-pct)] min-w-0 lg:min-w-80 min-h-0 flex flex-col bg-base-100"
+         :style="{ '--dock-pct': dockPct + '%' }">
+    <div class="shrink-0 flex items-center gap-1.5 px-2 py-1 border-b border-base-300">
+      <i class="ph text-base text-base-content/70" :class="dockDef?.icon"></i>
+      <select class="select select-ghost select-sm w-auto min-w-28 pe-8 text-sm font-semibold" data-dock-pick aria-label="The docked view"
+              @change="setDock($event.target.value)">
+        <template x-for="c in dockChoices" :key="c.key">
+          <option :value="c.key" :selected="c.key === dock" x-text="c.title"></option>
+        </template>
+      </select>
+      <span x-show="dockDef?.note" class="min-w-0 truncate text-sm text-base-content/60 max-sm:hidden" x-text="dockDef?.note"></span>
+      <button type="button" x-show="!!dockDef?.refresh" @click="dockRefresh()"
+              class="btn btn-ghost btn-xs btn-square ml-auto" data-dock-refresh
+              :data-title-tip="'Read ' + (dockDef?.title || '') + ' again'" aria-label="Read again">
+        <i class="ph ph-arrow-clockwise"></i></button>
+      <button type="button" @click="setDock('')" class="btn btn-ghost btn-xs btn-square" :class="dockDef?.refresh ? '' : 'ml-auto'"
+              data-dock-close data-title-tip="Close the dock" aria-label="Close the dock">
+        <i class="ph ph-x"></i></button>
+    </div>
+    <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-24"></div>
+    <div x-show="dockDef?.frame" class="flex-1 min-h-0">
+      <template x-if="dockDef?.frame">
+        <iframe :src="dockFrameSrc" data-dock-frame class="w-full h-full border-0 bg-base-100" :title="dockDef?.title"></iframe>
+      </template>
+    </div>
+  </aside>
+  </div>
 </div>
 
 <!-- ── The repo menu: ONE panel, two lists (menuKind), opened by either of a
@@ -7156,6 +7189,7 @@ function app(){ return {
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
     p.delete('shell'); // SUNSET(2027-02-01): the preset rewrites to the two above
+    this.dockParams(p);
     for (const k of this.VIEW_KEYS) p.delete(k);
     // The browsed ref rides beside the repo, not on a view. It was the Files
     // view's key while the Files view was the only thing that read it; the
@@ -9731,6 +9765,7 @@ function app(){ return {
     this._headerChoice = header;
     this.sidebarStart = sidebar;
     this.sidebarOpen = this.sidebarStartsOpen;
+    this.readDockParams(q);
   },
   // What the sidebar opens as when the address names nothing: out on a wide
   // screen, away on a phone, and away on an app view or with the header off,
@@ -9806,7 +9841,162 @@ function app(){ return {
       label: on ? 'Hide the header' : 'Show the header',
       icon: 'ph-layout',
       run: () => this.setHeader(!on),
-    }];
+    }, ...(this.dockDef && !this.DOCKS[this.dock]
+      ? [{ label: 'Close the ' + this.dockDef.title + ' dock', icon: 'ph-x-square', run: () => this.setDock('') }]
+      : []),
+    ...Object.entries(this.DOCKS).map(([key, d]) => ({
+      label: this.dock === key ? 'Close the ' + d.title + ' dock' : 'Dock ' + d.title + ' beside the view',
+      icon: this.dock === key ? 'ph-x-square' : 'ph-columns',
+      run: () => this.setDock(this.dock === key ? '' : key),
+    }))];
+  },
+
+  // ── The dock: ?dock=<key> ─────────────────────────────────────────────────
+  // A second view beside the primary one, recorded in the address so a link
+  // opens both. The layout follows budget-drs's app/view/app.html: a
+  // drag-splitter, the dock beside the view on a wide screen and below it on a
+  // phone. budget-drs can dock any of its views because it renders each into a
+  // section of its own. This shell's views read the one `view` and other shell
+  // state, so they cannot render twice in one shell. A docked app view is
+  // therefore a second instance of this page in an iframe, at ?view=<key> with
+  // the header and sidebar off: it keeps its own state and lays out at the
+  // pane's width, so at the pane's narrowest a view shows its phone layout.
+  // Any VIEWS row that needs no other address key can dock (dockDefOf).
+  //
+  // A DOCKS row is a body mounted into this shell instead of a frame:
+  //
+  //   title, icon, note   the dock header's name, glyph and caption
+  //   mount(host)         builds the body into host; false while not ready
+  //   refresh()           optional: the header's read-again button
+  //
+  // Recent is the one row. Its body is fab.js's RECENT_BODY, bound to the
+  // launcher's state, and the launcher's Recent tab reads the same cards. Opening or closing the dock replaces the history entry, as
+  // setHeader does, so Back returns to the previous view.
+  dock: '',
+  DOCK_PCT: 38,
+  dockPct: 38,
+  _dockMounted: '',
+  DOCKS: {
+    recent: {
+      title: 'Recent', icon: 'ph-clock-counter-clockwise',
+      note: 'the newest pages and documents on open branches',
+      mount(host){
+        const fab = this._fabData();
+        if (!fab || typeof fab.recentBody !== 'string') return false;
+        const box = document.createElement('div');
+        box.innerHTML = fab.recentBody;
+        Alpine.addScopeToNode(box, fab);
+        Alpine.mutateDom(() => host.replaceChildren(box));
+        Alpine.initTree(box);
+        fab.loadRecent();
+        return true;
+      },
+      refresh(){ this._fabData()?.loadRecent(true); },
+    },
+  },
+  get dockDef(){ return this.dockDefOf(this.dock); },
+  // A DOCKS row, or an app view shown in a frame. A view qualifies when its
+  // VIEWS row opens from ?view= alone: not a row with `when` (it needs another
+  // key) or `self` (it names itself another way).
+  dockDefOf(key){
+    if (!key) return null;
+    if (this.DOCKS[key]) return this.DOCKS[key];
+    const r = this.routeFor(key);
+    if (!r || r.when || r.self) return null;
+    const nav = this.estateNav.find(n => n.view === key);
+    return { title: nav ? nav.label : key[0].toUpperCase() + key.slice(1),
+             icon: nav ? nav.icon : 'ph-app-window', note: '', frame: true };
+  },
+  // The header picker's list: the DOCKS rows, then the header's views, then
+  // the docked key if it is none of those.
+  get dockChoices(){
+    const keys = [...Object.keys(this.DOCKS), ...this.estateNav.map(n => n.view), this.dock];
+    return [...new Set(keys)].map(key => ({ key, def: this.dockDefOf(key) }))
+      .filter(c => c.def).map(c => ({ key: c.key, title: c.def.title, icon: c.def.icon }));
+  },
+  get dockFrameSrc(){
+    if (!this.dockDef?.frame) return '';
+    const q = new URLSearchParams({ view: this.dock, header: '0', sidebar: '0' });
+    const use = new URLSearchParams(location.search).get('use');
+    if (use) q.set('use', use);
+    return location.pathname + '?' + q.toString();
+  },
+  // The launcher's component, whose state a docked Recent reads.
+  _fabData(){
+    const el = document.querySelector('[x-data="fab()"]');
+    try { return el && el._x_dataStack ? Alpine.$data(el) : null; } catch { return null; }
+  },
+  setDock(key){
+    key = this.dockDefOf(key) ? key : '';
+    if (key === this.dock) return;
+    this.dock = key;
+    this._dockMount();
+    this._dockStamp();
+  },
+  dockRefresh(){ this.dockDef?.refresh?.call(this); },
+  // Builds the docked body once per key. The launcher mounts after the shell;
+  // on a first load with ?dock=, the mount retries until the launcher exists.
+  async _dockMount(){
+    const key = this.dock, def = this.dockDef;
+    const host = document.querySelector('[data-dock-body]');
+    if (!host) return;
+    if (!def || def.frame) { Alpine.mutateDom(() => host.replaceChildren()); this._dockMounted = ''; return; }
+    if (this._dockMounted === key) return;
+    if (!def.mount.call(this, host)) {
+      await waitFor(() => this.dock !== key || def.mount.call(this, host));
+      if (this.dock !== key) return;
+    }
+    this._dockMounted = key;
+  },
+  // The dock's keys, set or deleted on whatever params are handed in: by
+  // deepLinkParams for every stamp, and by _dockStamp for the dock's own.
+  dockParams(p){
+    if (this.dockDef) p.set('dock', this.dock); else p.delete('dock');
+    if (this.dockDef && this.dockPct !== this.DOCK_PCT) p.set('dockpct', String(this.dockPct)); else p.delete('dockpct');
+    return p;
+  },
+  _dockStamp(){
+    try {
+      const u = new URL(location.href);
+      this.dockParams(u.searchParams);
+      history.replaceState(history.state, '', u.pathname + (u.search ? u.search.replace(/%2F/gi, '/') : '') + u.hash);
+    } catch {}
+  },
+  // Read with ?header= and ?sidebar=, from location.search, so a dock beside
+  // the estate's landing (an address naming no view) still restores.
+  readDockParams(q){
+    const key = (q.get('dock') || '').trim();
+    const pct = parseInt(q.get('dockpct'), 10);
+    this.dockPct = pct >= 20 && pct <= 80 ? pct : this.DOCK_PCT;
+    // A docked frame is this page too; it opens no dock of its own.
+    let framed = false;
+    try { framed = !!window.top && window.self !== window.top; } catch { framed = true; }
+    this.dock = !framed && this.dockDefOf(key) ? key : '';
+    this._dockMount();
+  },
+  // The splitter between the view and the dock: a column line from lg, a row
+  // line below it, re-attached when the width crosses lg. The percentage is
+  // the dock's share of the wrapper, measured from its far end.
+  async dockSplitterAt(el){
+    if (!window.dragSplitter) await waitFor(() => !!window.dragSplitter);
+    if (!window.dragSplitter) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    let split = null;
+    const attach = () => {
+      split?.destroy?.();
+      split = window.dragSplitter.attach(el, {
+        axis: mq.matches ? 'col' : 'row', from: 'end',
+        label: 'Size of the dock', bounds: () => el.parentElement.getBoundingClientRect(),
+        value: () => this.dockPct, max: 80, step: 2,
+        // 20rem at least beside the view, the pane's lg:min-w-80.
+        min: () => mq.matches ? Math.max(20, Math.ceil(320 * 100 / el.parentElement.getBoundingClientRect().width)) : 20,
+        onChange: pct => { this.dockPct = Math.round(pct); },
+        onCommit: () => this._dockStamp(),
+      });
+    };
+    attach();
+    mq.addEventListener('change', attach);
+    el.addEventListener('dblclick', () => { this.dockPct = this.DOCK_PCT; split?.refresh?.(); this._dockStamp(); });
   },
 
   // ── Swipe paging between dashboard views (touch only) ─────────────────────
