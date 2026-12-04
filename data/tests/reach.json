@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "128e7db1ecf31cedd64d835c3d41aadbb132da89",
-    "head_sha": "128e7db1ecf31cedd64d835c3d41aadbb132da89",
+    "checkout_sha": "c4dd33f6ed1c083314fb55dbc0dbdc3f1c517fde",
+    "head_sha": "c4dd33f6ed1c083314fb55dbc0dbdc3f1c517fde",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-04T17:59:22.923Z",
+  "finished_at": "2026-12-04T18:25:33.195Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5565,6 +5565,7 @@
         "node/test/xlsx-write.test.mjs",
         "node/test/xlsx.test.mjs",
         "node/testing/publish.mjs",
+        "node/testing/records.mjs",
         "node/testing/run.mjs",
         "node/testing/select.mjs",
         "node/testing/suite.mjs",
