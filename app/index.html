@@ -211,6 +211,8 @@
   await gh.load('kits/findings.js');
   // The owner/repo[@ref]:path grammar, and the inbox/outbox boxes built on it.
   await gh.load('kits/repo-address.js');
+  // Ctrl+F inside a deck: find in the slide on screen (window.DeckFind).
+  await gh.load('kits/deck-find.js');
   await gh.load('kits/persistence.js');
   // The allowlist that decides what a visit may store (window.VisitLog).
   await gh.load('kits/visit-log.js');
@@ -361,7 +363,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      beneath). The sidebar shows or hides at every width, out by default on a
      wide screen and away on a phone; ?header= and ?sidebar= set how much of
      this frame a link opens with. See the design notes at the end of this file. -->
-<body class="h-dvh flex flex-col overflow-hidden bg-base-100 text-base-content [&_*::highlight(find-pill)]:bg-[rgb(250_204_21/0.45)]" x-data="app()" x-cloak :aria-busy="_booted ? 'false' : 'true'">
+<body class="h-dvh flex flex-col overflow-hidden bg-base-100 text-base-content [&_*::highlight(find-pill)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find-at)]:bg-[rgb(249_115_22/0.6)]" x-data="app()" x-cloak :aria-busy="_booted ? 'false' : 'true'">
 
 <!-- App-wide drag cue. Purely visual (pointer-events-none), so the drop still
      lands on the window handler wireAppDrop() registered. It stands down on the
@@ -575,7 +577,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            key, the iOS bar's Done, Enter, and a tap elsewhere all close it;
            Escape clears it as well. -->
       <div x-data="findPill()" x-effect="view; mapTab; projectTab; resolve()" x-show="has" class="contents">
-        <button type="button" @click="open ? $refs.box.blur() : $refs.box.focus()" @pointerdown="open && $event.preventDefault()"
+        <!-- Over a deck the tap opens the deck's find (kits/deck-find.js),
+             since the view's filter would narrow a list the deck covers. -->
+        <button type="button" @click="window.DeckFind?.openTop?.() || (open ? $refs.box.blur() : $refs.box.focus())" @pointerdown="open && $event.preventDefault()"
                 class="shrink-0 flex items-center gap-1.5 h-9 px-2 rounded-lg transition-colors"
                 :class="q || open ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200'"
                 :aria-label="'Filter: ' + (q || placeholder)" :aria-expanded="open ? 'true' : 'false'">
@@ -8918,7 +8922,11 @@ function app(){ return {
       // focused, it is left to the browser, so its find is one more press
       // away and never lost; on a view with no filter it is never taken.
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) {
-        if (window.swipeDeck?.stack?.length || document.querySelector('dialog[open]')) return;
+        // A deck owes a find of its own (inquiry view-search-9l12tr, question
+        // 3): kits/deck-find.js searches the slide in front, unless the slide
+        // answers the key itself (the session reader, the PDF viewer).
+        if (window.swipeDeck?.stack?.length) { window.DeckFind?.key(e); return; }
+        if (document.querySelector('dialog[open]')) return;
         const pill = document.getElementById('find-pill-box');
         const to = Array.from(document.querySelectorAll('[data-find-input]')).find(el => el.getClientRects().length)
           || (pill && pill.getClientRects().length ? pill : null);
