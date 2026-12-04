@@ -52,9 +52,9 @@ every navigation, writing the slug where the open view has one and the five-key
 `appRepo`/`appPath`/`appLabel`/`appIcon` form where it does not. A page without
 a slug therefore cannot hold a short address: the middle form,
 `?app=owner/repo[@ref]:path`, parses and opens, but the first tap inside the app
-replaces it with the long one. A slug takes a ref as an address does,
-`?app=<slug>@<ref>` or `?app=<slug>@<branch>@<commit>`, and the stamp writes a
-pinned view of a slugged page in that form.
+replaces it with the long one. A slug also takes a ref, as an address does:
+`?app=<slug>@<ref>` or `?app=<slug>@<branch>@<commit>`. When the open view is a
+slugged page opened at a ref, the stamp writes this form.
 
 A deep link INTO a promoted page rides the fragment, not the query. The shell
 owns the query and the subject owns the fragment, so
