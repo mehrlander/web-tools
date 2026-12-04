@@ -10,6 +10,7 @@ import path from 'node:path';
 import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const win = {};
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8'))(win);
 const R = win.RecentRenders;
 
@@ -151,4 +152,18 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   btn.click(); await tick(3);
   assert.equal(d.bottom, '');
   window.GH = Real;
+});
+
+test('cards follow one session: only the PRs whose commits name it', () => {
+  const { cards } = R.cards(repos, { follow: 'https://claude.ai/code/session_01AbCdEfGh' });
+  assert.deepEqual(cards.map(c => c.number), [2]);
+  assert.deepEqual(R.cards(repos, { follow: 'https://claude.ai/code/session_none' }).cards, []);
+});
+
+test('label names SKILL.md and README.md by their folder, and anything else by its name', () => {
+  assert.equal(R.label('skills/user-calls/SKILL.md'), 'user-calls skill');
+  assert.equal(R.label('plugins/h/skills/tasks/SKILL.md'), 'tasks skill');
+  assert.equal(R.label('docs/envelopes/README.md'), 'envelopes README');
+  assert.equal(R.label('README.md'), 'README.md');
+  assert.equal(R.label('pages/index.html'), 'index.html');
 });
