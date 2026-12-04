@@ -103,12 +103,27 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.ok(host.querySelector('[data-fab-clock-tick]'), 'the clock ticks while the panel is up');
   assert.match(clock.textContent, /last push \d+ (min|h|d) ago/);
   assert.match(clock.textContent, /\d{1,2}:\d{2}/);
+  // Under five minutes the age counts seconds, and the ring drains toward
+  // the next read, which the tick starts once RECENT_EVERY has passed.
+  d.recentCards = [...d.recentCards, { ...d.recentCards[0], number: 77, updatedAt: new Date(Date.now() - 134000).toISOString() }];
+  d.clockNow = Date.now(); await tick(2);
+  assert.match(clock.textContent, /last push 2 min 1[34] s ago/);
+  const ring = host.querySelector('[data-fab-recent-ring]');
+  assert.ok(ring && !ring.classList.contains('hidden'), 'the ring shows on the Recent tab');
+  assert.ok(+ring.querySelector('[role=progressbar]').getAttribute('aria-valuenow') > 90, 'nearly full just after a read');
+  assert.match(ring.getAttribute('data-title-tip'), /^Next read of the activity cache in \d min \d+ s$/);
+  const reads = calls.filter(c => c.includes('activity.json')).length;
+  d.recentAt -= d.RECENT_EVERY; d.clockTick(); await tick(4);
+  assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'a due read happens on the tick');
+  d.clockTick(); await tick(2);
+  assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'and only once');
+  d.recentCards = d.recentCards.filter(c => c.number !== 77);
   d.closeBottom(); await tick(2);
   assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops when it is put away');
 
   // A second open within the minute reads nothing.
   d.closeBottom(); await tick(2); d.openBottom('recent'); await tick(3);
-  assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
+  assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1);
 
   // A tap renders through the showing rules, and marks its card seen, so up
   // next moves on to the newest card still unseen.
