@@ -173,7 +173,7 @@ PARTS, PART_BUDGET = 3, 9000
 here = os.environ.get("HERE") or ""
 FILES = [("CONVERSATION.md", "default/CONVERSATION.md"),
          ("QUALIFIED-WRITING.md", "default/QUALIFIED-WRITING.md"),
-         ("doc-craft/SKILL.md", "doc-craft/SKILL.md")]
+         ("documentation/SKILL.md", "documentation/SKILL.md")]
 
 def chunks():
     # Sections, each a file's `## ` heading and its body, packed greedily into
