@@ -2906,6 +2906,7 @@ function app(){ return {
   waitingCall: new URLSearchParams(location.search).get('call') || '',
   waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
   waitingSession: '', // the Calls view's session filter: a short session id, or none
+  waitingGroup: '', // the Docs list's grouping in the address, folder or branch; '' leaves it to the browser's last choice
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -6859,11 +6860,13 @@ function app(){ return {
       } },
     { key: 'tools',     open(){ this.goTools(); } },
     // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
-    // decision, merge, other), the call in view (`call`) and the session
-    // whose calls alone it lists (`session`). ?view=waiting, its name until
+    // decision, merge, other), the call in view (`call`), the session
+    // whose calls alone it lists (`session`) and the Docs list's grouping
+    // (`group`: folder or branch, once the reader has chosen). ?view=waiting, its name until
     // 2026-11-30, is read as calls (urlParams).
-    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || '', u.session || ''); },
+    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || '', u.session || '', u.group || ''); },
       stamp(p){
+        if (this.waitingGroup) p.set('group', this.waitingGroup);
         if (this.waitingCall) p.set('call', this.waitingCall);
         if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab);
         if (this.waitingSession) p.set('session', this.waitingSession);
@@ -7033,7 +7036,7 @@ function app(){ return {
   // each other, so a stamp added without its key fails rather than drifts.
   VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
+              'session', 'group', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -7073,7 +7076,7 @@ function app(){ return {
              view: p.get('view') || (p.has('app') ? 'app' : null),
              path: p.get('path') || '',
              app: p.get('app') || '', on: p.get('on') || '',
-             project: p.get('project') || '', tab: p.get('tab') || '',
+             project: p.get('project') || '', tab: p.get('tab') || '', group: p.get('group') || '',
              // The Branches takeover and deck, read here so a routed address
              // (Back, a dropped link) reseeds them as a cold load does.
              detail: p.get('detail') || '', branches: p.get('branches') || '',
@@ -7792,13 +7795,19 @@ function app(){ return {
   // The Calls view. With a call id it opens on that call: a mounted view
   // hears the event, one mounting reads waitingCall when its list lands. A
   // tab names one of its tabs; an unknown one is Docs. A session, a short
-  // session id, keeps that session's calls alone; '' drops the filter.
-  goWaiting(call, tab, session){
+  // session id, keeps that session's calls alone; '' drops the filter. A
+  // group, folder or branch, is how the Docs list groups; '' leaves it to
+  // the list's own default (the choice last made in this browser).
+  goWaiting(call, tab, session, group){
     if (call) this.waitingCall = call;
     if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
     if (session !== undefined) {
       this.waitingSession = /^[0-9a-z]{8}$/i.test(session) ? session.toLowerCase() : '';
       document.dispatchEvent(new CustomEvent('web-tools:waiting-session', { detail: { session: this.waitingSession } }));
+    }
+    if (group !== undefined) {
+      this.waitingGroup = ['folder', 'branch'].includes(group) ? group : '';
+      if (this.waitingGroup) document.dispatchEvent(new CustomEvent('web-tools:waiting-group', { detail: { group: this.waitingGroup } }));
     }
     this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
