@@ -9,7 +9,8 @@
 // this one (or FINDS_JSON), and any other file read with a short stand-in
 // document. The query's `find` opens that find's panel as the address does,
 // pinned under its cue; `mark` (a hit kind) opens it from that mark instead,
-// with that kind's hits marked. With neither, no panel is open.
+// with that kind's hits marked. With neither, no panel is open. `style`
+// (a, b or c) shows one of the concept treatments.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../../repo-root.mjs';
@@ -46,6 +47,11 @@ export default async function (page) {
     const d = el && window.Alpine.$data(el);
     return d && d.finds.length;
   }, { timeout: 20000 });
+  const style = q.get('style') || '';
+  if (style) await page.evaluate((style) => {
+    const el = [...document.querySelectorAll('[x-data]')].find(e => (e.getAttribute('x-data') || '').includes('searchView('));
+    window.Alpine.$data(el).findStyle = style;
+  }, style);
   await new Promise(r => setTimeout(r, 800));
   const find = q.get('find'), mark = q.get('mark');
   if (find && mark) {
