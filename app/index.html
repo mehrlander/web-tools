@@ -211,6 +211,8 @@
   await gh.load('kits/findings.js');
   // The owner/repo[@ref]:path grammar, and the inbox/outbox boxes built on it.
   await gh.load('kits/repo-address.js');
+  // Ctrl+F inside a deck: find in the slide on screen (window.DeckFind).
+  await gh.load('kits/deck-find.js');
   await gh.load('kits/persistence.js');
   // The allowlist that decides what a visit may store (window.VisitLog).
   await gh.load('kits/visit-log.js');
@@ -361,7 +363,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      beneath). The sidebar shows or hides at every width, out by default on a
      wide screen and away on a phone; ?header= and ?sidebar= set how much of
      this frame a link opens with. See the design notes at the end of this file. -->
-<body class="h-dvh flex flex-col overflow-hidden bg-base-100 text-base-content [&_*::highlight(find-pill)]:bg-[rgb(250_204_21/0.45)]" x-data="app()" x-cloak :aria-busy="_booted ? 'false' : 'true'">
+<body class="h-dvh flex flex-col overflow-hidden bg-base-100 text-base-content [&_*::highlight(find-pill)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find-at)]:bg-[rgb(249_115_22/0.6)]" x-data="app()" x-cloak :aria-busy="_booted ? 'false' : 'true'">
 
 <!-- App-wide drag cue. Purely visual (pointer-events-none), so the drop still
      lands on the window handler wireAppDrop() registered. It stands down on the
@@ -575,7 +577,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            key, the iOS bar's Done, Enter, and a tap elsewhere all close it;
            Escape clears it as well. -->
       <div x-data="findPill()" x-effect="view; mapTab; projectTab; resolve()" x-show="has" class="contents">
-        <button type="button" @click="open ? $refs.box.blur() : $refs.box.focus()" @pointerdown="open && $event.preventDefault()"
+        <!-- Over a deck the tap opens the deck's find (kits/deck-find.js),
+             since the view's filter would narrow a list the deck covers. -->
+        <button type="button" @click="window.DeckFind?.openTop?.() || (open ? $refs.box.blur() : $refs.box.focus())" @pointerdown="open && $event.preventDefault()"
                 class="shrink-0 flex items-center gap-1.5 h-9 px-2 rounded-lg transition-colors"
                 :class="q || open ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200'"
                 :aria-label="'Filter: ' + (q || placeholder)" :aria-expanded="open ? 'true' : 'false'">
@@ -2637,6 +2641,16 @@ const LISTS_TAB = /^[a-z0-9][a-z0-9-]{0,80}$/;
 // writes it back as `tab`. Only on ?view=sessions, since another view's
 // `tab` names that view's tab.
 const sessionTabOf = p => p.get('view') === 'sessions' ? p.get('tab') || p.get('lens') || '' : '';
+// The open record (docs/APP.md, Addresses): `&item=` on every view that opens
+// one, read here for the view the address names. `legacy` is the key the view
+// stamped before 2026-12-04 (Branches `detail`, Sessions `session`, Calls
+// `call`), still read on arrival so the links already out there land.
+const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view');
+const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p.get(legacy) || '';
+// On Sessions, `&item=` names the open session on every tab but Repos, where
+// it has named the tab's repo since before this convention; a session open
+// over the Repos tab keeps `&session=`.
+const sessionOf = p => (viewOf(p) === 'sessions' && sessionTabOf(p) !== 'repos' && p.get('item')) || p.get('session') || '';
 
 // marked, loaded once on demand for the overview README render. kits/md-doc.js
 // rides with it, because every one of these renders lands in a fixed-width
@@ -2902,9 +2916,10 @@ function app(){ return {
   // A user call an address names (?view=waiting&call=<id>), handed to the
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
-  waitingCall: new URLSearchParams(location.search).get('call') || '',
+  waitingCall: recordOf(new URLSearchParams(location.search), 'calls', 'call'),
   waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
   waitingSession: '', // the Calls view's session filter: a short session id, or none
+  waitingGroup: '', // the Docs list's grouping in the address, folder or branch; '' leaves it to the browser's last choice
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -6721,7 +6736,7 @@ function app(){ return {
     { key: 'lists', open(u){ this.goLists(u.tab); },
       stamp(p){ if (this.listsTab && this.listsTab !== LISTS_HOME) p.set('tab', this.listsTab); } },
     { key: 'branches', open(u = {}){
-        this.detailSpec = u.detail || ''; this.deckSpec = u.branches || '';
+        this.detailSpec = u.item || u.detail || ''; this.deckSpec = u.branches || '';
         this.goBranches();
         // As the Sessions row below does for its swiper: the estate opens the
         // named branches once per load, so a restore asks it to read again.
@@ -6733,7 +6748,7 @@ function app(){ return {
         // is a state worth linking to and was the one state here without an
         // address: the list had ?view=branches, the branch had its standalone
         // page, and the reader in between could only be reached by tapping.
-        if (this.detailSpec) p.set('detail', this.detailSpec);
+        if (this.detailSpec) p.set('item', this.detailSpec);
         // The set the deck swipes through, when a link named one (&branches=):
         // kept while the deck is open, so a reload reopens the same set.
         if (this.deckSpec) p.set('branches', this.deckSpec);
@@ -6751,8 +6766,14 @@ function app(){ return {
         const tab = u.tab || u.lens || '';
         this.sessionTab = tab;
         this.sessionGrain = u.grain || '';
+        // `item` is the open session, but on the Repos tab the tab's repo
+        // (sessionOf); `session` is the session's key before 2026-12-04.
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
-        this.sessionSpec = u.session || '';
+        this.sessionSpec = (tab !== 'repos' && u.item) || u.session || '';
+        // The panel's tab (`itemtab`; `pane` before 2026-12-04, the key
+        // pages/session.html reads) and the turn on its Turns tab (`at`, the
+        // instant of the ask that opened it, as pages/turn.html names one).
+        this.sessionPlace = this.sessionSpec ? { tab: u.itemtab || u.pane || '', at: u.at || '' } : { tab: '', at: '' };
         this.sessionFind = this.sessionSpec ? String(u.find || '').trim() : '';
         this.sessionSearchSeed = { q: u.aq || '',
           scope: u.ascope || 'day', repo: u.arepo || '', state: u.astate || '',
@@ -6760,7 +6781,7 @@ function app(){ return {
         document.dispatchEvent(new CustomEvent('web-tools:session-search-seed', { detail: this.sessionSearchSeed }));
         this.goSessions();
         if (this._restoring) document.dispatchEvent(new CustomEvent('web-tools:restore-session', {
-          detail: { id: this.sessionSpec, find: this.sessionFind, pane: u.pane, card: u.card },
+          detail: { id: this.sessionSpec, find: this.sessionFind, pane: u.itemtab || u.pane, at: u.at, card: u.card },
         }));
       },
       stamp(p){
@@ -6771,8 +6792,10 @@ function app(){ return {
         // takeover that could not be pointed at. The id alone is enough,
         // because it is the record's filename stem and resolves against the
         // store by suffix.
-        if (this.sessionSpec) p.set('session', this.sessionSpec);
+        if (this.sessionSpec) p.set(this.sessionTab === 'repos' ? 'session' : 'item', this.sessionSpec);
         if (this.sessionSpec && this.sessionFind) p.set('find', this.sessionFind);
+        if (this.sessionSpec && this.sessionPlace.tab) p.set('itemtab', this.sessionPlace.tab);
+        if (this.sessionSpec && this.sessionPlace.tab === 'turns' && this.sessionPlace.at) p.set('at', this.sessionPlace.at);
         const search = this.sessionSearchSeed;
         if (search?.q) p.set('aq', search.q);
         if (search?.scope && search.scope !== 'day') p.set('ascope', search.scope);
@@ -6858,12 +6881,14 @@ function app(){ return {
       } },
     { key: 'tools',     open(){ this.goTools(); } },
     // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
-    // decision, merge, other), the call in view (`call`) and the session
-    // whose calls alone it lists (`session`). ?view=waiting, its name until
+    // decision, merge, other), the call in view (`call`), the session
+    // whose calls alone it lists (`session`) and the Docs list's grouping
+    // (`group`: folder or branch, once the reader has chosen). ?view=waiting, its name until
     // 2026-11-30, is read as calls (urlParams).
-    { key: 'calls',   open(u){ this.goWaiting(u.call, u.tab || '', u.session || ''); },
+    { key: 'calls',   open(u){ this.goWaiting(u.item || u.call, u.tab || '', u.session || '', u.group || ''); },
       stamp(p){
-        if (this.waitingCall) p.set('call', this.waitingCall);
+        if (this.waitingGroup) p.set('group', this.waitingGroup);
+        if (this.waitingCall) p.set('item', this.waitingCall);
         if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab);
         if (this.waitingSession) p.set('session', this.waitingSession);
       } },
@@ -7030,9 +7055,9 @@ function app(){ return {
   // ANY row can stamp must be here, or the address carries it out of the only
   // screen that means it. node/test/app-routes.test.mjs now holds the two to
   // each other, so a stamp added without its key fails rather than drifts.
-  VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'call', 'window',
+  VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'at', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
+              'session', 'group', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -7072,7 +7097,7 @@ function app(){ return {
              view: p.get('view') || (p.has('app') ? 'app' : null),
              path: p.get('path') || '',
              app: p.get('app') || '', on: p.get('on') || '',
-             project: p.get('project') || '', tab: p.get('tab') || '',
+             project: p.get('project') || '', tab: p.get('tab') || '', group: p.get('group') || '',
              // The Branches takeover and deck, read here so a routed address
              // (Back, a dropped link) reseeds them as a cold load does.
              detail: p.get('detail') || '', branches: p.get('branches') || '',
@@ -7091,7 +7116,7 @@ function app(){ return {
              program: p.get('program') || '', area: p.get('area') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
-             item: p.get('item') || '', itemtab: p.get('itemtab') || '', call: p.get('call') || '',
+             item: p.get('item') || '', itemtab: p.get('itemtab') || '', at: p.get('at') || '', call: p.get('call') || '',
              window: this.parseWindowParam(p.get('window')) };
   },
 
@@ -7144,7 +7169,7 @@ function app(){ return {
   // and re-stamps it from this field. Left empty at boot, the first syncUrl
   // therefore erased an incoming `&detail=` before the estate ever read it, and
   // the link opened the plain Activity list with nothing to say why.
-  detailSpec: new URLSearchParams(location.search).get('detail') || '',
+  detailSpec: recordOf(new URLSearchParams(location.search), 'branches', 'detail'),
   setDetail(spec){
     if (this.detailSpec === spec) return;
     this.detailSpec = spec || '';
@@ -7195,7 +7220,10 @@ function app(){ return {
     if (grain !== undefined) this.sessionGrain = grain || '';
     this.syncUrl();
   },
-  sessionSpec: new URLSearchParams(location.search).get('session') || '',
+  sessionSpec: sessionOf(new URLSearchParams(location.search)),
+  // The open session's tab and turn, { tab, at }, stamped as &itemtab= and
+  // &at= (the Sessions row's open() says what each holds).
+  sessionPlace: (p => sessionOf(p) ? { tab: p.get('itemtab') || p.get('pane') || '', at: p.get('at') || '' } : { tab: '', at: '' })(new URLSearchParams(location.search)),
   sessionFind: (new URLSearchParams(location.search).get('find') || '').trim(),
   sessionSearchSeed: (() => {
     const p = new URLSearchParams(location.search);
@@ -7210,12 +7238,15 @@ function app(){ return {
     this._restoring = true;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
-  setSession(spec, find = ''){
+  setSession(spec, find = '', place){
     spec = spec || '';
     find = spec ? String(find || '').trim() : '';
-    if (this.sessionSpec === spec && this.sessionFind === find) return;
+    const tab = spec ? String(place?.tab || '') : '', at = tab === 'turns' ? String(place?.at || '') : '';
+    if (this.sessionSpec === spec && this.sessionFind === find
+        && this.sessionPlace.tab === tab && this.sessionPlace.at === at) return;
     this.sessionSpec = spec;
     this.sessionFind = find;
+    this.sessionPlace = { tab, at };
     // The session deck owns its history entry. Its active record and query
     // replace that entry, so Back leaves the reader in one step.
     const restoring = this._restoring;
@@ -7791,13 +7822,19 @@ function app(){ return {
   // The Calls view. With a call id it opens on that call: a mounted view
   // hears the event, one mounting reads waitingCall when its list lands. A
   // tab names one of its tabs; an unknown one is Docs. A session, a short
-  // session id, keeps that session's calls alone; '' drops the filter.
-  goWaiting(call, tab, session){
+  // session id, keeps that session's calls alone; '' drops the filter. A
+  // group, folder or branch, is how the Docs list groups; '' leaves it to
+  // the list's own default (the choice last made in this browser).
+  goWaiting(call, tab, session, group){
     if (call) this.waitingCall = call;
     if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
     if (session !== undefined) {
       this.waitingSession = /^[0-9a-z]{8}$/i.test(session) ? session.toLowerCase() : '';
       document.dispatchEvent(new CustomEvent('web-tools:waiting-session', { detail: { session: this.waitingSession } }));
+    }
+    if (group !== undefined) {
+      this.waitingGroup = ['folder', 'branch'].includes(group) ? group : '';
+      if (this.waitingGroup) document.dispatchEvent(new CustomEvent('web-tools:waiting-group', { detail: { group: this.waitingGroup } }));
     }
     this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
@@ -8880,7 +8917,11 @@ function app(){ return {
       // focused, it is left to the browser, so its find is one more press
       // away and never lost; on a view with no filter it is never taken.
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) {
-        if (window.swipeDeck?.stack?.length || document.querySelector('dialog[open]')) return;
+        // A deck owes a find of its own (inquiry view-search-9l12tr, question
+        // 3): kits/deck-find.js searches the slide in front, unless the slide
+        // answers the key itself (the session reader, the PDF viewer).
+        if (window.swipeDeck?.stack?.length) { window.DeckFind?.key(e); return; }
+        if (document.querySelector('dialog[open]')) return;
         const pill = document.getElementById('find-pill-box');
         const to = Array.from(document.querySelectorAll('[data-find-input]')).find(el => el.getClientRects().length)
           || (pill && pill.getClientRects().length ? pill : null);
@@ -9017,7 +9058,9 @@ function app(){ return {
   openSessionRow(row){
     const p = new URLSearchParams(location.search);
     p.set('view', 'sessions');
-    p.set('session', row.id);
+    // `item` names the open session, but not on the Repos tab (sessionOf).
+    if (this.sessionTab === 'repos') p.set('session', row.id);
+    else { p.set('item', row.id); p.delete('session'); }
     history.replaceState(null, '', location.pathname + '?' + p.toString());
     this.goSessions();
     document.dispatchEvent(new CustomEvent('web-tools:open-session-detail', { detail: { id: row.id } }));
@@ -9053,11 +9096,11 @@ function app(){ return {
   // Open the branch takeover deck for a repo@name branch.
   //
   // Through detailSpec, not a replaceState of its own: goBranches' syncUrl
-  // rebuilds the query from a whitelist and re-stamps `detail` from that field
+  // rebuilds the query from a whitelist and re-stamps `item` from that field
   // alone, so an address written beside it was erased before a lazily mounted
   // estate could read it. From any view but Activity the event below then had
   // no listener, and the link landed on the plain branch list. The event still
-  // fires for an estate already mounted, which reads `&detail=` only at mount.
+  // fires for an estate already mounted, which reads `&item=` only at mount.
   openBranchSpec(repo, name){
     this.detailSpec = repo + '@' + name;
     this.goBranches();
