@@ -167,3 +167,14 @@ test('the Inquiries view links each row and card to the page', () => {
   assert.match(view, /\$\{this\.pageLink\(r\)\}<\/div>/, 'the row');
   assert.match(view, /this\.pageLink\(r, true\)/, 'the card');
 });
+
+test('the takeover, a call\'s record material and the timeline reach the page', () => {
+  const view = src('lib/alpineComponents/inquiries.js');
+  assert.match(view, /render: \(i, el\) => this\.fillPage\(ids\[i\], el\)/, 'a takeover slide is the inquiry page');
+  assert.match(view, /x-data', 'inquiryBrief\(\$el\.__inquiryOpts\)'/);
+  const call = src('lib/alpineComponents/user-call-form.js');
+  assert.match(call, /tracker\\\/inquiries\\\/\(\[\\w-\]\+-\[0-9a-z\]\{6\}\)\\\.md\$/, 'an inquiry record material opens its page');
+  assert.match(call, /pages\/inquiry\.html#id=' \+ inq\[1\]/);
+  const brief = src('lib/alpineComponents/inquiry-brief.js');
+  assert.match(brief, /kind: 'session', chip: p/, 'a taking-part session\'s start joins the timeline');
+});
