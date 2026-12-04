@@ -139,6 +139,20 @@ test("a mark opens the find's panel pinned, its kind's hits marked, every hit a 
   await until(() => data.findTip === null, 'a second tap closes it');
 });
 
+test('a resize closes the open panel without asking the window whether it is inside; a scroll inside it does not', async () => {
+  const errors = [];
+  const onErr = (e) => errors.push(e.error || e.message);
+  window.addEventListener('error', onErr);
+  row('f-mid').querySelector('[data-find-cue]').click();
+  await until(() => data.findTip?.id === 'f-mid', 'the panel');
+  $('[data-find-tip]').dispatchEvent(new window.Event('scroll'));
+  assert.equal(data.findTip?.id, 'f-mid', 'a scroll inside the panel keeps it');
+  window.dispatchEvent(new window.Event('resize'));
+  await until(() => data.findTip === null, 'the resize closes it');
+  window.removeEventListener('error', onErr);
+  assert.deepEqual(errors, []);
+});
+
 test('a tap on the cue opens the same panel with no kind marked; a find with no hits shows its note, nothing in italics', async () => {
   row('f-old').querySelector('[data-find-cue]').click();
   await until(() => data.findTip?.id === 'f-old', 'the old find');
@@ -168,4 +182,26 @@ test('an address naming a find marks it; one carrying a search opens Search', as
   data.setTab('finds');
   assert.equal(data.tab, 'finds');
   assert.equal(shell.searchSeed.tab, 'finds');
+});
+
+test('the two columns split by weight, and a month running over into the right one is labelled again there', async () => {
+  const keep = data.finds;
+  const day = (d) => ({ id: 'n' + d, text: 'November find ' + d, created_at: `2026-11-${String(d).padStart(2, '0')}T12:00:00Z` });
+  data.finds = data.findRowsOf([1, 2, 3, 4, 5, 6].map(day));
+  assert.equal(data.findCols.length, 2);
+  assert.deepEqual([...data.findCols.map(c => c.rows.length)], [3, 3]);
+  assert.equal(data.findCols[1].cont.replace(/ 2026$/, ''), 'November');
+  await until(() => $$('[data-part="column"]').length === 2, 'two columns');
+  const shown = () => $$('[data-part="month-cont"]').filter(el => el.style.display !== 'none');
+  const cont = await until(() => shown().length && shown(), 'the continued label');
+  assert.deepEqual(cont.map(el => el.textContent.replace(/ 2026,/, ',')), ['November, continued']);
+  assert.ok(cont[0].className.includes('lg:block') && cont[0].className.includes('hidden'), 'labelled only where the columns stand side by side');
+
+  // A right column that opens on a new month needs no second label.
+  data.finds = data.findRowsOf([...[1, 2, 3].map(day), { id: 'd1', text: 'December find', created_at: '2026-12-01T12:00:00Z' }]);
+  assert.deepEqual([...data.findCols.map(c => [...c.rows.map(r => r.id)])], [['d1', 'n3'], ['n2', 'n1']]);
+  assert.equal(data.findCols[1].cont.replace(/ 2026$/, ''), 'November');
+  data.finds = data.findRowsOf([{ id: 'd1', text: 'December find', created_at: '2026-12-01T12:00:00Z' }, day(3)]);
+  assert.equal(data.findCols[1].cont, '');
+  data.finds = keep;
 });
