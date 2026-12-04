@@ -44,8 +44,8 @@ it checks the files the current branch changes.
 ## Working mandate
 
 Work toward the goal the owner stated, and make the technical decisions along
-the way yourself. Name those that touch the reserved decisions below. The house
-policy
+the way yourself. In the reply, list each technical decision that touches a
+reserved decision below. The house policy
 [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold)
 (`h:bold`) says how far to involve the owner.
 
