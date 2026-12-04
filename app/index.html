@@ -1499,13 +1499,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        here (a 1280 window with the sidebar open leaves main 928px, and `xl:`
        called that three columns too); the dock is just where being wrong got
        loud. Adoption is per view, `lg:` to `@3xl:`, as each is touched. -->
-  <!-- THE DOCK: a second view beside the primary one, ?dock=<key>. The
-       wrapper puts it after <main>: beside it from lg, below it on a phone,
-       sized by dockPct through the drag-splitter between them. A dockable
-       view is a DOCKS row (the app's script says what one holds); the dock's
-       header names it and closes it, and the launcher's long-press menu opens
-       it. The same split as budget-drs's app/view/app.html, whose docked pane
-       sits beside the view on a wide screen and below it on a phone. -->
+  <!-- THE DOCK (?dock=<key>, the DOCKS table in the script): a second view
+       after <main>, beside it from lg and below it on a phone, sized by the
+       drag-splitter between them. -->
   <div class="flex-1 min-w-0 min-h-0 flex flex-col lg:flex-row">
   <main data-pattern="host" x-effect="leaveForFullApp()" class="@container flex-1 min-w-0 min-h-0"
         @touchstart.passive="onSwipeStart($event)" @touchmove="onSwipeMove($event)"
@@ -9774,25 +9770,23 @@ function app(){ return {
   },
 
   // ── The dock: ?dock=<key> ─────────────────────────────────────────────────
-  // A second view beside the primary one, so a link reproduces the pair. The
-  // shape is budget-drs's (app/view/app.html: ?dock=, a drag-splitter, beside
-  // on a wide screen and below on a phone); what differs is what can be docked.
-  // budget-drs renders each view once into its own section, so any view can sit
-  // in either pane. Here a view is bound to the shell's one `view` and most
-  // read shell state as theirs, so a second live copy of one is not on offer.
-  // A dockable view is instead a DOCKS row, a self-contained body that reads
-  // no shell state:
+  // A second view beside the primary one, recorded in the address so a link
+  // opens both. The layout follows budget-drs's app/view/app.html: a
+  // drag-splitter, the dock beside the view on a wide screen and below it on a
+  // phone. budget-drs can dock any of its views because it renders each into a
+  // section of its own. This shell's views read the one `view` and other shell
+  // state, so they cannot render twice. A dockable view is a DOCKS row instead,
+  // with a body that reads no shell state:
   //
-  //   title, icon, note   the dock header's name, glyph and one-line caption
-  //   mount(host)         builds the body into host; false if not ready yet
+  //   title, icon, note   the dock header's name, glyph and caption
+  //   mount(host)         builds the body into host; false while not ready
   //   refresh()           optional: the header's read-again button
   //
-  // Recent is the first: the launcher's Recent tab (fab.js RECENT_BODY), shown
-  // against the launcher's own state so the tab and the dock read one set of
-  // cards. It shows estate activity rather than the page, which is why it can
-  // sit beside any view. Closing the dock and opening it replace the address
-  // rather than push one, as the header toggle's stamp does: the pair is a
-  // reading arrangement, and Back should walk views.
+  // Recent is the first row. Its body is fab.js's RECENT_BODY, bound to the
+  // launcher's state, and the launcher's Recent tab reads the same cards.
+  // Recent lists estate activity, not the page in view, and any view can sit
+  // beside it. Opening or closing the dock replaces the history entry, as
+  // setHeader does, so Back returns to the previous view.
   dock: '',
   DOCK_PCT: 38,
   dockPct: 38,
@@ -9829,8 +9823,8 @@ function app(){ return {
     this._dockStamp();
   },
   dockRefresh(){ this.dockDef?.refresh?.call(this); },
-  // Builds the docked body once per key. The launcher mounts after the shell,
-  // so a cold ?dock= waits for it rather than failing.
+  // Builds the docked body once per key. The launcher mounts after the shell;
+  // on a first load with ?dock=, the mount retries until the launcher exists.
   async _dockMount(){
     const key = this.dock, def = this.dockDef;
     const host = document.querySelector('[data-dock-body]');

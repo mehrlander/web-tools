@@ -1,19 +1,20 @@
 // The app's dock (app/index.html, DOCKS): a second view beside the primary
 // one, addressed by ?dock=<key> so a link reproduces the pair. Executed through
 // the shell harness, which has no DOM for the dock's body: these checks cover
-// the address and the menu row, and the screenshot covers the layout.
+// the address and the menu row. A headless screenshot of the app with
+// ?dock=recent (npm run shot) is the check on layout.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeShell } from './shell.mjs';
 
-test('?dock= rides every stamp, and ?dockpct= only off its default', () => {
+test('deepLinkParams writes ?dock= while a dock is open, and ?dockpct= only at a non-default size', () => {
   const { shell } = makeShell();
-  assert.equal(shell.deepLinkParams(new URLSearchParams()).has('dock'), false, 'no dock, no key');
+  assert.equal(shell.deepLinkParams(new URLSearchParams()).has('dock'), false, 'with no dock open, the address has no dock key');
   shell.dock = 'recent';
   let p = shell.deepLinkParams(new URLSearchParams());
   assert.equal(p.get('dock'), 'recent');
-  assert.equal(p.has('dockpct'), false, 'the default size is not stamped');
+  assert.equal(p.has('dockpct'), false, 'the default size is not written');
   shell.dockPct = 50;
   p = shell.deepLinkParams(new URLSearchParams('dock=old&dockpct=22'));
   assert.equal(p.get('dockpct'), '50');
@@ -22,7 +23,7 @@ test('?dock= rides every stamp, and ?dockpct= only off its default', () => {
   assert.equal(p.has('dock') || p.has('dockpct'), false, 'closing the dock clears both keys');
 });
 
-test('the address restores only a dockable key, and a size within bounds', () => {
+test('readDockParams opens only a DOCKS key, and sizes outside 20 to 80 fall to the default', () => {
   const { shell } = makeShell();
   shell.readDockParams(new URLSearchParams('dock=recent&dockpct=55'));
   assert.equal(shell.dock, 'recent');
@@ -32,7 +33,7 @@ test('the address restores only a dockable key, and a size within bounds', () =>
   assert.equal(shell.dockPct, shell.DOCK_PCT, 'an out-of-range size falls to the default');
 });
 
-test('opening and closing the dock replaces the address rather than pushing one', () => {
+test('setDock calls history.replaceState and never pushState', () => {
   const { shell, history } = makeShell();
   const calls = [];
   history.pushState = (...a) => calls.push(['push', a[2]]);
@@ -45,9 +46,9 @@ test('opening and closing the dock replaces the address rather than pushing one'
   assert.doesNotMatch(calls[1][1], /dock=/);
 });
 
-test('the long-press menu row toggles the dock', () => {
+test('the long-press menu row for Recent opens and closes the dock', () => {
   const { shell } = makeShell();
-  const row = () => shell.menu.find(m => /dock/i.test(m.label));
+  const row = () => shell.menu.find(m => /Recent/.test(m.label));
   assert.equal(row().label, 'Dock Recent beside the view');
   row().run();
   assert.equal(shell.dock, 'recent');

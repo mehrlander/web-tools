@@ -235,9 +235,10 @@ test('the shell and a framed app already collide in the query, two ways', () => 
   assert.deepEqual(byRoute, ['col', 'find', 'tab', 'view'],
     'the route table\'s own collisions moved; re-read the rule in url-params.js ' +
     'before concluding that non-conflicting names would have been fine');
-  // dock is the shell's own since 2026-12-04 (?dock=, the docked pane beside
-  // the view), written outside the route table like ?header=; a framed
-  // budget-drs keeps its own dock in the fragment, so the two do not meet.
+  // Since 2026-12-04 the shell writes ?dock= (the dock beside the view)
+  // outside the route table, as it writes ?header=. A framed budget-drs reads
+  // its own dock key from the fragment. Under the split namespaces the two
+  // keys do not conflict; under one namespace they would.
   assert.deepEqual(byOther, ['dock', 'q'],
     'a component outside the route table claims a different key now; this is the ' +
     'class a reserved-name convention cannot see, which is why the namespaces are split');
