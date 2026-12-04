@@ -11,9 +11,9 @@ Effective naming should pinpoint an idea. A skill can help explore terms to prom
 
 ## Resources
 
-- The glossary of the owner's repositories, in web-tools' [`docs/glossary/`](https://github.com/mehrlander/web-tools/tree/main/docs/glossary). [`terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) has a row per term. [`senses.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/senses.csv) has a row per sense, one meaning of a term in one domain. Its columns include `domain`, `status` and `replaced_by`, a retired sense's successor.
-- [`peeves.csv`](../peeves/peeves.csv), the owner's pet peeves, a row per peeve; Process step 4 names the ones about names.
-- The [`naming` agent](../agents/naming.md), which runs this skill as a subagent and returns the study to its caller.
+- **Glossary:** the glossary of the owner's repositories, in web-tools' [`docs/glossary/`](https://github.com/mehrlander/web-tools/tree/main/docs/glossary). [`terms.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/terms.csv) has a row per term. [`senses.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/glossary/senses.csv) has a row per sense, one meaning of a term in one domain. Its columns include `domain`, `status` and `replaced_by`, a retired sense's successor.
+- **Peeves:** [`peeves.csv`](../peeves/peeves.csv), the owner's pet peeves, a row per peeve; Process step 4 names the ones about names.
+- **Agent:** the [`naming` agent](../agents/naming.md), which runs this skill as a subagent and returns the study to its caller.
 
 ## Goal and output
 
