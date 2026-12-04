@@ -78,3 +78,17 @@ test('pending names only the drafts the session leads, under either id prefix', 
   }
   assert.equal(at(root, 'pending', 'session_03None').trim(), '');
 });
+
+test('queue groups open records by the actor their last Next: names, following "unchanged" back', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'inquiry-queue-'));
+  const d = path.join(root, 'tracker', 'inquiries');
+  mkdirSync(d, { recursive: true });
+  const put = (id, log) => writeFileSync(path.join(d, `${id}.md`),
+    `---\nid: ${id}\ntitle: Question ${id}\nstatus: open\nlead: session_01Lead\nopened: 2026-11-20\n---\n# Question ${id}\n\nGoal: a test record.\n\n## Progress log\n\n${log}\n`);
+  put('owner-aaaaaa', '- 2026-12-01: Opened. Next: the owner answers the call; on Take, the Content standing session builds it.');
+  put('again-bbbbbb', '- 2026-12-01: Opened. Next: the lead drafts the change.\n- 2026-12-02: Linked a record. Next: unchanged.');
+  const rows = JSON.parse(at(root, '--json', 'queue'));
+  assert.deepEqual(rows['the owner'], [['owner-aaaaaa', 'the owner answers the call']]);
+  assert.deepEqual(rows['Content standing session'], [['owner-aaaaaa', 'the Content standing session builds it']]);
+  assert.deepEqual(rows['the lead (session_01Lead)'], [['again-bbbbbb', 'the lead drafts the change']]);
+});
