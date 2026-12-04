@@ -4,7 +4,9 @@
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-watch.mjs
 //   WATCH_TAB=topics npm run shot -- app/index.html --script node/render/scenarios/fab-watch.mjs --width 390 --touch
 //
-// WATCH_TAB is calls (the default), topics or recent. Every GitHub read the
+// WATCH_TAB is calls (the default), topics or recent. WATCH_FOLLOW, a session
+// URL, opens Recent following that session (one with three open PRs in the
+// fixture is https://claude.ai/code/session_01Ug8CX8oDZA5wUvGbpM163L). Every GitHub read the
 // three tabs make is answered by page.route, so the component's own GH chain
 // runs unmodified: the user-calls tree and its blobs, the background branch's
 // commit list under sessions/topics, one "+N more" commit's file list, and
@@ -96,10 +98,12 @@ export default async (page) => {
   });
 
   await page.waitForFunction(() => document.querySelector('[x-data^="fab("]') && window.Alpine, null, { timeout: 15000 });
-  await page.evaluate((t) => {
+  await page.evaluate(([t, follow]) => {
     try { localStorage.setItem('ghToken', 'FIXTURE'); } catch (e) {}
-    window.Alpine.$data(document.querySelector('[x-data^="fab("]')).openBottom(t);
-  }, tab);
+    const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
+    if (follow) d.recentFollow = follow;
+    d.openBottom(t);
+  }, [tab, process.env.WATCH_FOLLOW || '']);
   await page.waitForFunction((t) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     if (t === 'calls') return d.callsAt || d.callsError;
@@ -110,7 +114,8 @@ export default async (page) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     return { callsError: d.callsError, calls: d.callRows.map(r => r.id),
              topicsError: d.topicsError, sessions: d.topicSessions.map(s => s.short), flags: d.topicFlags.length,
-             status: d.topicStatus, recentError: d.recentError };
+             status: d.topicStatus, recentError: d.recentError,
+             recent: d.recentCards.map(c => c.number + ' ' + c.files.map(f => d.recentLabel(f)).join(',')) };
   });
   console.log('watch-state: ' + JSON.stringify(state));
   await page.waitForTimeout(400);
