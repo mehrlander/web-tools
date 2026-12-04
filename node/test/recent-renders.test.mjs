@@ -10,6 +10,7 @@ import path from 'node:path';
 import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const win = {};
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8'))(win);
 const R = win.RecentRenders;
 
@@ -160,9 +161,9 @@ test('cards follow one session: only the PRs whose commits name it', () => {
 });
 
 test('label names SKILL.md and README.md by their folder, and anything else by its name', () => {
-  assert.equal(R.label('skills/user-calls/SKILL.md'), 'skills/user-calls');
-  assert.equal(R.label('plugins/h/skills/tasks/SKILL.md'), 'skills/tasks');
-  assert.equal(R.label('docs/envelopes/README.md'), 'docs/envelopes');
+  assert.equal(R.label('skills/user-calls/SKILL.md'), 'user-calls skill');
+  assert.equal(R.label('plugins/h/skills/tasks/SKILL.md'), 'tasks skill');
+  assert.equal(R.label('docs/envelopes/README.md'), 'envelopes README');
   assert.equal(R.label('README.md'), 'README.md');
   assert.equal(R.label('pages/index.html'), 'index.html');
 });

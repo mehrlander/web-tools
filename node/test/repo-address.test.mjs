@@ -298,10 +298,10 @@ test('github builders encode a ref and a path per segment, and default the ref t
   assert.equal(G.of(null), '');
 });
 
-test('label names a SKILL.md or README.md by its last two folders, any other file by its name', () => {
-  assert.equal(RA.label('skills/user-calls/SKILL.md'), 'skills/user-calls');
-  assert.equal(RA.label('node/README.md'), 'node');
-  assert.equal(RA.label('programs/sessions/README.md'), 'programs/sessions');
+test('label names a SKILL.md by its skill and a README.md by its folder, any other file by its name', () => {
+  assert.equal(RA.label('skills/user-calls/SKILL.md'), 'user-calls skill');
+  assert.equal(RA.label('node/README.md'), 'node README');
+  assert.equal(RA.label('skills/design-sprint/SKILL.md'), 'design-sprint skill');
   assert.equal(RA.label('README.md'), 'README.md', 'the root file keeps its name');
   assert.equal(RA.label('docs/CONVERSATION.md'), 'CONVERSATION.md');
   assert.equal(RA.label(''), '');
