@@ -19,7 +19,7 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 4. **Goal**, in one sentence naming the resulting capability. Give each worker one goal.
 5. **Read**: the documents and policies that govern the work, each as a link with the clause it is for. Where the repository's main branch lacks a governing document, link it on the branch that holds it.
 6. **Evidence already checked**, by file and line.
-7. **Scope**: what is out, why, and who holds it (another worker, another program, the owner). Set no other ceiling: the recipient may extend the work toward the Goal, and says what it chose and why.
+7. **Scope**: what is out, why, and who holds it (another worker, another program, the owner). Beyond those exclusions, the recipient may extend the work toward the Goal. It reports what it chose and why.
 8. **Record**: the tracker task the work serves ([TRACKER.md](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md)), or the inquiry in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries), and what to log there.
 9. **Branch, PR and authority**: the branch name, the draft PR, and what the worker may merge, close or approve, with the owner's authorization quoted where it exists.
 
