@@ -15,6 +15,8 @@ sandbox test can cover.
 |---|---|---|
 | `user-repos.json` | `GET /user/repos?sort=updated&per_page=100`, the listing behind `gh.repos()`. Trimmed to the fields the code reads plus `visibility`/`archived`/`pushed_at` for realism. | 2026-07-30, via the session's repo-listing tool |
 | `tree-web-tools.json` | `GET /repos/mehrlander/web-tools/git/trees/HEAD?recursive=1`, the call behind `pathPicker.loadRepo()`. Generated from `git ls-tree -r -t HEAD` in this repo, which is the same shape the API returns. | 2026-07-30, from the working tree |
+| `recent-activity.json` | The registry's `state/activity.json`, trimmed to eight open PRs (five with changed pages) and the fields the FAB's Recent tab reads. [`fab-recent.mjs`](../scenarios/fab-recent.mjs) serves it for the contents read and shifts its push times to the present. | 2026-12-03, from web-tools-private `main` |
+| `recent-pull-files.json` | `GET /repos/<repo>/pulls/<n>/files` for four of those PRs, keyed `<repo>#<n>`, so documents and data files list beside the cached pages. Written by hand in the API's shape (`filename`, `status`). | 2026-12-03, by hand |
 
 Re-capture when a shape question comes up, not on a schedule: a fixture that
 drifts in irrelevant ways is churn, and these are shape tests, not data tests.
