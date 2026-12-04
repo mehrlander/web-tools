@@ -1142,15 +1142,16 @@ document.addEventListener('click',function(e){
     // the mark's CustomEvent channel), since the failed write leaves nothing
     // anyone outside can read: the frame's location stays the bare blob: URL.
     // The renderer relays it one window up (relaySubjectRoute), where the app
-    // writes a framed full app's route into its own address. A hash-only
-    // write is not a route change and is not announced.
+    // writes a framed full app's route into its own address, pushing where
+    // the page pushed (`push`). A hash-only write is not a route change and is
+    // not announced.
     if (!top) prelude += '<script>(function(){var H=window.history;if(!H)return;' +
       'var rs=H.replaceState,ps=H.pushState;' +
-      'function ann(u){try{if(u==null||String(u).charAt(0)==="#"||parent===window)return;' +
-      'var t=new URL(String(u),document.baseURI);parent.__tossSubjectRoute={search:t.search,hash:t.hash};' +
+      'function ann(u,p){try{if(u==null||String(u).charAt(0)==="#"||parent===window)return;' +
+      'var t=new URL(String(u),document.baseURI);parent.__tossSubjectRoute={search:t.search,hash:t.hash,push:p};' +
       'parent.dispatchEvent(new parent.CustomEvent("toss-subject-route"))}catch(e){}}' +
-      'H.replaceState=function(){ann(arguments[2]);try{return rs.apply(H,arguments)}catch(e){}};' +
-      'H.pushState=function(){ann(arguments[2]);try{return ps.apply(H,arguments)}catch(e){}};' +
+      'H.replaceState=function(){ann(arguments[2],false);try{return rs.apply(H,arguments)}catch(e){}};' +
+      'H.pushState=function(){ann(arguments[2],true);try{return ps.apply(H,arguments)}catch(e){}};' +
       '})();<\/script>';
     else prelude += topHistoryShim();
     prelude += hashNavigationShim();
