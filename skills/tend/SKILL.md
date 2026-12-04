@@ -139,31 +139,23 @@ reading and triggers nothing.
 
 ## Inquiries
 
-An open inquiry acts as a super-session across sessions, user calls, and pull
-requests. The [`inquiries`](../inquiries/SKILL.md) skill owns the record format
-and schema checks; `/tend inquiries` runs
-[`inquiry_check.py`](../inquiries/inquiry_check.py) `state` and
-[`inquiry_check.py`](../inquiries/inquiry_check.py) `queue` and cultivates the
-open record set beyond age checks.
+The [`inquiries`](../inquiries/SKILL.md) skill owns the record format, edit rules, log format, close criteria, and scripts. `/tend inquiries` runs the `state` and `queue` subcommands of [`inquiry_check.py`](../inquiries/inquiry_check.py) over open and draft records.
 
-- **Act:** apply reversible, factual integration directly on `main` and log it
-  with a kind tag (`[tend]` or `[link]`) so routine upkeep stays distinct from
-  substantive milestones. Sync closed calls in `## Decisions` against
-  `user-calls/`, live pull request and `branch:` states in `## Landing` and
-  front matter against GitHub, and stale `Next:` actors once a blocking call
-  closes. Draw reciprocal `## Related` links where open records share files,
-  pull requests, or overlapping questions. Add a signed, dated entry under
-  `## Positions` when cross-record evidence resolves or reframes an open
-  question; keep speculative remarks in Talk comments instead.
-- **Find:** conceptual collisions or supersessions between open records,
-  overloaded lead queues, leaderless open records, and records whose `Goal:` is
-  met or overtaken.
-- **Propose:** closing or dropping records whose `Goal:` is met, superseded, or
-  duplicated by a task (naming where remaining work goes), reassigning an
-  overloaded or missing lead, or splitting an oversized record.
-- **Owner only:** changing `Goal:` or settled rulings in `## Decisions`, and
-  closing or dropping a record (note staleness in the log when an older entry
-  is overtaken).
+- **Act:** apply these updates under the edit and log rules of [`inquiries`](../inquiries/SKILL.md#structure):
+  1. mark closed user calls in `## Decisions` from `web-tools-private`'s [`user-calls/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls) folder;
+  2. refresh pull request and `branch:` states in `## Landing` and front matter from GitHub;
+  3. update `Next:` in `## Progress log` to name the lead once a blocking user call closes;
+  4. add reciprocal `## Related` links across records sharing files or pull requests;
+  5. route a dated `## Positions` entry as [`inquiries`](../inquiries/SKILL.md#open) directs when cross-record evidence settles or reframes an open question;
+  6. file a user call via [`user-calls`](../user-calls/SKILL.md) for each owner step without one in the `queue` output.
+- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in the `queue` output, leaderless open records, drafts or open records whose last log entry is older than three days, and records whose `Goal:` is met or overtaken.
+- **Propose:**
+  1. closing records that meet [`inquiries`](../inquiries/SKILL.md#structure) close criteria;
+  2. dropping records whose question is overtaken or duplicated by a tracker task, and naming where remaining work goes;
+  3. assigning a lead to a leaderless open record;
+  4. reassigning records from a lead holding five or more waiting `Next:` steps;
+  5. splitting one record that covers separate decisions.
+- **Owner only:** dropping a record, or changing its `Goal:` or settled rulings in `## Decisions`.
 
 ## Prod
 
@@ -198,10 +190,7 @@ before sending it.
   session's open work.
 - **Connected work:** `Connected work: <session link> (<title>, <pull
   request>).`, another session's open work on the same files or question.
-- **Inquiry work:** when prodding an inquiry's lead standing session, name the
-  record, its `Goal:`, its concrete `Next:` step, and connected inquiries, with
-  latitude to advance adjacent steps toward the `Goal:` rather than a narrow
-  ceiling.
+- **Inquiry work:** `Inquiry: <record link> (<Goal>; Next: <step>; Related: <links>).`, for an inquiry's lead session.
 - **Restore:** the line below, for a session whose link is missing from every
   record's `agent_session` field in the session-record store
   (`/portable:session-logging`).
@@ -224,6 +213,7 @@ principles above:
 - **Land what is already approved,** up to a pull request ready to merge:
   merge main into the branch, fix conflicts and failing checks, sync the
   body.
+- **Advance an inquiry named by an `Inquiry:` line:** act on `Next:` when `Next:` names the session. When `Next:` names another actor, take unblocked branch work or inquiry-record updates toward the `Goal:` line, provided that work neither assumes the pending step nor changes settled decisions.
 - **Ripen the open decision:** one question, a recommendation, the evidence.
   Where cheap and reversible, build the recommended option on the branch as a
   commit of its own, so the owner's answer is keep or revert. Ripen only
