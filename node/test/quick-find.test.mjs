@@ -6,7 +6,7 @@
 // the ? guide and its "How search works" row, the held-documentation mark on
 // a file row, the session-id and commit lanes, the plain lane
 // (repos, views, cached file names with the estate-wide gate, PR titles), the
-// +prefix and floor jot lanes, the branch hit's open-branch-detail event, and
+// +prefix and floor jot lanes, the Lists group and list: lane, the branch hit's open-branch-detail event, and
 // the jot write's fresh-read append. Driven over a fake GH and a stubbed
 // shell; no network, no pixels.
 
@@ -20,6 +20,7 @@ let FILES = {};    // "<path>" -> parsed JSON served from the registry
 let SAVES = [];    // every save call: { repo, path, value, message }
 let TREES = {};    // "<repo>" -> [blob paths] served from git/trees
 let TEXTS = {};
+let LISTINGS = {}; // "<repo>" -> [file names] served from contents/lists
 let COMMITS = {};  // "<repo>" -> { name: { sha, commit: { message, author } } } served from commits/<sha>    // "<repo>:<path>" -> raw text served from any repo
 
 class FakeGH {
@@ -30,6 +31,10 @@ class FakeGH {
     throw Object.assign(new Error('404'), { status: 404 });
   }
   async req(path) {
+    if (path === 'contents/lists') {
+      if (!LISTINGS[this.repo]) throw Object.assign(new Error('404'), { status: 404 });
+      return LISTINGS[this.repo].map(name => ({ type: 'file', name }));
+    }
     const cm = String(path).match(/^commits\/([0-9a-f]+)$/);
     if (cm) {
       const c = Object.values(COMMITS[this.repo] || {}).find(x => x.sha.startsWith(cm[1]));
@@ -380,7 +385,7 @@ test('with an index, file names come from every estate repo, under a Files headi
 
 test('the headings come in reading order, and only where a lane found something', async () => {
   data.q = 'design';
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'keep', 'about']);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'jot', 'about']);
   data.q = 'home';
   assert.deepEqual(j(data.sections.map(s => s.id)).slice(0, 1), ['repos']);
   assert.equal(data.sections[0].title, 'Repos');
@@ -493,7 +498,7 @@ test('a plain name answers under Policies, Skills, Tasks and Files, each hit und
   data.q = 'salt';
   const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
   assert.deepEqual(j(data.sections.map(s => s.id)),
-    ['policies', 'agents', 'skills', 'inquiries', 'tasks', 'calls', 'files', 'further', 'keep', 'about']);
+    ['policies', 'agents', 'skills', 'inquiries', 'tasks', 'calls', 'files', 'further', 'jot', 'about']);
   assert.deepEqual(j(by.policies.rows.map(r => r.label)), ['h:salt']);
   // The policy's generated skill file is the policy, so no other heading lists it.
   assert.deepEqual(j(by.skills.rows.map(r => [r.label, r.path])), [['salt-water', 'skills/salt-water/SKILL.md']]);
@@ -616,15 +621,20 @@ test('a file opens in the reader deck over the current view; the deck offers the
   assert.deepEqual(j(browsed), [['browse', 'me/tools', null], ['open', 'docs/notes.md']]);
 });
 
-test('? lists the lanes and the headings from the tables that drive the box', () => {
+test('? lists the lanes and the search groups from the tables that drive the box', () => {
   data.q = 'salt';
   const about = data.rows.find(r => r.key === 'about');
   assert.equal(about.label, 'How search works');
+  // The footer is no group's row: it rides apart, pinned under them all.
+  assert.deepEqual(j(data.footRows.map(r => r.key)), ['about']);
+  assert.ok(!data.sections.some(s => s.title === 'Keep'));
   data.act(about);
   assert.equal(data.q, '?');
   assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-kinds', 'guide-keys', 'guide-further']);
+  assert.equal(data.sections.find(s => s.id === 'guide-kinds').title, 'Search groups');
   const kinds = data.sections.find(s => s.id === 'guide-kinds').rows.map(r => r.label);
-  assert.deepEqual(j(kinds), ['Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls']);
+  assert.deepEqual(j(kinds), ['Repos', 'Views', 'Lists', 'Policies', 'Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls', 'Files', 'Pull requests']);
+  assert.ok(data.sections.find(s => s.id === 'guide-lanes').rows.some(r => r.label === 'list:'));
   // A short lane row types its prefix, so the guide is also a launcher.
   data.act(data.rows.find(r => r.label === 'h:'));
   assert.equal(data.q, 'h:');
@@ -743,4 +753,63 @@ test('kind: lists every file of that kind, narrows by name, and offers the kind\
   assert.equal(data.sections[0].rows[0].kind, 'go', 'an inquiry opens its view');
   data.q = 'policy:sa';
   assert.deepEqual(j(data.rows.filter(r => r.kind === 'policy').map(r => r.label)), ['h:salt']);
+});
+
+// ── The Lists group ────────────────────────────────────────────────────────
+async function armLists() {
+  const HUB = 'mehrlander/web-tools';
+  FILES['lists/to-do.json'] = { items: [{ id: 't1', text: 'renew the peeves page' }] };
+  FILES['lists/jot.json'] = { items: [{ id: 'j1', text: 'a jot about nothing' }] };
+  FILES['lists/aphorisms.json'] = { title: 'Aphorisms', icon: 'quotes', items: [{ id: 'a1', text: 'Peeves are cheap; fixes are dear' }] };
+  // Finds sits in the folder but the Search view draws it; autocorrect has no title.
+  FILES['lists/finds.json'] = { title: 'Finds', items: [{ id: 'f1', text: 'peeves finds' }] };
+  FILES['lists/autocorrect.json'] = { items: [{ id: 'x', text: 'peeves' }] };
+  LISTINGS[REGISTRY] = ['to-do.json', 'jot.json', 'aphorisms.json', 'finds.json', 'autocorrect.json'];
+  LISTINGS[HUB] = ['peeves.json'];
+  TEXTS[HUB + ':lists/peeves.json'] = JSON.stringify({ title: 'Peeves', icon: 'prohibit',
+    items: [{ id: 'P01', text: 'Documentation bloat' }, { id: 'P02', text: 'Hedging' }] });
+  data._listsAsked = false;
+  await data.ensureLists();
+}
+
+test('a list answers by title above the items that hold the query, and opens its tab', async () => {
+  await armLists();
+  data.q = 'peeves';
+  const lists = data.sections.find(s => s.id === 'lists');
+  assert.equal(lists.title, 'Lists');
+  assert.deepEqual(j(lists.rows.map(r => r.label)),
+    ['Peeves', 'Peeves are cheap; fixes are dear', 'renew the peeves page']);
+  assert.deepEqual(j(lists.rows.map(r => r.sub)), ['2 items', 'Aphorisms', 'To-do']);
+  assert.equal(lists.rows[0].icon, 'ph-prohibit');
+  // Finds is the Search view's, and a file with no title is not a list.
+  assert.ok(!lists.rows.some(r => /finds/.test(r.label) || r.label === 'peeves'));
+  // Lists come right after Repos and Views, before the file groups.
+  assert.equal(data.sections[0].id, 'lists');
+  const went = [];
+  shell.goLists = (tab) => went.push(tab);
+  data.act(lists.rows[0]);
+  data.q = 'peeves';
+  data.act(data.sections.find(s => s.id === 'lists').rows[2]);
+  assert.deepEqual(went, ['peeves', 'to-do']);
+});
+
+test('list: names every list, list:frag narrows by title then items, and offers the Lists view', async () => {
+  await armLists();
+  data.q = 'list:';
+  const all = data.sections.find(s => s.id === 'lists').rows.map(r => r.label);
+  // The built-in lists first, as the Lists view's tabs are, a missing file
+  // reading as empty; then the rest by title.
+  assert.deepEqual(j(all), ['To-do', 'Jot', 'Pin', 'Snag', 'Aphorisms', 'Peeves', 'All lists']);
+  data.q = 'list:aph';
+  assert.deepEqual(j(data.sections.find(s => s.id === 'lists').rows.map(r => r.label)), ['Aphorisms', 'All lists']);
+  data.q = 'list:hedg';
+  assert.deepEqual(j(data.rows.map(r => r.label)), ['Hedging', 'All lists']);
+});
+
+test('the jot row says what it does, under no Keep heading', async () => {
+  data.q = 'peeves';
+  const jot = data.sections.find(s => s.id === 'jot');
+  assert.equal(jot.title, '');
+  assert.equal(jot.rows[0].label, 'Add "peeves" to Jot');
+  assert.equal(jot.rows[0].text, 'peeves');
 });
