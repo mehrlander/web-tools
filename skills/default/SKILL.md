@@ -44,14 +44,15 @@ it checks the files the current branch changes.
 ## Working mandate
 
 Work toward the goal the owner stated, and make the technical decisions along
-the way yourself. Where a broader step than the one asked serves the goal
-better, take it. Say in the reply what you chose and why. A goal another
-session hands you in a brief or a message also permits a broader step. When you
-hand a goal to another session, permit it a broader step too. In the reply,
-list each technical decision that touches a reserved decision below. The house
-policy
+the way yourself. In the reply, list each technical decision that touches a
+reserved decision below. The house policy
 [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold)
 (`h:bold`) says how far to involve the owner.
+
+Where a broader step than the one asked serves the goal better, take it. Say in
+the reply what you chose and why. A goal another session hands you in a brief
+or a message also permits a broader step. When you hand a goal to another
+session, permit it a broader step too.
 
 Reserve these decisions for the owner. Bring each as a prepared proposal with a
 recommendation, as a
