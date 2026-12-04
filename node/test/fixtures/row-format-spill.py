@@ -11,6 +11,9 @@ Each row isolates one rule of how Excel draws a sheet:
   6  a centred label in D6
   7  a number in A7 wider than its column, which does not spill
 Column F carries a column format (a pale fill). Rows 1 and 2 are frozen.
+
+A second sheet, Unfrozen, is the budget-drs banner as written: no frozen
+panes, a narrow column A (2 characters), and the same row format and title.
 """
 import sys
 from openpyxl import Workbook
@@ -44,4 +47,16 @@ ws['D6'].alignment = Alignment(horizontal='center')
 ws['A7'] = 123456789012345
 ws['H8'] = 'end'
 ws.freeze_panes = 'A3'
+
+un = wb.create_sheet('Unfrozen')
+un.column_dimensions['A'].width = 2
+for col in 'BCDEFG':
+    un.column_dimensions[col].width = 12
+un.row_dimensions[1].fill = navy
+un.row_dimensions[1].font = white
+un['A1'] = 'Average daily rate by service line, FY2027 projections'
+un['A1'].fill = navy
+un['A1'].font = white
+un['B3'] = 'Fiscal year'
+un['G3'] = 'end'
 wb.save(out)

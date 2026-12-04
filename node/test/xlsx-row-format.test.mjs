@@ -91,3 +91,19 @@ test('text spills across empty cells and stops at a value, a formula or shrink-t
   assert.equal(at(4, 0).spillRight, 0, 'a shrink-to-fit cell does not spill');
   assert.equal(at(5, 0).spillRight, 3, 'stops before the value in E5');
 });
+
+test('text in the last used column draws the blank columns it runs into', () => {
+  const { xl } = xlsxKit.analyze(parts());
+  const sheet = xl.sheets.sheet1;
+  const plain = xlsxKit.sheetLayout(sheet, xl);
+  assert.equal(plain.maxCol, 4, 'without a measure, the used range');
+  // Seven pixels a character: "Shrunk..." is shrink-to-fit and "A plain
+  // note" is blocked by E5, so only the banner can widen the drawing.
+  const lay = xlsxKit.sheetLayout(sheet, xl, { textWidth: (t) => t.length * 7 });
+  assert.equal(lay.maxCol, 4, 'the banner fits inside A:E at seven pixels a character');
+  const wide = xlsxKit.sheetLayout(sheet, xl, { textWidth: (t) => t.length * 30 });
+  assert.ok(wide.maxCol > 4, 'a wider banner takes more columns');
+  const at = (row, col) => wide.rows.find(r => r.row === row).cells.find(c => c.col === col);
+  assert.equal(at(1, wide.maxCol).style, '1', 'and the row format paints them');
+  assert.equal(at(1, 0).spillRight, wide.maxCol, 'and the title spills to the new edge');
+});
