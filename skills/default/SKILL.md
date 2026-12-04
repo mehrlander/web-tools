@@ -35,8 +35,8 @@ the current repo's own CLAUDE.md conflicts on a point, the current repo wins.
 Documentation edits waiting for the owner's sign-off are held on a branch,
 normally `claude/docs/<folder>`. Each held edit has an open documentation [user
 call](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md).
-Main does not contain held wording, and the owner may still revise or refuse
-it. Before editing or relying on a document, read the edits
+Main does not contain held wording. The owner may still revise or refuse it.
+Before editing or relying on a document, read the edits
 held for it. `python3 ${CLAUDE_SKILL_DIR}/../hooks/held-edits.py <path>` lists
 those that have an open call, with links to each branch and call; with no path,
 it checks the files the current branch changes.
