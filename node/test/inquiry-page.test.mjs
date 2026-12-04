@@ -178,3 +178,18 @@ test('the takeover, a call\'s record material and the timeline reach the page', 
   const brief = src('lib/alpineComponents/inquiry-brief.js');
   assert.match(brief, /kind: 'session', chip: p/, 'a taking-part session\'s start joins the timeline');
 });
+
+test('the timeline marks untimed entries, drops a brief\'s preamble, and a tap marks a session', () => {
+  const brief = src('lib/alpineComponents/inquiry-brief.js');
+  assert.match(brief, /\{ kind: 'day', date: d\.date \}/, 'untimed entries sit under "during the day"');
+  assert.match(brief, />during the day</);
+  const m = brief.match(/askOf\(ask\) \{([\s\S]*?)\n {4}\},/);
+  const askOf = new Function('ask', m[1]);
+  assert.equal(askOf('You are a worker session started by the lead. Build pages/inquiry.html from the record, as the session page is built.'),
+               'Build pages/inquiry.html from the record, as the session page is built.');
+  assert.equal(askOf('You are a worker session started by the lead. Ground rules: invoke /portable:def'), '', 'a cut fragment is dropped');
+  assert.equal(askOf('You are a worker. Goal: one page per inquiry.'), 'one page per inquiry.');
+  assert.equal(askOf('Okay, a plain ask.'), 'Okay, a plain ask.');
+  assert.match(brief, /addEventListener\('click'[\s\S]{0,200}closest\('\[data-who\]'\)/, 'a tap marks a session on touch screens');
+  assert.doesNotMatch(brief, /relative h-2 rounded-full bg-base-200" :data-title-tip/, 'the span dates are text, not a tip');
+});
