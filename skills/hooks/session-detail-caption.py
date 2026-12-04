@@ -3,8 +3,8 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a
@@ -36,14 +36,15 @@ are the checkout the project root is in and each folder directly under the
 root that holds a .git, that are documentation, by governing-docs.py beside
 this file (the test warn-governing-docs.sh applies). A
 zero count is left off, and so is a part the transcript cannot supply: the time
-before any owner message, the context before any response. The line closes
-with ‹⋯› as a code span linking PROGRAM below, after ✍️, so that every line
-ends on the same mark.
+before any owner message, the context before any response. The line closes,
+after ✍️, with the Sessions program's emoji (🎙️, its `emoji` in the
+declarations below) linking PROGRAM below, so that every line ends on the
+same mark; ‹⋯› as a code span stands in where the program has no emoji.
 
 THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
-program declaration in web-tools' .web-tools.json names as its `session`, has
-its closing ‹⋯› link that program's page rather than the Sessions program's;
-the line carries no program name or emoji. The cloud id is
+program declaration in web-tools' .web-tools.json names as its `session`,
+closes on that program's emoji, linking that program's page rather than the
+Sessions program's; the line carries no program name. The cloud id is
 CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 `session_<id>` by the part after the first underscore; it is the id a claude.ai
 link carries, which a /clear does not change. The declarations are read from
@@ -191,23 +192,38 @@ def save(path, state):
 
 # ── The program session ─────────────────────────────────────────────────────
 
+def declarations(environ):
+    """The program declarations, or [] where they cannot be read."""
+    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            programs = json.load(fh).get("programs") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [program for program in programs if isinstance(program, dict)]
+
+
 def standing(environ):
     """The program whose declared `session` is this cloud session, or None."""
     remote = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     key = remote.split("_", 1)[1] if "_" in remote else ""
     if not key:
         return None
-    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
-    try:
-        with open(path, encoding="utf-8") as fh:
-            programs = json.load(fh).get("programs") or []
-    except (OSError, ValueError, AttributeError):
-        return None
-    for program in programs:
-        declared = str(program.get("session") or "") if isinstance(program, dict) else ""
+    for program in declarations(environ):
+        declared = str(program.get("session") or "")
         if "_" in declared and declared.split("_", 1)[1] == key and program.get("name"):
             return program
     return None
+
+
+def closing(environ):
+    """The closing link: the emoji of the program it links, else `‹⋯›`."""
+    program = standing(environ)
+    name = program["name"] if program else "sessions"
+    if not program:
+        program = next((p for p in declarations(environ) if p.get("name") == name), {})
+    emoji = str(program.get("emoji") or "").strip()
+    return f"[{emoji or '`‹⋯›`'}]({PROGRAM.rsplit('=', 1)[0]}={name})"
 
 
 # ── The checkouts, and what moved in them ───────────────────────────────────
@@ -534,21 +550,33 @@ def awaiting(repos, names, store, short):
         files = sorted(n for n in os.listdir(folder) if n.startswith(short + "-") and n.endswith(".json"))
     except OSError:
         files = []
-    latest = {}
+    calls = []
     for name in files:
         try:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
                 call = json.load(fh)
         except (OSError, ValueError):
             continue
+        if isinstance(call, dict):
+            calls.append({"slug": name[len(short) + 1:-5], **call})
+    return waiting(calls, repos, names, short)
+
+
+def waiting(calls, repos, names, short):
+    """awaiting's count and slug from the session's calls as parsed JSON, so
+    user-call.py's `brief` counts ✍️ the way this line does."""
+    latest = {}
+    for call in calls:
         if not isinstance(call, dict) or call.get("kind") != "documentation":
+            continue
+        if not str(call.get("id") or short + "-").startswith(short + "-"):
             continue
         named = re.fullmatch(r"([^/\s]+/[^@:\s]+)(?:@[^:\s]+)?:(\S+)", str(call.get("file") or ""))
         if not named:
             continue
         key, when = (named.group(1).lower(), named.group(2)), str(call.get("created") or "")
         if key not in latest or when >= latest[key][0]:
-            latest[key] = (when, call.get("status"), str(call.get("slug") or name[len(short) + 1:-5]))
+            latest[key] = (when, call.get("status"), str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
     open_calls = sorted((when, slug) for when, status, slug in latest.values() if status == "open")
     # A changed document that no call names waits too. Documents with the same
     # text in one checkout are one document: a copy the commit hook writes from
@@ -773,8 +801,7 @@ def main():
         short = session[:8]
         calls = f"{CALLS}&session={short}" + (f"&call={short}-{call}" if call else "")
         parts.append(f"[✍️{waiting}]({calls})")
-    program = standing(os.environ)
-    parts.append(f"[`‹⋯›`]({PROGRAM.rsplit('=', 1)[0]}={program['name'] if program else 'sessions'})")
+    parts.append(closing(os.environ))
 
     news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""
     state["waiting"] = waiting
