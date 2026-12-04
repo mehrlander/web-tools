@@ -925,8 +925,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          owner/repo[@ref]:path or repo@branch address resolves exactly with no
          suggestions; +idea jots explicitly; plain text matches repos, the nav, file
          names from cached trees (a tap-gated row extends the pass estate-wide, the
-         stage's loadAllTrees economy), and PR titles — with a token-gated "Jot this"
-         floor so an unmatched query lands in the pile instead of nowhere. Two deeper
+         stage's loadAllTrees economy), the Lists view's lists and their items, and
+         PR titles — with a token-gated 'Add "<query>" to Jot' floor so an
+         unmatched query lands in the Jot list instead of nowhere. Two deeper
          passes sit behind their own tap gates: "Search file contents" routes to
          the Search view, which searches the crawled Markdown index, and
          "Search sessions" greps the captured records in web-tools-private client-
@@ -947,12 +948,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          tree, open the file); a pasted owner/repo[@ref]:path or repo@branch
          address resolves exactly, with no suggestions; +idea jots
          explicitly; plain text matches repos, the nav, file names in every
-         estate repo (the registry's state/files.json), and PR titles, grouped
-         under a heading per kind, with tap-gated deeper passes: file
+         estate repo (the registry's state/files.json), the Lists view's lists,
+         and PR titles, in a search group per kind, with tap-gated deeper passes: file
          CONTENTS through the crawled Markdown index, and a client-side grep of the
-         captured session records. The last
-         row is always "Jot this", so a query that found
-         nothing is kept rather than lost. Sits in the SIDEBAR, not the
+         captured session records. Under the groups sits 'Add "<query>" to
+         Jot', so a query that found nothing is kept rather than lost, and
+         "How search works" is the panel's sticky footer. Sits in the SIDEBAR, not the
          header: out and ready on a wide screen, one tap on a phone,
          where the header's nav already scrolls and its right end is already
          spoken for. Full lane doc in quick-find.js. -->
