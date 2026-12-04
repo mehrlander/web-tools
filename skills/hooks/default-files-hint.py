@@ -4,7 +4,7 @@ last read them, so it reviews them before it answers.
 
 THE FILES. skills/default/ holds SKILL.md and two of the documents it tells the
 session to read, CONVERSATION.md and QUALIFIED-WRITING.md (copies of docs/,
-rewritten by the commit hook); the third, doc-craft/SKILL.md, sits beside the
+rewritten by the commit hook); the third, documentation/SKILL.md, sits beside the
 folder. A session takes them in once, at start or after a compaction, and keeps
 that copy for the rest of its life.
 
