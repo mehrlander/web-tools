@@ -111,3 +111,31 @@ test('Release all asks first, then releases each call in turn, leaving a failure
   assert.match(head().querySelector('[data-docs-release]').textContent, /2 released, 1 failed/);
   data.setGroup('folder');
 });
+
+test('the grouping rides in the Calls address, the browser\'s choice only the default', async () => {
+  const synced = [];
+  window.__app = { view: 'calls', waitingGroup: '', syncUrl: () => synced.push(window.__app.waitingGroup) };
+  data.setGroup('branch');
+  assert.equal(window.__app.waitingGroup, 'branch', 'the toggle writes the address');
+  assert.deepEqual(synced, ['branch'], 'and the shell restamps it');
+  assert.equal(window.localStorage.getItem('web-tools:docs-held:group'), 'branch', 'kept as the default too');
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-group', { detail: { group: 'folder' } }));
+  assert.equal(data.group, 'folder', 'an address naming a grouping switches the mounted list');
+  // A list mounted on an address that names one follows the address, not the browser.
+  window.localStorage.setItem('web-tools:docs-held:group', 'folder');
+  window.__app.waitingGroup = 'branch';
+  const two = window.document.createElement('div');
+  two.setAttribute('x-data', 'docsHeld(window.cfg)');
+  window.document.body.append(two);
+  Alpine.initTree(two);
+  assert.equal(Alpine.$data(two).group, 'branch');
+  // With none in the address, the browser's choice.
+  window.__app.waitingGroup = '';
+  const three = window.document.createElement('div');
+  three.setAttribute('x-data', 'docsHeld(window.cfg)');
+  window.document.body.append(three);
+  Alpine.initTree(three);
+  assert.equal(Alpine.$data(three).group, 'folder');
+  Alpine.destroyTree(two); Alpine.destroyTree(three); two.remove(); three.remove();
+  delete window.__app;
+});
