@@ -139,9 +139,31 @@ reading and triggers nothing.
 
 ## Inquiries
 
-The [`inquiries`](../inquiries/SKILL.md) skill's Tend section owns the pass over
-the records in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries):
-what to correct on `main`, and which records to propose closing.
+An open inquiry acts as a super-session across sessions, user calls, and pull
+requests. The [`inquiries`](../inquiries/SKILL.md) skill owns the record format
+and schema checks; `/tend inquiries` runs
+[`inquiry_check.py`](../inquiries/inquiry_check.py) `state` and
+[`inquiry_check.py`](../inquiries/inquiry_check.py) `queue` and cultivates the
+open record set beyond age checks.
+
+- **Act:** apply reversible, factual integration directly on `main` and log it
+  with a kind tag (`[tend]` or `[link]`) so routine upkeep stays distinct from
+  substantive milestones. Sync closed calls in `## Decisions` against
+  `user-calls/`, live pull request and `branch:` states in `## Landing` and
+  front matter against GitHub, and stale `Next:` actors once a blocking call
+  closes. Draw reciprocal `## Related` links where open records share files,
+  pull requests, or overlapping questions. Add a signed, dated entry under
+  `## Positions` when cross-record evidence resolves or reframes an open
+  question; keep speculative remarks in Talk comments instead.
+- **Find:** conceptual collisions or supersessions between open records,
+  overloaded lead queues, leaderless open records, and records whose `Goal:` is
+  met or overtaken.
+- **Propose:** closing or dropping records whose `Goal:` is met, superseded, or
+  duplicated by a task (naming where remaining work goes), reassigning an
+  overloaded or missing lead, or splitting an oversized record.
+- **Owner only:** changing `Goal:` or settled rulings in `## Decisions`, and
+  closing or dropping a record (note staleness in the log when an older entry
+  is overtaken).
 
 ## Prod
 
@@ -176,6 +198,10 @@ before sending it.
   session's open work.
 - **Connected work:** `Connected work: <session link> (<title>, <pull
   request>).`, another session's open work on the same files or question.
+- **Inquiry work:** when prodding an inquiry's lead standing session, name the
+  record, its `Goal:`, its concrete `Next:` step, and connected inquiries, with
+  latitude to advance adjacent steps toward the `Goal:` rather than a narrow
+  ceiling.
 - **Restore:** the line below, for a session whose link is missing from every
   record's `agent_session` field in the session-record store
   (`/portable:session-logging`).
