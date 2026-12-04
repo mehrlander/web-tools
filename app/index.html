@@ -2902,6 +2902,9 @@ function app(){ return {
   // The Inquiries list's grouping as the address writes it (`&group=`):
   // '' for the default (status), 'none' for flat, else keys outer first.
   inquiriesGroup: '',
+  // The Inquiries filter picks the address writes (`&program=`, `&lead=`,
+  // `&subject=`): '' for all, '-' for the records without the field.
+  inquiriesPicks: { program: '', lead: '', subject: '' },
   // A user call an address names (?view=waiting&call=<id>), handed to the
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
@@ -6874,10 +6877,13 @@ function app(){ return {
         if (this.waitingSession) p.set('session', this.waitingSession);
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
-    // one, `group` the list's grouping when it is not the default.
-    { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '' }); },
+    // one, `group` the list's grouping when it is not the default, and
+    // `program`, `lead` and `subject` the filter picks in force.
+    { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '',
+                                   picks: { program: u.program || '', lead: u.lead || '', subject: u.subject || '' } }); },
       stamp(p){
         if (this.inquiriesGroup) p.set('group', this.inquiriesGroup);
+        for (const [k, v] of Object.entries(this.inquiriesPicks)) if (v) p.set(k, v);
         if (this.inquiriesItem) p.set('item', this.inquiriesItem);
       } },
     { key: 'state', open(u){ this.goState(u.item); },
@@ -7099,6 +7105,7 @@ function app(){ return {
              lens: p.get('lens') || '', grain: p.get('grain') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
+             lead: p.get('lead') || '', subject: p.get('subject') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
              item: p.get('item') || '', itemtab: p.get('itemtab') || '', call: p.get('call') || '',
@@ -7823,7 +7830,18 @@ function app(){ return {
     this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';
     if ('item' in opts) this.inquiriesItem = opts.item || '';
     if ('group' in opts) this.inquiriesGroup = opts.group || '';
+    if ('picks' in opts) this.inquiriesPicks = { program: '', lead: '', subject: '', ...opts.picks };
     this.syncUrl();
+  },
+  // A filter pick in the pane, stamped in place as a pick of a record is.
+  setInquiriesPicks(picks){
+    const next = { program: '', lead: '', subject: '', ...picks };
+    if (JSON.stringify(next) === JSON.stringify(this.inquiriesPicks)) return;
+    this.inquiriesPicks = next;
+    if (this.view !== 'inquiries') return;
+    const restoring = this._restoring;
+    this._restoring = true;
+    try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
   // A change of grouping in the pane, stamped in place as a pick is.
   setInquiriesGroup(v){
