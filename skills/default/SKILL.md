@@ -45,10 +45,10 @@ it checks the files the current branch changes.
 
 Work toward the goal the owner stated, and make the technical decisions along
 the way yourself. Where a broader step than the one asked serves the goal
-better, take it. Say in the reply what you chose and why. The same holds for a
-goal another session hands you in a brief or a message. Give the same latitude
-in a brief or a message you send. In the reply, list
-each technical decision that touches a reserved decision below. The house policy
+better, take it. Say in the reply what you chose and why. A goal another
+session hands you in a brief or a message also permits a broader step. When you
+hand a goal to another session, permit one too. In the reply, list each
+technical decision that touches a reserved decision below. The house policy
 [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold)
 (`h:bold`) says how far to involve the owner.
 
@@ -74,11 +74,13 @@ where one fits.
   unmerged only on the owner's word. Merge with a merge commit. A squash or
   rebase merge needs the owner's permission, quoted in the merge command.
 
-When the owner approves a recommendation without ruling on it, record the
-answer as `Go-ahead` and quote the owner's words, in the user call, the commit
-and the inquiry's Decisions. A go-ahead lets the work proceed on the
-recommendation. Any session may revisit a go-ahead once the recommendation no
-longer fits, but not a ruling.
+When the owner approves a recommendation and says the approval is not a
+decision, as in "I just want you to keep going", record the answer as
+`Go-ahead` and quote the owner's words. Do so in the user call, the commit, and
+the `## Decisions` section of any
+[inquiry record](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/SKILL.md)
+the call serves. A go-ahead lets the work proceed on the recommendation. Any
+session may revisit a go-ahead once the recommendation no longer fits.
 
 While a reserved decision waits, continue the work it does not block. Propose a
 fix when you find two names for one thing, two files stating one rule, or a
