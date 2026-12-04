@@ -45,7 +45,7 @@ Simple pages can remain self-contained. Loading shared code is covered by the [l
 
 ## Content maturity
 
-The [content maturity figure](https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/content-maturity.html) draws four levels of presentation, from a Markdown summary to a page designed around its content. When you name the level of a document or page, apply that level's entry test:
+The [content maturity figure](https://github.com/mehrlander/web-tools/blob/main/docs/prototypes/content-maturity.html) draws four levels of presentation, from a Markdown summary to a page designed around its content. When you name the level of a document or page, apply that level's entry test alone:
 
 | Level | Entry test |
 | --- | --- |
@@ -53,8 +53,6 @@ The [content maturity figure](https://github.com/mehrlander/web-tools/blob/main/
 | 2 Rich page | The content is an HTML page. |
 | 3 Modeled page | The page reads its facts from a model of its content, such as a data file or a registry, rather than holding them in its markup. |
 | 4 Designed page | No mechanical test yet: judge the page against the figure's markers of quality for level 4. |
-
-A check, a test that guards a page, belongs to no level's entry test. Quality within a level is a reviewer's reading against that level's markers of quality in the figure.
 
 ## The rules
 
