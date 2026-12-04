@@ -56,3 +56,16 @@ test('the long-press menu row for Recent opens and closes the dock', () => {
   row().run();
   assert.equal(shell.dock, '');
 });
+
+test('an app view docks in a frame when ?view= alone opens it', () => {
+  const { shell } = makeShell();
+  assert.equal(shell.dockDefOf('map')?.frame, true);
+  assert.equal(shell.dockDefOf('map').title, 'Map', 'the header nav names it');
+  for (const key of ['project', 'landing', 'app', 'nonesuch'])
+    assert.equal(shell.dockDefOf(key), null, key + ' needs more than ?view= or is not a view');
+  shell.setDock('map');
+  assert.equal(shell.dock, 'map');
+  assert.match(shell.dockFrameSrc, /\?view=map&header=0&sidebar=0$/);
+  assert.ok(shell.dockChoices.some(c => c.key === 'recent') && shell.dockChoices.some(c => c.key === 'map'));
+  assert.equal(shell.menu.find(m => /Map/.test(m.label))?.label, 'Close the Map dock');
+});

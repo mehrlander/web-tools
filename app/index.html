@@ -2496,12 +2496,17 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
   </main>
   <div x-show="dockDef" x-cloak data-dock-splitter class="shrink-0 h-3 lg:h-auto lg:w-3" x-init="dockSplitterAt($el)"></div>
   <aside x-show="dockDef" x-cloak data-dock-pane :data-dock="dock"
-         class="@container shrink-0 grow-0 basis-[var(--dock-pct)] min-w-0 min-h-0 flex flex-col bg-base-100"
+         class="@container shrink-0 grow-0 basis-[var(--dock-pct)] min-w-0 lg:min-w-80 min-h-0 flex flex-col bg-base-100"
          :style="{ '--dock-pct': dockPct + '%' }">
     <div class="shrink-0 flex items-center gap-1.5 px-2 py-1 border-b border-base-300">
       <i class="ph text-base text-base-content/70" :class="dockDef?.icon"></i>
-      <span class="text-sm font-semibold" x-text="dockDef?.title"></span>
-      <span class="min-w-0 truncate text-sm text-base-content/60 max-sm:hidden" x-text="dockDef?.note"></span>
+      <select class="select select-ghost select-sm w-auto text-sm font-semibold" data-dock-pick aria-label="The docked view"
+              @change="setDock($event.target.value)">
+        <template x-for="c in dockChoices" :key="c.key">
+          <option :value="c.key" :selected="c.key === dock" x-text="c.title"></option>
+        </template>
+      </select>
+      <span x-show="dockDef?.note" class="min-w-0 truncate text-sm text-base-content/60 max-sm:hidden" x-text="dockDef?.note"></span>
       <button type="button" x-show="!!dockDef?.refresh" @click="dockRefresh()"
               class="btn btn-ghost btn-xs btn-square ml-auto" data-dock-refresh
               :data-title-tip="'Read ' + (dockDef?.title || '') + ' again'" aria-label="Read again">
@@ -2510,7 +2515,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
               data-dock-close data-title-tip="Close the dock" aria-label="Close the dock">
         <i class="ph ph-x"></i></button>
     </div>
-    <div data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-24"></div>
+    <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-24"></div>
+    <div x-show="dockDef?.frame" class="flex-1 min-h-0">
+      <template x-if="dockDef?.frame">
+        <iframe :src="dockFrameSrc" data-dock-frame class="w-full h-full border-0 bg-base-100" :title="dockDef?.title"></iframe>
+      </template>
+    </div>
   </aside>
   </div>
 </div>
@@ -9762,7 +9772,10 @@ function app(){ return {
       label: on ? 'Hide the header' : 'Show the header',
       icon: 'ph-layout',
       run: () => this.setHeader(!on),
-    }, ...Object.entries(this.DOCKS).map(([key, d]) => ({
+    }, ...(this.dockDef && !this.DOCKS[this.dock]
+      ? [{ label: 'Close the ' + this.dockDef.title + ' dock', icon: 'ph-x-square', run: () => this.setDock('') }]
+      : []),
+    ...Object.entries(this.DOCKS).map(([key, d]) => ({
       label: this.dock === key ? 'Close the ' + d.title + ' dock' : 'Dock ' + d.title + ' beside the view',
       icon: this.dock === key ? 'ph-x-square' : 'ph-columns',
       run: () => this.setDock(this.dock === key ? '' : key),
@@ -9775,17 +9788,20 @@ function app(){ return {
   // drag-splitter, the dock beside the view on a wide screen and below it on a
   // phone. budget-drs can dock any of its views because it renders each into a
   // section of its own. This shell's views read the one `view` and other shell
-  // state, so they cannot render twice. A dockable view is a DOCKS row instead,
-  // with a body that reads no shell state:
+  // state, so they cannot render twice in one shell. A docked app view is
+  // therefore a second instance of this page in an iframe, at ?view=<key> with
+  // the header and sidebar off: it keeps its own state and lays out at the
+  // pane's width, so at the pane's narrowest a view shows its phone layout.
+  // Any VIEWS row that needs no other address key can dock (dockDefOf).
+  //
+  // A DOCKS row is a body mounted into this shell instead of a frame:
   //
   //   title, icon, note   the dock header's name, glyph and caption
   //   mount(host)         builds the body into host; false while not ready
   //   refresh()           optional: the header's read-again button
   //
-  // Recent is the first row. Its body is fab.js's RECENT_BODY, bound to the
-  // launcher's state, and the launcher's Recent tab reads the same cards.
-  // Recent lists estate activity, not the page in view, and any view can sit
-  // beside it. Opening or closing the dock replaces the history entry, as
+  // Recent is the one row. Its body is fab.js's RECENT_BODY, bound to the
+  // launcher's state, and the launcher's Recent tab reads the same cards. Opening or closing the dock replaces the history entry, as
   // setHeader does, so Back returns to the previous view.
   dock: '',
   DOCK_PCT: 38,
@@ -9809,14 +9825,40 @@ function app(){ return {
       refresh(){ this._fabData()?.loadRecent(true); },
     },
   },
-  get dockDef(){ return this.DOCKS[this.dock] || null; },
+  get dockDef(){ return this.dockDefOf(this.dock); },
+  // A DOCKS row, or an app view shown in a frame. A view qualifies when its
+  // VIEWS row opens from ?view= alone: not a row with `when` (it needs another
+  // key) or `self` (it names itself another way).
+  dockDefOf(key){
+    if (!key) return null;
+    if (this.DOCKS[key]) return this.DOCKS[key];
+    const r = this.routeFor(key);
+    if (!r || r.when || r.self) return null;
+    const nav = this.estateNav.find(n => n.view === key);
+    return { title: nav ? nav.label : key[0].toUpperCase() + key.slice(1),
+             icon: nav ? nav.icon : 'ph-app-window', note: '', frame: true };
+  },
+  // The header picker's list: the DOCKS rows, then the header's views, then
+  // the docked key if it is none of those.
+  get dockChoices(){
+    const keys = [...Object.keys(this.DOCKS), ...this.estateNav.map(n => n.view), this.dock];
+    return [...new Set(keys)].map(key => ({ key, def: this.dockDefOf(key) }))
+      .filter(c => c.def).map(c => ({ key: c.key, title: c.def.title, icon: c.def.icon }));
+  },
+  get dockFrameSrc(){
+    if (!this.dockDef?.frame) return '';
+    const q = new URLSearchParams({ view: this.dock, header: '0', sidebar: '0' });
+    const use = new URLSearchParams(location.search).get('use');
+    if (use) q.set('use', use);
+    return location.pathname + '?' + q.toString();
+  },
   // The launcher's component, whose state a docked Recent reads.
   _fabData(){
     const el = document.querySelector('[x-data="fab()"]');
     try { return el && el._x_dataStack ? Alpine.$data(el) : null; } catch { return null; }
   },
   setDock(key){
-    key = this.DOCKS[key] ? key : '';
+    key = this.dockDefOf(key) ? key : '';
     if (key === this.dock) return;
     this.dock = key;
     this._dockMount();
@@ -9829,7 +9871,7 @@ function app(){ return {
     const key = this.dock, def = this.dockDef;
     const host = document.querySelector('[data-dock-body]');
     if (!host) return;
-    if (!def) { Alpine.mutateDom(() => host.replaceChildren()); this._dockMounted = ''; return; }
+    if (!def || def.frame) { Alpine.mutateDom(() => host.replaceChildren()); this._dockMounted = ''; return; }
     if (this._dockMounted === key) return;
     if (!def.mount.call(this, host)) {
       await waitFor(() => this.dock !== key || def.mount.call(this, host));
@@ -9857,7 +9899,10 @@ function app(){ return {
     const key = (q.get('dock') || '').trim();
     const pct = parseInt(q.get('dockpct'), 10);
     this.dockPct = pct >= 20 && pct <= 80 ? pct : this.DOCK_PCT;
-    this.dock = this.DOCKS[key] ? key : '';
+    // A docked frame is this page too; it opens no dock of its own.
+    let framed = false;
+    try { framed = !!window.top && window.self !== window.top; } catch { framed = true; }
+    this.dock = !framed && this.dockDefOf(key) ? key : '';
     this._dockMount();
   },
   // The splitter between the view and the dock: a column line from lg, a row
@@ -9873,7 +9918,9 @@ function app(){ return {
       split = window.dragSplitter.attach(el, {
         axis: mq.matches ? 'col' : 'row', from: 'end',
         label: 'Size of the dock', bounds: () => el.parentElement.getBoundingClientRect(),
-        value: () => this.dockPct, min: 20, max: 80, step: 2,
+        value: () => this.dockPct, max: 80, step: 2,
+        // 20rem at least beside the view, the pane's lg:min-w-80.
+        min: () => mq.matches ? Math.max(20, Math.ceil(320 * 100 / el.parentElement.getBoundingClientRect().width)) : 20,
         onChange: pct => { this.dockPct = Math.round(pct); },
         onCommit: () => this._dockStamp(),
       });
