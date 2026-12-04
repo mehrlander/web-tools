@@ -1626,6 +1626,21 @@ class Store:
                 cands += [os.path.join(base, d) for d in sorted(os.listdir(base))]
             except OSError:
                 pass
+        # A linked worktree (one under a session scratchpad, say) may have only
+        # other worktrees beside it, so also search beside its main checkout.
+        dirs = git(root, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir",
+                   check=False).stdout.decode().split("\n")
+        if len(dirs) >= 2 and dirs[0] and dirs[1] and dirs[0] != dirs[1]:
+            common = dirs[1]
+            main = os.path.dirname(common) if os.path.basename(common) == ".git" else common
+            cands.append(main)
+            for base in (main, os.path.dirname(main)):
+                try:
+                    cands += [os.path.join(base, d) for d in sorted(os.listdir(base))]
+                except OSError:
+                    pass
+        seen = set()
+        cands = [c for c in cands if not (c in seen or seen.add(c))]
         for repo in cands:
             r = git(repo, "show", "origin/main:.web-tools.json", check=False)
             try:

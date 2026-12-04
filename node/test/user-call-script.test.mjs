@@ -361,6 +361,26 @@ test('without --store, the store is the folder a checkout declares as "user-call
   assert.match(none.stderr, /no checkout declares a user-call store/);
 });
 
+test('from a worktree whose siblings are only worktrees, the store is found beside its main checkout', () => {
+  const dir = store({ [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID, status: 'open' }) });
+  // The main checkout sits beside the store and declares nothing itself.
+  const main = path.join(path.dirname(dir), 'main');
+  mkdirSync(main);
+  git(main, 'init', '-q', '-b', 'main');
+  writeFileSync(path.join(main, 'README'), 'x\n');
+  git(main, 'add', '.');
+  git(main, 'commit', '-qm', 'init');
+  // Its worktrees live elsewhere, two levels down, beside one another only.
+  const wts = path.join(mkdtempSync(path.join(tmpdir(), 'scratch-')), 'wt');
+  mkdirSync(wts);
+  git(main, 'worktree', 'add', '-q', '-b', 'one', path.join(wts, 'one'));
+  git(main, 'worktree', 'add', '-q', '-b', 'two', path.join(wts, 'two'));
+  const r = spawnSync('python3', ['-B', SCRIPT, 'list'],
+    { env: { ...ENV, CLAUDE_PROJECT_DIR: path.join(wts, 'one') }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
+});
+
 test('link, answers and patch read the call and its answers from main', () => {
   const dir = store({
     [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID }),
