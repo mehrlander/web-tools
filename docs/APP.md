@@ -36,7 +36,7 @@ When GitHub rejects the token, the app opens **This browser** (`?view=here`), wh
 - `?view=<key>` opens a view. The keys, their labels, nav stops, groups, files and docs are rows of [app-routes.csv](app-routes.csv).
 - Second keys: `&tab=` (Project's pills, Program's and Map's tabs), `&branches=` (Branches), the `&sq=` family (Search), `&file=`, `&path=`, `&window=`. A view leaves its default second key out of the URL.
 - Record keys. `&item=` names the record open in a view. `&itemtab=` names the tab open on that record. `&at=` names a turn on a session's Turns tab by an ISO 8601 timestamp: the time of the owner's message that opened the turn. [`pages/turn.html`](../pages/turn.html) takes the same value.
-- Earlier record keys. Branches also reads `&detail=`, Sessions `&session=` and Calls `&call=`. The session panel also reads `&pane=` as its tab. Links published before 2026-12-04 carry these keys, so a link carrying a dropped key would open the bare view. [`shell-routing.test.mjs`](../node/test/shell-routing.test.mjs) fails when a view stamps one of them.
+- Earlier record keys. Branches also reads `&detail=`, Sessions `&session=` and Calls `&call=`. The session panel also reads `&pane=` as its tab. Links published before 2026-12-04 carry these keys, so a link carrying a dropped key would open the bare view. [`shell-routing.test.mjs`](../node/test/shell-routing.test.mjs) fails when a view stamps `&detail=`, `&call=` or `&pane=`.
 - The Sessions Repos tab. On the Sessions view's Repos tab, `&item=` names the tab's repo. When the session panel is open over that tab, the address names the session with `&session=`, not `&item=`.
 - `&header=0|1` and `&sidebar=0|1` set whether the header shows and which way the sidebar starts (below).
 
