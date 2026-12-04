@@ -44,7 +44,7 @@ it checks the files the current branch changes.
 ## Working mandate
 
 Work toward the goal the owner stated, and make the technical decisions along
-the way yourself. Name only those the owner might want to reverse. The house
+the way yourself. Name those that touch the reserved decisions below. The house
 policy
 [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold)
 (`h:bold`) says how far to involve the owner.
@@ -63,10 +63,11 @@ where one fits.
 - **Documentation wording**, approved before merge under
   [doc-craft's Review](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#review).
 - **Merging three kinds of pull request.** Leave the merge to the owner when a
-  pull request starts, stops or reschedules a recurring job. Leave it when the
-  pull request changes a secret, a token's use or a permission rule. Leave it
-  when the pull request deletes data the owner wrote. Merge any other pull
-  request once its checks pass, and name it in the reply. Close another session's pull request
+  pull request starts, stops or reschedules a recurring job. Leave the merge to
+  the owner when a pull request changes a secret, a token's use or a permission
+  rule. Leave the merge to the owner when a pull request deletes data the owner
+  wrote. Merge any other pull request once its checks pass. Name each merge in
+  the reply. Close another session's pull request
   unmerged only on the owner's word. Merge with a merge commit. A squash or
   rebase merge needs the owner's permission, quoted in the merge command.
 
