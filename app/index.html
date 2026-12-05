@@ -783,7 +783,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        :data-title-tip="newKind === 'shared' ? 'Reviews are saved to the registry, for every device' : 'Reviews are saved in this browser only: no token'"></i>
     <span class="grow"></span>
     <button type="button" x-show="!newPop?.unit && newOpenRows.length > 1" @click="newReview(newOpenRows)" :disabled="newBusy"
-            class="btn btn-xs btn-ghost text-info cursor-pointer" data-at="new-all">Mark all reviewed</button>
+            class="btn btn-xs btn-ghost text-base-content/75 hover:text-primary cursor-pointer" data-at="new-all">Mark all reviewed</button>
     <button type="button" @click="newPop = null" aria-label="Close" class="btn btn-xs btn-ghost btn-square cursor-pointer"><i class="ph ph-x text-base"></i></button>
   </div>
   <template x-for="g in newGroups" :key="g.pr">
