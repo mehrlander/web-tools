@@ -9988,12 +9988,12 @@ function app(){ return {
   },
   // The Dock row: one label and an icon button per orientation, the shape of
   // the launcher's Panel row (a contributed row's `buttons`, fab.js). Closed,
-  // it docks Recent, the default; open, the label closes whatever is docked
+  // it docks Front, the default; open, the label closes whatever is docked
   // and the buttons move it. The pressed button is the orientation in force,
   // and a tap on it closes the dock, as a pressed toggle turns off. Beside is
   // left out where the window is too narrow to honour it (dockBeside).
   get dockMenuRow(){
-    const open = !!this.dockDef, t = open ? this.dockDef.title : this.DOCKS.recent.title;
+    const open = !!this.dockDef, t = open ? this.dockDef.title : this.DOCKS.front.title;
     const at = (where) => {
       const pressed = open && (where === 'side') === this.dockBeside;
       const place = where === 'side' ? 'beside the view' : 'below the view';
@@ -10002,14 +10002,14 @@ function app(){ return {
         icon: where === 'side' ? 'ph-square-split-horizontal' : 'ph-square-split-vertical',
         pressed,
         title: pressed ? 'Close the ' + t + ' dock' : (open ? 'Move the ' + t + ' dock ' : 'Dock ' + t + ' ') + place,
-        run: () => pressed ? this.setDock('') : this.setDock(open ? this.dock : 'recent', where),
+        run: () => pressed ? this.setDock('') : this.setDock(open ? this.dock : 'front', where),
       };
     };
     return {
       label: open ? 'Undock' : 'Dock',
       icon: open ? 'ph-x-square' : 'ph-columns',
       title: open ? 'Close the ' + t + ' dock' : 'Dock ' + t + ' beside or below the view',
-      run: () => this.setDock(open ? '' : 'recent'),
+      run: () => this.setDock(open ? '' : 'front'),
       buttons: [...(this._dockRoom ? [at('side')] : []), at('below')],
     };
   },
@@ -10033,9 +10033,11 @@ function app(){ return {
   //   mount(host)         builds the body into host; false while not ready
   //   refresh()           optional: the header's read-again button
   //
-  // Recent is the one row. Its body is fab.js's RECENT_BODY, bound to the
-  // launcher's state, and the launcher's Recent tab reads the same cards. Opening or closing the dock replaces the history entry, as
-  // setHeader does, so Back returns to the previous view.
+  // Front and Recent are the rows. Their bodies are fab.js's FRONT_BODY and
+  // RECENT_BODY, bound to the launcher's state, so the launcher's tabs of
+  // the same names read the same rows. The Dock row docks Front. Opening or
+  // closing the dock replaces the history entry, as setHeader does, so Back
+  // returns to the previous view.
   //
   // ORIENTATION, ?dockat=side|below. Absent, the dock sits beside the view
   // from lg (1024px) and below it under that, the width rule it always had.
@@ -10058,6 +10060,24 @@ function app(){ return {
   _dockWide: false,
   _dockRoom: false,
   DOCKS: {
+    front: {
+      title: 'Front', icon: 'ph-newspaper',
+      note: 'calls, summaries, material to render and the standing sessions',
+      mount(host){
+        const fab = this._fabData();
+        if (!fab || typeof fab.frontBody !== 'string') return false;
+        const box = document.createElement('div');
+        // pb-24 keeps the last rows clear of the launcher in the corner.
+        box.className = '@container pb-24';
+        box.innerHTML = fab.frontBody;
+        Alpine.addScopeToNode(box, fab);
+        Alpine.mutateDom(() => host.replaceChildren(box));
+        Alpine.initTree(box);
+        fab.loadFront();
+        return true;
+      },
+      refresh(){ this._fabData()?.loadFront(true); },
+    },
     recent: {
       title: 'Recent', icon: 'ph-clock-counter-clockwise',
       note: 'the newest pages and documents on open branches',
