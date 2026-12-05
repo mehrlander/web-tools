@@ -139,18 +139,23 @@ reading and triggers nothing.
 
 ## Inquiries
 
-The [`inquiries`](../inquiries/SKILL.md) skill owns record structure, log rules, close criteria, and the base tending pass under [`inquiries`'s Tend section](../inquiries/SKILL.md#tend).
+The [`inquiries`](../inquiries/SKILL.md) skill owns record structure, log format, close criteria, and scripts. `/tend inquiries` runs [`inquiry_check.py`](../inquiries/inquiry_check.py) `state` over open and draft records and `queue` over open records.
 
-- **Act:** run the edits in [`inquiries`'s Tend section](../inquiries/SKILL.md#tend), plus three coordination updates:
+- **Act:** apply these factual and coordination updates directly on `main` under [`inquiries`'s Structure section](../inquiries/SKILL.md#structure):
   1. record closed user calls in `## Decisions` from `web-tools-private`'s [`user-calls/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls) folder;
-  2. update `Next:` in `## Progress log` to name the lead once a blocking user call closes;
-  3. add a dated entry under `## Positions` following [`inquiries`'s Structure section](../inquiries/SKILL.md#structure) when cross-record evidence settles or reframes an open question.
-- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in the [`inquiry_check.py`](../inquiries/inquiry_check.py) `queue` output, leaderless open records, and stale or met records flagged by [`inquiries`'s Tend section](../inquiries/SKILL.md#tend).
-- **Propose:** file one `decision` user call via [`user-calls`](../user-calls/SKILL.md) for any of these coordination changes:
-  1. assigning a lead to a leaderless open record;
-  2. reassigning records from a lead holding five or more waiting `Next:` steps;
-  3. splitting one record whose scope covers separate decisions;
-  4. dropping an abandoned record.
+  2. refresh pull request states in `## Landing` and `branch:` values in front matter from GitHub;
+  3. fix broken links and add missing reciprocal `## Related` entries across records sharing files or pull requests;
+  4. update `Next:` in `## Progress log` to name the lead once a blocking user call closes;
+  5. add a dated entry under `## Positions` when cross-record evidence settles or reframes an open question;
+  6. file a user call via [`user-calls`](../user-calls/SKILL.md) for each owner `Next:` step in `queue` output that lacks an open call;
+  7. message the lead with the record link and its last `Next:` when an open or draft record's last log entry is older than three days.
+- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in `queue` output, leaderless open records, open or draft records whose last log entry is older than three days, and records whose `Goal:` is met, overtaken, or duplicated by a tracker task.
+- **Propose:** file one `decision` user call via [`user-calls`](../user-calls/SKILL.md) for any of these changes:
+  1. closing a record whose `Goal:` is met or whose question is duplicated by a tracker task, naming where any remaining work goes;
+  2. assigning a lead to a leaderless open record;
+  3. reassigning records from a lead holding five or more waiting `Next:` steps;
+  4. splitting one record whose scope covers separate decisions;
+  5. dropping an abandoned or overtaken record.
 - **Owner only:** dropping a record, or changing its `Goal:` or settled rulings in `## Decisions`.
 
 ## Prod
