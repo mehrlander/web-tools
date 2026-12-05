@@ -139,11 +139,12 @@ node/render/scenarios/branches-window.mjs,the Branches window pill: the reader's
 node/render/scenarios/calls-decisions.mjs,,node/render/scenarios,17,driver,,no,no,no
 node/render/scenarios/calls-docs-drag.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/calls-docs-edit.mjs,,node/render/scenarios,14,driver,,no,no,no
+node/render/scenarios/calls-docs-group.mjs,,node/render/scenarios,13,driver,,no,no,no
 node/render/scenarios/calls-docs-reword.mjs,,node/render/scenarios,24,driver,,no,no,no
 node/render/scenarios/calls-docs-selected-edit.mjs,,node/render/scenarios,22,driver,,no,no,no
 node/render/scenarios/calls-docs-sort.mjs,,node/render/scenarios,4,driver,,no,no,no
 node/render/scenarios/calls-docs-talk.mjs,,node/render/scenarios,23,driver,,no,no,no
-node/render/scenarios/calls-docs.mjs,,node/render/scenarios,20,driver,node/render/scenarios/calls-docs-drag.mjs;node/render/scenarios/calls-docs-edit.mjs;node/render/scenarios/calls-docs-reword.mjs;node/render/scenarios/calls-docs-selected-edit.mjs;node/render/scenarios/calls-docs-sort.mjs;node/render/scenarios/calls-docs-talk.mjs,no,no,no
+node/render/scenarios/calls-docs.mjs,,node/render/scenarios,20,driver,node/render/scenarios/calls-docs-drag.mjs;node/render/scenarios/calls-docs-edit.mjs;node/render/scenarios/calls-docs-group.mjs;node/render/scenarios/calls-docs-reword.mjs;node/render/scenarios/calls-docs-selected-edit.mjs;node/render/scenarios/calls-docs-sort.mjs;node/render/scenarios/calls-docs-talk.mjs,no,no,no
 node/render/scenarios/calls-other.mjs,,node/render/scenarios,16,driver,,no,no,no
 node/render/scenarios/calls-tabs.mjs,,node/render/scenarios,80,driver,,no,no,no
 node/render/scenarios/chats-paging.mjs,"the Chats pane's paging control: one earlier month loaded on demand, shot at the footer",node/render/scenarios,20,driver,,no,no,no
