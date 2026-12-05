@@ -3075,7 +3075,7 @@ function app(){ return {
   waitingCall: recordOf(new URLSearchParams(location.search), 'calls', 'call'),
   waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
   waitingSession: '', // the Calls view's session filter: a short session id, or none
-  waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry), or the Docs list's folder or branch; '' is the kind tabs, the Docs list left to the browser's last choice
+  waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry), or the Docs list's grouping in kits/list-facets.js's form (folder, branch,folder, none); '' is the kind tabs, the Docs list left to the browser's last choice
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -7102,7 +7102,8 @@ function app(){ return {
     // decision, merge, other), the call in view (`call`), the session
     // whose calls alone it lists (`session`), and `group`: `inquiry` for
     // every open call by the inquiry it names, or the Docs list's grouping
-    // (folder or branch, once the reader has chosen); the kind tabs are the
+    // (up to two facets, outer first, such as folder or branch,folder, or
+    // none for flat, once the reader has chosen); the kind tabs are the
     // default. ?view=waiting, its name until 2026-11-30, is read as calls (urlParams).
     { key: 'calls',   open(u){ this.goWaiting(u.item || u.call, u.tab || '', u.session || '', u.group || ''); },
       stamp(p){
@@ -8073,9 +8074,11 @@ function app(){ return {
   // hears the event, one mounting reads waitingCall when its list lands. A
   // tab names one of its tabs; an unknown one is Docs. A session, a short
   // session id, keeps that session's calls alone; '' drops the filter. A
-  // group, 'inquiry', lists the calls by inquiry; folder or branch is how
-  // the Docs list groups under the kind tabs; '' is the kind tabs, the Docs
-  // list left to its own default (the choice last made in this browser).
+  // group, 'inquiry', lists the calls by inquiry; any other grouping word
+  // list (folder, branch,folder, none) is how the Docs list groups under the
+  // kind tabs, which the list checks against its facets; '' is the kind
+  // tabs, the Docs list left to its own default (the choice last made in
+  // this browser).
   goWaiting(call, tab, session, group){
     if (call) this.waitingCall = call;
     if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
@@ -8085,8 +8088,8 @@ function app(){ return {
     }
     if (group !== undefined) {
       // One event for both listeners: the Calls view reads 'inquiry' (any
-      // other value is the kind tabs), the Docs list reads folder or branch.
-      this.waitingGroup = ['inquiry', 'folder', 'branch'].includes(group) ? group : '';
+      // other value is the kind tabs), the Docs list reads its own grouping.
+      this.waitingGroup = /^[a-z]+(,[a-z]+)?$/.test(group) ? group : '';
       document.dispatchEvent(new CustomEvent('web-tools:waiting-group', { detail: { group: this.waitingGroup } }));
     }
     this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
