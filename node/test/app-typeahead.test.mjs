@@ -126,6 +126,21 @@ test('Ctrl or Cmd+F opens the view\'s filter, and a second press is the browser\
   assert.equal(other.type('f', { ctrlKey: true, shiftKey: true }), false);
 });
 
+test('Ctrl+F over a deck goes to the deck find, not to a view box behind it', () => {
+  const own = fakeBox();
+  const h = wired({ box: fakeBox(), viewBoxes: [own], deck: 1 });
+  // No kit loaded: the key is left to the browser, as before.
+  assert.equal(h.type('f', { ctrlKey: true }), false);
+  assert.equal(h.doc.activeElement, null);
+  // With kits/deck-find.js loaded, the router hands it the event and stops.
+  const seen = [];
+  const withKit = wired({ box: fakeBox(), viewBoxes: [fakeBox()], deck: 1 });
+  withKit.win.DeckFind = { key(e){ seen.push(e.key); e.preventDefault(); return true; } };
+  assert.equal(withKit.type('f', { metaKey: true }), true);
+  assert.deepEqual(seen, ['f']);
+  assert.equal(withKit.doc.activeElement, null, 'no view box behind the deck takes focus');
+});
+
 test('an overlay that owns the screen takes the key off the router', () => {
   for (const [why, opts] of [['a deck', { deck: 1 }], ['a modal dialog', { dialogOpen: true }]]) {
     const box = fakeBox();
@@ -233,9 +248,18 @@ const DECLARED = [
   // 12 to 13 on 2026-10-23: Overview's Icons. 13 to 14 the same day: Data's
   // Primitives, beside CSVs, which kept its box when it moved under Data.
   // 13 to 14 on 2026-10-29: Data's Attributes, which finds files by path.
-  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Docs Inventory, Policy, Glossary, Tables, Attributes, Skills, Agents, Peeves, Public and Names searches", 15],
+  // 15 to 16 on 2026-12-01: Harness's Tools, which finds tools and limits by name or text.
+  // 16 to 17 on 2026-12-02: Comments' document lookup, the one Map tab whose
+  // box was unmarked, so Ctrl+F there fell through to the browser's find.
+  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Docs Inventory, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names and Comments searches", 17],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
+  ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
+  ['lib/alpineComponents/tasks.js', "the Tasks pane's task filter", 1],
+  // 2026-12-02: the Sessions program's session search. Only that program's
+  // page draws it, and a program page is one view, so it is never laid out
+  // beside another view's box.
+  ['lib/alpineComponents/program.js', "the Sessions program's session search", 1],
 ];
 
 test('every declared view search box carries the attribute', () => {

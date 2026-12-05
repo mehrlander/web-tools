@@ -54,9 +54,9 @@ export default async (page, ctx) => {
   await page.evaluate(({ files, now }) => {
     Date.now = () => now;
     window.TOKEN = 'FAKE';
-    window.__shell.hasToken = () => true;
+    window.__app.hasToken = () => true;
     // A read the sandbox refuses would otherwise send the shell to its token view.
-    window.__shell.routeAuthFail = () => {};
+    window.__app.routeAuthFail = () => {};
     const ROOT = 'sessions/usage';
     const months = [...new Set(files.map((f) => f.month))];
     const byName = (a, b) => a.name.localeCompare(b.name);
@@ -74,7 +74,7 @@ export default async (page, ctx) => {
       if (!f) return req.call(this, p, ...rest);
       return { sha: f.sha, encoding: 'base64', content: window.GH.toBase64(f.text) };
     };
-    window.__shell.goUsage();
+    window.__app.goUsage();
   }, { files, now });
 
   const usage = () => {
@@ -135,7 +135,7 @@ export default async (page, ctx) => {
         under: under ? (under.closest('[data-usage-dot]') ? 'dot ' + under.closest('[data-usage-dot]').getAttribute('data-usage-dot')
           : under.closest('[data-usage-out]') ? 'way out' : under.closest('[data-usage-session], [data-usage-compaction]') ? 'row' : under.tagName.toLowerCase()) : '',
         marked, faded: document.querySelectorAll('[data-usage-part].opacity-25').length,
-        ring: ring ? ring.getAttribute('visibility') : '', tip: tip ? tip.textContent : '', view: window.__shell?.view || '' };
+        ring: ring ? ring.getAttribute('visibility') : '', tip: tip ? tip.textContent : '', view: window.__app?.view || '' };
     }, { where: String(where), x: at.x, y: at.y });
     console.log('tap:', JSON.stringify({ at: { x: Math.round(at.x), y: Math.round(at.y) }, touch, before, after,
       held: before.address === after.address && before.scrollX === after.scrollX && before.scrollY === after.scrollY && before.scrolled === after.scrolled }));

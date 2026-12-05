@@ -124,6 +124,7 @@ agents,kind,definition,,"a Claude Code agent definition file: frontmatter plus a
 agents,kind,inline,,"a role whose prompt lives inside a skill's text, spawned through the Agent tool when the skill runs; it has no name the platform knows",
 agents,team,critic,,"reviews against a written standard, a verdict per rule of that standard",
 agents,team,panel,,"one seat of the review panel, defined by how it searches; the review-panel skill convenes the seats blind and the closer weighs them",
+agents,team,helper,,"does one task for the session that summons it, such as finding a name or drafting a brief, and returns the result",
 peeves,area,writing,Writing,"prose in documents, skills, instructions and drafts",
 peeves,area,naming,Naming,the words chosen for things,
 peeves,area,chat-reply,Replies,replies in the conversation,
@@ -187,7 +188,7 @@ formats,id_key,none,,the documents write no id,
 formats,envelope,yes,,"a member of the envelope family, by the membership test in docs/envelopes/README.md",
 formats,envelope,no,,not a member of the envelope family,
 pages-map,app,view,App view,"is marked `appView` in a manifest or is a project's landing; the app shows it inside its own frame as a destination",
-pages-map,app,full-app,Full app,is marked `fullApp`: it brings its own header and navigation and opens outside the app,
+pages-map,app,full-app,Full app,"is marked `fullApp`: it brings its own header and navigation, and the app frames it edge to edge, with the app's header and sidebar hidden",
 pages-map,app,framed,Framed,"is named in the `files` of a row of `docs/app-routes.csv`, as `pages/repo-atlas.html` draws the Atlas view and `pages/toss-render.html` renders every app view",
 pages-map,app,linked,Linked,"is named by a line of code in `app/index.html` or `lib/`, comment lines and demo folders excepted",
 pages-map,app,standalone,Standalone,meets none of these: the app reaches it only through a catalogue listing,
@@ -238,3 +239,19 @@ boundaries,proposed,content,Content,"the Content program in web-tools, programs/
 boundaries,proposed,discovery,Discovery,"the Discovery program in web-tools, programs/discovery",
 boundaries,proposed,sessions,Sessions,"the Sessions program in web-tools, programs/sessions",
 boundaries,proposed,alignment,Alignment,"the Alignment program in web-tools, programs/alignment",
+harness-tools,family,built-in,Built-in,Part of the harness itself.,ph-cube
+harness-tools,family,mcp,MCP,From an MCP server the session connects to.,ph-plugs
+harness-tools,family,connector,Connector,"From an account connector or app, such as Gmail or a ChatGPT app.",ph-link
+harness-tools,family,skill,Skill,The harness's skills mechanism.,ph-sparkle
+harness-tools,family,extension,Extension,"A package that bundles tools, such as a plugin or a Gemini CLI extension.",ph-puzzle-piece
+harness-tools,basis,changelog,Changelog,A Claude Code changelog line announces the tool; dated by that release's npm publish.,
+harness-tools,basis,changelog-mention,Changelog mention,"The earliest changelog line names or describes the tool without announcing it, so the date is an upper bound.",
+harness-tools,basis,release-notes,Release notes,The vendor's release notes or changelog announce the tool.,
+harness-tools,basis,repo-history,Repository history,The first release of the vendor's repository containing the tool's source file; an inferred date.,
+harness-tools,basis,first-use,First use,"The earliest session record that calls the tool; it bounds when we noticed the tool, not when it shipped.",
+harness-tools,basis,docs-only,Documented,The vendor documents the tool and gives no date.,
+harness-limits,basis,observed,Observed,Measured in a session and recorded in docs/environment/.,
+harness-limits,basis,documented,Documented,Stated by the platform documentation.,
+routes-paste,gesture,paste,Paste,"The surface acts on what the clipboard holds when a paste reaches it.",
+routes-paste,gesture,drop,Drop,"The surface acts on what a drag carries when it is dropped there.",
+routes-paste,gesture,both,Paste or drop,"The surface reads a paste and a drop through the same rule.",

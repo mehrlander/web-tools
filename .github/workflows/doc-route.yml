@@ -2,7 +2,8 @@ name: Doc route
 
 # Asks skills/hooks/doc-route.py, the script the edit-time hook and the commit
 # gate ask, about each documentation file a pull request changes. It fails when
-# another branch already holds one (a staging ref changes it; fetch-depth 0
+# another branch already holds one (a staging ref changes it and its branch has
+# an open pull request, read with gh api and this job's token; fetch-depth 0
 # brings every branch with full history), unless a commit in the pull request carries
 # Doc-branch-approved for that path. Open user calls live in a private store this
 # job cannot read, so only staging refs count as holders here. On a push to main
@@ -16,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   route:
@@ -26,6 +28,8 @@ jobs:
           fetch-depth: 0
       - name: Route each changed document
         if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: >
           python3 skills/hooks/doc-route.py --ci
           "origin/${{ github.event.pull_request.base.ref }}" "${{ github.event.pull_request.head.sha }}"

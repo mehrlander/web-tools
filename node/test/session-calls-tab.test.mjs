@@ -5,10 +5,9 @@
 // calls at all before this; the tab is how it shows them.
 //
 // Driven over a fake GH holding one session with two calls, one answered, and
-// a second with two documentation calls, one closed. The
-// tab comes first, and an open call is answered on its card (owner, 2026-10-19:
-// "give the ability to approve on these"), in a box whose send takes the
-// recommendation when left empty and sends the words as the adjustment.
+// a second with two documentation calls, one closed. The tab comes first, and
+// since 2026-12-02 it is a list of one line a call, each opening the call in
+// the app's Calls view, where every call is answered.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,29 +81,9 @@ window.sessionRender = { describe: (r) => ({ title: r.short, subtitle: '' }), tu
                          open: async () => ({ close(){} }) };
 window.sessionExport = { index: () => ({ el: window.document.createElement('div') }) };
 window.chatRender = { block: () => window.document.createElement('pre') };
-const decks = [];
-// The deck renders its first slide, so the form it mounts says what it was asked;
-// a form mounted as a card in the Calls tab's strip is kept apart, whole.
-const forms = [], cardForms = [];
-// The real strip and list kits, since the tab is a list over a strip of cards
-// (kits/linked-swiper.js on swipeDeck.core); only the full-screen deck is a
-// stand-in, recording where it opened.
-for (const k of ['lib/vanilla-bundle.js', 'lib/kits/swipe-deck.js', 'lib/kits/linked-swiper.js']) {
+for (const k of ['lib/vanilla-bundle.js']) {
   new window.Function('window', readFileSync(path.join(repoRoot, k), 'utf8'))(window);
 }
-window.Element.prototype.scrollTo = function () {};
-window.Element.prototype.scrollIntoView = function () {};
-window.swipeDeck.top = () => null;
-window.swipeDeck.open = (o) => {
-  decks.push({ count: o.count, start: o.start, title: o.title });
-  o.render(o.start, window.document.createElement('div'));
-  return { close(){} };
-};
-// The call page's helpers, as the card's answer buttons reach them: a post is
-// recorded, not sent.
-const posts = [];
-window.UserCallForm = { prOf: (ref) => (ref ? { slug: 'me/widget', n: 7 } : null),
-                        postAnswer: async (a) => { posts.push(a); } };
 // A slide of the app's Sessions pane, framed, opened on the Calls tab as a
 // Waiting card's session link asks; and one whose session filed nothing.
 window.__slide = { id: 'c0ffee01', repo: STORE, framed: true, record, pane: 'calls' };
@@ -124,7 +103,6 @@ const TOPICS = { topics: ['Alpha', 'Beta'],
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
-Alpine.data('userCallForm', (o) => ({ init() { if (this.$el.closest('[data-call-strip]')) cardForms.push(o); else forms.push(o.call.id); } }));
 // repo-address.js is booted by every page; the component's GitHub links are
 // built by window.RepoAddress.github.
 for (const k of ['lib/kits/repo-address.js', 'lib/kits/closing-state.js', 'lib/kits/repo-sessions-cache.js']) {
@@ -138,8 +116,8 @@ const el = (id) => window.document.getElementById(id);
 const data = (id) => Alpine.$data(el(id));
 const until = async (ok) => { for (let i = 0; i < 60 && !ok(); i++) await tick(2); return ok(); };
 await until(() => data('slide').calls.length === 2 && !data('none').callsLoading);
-await until(() => el('slide').querySelectorAll('[data-session-call]').length === 2);
-await until(() => data('docs').calls.length === 2 && cardForms.length);
+await until(() => el('slide').querySelectorAll('[data-call-list] [data-call]').length === 2);
+await until(() => data('docs').calls.length === 2);
 await until(() => data('topics').calls.length === 5);
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));
@@ -184,155 +162,39 @@ test('a closed, unanswered call does not wait: the open count and the tab tint i
   } finally { s.calls = keep; await tick(2); }
 });
 
-test('size and cautions ride the name\'s line, each with its tip', () => {
-  const [one, two] = el('slide').querySelectorAll('[data-session-call-head]');
-  const size = one.querySelector('[data-chip=size]');
-  assert.match(size.textContent, /S/);
-  assert.match(size.dataset.titleTip, /one session with room to spare: the work the recommended answer sets off/);
-  assert.match(two.querySelector('[data-chip=lean]').dataset.titleTip, /Another option has a real case: closer on average/);
-  decks.length = 0;
-  size.click();
-  assert.equal(decks.length, 0, 'a tap on a chip is for its tip, not the deck');
-});
-
-test('the pane holds one card per call: question, brief, recommendation, state', async () => {
-  const cards = [...el('slide').querySelectorAll('[data-session-call]')];
-  assert.equal(cards.length, 2);
-  await until(() => /Answered: Take/.test(cards[1].textContent));
-  assert.match(cards[0].textContent, /Approval[\s\S]*Open[\s\S]*Split topics\?[\s\S]*Eleven turns disagree\.[\s\S]*Recommended:\s*Keep them whole/);
-  // The card's head names the call; its first line says the kind.
-  assert.match(el('slide').querySelector('[data-call-strip] [data-ls="head"]').textContent, /Topic Size/);
-  assert.match(cards[1].textContent, /Approval[\s\S]*Lean[\s\S]*Answered: Take[\s\S]*Two steps\?/);
-});
-
-test('the list groups the calls and the card\'s door opens the deck of call forms at the call in view', async () => {
-  const rows = [...el('slide').querySelectorAll('[data-call-list] [data-call]')];
-  assert.deepEqual(rows.map((r) => r.getAttribute('data-call')), ['c0ffee01-size', 'c0ffee01-two']);
-  assert.deepEqual([...el('slide').querySelectorAll('[data-call-list] .sticky')].map((h) => h.textContent), ['Other calls']);
-  decks.length = 0; forms.length = 0;
-  el('slide').querySelectorAll('[data-session-call]')[1].click();
-  assert.deepEqual(decks, [], 'a card is read and answered where it is; a tap on it opens nothing');
-  rows[1].click();
-  await tick(2);
-  assert.equal(data('slide').cSel, 'c0ffee01-two', 'a pick in the list selects the call');
-  el('slide').querySelector('[data-call-strip] [data-swipe-cards]').click();
-  assert.deepEqual(decks, [{ count: 2, start: 1, title: 'Calls' }]);
-  assert.deepEqual(forms, ['c0ffee01-two']);
-});
-
-test('a deck opened on a documentation call holds only documentation calls, and the other kinds keep theirs', () => {
-  const s = data('slide'), keep = s.calls;
-  s.calls = [...keep, { id: 'c0ffee01-doc', session: 'c0ffee01', kind: 'documentation', question: 'Apply 1 edit to docs/x.md?',
-                        file: 'me/widget@claude/x:docs/x.md', edits: [{ from: 'a', to: 'b' }] }];
-  try {
-    decks.length = 0; forms.length = 0;
-    s.openCalls(2);
-    assert.deepEqual(decks, [{ count: 1, start: 0, title: 'Calls' }]);
-    assert.deepEqual(forms, ['c0ffee01-doc']);
-    decks.length = 0; forms.length = 0;
-    s.openCalls(1);
-    assert.deepEqual(decks, [{ count: 2, start: 1, title: 'Calls' }], 'the decisions keep their own deck');
-  } finally { s.calls = keep; }
-});
-
-const card = () => el('slide').querySelectorAll('[data-session-call]')[0];
-const send = () => card().querySelector('[data-session-call-send]');
-// The send's Confirm label is shown, not written, so its visibility is the test.
-const armed = () => [...send().querySelectorAll('span')].some((x) => x.textContent === 'Confirm' && x.style.display !== 'none');
-const reopen = async () => { data('slide').callAnswers = { ...data('slide').callAnswers, 'c0ffee01-size': [] }; await tick(2); };
-
-test('a call filed as Take or Adjust is answered in a box, its send empty taking the recommendation', async () => {
-  const box = card().querySelector('[data-session-call-note]');
-  assert.equal(box.placeholder, 'Go ahead as recommended');
-  assert.equal(card().querySelectorAll('[data-session-call-answer]').length, 0, 'no Take or Adjust buttons beside it');
-  const answered = el('slide').querySelectorAll('[data-session-call]')[1];
-  assert.equal(answered.querySelector('[data-session-call-reply]').style.display, 'none', 'an answered call has no box');
-  decks.length = 0; posts.length = 0;
-  send().click();
-  await until(armed);
-  assert.ok(armed(), 'the first tap arms the send, on Confirm');
-  assert.equal(posts.length, 0, 'the first tap sends nothing');
-  assert.equal(decks.length, 0, 'and opens no deck');
-  send().click();
-  await until(() => /Answered: Take/.test(card().textContent));
-  assert.equal(posts.length, 1);
-  assert.equal(posts[0].repo, STORE);
-  assert.equal(posts[0].path, 'user-calls/c0ffee01-size.answers.jsonl');
-  assert.deepEqual([posts[0].entry.answer, posts[0].entry.note, posts[0].entry.then], ['Take', '', undefined]);
-  assert.match(posts[0].comment, /Answer: \*\*Take\*\*, the recommendation: Keep them whole\n\n_c0ffee01-size, sent from the session's Calls tab\._/);
-  assert.equal(data('slide').openCallCount, 0);
-  assert.equal(decks.length, 0);
-});
-
-test('words in the box send it as the adjustment, and changing them disarms the send', async () => {
-  await reopen();
-  const box = card().querySelector('[data-session-call-note]');
-  posts.length = 0;
-  send().click();
-  await until(armed);
-  assert.ok(armed(), 'the first tap arms the send, on Confirm');
-  box.value = 'Split the three clearest';
-  box.dispatchEvent(new window.Event('input'));
-  await until(() => !armed());
-  assert.ok(!armed(), 'what the send means changed, so it asks again');
-  send().click(); await tick(2); send().click();
-  await until(() => /Answered: Adjust/.test(card().textContent));
-  assert.equal(posts.length, 1);
-  assert.deepEqual([posts[0].entry.answer, posts[0].entry.then, posts[0].entry.note], ['Adjust', 'go', 'Split the three clearest']);
-  assert.match(posts[0].comment, /Answer: \*\*Adjust\*\*, then \*\*go\*\*: make the change and carry on\n\n> Split the three clearest/);
-  assert.equal(data('slide').callNotes['c0ffee01-size'], '', 'the box is emptied once sent');
-});
-
 test('an address asking for Calls on a session with none lands on the overview', () => {
   assert.equal(data('slide').pane, 'calls');
   assert.equal(data('none').pane, 'overview');
 });
 
-// A documentation call's row names its document and counts its edits in a
-// pill, and its card is the call form, where the edits are read and answered
-// (owner, 2026-11-21). A call that no longer waits is the row drawn pale, with
-// a check at its end in a slot every row keeps, and no pill saying so.
-// Without RepoMark (as here) a row keeps the repository's name; the marks
-// themselves are drawn by the page, and shot at phone width.
-test('a documentation row is its repo, its path and a pill counting the edits', () => {
-  const rows = [...el('docs').querySelectorAll('[data-call-list] [data-call]')];
-  assert.deepEqual(rows.map((r) => r.getAttribute('data-call')), ['d0c5e001-readme', 'd0c5e001-old']);
-  const [open, closed] = rows;
-  assert.match(open.textContent, /^\s*widget\s*docs\/guide\/README\.md\s*2\s*$/, 'no question, and no Open');
-  assert.doesNotMatch(open.textContent, /Apply|edits to/);
-  const pill = open.querySelector('[data-call-count]');
-  assert.equal(pill.textContent, '2');
-  assert.equal(pill.dataset.titleTip, '2 edits');
-  assert.equal(open.querySelector('[data-call-state]'), null, 'a waiting call is the row at full strength');
-  assert.equal(open.querySelector('.opacity-50'), null);
-  assert.equal(open.lastElementChild.className, 'w-4 shrink-0', "the state's slot is kept empty, so the pills stay in one column");
-  assert.match(closed.textContent, /^\s*widget\s*NOTES\.md\s*1\s*$/, 'no Closed pill');
-  const state = closed.querySelector('[data-call-state]');
-  assert.equal(state, closed.lastElementChild, "a check at the row's end");
-  assert.equal(state.getAttribute('aria-label'), 'Closed');
-  assert.ok(state.querySelector('.ph-check'));
-  assert.equal(closed.querySelectorAll('.opacity-50').length, 3, 'the icon, the path and the pill are drawn pale');
-  // A row with no document keeps its question, and says Open nowhere.
-  const other = el('slide').querySelector('[data-call-list] [data-call="c0ffee01-size"]');
-  assert.match(other.textContent, /Split topics\?/);
-  assert.doesNotMatch(other.textContent, /Open/);
-  assert.equal(el('slide').querySelector('[data-call-list] [data-call="c0ffee01-two"] [data-call-state]').getAttribute('aria-label'), 'Answered: Take');
+// A ROW IS ONE LINE (2026-12-02): the kind's glyph, the call's name (else a
+// document's last two segments, else its question), its kind, and a check in
+// a slot every row keeps for a call that no longer waits, its row drawn pale.
+// The row is a link to the call in the Calls view, on its tab, holding the
+// session's calls, in this tab.
+test('a row is one line linking to the call in the Calls view', () => {
+  const rows = [...el('slide').querySelectorAll('[data-call-list] [data-call]')];
+  assert.deepEqual(rows.map((r) => r.tagName), ['A', 'A']);
+  assert.deepEqual(rows.map((r) => r.getAttribute('href')),
+    ['../app/?view=calls&tab=decision&item=c0ffee01-size&session=c0ffee01', '../app/?view=calls&tab=decision&item=c0ffee01-two&session=c0ffee01']);
+  assert.ok(rows.every((r) => !r.target), 'the same tab');
+  const [size, two] = rows;
+  assert.match(size.textContent, /^\s*Topic Size\s*Approval\s*$/, 'the name and the kind, no question, no Open');
+  assert.equal(size.querySelector('[data-call-state]'), null, 'a waiting call is the row at full strength');
+  assert.equal(size.lastElementChild.className, 'w-4 shrink-0', "the state's slot is kept empty");
+  assert.match(two.textContent, /^\s*Two steps\?\s*Approval\s*$/, 'no name, so the question');
+  assert.equal(two.querySelector('[data-call-state]').getAttribute('aria-label'), 'Answered: Take');
+  const docs = [...el('docs').querySelectorAll('[data-call-list] [data-call]')];
+  assert.deepEqual(docs.map((r) => r.dataset.call), ['d0c5e001-readme', 'd0c5e001-old']);
+  assert.equal(docs[0].getAttribute('href'), '../app/?view=calls&tab=docs&item=d0c5e001-readme&session=d0c5e001');
+  assert.match(docs[1].textContent, /^\s*NOTES\.md\s*Edits\s*$/, 'a document is its path');
+  assert.equal(docs[1].querySelector('[data-call-state]').getAttribute('aria-label'), 'Closed');
+  assert.equal(docs[1].querySelectorAll('.opacity-50').length, 3, 'the glyph, the name and the kind are drawn pale');
 });
 
-test("a documentation call's card is the call form, hosted, and an answer from it pales the row where it stands", async () => {
-  const strip = el('docs').querySelector('[data-call-strip]');
-  assert.equal(strip.querySelector('[data-session-call]'), null, 'not the decision card');
-  const o = cardForms.find((f) => f.call.id === 'd0c5e001-readme');
-  assert.ok(o, 'the selected call is mounted as a form');
-  assert.deepEqual([o.repo, o.ref, o.path], [STORE, 'main', 'user-calls/d0c5e001-readme.json']);
-  assert.equal(typeof o.onHead, 'function', 'hosted, so the form leaves the name to the card head');
-  assert.match(strip.querySelector('[data-ls="head"]').textContent, /Readme Links/);
-  assert.equal(data('docs').openCallCount, 1);
-  o.onAnswer({ answer: '2 confirmed', at: '2026-10-16T00:00:00Z' });
-  await until(() => data('docs').openCallCount === 0);
-  assert.equal(el('docs').querySelector('[data-call="d0c5e001-readme"] [data-call-state]')?.getAttribute('aria-label'), 'Answered: 2 confirmed');
-  assert.deepEqual([...el('docs').querySelectorAll('[data-call-list] [data-call]')].map((r) => r.dataset.call), ['d0c5e001-readme', 'd0c5e001-old'],
-    'an answer sent here leaves the row in place, so the next card is still the next one');
+test('nothing on the tab answers a call: no card, no form, no reply box', () => {
+  const pane = el('slide').querySelector('[data-session-calls]');
+  assert.equal(pane.querySelector('[data-call-strip], [data-session-call], [data-session-call-note], textarea, form'), null);
 });
 
 // THE TOPICS (owner, 2026-11-21): a call is placed by the turn it was filed in
@@ -355,45 +217,28 @@ test("a call's origin is its filing turn and that turn's topic, and a call past 
 test('a call before the first prompt belongs to the launch, or to the time before the first prompt', () => {
   const s = data('topics'), early = { created: AT('09:30') };
   assert.deepEqual({ ...s.callPlace(early) }, { turn: -1, place: 'before' });
-  assert.equal(s.callOriginHead(early), '', 'no exchange to name, so no origin line');
   const was = window.sessionRender.launchOf;
   window.sessionRender.launchOf = () => ({ at: AT('09:00'), session: 'session_01P', short: '83101b0b', label: 'Launched by 83101b0b' });
   try {
     assert.deepEqual({ ...s.callPlace(early) }, { turn: -1, place: 'launch' });
-    assert.equal(s.callOriginHead(early), 'Launched by 83101b0b');
     assert.deepEqual({ ...s.callPlace(s.callById('a9e0da01-mid')) }, { turn: 1, place: 'turn' }, 'the prompts keep their numbers');
   } finally { window.sessionRender.launchOf = was; }
 });
 
 test('the list groups the calls under their topics, waiting calls before settled ones', async () => {
   const s = data('topics');
-  await s.mountCalls();
+  s.mountCalls();
   const list = el('topics').querySelector('[data-call-list]');
   assert.deepEqual([...list.querySelectorAll('[data-call-group]')].map((h) => h.textContent),
     ['\u{1F7E2}Alpha', '\u{1F7E3}Beta', "After the record's end"]);
   assert.deepEqual([...list.querySelectorAll('[data-call]')].map((r) => r.dataset.call),
     ['a9e0da01-early', 'a9e0da01-mid', 'a9e0da01-done', 'a9e0da01-beta', 'a9e0da01-late'],
     'within a topic, the waiting calls first, documentation first among them, then the answered one');
-  assert.deepEqual([...list.querySelectorAll('[data-call-group][aria-current]')].map((h) => h.dataset.callGroup), ['alpha'],
-    "the selected call's heading is marked with it");
   assert.deepEqual([...list.querySelectorAll('button[data-call-topic]')].map((h) => h.dataset.callTopic), ['alpha', 'beta'],
     'a topic heading is a control; the heading for calls past the reading is not');
 });
 
-test("a card leads with the turn its call came from, by Gemini's headline, and not the topic the list heads it with", async () => {
-  const s = data('topics');
-  s._callSwiper.pick('a9e0da01-mid');
-  const find = () => [...el('topics').querySelectorAll('[data-call-strip] [data-call-origin]')]
-    .find((x) => /mid\?/.test(x.parentElement.textContent) && /Filed during/.test(x.textContent));
-  await until(find);
-  const line = find();
-  assert.ok(line, 'the origin line names the exchange');
-  assert.match(line.textContent, /Filed during\s*The mid call is shaped\s*Oct 20/);
-  assert.equal(line.dataset.titleTip, 'Turn 2, opens it in Turns');
-  assert.doesNotMatch(line.textContent, /Alpha/, 'the list heading names the topic');
-});
-
-test("a topic's heading opens its panel: its status and what set it, its turns, and the ways to the Overview and Turns", async () => {
+test("a topic's heading opens its panel: its status and what set it, its turns, and the way to Turns", async () => {
   const s = data('topics');
   const head = () => el('topics').querySelector('[data-call-list] [data-call-topic="alpha"]');
   const panel = () => el('topics').querySelector('[data-topic-panel]');
@@ -402,6 +247,7 @@ test("a topic's heading opens its panel: its status and what set it, its turns, 
   assert.equal(s.factTip.kind, 'topic');
   assert.equal(s.factTip.pinned, true, 'a tap pins it');
   assert.match(panel().textContent, /Alpha/);
+  assert.equal(panel().querySelector('[data-topic-pill]').textContent, 'topic', 'the panel names what it describes');
   assert.equal(panel().querySelector('[data-topic-status]').textContent.replace(/\s+/g, ' ').trim().split(' Corrected')[0], 'Waits on you: the mid call');
   assert.equal(panel().querySelector('[data-topic-basis]').textContent, 'Corrected by this session, Oct 20', 'a correction says who made it');
   assert.equal(panel().querySelector('[data-topic-meta]').textContent, 'New work \u00b7 Sessions \u00b7 2 turns: 1\u20132');
@@ -418,12 +264,7 @@ test("a topic's heading opens its panel: its status and what set it, its turns, 
   assert.equal(s.factTip, null, 'a second tap closes it');
   head().click();
   await until(panel);
-  panel().querySelector('[data-topic-overview]').click();
-  await tick(2);
-  assert.equal(s.factTip, null);
-  assert.equal(s.pane, 'overview');
-  assert.equal(s.topicLit, 'alpha');
-  assert.match(el('topics').querySelector('[data-topic="alpha"]').className, /bg-primary\/10/, 'the topic is lit on the Overview');
+  assert.equal(panel().querySelector('[data-topic-overview]'), null, 'the panel has no way to the Overview');
 });
 
 test('a topic past six turns shows its first three and last three, a return to it opening with a rule', () => {
@@ -442,18 +283,14 @@ test('a topic past six turns shows its first three and last three, a return to i
   } finally { s.factTip = null; s.topics = keep; }
 });
 
-test("each topic on the Overview counts its calls, and the count opens the Calls tab at the topic's first", async () => {
-  const s = data('topics');
+test("each topic on the Overview counts its calls, and the count opens the Calls view at the topic's first", async () => {
   const pill = (k) => el('topics').querySelector('[data-topic="' + k + '"] [data-topic-calls]');
   assert.equal(pill('alpha').textContent.trim(), '2');
   assert.equal(pill('alpha').dataset.titleTip, '2 calls waiting on you, of 3 filed in this topic');
   assert.equal(pill('beta').dataset.titleTip, '1 call waiting on you, of 1 filed in this topic');
-  pill('beta').click();
-  await tick(4);
-  assert.equal(s.pane, 'calls');
-  assert.equal(s.cSel, 'a9e0da01-beta');
-  await until(() => el('topics').querySelector('[data-call-group][aria-current]')?.dataset.callGroup === 'beta');
-  assert.equal(el('topics').querySelector('[data-call-group][aria-current]').dataset.callGroup, 'beta', 'the mark follows the selection');
+  assert.equal(pill('alpha').tagName, 'A');
+  assert.equal(pill('alpha').getAttribute('href'), '../app/?view=calls&tab=docs&item=a9e0da01-early&session=a9e0da01');
+  assert.equal(pill('beta').getAttribute('href'), '../app/?view=calls&tab=docs&item=a9e0da01-beta&session=a9e0da01');
 });
 
 test('a session whose turns cannot be timed keeps the two kinds apart', () => {

@@ -442,7 +442,7 @@
       : `<div class="${panel} @container">${outHTML(r, o, big, false)}</div>`;
     // A tap in the input moves to an output, whose words the panel then
     // shows, so it opens no tip there; a hover does.
-    return `<div data-scope="${esc(r.id)}" data-flag="${esc(o?.id || '')}" data-pad="${pad}" class="flex h-full min-h-0 flex-col ${big ? 'text-xl leading-8' : 'text-base leading-7'}">
+    return `<div data-scope="${esc(r.id)}" data-flag="${esc(o?.id || '')}" data-pad="${pad}" class="flex h-full min-h-0 flex-col ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
       <div data-pane="in" data-title-tip-tap="none" class="min-h-0 flex-1 overflow-y-auto overscroll-contain ${big ? INPUT.deck : INPUT.strip} ${TURN.gap} py-1.5 [scrollbar-gutter:stable]">${turnsHTML(r, o, pad)}</div>${out}</div>`;
   }
 
@@ -472,7 +472,7 @@
         <p class="text-xs font-medium text-base-content/60">${esc(b.label || b.id)}</p>
         <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(b.text)}</p></section>`).join('');
   // The foot clears the corner button, so the last card's note is reachable.
-  const scrollHTML = (scope, big, inner) => `<div data-scope="${esc(scope)}" class="@container h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-2.5 pb-20 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7'}">
+  const scrollHTML = (scope, big, inner) => `<div data-scope="${esc(scope)}" class="@container h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-2.5 pb-20 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
       <div class="flex flex-col gap-3">${inner}</div></div>`;
   // An output's picture at the card's width, on white as an image draws, a
   // tall one capped so its words stay near; in the deck (full) at the
@@ -545,7 +545,7 @@
   const mdHTML = t => {
     if (!md.has(t)) {
       const h = window.marked && window.GuideRender ? clean(window.GuideRender.render(t).html) : '';
-      md.set(t, h ? `<div class="${window.GuideRender.bodyClass('page')} [font-size:inherit]! [line-height:inherit]!">${h}</div>`
+      md.set(t, h ? `<div class="${window.GuideRender.bodyClass('page')} [font-size:inherit]! [line-height:inherit]! [&_h1]:text-[1.1em]! [&_h2]:text-[1em]! [&_h3]:text-[1em]!">${h}</div>`
         : `<p class="whitespace-pre-wrap [overflow-wrap:anywhere]">${esc(t)}</p>`);
     }
     return md.get(t);
@@ -555,7 +555,7 @@
   const blocksFor = bs => bs.filter(b => { const a = LINEUP.find(x => word(x.id).test(b.id)); return !a || a === A; });
   const mdBlocksHTML = bs => bs.map(b => `<section class="rounded-lg bg-base-300/40 px-3.5 py-2.5">
         <p class="text-xs font-medium text-base-content/60">${esc(b.label || b.id)}</p>${mdHTML(b.text)}</section>`).join('');
-  const paneScroll = (big, inner) => `<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7'}">
+  const paneScroll = (big, inner) => `<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 [scrollbar-gutter:stable] ${big ? 'text-xl leading-8' : 'text-base leading-7 lg:text-lg lg:leading-8'}">
       <div class="flex flex-col gap-3">${inner}</div></div>`;
   // The card's tabs, one choice for every card, so a swipe compares like
   // with like; a card without the open one shows its first.
@@ -770,14 +770,14 @@
     head.innerHTML = `
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <i class="ph ph-list-checks shrink-0 text-xl text-primary"></i>
-        <h1 class="line-clamp-2 min-w-0 text-lg leading-snug font-semibold" data-title-tip="${esc(P.title || 'Inspection')}">${esc(P.title || 'Inspection')}</h1>
+        <h1 class="line-clamp-2 min-w-0 text-lg leading-snug font-semibold lg:text-xl" data-title-tip="${esc(P.title || 'Inspection')}">${esc(P.title || 'Inspection')}</h1>
       </div>
       <div class="flex min-w-0 items-center gap-2">${status}
         ${S.target ? `<button type="button" id="save" class="btn btn-sm btn-primary min-w-[6.5rem] shrink-0 gap-1" ${n && !S.saving ? '' : 'disabled'}>
           <i class="ph ph-floppy-disk"></i><span>${S.saving ? 'Saving' : n ? 'Save ' + n : 'Save'}</span></button>` : ''}
       </div>
-      ${A ? `<p class="w-full truncate text-sm text-base-content/70" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
-        : P.question ? `<p class="w-full text-sm text-base-content/70">${esc(P.question)}</p>` : ''}`;
+      ${A ? `<p class="w-full truncate text-sm text-base-content/70 lg:text-base" data-title-tip="${esc(A.title)}">${esc(A.title)}</p>`
+        : P.question ? `<p class="w-full text-sm text-base-content/70 lg:text-base">${esc(P.question)}</p>` : ''}`;
     paintFilter();
   }
 
@@ -847,7 +847,7 @@
       // Room for a run's meta beside six tabs (rule 15). Versions have no
       // tabs, so a row is its title, and the card keeps the room its
       // outputs share.
-      wide: P.versions ? 'grid-cols-[minmax(0,280px)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,340px)_minmax(0,1fr)]',
+      wide: P.versions ? 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,26rem)_minmax(0,1fr)]',
       listMax: 'max-h-[40dvh]', slideScroll: false, innerClass: 'h-full w-full min-w-0',
       name: id => ({ title: runOf(id)?.title || 'Shared input' }),
       // A lineup's card tabs sit in the head row, before the counter.

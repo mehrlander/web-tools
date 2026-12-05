@@ -15,8 +15,9 @@ the edit and again at every gate, so that each gate gives the same answer.
 WHAT IT PRINTS for PATH, inside the checkout that holds it:
   - whether PATH is documentation, by governing-docs.py beside this file (the
     one test; this script adds none of its own);
-  - the program whose `governs` list in .web-tools.json names it, with that
-    program's reviewers;
+  - the program whose `watches` list in a .web-tools.json (this checkout's or
+    one beside it, skills/programs/watches.py) names it, with that program's
+    reviewers;
   - the branch to edit it on: the staging branch that already holds it, else its
     folder's branch, FOLDER_PREFIX plus the folder with "/" written as ".";
   - files a test couples it with (COUPLED), where known;
@@ -24,17 +25,21 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
 
 WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
 call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
-staging ref, refs/remotes/origin/claude/docs*, changes PATH against the default
-branch. Both are read from local git objects only: the store from its
-checkout's origin/main, the refs from their merge base. A missing store, a
-missing ref, or a ref with no merge base (a shallow clone) is reported and
-skipped, never guessed.
+staging ref, refs/remotes/origin/claude/docs/*, changes PATH against the default
+branch and that branch has an open pull request. Both are read from local git
+objects: the store from its checkout's origin/main, the refs from their merge
+base. A missing store, a missing ref, or a ref with no merge base (a shallow
+clone) is skipped, never guessed, and the verdict line then says that holders
+may be unseen, so a check that passes without them says it passed blind. The
+pull request state is the one network read, `gh api` once per staging branch
+per run (GH_TOKEN in CI); when it cannot be read, the branch still holds PATH
+and the output says so, so a failed read never widens what can be edited.
 
 VERDICTS, and the exit status each gives:
   not-doc    0  not documentation
   ok         0  the branch holds PATH, or is PATH's folder branch
   new        0  PATH is not on the default branch and no other branch holds it
-  unstaged   0  no branch holds PATH; advice to stage it on its folder branch
+  unstaged   1  no branch holds PATH; stage it on its folder branch
   main       1  the branch is the default branch, or HEAD is detached
   elsewhere  1  another branch holds PATH
   double     1  more than one other branch holds PATH, or this branch and another
@@ -49,7 +54,9 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
+import urllib.parse
 import sys
 import tarfile
 import tempfile
@@ -57,25 +64,27 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER_PREFIX = "claude/docs/"
-STAGING_REFS = "refs/remotes/origin/claude/docs"
+STAGING_REFS = "refs/remotes/origin/claude/docs/"
 ESCAPE = "Doc-branch-approved"
 FETCH_EVERY = 6 * 3600
 RULES = "https://github.com/mehrlander/web-tools/blob/main/"
-REVIEW = RULES + "skills/doc-craft/SKILL.md#review"
+REVIEW = RULES + "skills/documentation/SKILL.md#review"
 
 # Pairs a test in web-tools' npm test requires to change together: (glob, glob,
-# test). A same-folder pair shares a folder branch already.
+# test). A same-folder pair shares a folder branch already. A pair is named only
+# while the other file exists, so a program whose manager.md has been folded into
+# its README.md has no coupling.
 COUPLED = [("programs/*/README.md", "programs/*/manager.md", "node/test/programs-manifest.test.mjs")]
 
 # The steps in force. Each line names the rule that owns it; this script states
-# no rule of its own beyond where to edit. {craft} is doc-craft, plus
-# skill-prefs for a SKILL.md.
+# no rule of its own beyond where to edit. {craft} is the documentation skill,
+# plus skill-prefs for a SKILL.md.
 STEPS = [
     ("Edit it only with the owner's specific permission for this file; adjacent work does not imply it. "
      "If nobody asked for this edit, say so and offer to revert.", "skills/peeves/peeves.csv (P30)"),
-    ("Follow {craft} for the wording.", "skills/doc-craft/SKILL.md"),
+    ("Follow {craft} for the wording.", "skills/documentation/SKILL.md"),
     ("Before offering it, run portable:peeves-critic to PASS and file one documentation user call per document.",
-     "skills/doc-craft/SKILL.md#review"),
+     "skills/documentation/SKILL.md#review"),
     ("Merge only after the owner approves the wording; a commit on the default branch needs "
      "Approved: <id> or Doc-change-approved: \"<their words>\" -> <path>.", "skills/hooks/commit-consent.py"),
 ]
@@ -103,13 +112,64 @@ def folder_branch(rel):
     return FOLDER_PREFIX + flat
 
 
+def call_file(c):
+    """(repo, branch, path) from a call's `file`, owner/repo@branch:path, or None."""
+    f = re.match(r"([\w.-]+/[\w.-]+)@([^:]+):([^#]+)", str(c.get("file", "")))
+    return f.groups() if f else None
+
+
+def store_calls(where):
+    """Every documentation call in the user-call store, read from its checkout's
+    origin/main, the store found as user-call.py finds it from the checkout at
+    `where`; each call carries "_answer", its latest answer line, when it has
+    one. None when no store checkout is found."""
+    try:
+        uc = load("user_call", os.path.join(os.path.dirname(HERE), "user-calls", "user-call.py"))
+        old = os.getcwd()
+        os.chdir(where)
+        try:
+            repo, path = uc.Store.find(None)    # find, not Store(): its __init__ fetches
+        finally:
+            os.chdir(old)
+        r = subprocess.run(["git", "-C", repo, "archive", "--format=tar", "origin/main", path + "/"],
+                           capture_output=True)
+        if r.returncode:
+            raise OSError("no origin/main in the store checkout")
+    except (SystemExit, Exception):
+        return None
+    calls, answers = {}, {}
+    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
+        for m in tf.getmembers():
+            if not (m.isfile() and m.name.count("/") == path.count("/") + 1):
+                continue
+            name = os.path.basename(m.name)
+            try:
+                body = tf.extractfile(m).read().decode("utf-8", "replace")
+                if name.endswith(".answers.jsonl"):
+                    lines = [json.loads(l) for l in body.splitlines() if l.strip()]
+                    if lines:
+                        answers[name[:-len(".answers.jsonl")]] = lines[-1]
+                elif name.endswith(".json"):
+                    c = json.loads(body)
+                    if isinstance(c, dict) and c.get("kind") == "documentation":
+                        calls[c.get("id") or name[:-5]] = c
+            except ValueError:
+                continue
+    for cid, a in answers.items():
+        if cid in calls and isinstance(a, dict):
+            calls[cid]["_answer"] = a
+    return list(calls.values())
+
+
 class Checkout:
     """What one checkout says about every path, read once."""
 
     def __init__(self, root):
         self.root = root
         self.notes = []
-        url = (git(root, "remote", "get-url", "origin") or "").strip()
+        self.blind = []     # what was not read, so holders may be unseen
+        self.in_ci = False  # CI never reads the private store, by design
+        url = (git(root, "remote", "get-url", "origin") or "").strip().replace("\\", "/")
         m = re.search(r"([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
         self.repo = f"{m.group(1)}/{m.group(2)}" if m else ""
         self.default = next((b for b in ("main", "master") if git(root, "rev-parse", "-q", "--verify",
@@ -117,6 +177,7 @@ class Checkout:
         self.base = f"origin/{self.default}" if self.default else next(
             (b for b in ("main", "master") if git(root, "rev-parse", "-q", "--verify", f"refs/heads/{b}")), None)
         self._calls = self._refs = self._manifest = None
+        self._prs, self._unread_prs = {}, {}
         self.cache = {}
 
     def branch(self):
@@ -143,35 +204,20 @@ class Checkout:
         self._calls = {}
         if not self.repo:
             return self._calls
-        try:
-            uc = load("user_call", os.path.join(os.path.dirname(HERE), "user-calls", "user-call.py"))
-            store = uc.Store.__new__(uc.Store)      # no __init__: it fetches
-            old = os.getcwd()
-            os.chdir(self.root)
-            try:
-                store.repo, store.path = uc.Store.find(None)
-            finally:
-                os.chdir(old)
-            r = subprocess.run(["git", "-C", store.repo, "archive", "--format=tar", "origin/main", store.path + "/"],
-                               capture_output=True)
-            if r.returncode:
-                raise OSError("no origin/main in the store checkout")
-        except (SystemExit, Exception):
-            self.notes.append("No user-call store checkout was found, so open calls were not read.")
+        found = store_calls(self.root)
+        if found is None:
+            if self.in_ci:
+                self.blind.append("open user calls are not read in CI")
+            else:
+                self.notes.append("No user-call store checkout was found, so open calls were not read.")
+                self.blind.append("open user calls were not read")
             return self._calls
-        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-            for m in tf.getmembers():
-                if not (m.isfile() and m.name.endswith(".json") and m.name.count("/") == store.path.count("/") + 1):
-                    continue
-                try:
-                    c = json.loads(tf.extractfile(m).read())
-                except ValueError:
-                    continue
-                if not isinstance(c, dict) or c.get("status") != "open" or c.get("kind") != "documentation":
-                    continue
-                f = re.match(r"([\w.-]+/[\w.-]+)@([^:]+):([^#]+)", str(c.get("file", "")))
-                if f and f.group(1) == self.repo:
-                    self._calls.setdefault(f.group(3), {}).setdefault(f.group(2), []).append(c.get("id", "?"))
+        for c in found:
+            if c.get("status") != "open":
+                continue
+            f = call_file(c)
+            if f and f[0] == self.repo:
+                self._calls.setdefault(f[2], {}).setdefault(f[1], []).append(c.get("id", "?"))
         return self._calls
 
     def refs(self):
@@ -197,27 +243,88 @@ class Checkout:
             for p in out.split():
                 self._refs.setdefault(p, []).append(ref[len("refs/remotes/origin/"):])
         if unread:
+            self.blind.append(f"{len(unread)} staging ref(s) have no merge base here")
             self.notes.append(f"{len(unread)} staging ref(s) have no merge base here (a shallow clone), so only "
                               "user calls show what they hold; doc-route.py --fetch deepens the clone.")
         return self._refs
 
-    def holders(self, rel):
+    def open_pr(self, branch):
+        """True when `branch` has an open pull request in this repo, False when
+        it has none (closed, merged or never opened), None when `gh api` cannot
+        say. Asked once per branch per run."""
+        if branch in self._prs:
+            return self._prs[branch]
+        owner = self.repo.split("/")[0]
+        q = (f"repos/{self.repo}/pulls?state=open&per_page=1&head="
+             + urllib.parse.quote(f"{owner}:{branch}", safe=""))
+        state, why = None, None
+        if not self.repo:
+            why = "no GitHub origin"
+        elif not shutil.which("gh"):
+            why = "no gh"
+        else:
+            try:
+                r = subprocess.run(["gh", "api", q], capture_output=True, text=True, timeout=15)
+                found = json.loads(r.stdout) if r.returncode == 0 else None
+                if isinstance(found, list):
+                    state = bool(found)
+                else:
+                    why = (r.stderr.strip().splitlines() or ["gh api failed"])[-1]
+            except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+                why = type(e).__name__
+        self._prs[branch] = state
+        if state is None:
+            self._unread_prs[branch] = why
+            self.notes.append(f"The pull request state of {branch} could not be read ({why}), "
+                              "so it still counts as holding what its staging ref changes.")
+        return state
+
+    def inherited(self, rel, b, head):
+        """True when staging branch `b` carries `rel` as it stood at its merge
+        base with `head`: a branch stacked on the one being checked holds that
+        branch's own edits, not edits of its own."""
+        if not head:
+            return False
+        ref = f"refs/remotes/origin/{b}"
+        mb = (git(self.root, "merge-base", head, ref) or "").strip()
+        if not mb:
+            return False
+        at = lambda r: (git(self.root, "rev-parse", "-q", "--verify", f"{r}:{rel}") or "").strip()
+        return at(mb) == at(ref) != ""
+
+    def holders(self, rel, head=None):
         out = {b: [f"user call {i}" for i in ids] for b, ids in self.calls().get(rel, {}).items()}
         for b in self.refs().get(rel, []):
-            out.setdefault(b, []).append("staging ref")
+            if self.inherited(rel, b, head):
+                continue
+            state = self.open_pr(b)
+            if state is not False:
+                out.setdefault(b, []).append("staging ref, open pull request" if state
+                                             else "staging ref, pull request state unread")
         return out
 
     def program(self, rel):
+        """The program whose `watches` list covers `rel` most closely, among the
+        declarations in this checkout and the checkouts beside it
+        (skills/programs/watches.py), or None."""
+        w = self.cache.get("watches")
+        if w is None:
+            mod = load("watches", os.path.join(HERE, "..", "programs", "watches.py"))
+            me = mod.slug(self.root)
+            w = self.cache["watches"] = (mod, me, [(p, mod.watched(p, s)) for s, _, p in mod.declarations(self.root)
+                                                   if p.get("status") != "proposed"])
+        mod, me, decls = w
         best = None
-        for p in self.manifest().get("programs") or []:
-            for g in p.get("governs") or [] if isinstance(p, dict) else []:
-                if rel == g.rstrip("/") or (g.endswith("/") and rel.startswith(g)):
-                    if best is None or len(g) > len(best[0]):
-                        best = (g, p)
+        for p, pairs in decls:
+            hit = mod.match(pairs, me, rel)
+            if hit is not None and (best is None or len(hit) > len(best[0])):
+                best = (hit, p)
         return best[1] if best else None
 
 
-def couplings(rel):
+def couplings(rel, root=None):
+    """(other, test) for each COUPLED pair `rel` belongs to whose other file
+    exists under `root` (every pair when `root` is None)."""
     out = []
     for a, b, t in COUPLED:
         for x, y in ((a, b), (b, a)):
@@ -226,12 +333,14 @@ def couplings(rel):
                 other = y
                 for g in m.groups():
                     other = other.replace("*", g, 1)
-                out.append((other, t))
+                if root is None or os.path.exists(os.path.join(root, other)):
+                    out.append((other, t))
     return out
 
 
 def route(co, rel, branch=None, staged=False):
     """The route for `rel` in Checkout `co`, on `branch` (default: the checkout's)."""
+    rel = rel.replace("\\", "/")
     gd = co.cache.setdefault("engine", None) or load("governing_docs", os.path.join(HERE, "governing-docs.py"))
     co.cache["engine"] = gd
     basis = gd.documentation(co.root, rel, co.cache.setdefault("gd", {}), staged=staged)
@@ -240,11 +349,12 @@ def route(co, rel, branch=None, staged=False):
         r.update(verdict="not-doc", exit=0)
         return r
     branch = branch or co.branch()
-    holders = co.holders(rel)
+    head = getattr(co, "head", None) or ("HEAD" if branch and branch == co.branch() else None)
+    holders = co.holders(rel, head)
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
     r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
-             coupled=couplings(rel), notes=list(co.notes))
+             coupled=couplings(rel, co.root), notes=list(co.notes), blind=list(co.blind))
     if branch is None or branch == co.default or branch in ("main", "master"):
         verdict, target = "main", (others[0] if len(others) == 1 else here)
     elif len(others) > 1 or (others and branch in holders):
@@ -257,7 +367,7 @@ def route(co, rel, branch=None, staged=False):
         verdict, target = "new", branch
     else:
         verdict, target = "unstaged", here
-    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double") else 0)
+    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "unstaged") else 0)
     return r
 
 
@@ -271,7 +381,9 @@ def where_line(r):
         "main": f"Do not edit it on {b}. Edit it on {t}.",
         "elsewhere": f"{t} already holds it. Edit it there, not on {b}; edits accumulate on that branch until it merges.",
         "double": f"More than one branch holds it ({held}). Add no edit until the owner names the one to keep.",
-    }[v] + (f" ({REVIEW})" if v in ("unstaged", "main", "elsewhere", "double") else "")
+    }[v] + (f" ({REVIEW})" if v in ("unstaged", "main", "elsewhere", "double") else "") + (
+        f" Holders may be unseen ({'; '.join(r['blind'])}), so this verdict was reached blind."
+        if r.get("blind") else "")
 
 
 def text(r, me=None):
@@ -282,9 +394,9 @@ def text(r, me=None):
     p = r.get("program")
     if p:
         who = ", ".join(p.get("reviewers") or []) or "none declared"
-        lines.append(f"Governed by the {p.get('label') or p.get('name')} program; reviewers: {who}.")
+        lines.append(f"Watched by the {p.get('label') or p.get('name')} program; reviewers: {who}.")
     else:
-        lines.append("No program's governs list in .web-tools.json names it.")
+        lines.append("No program watches it.")
     lines.append(where_line(r))
     for b, why in sorted(r["holders"].items()):
         lines.append(f"  held on {b}: {', '.join(why)}")
@@ -292,7 +404,7 @@ def text(r, me=None):
         same = os.path.dirname(other) == os.path.dirname(rel)
         lines.append(f"{t} couples it with {other}" + ("; the folder branch carries both." if same
                                                          else "; stage both on one branch."))
-    craft = "doc-craft and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "doc-craft"
+    craft = "documentation and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "documentation"
     for i, (step, owner) in enumerate(STEPS, 1):
         lines.append(f"{i}. {step.format(craft=craft)} [{RULES}{owner.split(' ')[0]}]"
                      + (f" {owner.split(' ', 1)[1]}" if " " in owner else ""))
@@ -309,7 +421,7 @@ def checkout_of(path):
     while not os.path.isdir(d):
         d = os.path.dirname(d)
     root = (git(d, "rev-parse", "--show-toplevel") or "").strip()
-    return root, (os.path.relpath(os.path.abspath(path), root) if root else path)
+    return root, (os.path.relpath(os.path.abspath(path), root).replace("\\", "/") if root else path.replace("\\", "/"))
 
 
 def hook():
@@ -362,6 +474,8 @@ def ci(base, head, branch):
     trailer, which may still be approved by a user call CI cannot read."""
     co = Checkout(".")
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
+    co.in_ci = True
+    co.head = head
     rows = [l.split("\t") for l in (git(co.root, "diff", "--name-status", "--find-renames", f"{base}...{head}")
                                     or "").splitlines()]
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""
@@ -427,7 +541,7 @@ def fetch():
         # a merge base; a full clone is not made shallow.
         shallow = (git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true"
         subprocess.Popen(["git", "-C", root, "fetch", "-q", *(["--shallow-since=30.days.ago"] if shallow else []),
-                          "origin", "main", f"+refs/heads/claude/docs*:{STAGING_REFS}*"],
+                          "origin", "main", f"+refs/heads/claude/docs/*:{STAGING_REFS}*"],
                          start_new_session=True, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:

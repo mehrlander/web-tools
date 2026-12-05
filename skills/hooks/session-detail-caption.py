@@ -3,8 +3,8 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/pages/session.html#id=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a
@@ -29,21 +29,22 @@ age are each a code span of their own, with plain unit letters. A zone that
 cannot be loaded gives UTC in 24-hour time and a plain Z, as 11/14 18:14Z.
 1d 2h is the time since the first of the owner's messages: 45m under an hour,
 7h under a day, 1d 2h after. ✍️1 counts the documents whose wording waits on
-the owner's sign-off (THE SIGN-OFF, below), linked to the session page's deck
-of calls. The changed ones are the files changed against main
+the owner's sign-off (THE SIGN-OFF, below), linked to the app's Calls view
+holding the session's calls. The changed ones are the files changed against main
 (`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
 are the checkout the project root is in and each folder directly under the
 root that holds a .git, that are documentation, by governing-docs.py beside
 this file (the test warn-governing-docs.sh applies). A
 zero count is left off, and so is a part the transcript cannot supply: the time
-before any owner message, the context before any response. The line closes
-with ‹⋯› as a code span linking PROGRAM below, after ✍️, so that every line
-ends on the same mark.
+before any owner message, the context before any response. The line closes,
+after ✍️, with the Sessions program's emoji (🎙️, its `emoji` in the
+declarations below) linking PROGRAM below, so that every line ends on the
+same mark; ‹⋯› as a code span stands in where the program has no emoji.
 
 THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
-program declaration in web-tools' .web-tools.json names as its `session`, has
-its closing ‹⋯› link that program's page rather than the Sessions program's;
-the line carries no program name or emoji. The cloud id is
+program declaration in web-tools' .web-tools.json names as its `session`,
+closes on that program's emoji, linking that program's page rather than the
+Sessions program's; the line carries no program name. The cloud id is
 CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 `session_<id>` by the part after the first underscore; it is the id a claude.ai
 link carries, which a /clear does not change. The declarations are read from
@@ -61,8 +62,14 @@ is not. ✍️ counts the paths whose latest call is open, whether or not the te
 above takes the path for documentation, and the changed documents no call
 names; documents with the same text in one checkout count once, so a copy the
 commit hook writes from its source goes with it. The ✍️ links the first open
-documentation call, `session.html#id=<short>&user-call=<slug>`, or with none
-open the session page alone. Without the archive there is no ✍️.
+documentation call in the Calls view,
+`app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`, or with none
+open that view without `call`. Without the archive there is no ✍️.
+
+NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
+part of the caption, names each of the session's calls that gained an answer
+or a comment since the last prompt; heard() below says how, and why it reads
+the archive's fetched origin/main rather than the checkout.
 
 THE OWNER'S MESSAGES are told by the harness's own test for a person's words.
 A `user` entry whose origin is {"kind": "human"} is a message typed between
@@ -136,6 +143,7 @@ any failure along the way. It never blocks a prompt.
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -143,6 +151,7 @@ import time
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
+CALLS = "https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs"
 PROGRAMS = os.path.join("~", ".claude", "plugins", "marketplaces", "web-tools", ".web-tools.json")
 PILL_GAP = " \u00a0"
 TAIL = 400_000
@@ -183,23 +192,38 @@ def save(path, state):
 
 # ── The program session ─────────────────────────────────────────────────────
 
+def declarations(environ):
+    """The program declarations, or [] where they cannot be read."""
+    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            programs = json.load(fh).get("programs") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [program for program in programs if isinstance(program, dict)]
+
+
 def standing(environ):
     """The program whose declared `session` is this cloud session, or None."""
     remote = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     key = remote.split("_", 1)[1] if "_" in remote else ""
     if not key:
         return None
-    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
-    try:
-        with open(path, encoding="utf-8") as fh:
-            programs = json.load(fh).get("programs") or []
-    except (OSError, ValueError, AttributeError):
-        return None
-    for program in programs:
-        declared = str(program.get("session") or "") if isinstance(program, dict) else ""
+    for program in declarations(environ):
+        declared = str(program.get("session") or "")
         if "_" in declared and declared.split("_", 1)[1] == key and program.get("name"):
             return program
     return None
+
+
+def closing(environ):
+    """The closing link: the emoji of the program it links, else `‹⋯›`."""
+    program = standing(environ)
+    name = program["name"] if program else "sessions"
+    if not program:
+        program = next((p for p in declarations(environ) if p.get("name") == name), {})
+    emoji = str(program.get("emoji") or "").strip()
+    return f"[{emoji or '`‹⋯›`'}]({PROGRAM.rsplit('=', 1)[0]}={name})"
 
 
 # ── The checkouts, and what moved in them ───────────────────────────────────
@@ -526,21 +550,33 @@ def awaiting(repos, names, store, short):
         files = sorted(n for n in os.listdir(folder) if n.startswith(short + "-") and n.endswith(".json"))
     except OSError:
         files = []
-    latest = {}
+    calls = []
     for name in files:
         try:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
                 call = json.load(fh)
         except (OSError, ValueError):
             continue
+        if isinstance(call, dict):
+            calls.append({"slug": name[len(short) + 1:-5], **call})
+    return waiting(calls, repos, names, short)
+
+
+def waiting(calls, repos, names, short):
+    """awaiting's count and slug from the session's calls as parsed JSON, so
+    user-call.py's `brief` counts ✍️ the way this line does."""
+    latest = {}
+    for call in calls:
         if not isinstance(call, dict) or call.get("kind") != "documentation":
+            continue
+        if not str(call.get("id") or short + "-").startswith(short + "-"):
             continue
         named = re.fullmatch(r"([^/\s]+/[^@:\s]+)(?:@[^:\s]+)?:(\S+)", str(call.get("file") or ""))
         if not named:
             continue
         key, when = (named.group(1).lower(), named.group(2)), str(call.get("created") or "")
         if key not in latest or when >= latest[key][0]:
-            latest[key] = (when, call.get("status"), str(call.get("slug") or name[len(short) + 1:-5]))
+            latest[key] = (when, call.get("status"), str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
     open_calls = sorted((when, slug) for when, status, slug in latest.values() if status == "open")
     # A changed document that no call names waits too. Documents with the same
     # text in one checkout are one document: a copy the commit hook writes from
@@ -564,6 +600,76 @@ def awaiting(repos, names, store, short):
             groups.setdefault(text, []).append((slug, rel))
         uncalled.update(tuple(g[0]) for g in groups.values() if not any(k in latest for k in g))
     return len(open_calls) + len(uncalled), open_calls[0][1] if open_calls else ""
+
+
+HEARD_EVERY = 120  # seconds between background fetches of the archive
+
+
+def heard(store, short, state, now):
+    """One line naming this session's calls that gained an answer or a comment
+    since the last prompt, or "".
+
+    The owner answers and comments in the app, which commits to the archive's
+    GitHub main, and nothing pulls this checkout during a session. So each run
+    reads `origin/main` as last fetched and starts a detached fetch for the
+    next run, at most once in HEARD_EVERY seconds: news lags one prompt at
+    most. A call's count is its answer lines, in
+    `user-calls/<name>.answers.jsonl`, plus the notes about its file whose
+    author is not this session. The first sight of a call sets its count and
+    says nothing, so a new session or a cleared state reports no backlog."""
+    def git(*args, data=None):
+        try:
+            return subprocess.run(["git", "-C", store, *args], input=data, capture_output=True,
+                                  timeout=5, check=False).stdout
+        except (OSError, subprocess.SubprocessError):
+            return b""
+    if now - float(state.get("heard_fetch") or 0) >= HEARD_EVERY:
+        state["heard_fetch"] = now
+        try:
+            subprocess.Popen(["timeout", "90", "git", "-C", store, "fetch", "-q", "origin", "main"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError:
+            pass
+    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/").decode("utf-8", "replace").split()
+    mine = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
+            and not p.endswith(".answers.json")]
+    if not mine:
+        return ""
+    answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.endswith(".answers.jsonl")}
+    want = [f"origin/main:user-calls/{n}.answers.jsonl" for n in mine if n in answers] + ["origin/main:notes/notes.jsonl"]
+    out, blobs, at = git("cat-file", "--batch", data="\n".join(want).encode() + b"\n"), {}, 0
+    for spec in want:
+        nl = out.find(b"\n", at)
+        if nl < 0:
+            break
+        head = out[at:nl].split()
+        if len(head) == 3 and head[1] == b"blob":
+            size = int(head[2])
+            blobs[spec] = out[nl + 1:nl + 1 + size].decode("utf-8", "replace")
+            at = nl + 1 + size + 1
+        else:
+            at = nl + 1
+    counts = {n: [sum(1 for l in blobs.get(f"origin/main:user-calls/{n}.answers.jsonl", "").splitlines() if l.strip()), 0]
+              for n in mine}
+    for line in blobs.get("origin/main:notes/notes.jsonl", "").splitlines():
+        about = re.search(r'"about":\s*"[^"]*:user-calls/(' + re.escape(short) + r'-[^"]+)\.json"', line)
+        if about and about.group(1) in counts and short not in (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]:
+            counts[about.group(1)][1] += 1
+    seen, news = state.get("heard") if isinstance(state.get("heard"), dict) else {}, []
+    for n, (a, c) in sorted(counts.items()):
+        was = seen.get(n)
+        if isinstance(was, list) and len(was) == 2:
+            more = [f"{a - was[0]} new answer" + ("s" if a - was[0] > 1 else "")] if a > was[0] else []
+            more += [f"{c - was[1]} new comment" + ("s" if c - was[1] > 1 else "")] if c > was[1] else []
+            if more:
+                news.append(f"{n} ({', '.join(more)})")
+        seen[n] = [a, c]
+    state["heard"] = seen
+    if not news:
+        return ""
+    return ("Your user calls changed since the last prompt: " + "; ".join(news)
+            + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
 
 
 def branch_page(repos, counts, cwd):
@@ -692,17 +798,19 @@ def main():
     if age is not None:
         parts.append(f"`{elapsed(age)}`")
     if waiting:
-        deck = f"{PAGES}session.html#id={session[:8]}" + (f"&user-call={call}" if call else "")
-        parts.append(f"[✍️{waiting}]({deck})")
-    program = standing(os.environ)
-    parts.append(f"[`‹⋯›`]({PROGRAM.rsplit('=', 1)[0]}={program['name'] if program else 'sessions'})")
+        short = session[:8]
+        calls = f"{CALLS}&session={short}" + (f"&call={short}-{call}" if call else "")
+        parts.append(f"[✍️{waiting}]({calls})")
+    parts.append(closing(os.environ))
 
+    news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""
     state["waiting"] = waiting
     save(path, state)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": event,
         "additionalContext": joined([f"`{clock(now)}`"] + parts)
-                             + "\nClose the reply with that line, unchanged, as its session detail caption.",
+                             + "\nClose the reply with that line, unchanged, as its session detail caption."
+                             + (f"\n{news}" if news else ""),
     }}))
 
 
