@@ -2,6 +2,7 @@ key,facet,part,label,icon,tone,when,gloss,note,status
 tint-default,version,tint,Default branch,,primary,"the view is rendered at the repository's default branch, which a toss at main also is",The live version,,live
 tint-off-branch,version,tint,Off-branch,,warning,the view is rendered at another branch or at a commit,Not the live version,,live
 glyph-sidebar,subject,glyph,At rest,ph-sidebar-simple,tint,"no text is selected, and the view is at the default branch",Nothing to flag,,live
+glyph-link-drop,action,glyph,Link dragged,ph-arrow-square-in,tint,"a link is being dragged anywhere in the Web Tools app, over a framed page too; outranks every other glyph, a ring surrounds the FAB, and the FAB grows a little with the pointer over it",Drop a link here,"the drop opens what a Web Tools link names and stages any other link, even over a page that keeps its own drops",live
 glyph-highlighter,action,glyph,Text selected,ph-highlighter,tint,"text is selected anywhere on the page, or in the page a toss frames; outranks every other glyph, and a ring surrounds the FAB",Ready to note it,"opens the FAB sidebar on its Note tab, with the passage quoted",live
 glyph-frisbee,version,glyph,Off-branch,ph-disc,warning,"the view is off the default branch, and no text is selected",Not the live version,,live
 glyph-pad-aim,action,glyph,Pad aimed,ph-arrows-out-cardinal,tint,"a drag holds the FAB in the bottom-left corner; outranks every other glyph, and the FAB grows a little",Release for the pad,the release puts the arrow pad round the FAB there; a tap on the FAB takes it off,live

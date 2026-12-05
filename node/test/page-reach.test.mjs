@@ -58,3 +58,17 @@ test('a walkthrough\'s page names its target, and a page-focused list groups cha
 test('the CSV reader keeps quoted commas and quotes', () => {
   assert.deepEqual(R.csv('a,b\n"x, y","say ""hi"""\n'), [{ a: 'x, y', b: 'say "hi"' }]);
 });
+
+test('a page\'s own files are the page and the registry files reaching it alone', () => {
+  const reach = R.index(rows, kits);
+  assert.deepEqual(R.ownFiles(reach, 'web-tools:pages/turn.html'), ['lib/kits/turn-only.js', 'pages/turn.html']);
+  assert.deepEqual(R.ownFiles(reach, 'web-tools:view/local'), ['lib/alpineComponents/local-work.js', 'lib/kits/local-work.js']);
+  assert.ok(!R.ownFiles(reach, 'web-tools:pages/branch.html').includes('lib/alpineComponents/fab.js'), 'a shared file is no page\'s own');
+});
+
+test('a merged PR\'s guide gives its entry a sentence, a stored walkthrough and a session', () => {
+  const body = 'Intro #look=outside\n[//]: # (guide)\n## What this PR does\nThe Render tab lists the page\'s changes.\n## Why\nSee [walk](https://x/pages/a.html#look=abc-12).\n[//]: # (/guide)\nhttps://claude.ai/code/session_01AbC';
+  assert.deepEqual(R.guideEntry(body), { sentence: 'The Render tab lists the page\'s changes.', look: 'abc-12', session: 'session_01AbC' });
+  assert.deepEqual(R.guideEntry('## What this PR does\n\nOne line.'), { sentence: 'One line.', look: '', session: '' }, 'no markers: the whole body is read');
+  assert.deepEqual(R.guideEntry(null), { sentence: '', look: '', session: '' });
+});
