@@ -27,8 +27,8 @@ function cache({ conversation = 'rules v2', craft = 'craft v1', drop = false } =
     writeFileSync(path.join(d, 'SKILL.md'), '# The default session context\n');
     writeFileSync(path.join(d, 'CONVERSATION.md'), `# Conversation\n${conv}\n`);
     writeFileSync(path.join(d, 'QUALIFIED-WRITING.md'), '# Qualified writing\n');
-    mkdirSync(path.join(portable, sha, 'doc-craft'), { recursive: true });
-    writeFileSync(path.join(portable, sha, 'doc-craft', 'SKILL.md'), `# Doc Craft\n${crafts}\n`);
+    mkdirSync(path.join(portable, sha, 'documentation'), { recursive: true });
+    writeFileSync(path.join(portable, sha, 'documentation', 'SKILL.md'), `# Documentation\n${crafts}\n`);
   };
   if (!drop) copy(OLD, 'rules v1', 'craft v1');
   copy(NEW, conversation, craft);
@@ -74,11 +74,11 @@ test('a session that read an older copy is told the commit, the files and what t
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
 
-test('doc-craft, read from beside the folder, counts as a default file', () => {
+test('documentation, read from beside the folder, counts as a default file', () => {
   const c = cache({ conversation: 'rules v1', craft: 'craft v2' });
   try {
     const msg = context(run(c, [load(c.portable, OLD)]));
-    assert.match(msg, /doc-craft\/SKILL\.md changed/, 'names doc-craft alone');
+    assert.match(msg, /documentation\/SKILL\.md changed/, 'names documentation alone');
     assert.doesNotMatch(msg, /CONVERSATION|QUALIFIED-WRITING/);
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });

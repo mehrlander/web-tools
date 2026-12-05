@@ -1,0 +1,93 @@
+{
+  "title": "Finds, recognized",
+  "subject": "The Finds tab of the Search view, as a list read for recognition",
+  "made": "2026-12-03",
+  "brief": {
+    "background": "The owner comes to Finds with a fragment, usually a word such as show or Bashō, sometimes a rough time, a seat or an outcome, and wants to recognize the find he half-remembers within seconds. Today each row is a record title beside a detail pane, which reads as a catalog entry rather than a memory cue.",
+    "methodology": "The eight concepts were sketched before any was judged, all from the 22 finds on record. Each had to carry a cue for the find, where its answer stands and what was found, and leave out session titles, timestamps, the full ask and ids."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "Commonplace catchwords",
+      "kind": "borrowed form",
+      "commentary": "A commonplace book's bold catchword set in its own left gutter, the rest of the line after it: the eye runs down **one column of key words** and stops on the one it half-remembers. It is the fastest scan when the fragment is a word, and the weakest when the word is not the thing he remembers.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M96,20 L96,224\" stroke=\"#9ca3af\"/><text x=\"88\" y=\"50\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" text-anchor=\"end\">show</text><text x=\"106\" y=\"50\" fill=\"#1f2937\" stroke=\"none\" >what I mean by it</text><text x=\"88\" y=\"94\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" text-anchor=\"end\">Bashō</text><text x=\"106\" y=\"94\" fill=\"#1f2937\" stroke=\"none\" >the frog persona</text><text x=\"88\" y=\"138\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" text-anchor=\"end\">drag</text><text x=\"106\" y=\"138\" fill=\"#1f2937\" stroke=\"none\" >links onto the app</text><text x=\"88\" y=\"182\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" text-anchor=\"end\">acronyms</text><text x=\"106\" y=\"182\" fill=\"#1f2937\" stroke=\"none\" >the session</text></svg>"
+    },
+    {
+      "n": 2,
+      "title": "Cue headlines with marks",
+      "kind": "information structure",
+      "commentary": "Each row is a short headline with its key word in bold inline, **a memory image only where one is natural**, and small marks for what was found that open a panel. It reads like a sentence and still scans by word, and it carries the outcome and the kinds without spending words on them.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><text x=\"14\" y=\"46\" fill=\"#1f2937\" stroke=\"none\" font-size=\"16\">👀</text><text x=\"40\" y=\"46\" fill=\"#1f2937\" stroke=\"none\" >A meaning for <tspan font-weight=\"700\">show</tspan></text><rect x=\"240\" y=\"33\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/><rect x=\"262\" y=\"33\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/><path d=\"M14,66 L306,66\" stroke=\"#e5e7eb\"/><text x=\"40\" y=\"96\" fill=\"#1f2937\" stroke=\"none\" ><tspan font-weight=\"700\">Held edits</tspan> on the doc</text><rect x=\"240\" y=\"83\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/><rect x=\"262\" y=\"83\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/><path d=\"M14,116 L306,116\" stroke=\"#e5e7eb\"/><text x=\"14\" y=\"146\" fill=\"#1f2937\" stroke=\"none\" font-size=\"16\">🐸</text><text x=\"40\" y=\"146\" fill=\"#1f2937\" stroke=\"none\" ><tspan font-weight=\"700\">Bashō</tspan>, the frog</text><rect x=\"240\" y=\"133\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/><rect x=\"262\" y=\"133\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/><path d=\"M14,166 L306,166\" stroke=\"#e5e7eb\"/><text x=\"14\" y=\"196\" fill=\"#1f2937\" stroke=\"none\" font-size=\"16\">🔗</text><text x=\"40\" y=\"196\" fill=\"#1f2937\" stroke=\"none\" ><tspan font-weight=\"700\">Drag</tspan> a link in</text><rect x=\"240\" y=\"183\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/><rect x=\"262\" y=\"183\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/><rect x=\"284\" y=\"183\" width=\"16\" height=\"16\" rx=\"3\" stroke=\"#9ca3af\"/></svg>"
+    },
+    {
+      "n": 3,
+      "title": "Memory palace",
+      "kind": "metaphor",
+      "commentary": "Months as rooms and each find as an image placed in its room, after the art of memory's loci: recall **by place and picture**. It is vivid and makes time spatial, but needs an image for every find, which the owner asked to keep sparing, and the image alone rarely names the thing.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"12\" y=\"20\" width=\"92\" height=\"200\" rx=\"6\"/><text x=\"58\" y=\"44\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">Oct</text><rect x=\"114\" y=\"20\" width=\"92\" height=\"200\" rx=\"6\"/><text x=\"160\" y=\"44\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">Nov</text><rect x=\"216\" y=\"20\" width=\"92\" height=\"200\" rx=\"6\"/><text x=\"262\" y=\"44\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">Dec</text><text x=\"40\" y=\"90\" fill=\"#1f2937\" stroke=\"none\" font-size=\"26\">🔤</text><text x=\"30\" y=\"160\" fill=\"#1f2937\" stroke=\"none\" font-size=\"26\">🧲</text><text x=\"140\" y=\"80\" fill=\"#1f2937\" stroke=\"none\" font-size=\"26\">🐸</text><text x=\"170\" y=\"130\" fill=\"#1f2937\" stroke=\"none\" font-size=\"26\">🏛️</text><text x=\"128\" y=\"190\" fill=\"#1f2937\" stroke=\"none\" font-size=\"26\">🗺️</text><text x=\"240\" y=\"90\" fill=\"#1f2937\" stroke=\"none\" font-size=\"26\">👀</text><text x=\"262\" y=\"160\" fill=\"#1f2937\" stroke=\"none\" font-size=\"26\">🔗</text></svg>"
+    },
+    {
+      "n": 4,
+      "title": "Catchword index",
+      "kind": "borrowed form",
+      "commentary": "A back-of-book index: the key words A to Z, each pointing at its finds. It is exact once he has the word, and **the alphabet is the wrong order** for a word he only half has; it also splits a find with two key words across two places.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><text x=\"20\" y=\"40\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" font-size=\"18\">A</text><text x=\"44\" y=\"40\" fill=\"#1f2937\" stroke=\"none\" >acronyms 10/20 · A/B tabs 10/28</text><text x=\"20\" y=\"80\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" font-size=\"18\">B</text><text x=\"44\" y=\"80\" fill=\"#1f2937\" stroke=\"none\" >Bashō 12/1 · balanced lines</text><text x=\"20\" y=\"120\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" font-size=\"18\">D</text><text x=\"44\" y=\"120\" fill=\"#1f2937\" stroke=\"none\" >drag: links 12/2, files 10/24</text><text x=\"20\" y=\"160\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" font-size=\"18\">H</text><text x=\"44\" y=\"160\" fill=\"#1f2937\" stroke=\"none\" >held edits 12/3</text><text x=\"20\" y=\"200\" fill=\"#1f2937\" stroke=\"none\" font-weight=\"700\" font-size=\"18\">S</text><text x=\"44\" y=\"200\" fill=\"#1f2937\" stroke=\"none\" >show 12/3 · starkening 11/21</text></svg>"
+    },
+    {
+      "n": 5,
+      "title": "Time river",
+      "kind": "information structure",
+      "commentary": "Finds strung along a line of days, newest at the top, each a key word: recall **by when**. It serves the rough time he sometimes arrives with, and gives no help when he remembers the subject and not the week.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M30,20 L30,224\"/><circle cx=\"30\" cy=\"36\" r=\"5\" fill=\"#1f2937\"/><text x=\"48\" y=\"41\" fill=\"#1f2937\" stroke=\"none\" >show</text><text x=\"300\" y=\"41\" fill=\"#9ca3af\" stroke=\"none\" text-anchor=\"end\" font-size=\"14\">12/3</text><circle cx=\"30\" cy=\"80\" r=\"5\" fill=\"#1f2937\"/><text x=\"48\" y=\"85\" fill=\"#1f2937\" stroke=\"none\" >drag a link in</text><text x=\"300\" y=\"85\" fill=\"#9ca3af\" stroke=\"none\" text-anchor=\"end\" font-size=\"14\">12/2</text><circle cx=\"30\" cy=\"124\" r=\"5\" fill=\"#1f2937\"/><text x=\"48\" y=\"129\" fill=\"#1f2937\" stroke=\"none\" >Bashō</text><text x=\"300\" y=\"129\" fill=\"#9ca3af\" stroke=\"none\" text-anchor=\"end\" font-size=\"14\">12/1</text><circle cx=\"30\" cy=\"168\" r=\"5\" fill=\"#1f2937\"/><text x=\"48\" y=\"173\" fill=\"#1f2937\" stroke=\"none\" >starkening</text><text x=\"300\" y=\"173\" fill=\"#9ca3af\" stroke=\"none\" text-anchor=\"end\" font-size=\"14\">11/21</text><circle cx=\"30\" cy=\"212\" r=\"5\" fill=\"#1f2937\"/><text x=\"48\" y=\"217\" fill=\"#1f2937\" stroke=\"none\" >acronyms</text><text x=\"300\" y=\"217\" fill=\"#9ca3af\" stroke=\"none\" text-anchor=\"end\" font-size=\"14\">10/20</text></svg>"
+    },
+    {
+      "n": 6,
+      "title": "Outcome shelves",
+      "kind": "information structure",
+      "commentary": "Columns for landed, open and dropped, the cues stacked on each: it answers **\"did that land?\"** at a glance. Most finds landed, so one shelf carries the list and the others sit nearly empty, and a phone has no room for three columns.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"10\" y=\"16\" width=\"92\" height=\"208\" rx=\"6\"/><text x=\"56\" y=\"40\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">landed</text><rect x=\"114\" y=\"16\" width=\"92\" height=\"208\" rx=\"6\"/><text x=\"160\" y=\"40\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">open</text><rect x=\"218\" y=\"16\" width=\"92\" height=\"208\" rx=\"6\"/><text x=\"264\" y=\"40\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">dropped</text><text x=\"22\" y=\"80\" fill=\"#1f2937\" stroke=\"none\" >drag link</text><text x=\"22\" y=\"120\" fill=\"#1f2937\" stroke=\"none\" >acronyms</text><text x=\"22\" y=\"160\" fill=\"#1f2937\" stroke=\"none\" >caption</text><text x=\"126\" y=\"80\" fill=\"#d97706\" stroke=\"none\" >held edits</text><text x=\"126\" y=\"120\" fill=\"#d97706\" stroke=\"none\" >memory</text><text x=\"230\" y=\"80\" fill=\"#1f2937\" stroke=\"none\" >Bashō</text><text x=\"230\" y=\"120\" fill=\"#1f2937\" stroke=\"none\" >bal. lines</text></svg>"
+    },
+    {
+      "n": 7,
+      "title": "Picture wall",
+      "kind": "mechanism",
+      "commentary": "A grid of large images, one per find, the key word under each: **recognition by picture first**, the way an app grid works. It leans entirely on images he did not choose, and a find with no natural image becomes a blank tile.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"12\" y=\"14\" width=\"94\" height=\"102\" rx=\"8\" stroke=\"#9ca3af\"/><text x=\"59\" y=\"70\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-size=\"34\">👀</text><text x=\"59\" y=\"102\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">show</text><rect x=\"114\" y=\"14\" width=\"94\" height=\"102\" rx=\"8\" stroke=\"#9ca3af\"/><text x=\"161\" y=\"70\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-size=\"34\">🐸</text><text x=\"161\" y=\"102\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">Bashō</text><rect x=\"216\" y=\"14\" width=\"94\" height=\"102\" rx=\"8\" stroke=\"#9ca3af\"/><text x=\"263\" y=\"70\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-size=\"34\">🔗</text><text x=\"263\" y=\"102\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">drag</text><rect x=\"12\" y=\"126\" width=\"94\" height=\"102\" rx=\"8\" stroke=\"#9ca3af\"/><text x=\"59\" y=\"182\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-size=\"34\">🏛️</text><text x=\"59\" y=\"214\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">memory</text><rect x=\"114\" y=\"126\" width=\"94\" height=\"102\" rx=\"8\" stroke=\"#9ca3af\"/><text x=\"161\" y=\"182\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-size=\"34\">🗺️</text><text x=\"161\" y=\"214\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">diagram</text><rect x=\"216\" y=\"126\" width=\"94\" height=\"102\" rx=\"8\" stroke=\"#9ca3af\"/><text x=\"263\" y=\"182\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-size=\"34\">🔤</text><text x=\"263\" y=\"214\" fill=\"#1f2937\" stroke=\"none\" text-anchor=\"middle\" font-weight=\"600\">acronyms</text></svg>"
+    },
+    {
+      "n": 8,
+      "title": "His own words",
+      "kind": "mechanism",
+      "commentary": "The ask itself, cut to the clause that carries it, with the key word bold: recognition **in his own voice**. It needs no new writing, but asks run long and wander, and the clause that recalls the find is often not the one that names it.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 240\" font-family=\"system-ui, sans-serif\" font-size=\"15\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><text x=\"14\" y=\"44\" fill=\"#1f2937\" stroke=\"none\" >“…what I mean when I say</text><text x=\"14\" y=\"66\" fill=\"#1f2937\" stroke=\"none\" ><tspan font-weight=\"700\">show</tspan>?”</text><path d=\"M14,84 L306,84\" stroke=\"#e5e7eb\"/><text x=\"14\" y=\"114\" fill=\"#1f2937\" stroke=\"none\" >“…a frog persona named</text><text x=\"14\" y=\"136\" fill=\"#1f2937\" stroke=\"none\" ><tspan font-weight=\"700\">Bashō</tspan>?”</text><path d=\"M14,154 L306,154\" stroke=\"#e5e7eb\"/><text x=\"14\" y=\"184\" fill=\"#1f2937\" stroke=\"none\" >“…drag and drop of</text><text x=\"14\" y=\"206\" fill=\"#1f2937\" stroke=\"none\" ><tspan font-weight=\"700\">links</tspan> onto the app?”</text></svg>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      2
+    ],
+    "grafts": [
+      [
+        1,
+        "the key word in bold as the thing the eye runs down, kept inline rather than in a gutter"
+      ],
+      [
+        3,
+        "one memory image per find, only where it is natural, in a fixed gutter so the cues stay aligned"
+      ],
+      [
+        5,
+        "a quiet month label above each month's finds, for the rough time"
+      ]
+    ],
+    "rationale": "The cue headline is the one form that reads as a memory cue and still scans by word: the bold key word does the catchword's work, the rare image gives a find personality without making every row a picture, and the marks keep what was found one hover or tap away instead of in a pane.",
+    "assumptions": [
+      "Is an image on roughly a third of the finds the right amount, with the session that logs a find choosing it?",
+      "Are month labels enough for the rough time, with the day left to the panel?",
+      "Should a row tap open the same panel the marks open, pinned, rather than a detail pane?",
+      "On a phone, is a tap that pins the panel an acceptable stand-in for hover?"
+    ]
+  }
+}

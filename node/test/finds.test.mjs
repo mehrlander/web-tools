@@ -101,6 +101,27 @@ test('a bad kind or a bare URL is refused, and nothing is written', () => {
   assert.equal(onMain().length, before);
 });
 
+test('a cue is stored after the text, and the block leads with the cue, bold kept', () => {
+  const r = run('add', "Defining show as the owner's request verb", '--ask', 'What do I mean by show?',
+    '--cue', 'A meaning for **show**', '--hit', 'session', SESSION, 'Content standing session');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^📌 \[Logged Finds\]\([^)]+\): A meaning for \*\*show\*\*\n/);
+  const [e] = onMain();
+  assert.deepEqual(Object.keys(e).slice(0, 3), ['id', 'text', 'cue']);
+  assert.equal(e.cue, 'A meaning for **show**');
+  assert.equal('image' in e, false);
+  assert.equal(e.text, "Defining show as the owner's request verb");
+});
+
+test('a cue with no bold is bolded whole, and --image is no longer taken', () => {
+  const r = run('add', 'Plain', '--ask', 'x', '--cue', 'A plain cue', '--dry-run');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /: \*\*A plain cue\*\* · nothing found/);
+  const bad = run('add', 'Bad image', '--ask', 'x', '--image', 'frog');
+  assert.notEqual(bad.status, 0);
+  assert.doesNotMatch(bad.stderr, /Traceback/);
+});
+
 // harvest: a tiny session archive in the registry's working tree, one whole
 // record, one sharded record (head plus a shard, assembled by the registry's
 // own shards.py load, stubbed here), and one that ended before --since.

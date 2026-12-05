@@ -170,7 +170,7 @@ test('the plugin registers it as its OWN SessionStart entries, not inside the di
 // loads. Each part must stay under the hooks reference's 10,000-character cap,
 // past which the harness passes a file path and a 2,000-character preview, and
 // the parts together must carry every line of the three files in order.
-const PLUGIN_FILES = ['skills/default/CONVERSATION.md', 'skills/default/QUALIFIED-WRITING.md', 'skills/doc-craft/SKILL.md'];
+const PLUGIN_FILES = ['skills/default/CONVERSATION.md', 'skills/default/QUALIFIED-WRITING.md', 'skills/documentation/SKILL.md'];
 const PARTS = 3;
 
 test('after a compaction the parts carry the whole text, each under the cap', () => {
