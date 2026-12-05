@@ -293,7 +293,7 @@
     const value=metadata().sessions?.find(row=>row.provider==='claude'&&'cloud:'+row.id===key),at=Date.parse(value?.usageAt);
     if(value&&Number.isFinite(at)&&at<=Date.now()&&Date.now()-at<=86400000){
       const known=data?.items.find(i=>i.provider==='Claude'&&i.kind==='cloud'&&i.id===value.id);
-      temporaryItem=known||{key,id:value.id,kind:'cloud',provider:'Claude',location:'Cloud',title:value.title||'Claude session',state:'recorded',detail:'',at:value.usageAt,createdAt:value.usageAt,needsAttention:false,url:'https://mehrlander.github.io/web-tools/app/?view=sessions&session='+encodeURIComponent(value.id),sessionUrl:value.sessionUrl};
+      temporaryItem=known||{key,id:value.id,kind:'cloud',provider:'Claude',location:'Cloud',title:value.title||'Claude session',state:'recorded',detail:'',at:value.usageAt,createdAt:value.usageAt,needsAttention:false,url:'https://mehrlander.github.io/web-tools/app/?view=sessions&item='+encodeURIComponent(value.id),sessionUrl:value.sessionUrl};
       return temporaryItem;
     }
     return temporaryItem?.key===key?temporaryItem:null;
