@@ -30,7 +30,7 @@ python3 user-call.py answers <id>                # what the owner answered, with
 python3 user-call.py patch <id> | git apply      # a documentation answer's patch, in a checkout of the file's repo
 python3 user-call.py close <id> <answer> [note]
 python3 user-call.py list [session]              # open calls, newest first
-python3 user-call.py held                        # open documentation calls whose edits wait on a claude/docs-<topic> or claude/docs/<folder> branch, by branch
+python3 user-call.py held                        # open documentation calls whose edits wait on a claude/docs-<topic> or docs/<folder> branch, by branch
 python3 user-call.py brief [session]             # open calls, grouped by the inquiry each one names in inquiry_record; with a session, also its count of documents awaiting sign-off
 python3 user-call.py edits --base REF FILE       # a documentation call's edits, FILE against its text at REF
 python3 user-call.py edits --old A --new B       # the same, from two copies
