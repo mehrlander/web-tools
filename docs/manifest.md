@@ -2,7 +2,7 @@
 
 The manifest is how a repository tells the Web Tools app, and any other
 web-tools page, how to present it. This is its reference: the file's contract, the
-membership rule, the config cache, errands, inbox and outbox, proposals, and
+membership rule, the config cache, errands, inbox and outbox, and
 editing the manifest from the app. The field list itself
 stays data, one row per key in [manifest-fields.csv](manifest-fields.csv), held
 to the estate's real manifests by `node/test/manifest-registry.test.mjs`; this
@@ -52,7 +52,9 @@ every navigation, writing the slug where the open view has one and the five-key
 `appRepo`/`appPath`/`appLabel`/`appIcon` form where it does not. A page without
 a slug therefore cannot hold a short address: the middle form,
 `?app=owner/repo[@ref]:path`, parses and opens, but the first tap inside the app
-replaces it with the long one.
+replaces it with the five-key form. A slug also takes a ref, in the address
+grammar's `@<ref>` or `@<branch>@<commit>`: `?app=budget-drs@main`. When the open
+view is a slugged page opened at a ref, the stamp writes the slug with that ref.
 
 A deep link INTO a promoted page rides the fragment, not the query. The shell
 owns the query and the subject owns the fragment, so
@@ -151,8 +153,8 @@ registry's `consumer` column says which tool reads each field.
 ## Research declarations
 
 `research` is an optional array of retained research accounts. Each entry has a
-repository-relative Markdown `path`, a short `label`, and `kind` set to `probe`
-or `exploration`. An optional `status`, `living`, `measured` or `record`, says how the account is kept ([probes.md](probes.md#status)). The label names the inquiry; the account holds the findings
+repository-relative Markdown `path`, a short `label`, and `kind` set to `probe`,
+`exploration` or [`case-study`](case-studies.md). An optional `lifecycle` gives the account's current step in the lifecycle that [probes.md](probes.md#lifecycle) defines. The label names the inquiry; the account holds the findings
 and links to its materials. A package's `README.md` represents its folder.
 An individual Markdown report represents itself. Do not declare research under
 `docs/`. Existing research elsewhere can be declared without renaming it.
@@ -304,6 +306,11 @@ token:
   left for Claude. Codex files it with `sessions/tools/agent_errand.py --agent
   claude` in web-tools-private, and the session follows the
   [`claude-errands`](../skills/claude-errands/SKILL.md) skill.
+- **`agent-ticket`** (no venue) is the owner's request for a change, which
+  the Gemini daemon, Claude or Codex may take, as `run.args.open_to` allows.
+  The viewer's Submit ticket files one. How a taker works a ticket and hands
+  one back is in web-tools-private
+  [errands/README.md, "Tickets"](https://github.com/mehrlander/web-tools-private/blob/main/errands/README.md#tickets).
 
 A session can also send an errand as a reception link, with no file in
 `errands/requests`: `npm run -s reception-link -- <fn.js> --note "<what is wanted>"`
@@ -375,10 +382,6 @@ handoff that needs no token at all:
 `raw.githubusercontent.com/owner/repo/<ref>/<path>` serves it to any reader.
 On the private side, pasted text (not repo files) can ride a `#gz=` stage link
 with no token ([stage.md](stage.md#content-the-gz-param)).
-
-## Proposals
-
-A proposal is the write-side counterpart to an errand: a session that cannot reach a repo writes `proposals/pending/<id>.json` in the registry, and the Proposals view commits it to the target on the reader's two-tap confirm. The record's fields, kinds and deliveries are stated in the header of [`lib/kits/repo-proposals.js`](../lib/kits/repo-proposals.js), whose `validate` refuses a record that breaks them.
 
 ## Editing the manifest from the shell
 
