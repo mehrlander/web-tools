@@ -8887,7 +8887,7 @@ function app(){ return {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable)
       return !Array.from(e.dataTransfer?.types || []).includes('Files');
     const zone = t.closest('[data-own-drop]');
-    return !!zone && this.dropTakes(zone.getAttribute('data-own-drop'), e.dataTransfer);
+    return !!zone && this.dropTakes(zone.getAttribute?.('data-own-drop'), e.dataTransfer);
   },
 
   // A LINK DRAG IN FLIGHT, ANYWHERE IN THE APP, announced for the FAB
