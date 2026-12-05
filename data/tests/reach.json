@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "6e005c3e68eb1bcb3f3b340e12bb0e95ce6b4932",
-    "head_sha": "6e005c3e68eb1bcb3f3b340e12bb0e95ce6b4932",
+    "checkout_sha": "65306d9460a87f713049dd93ad3a9c745d108869",
+    "head_sha": "65306d9460a87f713049dd93ad3a9c745d108869",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-05T00:39:52.443Z",
+  "finished_at": "2026-12-05T00:47:41.140Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -15087,6 +15087,10 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "docs/agents.csv",
+        "docs/docs.csv",
+        "docs/harness.csv",
+        "docs/portable.csv",
         "docs/routes-paste.csv",
         "lib/kits/assistant-mark.js",
         "lib/kits/csv.js",
@@ -15684,6 +15688,7 @@
         "lib/alpineComponents/map.js",
         "lib/gh-api.js",
         "lib/kits/csv.js",
+        "lib/kits/link-route.js",
         "lib/kits/repo-address.js",
         "lib/kits/traffic.js",
         "lib/vanilla-bundle.js",
