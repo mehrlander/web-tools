@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "f2830206ea9da4859a48576f012c3055b4ec6e37",
-    "head_sha": "f2830206ea9da4859a48576f012c3055b4ec6e37",
+    "checkout_sha": "7de2e25f1ae250023fd477d488179221c67e6520",
+    "head_sha": "7de2e25f1ae250023fd477d488179221c67e6520",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-05T01:02:23.911Z",
+  "finished_at": "2026-12-05T01:09:14.372Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5640,6 +5640,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -7665,6 +7666,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -12995,6 +12997,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -18253,6 +18256,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -21637,6 +21641,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -24128,6 +24133,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -27855,6 +27861,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -29701,6 +29708,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -33582,6 +33590,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -36492,6 +36501,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -38109,6 +38119,7 @@
         "node/test/user-call-review.test.mjs",
         "node/test/user-call-script.test.mjs",
         "node/test/user-call-tree.test.mjs",
+        "node/test/user-calls-inquiry.test.mjs",
         "node/test/user-calls-sha-cache.test.mjs",
         "node/test/user-calls.test.mjs",
         "node/test/userscript-stubs.test.mjs",
@@ -40587,6 +40598,20 @@
           "parent": "node_modules/jsdom/lib/jsdom/utils.js"
         }
       ]
+    },
+    {
+      "path": "node/test/user-calls-inquiry.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/kits/user-calls.js",
+        "node/repo-root.mjs",
+        "node/test/user-calls-inquiry.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": []
     },
     {
       "path": "node/test/user-calls-sha-cache.test.mjs",
