@@ -24,6 +24,8 @@ property,registry,registries,a named fact a registry records about a target; eve
 registry,estate,registries,"a committed collection with one entry per target, found by a stable key and edited when the target changes",docs/registries.md,current,
 pass,owner,showing,"the owner's request to present a thing in the Web Tools app by the route the showing rules pick, not as a raw GitHub view or a full-screen page outside the app",docs/showing.md,current,
 pass,plain,general,to hand something on or move past it,,current,
+dish,owner,showing,"the owner's request for a status briefing on a body of work, with a render link to each relevant file, record and pending call",docs/showing.md,current,
+dish,plain,general,to serve out; informally to share news,,current,
 snapshot,registries,registries,a stream entry whose content is a registry as it stood at one time,docs/registries.md,current,
 stream,registries,registries,"a collection with one entry per event, at the time it happened, never edited; a later entry corrects it",docs/registries.md,current,
 target,registry,registries,"the thing a registry row describes: a file, a page, a test, a route, a field name, or anything else a key identifies",docs/registries.md,current,
