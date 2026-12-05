@@ -200,3 +200,25 @@ test('the grouping rides in the Calls address, the browser\'s choice only the de
   Alpine.destroyTree(two); Alpine.destroyTree(three); two.remove(); three.remove();
   delete window.__app;
 });
+
+test('a row marks its document\'s kind and goes by its bare name, the file name where a folder head names it', async () => {
+  const row = (id) => el.querySelector('[data-docs-row="' + id + '"]');
+  const shown = (id) => row(id).querySelector('[data-docs-name]').textContent;
+  const mark = (id) => row(id).querySelector('[data-docs-kind]');
+  data.setGroup('none');
+  await tick();
+  assert.equal(mark('c4').dataset.kind, 'skills');
+  assert.equal(mark('c4').getAttribute('data-title-tip'), 'Skill', 'the mark names the kind in words');
+  assert.equal(mark('c4').getAttribute('data-title-tip-lead'), 'skills/x/SKILL.md', 'the path leads the tip');
+  assert.equal(shown('c4'), 'x', 'flat, a skill goes by its folder\'s name');
+  assert.doesNotMatch(shown('c4'), /skill/i, 'and not by the word');
+  assert.equal(mark('c1').dataset.kind, 'readmes');
+  assert.equal(shown('c1'), 'forms');
+  assert.equal(mark('c2').dataset.kind, 'docs');
+  assert.equal(shown('c2'), 'kinds');
+  assert.equal(mark('c3').dataset.kind, 'instructions');
+  data.setGroup('folder');
+  await tick();
+  assert.equal(shown('c1'), 'README.md', 'under its folder\'s head, a README goes by its file name');
+  assert.equal(shown('c2'), 'kinds', 'a document not named by its folder keeps its name');
+});
