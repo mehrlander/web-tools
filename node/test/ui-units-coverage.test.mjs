@@ -19,6 +19,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { SHELL_SURFACES } from '../ui-units-surfaces.mjs';
 
 const rows = (p) => parseCsv(readFileSync(p, 'utf8'));
 const list = (s) => String(s || '').split(';').map(x => x.trim()).filter(Boolean);
@@ -57,9 +58,9 @@ test('every Web Tools unit is still an address of the app', () => {
     if (!r.lands) live.add(`view/${r.key}`);
     if (r.key !== 'map') for (const t of list(r.tabs)) live.add(`view/${r.key}/${t}`);
   }
-  // The shell surfaces node/ui-units.mjs declares without a route (SHELL_SURFACES:
-  // the dock and the FAB's Recent tab) are units of the app with no address.
-  const surfaces = new Set(['shell/dock', 'fab/recent']);
+  // The shell surfaces node/ui-units-surfaces.mjs declares are units of the
+  // app with no address of their own.
+  const surfaces = new Set(SHELL_SURFACES.map(s => s.unit.replace(/^web-tools:/, '')));
   for (const u of app) {
     const key = u.unit.replace(/^web-tools:/, '');
     if (surfaces.has(key)) continue;

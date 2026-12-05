@@ -54,6 +54,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, writeCsv } from './build/registries-load.mjs';
+import { SHELL_SURFACES } from './ui-units-surfaces.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HUB = path.resolve(HERE, '..');
@@ -152,16 +153,7 @@ for (const r of routes) {
     add(tab);
   }
 }
-// Shell surfaces no route declares: the dock, a row of the DOCKS table in
-// app/index.html, and the FAB bottom panel's Recent tab, a tab of the panel in
-// lib/alpineComponents/fab.js. Listed here so the New badge
-// (data/new-material.csv) can name them; neither has an address of its own.
-const SHELL_SURFACES = [
-  { unit: 'web-tools:shell/dock', kind: 'overlay', view: 'shell', tab: '', label: 'Dock',
-    ring_basis: 'DOCKS in app/index.html', files: 'app/index.html', attribution: 'shell' },
-  { unit: 'web-tools:fab/recent', kind: 'tab', view: 'fab', tab: 'recent', label: 'FAB: Recent',
-    ring_basis: 'the bottom panel tabs in lib/alpineComponents/fab.js', files: 'lib/alpineComponents/fab.js', attribution: 'declared' },
-];
+// Shell surfaces no route declares (node/ui-units-surfaces.mjs).
 for (const s of SHELL_SURFACES) add({ repo: 'web-tools', app_ring: 0, host: 'Web Tools app', group: 'shell', address: '', ...s });
 for (const l of landed) {
   const hit = units.filter(u => u.address.split(' | ')[0] === l.to);
