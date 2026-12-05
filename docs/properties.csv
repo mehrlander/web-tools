@@ -421,3 +421,9 @@ harness-limits,retired,recorded,,counted,column,yes,,,value,the date the limit w
 harness-limits,basis,recorded,,counted,column,yes,observed;documented,,label,"how the limit is known: measured in a session, or stated by the platform documentation"
 harness-limits,evidence,recorded,,value,column,yes,,,locator,where the observation is recorded
 harness-limits,prose,recorded,,counted,column,yes,,,locator,"the document that keeps the reasoning, workaround or incident a row cannot hold"
+new-material,merged,recorded,,value,column,yes,,,value,"the date the pull request merged, YYYY-MM-DD, from GitHub"
+new-material,line,recorded,,value,column,yes,,,value,"the pull request guide's ""What this PR does"" sentence, copied at merge; the same on every row of one pull request"
+new-material,inquiry,recorded,,counted,column,yes,,,id,the id of the inquiry record in web-tools-private tracker/inquiries/ the change answers; blank where none does
+new-material,look,recorded,,counted,column,yes,,,locator,"a look link to the unit in the app, where one was made; blank otherwise"
+new-material,session,recorded,,value,column,yes,,,id,the Claude Code session id of the pull request's newest Claude-Session trailer
+new-material,confirmed,recorded,,value,column,yes,,,id,the id of the session that kept the row after reading the derived candidates
