@@ -54,7 +54,7 @@ const FIXTURE = {
       ["session_DISC", "🏔️ Discovery", ["program-session", "program:discovery"], "2026-11-24T10:00:00Z"]]},
     {"id": "dddd6666", "day": "2026-12-04", "agent": "https://claude.ai/code/session_SESS", "state": "look", "ended": "2026-12-04T09:30:00Z", "branches": ["claude/programs-watches"]},
     {"id": "cccc3333", "day": "2026-12-03", "agent": "https://claude.ai/code/session_TEST", "state": "ready", "ended": "2026-12-03T22:14:00Z", "branches": []},
-    {"id": "bbbb2222", "day": "2026-12-03", "agent": "https://claude.ai/code/session_ALGN", "state": "signoff", "ended": "2026-12-04T08:06:00Z", "branches": ["claude/docs/skills.user-calls"]},
+    {"id": "bbbb2222", "day": "2026-12-03", "agent": "https://claude.ai/code/session_ALGN", "state": "signoff", "ended": "2026-12-04T08:06:00Z", "branches": ["docs/skills.user-calls"]},
     {"id": "aaaa1111", "day": "2026-12-04", "agent": "https://claude.ai/code/session_CONT", "state": "choice", "ended": "2026-12-04T09:41:00Z", "branches": [],
      "spawned": [["session_WORK", "🌱 Content worker: link resolver", [], "2026-12-04T08:00:00Z"]]},
     {"id": "abab9999", "day": "2026-12-04", "agent": "https://claude.ai/code/session_WORK", "state": "ready", "ended": "2026-12-04T09:50:00Z", "branches": ["claude/link-route"]},
