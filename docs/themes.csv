@@ -49,7 +49,6 @@ docs/envelopes/user-call.md,skills/user-calls/SKILL.md,10,,in web tools private 
 skills/html-style/SKILL.md,skills/html-style/references/mechanics.md,9,,js https github com mehrlander web tools blob main lib kits title tip js;github com mehrlander web tools blob main lib kits panel tip js;csv https github com mehrlander web tools blob main docs,10,238
 docs/house-policies.md,skills/work-caster/SKILL.md,9,,conversation md https github com mehrlander web tools blob main docs conversation md;web tools claude md https github com mehrlander web tools blob main;md https github com mehrlander web tools blob main claude md,10,238
 docs/house-policies.md,skills/default/SKILL.md,9,,conversation md https github com mehrlander web tools blob main docs qualified writing md;https github com mehrlander web tools blob main docs conversation md;qualified writing md https github com mehrlander web tools blob main,10,238
-skills/tend/SKILL.md,skills/work-caster/SKILL.md,8,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries;md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/scour/SKILL.md,skills/wayback/SKILL.md,8,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md the,10,238
 skills/notes/SKILL.md,skills/tend/SKILL.md,8,,lib kits findings js https github com mehrlander web tools blob main lib kits findings js;md https github com mehrlander web tools blob main docs,10,238
 skills/design-sprint/SKILL.md,skills/documentation/SKILL.md,8,,the user calls https github com mehrlander web tools blob main skills user calls skill md skill,10,238
@@ -66,7 +65,6 @@ docs/house-policies.md,skills/tend/SKILL.md,7,,md https github com mehrlander we
 docs/house-policies.md,skills/look-markers/SKILL.md,7,,lib kits look js https github com mehrlander web tools blob main lib kits look js,10,238
 docs/environment/capabilities.md,skills/scour/SKILL.md,7,true,the webfetch summarizer sometimes returns anthropic or anthropic's claude agent sdk as page content;webfetch returns a small model's answer rather than the page's markdown,10,238
 docs/envelopes/README.md,docs/envelopes/workbook-extract.md,7,true,no change to lib kits data payload js lib kits data payload js;why this is a profile over data view rather than a sibling,10,238
-skills/inquiries/SKILL.md,skills/tend/SKILL.md,6,,records in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,238
 skills/documentation/SKILL.md,skills/user-calls/SKILL.md,6,,review https github com mehrlander web tools blob main docs envelopes user call md review,10,238
 skills/default/SKILL.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,238
 programs/discovery/manager.md,skills/tend/SKILL.md,6,,json https github com mehrlander web tools private blob background state;json https github com mehrlander web tools private blob main state;readme md https github com mehrlander web tools private blob main,10,238
@@ -78,7 +76,6 @@ evals/portable/catch-up/graders/plain-dry.md,skills/peeves/peeves.md,6,,'it does
 docs/house-policies.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,238
 skills/scour/PRIOR-ART.md,skills/scour/SKILL.md,5,,relevant cluster can sit behind a page that scores low on its own;leads harvested from a business association return more business associations,10,238
 skills/process-improvement/SKILL.md,skills/work-caster/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,238
-skills/process-improvement/SKILL.md,skills/tend/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,238
 skills/inquiries/SKILL.md,skills/work-caster/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,238
 skills/inquiries/SKILL.md,skills/process-improvement/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,238
 skills/agents/house-style-critic.md,skills/screenshot-review/SKILL.md,5,,a style verdict on a broken render grades the failure as a design choice,10,238
@@ -93,12 +90,15 @@ skills/default/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https git
 skills/default/SKILL.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/agents/work-caster.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/agents/work-caster.md,skills/default/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
+programs/sessions/manager.md,skills/tend/SKILL.md,4,,user calls https github com mehrlander web tools private tree main user calls,10,238
 programs/alignment/current/pages.md,programs/alignment/future/pages.md,4,,html https github com mehrlander wa bills blob main wsl api data;github com mehrlander wa bills blob main wsl api tools,10,238
 lib/kits/README.md,node/README.md,4,,load and build are one contract in docs loader md docs loader md,10,238
 docs/house-policies.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 docs/house-policies.md,skills/agents/work-caster.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 docs/environment/capabilities.md,docs/environment/extending.md,4,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab,10,238
 courier/README.md,sites/wsldocs.sos.wa.gov/README.md,4,,which route reaches a page bookmarklets readme md which route reaches a page,10,238
+skills/tend/SKILL.md,skills/work-caster/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,238
+skills/tend/SKILL.md,skills/user-calls/SKILL.md,3,,https github com mehrlander web tools private tree main user calls;md https github com mehrlander web tools blob main docs,10,238
 skills/tend/SKILL.md,skills/tree/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/tasks/SKILL.md,skills/user-calls/SKILL.md,3,,web tools private https github com mehrlander web tools private tree main,10,238
 skills/find-session/SKILL.md,skills/tend/SKILL.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,238
