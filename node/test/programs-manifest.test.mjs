@@ -224,7 +224,7 @@ function relativeLinks(md) {
 // `## ` headings match the Processes rows and the table links it. Where it does
 // not, the steps sit in the README itself, one `### ` subsection per row under
 // `## Processes`.
-// Moved tracker/ links in two docs currently held on open claude/docs/*
+// Moved tracker/ links in two docs currently held on open docs/*
 // branches; remove once those branches repoint them to web-tools-private.
 const HELD_MOVED_TRACKER_LINKS = new Set([
   'mehrlander/web-tools:programs/sessions/manager.md -> ../../tracker/board.csv',

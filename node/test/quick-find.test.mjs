@@ -646,9 +646,9 @@ test('? lists the lanes and the search groups from the tables that drive the box
 test('a file whose documentation is held for sign-off says so and names the branch', async () => {
   await armPolicies();
   window.UserCalls = { list: async () => [
-    { open: true, kind: 'documentation', file: HUB + '@claude/docs/docs:docs/salted.md' },
+    { open: true, kind: 'documentation', file: HUB + '@docs/docs:docs/salted.md' },
     { open: true, kind: 'documentation', file: HUB + '@claude/docs-salt:docs/salted.md' },
-    { open: false, kind: 'documentation', file: HUB + '@claude/docs/skills.salt-water:skills/salt-water/notes.md' },
+    { open: false, kind: 'documentation', file: HUB + '@docs/skills.salt-water:skills/salt-water/notes.md' },
     { open: true, kind: 'decision', file: HUB + '@claude/x:skills/salt-water/notes.md' },
   ] };
   data._heldAsked = false;
@@ -657,7 +657,7 @@ test('a file whose documentation is held for sign-off says so and names the bran
   const files = data.sections.find(s => s.id === 'files').rows;
   const salted = files.find(r => r.path === 'docs/salted.md');
   assert.equal(salted.sub, 'web-tools · held on 2');
-  assert.equal(salted.note, 'Edits held on claude/docs/docs, claude/docs-salt');
+  assert.equal(salted.note, 'Edits held on docs/docs, claude/docs-salt');
   // A closed call and a call of another kind hold nothing.
   const notes = files.find(r => r.path === 'skills/salt-water/notes.md');
   assert.equal(notes.sub, 'web-tools');

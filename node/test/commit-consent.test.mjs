@@ -75,7 +75,7 @@ test('on the folder branch, a modified document passes, with a reminder that the
   // before the merge. Non-folder branches refuse unless Doc-branch-approved is given.
   const seed = { [DOC]: '# Thing\n\nOne.\n' };
   const stage = { [DOC]: '# Thing\n\nTwo.\n' };
-  const out = gate(seed, stage, 'Revise the thing\n', 'claude/docs/docs');
+  const out = gate(seed, stage, 'Revise the thing\n', 'docs/docs');
   assert.equal(out.status, 0, out.err);
   assert.match(out.err, /documentation changed: docs\/thing\.md/);
   assert.match(out.err, /documentation/);
