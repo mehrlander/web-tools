@@ -297,3 +297,4 @@ test('github builders encode a ref and a path per segment, and default the ref t
   assert.equal(G.of(RA.parse('o/r@claude/x:a.md')), 'https://github.com/o/r/blob/claude/x/a.md');
   assert.equal(G.of(null), '');
 });
+
