@@ -26,6 +26,12 @@ request): edits to it accumulate on that branch, so
 a commit elsewhere is refused unless it quotes the owner. A detached HEAD counts
 as main, since it can be pushed straight there.
 
+A commit that returns a document to the default branch's copy (its staged
+content equals origin/main's, or it deletes a file origin/main does not have)
+edits nothing, so it passes every documentation trigger with a one-line note.
+That is how a losing branch gives up a document when duplicate holders are
+consolidated.
+
 Modified, not added: a new document retracts nothing and overrides nothing, so
 there is no prior claim for a general go-ahead to have been stretched over. The
 first draft of this gate fired on a new envelope contract written to spec by the
@@ -149,6 +155,25 @@ def staged(root):
     return rows
 
 
+def default_ref(root):
+    """origin/main (or origin/master), else a local main or master; None when none exists."""
+    for ref in ("origin/main", "origin/master", "main", "master"):
+        if git(root, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").strip():
+            return ref
+    return None
+
+
+def returns_to_default(root, base, status, path):
+    """True when staging `path` leaves it as `base` has it: the same content,
+    or deleted where `base` has no such file."""
+    if not base:
+        return False
+    there = git(root, "rev-parse", "-q", "--verify", f"{base}:{path}").strip()
+    if status == "D":
+        return not there
+    return bool(there) and git(root, "rev-parse", "-q", "--verify", f":{path}").strip() == there
+
+
 def trailers(msg, key):
     return [m.group(1).strip() for m in re.finditer(rf"^{key}:\s*(.+)$", msg, re.M)]
 
@@ -212,9 +237,9 @@ Approved), one per documentation file it changes:
 
 
 def routes(root, paths):
-    """doc-route.py's text for each path, and the paths it says are on the
-    wrong branch. A router that cannot load or fails says nothing and blocks
-    nothing."""
+    """doc-route.py's text for each path, and (path, reason) pairs it says are
+    on the wrong branch. A router that cannot load or fails says nothing and
+    blocks nothing."""
     try:
         dr = router()
         co = dr.Checkout(root)
@@ -222,7 +247,7 @@ def routes(root, paths):
     except Exception:
         return "", []
     text = "\n\n".join(dr.text(r) for r in found if r["verdict"] != "not-doc")
-    return text, [r["path"] for r in found if r["verdict"] in ("elsewhere", "double")]
+    return text, [(r["path"], r["verdict"]) for r in found if r["verdict"] in ("elsewhere", "double", "unstaged")]
 
 
 def main(argv):
@@ -246,8 +271,13 @@ def main(argv):
         test = None   # an engine that cannot load must never block a commit
     def doc(p):
         return bool(test and test(root, p, cache, staged=True)) and not is_copy(root, p)
-    docs = [p for st, p in rows if st == "M" and doc(p)]
-    new_docs = [p for st, p in rows if st == "A" and doc(p)]
+    base = default_ref(root)
+    restored = [p for st, p in rows if (st == "D" and test and test(root, p, cache))
+                or (st in "MA" and doc(p)) if returns_to_default(root, base, st, p)]
+    for p in restored:
+        print(f"Note: returns {p} to {base}'s copy; this branch stops holding it.", file=sys.stderr)
+    docs = [p for st, p in rows if st == "M" and doc(p) and p not in restored]
+    new_docs = [p for st, p in rows if st == "A" and doc(p) and p not in restored]
     if not tasks and not docs and not new_docs:
         return 0
 
@@ -268,9 +298,13 @@ def main(argv):
 
     route, misplaced = routes(root, docs + new_docs)
     escaped = {t.rsplit("->", 1)[-1].strip() for t in trailers(msg, "Doc-branch-approved") if "->" in t}
-    misplaced = [p for p in misplaced if p not in escaped]
+    misplaced = [(p, v) for p, v in misplaced if p not in escaped]
     if misplaced:
-        what = "another branch holds " + ", ".join(misplaced[:3])
+        held = [p for p, v in misplaced if v != "unstaged"]
+        if held:
+            what = "another branch holds " + ", ".join(held[:3])
+        else:
+            what = "stage edits on the folder branch for " + ", ".join(p for p, _ in misplaced[:3])
         print(DOC_PROMPT.format(what=what, route=route), file=sys.stderr)
         return 1
 

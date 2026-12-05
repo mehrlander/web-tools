@@ -219,7 +219,17 @@ test('the two sub-tab encodings, counted', () => {
   // 10 to 11 on 2026-12-01: Activity gained Walkthroughs (?view=looks), the
   // walkthroughs stored once and opened by a short id, a list of records
   // after Compactions.
-  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
+  //
+  // Walkthroughs became Rendered (?view=rendered) on 2026-12-04, keeping its
+  // place and the count.
+  //
+  // 11 to 12 on 2026-12-02: Inquiries (?view=inquiries) left the nav for a
+  // pill of Activity after Walkthroughs, on the owner's words of 2026-12-01
+  // 17:37Z, and kept its key: a demotion from stop to sub-tab.
+  //
+  // 12 to 13 on 2026-12-04: Activity gained Tasks (?view=tasks), every
+  // tracker task the estate declares, beside Inquiries.
+  assert.equal(flattened, 13, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
@@ -287,7 +297,9 @@ test('the two sub-tab encodings, counted', () => {
   // tools and observed limits.
   // 60 to 61 on 2026-12-02: Docs took Categories, the documentation
   // catalog's dimensions as facets.
-  assert.equal(params, 61, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 61 to 62 on 2026-12-04: Walkthroughs (?view=looks) became the Rendered
+  // view's Walkthroughs tab, beside its default By page.
+  assert.equal(params, 62, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

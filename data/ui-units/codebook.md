@@ -69,7 +69,10 @@ The codes are rows of [`codes.csv`](codes.csv), one per code, grouped by `axis`,
 which names the dimension: `job`, `answer`, `body`, `frame` and `phone`, plus
 the five `ring` rows no reader codes. Each row gives the
 code's arrangement (`gloss`), the `test` that decides it, what it is
-`not_to_confuse` with, and the `kits` that draw it where any do. A reader codes
+`not_to_confuse` with, the `kits` that draw it where any do, and, on a `body`
+row, the `search` the pattern owes: `filter` for a list-like body that can run
+longer than one screen, `find` (find in page) for a document, and `none`
+otherwise. A reader codes
 from that file, and the Map view renders the same rows, so a code changed there
 changes in both.
 

@@ -327,8 +327,9 @@ test('a project deep-links as ?repo&view=project&project=', () => {
   shell.goProject('projects/budget-wa');
   const last = stamped.at(-1);
   assert.match(last, /view=project/);
-  assert.match(last, /project=projects%2Fbudget-wa/);
-  assert.match(last, /repo=mehrlander%2Fhome/);
+  // `/` is written plain, as the address grammar's own separator (syncUrl).
+  assert.match(last, /project=projects\/budget-wa/);
+  assert.match(last, /repo=mehrlander\/home/);
   // Leaving the view drops both keys rather than stranding them on the next URL.
   shell.view = 'landing';
   shell.syncUrl();
@@ -374,7 +375,7 @@ test('the repo sidebar carries the same list, and the pane binds the open one', 
   assert.match(page, /view==='project' && projectPath===p\.path/,
     'the repo-sidebar row no longer shows which project is open');
   // The pane is bound to shell state, which is what makes a selection repaint
-  // it; a nested component would have to reach through window.__shell.
+  // it; a nested component would have to reach through window.__app.
   assert.match(page, /x-show="view==='project'"/, 'the project pane is gone');
   assert.match(page, /x-html="projectHtml"/, 'the project pane no longer renders its README');
 });
@@ -399,7 +400,7 @@ test('both project lists hang off the same rule, and the card carries neither li
     'the estate card renders pins again');
   // And the entry stops carrying what nothing reads, so the dead fields cannot
   // quietly come back ahead of the markup.
-  assert.doesNotMatch(estate, /^\s*projects: window\.__shell/m,
+  assert.doesNotMatch(estate, /^\s*projects: window\.__app/m,
     'the card entry carries a projects field again with no consumer');
   assert.doesNotMatch(estate, /^\s*pins: Array\.isArray\(cfg\.pins\)/m,
     'the card entry carries a pins field again with no consumer');
@@ -590,7 +591,7 @@ test('the repo Pages gallery gives a page query its own tile, and never defaults
       { path: 'tools/map.html', title: 'Map' },
     ],
   };
-  win.__shell = shell;
+  win.__app = shell;
   await gallery.load();
   const items = gallery.groups[0].items;
   assert.deepEqual(items.map(i => i.view), ['shot', 'shot', 'live'],

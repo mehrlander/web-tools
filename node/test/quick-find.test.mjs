@@ -6,7 +6,7 @@
 // the ? guide and its "How search works" row, the held-documentation mark on
 // a file row, the session-id and commit lanes, the plain lane
 // (repos, views, cached file names with the estate-wide gate, PR titles), the
-// +prefix and floor jot lanes, the branch hit's open-branch-detail event, and
+// +prefix and floor jot lanes, the Lists group and list: lane, the branch hit's open-branch-detail event, and
 // the jot write's fresh-read append. Driven over a fake GH and a stubbed
 // shell; no network, no pixels.
 
@@ -20,6 +20,7 @@ let FILES = {};    // "<path>" -> parsed JSON served from the registry
 let SAVES = [];    // every save call: { repo, path, value, message }
 let TREES = {};    // "<repo>" -> [blob paths] served from git/trees
 let TEXTS = {};
+let LISTINGS = {}; // "<repo>" -> [file names] served from contents/lists
 let COMMITS = {};  // "<repo>" -> { name: { sha, commit: { message, author } } } served from commits/<sha>    // "<repo>:<path>" -> raw text served from any repo
 
 class FakeGH {
@@ -30,6 +31,10 @@ class FakeGH {
     throw Object.assign(new Error('404'), { status: 404 });
   }
   async req(path) {
+    if (path === 'contents/lists') {
+      if (!LISTINGS[this.repo]) throw Object.assign(new Error('404'), { status: 404 });
+      return LISTINGS[this.repo].map(name => ({ type: 'file', name }));
+    }
     const cm = String(path).match(/^commits\/([0-9a-f]+)$/);
     if (cm) {
       const c = Object.values(COMMITS[this.repo] || {}).find(x => x.sha.startsWith(cm[1]));
@@ -82,8 +87,11 @@ const shell = {
   goSearch(opts) { shell._searched.push(opts); },
   goPolicy(id) { shell._went.push('policy:' + id); },
   goMap(tab) { shell._went.push('map:' + tab); },
+  goPages() { shell._went.push('pages'); },
+  goSessions() { shell._went.push('sessions'); },
+  goInquiries() { shell._went.push('inquiries'); },
 };
-window.__shell = shell;
+window.__app = shell;
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -380,7 +388,7 @@ test('with an index, file names come from every estate repo, under a Files headi
 
 test('the headings come in reading order, and only where a lane found something', async () => {
   data.q = 'design';
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'keep', 'about']);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['files', 'further', 'jot', 'about']);
   data.q = 'home';
   assert.deepEqual(j(data.sections.map(s => s.id)).slice(0, 1), ['repos']);
   assert.equal(data.sections[0].title, 'Repos');
@@ -446,9 +454,10 @@ async function armPolicies() {
       'plugins/h/skills/salt': ['SKILL.md'], 'plugins/h/skills/dash': ['SKILL.md'],
       'skills/salt-water': ['SKILL.md', 'notes.md'],
       'tracker/tasks': ['salt-the-roads-ab12cd.md'], docs: ['salted.md'],
-      'skills/agents': ['salt-critic.md'], 'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
+      'skills/agents': ['salt-critic.md'] } },
+    [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'],
+      'tracker/inquiries': ['salt-or-sand-x1y2z3.md'],
       'tracker/inquiries/materials': ['salt-notes.md'] } },
-    [REGISTRY]: { sha: '4', dirs: { 'user-calls': ['ab12cd34-salt-wording.json'] } },
   });
   data._polAsked = false; data.pol_ = null;
   await data.ensurePolicies();
@@ -492,7 +501,7 @@ test('a plain name answers under Policies, Skills, Tasks and Files, each hit und
   data.q = 'salt';
   const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
   assert.deepEqual(j(data.sections.map(s => s.id)),
-    ['policies', 'agents', 'skills', 'inquiries', 'tasks', 'calls', 'files', 'further', 'keep', 'about']);
+    ['policies', 'agents', 'skills', 'inquiries', 'tasks', 'calls', 'files', 'further', 'jot', 'about']);
   assert.deepEqual(j(by.policies.rows.map(r => r.label)), ['h:salt']);
   // The policy's generated skill file is the policy, so no other heading lists it.
   assert.deepEqual(j(by.skills.rows.map(r => [r.label, r.path])), [['salt-water', 'skills/salt-water/SKILL.md']]);
@@ -500,8 +509,8 @@ test('a plain name answers under Policies, Skills, Tasks and Files, each hit und
   assert.deepEqual(j(by.files.rows.map(r => r.path)),
     ['docs/salted.md', 'tracker/inquiries/materials/salt-notes.md', 'skills/salt-water/notes.md']);
   assert.equal(by.files.total, 3);
-  // A skill row is still a file: it opens where files open.
-  assert.equal(by.skills.rows[0].kind, 'file');
+  // A hub skill opens its card on the Map's Skills tab, not the file.
+  assert.equal(by.skills.rows[0].kind, 'go');
 });
 
 test('a policy answers to a word of its title', () => {
@@ -551,18 +560,84 @@ test('agents, inquiries and user calls get their own headings; an inquiry opens 
   shell.goInquiries = (o) => went.push(o);
   data.act(by.inquiries.rows[0]);
   assert.deepEqual(j(went), [{ item: 'salt-or-sand-x1y2z3' }]);
-  assert.equal(by.agents.rows[0].kind, 'file');
 });
 
-test('? lists the lanes and the headings from the tables that drive the box', () => {
+test('each kind opens where it is kept: a hub agent or skill on its Map tab, a call in Calls, a task as its file', async () => {
+  await armPolicies();
+  const went = [];
+  shell.goMapItem = (tab, id) => went.push(['map', tab, id]);
+  shell.goWaiting = (id) => went.push(['calls', id]);
+  data.q = 'salt';
+  const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
+  for (const id of ['agents', 'skills', 'calls']) {
+    assert.equal(by[id].rows[0].kind, 'go', id);
+    data.act(by[id].rows[0]);
+  }
+  assert.deepEqual(j(went), [['map', 'agents', 'salt-critic'], ['map', 'skills', 'salt-water'],
+                             ['calls', 'ab12cd34-salt-wording']]);
+  // No view shows one task, so a task is a file row.
+  assert.equal(by.tasks.rows[0].kind, 'file');
+});
+
+test('a skill or agent another repo commits, which no Map roster may hold, opens as its file', async () => {
+  await armPolicies();
+  const held = data.idx_;
+  await armIndex({ ...held.repos, 'me/tools': { sha: '9', dirs: {
+    '.claude/skills/salt-lick': ['SKILL.md'], '.claude/agents': ['salt-reader.md'],
+    'archive/skills/salt-old': ['SKILL.md'] } } });
+  data.q = 'salt';
+  const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
+  const kindOf = (sec, label) => by[sec].rows.find(r => r.label === label)?.kind;
+  assert.equal(kindOf('skills', 'salt-lick'), 'file');
+  assert.equal(kindOf('agents', 'salt-reader'), 'file');
+  // An archived skill outside the hub is not a retired card either.
+  assert.equal(kindOf('skills', 'salt-old'), 'file');
+  assert.equal(kindOf('skills', 'salt-water'), 'go');
+  await armIndex(held.repos);
+});
+
+test('a file opens in the reader deck over the current view; the deck offers the Files view', async () => {
+  const opened = [], browsed = [];
+  const handle = { closed: 0, close() { this.closed++; } };
+  window.swipeDeck = { top: () => null, open: (o) => { opened.push(o); return handle; }, drill: () => { throw new Error('no parent'); } };
+  shell.ensureBrowser = async (repo, ref) => browsed.push(['browse', repo, ref]);
+  shell.openFile = (path) => browsed.push(['open', path]);
+  await data.openAddr({ repo: 'me/tools', ref: '', path: 'docs/notes.md' });
+  assert.equal(opened.length, 1);
+  assert.deepEqual(j([opened[0].title, opened[0].subtitle, opened[0].count]), ['notes.md', 'tools · docs', 1]);
+  assert.match(opened[0].link.href, /me\/tools\/blob\/HEAD\/docs\/notes\.md$/);
+  assert.deepEqual(browsed, []);
+  // The header action closes the deck and opens the Files view on the file.
+  opened[0].actions[0].onClick();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(handle.closed, 1);
+  assert.deepEqual(j(browsed), [['browse', 'me/tools', null], ['open', 'docs/notes.md']]);
+  // A file the reader has no mode for goes straight to the Files view.
+  browsed.length = 0;
+  await data.openAddr({ repo: 'me/tools', ref: 'dev', path: 'fonts/Inter.woff2' });
+  assert.equal(opened.length, 1);
+  assert.deepEqual(j(browsed), [['browse', 'me/tools', 'dev'], ['open', 'fonts/Inter.woff2']]);
+  // With no deck kit the Files view is the fallback for every file.
+  browsed.length = 0;
+  delete window.swipeDeck;
+  await data.openAddr({ repo: 'me/tools', ref: '', path: 'docs/notes.md' });
+  assert.deepEqual(j(browsed), [['browse', 'me/tools', null], ['open', 'docs/notes.md']]);
+});
+
+test('? lists the lanes and the search groups from the tables that drive the box', () => {
   data.q = 'salt';
   const about = data.rows.find(r => r.key === 'about');
   assert.equal(about.label, 'How search works');
+  // The footer is no group's row: it rides apart, pinned under them all.
+  assert.deepEqual(j(data.footRows.map(r => r.key)), ['about']);
+  assert.ok(!data.sections.some(s => s.title === 'Keep'));
   data.act(about);
   assert.equal(data.q, '?');
-  assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-kinds', 'guide-keys', 'guide-further']);
+  assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-views', 'guide-kinds', 'guide-keys', 'guide-further']);
+  assert.equal(data.sections.find(s => s.id === 'guide-kinds').title, 'Search groups');
   const kinds = data.sections.find(s => s.id === 'guide-kinds').rows.map(r => r.label);
-  assert.deepEqual(j(kinds), ['Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls']);
+  assert.deepEqual(j(kinds), ['Repos', 'Views', 'Lists', 'Policies', 'Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls', 'Files', 'Pull requests']);
+  assert.ok(data.sections.find(s => s.id === 'guide-lanes').rows.some(r => r.label === 'list:'));
   // A short lane row types its prefix, so the guide is also a launcher.
   data.act(data.rows.find(r => r.label === 'h:'));
   assert.equal(data.q, 'h:');
@@ -571,9 +646,9 @@ test('? lists the lanes and the headings from the tables that drive the box', ()
 test('a file whose documentation is held for sign-off says so and names the branch', async () => {
   await armPolicies();
   window.UserCalls = { list: async () => [
-    { open: true, kind: 'documentation', file: HUB + '@claude/docs/docs:docs/salted.md' },
+    { open: true, kind: 'documentation', file: HUB + '@docs/docs:docs/salted.md' },
     { open: true, kind: 'documentation', file: HUB + '@claude/docs-salt:docs/salted.md' },
-    { open: false, kind: 'documentation', file: HUB + '@claude/docs/skills.salt-water:skills/salt-water/notes.md' },
+    { open: false, kind: 'documentation', file: HUB + '@docs/skills.salt-water:skills/salt-water/notes.md' },
     { open: true, kind: 'decision', file: HUB + '@claude/x:skills/salt-water/notes.md' },
   ] };
   data._heldAsked = false;
@@ -582,7 +657,7 @@ test('a file whose documentation is held for sign-off says so and names the bran
   const files = data.sections.find(s => s.id === 'files').rows;
   const salted = files.find(r => r.path === 'docs/salted.md');
   assert.equal(salted.sub, 'web-tools · held on 2');
-  assert.equal(salted.note, 'Edits held on claude/docs/docs, claude/docs-salt');
+  assert.equal(salted.note, 'Edits held on docs/docs, claude/docs-salt');
   // A closed call and a call of another kind hold nothing.
   const notes = files.find(r => r.path === 'skills/salt-water/notes.md');
   assert.equal(notes.sub, 'web-tools');
@@ -667,18 +742,182 @@ test('kind: lists every file of that kind, narrows by name, and offers the kind\
   data.q = 'skill:';
   const skills = data.sections.find(s => s.id === 'skills');
   // The policy's generated skill file is the policy's, not a skill's.
-  assert.deepEqual(j(skills.rows.filter(r => r.kind !== 'go').map(r => r.label)), ['salt-water']);
+  assert.deepEqual(j(skills.rows.filter(r => !r.dim).map(r => r.label)), ['salt-water']);
   assert.equal(data.sections.length, 1, 'the kind lane answers alone');
   data.act(skills.rows.find(r => r.label === 'All skills'));
   assert.deepEqual(went, ['map:skills']);
   data.q = 'agents:salt';
-  assert.deepEqual(j(data.sections[0].rows.filter(r => r.kind === 'file').map(r => r.label)), ['salt-critic']);
+  assert.deepEqual(j(data.sections[0].rows.filter(r => !r.dim).map(r => [r.label, r.kind])), [['salt-critic', 'go']]);
   data.q = 'agent:nomatch';
   assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['All agents']);
   data.q = 'call:';
-  assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['ab12cd34-salt-wording']);
+  assert.deepEqual(j(data.sections[0].rows.map(r => r.label)), ['ab12cd34-salt-wording', 'All user calls']);
   data.q = 'inquiry:';
   assert.equal(data.sections[0].rows[0].kind, 'go', 'an inquiry opens its view');
   data.q = 'policy:sa';
   assert.deepEqual(j(data.rows.filter(r => r.kind === 'policy').map(r => r.label)), ['h:salt']);
+});
+
+// ── The Lists group ────────────────────────────────────────────────────────
+async function armLists() {
+  const HUB = 'mehrlander/web-tools';
+  FILES['lists/to-do.json'] = { items: [{ id: 't1', text: 'renew the peeves page' }] };
+  FILES['lists/jot.json'] = { items: [{ id: 'j1', text: 'a jot about nothing' }] };
+  FILES['lists/aphorisms.json'] = { title: 'Aphorisms', icon: 'quotes', items: [{ id: 'a1', text: 'Peeves are cheap; fixes are dear' }] };
+  // Finds sits in the folder but the Search view draws it; autocorrect has no title.
+  FILES['lists/finds.json'] = { title: 'Finds', items: [{ id: 'f1', text: 'peeves finds' }] };
+  FILES['lists/autocorrect.json'] = { items: [{ id: 'x', text: 'peeves' }] };
+  LISTINGS[REGISTRY] = ['to-do.json', 'jot.json', 'aphorisms.json', 'finds.json', 'autocorrect.json'];
+  LISTINGS[HUB] = ['peeves.json'];
+  TEXTS[HUB + ':lists/peeves.json'] = JSON.stringify({ title: 'Peeves', icon: 'prohibit',
+    items: [{ id: 'P01', text: 'Documentation bloat' }, { id: 'P02', text: 'Hedging' }] });
+  data._listsAsked = false;
+  await data.ensureLists();
+}
+
+test('a list answers by title above the items that hold the query, and opens its tab', async () => {
+  await armLists();
+  data.q = 'peeves';
+  const lists = data.sections.find(s => s.id === 'lists');
+  assert.equal(lists.title, 'Lists');
+  assert.deepEqual(j(lists.rows.map(r => r.label)),
+    ['Peeves', 'Peeves are cheap; fixes are dear', 'renew the peeves page']);
+  assert.deepEqual(j(lists.rows.map(r => r.sub)), ['2 items', 'Aphorisms', 'To-do']);
+  assert.equal(lists.rows[0].icon, 'ph-prohibit');
+  // Finds is the Search view's, and a file with no title is not a list.
+  assert.ok(!lists.rows.some(r => /finds/.test(r.label) || r.label === 'peeves'));
+  // Lists come right after Repos and Views, before the file groups.
+  assert.equal(data.sections[0].id, 'lists');
+  const went = [];
+  shell.goLists = (tab) => went.push(tab);
+  data.act(lists.rows[0]);
+  data.q = 'peeves';
+  data.act(data.sections.find(s => s.id === 'lists').rows[2]);
+  assert.deepEqual(went, ['peeves', 'to-do']);
+});
+
+test('list: names every list, list:frag narrows by title then items, and offers the Lists view', async () => {
+  await armLists();
+  data.q = 'list:';
+  const all = data.sections.find(s => s.id === 'lists').rows.map(r => r.label);
+  // The built-in lists first, as the Lists view's tabs are, a missing file
+  // reading as empty; then the rest by title.
+  assert.deepEqual(j(all), ['To-do', 'Jot', 'Pin', 'Snag', 'Aphorisms', 'Peeves', 'All lists']);
+  data.q = 'list:aph';
+  assert.deepEqual(j(data.sections.find(s => s.id === 'lists').rows.map(r => r.label)), ['Aphorisms', 'All lists']);
+  data.q = 'list:hedg';
+  assert.deepEqual(j(data.rows.map(r => r.label)), ['Hedging', 'All lists']);
+});
+
+test('the jot row says what it does, under no Keep heading', async () => {
+  data.q = 'peeves';
+  const jot = data.sections.find(s => s.id === 'jot');
+  assert.equal(jot.title, '');
+  assert.equal(jot.rows[0].label, 'Add "peeves" to Jot');
+  assert.equal(jot.rows[0].text, 'peeves');
+});
+
+// ── Views by prefix (inquiry view-search-9l12tr, question 4) ────────────────
+
+// Replace seedView for one case, recording what it was asked to type. An
+// earlier case replaced goMap with its own recorder, so the shared one is put
+// back too.
+function spySeed() {
+  shell.goMap = (tab) => shell._went.push('map:' + tab);
+  const seeded = [];
+  const was = data.seedView;
+  data.seedView = (q) => seeded.push(q);
+  return { seeded, restore: () => { data.seedView = was; } };
+}
+
+test('a view prefix opens that view and types the rest into its filter', () => {
+  const spy = spySeed();
+  try {
+    data.q = 'pages:hero';
+    assert.deepEqual(j(data.sections.map(s => s.id)), ['view-pages']);
+    const row = data.rows[0];
+    assert.equal(row.kind, 'view-seed');
+    assert.equal(row.label, 'Filter Pages for "hero"');
+    shell._went = [];
+    data.act(row);
+    assert.deepEqual(j(shell._went), ['pages']);
+    assert.deepEqual(j(spy.seeded), ['hero']);
+    // A Map tab by its own prefix, and a bare prefix only opens the view.
+    data.q = 'glossary:';
+    assert.equal(data.rows[0].label, 'Open Glossary');
+    shell._went = []; spy.seeded.length = 0;
+    data.act(data.rows[0]);
+    assert.deepEqual(j(shell._went), ['map:glossary']);
+    assert.deepEqual(j(spy.seeded), []);
+  } finally { spy.restore(); }
+});
+
+test('search: carries the query into the Search view itself, with no seeding', () => {
+  const spy = spySeed();
+  try {
+    data.q = 'search:wayback';
+    shell._searched = [];
+    data.act(data.rows[0]);
+    assert.deepEqual(j(shell._searched), [{ q: 'wayback' }]);
+    assert.deepEqual(j(spy.seeded), []);
+  } finally { spy.restore(); }
+});
+
+test('a prefix that is also an estate repo short name stays an address', () => {
+  // me/tools is an estate repo, so tools: is its address head, not the Map's
+  // Tools tab.
+  data.q = 'tools:lib/gh-api.js';
+  assert.equal(data.sections[0].id, 'address');
+});
+
+test('session: lists matching sessions in place, above the row that opens Sessions', async () => {
+  const X = window.SessionIndex;
+  window.EstateSearch.reset();
+  FILES['state/sessions.json'] = { rows: [{ id: 'aaaa1111', day: '2026-08-02', ask: 'wayback urls' }] };
+  FILES['state/sessions-index/2026-08.json'] = X.buildShard({
+    aaaa1111: X.tokens('Can you use this api for the wayback urls? the archive prefix query'),
+  });
+  data.q = 'session:archive prefix';
+  await data.searchSessions('archive prefix');
+  const hits = data.rows.filter(r => r.kind === 'session');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].id, 'aaaa1111');
+  const last = data.rows[data.rows.length - 1];
+  assert.equal(last.kind, 'view-seed');
+  assert.equal(last.label, 'Filter Sessions for "archive prefix"');
+  data.q = 'session:nothing at all here';
+  await data.searchSessions('nothing at all here');
+  assert.ok(data.rows.some(r => r.label === 'No session holds it'));
+});
+
+test('an "All" row of a kind lane seeds its tab with the words typed', () => {
+  const spy = spySeed();
+  try {
+    data.q = 'skill:sa';
+    shell._went = [];
+    data.act(data.rows.find(r => r.key === 'skills-all'));
+    assert.deepEqual(j(shell._went), ['map:skills']);
+    assert.deepEqual(j(spy.seeded), ['sa']);
+    data.q = 'h:salt';
+    data.act(data.rows.find(r => r.key === 'h-all'));
+    assert.deepEqual(j(spy.seeded), ['sa', 'salt']);
+  } finally { spy.restore(); }
+});
+
+test('seedView types into the view box on screen and dispatches input', async () => {
+  const doc = window.document;
+  const box = doc.createElement('input');
+  box.setAttribute('data-find-input', '');
+  box.getClientRects = () => [{}];
+  let inputs = 0;
+  box.addEventListener('input', () => inputs++);
+  // Earlier cases acted on rows that seed for real; let their retries lapse.
+  await new Promise(r => setTimeout(r, 2600));
+  doc.body.append(box);
+  try {
+    data.seedView('hero');
+    await new Promise(r => setTimeout(r, 150));
+    assert.equal(box.value, 'hero');
+    assert.equal(inputs, 1);
+  } finally { box.remove(); }
 });

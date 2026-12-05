@@ -12,7 +12,7 @@
   boundaries.html: the Alignment program's map of who claims what in the text
   work. One row per item in boundaries.csv beside this file; one column per
   home project and web-tools program. A filled mark is the project whose folder
-  holds the item or the program whose `governs` list covers it (both measured by
+  holds the item or the program whose `watches` list covers it (both measured by
   boundaries-map.mjs); a ring is an entity that names it in its charter, README
   or index (recorded, with its basis); a dashed accent ring is a proposed move.
   Address params: ?item=<id> selects a row; ?show=several|unowned|proposed
@@ -26,7 +26,7 @@
       <h1 class="text-lg font-semibold">Text boundaries</h1>
       <span class="text-xs text-base-content/60 font-mono" x-text="rows.length + ' items · ' + ENT.length + ' claimants'"></span>
       <span class="ml-auto flex items-center gap-3 text-xs text-base-content/70">
-        <span class="flex items-center gap-1"><span class="inline-block size-3 rounded-full bg-base-content"></span>holds or governs</span>
+        <span class="flex items-center gap-1"><span class="inline-block size-3 rounded-full bg-base-content"></span>holds or watches</span>
         <span class="flex items-center gap-1"><span class="inline-block size-3 rounded-full border-2 border-base-content"></span>names</span>
         <span x-show="count('proposed')" class="flex items-center gap-1"><span class="inline-block size-3 rounded-full border-2 border-dashed border-accent"></span>proposed</span>
       </span>
@@ -99,7 +99,7 @@
               </li>
             </template>
             <li x-show="!current().program && !current().project" class="flex items-center gap-2 text-warning">
-              <i class="ph ph-warning-circle"></i><span>no program governs it</span>
+              <i class="ph ph-warning-circle"></i><span>no program watches it</span>
             </li>
           </ul>
           <p class="text-base-content/80" x-show="current().basis"><i class="ph ph-quotes mr-1"></i><span x-text="current().basis"></span></p>
@@ -179,7 +179,7 @@ function boundaries() {
     claims(r) {
       const out = [];
       if (r.project) out.push({ id: r.project, how: 'holds', verb: 'held by' });
-      if (r.program) out.push({ id: r.program, how: 'holds', verb: 'governed by' });
+      if (r.program) out.push({ id: r.program, how: 'holds', verb: 'watched by' });
       for (const id of (r.named_by || '').split(';').filter(Boolean)) out.push({ id, how: 'names', verb: 'named by' });
       if (r.proposed) out.push({ id: r.proposed, how: 'proposed', verb: 'proposed for' });
       return out.map(c => ({ ...c, label: (this.ENT.find(e => e.id === c.id) || { label: c.id }).label }));

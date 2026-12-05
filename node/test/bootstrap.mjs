@@ -25,26 +25,34 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-import jsdomPkg from 'jsdom';
 
-const { JSDOM } = jsdomPkg;
 const require = createRequire(import.meta.url);
 
+// jsdom loads on the first makeWindow() call, not with this file: about a
+// tenth of the files importing it need no window, and a warm import of jsdom
+// costs each of them about 340 ms.
+//
 // jsdom's MutationObserver.disconnect() keeps the observer's list of nodes,
 // and observe() appends to it. Alpine disconnects and observes again around
 // every DOM write, and each disconnect walks the whole list. No node is
 // observed after disconnect(), and the patch empties the list there.
 // jsdom-observer.test.mjs fails if the patch stops applying.
 export let observerPatched = false;
-try {
-  const { implementation: Observer } = require('jsdom/lib/jsdom/living/mutation-observer/MutationObserver-impl.js');
-  const disconnect = Observer.prototype.disconnect;
-  Observer.prototype.disconnect = function () { disconnect.call(this); this._nodeList = []; };
-  observerPatched = true;
-} catch {}
+let JSDOM;
+function loadJsdom() {
+  if (JSDOM) return JSDOM;
+  ({ JSDOM } = require('jsdom'));
+  try {
+    const { implementation: Observer } = require('jsdom/lib/jsdom/living/mutation-observer/MutationObserver-impl.js');
+    const disconnect = Observer.prototype.disconnect;
+    Observer.prototype.disconnect = function () { disconnect.call(this); this._nodeList = []; };
+    observerPatched = true;
+  } catch {}
+  return JSDOM;
+}
 // Re-exported, not defined: it lives in node/repo-root.mjs so a consumer that
 // needs no window, such as a git merge driver or a test, can have it without
-// this file's jsdom import.
+// this file's other imports.
 import { repoRoot } from '../repo-root.mjs';
 export { repoRoot };
 
@@ -145,12 +153,14 @@ export function loadKit(name, { window: w = {}, imports = KIT_IMPORTS, console: 
   // is gh-api.js's base64, on whatever window.GH the test has, or a bare one,
   // and the byte-count rule, window.Traffic.fmtBytes.
   if (!w.RepoAddress && file !== ADDRESS_KIT) new Function('window', readFileSync(ADDRESS_KIT, 'utf8'))(w);
+  if (!w.DocKinds && file !== DOC_KINDS_KIT) new Function('window', readFileSync(DOC_KINDS_KIT, 'utf8'))(w);
   if (file !== TRAFFIC_KIT) withTraffic(w);
   withBase64(w.GH ??= {});
   w.__kitReturn = new Function('window', 'console', src)(w, cons);
   return w;
 }
 const ADDRESS_KIT = path.join(repoRoot, 'lib', 'kits', 'repo-address.js');
+const DOC_KINDS_KIT = path.join(repoRoot, 'lib', 'kits', 'doc-kinds.js');
 const TRAFFIC_KIT = path.join(repoRoot, 'lib', 'kits', 'traffic.js');
 
 // The byte-count rule a view or kit reads at call time (window.Traffic.fmtBytes),
@@ -173,7 +183,7 @@ export function withTraffic(w) {
 // reads its own query string (?use= being the one that pins a preview ref).
 export function makeWindow({ html = '<!doctype html><html><body></body></html>',
                              url = 'https://localhost/test/' } = {}) {
-  const dom = new JSDOM(html, {
+  const dom = new (loadJsdom())(html, {
     runScripts: 'dangerously',
     pretendToBeVisual: true, // provides requestAnimationFrame + performance
     url,
@@ -297,10 +307,10 @@ export function captureAlpineErrors(Alpine) {
 // real dependency goes missing (see the `stub-hides-the-wiring` snag). The
 // address grammar is another: components read window.RepoAddress at call
 // time, since lib/kits/repo-address.js owns the owner/repo[@ref]:path grammar,
-// the assistant prefixes a branch label drops are window.AssistantMark's, a
+// a document's kind is window.DocKinds', the assistant prefixes a branch label drops are window.AssistantMark's, a
 // repository's mark is window.RepoMark's, and every byte count a view shows is
 // window.Traffic.fmtBytes'.
-const STANDING = ['lib/kits/repo-address.js', 'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/repo-mark.js', 'lib/kits/traffic.js'];
+const STANDING = ['lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/repo-mark.js', 'lib/kits/traffic.js'];
 
 // Import the real Alpine, register it on the window, run each component file
 // in the window realm (they hook 'alpine:init'), start Alpine, and let the

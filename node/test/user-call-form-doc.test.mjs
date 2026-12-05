@@ -485,3 +485,26 @@ test('forms mounted inside another scope keep their fields to themselves', async
   Alpine.destroyTree(outer);
   outer.remove();
 });
+
+// The Docs list's "Release all" on a branch releases each call without a
+// form (UserCallForm.releaseCall). It writes the line the form's Release
+// writes: every staged edit kept, any other standing kept as it stands, and
+// the kept edits as the patch, beside the call file.
+test('releaseCall records what the form\'s Release records, with no form mounted', async () => {
+  puts.length = 0;
+  const c = { ...CALL, open: true, _repo: STORE, _ref: 'main', _path: 'user-calls/c0ffee01-doc.json' };
+  const entry = await window.UserCallForm.releaseCall(c, { token: 't' });
+  assert.equal(puts.length, 1, 'one write');
+  const put = puts[0], line = JSON.parse(Buffer.from(put.body.content, 'base64').toString('utf8').trim().split('\n').pop());
+  assert.equal(put.repo, STORE);
+  assert.equal(put.path, 'contents/user-calls/c0ffee01-doc.answers.jsonl');
+  assert.equal(line.answer, '3 confirmed, 1 stale');
+  assert.deepEqual(line.decisions, [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'confirmed' },
+                                    { edit: 3, decision: 'stale' }, { edit: 4, decision: 'confirmed' }]);
+  assert.equal(line.call, STORE + ':user-calls/c0ffee01-doc.json');
+  assert.equal(line.file, 'me/widget:docs/x.md');
+  assert.equal(line.patch, 'PATCH docs/x.md ' + JSON.stringify('First.\n\nSecond.\n\nThird.\n\nFourth.\n'));
+  assert.equal(entry.answer, line.answer, 'it resolves to the line it wrote');
+  await assert.rejects(window.UserCallForm.releaseCall({ ...c, open: false }), /already answered/, 'an answered call is left alone');
+  assert.equal(puts.length, 1);
+});

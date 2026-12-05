@@ -19,7 +19,7 @@ window.Alpine = Alpine;
 await mountMap(window, Alpine);
 
 test('Context opens under Harness and derives question membership from the public inventory', async () => {
-  window.__shell = { mapTab: 'context', goMapTab: () => {} };
+  window.__app = { mapTab: 'context', goMapTab: () => {} };
   const el = window.document.createElement('div');
   el.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el);
@@ -59,20 +59,20 @@ test('Context opens under Harness and derives question membership from the publi
   const section = el.querySelector('section[x-show="mapTab===\'context\'"]');
   assert.ok(section, 'the Context section exists');
   assert.equal(section.querySelector('iframe'), null, 'the old embedded page is gone');
-  window.__shell = undefined;
+  window.__app = undefined;
 });
 
 async function contextState(query = '') {
   window.history.replaceState({}, '', '?view=map&tab=context' + query);
   // The shell owns the address; this one records what Context hands it.
-  window.__shell = { mapTab: 'context', mapCtx: {}, goMapTab: () => {}, setMapCtx(spec) { this.mapCtx = spec; } };
+  window.__app = { mapTab: 'context', mapCtx: {}, goMapTab: () => {}, setMapCtx(spec) { this.mapCtx = spec; } };
   const host = window.document.createElement('div');
   host.setAttribute('x-data', 'map()');
   window.document.body.appendChild(host);
   Alpine.initTree(host);
   await tick(3);
   return { state: Alpine.$data(host), host, close() {
-    Alpine.destroyTree(host); host.remove(); window.__shell = undefined;
+    Alpine.destroyTree(host); host.remove(); window.__app = undefined;
     window.history.replaceState({}, '', '/');
   } };
 }
@@ -106,7 +106,7 @@ test('The source table uses every registry source, including later additions and
     await state.showCtxTip(legacy.id, host.querySelector('[data-context-source="' + legacy.id + '"]'), true);
     await tick(2);
     const panel = host.querySelector('[data-context-inspector]');
-    assert.equal(window.__shell.mapCtx.ctxsource, legacy.id, 'a pinned panel is the source the address names');
+    assert.equal(window.__app.mapCtx.ctxsource, legacy.id, 'a pinned panel is the source the address names');
     // Each property is drawn as its whole scale, the source's own value lit.
     const lit = key => [...panel.querySelectorAll('[data-context-scale="' + key + '"] [aria-current="true"]')].map(e => e.textContent);
     assert.deepEqual(lit('evidence'), [vocab('evidence', 'none')]);
@@ -117,7 +117,7 @@ test('The source table uses every registry source, including later additions and
     assert.equal(panel.querySelector('[data-context-scale="sessions"]'), null, 'a source with no tally key has no sessions row');
     assert.doesNotMatch(panel.textContent, /tokens|Footprint/);
     state.closeCtxTip();
-    assert.equal(window.__shell.mapCtx.ctxsource, '', 'closing a pinned panel clears the address');
+    assert.equal(window.__app.mapCtx.ctxsource, '', 'closing a pinned panel clears the address');
   } finally { close(); }
 });
 
@@ -139,7 +139,7 @@ test('A question filters the one source table, and clearing it restores the comp
     assert.equal(state.ctxSpectraActive, null, 'picking a question does not select an arbitrary source');
     state.selectCtxSource(members[0].id);
     const id = state.ctxSpectraActive.id;
-    const address = window.__shell.mapCtx;
+    const address = window.__app.mapCtx;
     assert.equal(address.ctxtopic, 'askuserquestion'); assert.equal(address.ctxsource, id);
     assert.equal(address.ctxlens, '', 'the retired grouping key is cleared from the address');
     state.openCtxDeliveryTopic('askuserquestion');
@@ -174,7 +174,7 @@ test('Question paths separate a request from its material and never turn shared 
     assert.equal(prompt.from.id, 'hook-invoke-default');
     assert.equal(prompt.kind, 'prompts');
     assert.equal(prompt.triggers[0].event, 'SessionStart');
-    assert.match(prompt.triggers[0].matcher, /compact/);
+    assert.ok(prompt.triggers.some(t => /compact/.test(t.matcher)), 'it fires again after a compaction');
     assert.equal(reading.from.id, 'plugin-default');
     assert.equal(reading.kind, 'asks to read');
     assert.deepEqual([...reading.targets.map(r => r.id)].sort(), ['plugin-surfacing', 'plugin-writing']);
@@ -185,7 +185,7 @@ test('Question paths separate a request from its material and never turn shared 
     host.querySelector('[data-context-path-source="plugin-writing"]').click();
     await tick(2);
     assert.equal(state.ctxSpectraActive.id, 'plugin-writing');
-    assert.equal(window.__shell.mapCtx.ctxsource, 'plugin-writing');
+    assert.equal(window.__app.mapCtx.ctxsource, 'plugin-writing');
     state.openCtxDeliveryTopic('askuserquestion');
     assert.equal(state.ctxQuestionPaths.length, 0, 'a shared topic supplies no causal edges');
     assert.equal(state.ctxGroupedSources.length, state.ctxQuestion.rows.length);
@@ -264,8 +264,8 @@ test('Usage sorting keeps missing measurements distinct from zero and retains un
     state.setCtxSort('name');
     state.setCtxSort('usage');
     assert.equal(state.ctxSpectraActive.id, 'plugin-default');
-    assert.equal(window.__shell.mapCtx.ctxsort, 'usage');
-    assert.equal(window.__shell.mapCtx.ctxlens, '', 'the retired grouping key is never written');
+    assert.equal(window.__app.mapCtx.ctxsort, 'usage');
+    assert.equal(window.__app.mapCtx.ctxlens, '', 'the retired grouping key is never written');
   } finally { close(); }
 });
 
@@ -278,12 +278,12 @@ test('Source panels close in place and never carry an unrelated selection into a
     button.click();
     await tick(2);
     assert.equal(host.querySelectorAll('[data-context-inspector]').length, 1);
-    assert.equal(window.__shell.mapCtx.ctxsource, 'session-messages');
+    assert.equal(window.__app.mapCtx.ctxsource, 'session-messages');
     button.click();
     await tick(2);
     assert.equal(host.querySelectorAll('[data-context-inspector]').length, 0, 'a second click closes the pinned panel');
     assert.equal(host.querySelectorAll('[data-context-source-row]').length, count);
-    assert.equal(window.__shell.mapCtx.ctxsource, '');
+    assert.equal(window.__app.mapCtx.ctxsource, '');
     state.selectCtxSource('session-messages');
     state.openCtxDeliveryTopic('conventions-delivery');
     assert.equal(state.ctxSpectraActive, null, 'a source with no matching topic is not shown as part of a question');

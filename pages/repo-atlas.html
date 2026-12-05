@@ -74,13 +74,19 @@
   <div class="panel rounded-lg flex flex-wrap items-center gap-3 px-3 py-2 shrink-0">
     <div class="flex items-center gap-2 text-[15px] font-semibold" style="color:var(--ink)">
       <i class="ph ph-map-trifold text-lg" style="color:var(--cat-code)"></i>
-      Repo Atlas
+      <span id="pageTitle">Repo Atlas</span>
+    </div>
+    <div class="inline-flex items-center gap-1" role="group" aria-label="Atlas scope">
+      <button type="button" id="modeRepoBtn" class="chip cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold" aria-pressed="true">Repo</button>
+      <button type="button" id="modeConstBtn" class="chip inline-flex items-center gap-1 cursor-pointer text-[var(--ink-2)] bg-[var(--surface)] hover:border-black/25 hover:text-[var(--ink)] aria-pressed:bg-blue-600/10 aria-pressed:text-[var(--cat-code)] aria-pressed:border-blue-600/35 aria-pressed:font-semibold" aria-pressed="false">
+        <i class="ph ph-planet text-xs"></i>Constellation
+      </button>
     </div>
     <!-- data-slot names the unit slot an element fills (web-tools
          data/ui-units/codebook.md, "Slots"): the repo and ref boxes are the
          Atlas view's Selector, the file filter its Search box, the right rail
          its Filter rail, and the map its body. -->
-    <div class="flex items-center gap-1.5 min-w-0 max-w-full" data-slot="frame:selector">
+    <div id="repoSelectorGroup" class="flex items-center gap-1.5 min-w-0 max-w-full" data-slot="frame:selector">
       <input id="repoInput" class="field w-56 min-w-0 shrink" placeholder="owner/repo" spellcheck="false">
       <input id="refInput" class="field w-28 min-w-0 shrink" placeholder="ref (default)" spellcheck="false">
       <button id="goBtn" class="field cursor-pointer hover:border-black/20" data-title-tip="Load repo">
@@ -109,25 +115,31 @@
         <div class="font-semibold mt-2 mb-1.5" style="color:var(--ink)">Getting around</div>
         <table class="w-full" style="color:var(--ink-2)">
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click dir</td><td>zoom in (breadcrumbs / Backspace to go up)</td></tr>
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click file</td><td>select, details in the sidebar</td></tr>
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">dbl-click</td><td>open the file on GitHub</td></tr>
+          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click tile</td><td>select, details in the sidebar</td></tr>
+          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">dbl-click</td><td>open file on GitHub (or live repo in Constellation)</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">type rows</td><td>hover to preview, click to isolate a type</td></tr>
+          <tr><td class="pr-2 align-top whitespace-nowrap text-[var(--ink-3)]">Constellation</td><td>estate map + packfile, duplicate &amp; index hygiene</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Esc</td><td>clear search / filter / selection</td></tr>
         </table>
-        <div class="mt-2" style="color:var(--ink-3)">Any public repo works — paste <b>owner/name</b> above. For private repos or API rate limits, store a token as <code>localStorage.ghToken</code>. The URL tracks the view, so it's shareable.</div>
+        <div class="mt-2" style="color:var(--ink-3)">Any public repo works — paste <b>owner/name</b> above. For private repos, Constellation mode, or higher API limits, store a token as <code>localStorage.ghToken</code>. The URL tracks the view, so it's shareable.</div>
         <div class="mt-2" style="color:var(--ink-3)">Local files map too: drop a <b>folder or .zip</b> on the map, or use the <i class="ph ph-folder-open"></i> picker. Nothing uploads — it all stays in this tab.</div>
       </div>
     </div>
   </div>
 
   <!-- Breadcrumbs -->
-  <div class="flex items-center gap-1 px-1 text-[13px] shrink-0 min-h-6" id="crumbBar">
+  <div class="flex items-center gap-2 px-1 text-[13px] shrink-0 min-h-6" id="crumbBar">
+    <div id="constTabs" class="hidden flex items-center gap-1 overflow-x-auto" role="tablist" focusgroup="tablist nomemory" aria-label="Constellation views">
+      <button type="button" id="tabMap" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="true" focusgroupstart>Map</button>
+      <button type="button" id="tabHygiene" class="relative flex-none px-2.5 py-0.5 rounded-md text-xs text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-black/5 cursor-pointer aria-selected:text-[var(--ink)] aria-selected:after:content-[''] aria-selected:after:absolute aria-selected:after:inset-x-1.5 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-[var(--cat-code)]" role="tab" aria-selected="false">Hygiene</button>
+    </div>
+    <span id="constTabsSep" class="hidden text-[var(--grid)]">|</span>
     <span id="crumbs" class="flex items-center gap-1 flex-wrap"></span>
     <div class="grow"></div>
     <span id="truncBadge" class="chip hidden" style="color:#fab219; border-color:#fab21944">
       <i class="ph ph-warning"></i> tree truncated by API
     </span>
-    <span class="chip flex items-center gap-1.5" style="color:var(--ink-3)">
+    <span id="areaControl" class="chip flex items-center gap-1.5" style="color:var(--ink-3)">
       area
       <span id="wBytes" class="cursor-pointer font-semibold" style="color:var(--ink)">bytes</span>
       <span style="color:var(--grid)">|</span>
@@ -142,8 +154,12 @@
   </div>
 
   <!-- Main -->
-  <div class="flex gap-2 grow min-h-0">
-    <div id="mapWrap" class="panel rounded-lg grow relative overflow-hidden" data-pattern="figure">
+  <div id="mapPane" role="tabpanel" aria-labelledby="tabMap" class="flex gap-2 grow min-h-0">
+    <div id="mapWrap" class="panel rounded-lg grow relative overflow-hidden" data-pattern="figure" data-own-drop="files">
+      <!-- Lit while a file drag is over the map (dropHot, below). -->
+      <div id="dropHot" class="hidden absolute inset-3 z-30 rounded-lg border-2 border-dashed border-blue-500 bg-blue-500/10 items-center justify-center pointer-events-none">
+        <div class="flex flex-col items-center gap-2 text-blue-600 bg-white/90 rounded-lg px-4 py-3"><i class="ph ph-folder-simple-plus text-4xl"></i><span class="font-medium">Drop a folder or .zip to map it</span></div>
+      </div>
       <canvas id="map" class="absolute inset-0 w-full h-full"></canvas>
       <div id="overlayMsg" class="absolute inset-0 hidden items-center justify-center flex-col gap-2 text-sm" style="color:var(--ink-3)"></div>
     </div>
@@ -158,11 +174,15 @@
         <div id="typeRows" class="flex flex-col gap-0.5"></div>
       </div>
       <div class="panel rounded-lg p-3 grow min-h-0 flex flex-col">
-        <div class="text-[11px] uppercase tracking-wider mb-2 shrink-0" style="color:var(--ink-3)">Largest files here</div>
+        <div id="bigFilesTitle" class="text-[11px] uppercase tracking-wider mb-2 shrink-0" style="color:var(--ink-3)">Largest files here</div>
         <div id="bigFiles" class="flex flex-col gap-0.5 overflow-y-auto"></div>
       </div>
       <div class="panel rounded-lg p-3 hidden" id="selPanel"></div>
     </div>
+  </div>
+
+  <div id="hygienePane" role="tabpanel" aria-labelledby="tabHygiene" class="grow min-h-0 overflow-y-auto" hidden>
+    <div id="hygieneInner" class="flex flex-col gap-3 pb-4"></div>
   </div>
 </div>
 
@@ -215,8 +235,10 @@ const ghUrl = (kind, path) => window.RepoAddress.github[kind](S.repo, S.ref, pat
 // ── State ────────────────────────────────────────────────────────────────────
 const S = {
   repo: '', ref: '', defaultRef: '',
-  source: 'github',  // 'github' | 'local' (dropped/picked folder or zip)
+  source: 'github',  // 'github' | 'local' | 'constellation'
   localLabel: '',
+  constellation: null, // raw state/constellation-atlas.json payload
+  constellationTab: 'map', // 'map' | 'hygiene'
   root: null,        // full tree root node
   viewRoot: null,    // node currently mapped
   hover: null,       // { node, rect }
@@ -234,8 +256,56 @@ const S = {
 };
 
 const nodeWeight = n => S.weightMode === 'files'
-  ? (n.isDir ? n.fileCount : 1)
+  ? (n.isDir ? n.fileCount : (Number.isFinite(n.fileCount) ? n.fileCount : 1))
   : n.size;
+
+const CONSTELLATION_STORE = 'mehrlander/web-tools-private';
+const CONSTELLATION_REF = 'background';
+const CONSTELLATION_PATH = 'state/constellation-atlas.json';
+
+function setModeChrome(source) {
+  const isConst = source === 'constellation';
+  $('modeRepoBtn').setAttribute('aria-pressed', String(!isConst));
+  $('modeConstBtn').setAttribute('aria-pressed', String(isConst));
+  $('pageTitle').textContent = isConst ? 'Constellation Atlas' : 'Repo Atlas';
+  $('repoSelectorGroup').classList.toggle('hidden', isConst);
+  $('constTabs').classList.toggle('hidden', !isConst);
+  $('constTabsSep').classList.toggle('hidden', !isConst);
+  $('searchInput').placeholder = isConst ? 'filter repos / folders… (Esc clears)' : 'filter files… (Esc clears)';
+  if (!isConst) {
+    $('mapPane').hidden = false;
+    $('mapPane').classList.remove('hidden');
+    $('hygienePane').hidden = true;
+    $('hygienePane').classList.add('hidden');
+    $('areaControl').classList.remove('hidden');
+    $('exportBtn').classList.remove('hidden');
+  }
+}
+
+function setConstellationTab(tab) {
+  const next = tab === 'hygiene' ? 'hygiene' : 'map';
+  S.constellationTab = next;
+  const isMap = next === 'map';
+  $('tabMap').setAttribute('aria-selected', String(isMap));
+  $('tabMap').toggleAttribute('focusgroupstart', isMap);
+  $('tabHygiene').setAttribute('aria-selected', String(!isMap));
+  $('tabHygiene').toggleAttribute('focusgroupstart', !isMap);
+  $('mapPane').hidden = !isMap;
+  $('mapPane').classList.toggle('hidden', !isMap);
+  $('hygienePane').hidden = isMap;
+  $('hygienePane').classList.toggle('hidden', isMap);
+  $('areaControl').classList.toggle('hidden', !isMap);
+  $('exportBtn').classList.toggle('hidden', !isMap);
+  $('upBtn').classList.toggle('hidden', !isMap || !S.viewRoot?.parent);
+  $('crumbs').classList.toggle('hidden', !isMap);
+  if (isMap) {
+    requestAnimationFrame(() => S.root && buildScene());
+  } else {
+    hideTip();
+    renderHygiene();
+  }
+  updateUrl();
+}
 
 function dirByPath(path) {
   let n = S.root;
@@ -330,6 +400,7 @@ let sceneBufIdx = 0;
 function buildScene() {
   const wrap = $('mapWrap');
   const cssW = wrap.clientWidth, cssH = wrap.clientHeight;
+  if (cssW <= 0 || cssH <= 0) { S.base = null; return; }
   const dpr = window.devicePixelRatio || 1;
   MAP.width = Math.round(cssW * dpr);
   MAP.height = Math.round(cssH * dpr);
@@ -444,6 +515,9 @@ function drawFile(c, n, x, y, w, h) {
   }
   // labels: centered pair on big tiles, corner label on small ones
   const ink = LABEL_INK[n.cat];
+  const sub = S.weightMode === 'files' && Number.isFinite(n.fileCount)
+    ? n.fileCount.toLocaleString() + ' files'
+    : fmtBytes(n.size);
   if (w >= 90 && h >= 46) {
     c.textAlign = 'center';
     c.fillStyle = ink;
@@ -451,7 +525,7 @@ function drawFile(c, n, x, y, w, h) {
     c.fillText(fitText(c, n.name, w - 14), x + w / 2, y + h / 2 - 7);
     c.globalAlpha = 0.78;
     c.font = '11px system-ui, sans-serif';
-    c.fillText(fmtBytes(n.size), x + w / 2, y + h / 2 + 9);
+    c.fillText(sub, x + w / 2, y + h / 2 + 9);
     c.globalAlpha = 1;
     c.textAlign = 'left';
   } else if (w >= 36 && h >= 13) {
@@ -462,7 +536,7 @@ function drawFile(c, n, x, y, w, h) {
     if (h >= 26) {
       c.globalAlpha = 0.75;
       c.font = '10px system-ui, sans-serif';
-      c.fillText(fitText(c, fmtBytes(n.size), w - 8), x + 4, y + 22);
+      c.fillText(fitText(c, sub, w - 8), x + 4, y + 22);
       c.globalAlpha = 1;
     }
   }
@@ -536,7 +610,7 @@ function renderCrumbs() {
   ).join('');
   $('crumbs').querySelectorAll('.crumb').forEach(el =>
     el.onclick = () => { let t = S.viewRoot; for (let k = parts.length - 1; k > +el.dataset.i; k--) t = t.parent; setViewRoot(t); });
-  $('upBtn').classList.toggle('hidden', !S.viewRoot?.parent);
+  $('upBtn').classList.toggle('hidden', !S.viewRoot?.parent || (S.source === 'constellation' && S.constellationTab !== 'map'));
 }
 
 // The repo's own jump-over: the header's ref chip is where the atlas already
@@ -549,8 +623,25 @@ const repoGhUrl = () =>
     ? window.RepoAddress.github.tree(S.repo, S.ref)
     : window.RepoAddress.github.repo(S.repo);
 
+const constBlobUrl = () => window.RepoAddress.github.blob(CONSTELLATION_STORE, CONSTELLATION_REF, CONSTELLATION_PATH);
+
 function renderStats() {
   const r = S.root;
+  if (S.source === 'constellation') {
+    const c = S.constellation;
+    const stamp = String(c?.latest_committed_at || '').slice(0, 10) || 'background';
+    const repoCount = c?.totals?.repo_count ?? r?.dirCount ?? 0;
+    const fileCount = c?.totals?.file_count ?? r?.fileCount ?? 0;
+    const headBytes = c?.totals?.head_bytes ?? r?.size ?? 0;
+    $('statChips').innerHTML = r ? `
+      <span class="chip">${repoCount} repos</span>
+      <span class="chip">${fileCount.toLocaleString()} files</span>
+      <span class="chip">${fmtBytes(headBytes)}</span>
+      <a class="chip inline-flex items-center gap-1 hover:border-black/20 text-[var(--ink-2)]" target="_blank" rel="noopener"
+         data-title-tip="View ${esc(CONSTELLATION_PATH)} on GitHub (${esc(CONSTELLATION_REF)})"
+         href="${esc(constBlobUrl())}"><i class="ph ph-github-logo"></i>${esc(stamp)}</a>` : '';
+    return;
+  }
   const refChip = S.source === 'github'
     ? `<a class="chip inline-flex items-center gap-1 hover:border-black/20" target="_blank" rel="noopener"
           style="color:var(--ink-2)" data-title-tip="${esc(S.repo)} at ${esc(S.ref)} on GitHub"
@@ -565,6 +656,44 @@ function renderStats() {
 function renderViewStats() {
   const v = S.viewRoot;
   if (!v) return $('viewStats').innerHTML = '';
+  if (S.source === 'constellation') {
+    const totals = S.constellation?.totals || {};
+    if (v.isConstellation) {
+      const full = totals.local_full_clone_count ?? 0;
+      const part = totals.local_partial_clone_count ?? 0;
+      const rem = totals.remote_only_count ?? 0;
+      $('viewStats').innerHTML = `
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Scope</span><span class="text-[var(--ink)]">${esc(v.name)} (${v.dirCount} repos)</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">HEAD</span><span class="text-[var(--ink)]">${fmtBytes(v.size)}</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Files</span><span class="text-[var(--ink)]">${v.fileCount.toLocaleString()}</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Clones</span><span class="text-[var(--ink)]">${full} full · ${part} partial · ${rem} remote</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Past packs</span><span class="text-[var(--ink)]">${fmtBytes(totals.local_past_pack_bytes || 0)}</span></div>`;
+      return;
+    }
+    if (v.isRepo) {
+      const m = v.repoMeta || {};
+      const lc = m.local_clone || {};
+      const cloneKind = lc.present ? (lc.partial ? 'partial clone' : 'full clone') : 'remote-only';
+      const pk = lc.pack;
+      const packRow = pk
+        ? `<div class="flex justify-between"><span class="text-[var(--ink-3)]">History pack</span><span class="text-[var(--ink)]">${fmtBytes(pk.past_pack_bytes)} (${pk.history_ratio}x)</span></div>`
+        : '';
+      const pct = S.root && S.root.size ? fmtPct(v.size, S.root.size) : '—';
+      const ghRepoUrl = window.RepoAddress.github.repo(v.fullName);
+      $('viewStats').innerHTML = `
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Repo</span><span class="text-right break-all text-[var(--ink)]">${esc(v.fullName)} <a href="${esc(ghRepoUrl)}" target="_blank" rel="noopener" data-title-tip="Open repo on GitHub" class="text-[var(--ink-3)]"><i class="ph ph-arrow-square-out"></i></a></span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Kind</span><span class="text-[var(--ink)]">${esc(m.role || 'working')} · ${esc(m.visibility || '')}</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">HEAD</span><span class="text-[var(--ink)]">${fmtBytes(v.size)} <span class="text-[var(--ink-3)]">(${pct})</span></span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Files</span><span class="text-[var(--ink)]">${v.fileCount.toLocaleString()}</span></div>
+        <div class="flex justify-between"><span class="text-[var(--ink-3)]">Clone</span><span class="text-[var(--ink)]">${esc(cloneKind)}</span></div>
+        ${packRow}
+        <button type="button" id="openLiveRepoBtn" class="chip mt-1.5 inline-flex items-center justify-center gap-1 cursor-pointer hover:border-black/20 text-[var(--ink)]">
+          <i class="ph ph-map-trifold"></i> Open live Repo Atlas
+        </button>`;
+      $('openLiveRepoBtn').onclick = () => loadRepo(v.fullName);
+      return;
+    }
+  }
   const pct = S.root && S.root.size ? fmtPct(v.size, S.root.size) : '—';
   const ghLink = S.source === 'github'
     ? ` <a href="${esc(ghUrl('tree', v.path))}" target="_blank" data-title-tip="Open this folder on GitHub" style="color:var(--ink-3)"><i class="ph ph-arrow-square-out"></i></a>`
@@ -606,6 +735,32 @@ function renderTypes() {
 }
 
 function renderBigFiles() {
+  if (S.source === 'constellation' && S.viewRoot?.isConstellation) {
+    $('bigFilesTitle').textContent = 'Largest repos';
+    const repos = S.viewRoot.children
+      .filter(r => r.children.some(c => nodeVisible(c)))
+      .slice(0, 12);
+    $('bigFiles').innerHTML = repos.map((r, i) => {
+      const topCat = r.children[0]?.cat || 'other';
+      return `<div class="filerow flex items-center gap-2 px-1.5 py-1 text-xs" data-i="${i}">
+        <span class="inline-block w-2 h-2 rounded-sm shrink-0" style="background:${CATS[topCat].color}"></span>
+        <span class="truncate text-[var(--ink)]" data-title-tip="${esc(r.fullName)}">${esc(r.name)}</span>
+        <span class="grow"></span>
+        <span class="num shrink-0 text-[var(--ink-3)]">${fmtBytes(r.size)}</span>
+      </div>`;
+    }).join('') || `<div class="text-xs text-[var(--ink-3)]">no repos</div>`;
+    $('bigFiles').querySelectorAll('.filerow').forEach(el => {
+      const repo = repos[+el.dataset.i];
+      el.onclick = () => setViewRoot(repo);
+      el.onmouseenter = () => {
+        const rect = S.dirRects.get(repo);
+        if (rect) { S.hover = { node: repo, ...rect }; paint(); }
+      };
+      el.onmouseleave = () => { S.hover = null; paint(); };
+    });
+    return;
+  }
+  $('bigFilesTitle').textContent = S.source === 'constellation' ? 'Largest folders here' : 'Largest files here';
   const files = topFiles(S.viewRoot || { children: [] }, 12);
   $('bigFiles').innerHTML = files.map((f, i) => `
     <div class="filerow flex items-center gap-2 px-1.5 py-1 text-xs" data-i="${i}">
@@ -629,6 +784,27 @@ function renderSelection() {
   const p = $('selPanel');
   if (!S.selected) { p.classList.add('hidden'); return; }
   const f = S.selected;
+  if (f.isFolderSlice) {
+    const branch = f.parent?.repoMeta?.default_branch || 'main';
+    const treeHref = window.RepoAddress.github.tree(f.repoFullName, branch, f.folderPath);
+    p.classList.remove('hidden');
+    p.innerHTML = `
+      <div class="text-[11px] uppercase tracking-wider mb-2 text-[var(--ink-3)]">Selected folder</div>
+      <div class="text-[13px] break-all mb-1 text-[var(--ink)]">${esc(f.path)}</div>
+      <div class="text-xs num mb-2 text-[var(--ink-2)]">
+        ${fmtBytes(f.size)} · ${(f.fileCount || 0).toLocaleString()} files · ${fmtPct(f.size, S.viewRoot.size)} of view ·
+        <span style="color:${CATS[f.cat].color}">${CATS[f.cat].label}</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" id="selLiveRepoBtn" class="chip inline-flex items-center gap-1 cursor-pointer hover:border-black/20 text-[var(--ink)]">
+          <i class="ph ph-map-trifold"></i> live atlas
+        </button>
+        <a class="chip inline-flex items-center gap-1 hover:border-black/20 text-[var(--ink)]" target="_blank" rel="noopener"
+           href="${esc(treeHref)}"><i class="ph ph-github-logo"></i> GitHub</a>
+      </div>`;
+    $('selLiveRepoBtn').onclick = () => loadRepo(f.repoFullName, '', f.folderPath);
+    return;
+  }
   const link = S.source === 'github'
     ? `<a class="chip inline-flex items-center gap-1 hover:border-black/20" style="color:var(--ink)" target="_blank"
          href="${esc(ghUrl('blob', f.path))}">
@@ -754,13 +930,21 @@ let tipNode = null;
 
 function tipHtml(n) {
   const pct = S.weightMode === 'files'
-    ? (n.isDir ? fmtPct(n.fileCount, S.viewRoot.fileCount) : fmtPct(1, S.viewRoot.fileCount))
+    ? (n.isDir ? fmtPct(n.fileCount, S.viewRoot.fileCount) : fmtPct(Number.isFinite(n.fileCount) ? n.fileCount : 1, S.viewRoot.fileCount))
     : fmtPct(n.size, S.viewRoot.size);
-  return n.isDir
-    ? `<div style="color:var(--ink)" class="font-semibold mb-0.5">${esc(n.name)}/</div>
+  if (n.isDir) {
+    return `<div style="color:var(--ink)" class="font-semibold mb-0.5">${esc(n.name)}/</div>
        <div class="num">${fmtBytes(n.size)} · ${n.fileCount.toLocaleString()} files · ${pct} of view</div>
-       <div style="color:var(--ink-3)" class="mt-0.5">click to zoom in</div>`
-    : `<div style="color:var(--ink)" class="font-semibold mb-0.5">${esc(n.name)}</div>
+       <div style="color:var(--ink-3)" class="mt-0.5">click to zoom in</div>`;
+  }
+  if (n.isFolderSlice) {
+    return `<div class="font-semibold mb-0.5 text-[var(--ink)]">${esc(n.name)}</div>
+       <div class="break-all text-[var(--ink-3)]">${esc(n.path)}</div>
+       <div class="num mt-0.5">${fmtBytes(n.size)} · ${(n.fileCount || 0).toLocaleString()} files · ${pct} of view ·
+         <span style="color:${CATS[n.cat].color}">${CATS[n.cat].label}</span></div>
+       <div class="mt-0.5 text-[var(--ink-3)]">click to select · dbl-click for live Repo Atlas</div>`;
+  }
+  return `<div style="color:var(--ink)" class="font-semibold mb-0.5">${esc(n.name)}</div>
        <div class="break-all" style="color:var(--ink-3)">${esc(n.path)}</div>
        <div class="num mt-0.5">${fmtBytes(n.size)} · ${pct} of view ·
          <span style="color:${CATS[n.cat].color}">${CATS[n.cat].label}</span></div>`;
@@ -805,10 +989,14 @@ MAP.addEventListener('click', ev => {
   }
 });
 MAP.addEventListener('dblclick', ev => {
-  if (S.source !== 'github') return;
   const box = MAP.getBoundingClientRect();
   const hit = hitTest(ev.clientX - box.left, ev.clientY - box.top);
-  if (hit?.kind === 'file') {
+  if (!hit) return;
+  if (S.source === 'constellation' && hit.kind === 'file' && hit.node.isFolderSlice) {
+    loadRepo(hit.node.repoFullName, '', hit.node.folderPath);
+    return;
+  }
+  if (S.source === 'github' && hit.kind === 'file') {
     window.open(ghUrl('blob', hit.node.path), '_blank');
   }
 });
@@ -830,7 +1018,9 @@ document.addEventListener('click', ev => {
   }
 });
 $('exportBtn').onclick = () => {
-  const base = S.source === 'github' ? S.repo.replace('/', '-') : (S.localLabel || 'local');
+  const base = S.source === 'github'
+    ? S.repo.replace('/', '-')
+    : (S.source === 'constellation' ? (S.constellation?.owner || 'constellation') : (S.localLabel || 'local'));
   const name = `${base}-${(S.viewRoot?.path || 'root').replace(/\//g, '-')}.png`;
   // toBlob + object URL: no base64 copy of the canvas held in an attribute
   MAP.toBlob(b => {
@@ -880,15 +1070,27 @@ function updateUrl() {
   try {
     const p = new URLSearchParams(location.search);
     const set = (k, v) => v ? p.set(k, v) : p.delete(k);
-    set('repo', S.source === 'github' ? S.repo : '');
-    set('ref', S.source === 'github' && S.ref !== S.defaultRef ? S.ref : '');
-    // a local session's path would deep-link a fresh boot into the DEFAULT
-    // repo at a foreign path — keep it out of the shareable URL
-    set('path', S.source === 'github' ? S.viewRoot?.path : '');
+    if (S.source === 'constellation') {
+      set('mode', 'constellation');
+      set('tab', S.constellationTab === 'hygiene' ? 'hygiene' : '');
+      set('repo', '');
+      set('ref', '');
+      set('path', S.viewRoot?.path);
+    } else {
+      set('mode', '');
+      set('tab', '');
+      set('repo', S.source === 'github' ? S.repo : '');
+      set('ref', S.source === 'github' && S.ref !== S.defaultRef ? S.ref : '');
+      // a local session's path would deep-link a fresh boot into the DEFAULT
+      // repo at a foreign path — keep it out of the shareable URL
+      set('path', S.source === 'github' ? S.viewRoot?.path : '');
+    }
     set('q', S.search);
     set('cat', S.catFilter);
     set('area', S.weightMode === 'files' ? 'files' : '');
-    history.replaceState(null, '', location.pathname + '?' + p.toString() + location.hash);
+    if (location.protocol !== 'blob:') {
+      history.replaceState(null, '', location.pathname + '?' + p.toString() + location.hash);
+    }
   } catch {}
 }
 
@@ -909,6 +1111,7 @@ function loadLocalEntries(entries, label) {
   if (!entries.length) return overlay(`<i class="ph ph-warning text-2xl"></i><div>Nothing readable in that drop.</div>`);
   S.source = 'local'; S.localLabel = label;
   S.repo = ''; S.ref = ''; S.defaultRef = '';
+  setModeChrome('local');
   $('truncBadge').classList.add('hidden');
   S.selected = null; S.catFilter = null;
   S.root = window.treemap.buildTree(entries, label);
@@ -967,8 +1170,16 @@ async function loadZip(file) {
   }
 }
 
-$('mapWrap').addEventListener('dragover', ev => ev.preventDefault());
+// The map takes dropped files and folders only (data-own-drop="files" on
+// #mapWrap); a link or text drag passes through, to the app when framed.
+const fileDrag = ev => [...(ev.dataTransfer?.types || [])].includes('Files');
+// The map lights while a file drag is over it.
+const hot = on => { $('dropHot').classList.toggle('hidden', !on); $('dropHot').classList.toggle('flex', on); };
+$('mapWrap').addEventListener('dragover', ev => { if (fileDrag(ev)) { ev.preventDefault(); hot(true); } });
+$('mapWrap').addEventListener('dragleave', ev => { if (!$('mapWrap').contains(ev.relatedTarget)) hot(false); });
 $('mapWrap').addEventListener('drop', async ev => {
+  hot(false);
+  if (!fileDrag(ev)) return;
   ev.preventDefault();
   try {
     const items = [...(ev.dataTransfer?.items || [])];
@@ -997,6 +1208,7 @@ $('mapWrap').addEventListener('drop', async ev => {
 
 async function loadRepo(repo, ref, deepPath) {
   if (!repo || !repo.includes('/')) return overlay(`<i class="ph ph-warning text-xl"></i><div>Enter a repo as <b>owner/name</b></div>`);
+  setModeChrome('github');
   overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div>Loading ${esc(repo)}…</div>`);
   S.source = 'github';
   S.repo = repo; S.root = null; S.selected = null; S.catFilter = null;
@@ -1028,6 +1240,250 @@ async function loadRepo(repo, ref, deepPath) {
   }
 }
 
+function renderHygiene() {
+  const c = S.constellation;
+  if (!c) {
+    $('hygieneInner').innerHTML = `<div class="panel rounded-lg p-4 text-xs text-[var(--ink-3)]">No constellation snapshot loaded.</div>`;
+    return;
+  }
+  const owner = c.owner || 'mehrlander';
+  const totals = c.totals || {};
+  const dup = c.duplication || {};
+  const hyg = c.hygiene || {};
+  const repos = Array.isArray(c.repos) ? c.repos : [];
+  const bloatNames = new Set((hyg.history_bloat_repos || []).map(r => r.repo));
+
+  const packRepos = repos
+    .filter(r => r?.local_clone?.pack)
+    .sort((a, b) => (b.local_clone.pack.past_pack_bytes || 0) - (a.local_clone.pack.past_pack_bytes || 0));
+
+  const misplacedRows = [];
+  for (const r of repos) {
+    for (const m of (r.misplaced_candidates || [])) {
+      misplacedRows.push({ repo: r.name, fullName: r.full_name || `${owner}/${r.name}`, ...m });
+    }
+  }
+  misplacedRows.sort((a, b) => (b.media_bytes || 0) - (a.media_bytes || 0));
+
+  const unindexed = Array.isArray(hyg.unindexed_repos) ? hyg.unindexed_repos : [];
+  const staleIdx = Array.isArray(hyg.stale_index_entries) ? hyg.stale_index_entries : [];
+  const pairs = Array.isArray(dup.repo_pairs) ? dup.repo_pairs : [];
+  const topBlobs = (Array.isArray(dup.top_shared_blobs) ? dup.top_shared_blobs : []).slice(0, 15);
+
+  const wrapCls = 'overflow-auto max-w-full max-h-[360px] @container';
+  const tblCls = 'w-full border-separate border-spacing-0 text-xs @max-[520px]:block';
+  const theadCls = '@max-[520px]:hidden';
+  const tbodyCls = '@max-[520px]:block';
+  const trCls = '@max-[520px]:block @max-[520px]:mb-2.5 @max-[520px]:border @max-[520px]:border-[var(--hairline)] @max-[520px]:rounded-md @max-[520px]:p-1.5';
+  const thHeadCls = 'sticky top-0 z-10 bg-[var(--surface)] text-[var(--ink-3)] font-semibold text-left px-2 py-1.5 border-b border-[var(--hairline)] whitespace-nowrap';
+  const thRowCls = 'sticky left-0 bg-[var(--surface)] text-left font-semibold text-[var(--ink)] px-2 py-1.5 border-b border-[var(--hairline)] align-top @max-[520px]:block @max-[520px]:left-auto @max-[520px]:top-0 @max-[520px]:z-20 @max-[520px]:bg-[var(--plane)]';
+  const tdCls = 'px-2 py-1.5 border-b border-[var(--hairline)] align-top @max-[520px]:block @max-[520px]:border-b-0 @max-[520px]:py-0.5 @max-[520px]:before:content-[attr(data-label)_\':\'] @max-[520px]:before:mr-1.5 @max-[520px]:before:text-[var(--ink-3)] @max-[520px]:before:font-medium';
+
+  const openBtn = (fullName, label, folder = '') =>
+    `<button type="button" class="hyg-open-repo font-semibold hover:underline cursor-pointer text-left text-[var(--cat-code)]" data-repo="${esc(fullName)}" data-folder="${esc(folder)}">${esc(label)}</button>`;
+
+  const cards = `
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
+      <div class="panel rounded-lg p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">HEAD total</div>
+        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${fmtBytes(totals.head_bytes || 0)}</div>
+        <div class="text-xs num text-[var(--ink-3)]">${totals.repo_count || repos.length} repos · ${(totals.file_count || 0).toLocaleString()} files</div>
+      </div>
+      <div class="panel rounded-lg p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">History packs</div>
+        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${fmtBytes(totals.local_past_pack_bytes || 0)}</div>
+        <div class="text-xs num text-[var(--ink-3)]">vs ${fmtBytes(totals.local_head_pack_bytes || 0)} HEAD across ${totals.local_full_clone_count || 0} full clones</div>
+      </div>
+      <div class="panel rounded-lg p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">Duplicate excess</div>
+        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${fmtBytes(dup.duplicate_excess_bytes || 0)}</div>
+        <div class="text-xs num text-[var(--ink-3)]">${(dup.shared_blob_count || 0).toLocaleString()} shared blobs · ${pairs.length} pairs</div>
+      </div>
+      <div class="panel rounded-lg p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">Misplaced media</div>
+        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${misplacedRows.length}</div>
+        <div class="text-xs num text-[var(--ink-3)]">folders &ge;5 MB in working repos</div>
+      </div>
+      <div class="panel rounded-lg p-3">
+        <div class="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">Index drift</div>
+        <div class="text-lg font-semibold num mt-0.5 text-[var(--ink)]">${unindexed.length + staleIdx.length}</div>
+        <div class="text-xs num text-[var(--ink-3)]">${unindexed.length} unindexed · ${staleIdx.length} stale</div>
+      </div>
+    </div>`;
+
+  const packHtml = `
+    <div class="panel rounded-lg p-3">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Packfile history weight</div>
+        <span class="text-xs num text-[var(--ink-3)]">${packRepos.length} local clones with packs</span>
+      </div>
+      <div class="${wrapCls}" tabindex="0" role="region" aria-label="Packfile history weight">
+        <table class="${tblCls}">
+          <thead class="${theadCls}">
+            <tr>
+              <th class="${thHeadCls}">Repo</th>
+              <th class="${thHeadCls}">HEAD pack</th>
+              <th class="${thHeadCls}">Past pack</th>
+              <th class="${thHeadCls}">Ratio</th>
+              <th class="${thHeadCls}">Top past folders</th>
+            </tr>
+          </thead>
+          <tbody class="${tbodyCls}">
+            ${packRepos.map(r => {
+              const pk = r.local_clone.pack;
+              const topPast = (pk.top_past_folders || []).slice(0, 3)
+                .map(f => `${esc(f.folder)} (${fmtBytes(f.past_pack_bytes)})`).join(', ') || '—';
+              const flagged = bloatNames.has(r.name)
+                ? ' <span class="chip ml-1 text-orange-700 border-orange-500/40">bloat</span>' : '';
+              return `<tr class="${trCls}">
+                <th scope="row" class="${thRowCls}">${openBtn(r.full_name || `${owner}/${r.name}`, r.name)}${flagged}</th>
+                <td class="${tdCls} num whitespace-nowrap" data-label="HEAD pack">${fmtBytes(pk.head_pack_bytes || 0)}</td>
+                <td class="${tdCls} num whitespace-nowrap" data-label="Past pack">${fmtBytes(pk.past_pack_bytes || 0)}</td>
+                <td class="${tdCls} num whitespace-nowrap" data-label="Ratio">${esc(String(pk.history_ratio ?? '—'))}x</td>
+                <td class="${tdCls} text-[var(--ink-2)]" data-label="Top past folders">${topPast}</td>
+              </tr>`;
+            }).join('') || `<tr><td colspan="5" class="px-2 py-2 text-[var(--ink-3)]">No local pack statistics recorded.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  const dupHtml = `
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+      <div class="panel rounded-lg p-3">
+        <div class="text-xs font-semibold uppercase tracking-wider mb-2 text-[var(--ink)]">Cross-repo duplicate pairs</div>
+        <div class="${wrapCls}" tabindex="0" role="region" aria-label="Cross-repo duplicate pairs">
+          <table class="${tblCls}">
+            <thead class="${theadCls}">
+              <tr><th class="${thHeadCls}">Repos</th><th class="${thHeadCls}">Shared blobs</th><th class="${thHeadCls}">Shared bytes</th></tr>
+            </thead>
+            <tbody class="${tbodyCls}">
+              ${pairs.map(p => `<tr class="${trCls}">
+                <th scope="row" class="${thRowCls}">${openBtn(`${owner}/${p.repo_a}`, p.repo_a)} <span class="text-[var(--ink-3)]">&harr;</span> ${openBtn(`${owner}/${p.repo_b}`, p.repo_b)}</th>
+                <td class="${tdCls} num" data-label="Shared blobs">${(p.shared_blobs || 0).toLocaleString()}</td>
+                <td class="${tdCls} num" data-label="Shared bytes">${fmtBytes(p.shared_bytes || 0)}</td>
+              </tr>`).join('') || `<tr><td colspan="3" class="px-2 py-2 text-[var(--ink-3)]">No shared blobs across repos.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel rounded-lg p-3">
+        <div class="text-xs font-semibold uppercase tracking-wider mb-2 text-[var(--ink)]">Top shared blobs</div>
+        <div class="${wrapCls}" tabindex="0" role="region" aria-label="Top shared blobs">
+          <table class="${tblCls}">
+            <thead class="${theadCls}">
+              <tr><th class="${thHeadCls}">Size</th><th class="${thHeadCls}">Copies</th><th class="${thHeadCls}">Sample paths</th></tr>
+            </thead>
+            <tbody class="${tbodyCls}">
+              ${topBlobs.map(b => `<tr class="${trCls}">
+                <th scope="row" class="${thRowCls} num whitespace-nowrap">${fmtBytes(b.size || 0)}</th>
+                <td class="${tdCls} num whitespace-nowrap" data-label="Copies">${b.copies || 0}</td>
+                <td class="${tdCls} break-all text-[var(--ink-2)]" data-label="Sample paths">${(b.sample_paths || []).map(p => esc(p)).join('<br>')}</td>
+              </tr>`).join('') || `<tr><td colspan="3" class="px-2 py-2 text-[var(--ink-3)]">No shared blobs recorded.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+
+  const misplacedHtml = `
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-3">
+      <div class="panel rounded-lg p-3 xl:col-span-2">
+        <div class="text-xs font-semibold uppercase tracking-wider mb-2 text-[var(--ink)]">Misplaced media candidates</div>
+        <div class="${wrapCls}" tabindex="0" role="region" aria-label="Misplaced media candidates">
+          <table class="${tblCls}">
+            <thead class="${theadCls}">
+              <tr><th class="${thHeadCls}">Repo</th><th class="${thHeadCls}">Folder</th><th class="${thHeadCls}">Media bytes</th><th class="${thHeadCls}">Files</th><th class="${thHeadCls}">Largest file</th></tr>
+            </thead>
+            <tbody class="${tbodyCls}">
+              ${misplacedRows.map(m => `<tr class="${trCls}">
+                <th scope="row" class="${thRowCls}">${openBtn(m.fullName, m.repo, m.folder)}</th>
+                <td class="${tdCls} break-all" data-label="Folder">${esc(m.folder)}</td>
+                <td class="${tdCls} num whitespace-nowrap" data-label="Media bytes">${fmtBytes(m.media_bytes || 0)}</td>
+                <td class="${tdCls} num whitespace-nowrap" data-label="Files">${(m.media_files || 0).toLocaleString()}</td>
+                <td class="${tdCls} break-all text-[var(--ink-2)]" data-label="Largest file">${esc(m.largest_file || '')}${m.largest_size ? ` (${fmtBytes(m.largest_size)})` : ''}</td>
+              </tr>`).join('') || `<tr><td colspan="5" class="px-2 py-2 text-[var(--ink-3)]">None flagged.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel rounded-lg p-3 flex flex-col gap-3">
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Index &amp; clone status</div>
+        <div>
+          <div class="text-[11px] uppercase tracking-wider mb-1 text-[var(--ink-3)]">Missing from home/repos/index.md</div>
+          <div class="flex flex-wrap gap-1.5">${unindexed.map(name => `<span class="chip">${openBtn(`${owner}/${name}`, name)}</span>`).join('') || `<span class="text-xs text-[var(--ink-3)]">None</span>`}</div>
+        </div>
+        <div>
+          <div class="text-[11px] uppercase tracking-wider mb-1 text-[var(--ink-3)]">Stale entries in repos/index.md</div>
+          <div class="flex flex-wrap gap-1.5">${staleIdx.map(name => `<span class="chip text-[var(--ink-2)]">${esc(name)}</span>`).join('') || `<span class="text-xs text-[var(--ink-3)]">None</span>`}</div>
+        </div>
+        <div>
+          <div class="text-[11px] uppercase tracking-wider mb-1 text-[var(--ink-3)]">Local clone mix</div>
+          <div class="text-xs num text-[var(--ink-2)]">${totals.local_full_clone_count || 0} full · ${totals.local_partial_clone_count || 0} partial · ${totals.remote_only_count || 0} remote-only</div>
+        </div>
+      </div>
+    </div>`;
+
+  $('hygieneInner').innerHTML = cards + packHtml + dupHtml + misplacedHtml;
+  $('hygieneInner').querySelectorAll('.hyg-open-repo').forEach(btn => {
+    btn.onclick = () => loadRepo(btn.dataset.repo, '', btn.dataset.folder || '');
+  });
+}
+
+async function loadConstellation(prefetchedPayload, opts = {}) {
+  setModeChrome('constellation');
+  S.source = 'constellation';
+  S.repo = ''; S.ref = ''; S.defaultRef = '';
+  S.selected = null; S.catFilter = null;
+  $('truncBadge').classList.add('hidden');
+  overlay(`<i class="ph ph-circle-notch text-2xl animate-spin"></i><div>Loading constellation snapshot…</div>`);
+  try {
+    let payload = prefetchedPayload;
+    if (!payload) {
+      if (!window.TOKEN || window.TOKEN === '🎟️GitHubToken') {
+        throw Object.assign(new Error('No GitHub token'), { status: 401 });
+      }
+      const reg = new window.GH({ token: window.TOKEN, repo: CONSTELLATION_STORE, ref: CONSTELLATION_REF });
+      payload = JSON.parse((await reg.get(CONSTELLATION_PATH)).text);
+    }
+    S.constellation = payload;
+    S.root = window.treemap.buildConstellationTree(payload);
+    S.viewRoot = opts.path ? dirByPath(opts.path) : S.root;
+    overlay('');
+    renderStats();
+    setConstellationTab(opts.tab || 'map');
+    refresh();
+  } catch (e) {
+    console.error('loadConstellation:', e);
+    const hint = e?.status === 401 || e?.status === 404
+      ? 'Constellation snapshot lives in private mehrlander/web-tools-private@background. Sign in to Web Tools or store a token in localStorage.ghToken.'
+      : (e?.message || e);
+    S.constellation = null; S.root = null; S.viewRoot = null;
+    renderStats();
+    overlay(`<i class="ph ph-key text-2xl"></i><div class="max-w-sm text-center">${esc(String(hint))}</div>`);
+  }
+}
+
+$('modeRepoBtn').onclick = () => {
+  if (S.source !== 'constellation') return;
+  loadRepo($('repoInput').value.trim() || 'mehrlander/web-tools', $('refInput').value.trim());
+};
+$('modeConstBtn').onclick = () => {
+  if (S.source === 'constellation' && S.constellation) return;
+  loadConstellation();
+};
+$('tabMap').onclick = () => setConstellationTab('map');
+$('tabHygiene').onclick = () => setConstellationTab('hygiene');
+$('constTabs').addEventListener('keydown', ev => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+  ev.preventDefault();
+  const next = ev.key === 'Home' ? 'map'
+    : ev.key === 'End' ? 'hygiene'
+    : (S.constellationTab === 'map' ? 'hygiene' : 'map');
+  setConstellationTab(next);
+  $(next === 'map' ? 'tabMap' : 'tabHygiene').focus();
+});
+
 // deterministic driver for headless interaction tests (node/render, npm run shot --script)
 window.__atlas = {
   get S() { return S; },
@@ -1035,6 +1491,8 @@ window.__atlas = {
   isolate: cat => { S.catFilter = cat; refresh(); },
   find: q => { S.search = (q || '').toLowerCase(); $('searchInput').value = q || ''; refresh(); },
   loadLocal: (entries, label) => loadLocalEntries(entries, label),
+  loadConstellation: (payload, opts) => loadConstellation(payload, opts),
+  setConstellationTab: tab => setConstellationTab(tab),
   select: path => {
     let f = null;
     (function walk(n) { for (const c of n.children) { if (c.isDir) walk(c); else if (c.path === path) f = c; } })(S.root);
@@ -1049,14 +1507,23 @@ window.__atlas = {
   if (kitOk) bindKit();
   const ok = kitOk && await waitFor(() => window.GH);
   if (!ok) return overlay(`<i class="ph ph-warning text-2xl"></i><div>Boot timed out waiting for gh-api.js. Reload to retry${kitOk ? ', or drop a local folder / zip' : ''}.</div>`);
-  const p = new URLSearchParams(location.search);
-  const q = p.get('q') || '';
-  const cat = CATS[p.get('cat')] ? p.get('cat') : null;
+  const sp = new URLSearchParams(location.search);
+  const hp = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const param = k => sp.get(k) || hp.get(k) || '';
+  const q = param('q');
+  const cat = CATS[param('cat')] ? param('cat') : null;
   if (q) { $('searchInput').value = q; S.search = q.toLowerCase(); }
-  if (p.get('area') === 'files') setWeightMode('files');
-  await loadRepo(p.get('repo') || 'mehrlander/web-tools', p.get('ref') || '', p.get('path') || '');
-  // after load: loadRepo resets the category filter on every (re)load, which is
-  // right for manual repo switches but would eat the boot deep link
+  if (param('area') === 'files') setWeightMode('files');
+  const mode = param('mode');
+  const repoParam = param('repo');
+  const hasToken = Boolean(window.TOKEN && window.TOKEN !== '🎟️GitHubToken');
+  if (mode === 'constellation' || (mode !== 'repo' && !repoParam && hasToken)) {
+    await loadConstellation(null, { path: param('path'), tab: param('tab') || 'map' });
+  } else {
+    await loadRepo(repoParam || 'mehrlander/web-tools', param('ref'), param('path'));
+  }
+  // after load: loadRepo/loadConstellation resets the category filter on every
+  // (re)load, which is right for manual switches but would eat the boot deep link
   if (cat && S.root) { S.catFilter = cat; refresh(); }
 })();
 </script>
