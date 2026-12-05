@@ -16,7 +16,7 @@ substituting the current repo in URL templates.
   - 🛵 **Needs you:** Gives a task the assistant cannot itself do.
   - 👁️‍🗨️ **Have a look:** The session shows a page, a draft or a change for the reader's judgment.
   - ⌨️ **Take this:** Gives text, code, or other content intended for use outside the chat.
-  - ✍️ **Sign-off needed:** Documentation wording waits on the reader's approval, as [doc-craft's Review](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#review) describes.
+  - ✍️ **Sign-off needed:** Documentation wording waits on the reader's approval, as [documentation's Review](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#review) describes.
   - 🟠 **Attention:** A concrete problem must be settled before proceeding.
   - ⚪ **Standing by:** No work has been requested or implied yet.
   - 🟣 **Merged:** GitHub reports this branch merged. State what shipped in one line. Further edits go in a new PR.

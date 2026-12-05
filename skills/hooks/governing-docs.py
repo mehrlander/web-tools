@@ -7,7 +7,7 @@ asks it of each file a session changed, to count the edits still waiting on the
 owner's sign-off. Each loads it by path, since the hyphenated name cannot be
 imported.
 
-This docstring is the scope doc-craft's Review section points to. A file is
+This docstring is the scope the documentation skill's Review section points to. A file is
 documentation when it is Markdown and one of these holds:
 
   - its basename is CLAUDE.md, AGENTS.md or SKILL.md;
