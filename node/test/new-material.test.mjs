@@ -11,7 +11,8 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { candidates, guideLine } from '../new-material.mjs';
 
-const win = {};
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const win = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/new-material.js'), 'utf8'))(win);
