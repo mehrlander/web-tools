@@ -1,6 +1,6 @@
-# Wire it in: an example
+# Adding a point cleanly: an example
 
-From [doc-craft's General Principles](../SKILL.md#general-principles): one point added to existing text two ways.
+From [the documentation skill's General Principles](../SKILL.md#general-principles): one point added to existing text two ways.
 
 **The point to add.** `/tend prod` should also pick up a session whose last reply closed on ❇️ or 🟢.
 

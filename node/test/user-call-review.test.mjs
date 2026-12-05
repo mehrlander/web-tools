@@ -214,7 +214,7 @@ test('add keeps one open documentation call per document: refused, folded with -
   writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
   mkdirSync(path.join(dir, 'user-calls'));
   // An open call on the same document from another branch, and a closed one, which holds nothing.
-  writeFileSync(path.join(dir, 'user-calls', 'b0b0b0b0-first.json'), seed('b0b0b0b0-first', { file: 'o/r@claude/docs/docs:docs/x.md' }));
+  writeFileSync(path.join(dir, 'user-calls', 'b0b0b0b0-first.json'), seed('b0b0b0b0-first', { file: 'o/r@docs/docs:docs/x.md' }));
   writeFileSync(path.join(dir, 'user-calls', 'c0c0c0c0-done.json'), seed('c0c0c0c0-done', { status: 'closed' }));
   git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
   const store = ['--store', path.join(dir, 'user-calls')];

@@ -25,7 +25,8 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
 
 WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
 call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
-staging ref, refs/remotes/origin/claude/docs*, changes PATH against the default
+staging ref, refs/remotes/origin/docs/* (or the legacy
+refs/remotes/origin/claude/docs/*), changes PATH against the default
 branch and that branch has an open pull request. Both are read from local git
 objects: the store from its checkout's origin/main, the refs from their merge
 base. A missing store, a missing ref, or a ref with no merge base (a shallow
@@ -39,13 +40,13 @@ VERDICTS, and the exit status each gives:
   not-doc    0  not documentation
   ok         0  the branch holds PATH, or is PATH's folder branch
   new        0  PATH is not on the default branch and no other branch holds it
-  unstaged   0  no branch holds PATH; advice to stage it on its folder branch
+  unstaged   1  no branch holds PATH; stage it on its folder branch
   main       1  the branch is the default branch, or HEAD is detached
   elsewhere  1  another branch holds PATH
   double     1  more than one other branch holds PATH, or this branch and another
 
 A branch name that a folder branch would collide with as a ref (a folder
-`programs` beside an existing claude/docs/programs/...) is why the folder is
+`programs` beside an existing docs/programs/...) is why the folder is
 flattened rather than nested.
 """
 import hashlib
@@ -63,12 +64,17 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FOLDER_PREFIX = "claude/docs/"
-STAGING_REFS = "refs/remotes/origin/claude/docs"
+FOLDER_PREFIX = "docs/"
+# Staging branches lived under claude/docs/ until 2026-12; a branch there still
+# holds what it changes until its pull request closes. Drop LEGACY_PREFIX once
+# no claude/docs/ pull request is open.
+LEGACY_PREFIX = "claude/docs/"
+STAGING_PREFIXES = (FOLDER_PREFIX, LEGACY_PREFIX)
+STAGING_REFS = tuple("refs/remotes/origin/" + p for p in STAGING_PREFIXES)
 ESCAPE = "Doc-branch-approved"
 FETCH_EVERY = 6 * 3600
 RULES = "https://github.com/mehrlander/web-tools/blob/main/"
-REVIEW = RULES + "skills/doc-craft/SKILL.md#review"
+REVIEW = RULES + "skills/documentation/SKILL.md#review"
 
 # Pairs a test in web-tools' npm test requires to change together: (glob, glob,
 # test). A same-folder pair shares a folder branch already. A pair is named only
@@ -77,14 +83,14 @@ REVIEW = RULES + "skills/doc-craft/SKILL.md#review"
 COUPLED = [("programs/*/README.md", "programs/*/manager.md", "node/test/programs-manifest.test.mjs")]
 
 # The steps in force. Each line names the rule that owns it; this script states
-# no rule of its own beyond where to edit. {craft} is doc-craft, plus
-# skill-prefs for a SKILL.md.
+# no rule of its own beyond where to edit. {craft} is the documentation skill,
+# plus skill-prefs for a SKILL.md.
 STEPS = [
     ("Edit it only with the owner's specific permission for this file; adjacent work does not imply it. "
      "If nobody asked for this edit, say so and offer to revert.", "skills/peeves/peeves.csv (P30)"),
-    ("Follow {craft} for the wording.", "skills/doc-craft/SKILL.md"),
+    ("Follow {craft} for the wording.", "skills/documentation/SKILL.md"),
     ("Before offering it, run portable:peeves-critic to PASS and file one documentation user call per document.",
-     "skills/doc-craft/SKILL.md#review"),
+     "skills/documentation/SKILL.md#review"),
     ("Merge only after the owner approves the wording; a commit on the default branch needs "
      "Approved: <id> or Doc-change-approved: \"<their words>\" -> <path>.", "skills/hooks/commit-consent.py"),
 ]
@@ -169,7 +175,7 @@ class Checkout:
         self.notes = []
         self.blind = []     # what was not read, so holders may be unseen
         self.in_ci = False  # CI never reads the private store, by design
-        url = (git(root, "remote", "get-url", "origin") or "").strip()
+        url = (git(root, "remote", "get-url", "origin") or "").strip().replace("\\", "/")
         m = re.search(r"([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
         self.repo = f"{m.group(1)}/{m.group(2)}" if m else ""
         self.default = next((b for b in ("main", "master") if git(root, "rev-parse", "-q", "--verify",
@@ -225,8 +231,8 @@ class Checkout:
         if self._refs is not None:
             return self._refs
         self._refs, unread = {}, []
-        names = (git(self.root, "for-each-ref", "--format=%(refname)", STAGING_REFS + "*", STAGING_REFS + "/**")
-                 or "").split()
+        names = (git(self.root, "for-each-ref", "--format=%(refname)",
+                     *(r + g for r in STAGING_REFS for g in ("*", "/**"))) or "").split()
         try:
             with open(os.path.join(self.root, (git(self.root, "rev-parse", "--git-path", "shallow") or "").strip())) as fh:
                 grafts = set(fh.read().split())
@@ -279,9 +285,24 @@ class Checkout:
                               "so it still counts as holding what its staging ref changes.")
         return state
 
-    def holders(self, rel):
+    def inherited(self, rel, b, head):
+        """True when staging branch `b` carries `rel` as it stood at its merge
+        base with `head`: a branch stacked on the one being checked holds that
+        branch's own edits, not edits of its own."""
+        if not head:
+            return False
+        ref = f"refs/remotes/origin/{b}"
+        mb = (git(self.root, "merge-base", head, ref) or "").strip()
+        if not mb:
+            return False
+        at = lambda r: (git(self.root, "rev-parse", "-q", "--verify", f"{r}:{rel}") or "").strip()
+        return at(mb) == at(ref) != ""
+
+    def holders(self, rel, head=None):
         out = {b: [f"user call {i}" for i in ids] for b, ids in self.calls().get(rel, {}).items()}
         for b in self.refs().get(rel, []):
+            if self.inherited(rel, b, head):
+                continue
             state = self.open_pr(b)
             if state is not False:
                 out.setdefault(b, []).append("staging ref, open pull request" if state
@@ -325,6 +346,7 @@ def couplings(rel, root=None):
 
 def route(co, rel, branch=None, staged=False):
     """The route for `rel` in Checkout `co`, on `branch` (default: the checkout's)."""
+    rel = rel.replace("\\", "/")
     gd = co.cache.setdefault("engine", None) or load("governing_docs", os.path.join(HERE, "governing-docs.py"))
     co.cache["engine"] = gd
     basis = gd.documentation(co.root, rel, co.cache.setdefault("gd", {}), staged=staged)
@@ -333,7 +355,8 @@ def route(co, rel, branch=None, staged=False):
         r.update(verdict="not-doc", exit=0)
         return r
     branch = branch or co.branch()
-    holders = co.holders(rel)
+    head = getattr(co, "head", None) or ("HEAD" if branch and branch == co.branch() else None)
+    holders = co.holders(rel, head)
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
     r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
@@ -350,7 +373,7 @@ def route(co, rel, branch=None, staged=False):
         verdict, target = "new", branch
     else:
         verdict, target = "unstaged", here
-    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double") else 0)
+    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "unstaged") else 0)
     return r
 
 
@@ -387,7 +410,7 @@ def text(r, me=None):
         same = os.path.dirname(other) == os.path.dirname(rel)
         lines.append(f"{t} couples it with {other}" + ("; the folder branch carries both." if same
                                                          else "; stage both on one branch."))
-    craft = "doc-craft and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "doc-craft"
+    craft = "documentation and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "documentation"
     for i, (step, owner) in enumerate(STEPS, 1):
         lines.append(f"{i}. {step.format(craft=craft)} [{RULES}{owner.split(' ')[0]}]"
                      + (f" {owner.split(' ', 1)[1]}" if " " in owner else ""))
@@ -404,7 +427,7 @@ def checkout_of(path):
     while not os.path.isdir(d):
         d = os.path.dirname(d)
     root = (git(d, "rev-parse", "--show-toplevel") or "").strip()
-    return root, (os.path.relpath(os.path.abspath(path), root) if root else path)
+    return root, (os.path.relpath(os.path.abspath(path), root).replace("\\", "/") if root else path.replace("\\", "/"))
 
 
 def hook():
@@ -458,6 +481,7 @@ def ci(base, head, branch):
     co = Checkout(".")
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
     co.in_ci = True
+    co.head = head
     rows = [l.split("\t") for l in (git(co.root, "diff", "--name-status", "--find-renames", f"{base}...{head}")
                                     or "").splitlines()]
     msgs = git(co.root, "log", "--format=%B", f"{base}..{head}") or ""
@@ -523,7 +547,7 @@ def fetch():
         # a merge base; a full clone is not made shallow.
         shallow = (git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true"
         subprocess.Popen(["git", "-C", root, "fetch", "-q", *(["--shallow-since=30.days.ago"] if shallow else []),
-                          "origin", "main", f"+refs/heads/claude/docs*:{STAGING_REFS}*"],
+                          "origin", "main", *(f"+refs/heads/{p}*:refs/remotes/origin/{p}*" for p in STAGING_PREFIXES)],
                          start_new_session=True, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:

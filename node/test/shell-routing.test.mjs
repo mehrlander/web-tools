@@ -127,24 +127,28 @@ test('the second key rides along, for the views that carry one', () => {
     ['state', (s) => { s.stateItem = 'sessions'; }, 'item', 'sessions'],
     ['search', (s) => { s.searchSeed = { q: 'tracker', mode: 'names' }; }, 'sq', 'tracker'],
     ['map', (s) => { s.mapTab = 'showing'; }, 'tab', 'showing'],
-    ['branches', (s) => { s.detailSpec = 'mehrlander/web-tools@main'; }, 'detail', 'mehrlander/web-tools@main'],
+    ['branches', (s) => { s.detailSpec = 'mehrlander/web-tools@main'; }, 'item', 'mehrlander/web-tools@main', (r) => r.detailSpec],
     ['branches', (s) => { s.deckSpec = 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'; }, 'branches', 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'],
-    ['calls', (s) => { s.waitingCall = '2708d02c-close-four-tasks'; }, 'call', '2708d02c-close-four-tasks'],
+    ['calls', (s) => { s.waitingCall = '2708d02c-close-four-tasks'; }, 'item', '2708d02c-close-four-tasks', (r) => r.waitingCall],
+    ['sessions', (s) => { s.sessionSpec = '2bf8fcae'; }, 'item', '2bf8fcae', (r) => r.sessionSpec],
+    ['sessions', (s) => { s.sessionSpec = '2bf8fcae'; s.sessionPlace = { tab: 'turns', at: '2026-12-02T18:59:00Z' }; }, 'itemtab', 'turns', (r) => r.sessionPlace.tab],
+    ['sessions', (s) => { s.sessionSpec = '2bf8fcae'; s.sessionPlace = { tab: 'turns', at: '2026-12-02T18:59:00Z' }; }, 'at', '2026-12-02T18:59:00Z', (r) => r.sessionPlace.at],
+    ['calls', (s) => { s.waitingGroup = 'branch'; }, 'group', 'branch'],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
   ];
-  for (const [view, seed, key, want] of cases) {
+  for (const [view, seed, key, want, read] of cases) {
     const { shell: s } = makeShell({ browserStore: {
       repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
     s.view = view;
     seed(s);
     const qs = s.deepLinkParams(new URLSearchParams()).toString();
     const { shell: reopened } = makeShell({ search: '?' + qs, browserStore: { repo: '' } });
-    // `detail` is read off the location directly rather than through parseUrl,
+    // An open record (`read`) is read off the location directly rather than through parseUrl,
     // because deepLinkParams rebuilds the query from a whitelist and would
     // erase an incoming value before the estate read it. Assert the field the
     // shell actually seeds, which is what the deep link depends on.
-    const got = key === 'detail' ? reopened.detailSpec : key === 'branches' ? reopened.deckSpec : reopened.parseUrl()[key];
+    const got = read ? read(reopened) : key === 'branches' ? reopened.deckSpec : reopened.parseUrl()[key];
     assert.equal(got, want, `?view=${view}&${key}= did not survive the round trip`);
   }
 });
@@ -546,11 +550,11 @@ test('a row landing round-trips with its file and clears on the next open', () =
 });
 
 // openBranchSpec is how any view hands a branch to Activity's takeover. The
-// estate mounts lazily and reads `&detail=` only at mount, so from a view that
+// estate mounts lazily and reads `&item=` only at mount, so from a view that
 // has not mounted it the address IS the hand-off. It once wrote the address
 // beside goBranches, whose whitelist rebuild erased it: from Waiting the link
 // landed on the plain branch list (measured headless 2026-10-06).
-test('a branch opened from another view keeps its &detail= through the sync', () => {
+test('a branch opened from another view keeps its &item= through the sync', () => {
   const { shell: s, history: h, events } = makeShell({ search: '?view=waiting',
     browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
   const urls = [];
@@ -560,7 +564,7 @@ test('a branch opened from another view keeps its &detail= through the sync', ()
   s.openBranchSpec('mehrlander/web-tools', 'claude/x');
   const last = new URLSearchParams(String(urls.at(-1) || '').split('?')[1] || '');
   assert.equal(last.get('view'), 'branches');
-  assert.equal(last.get('detail'), 'mehrlander/web-tools@claude/x', 'the address the estate reads at mount');
+  assert.equal(last.get('item'), 'mehrlander/web-tools@claude/x', 'the address the estate reads at mount');
   assert.ok(events.some((e) => e.type === 'web-tools:open-branch-detail'), 'a mounted estate is told too');
 });
 
@@ -577,4 +581,82 @@ test('a routed Branches address reseeds the deck and asks the estate to reopen i
   assert.equal(s.deckSpec, deck, 'the deck named by the routed address');
   assert.ok(events.some(e => e.type === 'web-tools:restore-branches'), 'the estate is asked to read the address');
   assert.match(s.deepLinkParams().toString(), /branches=/, 'and the address keeps the deck');
+});
+
+// ── The open record's keys (docs/APP.md, Addresses) ─────────────────────────
+//
+// Every view names its open record with `&item=`, the record's tab with
+// `&itemtab=` and a turn inside a session with `&at=` (record-addresses-j78nq4,
+// questions 1 to 3, 2026-12-04). Branches, Sessions and Calls stamped
+// `detail`, `session` and `call` before then, and the session panel's tab
+// arrived as `pane`; links carrying those are out there, so each still lands
+// and leaves carrying the shared key.
+test('an address with a view\'s older record key lands on the record and leaves with &item=', async () => {
+  const cases = [
+    ['?view=branches&detail=me/tools@claude/x', (s) => s.detailSpec, 'me/tools@claude/x'],
+    ['?view=calls&call=2708d02c-close', (s) => s.waitingCall, '2708d02c-close'],
+    ['?view=waiting&call=2708d02c-close', (s) => s.waitingCall, '2708d02c-close'],
+    ['?view=sessions&session=2bf8fcae', (s) => s.sessionSpec, '2bf8fcae'],
+    ['?view=sessions&item=2bf8fcae', (s) => s.sessionSpec, '2bf8fcae'],
+  ];
+  for (const [search, field, want] of cases) {
+    const { shell: s } = makeShell({ search });
+    assert.equal(field(s), want, 'seeded from ' + search);
+    s.view = s.parseUrl().view;
+    const p = s.deepLinkParams(new URLSearchParams(search));
+    assert.equal(p.get('item'), want, search + ' leaves with &item=');
+    for (const old of ['detail', 'call', 'session']) assert.equal(p.has(old), false, search + ' drops &' + old + '=');
+  }
+});
+
+test('a session\'s tab rides &itemtab= (read from &pane=) and its turn &at=, on Turns alone', () => {
+  const T = '2026-12-02T18:59:00Z';
+  const stamp = (search) => {
+    const { shell: s } = makeShell({ search });
+    s.view = 'sessions';
+    return s.deepLinkParams(new URLSearchParams(search));
+  };
+  let p = stamp('?view=sessions&session=2bf8fcae&pane=turns&at=' + T);
+  assert.equal(p.get('item'), '2bf8fcae');
+  assert.equal(p.get('itemtab'), 'turns');
+  assert.equal(p.get('at'), T);
+  p = stamp('?view=sessions&item=2bf8fcae&itemtab=overview&at=' + T);
+  assert.equal(p.get('itemtab'), 'overview');
+  assert.equal(p.has('at'), false, 'a turn rides only with the Turns tab');
+  p = stamp('?view=sessions&itemtab=turns&at=' + T);
+  assert.equal(p.has('itemtab'), false, 'no session open, no record tab');
+  assert.equal(p.has('at'), false);
+});
+
+// The Sessions view's Repos tab named its repo with `&item=` before the
+// convention, so there a session open over the tab keeps `&session=`.
+test('on the Sessions Repos tab, &item= stays the repo and an open session keeps &session=', () => {
+  const search = '?view=sessions&tab=repos&item=home&session=2bf8fcae';
+  const { shell: s } = makeShell({ search });
+  assert.equal(s.sessionReposItem, 'home');
+  assert.equal(s.sessionSpec, '2bf8fcae');
+  s.view = 'sessions';
+  const p = s.deepLinkParams(new URLSearchParams(search));
+  assert.equal(p.get('item'), 'home');
+  assert.equal(p.get('session'), '2bf8fcae');
+});
+
+// The guard on that convention (record-addresses-j78nq4, question 5): no
+// VIEWS row stamps a record under a key of its own. `detail`, `call` and
+// `pane` are read on arrival only. `session` is stamped in two places alone:
+// the Calls view's session filter, which names no open record, and a session
+// open over the Sessions Repos tab, where `item` is the tab's repo.
+test('no view stamps its open record under a key of its own', () => {
+  const RETIRED = ['detail', 'call', 'pane'];
+  const SESSION_OK = new Set(['calls', 'sessions']);
+  for (const row of shell.VIEWS) {
+    const src = String(row.stamp || '');
+    const keys = [...src.matchAll(/p\.set\(\s*(?:'([^']+)'|[^,]*\?\s*'([^']+)'\s*:\s*'([^']+)')/g)]
+      .flatMap((m) => [m[1], m[2], m[3]]).filter(Boolean);
+    for (const k of RETIRED) assert.ok(!keys.includes(k), `${row.key} stamps &${k}=; an open record rides &item=`);
+    if (keys.includes('session')) assert.ok(SESSION_OK.has(row.key), `${row.key} stamps &session=; an open session rides &item=`);
+  }
+  // The pattern reads the conditional stamp, so the guard sees the Repos-tab case.
+  const sessions = shell.VIEWS.find((r) => r.key === 'sessions');
+  assert.match(String(sessions.stamp), /'session' : 'item'/);
 });

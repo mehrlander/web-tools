@@ -70,16 +70,23 @@ test('a modified documentation file is refused without a trailer, and passes wit
   assert.equal(yes.status, 0, yes.err);
 });
 
-test('on a branch, a modified document passes, with a reminder that the merge waits on approval', () => {
-  // The owner reviews wording as a commit and approves it before the merge, so
-  // the commit itself is not where the gate stands.
+test('on the folder branch, a modified document passes, with a reminder that the merge waits on approval; non-folder branches refuse without Doc-branch-approved', () => {
+  // The owner reviews wording as a commit on the folder branch and approves it
+  // before the merge. Non-folder branches refuse unless Doc-branch-approved is given.
   const seed = { [DOC]: '# Thing\n\nOne.\n' };
   const stage = { [DOC]: '# Thing\n\nTwo.\n' };
-  const out = gate(seed, stage, 'Revise the thing\n', 'claude/revise-thing');
+  const out = gate(seed, stage, 'Revise the thing\n', 'docs/docs');
   assert.equal(out.status, 0, out.err);
   assert.match(out.err, /documentation changed: docs\/thing\.md/);
-  assert.match(out.err, /doc-craft/);
+  assert.match(out.err, /documentation/);
   assert.match(out.err, /Merge only after the owner approves the wording/);
+
+  const wrongBranch = gate(seed, stage, 'Revise the thing\n', 'claude/revise-thing');
+  assert.equal(wrongBranch.status, 1, 'unstaged doc edit on a non-folder branch is refused');
+  assert.match(wrongBranch.err, /stage edits on the folder branch/);
+
+  const escaped = gate(seed, stage, 'Revise the thing\n\nDoc-branch-approved: "keep on work branch" -> docs/thing.md\n', 'claude/revise-thing');
+  assert.equal(escaped.status, 0, escaped.err);
 
   // A detached HEAD can be pushed straight to main, so it is held as main is.
   const loose = gate(seed, stage, 'Revise the thing\n', 'detached');

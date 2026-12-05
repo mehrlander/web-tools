@@ -1,6 +1,8 @@
 // alpineComponents/docs-held.js — the Calls view's Docs list: one group per
-// folder, the head speaking for the folder's staging branch, and a call held
-// anywhere else marked "Not on its folder branch" and counted as flagged.
+// folder by default, the head speaking for the folder's staging branch, and a
+// call held anywhere else marked "Not on its folder branch" and counted as
+// flagged. The grouping is drawn through kits/list-facets.js: folder a
+// removable label, up to two facets, flat as none, all in the address.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeWindow, startAlpine } from './bootstrap.mjs';
@@ -8,24 +10,31 @@ import { makeWindow, startAlpine } from './bootstrap.mjs';
 const call = (id, file, extra = {}) => ({ id, kind: 'documentation', open: true, file, base: 'main',
   question: 'Apply edits to ' + file + '?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }], ...extra });
 const CALLS = [
-  call('c1', 'mehrlander/web-tools@claude/docs/docs.forms:docs/forms/README.md'),
+  call('c1', 'mehrlander/web-tools@docs/docs.forms:docs/forms/README.md'),
   call('c2', 'mehrlander/web-tools@claude/docs-old-topic:docs/forms/kinds.md'),
-  call('c3', 'mehrlander/web-tools@claude/docs/root:CLAUDE.md'),
+  call('c3', 'mehrlander/web-tools@docs/root:CLAUDE.md'),
   call('c4', 'mehrlander/web-tools@claude/some-feature:skills/x/SKILL.md'),
   call('c5', 'acme/other@claude/whatever:README.md'),
 ];
 const ACTIVITY = { 'mehrlander/web-tools': {
-  openPRs: [{ head: 'claude/docs/docs.forms', number: 12, draft: true, title: 'Docs held: docs/forms', aheadBy: 2, behindBy: 5, firstDate: '2026-11-30T08:00:00Z' },
+  openPRs: [{ head: 'docs/docs.forms', number: 12, draft: true, title: 'Docs held: docs/forms', aheadBy: 2, behindBy: 5, firstDate: '2026-11-30T08:00:00Z' },
             { head: 'claude/some-feature', number: 30, draft: false, title: 'A feature' }],
   branchPRs: [] } };
 
 const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-data="docsHeld(window.cfg)"></div></body></html>` });
 window.TOKEN = 'tkn';
-window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store' };
+window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', onAnswer: (id) => window.cfgAnswer(id) };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+const released = [], answered = [];
+window.UserCallForm = { releaseCall: async (c) => {
+  released.push(c.id);
+  if (c.id === 'c7') throw new Error('the file moved');
+  return { answer: '1 confirmed' };
+} };
+window.cfgAnswer = (id) => answered.push(id);
 window.GH = class { static FRESH = {}; async get() { throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/alpineComponents/docs-held.js']);
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -33,13 +42,19 @@ for (let i = 0; i < 50 && (data.loading || !el.querySelector('[data-docs-row]'))
 
 test('a folder maps to its staging branch as doc-route.py names it', () => {
   const D = window.DocsHeld;
-  assert.equal(D.folderBranch('docs/forms'), 'claude/docs/docs.forms');
-  assert.equal(D.folderBranch(''), 'claude/docs/root', 'the repo root');
+  assert.equal(D.folderBranch('docs/forms'), 'docs/docs.forms');
+  assert.equal(D.folderBranch(''), 'docs/root', 'the repo root');
+  assert.equal(D.kindOf('claude/docs/docs.forms'), 'folder', 'a legacy folder branch is still one');
+  assert.equal(D.branchLabel('claude/docs/docs.forms'), 'docs/forms/');
+  assert.equal(D.kindOf('claude/docs-old-topic'), 'held');
 });
 
-test('the list groups by folder, with no branch or kind toggle', () => {
+test('the list groups by folder until the reader picks branch', () => {
+  assert.equal(data.group, 'folder');
   assert.deepEqual(Array.from(data.groups, (g) => g.label).sort(), ['/', '/', 'docs/forms/', 'skills/x/'], 'each repo\'s root its own group');
-  assert.equal(el.querySelector('[aria-label="Group by"]'), null, 'no group-by toggle');
+  assert.ok(el.querySelector('[data-group-on="folder"]'), 'folder is a removable label in the Group row');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-group-off]'), (b) => b.dataset.groupOff), ['branch', 'top', 'repo'], 'the facets that can be added');
+  assert.equal(el.querySelector('[data-docs-release-all]'), null, 'a folder head offers no release: its calls sit on several branches');
   const forms = data.groups.find((g) => g.label === 'docs/forms/');
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2'], 'a folder holds its calls from every branch');
 });
@@ -49,7 +64,7 @@ test('a folder head carries its staging branch\'s pull request while a call is h
   assert.equal(forms.pr?.number, 12);
   assert.equal(forms.drift, '↑2 ↓5');
   const skills = data.groups.find((g) => g.label === 'skills/x/');
-  assert.equal(skills.pr, null, 'no call on claude/docs/skills.x, so the head names no branch');
+  assert.equal(skills.pr, null, 'no call on docs/skills.x, so the head names no branch');
   assert.equal(skills.branchHref, '');
 });
 
@@ -57,12 +72,131 @@ test('a call off its folder branch is marked, named in the tip, and flagged', ()
   const row = (id) => data.rows.find((r) => r.id === id);
   const flag = (id) => row(id).flags.find((f) => f.key === 'offbranch');
   assert.equal(flag('c1'), undefined, 'on its folder branch');
-  assert.equal(flag('c3'), undefined, 'the root on claude/docs/root');
-  assert.match(flag('c2').tip, /claude\/docs\/docs\.forms.*held on claude\/docs-old-topic/);
+  assert.equal(flag('c3'), undefined, 'the root on docs/root');
+  assert.match(flag('c2').tip, /docs\/docs\.forms.*held on claude\/docs-old-topic/);
   assert.match(flag('c4').tip, /held on claude\/some-feature, pull request #30/, 'its open pull request named');
   assert.equal(flag('c5'), undefined, 'a repo that does not stage by folder is never marked');
   assert.equal(data.flaggedCount, 2, 'Flagged counts the off-branch calls');
   data.flagOnly = true;
   assert.deepEqual(Array.from(data.shown, (r) => r.id).sort(), ['c2', 'c4']);
   data.flagOnly = false;
+});
+
+test('by branch, one group per repo@branch, largest first, the sort kept inside, and the choice remembered', async () => {
+  CALLS.push(call('c6', 'mehrlander/web-tools@claude/docs-old-topic:docs/forms/more.md', { edits: [{ from: 'a', to: 'a b c d e f' }] }),
+             call('c7', 'mehrlander/web-tools@claude/docs-old-topic:docs/other.md'));
+  await data.load(true);
+  el.querySelector('[data-group-on="folder"]').click();
+  await tick();
+  assert.equal(data.group, 'none', 'folder taken away leaves the list flat');
+  el.querySelector('[data-group-off="branch"]').click();
+  await tick();
+  assert.equal(data.group, 'branch');
+  assert.equal(window.localStorage.getItem('web-tools:docs-held:group'), 'branch');
+  assert.deepEqual(Array.from(data.groups, (g) => g.label + ' ' + g.rows.length),
+    ['docs-old-topic 3', 'docs/docs.forms 1', 'docs/root 1', 'some-feature 1', 'whatever 1'], 'claude/ dropped, largest first, then by name');
+  const old = data.groups[0];
+  assert.equal(old.tip, 'mehrlander/web-tools@claude/docs-old-topic');
+  assert.equal(data.groups.find((g) => g.label === 'some-feature').pr?.number, 30, 'the branch\'s own pull request');
+  data.sort = 'small';
+  await tick();
+  assert.deepEqual(Array.from(data.groups[0].rows, (r) => r.id), ['c2', 'c7', 'c6'], 'smallest change first within the group');
+  data.sort = 'new';
+  await tick();
+});
+
+test('Release all asks first, then releases each call in turn, leaving a failure on its row', async () => {
+  const head = () => el.querySelector('[data-docs-group="mehrlander/web-tools@claude/docs-old-topic"]');
+  head().querySelector('[data-docs-release-all]').click();
+  await tick();
+  assert.deepEqual(released, [], 'nothing is released on the first tap');
+  head().querySelector('[data-docs-release-confirm]').click();
+  for (let i = 0; i < 50 && data.rel['mehrlander/web-tools@claude/docs-old-topic']?.busy !== false; i++) await tick();
+  assert.deepEqual(released.sort(), ['c2', 'c6', 'c7'], 'each call in the group, once');
+  assert.deepEqual(answered.sort(), ['c2', 'c6'], 'the host hears each answered call');
+  assert.deepEqual(Array.from(data.calls, (c) => c.id).filter((id) => ['c2', 'c6', 'c7'].includes(id)), ['c7'], 'released calls leave the list');
+  await tick();
+  assert.match(el.querySelector('[data-docs-row="c7"] [data-docs-release-err]').textContent, /Not released: the file moved/);
+  assert.match(head().querySelector('[data-docs-release]').textContent, /2 released, 1 failed/);
+  data.setGroup('folder');
+});
+
+test('flat, the list is one group with no head, the rows in the sort\'s order', async () => {
+  data.setGroup('none');
+  await tick();
+  assert.deepEqual(Array.from(data.by), []);
+  assert.equal(data.groups.length, 1);
+  assert.equal(data.groups[0].facet, '');
+  assert.equal(el.querySelector('[data-docs-head]'), null, 'no head drawn');
+  assert.equal(el.querySelectorAll('[data-docs-row]').length, data.shown.length, 'every row drawn');
+  data.setGroup('folder');
+  await tick();
+});
+
+test('two levels: branch then folder, inner heads indented, a third facet replacing the inner', async () => {
+  CALLS.push(call('c8', 'mehrlander/web-tools@claude/docs-old-topic:docs/forms/again.md'));
+  await data.load(true);
+  data.setGroup('branch,folder');
+  await tick();
+  assert.deepEqual(Array.from(data.by), ['branch', 'folder']);
+  const outer = data.groups.find((g) => g.key === 'mehrlander/web-tools@claude/docs-old-topic');
+  assert.ok(outer && outer.branch, 'the outer head is the branch');
+  assert.deepEqual(Array.from(outer.groups, (h) => h.label + ' ' + h.rows.length).sort(), ['docs/ 1', 'docs/forms/ 3']);
+  assert.equal(outer.groups[0].level, 1);
+  assert.ok(el.querySelector('[data-docs-group="mehrlander/web-tools@claude/docs-old-topic > mehrlander/web-tools:docs/forms"] [data-docs-head="folder"]'), 'an inner head drawn under its outer group');
+  assert.deepEqual(Array.from(data.order).sort(), Array.from(data.shown, (r) => r.id).sort(), 'the order holds every row once');
+  data.toggleGroup('repo');
+  assert.deepEqual(Array.from(data.by), ['branch', 'repo'], 'a third level replaces the inner one');
+  data.setGroup('folder');
+  await tick();
+});
+
+test('the top-folder pills are drawn from the facet declaration and narrow the list', async () => {
+  const tops = data.tops.map((t) => t.key + ' ' + t.count);
+  assert.ok(tops.includes('web-tools:docs/ 5'), tops.join('; '));
+  data.top = 'web-tools:docs/';
+  await tick();
+  assert.deepEqual(Array.from(data.shown, (r) => r.id).sort(), ['c1', 'c2', 'c6', 'c7', 'c8']);
+  data.top = '';
+  el.querySelector('[data-facet-label="top"]').click();
+  await tick();
+  assert.deepEqual(Array.from(data.by), ['folder', 'top'], 'the pill row\'s label adds its facet');
+  assert.ok(el.querySelector('[data-docs-head="top"]'));
+  data.setGroup('folder');
+  await tick();
+});
+
+test('the grouping rides in the Calls address, the browser\'s choice only the default', async () => {
+  const synced = [];
+  window.__app = { view: 'calls', waitingGroup: '', syncUrl: () => synced.push(window.__app.waitingGroup) };
+  data.setGroup('branch');
+  assert.equal(window.__app.waitingGroup, 'branch', 'the toggle writes the address');
+  assert.deepEqual(synced, ['branch'], 'and the shell restamps it');
+  assert.equal(window.localStorage.getItem('web-tools:docs-held:group'), 'branch', 'kept as the default too');
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-group', { detail: { group: 'folder' } }));
+  assert.equal(data.group, 'folder', 'an address naming a grouping switches the mounted list');
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-group', { detail: { group: 'inquiry' } }));
+  assert.equal(data.group, 'folder', 'the Calls view\'s own grouping leaves the list as it is');
+  data.setGroup('branch,folder');
+  assert.equal(window.__app.waitingGroup, 'branch,folder', 'two levels in the address, outer first');
+  data.setGroup('none');
+  assert.equal(window.__app.waitingGroup, 'none', 'flat written as none');
+  data.setGroup('branch');
+  // A list mounted on an address that names one follows the address, not the browser.
+  window.localStorage.setItem('web-tools:docs-held:group', 'folder');
+  window.__app.waitingGroup = 'branch';
+  const two = window.document.createElement('div');
+  two.setAttribute('x-data', 'docsHeld(window.cfg)');
+  window.document.body.append(two);
+  Alpine.initTree(two);
+  assert.equal(Alpine.$data(two).group, 'branch');
+  // With none in the address, the browser's choice.
+  window.__app.waitingGroup = '';
+  const three = window.document.createElement('div');
+  three.setAttribute('x-data', 'docsHeld(window.cfg)');
+  window.document.body.append(three);
+  Alpine.initTree(three);
+  assert.equal(Alpine.$data(three).group, 'folder');
+  Alpine.destroyTree(two); Alpine.destroyTree(three); two.remove(); three.remove();
+  delete window.__app;
 });
