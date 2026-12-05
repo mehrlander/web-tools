@@ -2610,6 +2610,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           <option :value="c.key" :selected="c.key === dock" x-text="c.title"></option>
         </template>
       </select>
+      <template x-if="newMark('web-tools:shell/dock') === 'new'"><span data-new-chip @click.stop="newShow('web-tools:shell/dock', $el)" class="badge badge-xs border-0 bg-info/20 text-base-content/75 font-medium cursor-pointer hover:bg-info/40" aria-label="New: what changed">New</span></template>
       <span x-show="dockDef?.note" class="min-w-0 truncate text-sm text-base-content/60 max-sm:hidden" x-text="dockDef?.note"></span>
       <button type="button" x-show="!!dockDef?.refresh" @click="dockRefresh()"
               class="btn btn-ghost btn-xs btn-square ml-auto" data-dock-refresh

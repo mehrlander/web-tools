@@ -334,7 +334,7 @@ node/testing/run.mjs,,node/testing,262,npm:test:observe,.github/workflows/test.y
 node/testing/select.mjs,,node/testing,204,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs,no,no,yes
 node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
 node/testing/summary.mjs,,node/testing,78,imported,.github/workflows/test.yml;node/test/;node/testing/publish.mjs,no,no,yes
-node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,475,npm:ui-units,node/test/,yes,yes,yes
+node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,486,npm:ui-units,node/test/,yes,yes,yes
 node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/map-categories.mjs;node/render/scenarios/rendered.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
 python/annotate/anchors.py,,python/annotate,344,imported,node/build/commit-rules.mjs,no,yes,yes
