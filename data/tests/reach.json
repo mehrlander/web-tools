@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "d964e8aa560edff55ddce7bffd6e92ffcf1d63c0",
-    "head_sha": "d964e8aa560edff55ddce7bffd6e92ffcf1d63c0",
+    "checkout_sha": "0206efeb70e587bce8853307a47e951d265785dc",
+    "head_sha": "0206efeb70e587bce8853307a47e951d265785dc",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-05T01:35:18.603Z",
+  "finished_at": "2026-12-05T01:39:47.959Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5498,6 +5498,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -7522,6 +7523,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -12857,6 +12859,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -18121,6 +18124,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -21508,6 +21512,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -24001,6 +24006,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -27733,6 +27739,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -29580,6 +29587,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -30691,6 +30699,21 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawnSync"
+      ]
+    },
+    {
+      "path": "node/test/session-render-links.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/repo-root.mjs",
+        "node/test/session-render-links.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:execFileSync"
       ]
     },
     {
@@ -33464,6 +33487,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -36378,6 +36402,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
@@ -37996,6 +38021,7 @@
         "node/test/session-place.test.mjs",
         "node/test/session-record-hook.test.mjs",
         "node/test/session-record.test.mjs",
+        "node/test/session-render-links.test.mjs",
         "node/test/session-render.test.mjs",
         "node/test/session-repos.test.mjs",
         "node/test/session-search-browser.mjs",
