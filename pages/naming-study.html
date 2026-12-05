@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naming study</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+
+<!--
+  naming-study.html: one naming study (the naming skill's output, Markdown in
+  four parts: the concept, candidates by field, collisions, contrasts) drawn
+  three ways, switched in the header, beside the study's own premise and source:
+
+    concept     the study's premise and the distinctions the name must carry
+    specimens   a sheet: each candidate by field, with its meaning, notes and
+                a crowding mark from its file counts
+    map         each field a ring of its candidates; a star's size is how
+                crowded the word already is; the selected star's detail stays
+                in view, beside the map or under it on a phone
+    contrasts   each contrast as its two sides, then a matrix of the
+                contrasted candidates against the file counts and every axis
+
+  The root is h-dvh, not fixed, so the page can be embedded (html-style rule 5).
+  The contrast pills under the header are a lens shared by all three: pick an
+  axis and every candidate takes its side's mark (filled or open) wherever it
+  is drawn. Candidates are otherwise neutral; a field's hue is on its icon only.
+  Hovering a candidate marks its other appearances; a tap pins the mark.
+
+  Address: #src=owner/repo[@ref]:path (also #gh=), read with the stored GitHub
+  token; #gz= a gzipped Markdown study (GzPayload); with none it draws
+  demos/naming-study.md. #view=concept|specimens|map|contrasts|source picks
+  the view (contrasts by default, when the study has any), #axis=N the lens.
+  Left and Right switch views, Up and Down step the Map's selection, Escape
+  clears the filters and the pinned mark, and each view change is a history
+  entry for the back button.
+
+  The Markdown is parsed into one JSON object first (parseStudy, below; the
+  Source view shows both), and every view draws from that object only. The
+  parser accepts the skill's headings (Collisions, Contrasts) and the older
+  ones ("Ruled out by a standing collision", "What would separate them"),
+  whether a collision list is its own section or a field-level heading.
+-->
+<script>
+(() => {
+  // ---------- the structured stage: Markdown -> study object ----------
+  const strip = s => String(s || '').replace(/\*\*|__|\*|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
+  const slug = s => strip(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  // Body lines -> blocks: para, list (items), table (head, rows).
+  function blocks(lines) {
+    const out = []; let i = 0;
+    while (i < lines.length) {
+      const l = lines[i];
+      if (!l.trim()) { i++; continue; }
+      if (/^\s*\|/.test(l)) {
+        const rows = [];
+        while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+        const cells = r => r.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim());
+        const body = rows.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r));
+        out.push({ t: 'table', head: cells(body[0] || ''), rows: body.slice(1).map(cells) });
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(l)) {
+        const items = [];
+        while (i < lines.length && lines[i].trim() && (/^\s*[-*]\s+/.test(lines[i]) || /^\s{2,}\S/.test(lines[i]))) {
+          if (/^\s*[-*]\s+/.test(lines[i])) items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
+          else items[items.length - 1] += ' ' + lines[i].trim();
+          i++;
+        }
+        out.push({ t: 'list', items });
+        continue;
+      }
+      const p = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*(\||[-*]\s)/.test(lines[i])) p.push(lines[i++].trim());
+      out.push({ t: 'para', text: p.join(' ') });
+    }
+    return out;
+  }
+  // "- **Label.** text" or "- **term**: sense" -> [label, text]
+  const leadBold = item => {
+    const m = item.match(/^\*\*(.+?)\*\*\s*[:.]?\s*(.*)$/);
+    return m ? [m[1].replace(/[.:]$/, ''), m[2]] : ['', item];
+  };
+  const IS = {
+    concept: /concept/i,
+    candidates: /candidate/i,
+    collisions: /collision|ruled out/i,
+    contrasts: /contrast|separate/i,
+  };
+  // A file count in a candidate's notes: "7 / 7", "About 120 files", "5 to 8 files each".
+  function counts(notes) {
+    const t = strip(notes);
+    let m = t.match(/\b(\d+)\s*\/\s*(\d+)\b/);
+    if (m) return { a: +m[1], b: +m[2], total: +m[1] + +m[2], text: `${m[1]} / ${m[2]}` };
+    m = t.match(/\b(\d+)\s+to\s+(\d+)\s+files/i);
+    if (m) return { a: null, b: null, total: Math.round((+m[1] + +m[2]) / 2), text: `${m[1]}–${m[2]}` };
+    m = t.match(/(about\s+)?\b(\d+)\s+files/i);
+    if (m) return { a: null, b: null, total: +m[2], text: (m[1] ? '~' : '') + m[2] };
+    return null;
+  }
+  const warns = notes => /collide|collision|live sense/i.test(strip(notes));
+  // The notes without the "N / M." count, which the page draws as labelled figures.
+  const uncount = notes => String(notes || '').replace(/^\s*\d+\s*\/\s*\d+\.?\s*/, '').trim();
+
+  function parseStudy(md) {
+    const lines = String(md).replace(/\r/g, '').split('\n');
+    const S = { title: '', lead: [], concept: { paras: [], distinctions: [] }, extra: [], countsNote: [], fields: [], collisions: [], contrasts: [] };
+    // Sections: h1 title; h2 sections; h3 subsections within.
+    const secs = []; let cur = { h: '', body: [], subs: [] }, sub = null; secs.push(cur);
+    for (const l of lines) {
+      const m = l.match(/^(#{1,4})\s+(.*)$/);
+      if (m && m[1].length === 1) { S.title = m[2].trim(); continue; }
+      if (m && m[1].length === 2) { cur = { h: m[2].trim(), body: [], subs: [] }; secs.push(cur); sub = null; continue; }
+      if (m && m[1].length >= 3) { sub = { h: m[2].trim(), body: [] }; cur.subs.push(sub); continue; }
+      (sub ? sub.body : cur.body).push(l);
+    }
+    S.lead = blocks(secs[0].body).filter(b => b.t === 'para').map(b => b.text);
+    const takeCollisions = body => blocks(body).filter(b => b.t === 'list').flatMap(b => b.items).forEach(it => {
+      const i = it.indexOf(':');
+      const head = i > 0 ? it.slice(0, i) : it, sense = i > 0 ? it.slice(i + 1).trim() : '';
+      const terms = [...head.matchAll(/\*\*(.+?)\*\*/g)].map(x => x[1]);
+      S.collisions.push({ terms: terms.length ? terms : [strip(head)], label: strip(head), sense });
+    });
+    for (const sec of secs.slice(1)) {
+      if (IS.concept.test(sec.h) && !IS.candidates.test(sec.h)) {
+        for (const b of blocks(sec.body)) {
+          if (b.t === 'para') S.concept.paras.push(b.text);
+          if (b.t === 'list') b.items.forEach(it => { const [label, text] = leadBold(it); S.concept.distinctions.push({ label, text }); });
+        }
+        sec.subs.forEach(s => S.extra.push({ h: s.h, blocks: blocks(s.body) }));
+      } else if (IS.candidates.test(sec.h)) {
+        S.countsNote = blocks(sec.body).filter(b => b.t === 'para').map(b => b.text);
+        for (const s of sec.subs) {
+          const bl = blocks(s.body), tables = bl.filter(b => b.t === 'table');
+          if (!tables.length && IS.collisions.test(s.h)) { takeCollisions(s.body); continue; }
+          const f = { name: s.h, slug: slug(s.h), intro: bl.filter(b => b.t === 'para').map(b => b.text), candidates: [] };
+          for (const t of tables) {
+            const col = re => t.head.findIndex(h => re.test(h));
+            const ci = Math.max(0, col(/candidate|name|term/i)), mi = col(/mean/i), ni = col(/note/i);
+            for (const r of t.rows) {
+              const names = strip(r[ci]).split(/\s*,\s*/).filter(Boolean);
+              if (!names.length) continue;
+              const notes = ni >= 0 ? r[ni] || '' : '', meaning = mi >= 0 ? r[mi] || '' : '';
+              f.candidates.push({ id: f.slug + ':' + slug(names[0]), head: names[0], variants: names.slice(1), names, meaning, notes, rest: uncount(notes), field: f.slug, count: counts(notes), warn: warns(notes) });
+            }
+          }
+          S.fields.push(f);
+        }
+      } else if (IS.collisions.test(sec.h)) {
+        takeCollisions(sec.body);
+      } else if (IS.contrasts.test(sec.h)) {
+        blocks(sec.body).filter(b => b.t === 'list').flatMap(b => b.items).forEach(it => {
+          const [axis, text] = leadBold(it);
+          S.contrasts.push({ axis, text });
+        });
+      } else {
+        S.extra.push({ h: sec.h, blocks: blocks(sec.body) });
+      }
+    }
+    placePoles(S);
+    return S;
+  }
+
+  // Which candidates each contrast names, sentence by sentence: the first
+  // sentence naming candidates is pole A, the next naming new ones pole B; the
+  // rest is the contrast's remainder. "X versus Y" in the axis labels the poles.
+  function placePoles(S) {
+    const all = S.fields.flatMap(f => f.candidates);
+    const names = all.flatMap(c => c.names.map(n => [n.toLowerCase(), c.id])).sort((x, y) => y[0].length - x[0].length);
+    const mentions = s => {
+      let t = ' ' + strip(s).toLowerCase() + ' '; const at = new Map();
+      for (const [n, id] of names) {
+        const re = new RegExp('(^|[^a-z])' + reEsc(n) + '(?=[^a-z]|$)', 'g');
+        const m = re.exec(t);
+        if (m) { if (!at.has(id) || at.get(id) > m.index) at.set(id, m.index); t = t.replace(re, (x, pre) => pre + ' '.repeat(n.length)); }
+      }
+      return [...at].sort((x, y) => x[1] - y[1]).map(x => x[0]);
+    };
+    S.contrasts.forEach((k, ki) => {
+      const sents = k.text.split(/(?<=[.!?]["”]?)\s+(?=["“*A-Z])/);
+      const labels = k.axis.split(/\s+(?:versus|vs\.?)\s+/i);
+      k.n = ki;
+      k.poles = []; k.rest = []; const seen = new Set();
+      for (const s of sents) {
+        const ids = mentions(s).filter(id => !seen.has(id));
+        if (ids.length && k.poles.length < 2 && !(k.rest.length && k.poles.length)) {
+          k.poles.push({ text: s, ids }); ids.forEach(id => seen.add(id));
+        } else k.rest.push(s);
+      }
+      k.poles.forEach((p, i) => p.label = labels.length === 2 ? labels[i].replace(/^./, c => c.toUpperCase()).replace(/\.$/, '') : '');
+      k.ids = [...seen];
+    });
+    all.forEach(c => c.axes = S.contrasts.filter(k => k.ids.includes(c.id)).map(k => [k.n, k.poles.findIndex(p => p.ids.includes(c.id))]));
+  }
+
+  // Inline Markdown: bold, italic, code, links (relative links resolved against the study's address).
+  function inline(s, base) {
+    const link = (t, u) => {
+      let href = u.replace(/&amp;/g, '&');
+      if (!/^[a-z]+:/i.test(href) && base) {
+        const dir = base.path.split('/').slice(0, -1);
+        for (const part of href.split('#')[0].split('/')) { if (part === '..') dir.pop(); else if (part !== '.') dir.push(part); }
+        href = window.RepoAddress.github.blob(base.repo, base.ref, dir.join('/'));
+      }
+      return /^https?:/i.test(href) ? `<a class="link link-hover text-primary" href="${href}" target="_blank" rel="noopener">${t}</a>` : t;
+    };
+    return window.esc(s)
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => link(t, u))
+      .replace(/`([^`]+)`/g, '<code class="font-mono bg-base-200 rounded px-1">$1</code>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*\w])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+  }
+
+  window.NamingStudy = { parseStudy, inline, strip };
+
+  // ---------- the field palette: one hue per field, on its icon and pill only ----------
+  // Candidates stay neutral; a contrast's two sides are a filled and an open mark,
+  // named by their labels, since which side a sentence states first carries no meaning.
+  const HUES = ['#059669', '#7c3aed', '#db2777', '#65a30d', '#4f46e5', '#b45309', '#0f766e', '#9333ea', '#be123c', '#475569'];
+  const ICONS = [
+    [/memory|commonplace/i, 'ph-brain'], [/journal|press|writing|newsroom/i, 'ph-newspaper'], [/librar|classif|catalog/i, 'ph-books'],
+    [/place|jurisdic|geograph/i, 'ph-map-pin'], [/software|product|engineering|code/i, 'ph-code'], [/field|archae|geolog|navig/i, 'ph-shovel'],
+    [/medic|inspect/i, 'ph-first-aid-kit'], [/modif|size/i, 'ph-arrows-in-line-horizontal'], [/plain/i, 'ph-chat-text'],
+    [/print|type|foundry/i, 'ph-text-aa'], [/cartog|map/i, 'ph-compass'], [/theat|stage|casting/i, 'ph-mask-happy'],
+    [/botan|natural|herbar/i, 'ph-leaf'], [/platform|github|git|repo/i, 'ph-git-branch'], [/lexico|diction/i, 'ph-book-bookmark'],
+  ];
+  const INK = '#334155', QUIET = '#94a3b8';
+
+  document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
+    S: null, json: '', md: '', base: null, err: '', view: 'specimens', axis: -1, field: '', hot: '', pin: '', sel: '', w: 0, mh: 0,
+    views: [['concept', 'ph-lightbulb', 'Concept'], ['specimens', 'ph-text-aa', 'Specimens'], ['map', 'ph-shooting-star', 'Map'], ['contrasts', 'ph-scales', 'Contrasts'], ['source', 'ph-file-md', 'Source']],
+
+    async init() {
+      const p = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
+      this.view = p('view') || '';
+      try {
+        await window.__depsReady;
+        this.md = await this.load(p('src') || p('gh'), p('gz'));
+        this.S = parseStudy(this.md);
+        if (!this.view) this.view = this.S.contrasts.length ? 'contrasts' : 'specimens';
+        this.json = JSON.stringify(this.S, null, 2);
+        const ax = p('axis'); if (ax != null && this.S.contrasts[+ax]) this.axis = +ax;
+        this.sel = this.S.contrasts.flatMap(k => k.ids)[0] || this.all[0]?.id || '';
+        document.title = this.short + ' · naming study';
+      } catch (e) { this.err = e.message; }
+      const measure = () => { const b = this.$refs.mapbox; if (b) { this.w = b.clientWidth; this.mh = b.clientHeight; } };
+      const ro = new ResizeObserver(measure);
+      const watchMap = () => this.$nextTick(() => { if (this.$refs.mapbox) { ro.observe(this.$refs.mapbox); measure(); } });
+      // A view change is a history entry, so the phone's back button walks back through views.
+      let popping = false;
+      this.$watch('view', () => { watchMap(); this.hash(!popping); popping = false; });
+      this.$watch('axis', () => this.hash());
+      addEventListener('popstate', () => { const v = p('view'); if (v && v !== this.view) { popping = true; this.view = v; } });
+      watchMap();
+      addEventListener('keydown', e => {
+        if (e.target.closest('input,textarea')) return;
+        if (e.key === 'Escape') { this.axis = -1; this.field = ''; this.pin = ''; this.hot = ''; }
+        const i = this.views.findIndex(v => v[0] === this.view);
+        if (e.key === 'ArrowRight') this.view = this.views[(i + 1) % this.views.length][0];
+        if (e.key === 'ArrowLeft') this.view = this.views[(i + this.views.length - 1) % this.views.length][0];
+        if (this.view === 'map' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); this.step(e.key === 'ArrowDown' ? 1 : -1); }
+      });
+    },
+    async load(spec, gz) {
+      if (gz) return window.GzPayload.decode(gz);
+      if (spec) {
+        const a = window.RepoAddress.parse(spec);
+        if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);
+        this.base = a;
+        const token = window.TOKEN || window.ghAuth?.resolve() || '';
+        try { return (await new GH({ token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text; }
+        catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${e.message}`); }
+      }
+      const r = await fetch('demos/naming-study.md');
+      if (!r.ok) throw new Error('No study. Address one with #src=owner/repo@ref:path or #gz=…');
+      return r.text();
+    },
+    hash(push) {
+      const h = new URLSearchParams(location.hash.slice(1));
+      const was = h.get('view');
+      h.set('view', this.view); this.axis >= 0 ? h.set('axis', this.axis) : h.delete('axis');
+      const url = '#' + h.toString().replace(/%2F/g, '/').replace(/%3A/g, ':').replace(/%40/g, '@');
+      push && was && was !== this.view ? history.pushState(null, '', url) : history.replaceState(null, '', url);
+    },
+
+    get short() { return (this.S?.title || 'Naming study').replace(/^naming study:\s*/i, '').replace(/^./, c => c.toUpperCase()); },
+    get all() { return this.S ? this.S.fields.flatMap(f => f.candidates) : []; },
+    get maxCount() { return Math.max(1, ...this.all.map(c => c.count?.total || 0)); },
+    get srcUrl() { return this.base ? window.RepoAddress.github.of(this.base) : 'demos/naming-study.md'; },
+    md2(s) { return inline(s, this.base); },
+    strip2(s) { return window.NamingStudy.strip(s); },
+    byId(id) { return this.all.find(c => c.id === id); },
+    fi(slug) { return this.S.fields.findIndex(f => f.slug === slug); },
+    hue(slug) { return HUES[this.fi(slug) % HUES.length]; },
+    icon(name) { return (ICONS.find(([re]) => re.test(name)) || [0, 'ph-tag'])[1]; },
+    fieldOf(c) { return this.S.fields[this.fi(c.field)]; },
+    // The lens: the pole (0, 1) a candidate takes on the chosen axis, -1 off it, null with no axis chosen.
+    pole(c) {
+      if (this.axis < 0) return null;
+      const a = c.axes.find(([n]) => n === this.axis);
+      return a ? a[1] : -1;
+    },
+    // Which of a contrast's two sides: 0 a filled mark, 1 an open one.
+    mark(p) { return p ? 'border-2 border-base-content/70 bg-base-100' : 'bg-base-content/70 border-2 border-transparent'; },
+    dim(c) { return (this.field && c.field !== this.field) || this.pole(c) === -1; },
+    crowd(c) { return c.count ? Math.log10(c.count.total + 1) / Math.log10(this.maxCount + 1) : null; },
+    // The file counts as labelled figures: web-tools, then web-tools-private.
+    figures(c) {
+      if (!c.count) return [['?', 'not counted']];
+      return c.count.a != null ? [[c.count.a, 'web-tools'], [c.count.b, 'private']] : [[c.count.text, 'files']];
+    },
+    poleName(k, i) { return k.poles[i]?.label || (k.poles.length > 1 ? (i ? 'Second pole' : 'First pole') : k.axis); },
+    // Counterparts: hover marks an item's other appearances; a tap pins the mark, a second tap clears it.
+    enter(id) { this.hot = id; },
+    leave() { this.hot = this.pin; },
+    tap(id) { this.pin = this.pin === id ? '' : id; this.hot = this.pin; if (this.pin) this.sel = id; },
+    pick(id) { this.sel = id; this.pin = id; this.hot = id; },
+    step(d) { const a = this.all, i = a.findIndex(c => c.id === this.sel); this.pick(a[(i + d + a.length) % a.length].id); },
+    get selIndex() { return this.all.findIndex(c => c.id === this.sel); },
+    get contrasted() { const ids = new Set(this.S.contrasts.flatMap(k => k.ids)); return this.all.filter(c => ids.has(c.id)); },
+    get bench() { const ids = new Set(this.S.contrasts.flatMap(k => k.ids)); return this.all.filter(c => !ids.has(c.id)); },
+
+    // ---------- the map's geometry ----------
+    get layout() {
+      const w = Math.max(320, this.w || 1000), F = this.S.fields;
+      const cols = w < 700 ? 1 : w < 1150 ? 2 : 3, cw = w / cols;
+      const R = f => Math.max(58, Math.min(cw / 2 - 96, 30 + f.candidates.length * 13));
+      const rows = []; F.forEach((f, i) => { (rows[Math.floor(i / cols)] ||= []).push(f); });
+      const pos = {}, centers = []; let y = 0;
+      // Rows stretch to fill a taller pane, so the map takes the height it is given.
+      const need = rows.reduce((t, row) => t + Math.max(...row.map(f => 2 * R(f) + 96)), 0);
+      const grow = this.mh > need + 16 ? (this.mh - 16) / need : 1;
+      rows.forEach((row, ri) => {
+        const rh = grow * Math.max(...row.map(f => 2 * R(f) + 96));
+        row.forEach((f, ci) => {
+          const r = R(f), cx = cw * ci + cw / 2, cy = y + rh / 2 + 8, n = f.candidates.length;
+          centers.push({ f, cx, cy, r });
+          f.candidates.forEach((c, k) => {
+            const t = -Math.PI / 2 + (2 * Math.PI * k) / n + (n % 2 ? 0 : Math.PI / n);
+            pos[c.id] = { x: cx + r * Math.cos(t), y: cy + r * Math.sin(t), left: Math.cos(t) < -0.2, cx, cy };
+          });
+        });
+        y += rh;
+      });
+      return { w, h: Math.floor(y + 16 - (grow > 1 ? 1 : 0)), pos, centers };
+    },
+    get svg() {
+      const L = this.layout, o = [];
+      for (const z of L.centers) {
+        const op = this.field && this.field !== z.f.slug ? .25 : 1;
+        o.push(`<g opacity="${op}"><circle cx="${z.cx}" cy="${z.cy}" r="${z.r}" fill="none" stroke="${QUIET}" stroke-opacity=".5" stroke-dasharray="2 5"/>`);
+        for (const c of z.f.candidates) { const q = L.pos[c.id]; o.push(`<line x1="${z.cx}" y1="${z.cy}" x2="${q.x}" y2="${q.y}" stroke="${QUIET}" stroke-opacity=".3"/>`); }
+        o.push('</g>');
+      }
+      for (const t of this.threads) o.push(`<polyline points="${t.pts}" fill="none" stroke="${INK}" stroke-width="2" ${t.i ? 'stroke-dasharray="7 5"' : ''} stroke-linejoin="round" opacity=".6"/>`);
+      return o.join('');
+    },
+    star(c) { const k = this.crowd(c); return k == null ? 7 : 6 + 13 * k; },
+    // A star's fill and ring: neutral; with a lens, a contrast's side as filled or open; off the lens, faint.
+    starStyle(c) {
+      const p = this.pole(c), s = this.star(c), sel = this.sel === c.id;
+      const fill = p == null ? QUIET : p === 0 ? INK : p === 1 ? '#fff' : '#e2e8f0';
+      const edge = p === 1 ? `inset 0 0 0 2px ${INK}` : '';
+      const ring = sel ? `0 0 0 3px #fff, 0 0 0 5px var(--color-primary)` : '';
+      return `width:${s}px;height:${s}px;background:${fill};box-shadow:${[edge, ring].filter(Boolean).join(',') || 'none'}`;
+    },
+    // Threads across fields: the chosen axis's poles, each joined in order.
+    get threads() {
+      if (this.axis < 0) return [];
+      const L = this.layout, k = this.S.contrasts[this.axis];
+      return k.poles.map((p, i) => ({ i, pts: p.ids.map(id => L.pos[id]).filter(Boolean).map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' ') }));
+    },
+  })));
+})();
+</script>
+<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const ref = q.get('use');
+  if (ref) {
+    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+    try { await import(url); } finally { URL.revokeObjectURL(url); }
+  } else {
+    await import('../dist/web-tools.js');
+  }
+  // The kits this page reads beyond the pre-build's boot list, behind the ready gate init() awaits.
+  try {
+    if (!window.GzPayload) await gh.load('kits/gz-payload.js');
+    if (!window.TitleTip) await gh.load('kits/title-tip.js');
+  } finally { window.__depsDone(); }
+</script>
+</head>
+<body class="bg-base-100 text-base-content" data-title-tip-look="plain">
+<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
+
+  <!-- Header: identity, the view switcher, the count -->
+  <header class="border-b border-base-300 bg-base-100 px-4 py-2 flex items-center gap-3 min-w-0">
+    <i class="ph ph-signature text-2xl text-primary shrink-0"></i>
+    <div class="min-w-0 flex-1">
+      <h1 class="font-semibold text-lg truncate font-serif tracking-tight" x-text="short"></h1>
+      <div class="text-xs text-base-content/60 tabular-nums truncate" x-show="S">
+        <span x-text="all.length"></span> candidates · <span x-text="S?.fields.length"></span> fields · <span x-text="S?.collisions.length"></span> ruled out · <span x-text="S?.contrasts.length"></span> contrasts
+      </div>
+    </div>
+    <nav class="join shrink-0" role="tablist" aria-label="View">
+      <template x-for="[k, ic, label] in views" :key="k">
+        <button role="tab" class="btn btn-sm join-item gap-1 cursor-pointer" :class="view === k ? 'btn-neutral' : 'btn-ghost'" :aria-selected="view === k" @click="view = k" :aria-label="label">
+          <i class="ph text-lg" :class="ic"></i><span class="max-md:hidden" x-text="label"></span>
+        </button>
+      </template>
+    </nav>
+  </header>
+
+  <!-- Filter rows: fields, then the contrast lens -->
+  <div class="border-b border-base-300 bg-base-100 text-sm" x-show="S && view !== 'source' && view !== 'concept'">
+    <div class="[scrollbar-width:none] flex items-center gap-2 px-4 py-1.5 overflow-x-auto whitespace-nowrap">
+      <span class="text-xs uppercase tracking-wide text-base-content/50 w-16 shrink-0">Field</span>
+      <template x-for="f in S?.fields || []" :key="f.slug">
+        <button class="btn btn-xs rounded-full gap-1 cursor-pointer" @click="field = field === f.slug ? '' : f.slug"
+                :class="field === f.slug ? 'btn-neutral' : 'btn-ghost border border-base-300'">
+          <i class="ph-bold" :class="icon(f.name)" :style="`color:${hue(f.slug)}`"></i>
+          <span x-text="f.name"></span><span class="tabular-nums opacity-60" x-text="f.candidates.length"></span>
+        </button>
+      </template>
+    </div>
+    <div class="[scrollbar-width:none] flex items-center gap-2 px-4 py-1.5 overflow-x-auto whitespace-nowrap border-t border-base-200" x-show="S?.contrasts.length">
+      <span class="text-xs uppercase tracking-wide text-base-content/50 w-16 shrink-0">Contrast</span>
+      <template x-for="k in S?.contrasts || []" :key="k.n">
+        <button class="btn btn-xs rounded-full gap-1.5 cursor-pointer" :class="axis === k.n ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="axis = axis === k.n ? -1 : k.n">
+          <span class="inline-flex"><span class="size-2.5 rounded-full" :class="mark(0)"></span><span class="size-2.5 rounded-full -ml-0.5" x-show="k.poles.length > 1" :class="mark(1)"></span></span>
+          <span x-text="k.axis"></span>
+        </button>
+      </template>
+    </div>
+  </div>
+
+  <main class="min-h-0 [scrollbar-gutter:stable]" :class="view === 'map' ? 'overflow-hidden' : 'overflow-y-auto'" @mouseleave="leave()">
+    <div x-show="err" class="p-4 text-error" x-text="err"></div>
+
+    <template x-if="S">
+      <div class="h-full">
+        <!-- ============ Concept: the study's premise and what the name must carry ============ -->
+        <div x-show="view === 'concept'" class="px-4 py-4 grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] text-lg leading-8">
+          <div class="space-y-3 min-w-0">
+            <template x-for="p in S.lead"><p x-html="md2(p)"></p></template>
+            <template x-for="p in S.concept.paras"><p x-html="md2(p)"></p></template>
+            <template x-for="x in S.extra">
+              <div><h3 class="font-semibold" x-text="x.h"></h3>
+                <template x-for="b in x.blocks.filter(b => b.t === 'para')"><p x-html="md2(b.text)"></p></template></div>
+            </template>
+            <div x-show="S.countsNote.length" class="flex gap-2 text-base-content/75"><i class="ph ph-hash mt-2 shrink-0"></i><div><template x-for="p in S.countsNote"><p x-html="md2(p)"></p></template></div></div>
+          </div>
+          <ol class="grid gap-3 content-start min-w-0">
+            <template x-for="(d, i) in S.concept.distinctions">
+              <li class="rounded-box bg-base-200/70 p-4 flex gap-3">
+                <span class="font-semibold text-base-content/40 tabular-nums" x-text="i + 1"></span>
+                <div><strong x-text="d.label"></strong> <span x-html="md2(d.text)"></span></div>
+              </li>
+            </template>
+          </ol>
+        </div>
+
+        <!-- ============ Specimens ============ -->
+        <div x-show="view === 'specimens'" class="px-4 pb-8 text-lg leading-7">
+          <template x-for="f in S.fields" :key="f.slug">
+            <section class="pt-5" x-show="!field || field === f.slug">
+              <h2 class="flex items-center gap-2 border-b border-base-300 pb-1 mb-3">
+                <i class="ph-bold" :class="icon(f.name)" :style="`color:${hue(f.slug)}`"></i>
+                <span class="font-semibold" x-text="f.name"></span>
+                <span class="text-xs tabular-nums text-base-content/50" x-text="f.candidates.length"></span>
+              </h2>
+              <template x-for="p in f.intro"><p class="mb-3" x-html="md2(p)"></p></template>
+              <div class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+                <template x-for="c in f.candidates" :key="c.id">
+                  <article class="rounded-box border bg-base-100 p-4 flex flex-col transition-opacity cursor-pointer" :data-id="c.id"
+                           :class="[dim(c) ? 'opacity-30' : '', hot === c.id ? 'outline-2 outline-primary outline-offset-2' : '', 'border-base-300']"
+                           @mouseenter="enter(c.id)" @click="tap(c.id)">
+                    <h3 class="flex items-center gap-2 min-w-0">
+                      <span class="font-serif font-semibold break-words min-w-0" :class="hot === c.id ? 'text-primary' : ''" x-text="c.head"></span>
+                      <span x-show="pole(c) != null && pole(c) >= 0" class="size-3 rounded-full shrink-0" :class="mark(pole(c))"></span>
+                    </h3>
+                    <!-- Reserved whether or not the candidate has variants, so the figures sit at one height -->
+                    <div class="font-serif text-base-content/55 min-h-7" x-text="c.variants.join(' · ') || ' '" :aria-hidden="!c.variants.length"></div>
+                    <div class="flex items-center gap-3 mt-1">
+                      <span class="block h-1.5 w-16 rounded-full bg-base-200 overflow-hidden shrink-0">
+                        <span class="block h-full rounded-full bg-base-content/50" :style="`width:${Math.max(4, (crowd(c) || 0) * 100)}%`" x-show="crowd(c) != null"></span>
+                      </span>
+                      <span class="inline-flex items-baseline gap-3 font-mono text-xs tabular-nums text-base-content/60">
+                        <template x-for="[n, l] in figures(c)"><span><span class="text-base-content" x-text="n"></span> <span x-text="l"></span></span></template>
+                      </span>
+                    </div>
+                    <p class="mt-3" x-show="c.meaning" x-html="md2(c.meaning)"></p>
+                    <p class="mt-2 text-base-content/75" :class="c.meaning ? 'border-t border-base-200 pt-2' : ''" x-show="c.rest" x-html="md2(c.rest)"></p>
+                    <div class="mt-auto pt-3 flex flex-wrap gap-1.5" x-show="c.axes.length || c.warn">
+                      <template x-if="c.warn"><span class="badge badge-sm badge-soft badge-error gap-1"><i class="ph-bold ph-warning"></i>collision noted</span></template>
+                      <template x-for="[n, p] in c.axes">
+                        <button class="badge badge-sm gap-1.5 cursor-pointer hover:text-primary" :class="axis === n ? 'badge-neutral' : 'badge-ghost'" @click.stop="axis = axis === n ? -1 : n">
+                          <span class="size-2.5 rounded-full" :class="mark(p)"></span><span x-text="poleName(S.contrasts[n], p)"></span>
+                        </button>
+                      </template>
+                    </div>
+                  </article>
+                </template>
+              </div>
+            </section>
+          </template>
+          <!-- Collisions: struck words, each with its reason -->
+          <section class="pt-6" x-show="S.collisions.length && !field">
+            <h2 class="flex items-center gap-2 border-b border-base-300 pb-1 mb-3">
+              <i class="ph-bold ph-prohibit text-error"></i><span class="font-semibold">Ruled out</span>
+              <span class="text-xs tabular-nums text-base-content/50" x-text="S.collisions.length"></span>
+            </h2>
+            <div class="grid gap-x-6 gap-y-3 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
+              <template x-for="x in S.collisions">
+                <div><span class="font-serif font-semibold line-through decoration-error/70 decoration-2 text-base-content/60" x-text="x.terms.join(', ')"></span>
+                  <span x-html="md2(x.sense)"></span></div>
+              </template>
+            </div>
+          </section>
+        </div>
+
+        <!-- ============ Map: fills the pane; the selection stays in view beside it, or under it on a phone ============ -->
+        <div x-show="view === 'map'" class="h-full grid grid-rows-[minmax(0,1fr)_auto] lg:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] min-w-0 text-base leading-6">
+          <div x-ref="mapbox" class="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden bg-[radial-gradient(circle_at_50%_0%,#f1f5f9,transparent_70%)]">
+            <div class="relative" :style="`height:${layout.h}px`">
+              <!-- Alpine templates do not run inside SVG, so the rings, spokes and threads are one string -->
+              <svg class="absolute inset-0" :width="layout.w" :height="layout.h" x-html="svg"></svg>
+              <template x-for="z in layout.centers" :key="'c' + z.f.slug">
+                <div class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center text-center w-28 pointer-events-none" :style="`left:${z.cx}px;top:${z.cy}px`" :class="field && field !== z.f.slug ? 'opacity-25' : ''">
+                  <i class="ph-bold text-2xl" :class="icon(z.f.name)" :style="`color:${hue(z.f.slug)}`"></i>
+                  <span class="text-xs font-semibold leading-tight" x-text="z.f.name"></span>
+                </div>
+              </template>
+              <template x-for="c in all" :key="'s' + c.id">
+                <button class="absolute flex items-center gap-1.5 cursor-pointer -translate-y-1/2" :data-id="c.id"
+                        :class="[layout.pos[c.id].left ? 'flex-row-reverse -translate-x-full' : '', dim(c) ? 'opacity-25' : '']"
+                        :style="`left:${layout.pos[c.id].x + (layout.pos[c.id].left ? star(c) / 2 : -star(c) / 2)}px;top:${layout.pos[c.id].y}px`"
+                        @mouseenter="enter(c.id)" @click="pick(c.id)" :aria-label="c.head">
+                  <span class="rounded-full shrink-0 transition-all" :style="starStyle(c)"></span>
+                  <span class="font-serif whitespace-nowrap leading-none px-1 rounded bg-base-100/80" :class="[hot === c.id || sel === c.id ? 'text-primary underline' : '', c.warn ? 'decoration-wavy decoration-error/70 underline' : '']" x-text="c.head"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+          <!-- The star in hand -->
+          <aside class="border-t lg:border-t-0 lg:border-l border-base-300 min-w-0 min-h-0 max-lg:max-h-[45dvh] overflow-y-auto" x-data="{ get c() { return byId(sel) } }">
+            <div class="sticky top-0 bg-base-100 border-b border-base-200 px-4 py-1.5 flex items-center gap-2">
+              <template x-if="c"><span class="flex items-center gap-1.5 text-sm min-w-0"><i class="ph-bold" :class="icon(fieldOf(c).name)" :style="`color:${hue(c.field)}`"></i><span class="truncate" x-text="fieldOf(c).name"></span></span></template>
+              <span class="ml-auto font-mono text-xs tabular-nums text-base-content/60 min-w-12 text-right" x-text="(selIndex + 1) + '/' + all.length"></span>
+              <button class="btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary" @click="step(-1)" aria-label="Previous candidate"><i class="ph ph-caret-up text-lg"></i></button>
+              <button class="btn btn-ghost btn-sm btn-square cursor-pointer hover:text-primary" @click="step(1)" aria-label="Next candidate"><i class="ph ph-caret-down text-lg"></i></button>
+            </div>
+            <div class="p-4">
+              <template x-if="c">
+                <div>
+                  <h3 class="font-serif font-semibold" x-text="c.names.join(' · ')"></h3>
+                  <div class="flex items-baseline gap-3 font-mono text-xs tabular-nums text-base-content/60 mt-1">
+                    <template x-for="[n, l] in figures(c)"><span><span class="text-base-content" x-text="n"></span> <span x-text="l"></span></span></template>
+                  </div>
+                  <p class="mt-2" x-show="c.meaning" x-html="md2(c.meaning)"></p>
+                  <p class="mt-2 text-base-content/75" x-show="c.rest" x-html="md2(c.rest)"></p>
+                  <ul class="mt-3 space-y-1">
+                    <template x-for="[n, p] in c.axes">
+                      <li class="flex items-center gap-2">
+                        <span class="size-3 rounded-full shrink-0" :class="mark(p)"></span>
+                        <button class="font-semibold cursor-pointer hover:text-primary" @click="axis = n" x-text="poleName(S.contrasts[n], p)"></button>
+                        <span class="text-base-content/60" x-text="S.contrasts[n].poles.every(q => q.label) ? 'versus ' + poleName(S.contrasts[n], 1 - p).toLowerCase() : S.contrasts[n].axis"></span>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+              <div class="mt-6 max-lg:hidden" x-show="S.collisions.length">
+                <div class="text-xs uppercase tracking-wide text-base-content/50 mb-1 flex items-center gap-1"><i class="ph-bold ph-prohibit text-error"></i>Ruled out</div>
+                <ul class="space-y-1">
+                  <template x-for="x in S.collisions"><li><span class="font-serif font-semibold line-through decoration-error/70 text-base-content/60" x-text="x.terms.join(', ')"></span> <span x-html="md2(x.sense)"></span></li></template>
+                </ul>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- ============ Contrasts ============ -->
+        <div x-show="view === 'contrasts'" class="px-4 pb-8 text-lg leading-7">
+          <template x-for="k in S.contrasts" :key="k.n">
+            <section class="pt-5" :class="axis >= 0 && axis !== k.n ? 'opacity-40' : ''">
+              <!-- The axis's name is only drawn when its two sides carry no labels of their own -->
+              <h2 class="font-semibold mb-2" x-show="!k.poles.every(p => p.label)" x-text="k.axis"></h2>
+              <div class="grid gap-3" :class="k.poles.length > 1 ? 'md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]' : ''">
+                <template x-for="(p, i) in k.poles" :key="i">
+                  <div class="contents">
+                    <div x-show="i === 1" class="hidden md:flex items-center italic text-base-content/40">vs</div>
+                    <div class="rounded-box p-4 border border-base-300 bg-base-200/40">
+                      <button class="flex items-center gap-2 font-semibold cursor-pointer hover:text-primary" x-show="p.label" @click="axis = axis === k.n ? -1 : k.n" :aria-pressed="axis === k.n">
+                        <span class="size-3 rounded-full" :class="mark(i)"></span><span x-text="p.label"></span>
+                      </button>
+                      <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+                        <template x-for="id in p.ids" :key="id">
+                          <button class="font-serif font-semibold cursor-pointer" :class="hot === id ? 'text-primary underline' : ''" @mouseenter="enter(id)" @click="tap(id)" x-text="byId(id).head"></button>
+                        </template>
+                      </div>
+                      <p class="mt-2" x-html="md2(p.text)"></p>
+                    </div>
+                  </div>
+                </template>
+              </div>
+              <p class="mt-2 text-base-content/75" x-show="k.rest.length" x-html="md2(k.rest.join(' '))"></p>
+            </section>
+          </template>
+
+          <!-- Every contrasted candidate against the file counts and every axis -->
+          <section class="pt-8" x-show="contrasted.length">
+            <div class="overflow-x-auto">
+              <table class="table w-auto text-lg">
+                <thead><tr class="text-xs">
+                  <th></th>
+                  <th class="text-right align-bottom">web-tools</th>
+                  <th class="text-right align-bottom">private</th>
+                  <template x-for="k in S.contrasts" :key="k.n"><th class="text-center align-bottom min-w-28"><button class="cursor-pointer hover:text-primary" @click="axis = axis === k.n ? -1 : k.n" x-text="k.axis"></button></th></template>
+                </tr></thead>
+                <tbody>
+                  <template x-for="c in contrasted" :key="c.id">
+                    <tr class="cursor-pointer align-top" :class="hot === c.id ? 'bg-base-200' : ''" @mouseenter="enter(c.id)" @click="tap(c.id)">
+                      <th class="font-normal min-w-[16rem] max-w-[24rem]">
+                        <span class="flex items-center gap-2"><i class="ph-bold" :class="icon(fieldOf(c).name)" :style="`color:${hue(c.field)}`"></i><span class="font-serif font-semibold" :class="hot === c.id ? 'text-primary' : ''" x-text="c.head"></span><i x-show="c.warn" class="ph-bold ph-warning text-error" aria-label="Collision noted" data-title-tip="Collision noted"></i></span>
+                        <span class="block text-base-content/70" x-html="md2(c.meaning)"></span>
+                      </th>
+                      <template x-for="[n] in (c.count?.a != null ? figures(c) : [[c.count ? c.count.text : '?'], ['']])">
+                        <td class="text-right font-mono text-xs tabular-nums whitespace-nowrap pt-4" x-text="n"></td>
+                      </template>
+                      <template x-for="k in S.contrasts" :key="k.n">
+                        <td class="text-center pt-4">
+                          <template x-for="[n, p] in c.axes.filter(a => a[0] === k.n)">
+                            <span class="inline-flex items-center gap-1.5 text-sm"><span class="size-3 rounded-full" :class="mark(p)"></span><span x-text="poleName(k, p)"></span></span>
+                          </template>
+                        </td>
+                      </template>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="mt-6" x-show="bench.length">
+              <div class="text-xs uppercase tracking-wide text-base-content/50 mb-1">Not contrasted</div>
+              <ul class="grid gap-x-6 gap-y-2 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
+                <template x-for="c in bench" :key="c.id">
+                  <li class="cursor-pointer" @mouseenter="enter(c.id)" @click="tap(c.id)"><span class="font-serif font-semibold" :class="hot === c.id ? 'text-primary underline' : ''" x-text="c.head"></span> <span class="text-base-content/70" x-html="md2(c.meaning)"></span></li>
+                </template>
+              </ul>
+            </div>
+            <div class="mt-6" x-show="S.collisions.length">
+              <div class="text-xs uppercase tracking-wide text-base-content/50 mb-1 flex items-center gap-1"><i class="ph-bold ph-prohibit text-error"></i>Ruled out</div>
+              <ul class="grid gap-x-6 gap-y-2 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
+                <template x-for="x in S.collisions"><li><span class="font-serif font-semibold line-through decoration-error/70 text-base-content/60" x-text="x.terms.join(', ')"></span> <span class="text-base-content/70" x-html="md2(x.sense)"></span></li></template>
+              </ul>
+            </div>
+          </section>
+        </div>
+
+        <!-- ============ Source: the Markdown, and the object every view draws from ============ -->
+        <div x-show="view === 'source'" class="grid lg:grid-cols-2 gap-4 p-4 min-w-0">
+          <div class="min-w-0">
+            <a class="link link-hover text-primary text-sm inline-flex items-center gap-1" :href="srcUrl" target="_blank" rel="noopener"><i class="ph ph-file-md"></i><span x-text="base ? base.repo + ':' + base.path : 'demos/naming-study.md'"></span><i class="ph ph-arrow-square-out"></i></a>
+            <pre class="mt-2 text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="md"></pre>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm inline-flex items-center gap-1 text-base-content/60"><i class="ph ph-brackets-curly"></i>Parsed</div>
+            <pre class="mt-2 text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="json"></pre>
+          </div>
+        </div>
+      </div>
+    </template>
+  </main>
+</div>
+</body>
+</html>
