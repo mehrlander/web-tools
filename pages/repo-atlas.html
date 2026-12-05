@@ -156,6 +156,10 @@
   <!-- Main -->
   <div id="mapPane" role="tabpanel" aria-labelledby="tabMap" class="flex gap-2 grow min-h-0">
     <div id="mapWrap" class="panel rounded-lg grow relative overflow-hidden" data-pattern="figure" data-own-drop="files">
+      <!-- Lit while a file drag is over the map (dropHot, below). -->
+      <div id="dropHot" class="hidden absolute inset-3 z-30 rounded-lg border-2 border-dashed border-blue-500 bg-blue-500/10 items-center justify-center pointer-events-none">
+        <div class="flex flex-col items-center gap-2 text-blue-600 bg-white/90 rounded-lg px-4 py-3"><i class="ph ph-folder-simple-plus text-4xl"></i><span class="font-medium">Drop a folder or .zip to map it</span></div>
+      </div>
       <canvas id="map" class="absolute inset-0 w-full h-full"></canvas>
       <div id="overlayMsg" class="absolute inset-0 hidden items-center justify-center flex-col gap-2 text-sm" style="color:var(--ink-3)"></div>
     </div>
@@ -1169,8 +1173,12 @@ async function loadZip(file) {
 // The map takes dropped files and folders only (data-own-drop="files" on
 // #mapWrap); a link or text drag passes through, to the app when framed.
 const fileDrag = ev => [...(ev.dataTransfer?.types || [])].includes('Files');
-$('mapWrap').addEventListener('dragover', ev => { if (fileDrag(ev)) ev.preventDefault(); });
+// The map lights while a file drag is over it.
+const hot = on => { $('dropHot').classList.toggle('hidden', !on); $('dropHot').classList.toggle('flex', on); };
+$('mapWrap').addEventListener('dragover', ev => { if (fileDrag(ev)) { ev.preventDefault(); hot(true); } });
+$('mapWrap').addEventListener('dragleave', ev => { if (!$('mapWrap').contains(ev.relatedTarget)) hot(false); });
 $('mapWrap').addEventListener('drop', async ev => {
+  hot(false);
   if (!fileDrag(ev)) return;
   ev.preventDefault();
   try {
