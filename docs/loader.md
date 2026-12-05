@@ -195,7 +195,7 @@ every toss link they mint.
 | The registry and session store in `mehrlander/web-tools-private` (state, caches, notes, errands, jots, sessions) | Live shared state that crawls, devices and sessions write on `main`; a preview must show the current state |
 | Device folders (`shortcuts/log`, `shortcuts/manifests`, `push-shortcuts`) | The device writes only to `main`; reading them at a preview ref was a real bug |
 | `shortcut-log.html`'s main-versus-branch scoring | A deliberate comparison |
-| Read-modify-write editors (`links`, `news`, `text-lab`, `dictate`, the library's prune ledger, `repo-proposals`) | What is read is written back; `?data=` moves both |
+| Read-modify-write editors (`links`, `news`, `text-lab`, `dictate`, the library's prune ledger) | What is read is written back; `?data=` moves both |
 | The app's Files view and config form | A visible, user-chosen browse ref that also targets writes |
 | `.web-tools.json` read for the shared config cache | Following a selection would bake a branch's config into shared state |
 | Errands, `file-review`'s comparison base, `gh-transfer` | Operations and comparisons, not previews |

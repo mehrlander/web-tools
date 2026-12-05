@@ -18,7 +18,7 @@ The estate's goals are in [`aims.json`](aims.json), shown in Map → Docs → Pu
 
 ## Product boundary
 
-Views of the estate are built into the app. Views of repository content are app views, declared by the owning repo in `.web-tools.json` ([manifest.md](manifest.md)). A page with its own header and navigation, such as the [budget-drs app](https://github.com/mehrlander/budget-drs/tree/main/app), is a full app and opens outside Web Tools ([`fullApp`](manifest-fields.csv)).
+Views of the estate are built into the app. Views of repository content are app views, declared by the owning repo in `.web-tools.json` ([manifest.md](manifest.md)). A page with its own header and navigation, such as the [budget-drs app](https://github.com/mehrlander/budget-drs/tree/main/app), is a full app ([`fullApp`](manifest-fields.csv)). As an app view it fills the window, with the Web Tools header and sidebar hidden and the [FAB](fab.md) kept.
 
 The app browses and transfers files. `toss-render` runs pages. Artifacts publish snapshots to claude.ai ([artifacts.md](artifacts.md)).
 
@@ -34,7 +34,9 @@ When GitHub rejects the token, the app opens **This browser** (`?view=here`), wh
 
 - `?repo=owner/repo[&ref=…]` opens a repo on its Overview. `?ref=` is repo-scoped and stamps beside `repo`.
 - `?view=<key>` opens a view. The keys, their labels, nav stops, groups, files and docs are rows of [app-routes.csv](app-routes.csv).
-- Second keys: `&tab=` (Project's pills, Program's and Map's tabs), `&item=` (State, Compactions), `&detail=` (Branches), the `&sq=` family (Search), `&file=`, `&path=`, `&window=`. A view leaves its default second key out of the URL.
+- Second keys: `&tab=` (Project's pills, Program's and Map's tabs), `&branches=` (Branches), the `&sq=` family (Search), `&file=`, `&path=`, `&window=`. A view leaves its default second key out of the URL.
+- `&item=` names the record open in a view. `&itemtab=` names the tab open on that record. `&at=` names a turn on a session's Turns tab by an ISO 8601 timestamp: the time of the owner's message that opened the turn. [`pages/turn.html`](../pages/turn.html) takes the same value.
+- On the Sessions view's Repos tab, `&item=` names the tab's repo. When the session panel is open over that tab, the address names the session with `&session=`. No other view stamps `&session=` for an open session.
 - `&header=0|1` and `&sidebar=0|1` set whether the header shows and which way the sidebar starts (below).
 
 The app's `VIEWS` table is the router: each row names a key, how a link opens it, and what it stamps back. `routeFromUrl` dispatches through it and `deepLinkParams` stamps through it. **Adding a row is the whole of adding an addressable view**, plus its `app-routes.csv` row. [`shell-routing.test.mjs`](../node/test/shell-routing.test.mjs) forbids comparing a view name inside the routing functions and re-parses every row's own stamp; [`app-routes.test.mjs`](../node/test/app-routes.test.mjs) holds `VIEWS` and `app-routes.csv` to each other both ways. The default repo's `repo` key is dropped from addresses as redundant, except on its landing, which would otherwise have no address.
@@ -90,7 +92,13 @@ Use `x-blob` with an `owner/repo[@ref]:path` address for exact files. It derives
 
 ## Shared gestures
 
-**Drop and paste.** `wireAppDrop` and `wireAppPaste` stage incoming content and open Stage. `window.StageIntake` interprets the input. The app's paste listener is the only window paste listener; do not add a second. On phones, the launcher menu and Stage's Paste button call `pasteAnywhere` → `StageIntake.takeClipboard`. Read the clipboard during the tap's user activation; await nothing first. Outside the app, the FAB parks clipboard content through `lib/kits/stage-handoff.js` for the app to collect at startup.
+**Drop and paste.** A dropped or pasted link opens what it names. `wireAppDrop` and `wireAppPaste` read it through the rules in [`lib/kits/link-route.js`](../lib/kits/link-route.js), one row per rule in [routes-paste.csv](routes-paste.csv). A drop or paste that is not a link is staged. `window.StageIntake` interprets the staged content. The Stage view then opens. The app's paste listener is the only window paste listener; do not add a second. On phones, the launcher menu and Stage's Paste button call `pasteAnywhere` → `StageIntake.takeClipboard`. Read the clipboard during the tap's user activation; await nothing first. Outside the app, the FAB parks clipboard content through `lib/kits/stage-handoff.js` for the app to collect at startup.
+
+**A page's own drops.** The app leaves a drop to the page in three cases:
+
+- a page or view handler prevented the drop;
+- the drop landed on an input, a text area, a select or an editable element;
+- on a page the app frames, the drop landed inside an element marked `data-own-drop`.
 
 **Expanded decks.** Swipe-deck takeovers fill the view pane at `lg` and above and the window below `lg`. CSS maps `--deck-left` and `--deck-top` at `lg` and above; `syncDeckFrame()` measures the header and decides whether the sidebar and header insets apply. Leaving the view calls the deck's `drop()` from `syncUrl()`.
 
@@ -115,7 +123,6 @@ Use `x-blob` with an `owner/repo[@ref]:path` address for exact files. It derives
 | Views and forms | [app-routes.csv](app-routes.csv), [forms/README.md](forms/README.md) |
 | Stage and `#stage=` links | [stage.md](stage.md) |
 | Repo configuration, the config cache and errands | [manifest.md](manifest.md), [manifest-fields.csv](manifest-fields.csv) |
-| Proposals | [manifest.md](manifest.md#proposals) |
 | Choosing a presentation | [showing.md](showing.md), [showing-mechanisms.csv](showing-mechanisms.csv) |
 | Standalone changeset review | [review.html](../pages/review.html) |
 
