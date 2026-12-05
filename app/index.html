@@ -10058,7 +10058,8 @@ function app(){ return {
         const fab = this._fabData();
         if (!fab || typeof fab.frontBody !== 'string') return false;
         const box = document.createElement('div');
-        box.className = '@container';
+        // pb-24 keeps the last rows clear of the launcher in the corner.
+        box.className = '@container pb-24';
         box.innerHTML = fab.frontBody;
         Alpine.addScopeToNode(box, fab);
         Alpine.mutateDom(() => host.replaceChildren(box));
