@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { parseCsv } from '../build/registries-load.mjs';
 import { planSelection, changesSince, testFiles } from './select.mjs';
-import { collectObservations, buildRunRecord, dependencyFingerprint, gitSource, writeRecord, normalizeModuleMisses } from './records.mjs';
+import { collectObservations, buildRunRecord, bundleSizes, dependencyFingerprint, gitSource, writeRecord, normalizeModuleMisses } from './records.mjs';
 import { baselineEligible } from './publish.mjs';
 
 const pathKey = value => process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
@@ -233,6 +233,7 @@ export async function main(argv = process.argv.slice(2)) {
     record.preparation_wall_ms = Math.round(start);
     record.total_wall_ms = Math.round(performance.now());
     record.profile_isolation = profile ? 'temporary' : 'not-needed';
+    record.bundles = bundleSizes(root);
     const output = path.resolve(root, options.out || 'node/.test-observations/run.json');
     if (!options.out) {
       const identifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,149}$/.test(record.run.id) ? record.run.id : randomUUID();

@@ -10,7 +10,8 @@ state print the same lines.
     inquiry_check.py state [--days N]         list each open record's problems
     inquiry_check.py state --offline          the same, without asking GitHub
     inquiry_check.py mint <slug>              print a new record id, <slug>-<6 random [a-z0-9]>
-    inquiry_check.py pending <session>        list the draft records whose lead is that session
+    inquiry_check.py pending <session>        list the drafts that session leads and the Next: steps naming it
+    inquiry_check.py queue                    group open records' next steps by the actor each names
 
 A term with a "/" or a file extension is a path; a term of digits, optionally
 after "#", is a pull request number; anything else is a word. `related` scores a
@@ -37,11 +38,15 @@ lists each draft record with its lead and the date and age of its last log
 entry.
 
 `pending` takes a session id as `session_<id>`, `cse_<id>` or the bare `<id>`,
-and prints one line per draft record whose lead: is that session, for the
-inquiry-pending SessionStart hook. Exit status is 0 whatever it finds.
+and prints one line per draft record whose lead: is that session, then one per
+open record whose current Next: names it: by id, as "the <Program> standing
+session" for the program whose .web-tools.json `session` it is, or as "the lead"
+where the record's lead: is that session. The inquiry-pending SessionStart hook
+prints the same set. Exit status is 0 whatever it finds.
 """
 import argparse
 import json
+import os
 import re
 import secrets
 import string
@@ -266,6 +271,146 @@ def drafts(recs, today, lead=None):
     return rows
 
 
+UNCHANGED = re.compile(r"^unchanged\b[^;:.]*[;:.,]?\s*", re.I)
+CONDITION = re.compile(r"^(?:then|until then|on take,|on a yes,|on \(?[a-z]\)?,)\s+", re.I)
+PROGRAMS = r"(Alignment|Content|Discovery|Domain|Search|Sessions|Testing)"
+ACTORS = [
+    (re.compile(r"^(?:the )?owner\b", re.I), lambda m, r: "the owner"),
+    (re.compile(r"^(?:the )?([A-Z][\w-]*) standing session\b"), lambda m, r: m.group(1) + " standing session"),
+    (re.compile(r"^(?:an? )?" + PROGRAMS + r"(?: worker)?\b"), lambda m, r: m.group(1) + " standing session"),
+    (re.compile(r"^the (?:name|record)\b", re.I), lambda m, r: "no one (a standing condition)"),
+    (re.compile(r"^questions?\b.*\bstay open\b", re.I), lambda m, r: "no one (a standing condition)"),
+    (re.compile(r"^(?:the )?lead\b", re.I), lambda m, r: lead_name(r)),
+    (re.compile(r"^(?:a|any|the) (?:worker|session)\b", re.I), lambda m, r: "any session"),
+]
+
+
+def lead_name(r):
+    lead = r["front"].get("lead", "")
+    return f"the lead ({lead})" if lead else "the lead (none set)"
+
+
+def next_step(r):
+    """The record's current Next: text, following "unchanged" back to the step it repeats."""
+    for line in reversed(r["log"]):
+        if "Next:" not in line:
+            continue
+        text = line.split("Next:", 1)[1].strip()
+        rest = UNCHANGED.sub("", text)
+        if rest == text:
+            return text
+        if rest and not re.match(r"^(?:from|as in) the entry above\.?$", rest, re.I):
+            return rest
+    return ""
+
+
+def steps(r, text):
+    """[(actor, step)] for each step a Next: text names, the actor read from the step's start."""
+    out = []
+    for step in [t.strip() for t in re.split(r";\s+|\.\s+(?=[A-Z])", text) if t.strip()] or ["(no Next:)"]:
+        step = CONDITION.sub("", step)
+        actor = "unnamed actor"
+        for rx, name in ACTORS:
+            m = rx.match(step)
+            if m:
+                actor = name(m, r); break
+        out.append((actor, step.rstrip(".")))
+    return out
+
+
+def queue(recs):
+    """{actor: [(record id, step)]} for open records, one row per step their Next: names."""
+    out = {}
+    for r in recs:
+        if r["front"].get("status") != "open":
+            continue
+        for actor, step in steps(r, next_step(r)):
+            out.setdefault(actor, []).append((r["id"], step))
+    return dict(sorted(out.items(), key=lambda kv: (-len(kv[1]), kv[0])))
+
+
+MARKETPLACE_PROGRAMS = Path("~/.claude/plugins/marketplaces/web-tools/.web-tools.json")
+SESSION_REF = re.compile(r"\b(?:session|cse)_([A-Za-z0-9]+)")
+THE_LEAD = re.compile(r"\b(?:the|its) lead\b(?!['’]s)", re.I)
+
+
+def programs(environ=None):
+    """The program declarations in web-tools' .web-tools.json, or [] where none can be read.
+    WEB_TOOLS_PROGRAMS names the file; otherwise the checkout holding this script, then the
+    plugin marketplace's copy, the file session-detail-caption.py reads."""
+    environ = environ if environ is not None else {}
+    given = environ.get("WEB_TOOLS_PROGRAMS")
+    paths = [Path(given).expanduser()] if given else [
+        Path(__file__).resolve().parent.parent.parent / ".web-tools.json",
+        MARKETPLACE_PROGRAMS.expanduser(),
+    ]
+    for path in paths:
+        try:
+            found = json.loads(path.read_text(encoding="utf-8")).get("programs") or []
+        except (OSError, ValueError, AttributeError):
+            continue
+        return [p for p in found if isinstance(p, dict)]
+    return []
+
+
+def program_of(session, progs):
+    """The name of the program whose standing session is this session, or None."""
+    key = session_key(session)
+    for p in progs:
+        if key and session_key(str(p.get("session") or "")) == key and p.get("name"):
+            return str(p["name"])
+    return None
+
+
+def names_session(r, text, session, program=None):
+    """Whether a Next: text names the session: by id (session_, cse_, or a claude.ai/code
+    link), as "the <Program> standing session" where the program is the session's, or as
+    "the lead" where the record's lead is the session."""
+    key = session_key(session)
+    if not key or not text:
+        return False
+    if key in SESSION_REF.findall(text):
+        return True
+    parts = steps(r, text)
+    if program:
+        name = re.escape(program)
+        if re.search(r"\b" + name + r" standing session\b", text, re.I):
+            return True
+        if any(re.match(r"(?:an? |the )?" + name + r"(?: worker)?\b", step, re.I) for _, step in parts):
+            return True
+    acts = [actor for actor, _ in parts]
+    if session_key(r["front"].get("lead", "")) == key:
+        return any(a.startswith("the lead (") for a in acts) or bool(THE_LEAD.search(text))
+    return False
+
+
+def shorten(text, n):
+    text = " ".join(text.split())
+    if len(text) <= n:
+        return text
+    cut = text[:n].rsplit(" ", 1)[0].rstrip(",;:")
+    return cut + "…"
+
+
+def nexts(recs, session, progs):
+    """Open records whose current Next: names the session, with each record's Goal and Next."""
+    program = program_of(session, progs)
+    rows = []
+    for r in recs:
+        if r["front"].get("status") != "open":
+            continue
+        text = next_step(r)
+        if names_session(r, text, session, program):
+            goal = re.sub(r"^Goal:\s*", "", r["goal"]).strip()
+            rows.append({"id": r["id"], "title": r["title"], "goal": goal, "next": text})
+    return rows
+
+
+def pending(recs, today, session, progs):
+    """What waits on the session: drafts it leads, then open records whose Next: names it."""
+    return {"drafts": drafts(recs, today, lead=session), "next": nexts(recs, session, progs)}
+
+
 def age_text(row):
     if row["logged"] is None:
         return "no dated log entry"
@@ -332,6 +477,7 @@ def main():
     s.add_argument("--offline", action="store_true"); s.add_argument("--today")
     s = sub.add_parser("mint"); s.add_argument("slug")
     s = sub.add_parser("pending"); s.add_argument("session"); s.add_argument("--today")
+    sub.add_parser("queue")
     a = ap.parse_args()
     root = root_dir(a.root)
     recs = records(root)
@@ -354,13 +500,24 @@ def main():
         if not rows:
             print("no record matches; check the terms, then consider opening one")
         return
-    today = date.fromisoformat(a.today) if a.today else date.today()
-    if a.cmd == "pending":
-        rows = drafts(recs, today, lead=a.session)
+    if a.cmd == "queue":
+        rows = queue(recs)
         if a.json:
             print(json.dumps(rows, indent=1)); return
-        for row in rows:
+        for actor, items in rows.items():
+            print(f"{actor} ({len(items)})")
+            for rid, step in items:
+                print(f"  {rid}: {step}")
+        return
+    today = date.fromisoformat(a.today) if a.today else date.today()
+    if a.cmd == "pending":
+        rows = pending(recs, today, a.session, programs(os.environ))
+        if a.json:
+            print(json.dumps(rows, indent=1)); return
+        for row in rows["drafts"]:
             print(f"{row['id']}: {row['title']} (draft, {age_text(row)})")
+        for row in rows["next"]:
+            print(f"{row['id']}: {row['title']} (open, Next: {row['next']})")
         return
     rep = state(recs, a.days, a.offline, today, open_calls(root))
     drafted = drafts(recs, today)

@@ -676,13 +676,11 @@ test('the probe\'s verbs sit in the panel beside its reading, and only while one
   await d.probeVerb('hold');
   assert.equal(d.probeHeld, false);
 
-  // Move: in the panel there is no corner to hop to, so it is the panel that
-  // goes to the window's other edge, off whatever it covered.
-  assert.equal(d.bottomSide, 'bottom');
+  // Move is gone too: the panel stays anchored to the bottom (the owner,
+  // 2026-12-04), so the verb does nothing and the panel stays put.
   await d.probeVerb('move');
-  assert.equal(d.bottomSide, 'top');
-  await d.probeVerb('move');
-  assert.equal(d.bottomSide, 'bottom');
+  assert.equal(d.bottom, 'probe');
+  assert.match(d.$root.querySelector('[data-fab-bottom]').className, /\bbottom-0\b/);
 
   d.probeOff();
   await tick(2);
