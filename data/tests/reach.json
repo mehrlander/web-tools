@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "9e4c25e22cce47998eb31bb14a78fa3fea4bc532",
-    "head_sha": "9e4c25e22cce47998eb31bb14a78fa3fea4bc532",
+    "checkout_sha": "6e005c3e68eb1bcb3f3b340e12bb0e95ce6b4932",
+    "head_sha": "6e005c3e68eb1bcb3f3b340e12bb0e95ce6b4932",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-05T00:37:28.220Z",
+  "finished_at": "2026-12-05T00:39:52.443Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -35684,11 +35684,14 @@
         "node/repo-root.mjs",
         "node/test/tend.test.mjs",
         "python/stranded-triage.py",
+        "skills/documentation/SKILL.md",
         "skills/inquiries/SKILL.md",
+        "skills/inquiries/inquiry_check.py",
         "skills/tasks/SKILL.md",
         "skills/tend/SKILL.md",
         "skills/tend/branches.py",
-        "skills/tend/findings.py"
+        "skills/tend/findings.py",
+        "skills/user-calls/SKILL.md"
       ],
       "directories": [],
       "missing": [],
