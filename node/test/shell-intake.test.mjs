@@ -221,9 +221,9 @@ test('dropping an app address pushes it and routes there, staging nothing', asyn
 
 test('a repo page opens as its app view, its fragment handed to the page', async () => {
   const { pushed, fire } = linked();
-  await fire('drop', linkEvt(ORIGIN + '/web-tools/pages/turn.html#id=01ab23cd&at=2026-12-02T17:55'));
+  await fire('drop', linkEvt(ORIGIN + '/web-tools/pages/turn.html#id=01ab23cd&turn=3'));
   assert.deepEqual(pushed,
-    ['/web-tools/app/?app=mehrlander/web-tools:pages/turn.html#id=01ab23cd&at=2026-12-02T17:55']);
+    ['/web-tools/app/?app=mehrlander/web-tools:pages/turn.html#id=01ab23cd&turn=3']);
 });
 
 // A render link names a page in its #gh=; the drop opens that page's app

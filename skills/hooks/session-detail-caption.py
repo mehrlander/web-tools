@@ -63,7 +63,7 @@ above takes the path for documentation, and the changed documents no call
 names; documents with the same text in one checkout count once, so a copy the
 commit hook writes from its source goes with it. The ✍️ links the first open
 documentation call in the Calls view,
-`app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`, or with none
+`app/?view=calls&tab=docs&session=<short>&item=<short>-<slug>`, or with none
 open that view without `call`. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
@@ -799,7 +799,7 @@ def main():
         parts.append(f"`{elapsed(age)}`")
     if waiting:
         short = session[:8]
-        calls = f"{CALLS}&session={short}" + (f"&call={short}-{call}" if call else "")
+        calls = f"{CALLS}&session={short}" + (f"&item={short}-{call}" if call else "")
         parts.append(f"[✍️{waiting}]({calls})")
     parts.append(closing(os.environ))
 
