@@ -25,7 +25,8 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
 
 WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
 call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
-staging ref, refs/remotes/origin/claude/docs/*, changes PATH against the default
+staging ref, refs/remotes/origin/docs/* (or the legacy
+refs/remotes/origin/claude/docs/*), changes PATH against the default
 branch and that branch has an open pull request. Both are read from local git
 objects: the store from its checkout's origin/main, the refs from their merge
 base. A missing store, a missing ref, or a ref with no merge base (a shallow
@@ -45,7 +46,7 @@ VERDICTS, and the exit status each gives:
   double     1  more than one other branch holds PATH, or this branch and another
 
 A branch name that a folder branch would collide with as a ref (a folder
-`programs` beside an existing claude/docs/programs/...) is why the folder is
+`programs` beside an existing docs/programs/...) is why the folder is
 flattened rather than nested.
 """
 import hashlib
@@ -63,8 +64,13 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FOLDER_PREFIX = "claude/docs/"
-STAGING_REFS = "refs/remotes/origin/claude/docs/"
+FOLDER_PREFIX = "docs/"
+# Staging branches lived under claude/docs/ until 2026-12; a branch there still
+# holds what it changes until its pull request closes. Drop LEGACY_PREFIX once
+# no claude/docs/ pull request is open.
+LEGACY_PREFIX = "claude/docs/"
+STAGING_PREFIXES = (FOLDER_PREFIX, LEGACY_PREFIX)
+STAGING_REFS = tuple("refs/remotes/origin/" + p for p in STAGING_PREFIXES)
 ESCAPE = "Doc-branch-approved"
 FETCH_EVERY = 6 * 3600
 RULES = "https://github.com/mehrlander/web-tools/blob/main/"
@@ -225,8 +231,8 @@ class Checkout:
         if self._refs is not None:
             return self._refs
         self._refs, unread = {}, []
-        names = (git(self.root, "for-each-ref", "--format=%(refname)", STAGING_REFS + "*", STAGING_REFS + "/**")
-                 or "").split()
+        names = (git(self.root, "for-each-ref", "--format=%(refname)",
+                     *(r + g for r in STAGING_REFS for g in ("*", "/**"))) or "").split()
         try:
             with open(os.path.join(self.root, (git(self.root, "rev-parse", "--git-path", "shallow") or "").strip())) as fh:
                 grafts = set(fh.read().split())
@@ -541,7 +547,7 @@ def fetch():
         # a merge base; a full clone is not made shallow.
         shallow = (git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true"
         subprocess.Popen(["git", "-C", root, "fetch", "-q", *(["--shallow-since=30.days.ago"] if shallow else []),
-                          "origin", "main", f"+refs/heads/claude/docs/*:{STAGING_REFS}*"],
+                          "origin", "main", *(f"+refs/heads/{p}*:refs/remotes/origin/{p}*" for p in STAGING_PREFIXES)],
                          start_new_session=True, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
