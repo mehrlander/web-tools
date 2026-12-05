@@ -195,7 +195,7 @@ node/render/scenarios/fab-text-match.mjs,"drive the Text tab for a shot: the rea
 node/render/scenarios/fab-toss.mjs,toss-render address mode with the fab's toss integration and singleton guard,node/render/scenarios,49,driver,,no,no,no
 node/render/scenarios/fab-traffic-toss.mjs,"the Traffic tab inside a toss: the bands describe the tossed page, not the shell",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/fab-traffic.mjs,the fab's Traffic tab with a real BOOT band from the loopback render,node/render/scenarios,78,driver,,no,no,no
-node/render/scenarios/fab-watch.mjs,,node/render/scenarios,123,driver,,no,no,no
+node/render/scenarios/fab-watch.mjs,,node/render/scenarios,153,driver,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
@@ -277,7 +277,7 @@ node/render/scenarios/search-cold.mjs,the Files view's cold open: a bare arrival
 node/render/scenarios/search-controls.mjs,"the Files view's scope controls, with the ref picker open",node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/search-deck.mjs,"the Files view's hits read in the swipe deck: the header naming the file, and the contents list under sheet=1",node/render/scenarios,71,driver,,no,no,no
 node/render/scenarios/search-files.mjs,"the Files view a level into a folder, with a file from it open in the shared viewer",node/render/scenarios,64,driver,,no,no,no
-node/render/scenarios/search-finds.mjs,,node/render/scenarios,60,driver,,no,no,no
+node/render/scenarios/search-finds.mjs,,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/section-structure.mjs,"the section rules a markdown aim draws, at two widths",node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/session-contents.mjs,"enters the session deck from the outline the page opens on, then opens the deck's own contents list: the rows readable at 390px, the reader marked, and one pager gap per exchange",node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/session-exchange-card.mjs,,node/render/scenarios,58,driver,,no,no,no

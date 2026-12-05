@@ -1,0 +1,92 @@
+{
+  "title": "Activity front panel",
+  "subject": "A mixed overview of estate activity in the FAB bottom panel and the app dock",
+  "made": "2026-12-05",
+  "brief": {
+    "background": "The Recent tab lists one kind of thing, changed files on open pull requests. The owner asked for variety: a front page that shows calls needing attention (documentation apart from other calls), the Gemini processing stream, new renderable material, and standing sessions' status with what they have for review and whether they are ready to merge or waiting on a response, built to dock well.",
+    "methodology": "Each concept had to draw from loaders the panel already has: UserCalls.list (kits/user-calls.js), RecentRenders.cards (kits/recent-renders.js), the topic companions (kits/watch-feed.js), and the standing-session rows pages/standing.html derives from state/sessions.json. Each was judged at 2000 px, in the dock beside the view (about 416 px), in the dock below, and at 390 px."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "Front page in four columns",
+      "kind": "information structure",
+      "commentary": "**One column per source the owner named**: calls (decisions above documentation), new material to render (pages above documents), standing sessions with their last closing state, and the Gemini stream. At 2000 px the four sit side by side; docked beside the view or at 390 px they stack, each capped at a few rows. Docks as a DOCKS row; reads the four existing loaders.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"1.5\"><rect x=\"8\" y=\"8\" width=\"74\" height=\"204\" rx=\"6\" fill=\"#fde7f3\"/><text x=\"16\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">Calls</text><rect x=\"88\" y=\"8\" width=\"74\" height=\"204\" rx=\"6\" fill=\"#e0f2fe\"/><text x=\"96\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">Render</text><rect x=\"168\" y=\"8\" width=\"74\" height=\"204\" rx=\"6\" fill=\"#ecfdf5\"/><text x=\"176\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">Sessions</text><rect x=\"248\" y=\"8\" width=\"64\" height=\"204\" rx=\"6\" fill=\"#f3f4f6\"/><text x=\"256\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">Gemini</text><path d=\"M16,48 L74,48\" stroke=\"#9ca3af\"/><path d=\"M16,62 L74,62\" stroke=\"#9ca3af\"/><path d=\"M16,76 L74,76\" stroke=\"#9ca3af\"/><path d=\"M16,90 L74,90\" stroke=\"#9ca3af\"/><path d=\"M16,104 L74,104\" stroke=\"#9ca3af\"/><path d=\"M16,118 L74,118\" stroke=\"#9ca3af\"/><path d=\"M16,132 L74,132\" stroke=\"#9ca3af\"/><path d=\"M16,146 L74,146\" stroke=\"#9ca3af\"/><path d=\"M96,48 L154,48\" stroke=\"#9ca3af\"/><path d=\"M96,62 L154,62\" stroke=\"#9ca3af\"/><path d=\"M96,76 L154,76\" stroke=\"#9ca3af\"/><path d=\"M96,90 L154,90\" stroke=\"#9ca3af\"/><path d=\"M96,104 L154,104\" stroke=\"#9ca3af\"/><path d=\"M96,118 L154,118\" stroke=\"#9ca3af\"/><path d=\"M96,132 L154,132\" stroke=\"#9ca3af\"/><path d=\"M96,146 L154,146\" stroke=\"#9ca3af\"/><path d=\"M176,48 L234,48\" stroke=\"#9ca3af\"/><path d=\"M176,62 L234,62\" stroke=\"#9ca3af\"/><path d=\"M176,76 L234,76\" stroke=\"#9ca3af\"/><path d=\"M176,90 L234,90\" stroke=\"#9ca3af\"/><path d=\"M176,104 L234,104\" stroke=\"#9ca3af\"/><path d=\"M176,118 L234,118\" stroke=\"#9ca3af\"/><path d=\"M176,132 L234,132\" stroke=\"#9ca3af\"/><path d=\"M176,146 L234,146\" stroke=\"#9ca3af\"/><path d=\"M256,48 L304,48\" stroke=\"#9ca3af\"/><path d=\"M256,62 L304,62\" stroke=\"#9ca3af\"/><path d=\"M256,76 L304,76\" stroke=\"#9ca3af\"/><path d=\"M256,90 L304,90\" stroke=\"#9ca3af\"/><path d=\"M256,104 L304,104\" stroke=\"#9ca3af\"/><path d=\"M256,118 L304,118\" stroke=\"#9ca3af\"/><path d=\"M256,132 L304,132\" stroke=\"#9ca3af\"/><path d=\"M256,146 L304,146\" stroke=\"#9ca3af\"/></svg>"
+    },
+    {
+      "n": 2,
+      "title": "One interleaved timeline",
+      "kind": "explanatory mechanism",
+      "commentary": "**Every event in one newest-first stream**, a glyph per kind and filter pills above. It answers *what happened* well and docks as one column at any width, but urgency drowns: Gemini writes a summary every few minutes, so an open call scrolls off within the hour.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"1.5\"><rect x=\"8\" y=\"8\" width=\"304\" height=\"32\" rx=\"6\" fill=\"#ffffff\"/><text x=\"16\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">All · Calls · Pages · Docs · Sessions</text><circle cx=\"24\" cy=\"62\" r=\"6\" fill=\"#d2599f\"/><path d=\"M40,62 L300,62\" stroke=\"#9ca3af\"/><circle cx=\"24\" cy=\"86\" r=\"6\" fill=\"#4493f8\"/><path d=\"M40,86 L300,86\" stroke=\"#9ca3af\"/><circle cx=\"24\" cy=\"110\" r=\"6\" fill=\"#768390\"/><path d=\"M40,110 L300,110\" stroke=\"#9ca3af\"/><circle cx=\"24\" cy=\"134\" r=\"6\" fill=\"#3fb950\"/><path d=\"M40,134 L300,134\" stroke=\"#9ca3af\"/><circle cx=\"24\" cy=\"158\" r=\"6\" fill=\"#4493f8\"/><path d=\"M40,158 L300,158\" stroke=\"#9ca3af\"/><circle cx=\"24\" cy=\"182\" r=\"6\" fill=\"#d2599f\"/><path d=\"M40,182 L300,182\" stroke=\"#9ca3af\"/><circle cx=\"24\" cy=\"206\" r=\"6\" fill=\"#9ca3af\"/><path d=\"M40,206 L300,206\" stroke=\"#9ca3af\"/></svg>"
+    },
+    {
+      "n": 3,
+      "title": "Bands over Recent",
+      "kind": "information structure",
+      "commentary": "The owner's 12/3 idea taken literally: **a calls band and a standing-sessions strip above Recent**, with Recent split into Pages and Documents. The smallest change, but the bands are horizontal: docked beside the view at 416 px they wrap into a wall of chips.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"1.5\"><rect x=\"8\" y=\"8\" width=\"304\" height=\"30\" rx=\"6\" fill=\"#fde7f3\"/><text x=\"16\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">⚖ 3  ✍ 5  open calls</text><rect x=\"8\" y=\"44\" width=\"304\" height=\"30\" rx=\"6\" fill=\"#ecfdf5\"/><text x=\"16\" y=\"64\" fill=\"#1f2937\" stroke=\"none\">🎙 🛡 🗂 🌱 🏔  standing</text><rect x=\"8\" y=\"80\" width=\"150\" height=\"132\" rx=\"6\" fill=\"#ffffff\"/><text x=\"16\" y=\"100\" fill=\"#1f2937\" stroke=\"none\">Pages</text><rect x=\"162\" y=\"80\" width=\"150\" height=\"132\" rx=\"6\" fill=\"#ffffff\"/><text x=\"170\" y=\"100\" fill=\"#1f2937\" stroke=\"none\">Documents</text><path d=\"M16,120 L150,120\" stroke=\"#9ca3af\"/><path d=\"M16,134 L150,134\" stroke=\"#9ca3af\"/><path d=\"M16,148 L150,148\" stroke=\"#9ca3af\"/><path d=\"M16,162 L150,162\" stroke=\"#9ca3af\"/><path d=\"M16,176 L150,176\" stroke=\"#9ca3af\"/><path d=\"M16,190 L150,190\" stroke=\"#9ca3af\"/><path d=\"M170,120 L304,120\" stroke=\"#9ca3af\"/><path d=\"M170,134 L304,134\" stroke=\"#9ca3af\"/><path d=\"M170,148 L304,148\" stroke=\"#9ca3af\"/><path d=\"M170,162 L304,162\" stroke=\"#9ca3af\"/><path d=\"M170,176 L304,176\" stroke=\"#9ca3af\"/><path d=\"M170,190 L304,190\" stroke=\"#9ca3af\"/></svg>"
+    },
+    {
+      "n": 4,
+      "title": "Program matrix",
+      "kind": "borrowed form",
+      "commentary": "**Rows are the five standing programs, columns are state, calls, material to render and PRs**, so programs compare at a glance. Strong on a wide monitor; at 390 px it becomes a card per program. Much of the estate's work is not attributable to a program (an open call names a session, not a program), so a large *Other* row would carry it.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"1.5\"><text x=\"12\" y=\"56\" fill=\"#1f2937\" stroke=\"none\">🎙 Sessions</text><text x=\"12\" y=\"90\" fill=\"#1f2937\" stroke=\"none\">🛡 Testing</text><text x=\"12\" y=\"124\" fill=\"#1f2937\" stroke=\"none\">🗂 Alignment</text><text x=\"12\" y=\"158\" fill=\"#1f2937\" stroke=\"none\">🌱 Content</text><text x=\"12\" y=\"192\" fill=\"#1f2937\" stroke=\"none\">🏔 Discovery</text><text x=\"120\" y=\"24\" fill=\"#6b7280\" stroke=\"none\">state</text><text x=\"180\" y=\"24\" fill=\"#6b7280\" stroke=\"none\">calls</text><text x=\"240\" y=\"24\" fill=\"#6b7280\" stroke=\"none\">to render</text><path d=\"M8,66 L312,66\" stroke=\"#e5e7eb\"/><path d=\"M8,100 L312,100\" stroke=\"#e5e7eb\"/><path d=\"M8,134 L312,134\" stroke=\"#e5e7eb\"/><path d=\"M8,168 L312,168\" stroke=\"#e5e7eb\"/><path d=\"M8,202 L312,202\" stroke=\"#e5e7eb\"/></svg>"
+    },
+    {
+      "n": 5,
+      "title": "Lanes by what it asks of you",
+      "kind": "metaphor",
+      "commentary": "**A board with lanes Needs you, To look at, Working, Done**, each item placed by the move it asks for rather than by its source. Answers the owner's question directly, but the lane rules are new judgments (is a 🟢 merge-ready session *To look at* or *Working*?) that no existing file states.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"1.5\"><rect x=\"8\" y=\"8\" width=\"74\" height=\"204\" rx=\"6\" fill=\"#fde7f3\"/><text x=\"16\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">Needs you</text><rect x=\"88\" y=\"8\" width=\"74\" height=\"204\" rx=\"6\" fill=\"#e0f2fe\"/><text x=\"96\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">To look</text><rect x=\"168\" y=\"8\" width=\"74\" height=\"204\" rx=\"6\" fill=\"#fefce8\"/><text x=\"176\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">Working</text><rect x=\"248\" y=\"8\" width=\"64\" height=\"204\" rx=\"6\" fill=\"#f3f4f6\"/><text x=\"256\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">Done</text><path d=\"M16,48 L74,48\" stroke=\"#9ca3af\"/><path d=\"M16,68 L74,68\" stroke=\"#9ca3af\"/><path d=\"M16,88 L74,88\" stroke=\"#9ca3af\"/><path d=\"M16,108 L74,108\" stroke=\"#9ca3af\"/><path d=\"M16,128 L74,128\" stroke=\"#9ca3af\"/><path d=\"M16,148 L74,148\" stroke=\"#9ca3af\"/><path d=\"M96,48 L154,48\" stroke=\"#9ca3af\"/><path d=\"M96,68 L154,68\" stroke=\"#9ca3af\"/><path d=\"M96,88 L154,88\" stroke=\"#9ca3af\"/><path d=\"M96,108 L154,108\" stroke=\"#9ca3af\"/><path d=\"M96,128 L154,128\" stroke=\"#9ca3af\"/><path d=\"M176,48 L234,48\" stroke=\"#9ca3af\"/><path d=\"M176,68 L234,68\" stroke=\"#9ca3af\"/><path d=\"M176,88 L234,88\" stroke=\"#9ca3af\"/><path d=\"M176,108 L234,108\" stroke=\"#9ca3af\"/><path d=\"M256,48 L304,48\" stroke=\"#9ca3af\"/><path d=\"M256,68 L304,68\" stroke=\"#9ca3af\"/><path d=\"M256,88 L304,88\" stroke=\"#9ca3af\"/></svg>"
+    },
+    {
+      "n": 6,
+      "title": "A live ticker line",
+      "kind": "information structure",
+      "commentary": "**One line in the panel header**: clock, call counts, unseen renders, session glyphs, each opening its tab. Cheap and docks anywhere, but it is a row of counts with no content, close to the stat cards the house style excludes.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"1.5\"><rect x=\"8\" y=\"8\" width=\"304\" height=\"36\" rx=\"6\" fill=\"#f3f4f6\"/><text x=\"16\" y=\"28\" fill=\"#1f2937\" stroke=\"none\">🕑 4:31 · ⚖ 3 · ✍ 5 · 7 new · 🎙 👁</text><text x=\"16\" y=\"110\" fill=\"#6b7280\" stroke=\"none\">each count opens its tab</text></svg>"
+    },
+    {
+      "n": 7,
+      "title": "One next thing, deck-style",
+      "kind": "explanatory mechanism",
+      "commentary": "Recent's *Up next* generalised: **a single card for the most pressing item of any kind**, a swipe to the next. Excellent at 390 px; on a wide monitor it wastes the width the owner asked to use, and it hides the overview.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"1.5\"><rect x=\"40\" y=\"24\" width=\"240\" height=\"172\" rx=\"6\" fill=\"#fde7f3\"/><text x=\"48\" y=\"44\" fill=\"#1f2937\" stroke=\"none\">Up next: ⚖ the tab-order call</text><text x=\"56\" y=\"80\" fill=\"#1f2937\" stroke=\"none\">then: render index.html</text><text x=\"56\" y=\"104\" fill=\"#1f2937\" stroke=\"none\">then: 👁 Content has a look</text><path d=\"M20,110 l-10,0 m0,0 l5,-5 m-5,5 l5,5 M300,110 l10,0 m0,0 l-5,-5 m5,5 l-5,5\"/></svg>"
+    },
+    {
+      "n": 8,
+      "title": "Launcher glance",
+      "kind": "borrowed form",
+      "commentary": "**Counts and a ring on the FAB launcher itself**, opening the panel. Complements any of the others; does not by itself give the holistic view.",
+      "sketch": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" font-family=\"system-ui, sans-serif\" font-size=\"14\" fill=\"none\" stroke=\"#1f2937\" stroke-width=\"1.5\"><circle cx=\"250\" cy=\"170\" r=\"30\" fill=\"#4493f8\" stroke=\"none\"/><circle cx=\"276\" cy=\"146\" r=\"11\" fill=\"#d2599f\" stroke=\"none\"/><text x=\"271\" y=\"151\" fill=\"#fff\" stroke=\"none\" font-size=\"13\">8</text><text x=\"16\" y=\"60\" fill=\"#1f2937\" stroke=\"none\">A count and a ring</text><text x=\"16\" y=\"84\" fill=\"#1f2937\" stroke=\"none\">on the launcher itself</text></svg>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      1
+    ],
+    "grafts": [
+      [
+        3,
+        "Recent split into Pages and Documents, calls split into decisions and documentation"
+      ],
+      [
+        4,
+        "one row per standing program, with its closing glyph in the state's hue and its PR count"
+      ],
+      [
+        5,
+        "standing sessions whose state asks for a response or a look are tinted and sorted first"
+      ]
+    ],
+    "rationale": "The four sources the owner listed are four columns of different shapes, and a column per source keeps each source's natural sort while the grid compares them side by side on a wide monitor. It is the only finalist that holds at all four widths: four columns at 2000 px, two in the bottom panel at 1280 px, one stacked column in a 416 px dock beside the view. Directions 3 (bands) and 4 (matrix) lost on the narrow dock and on unattributable work; 5 (lanes) needs classification rules no file states yet; 2, 6, 7 and 8 do not give the holistic view.",
+    "assumptions": [
+      "Is a sessions.json read (about 1.8 MB, revalidated by ETag) acceptable when the Front tab opens outside the app, where no Activity view has loaded it?",
+      "Does the owner want Front as the default dock, with Recent still reachable from the dock picker?",
+      "Are five rows per column enough, with the full tab one tap away?"
+    ]
+  }
+}

@@ -1,15 +1,15 @@
 // screenshot.mjs interaction scenario: the Search view's Finds tab, the
-// owner's finds log as a list of cues, with one find's panel-tip open.
+// owner's finds log as a list of short stories, optionally with one find's
+// panel-tip open.
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/search-finds.mjs \
-//     --query "find=f-link-drop&mark=pr" --width 1280 --height 1000 --measure
+//     --query "find=f-link-drop" --width 1280 --height 1000 --measure
 //
 // The log is private and the renderer holds no token, so the seed answers the
 // registry read with lists/finds.json from a web-tools-private checkout beside
 // this one (or FINDS_JSON), and any other file read with a short stand-in
 // document. The query's `find` opens that find's panel as the address does,
-// pinned under its cue; `mark` (a hit kind) opens it from that mark instead,
-// with that kind's hits marked. With neither, no panel is open.
+// pinned under its cue. Without it, no panel is open.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../../repo-root.mjs';
@@ -46,14 +46,5 @@ export default async function (page) {
     const d = el && window.Alpine.$data(el);
     return d && d.finds.length;
   }, { timeout: 20000 });
-  await new Promise(r => setTimeout(r, 800));
-  const find = q.get('find'), mark = q.get('mark');
-  if (find && mark) {
-    await page.evaluate(({ find, mark }) => {
-      const row = [...document.querySelectorAll('[data-find]')].find(e => e.dataset.find === find);
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      row?.querySelector(`[data-find-mark][data-flair="${mark}"]`)?.click();
-    }, { find, mark });
-  }
-  await new Promise(r => setTimeout(r, 600));
+  await new Promise(r => setTimeout(r, 1400));
 }
