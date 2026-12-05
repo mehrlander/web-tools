@@ -254,6 +254,8 @@
         "docs/environment/testing.md",
         ".github/workflows/test.yml",
         ".github/workflows/page-measures.yml",
+        ".github/workflows/desktop.yml",
+        "desktop/Checks/",
         "node/testing/",
         "node/test/",
         "data/tests/reach.json"
