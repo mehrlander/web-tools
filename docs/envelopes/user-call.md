@@ -12,7 +12,7 @@ Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says
 
 Any call may also have `pr`, `materials` and `inquiry_record`. `inquiry_record` names the [inquiry record](../../skills/inquiries/SKILL.md) the call answers, by its id. A call that answers particular questions of the record adds `#` and their numbers, as in `call-presentation-i0de91#1,4`. `user-call.py add` checks the record and each number against web-tools-private's `tracker/inquiries/`. A decision tree's `inquiry` is a different field.
 
-A decision has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
+A `decision` call has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
 
 ## `decision`
 
@@ -129,6 +129,21 @@ A list call's `file` is `owner/repo@ref:lists/x.json`, with `#<id>` for one entr
 - A document the main branch does not hold yet has `"new": true` and no edits. Its page shows the file whole. The answer approves it.
 - A note's `kind` is `correct` (the text as it stands is wrong) or `clarify` (it is right but reads poorly), or is left off.
 - `background` says how the edit came up and `proposal` what it changes, in complete sentences. They may mark a name in **bold** or a file in `code`.
+
+### Needs and matters
+
+Two optional fields let the owner approve one matter of a call ahead of its other edits. The documentation skill's [selective landing](../../skills/documentation/SKILL.md#holding-and-landing) then puts that matter on `main`. A matter is a problem or need that the call's edits address, such as dropping ✍️ from the closing states. The session that files the call writes both fields. The session reassesses both fields each time it recomputes the edits with `user-call.py review --spans`. It recomputes them after a commit to the document's [staging branch](../../skills/documentation/SKILL.md#holding-and-landing). It also recomputes them after `main` gains commits the staging branch lacks.
+
+- An edit's `needs` lists what that edit cannot land without. An entry for another edit is `{edit}` in this call, or `{call, edit}` in another call. An entry for code that must be on `main` first is `{code, path}`. Its `code` is `owner/repo#n` or `owner/repo@branch`. An entry may add `part` (the part of the named edit it needs), `for` (the part of this edit that needs it) and `why` (one clause).
+- The call's `matters` lists its matters, each `{id, title, covers}`. `title` is one line in the owner's terms. `covers` names the edits the matter takes, each `{edit}` or `{call, edit}`, with `part` when the matter takes only part of that edit. A matter that spans documents appears in each document's call under the same `id`.
+
+      "edits": [{"from": "...", "to": "...",
+                 "needs": [{"edit": 5, "for": "adds Reference is a link", "why": "one clause"},
+                           {"code": "owner/repo#1773", "path": "skills/hooks/x.py"}]}],
+      "matters": [{"id": "drop-sign-off", "title": "Drop ✍️ as a closing state",
+                   "covers": [{"edit": 2, "part": "removes the ✍️ line"}, {"edit": 3}]}]
+
+`user-call.py closure <call> <matter>` prints what a matter needs to land. It starts from the edits the matter covers. It adds every edit or code item that their `needs` name, and repeats for each edit it adds. A `part` or `for` is one line of at most 120 characters. `closure` follows a need with `for` when the matter takes that edit whole. `closure` also follows that need when the matter takes the edit by a `part` that matches the `for` exactly.
 
 ## Review
 
