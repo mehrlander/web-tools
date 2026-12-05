@@ -14,8 +14,8 @@ program,qualify,,,
 projection,qualify,,registry,
 property,qualify,,assertion,
 registry,qualify,,list;stream,
-dish,yes,,pass,"When the owner asks to dish on a body of work, the owner wants its status with a render link to each relevant item; pass hands over one item."
-pass,yes,,toss;look link,"When the owner asks to pass something, the owner means present it in the Web Tools app; in prose it stays plain. Not h:show, the house policy to show rather than explain."
+dish,yes,,pass,
+pass,yes,,toss;look link,
 snapshot,qualify,,stream,
 stream,qualify,,registry,
 target,qualify,,registry,
