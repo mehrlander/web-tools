@@ -137,7 +137,14 @@ print('qualified public helper works')
         module = load('python/session-render-links.py')
         def git(checkout, *args):
             return 'codex/topic' if args[0] == 'branch' else '1'
-        with patch.object(module, 'git', git), patch.object(module, 'showing', return_value=(['No render link: fixture'], [])), \
+        # scan() reads branch and head from each checkout's git files and asks
+        # git only for the ahead count, side by side; the fixture's .git markers
+        # hold no refs, so both seams are stubbed: a branch with one commit ahead.
+        refs = lambda checkout: ('codex/topic', 'a' * 40, 'b' * 40, None)
+        gits = lambda calls: ['1' for _ in calls]
+        with patch.object(module, 'git', git), patch.object(module, 'refs_of', refs), \
+                patch.object(module, 'gits', gits), patch.dict(os.environ, {'TMPDIR': self.temp.name}), \
+                patch.object(module, 'showing', return_value=(['No render link: fixture'], [])), \
                 patch.object(sys, 'argv', ['session-render-links', '--json', '--root', str(self.root)]), \
                 contextlib.redirect_stdout(io.StringIO()) as output:
             module.main()

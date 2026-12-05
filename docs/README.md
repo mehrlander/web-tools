@@ -12,7 +12,7 @@ must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-27 by a skill, 45 by a page or component. The remaining 46 are
+27 by a skill, 45 by a page or component. The remaining 51 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -29,6 +29,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`aims.json`](aims.json) — the mission sentence the estate's material serves; its goals and reading list moved to the two aims CSVs
 - [`app-routes.csv`](app-routes.csv) — the app's own destinations: every address, what it is for, and which files draw it
 - [`artifacts.md`](artifacts.md) *(orphan)* — Claude Code artifacts and the link-choice matrix
+- [`case-studies.md`](case-studies.md) *(orphan)* — what a case study is and how one is filed: a short account of a finished episode, linked from the document that states its lesson
 - [`code-layers.md`](code-layers.md) — the code layers and the admission rule that sorts a new file into one of them
 - [`column-primitives.md`](column-primitives.md) — the column primitives: which of four roles a column plays in its row (id, label, locator, value), the role axis and its crossing with position
 - [`components.csv`](components.csv) — the components registry: every Alpine component file, the names it registers, what it says it is, and what loads and mounts it
@@ -167,10 +168,13 @@ marked *(orphan)* below: nothing points at them except this index.
 ## docs/prototypes/
 
 - [`content-maturity-ideas.json`](prototypes/content-maturity-ideas.json) *(record, orphan)* — the idea board for a diagram of content maturity: eight ways to draw four levels from Markdown notes to a view in the app, and the staircase selected with three grafts
+- [`fab-front-ideas.json`](prototypes/fab-front-ideas.json) *(record, orphan)* — the idea board for the FAB bottom panel's Front tab: eight ways to give one overview of open calls, Gemini summaries, material to render and the standing sessions that docks well, and a column per source selected with three grafts
+- [`fab-recent-ideas.json`](prototypes/fab-recent-ideas.json) *(record, orphan)* — the idea board for the FAB bottom panel's Recent tab: eight ways to lay out recent work on open pull requests for a wide screen, and an up-next card over a grid selected with three grafts
 - [`md-edit-ideas.json`](prototypes/md-edit-ideas.json) *(record, orphan)* — the idea board for the Markdown section editor: eight concepts drawn over the Intake section of docs/stage.md, and the selection the two built editors came from
 - [`session-repos-ideas.json`](prototypes/session-repos-ideas.json) *(record, orphan)* — the idea board for the Sessions view's Repos tab: eight ways to draw which repos one repo is worked alongside and how heavily
 - [`harness-map-ideas.json`](prototypes/harness-map-ideas.json) *(record, orphan)* — the idea board for the harness picture: eight ways to draw how writers, the credentials they commit with and the machines they run on reach GitHub, and the selection docs/prototypes/harness-map.html builds
 - [`forms-tab-ideas.json`](prototypes/forms-tab-ideas.json) *(record, orphan)* — the idea board for the Map's Forms tab: eight ways to show the estate's forms with the pages that carry each, and the selection the tab builds
+- [`finds-recognition-ideas.json`](prototypes/finds-recognition-ideas.json) *(record, orphan)* — the idea board for reading the Finds list for recognition: eight ways to make each find a memory cue, and cue headlines selected with three grafts
 - [`finds-row-ideas.json`](prototypes/finds-row-ideas.json) *(record, orphan)* — the idea board for a row of the Finds list: eight ways to show where an ask was made, where its answer stands and what answered it, and the trace line selected with two grafts
 - [`docs-held-ideas.json`](prototypes/docs-held-ideas.json) *(record, orphan)* — the idea board for the Activity view's Docs tab: eight ways to show the documentation edits held for sign-off with the branches that hold them, and the selection the tab builds
 - [`code-comments-ideas.json`](prototypes/code-comments-ideas.json) *(record, orphan)* — the idea board for a view of the estate's code comments and docstrings: eight ways to show where comment text sits, how much there is beside the Markdown, and what it cites, and the selection a Docs sub-tab would build
@@ -181,3 +185,4 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`program-areas-ideas.json`](prototypes/program-areas-ideas.json) *(record, orphan)* — the idea board for the Program view's Areas tab: eight ways to show every area of a program at once, drawn on the Sessions program's five areas, and the bento of tiles each area declares its panels for
 - [`talk-page-ideas.json`](prototypes/talk-page-ideas.json) *(record, orphan)* — the idea board for a Talk tab on the program view: eight ways to keep a standing conversation beside a program, and threads with a Log tab selected with two grafts
 - [`ui-concepts-ideas.json`](prototypes/ui-concepts-ideas.json) *(record, orphan)* — the idea board for a diagram of the UI concepts: eight ways to draw how Alpine components, kits, units, patterns, parts and slots relate, and the selection
+- [`new-badge-ideas.json`](prototypes/new-badge-ideas.json) *(record, orphan)* — the idea board for the New badge: eight placements for a mark on merged app material, and the chip on the element with a dot on its parents, selected with three grafts
