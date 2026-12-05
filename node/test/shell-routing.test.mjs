@@ -640,3 +640,23 @@ test('on the Sessions Repos tab, &item= stays the repo and an open session keeps
   assert.equal(p.get('item'), 'home');
   assert.equal(p.get('session'), '2bf8fcae');
 });
+
+// The guard on that convention (record-addresses-j78nq4, question 5): no
+// VIEWS row stamps a record under a key of its own. `detail`, `call` and
+// `pane` are read on arrival only. `session` is stamped in two places alone:
+// the Calls view's session filter, which names no open record, and a session
+// open over the Sessions Repos tab, where `item` is the tab's repo.
+test('no view stamps its open record under a key of its own', () => {
+  const RETIRED = ['detail', 'call', 'pane'];
+  const SESSION_OK = new Set(['calls', 'sessions']);
+  for (const row of shell.VIEWS) {
+    const src = String(row.stamp || '');
+    const keys = [...src.matchAll(/p\.set\(\s*(?:'([^']+)'|[^,]*\?\s*'([^']+)'\s*:\s*'([^']+)')/g)]
+      .flatMap((m) => [m[1], m[2], m[3]]).filter(Boolean);
+    for (const k of RETIRED) assert.ok(!keys.includes(k), `${row.key} stamps &${k}=; an open record rides &item=`);
+    if (keys.includes('session')) assert.ok(SESSION_OK.has(row.key), `${row.key} stamps &session=; an open session rides &item=`);
+  }
+  // The pattern reads the conditional stamp, so the guard sees the Repos-tab case.
+  const sessions = shell.VIEWS.find((r) => r.key === 'sessions');
+  assert.match(String(sessions.stamp), /'session' : 'item'/);
+});
