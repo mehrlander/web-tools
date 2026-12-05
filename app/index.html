@@ -3000,7 +3000,7 @@ function app(){ return {
   waitingCall: recordOf(new URLSearchParams(location.search), 'calls', 'call'),
   waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
   waitingSession: '', // the Calls view's session filter: a short session id, or none
-  waitingGroup: '', // the Docs list's grouping in the address, folder or branch; '' leaves it to the browser's last choice
+  waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry), or the Docs list's folder or branch; '' is the kind tabs, the Docs list left to the browser's last choice
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -6966,9 +6966,10 @@ function app(){ return {
     { key: 'tools',     open(){ this.goTools(); } },
     // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
     // decision, merge, other), the call in view (`call`), the session
-    // whose calls alone it lists (`session`) and the Docs list's grouping
-    // (`group`: folder or branch, once the reader has chosen). ?view=waiting, its name until
-    // 2026-11-30, is read as calls (urlParams).
+    // whose calls alone it lists (`session`), and `group`: `inquiry` for
+    // every open call by the inquiry it names, or the Docs list's grouping
+    // (folder or branch, once the reader has chosen); the kind tabs are the
+    // default. ?view=waiting, its name until 2026-11-30, is read as calls (urlParams).
     { key: 'calls',   open(u){ this.goWaiting(u.item || u.call, u.tab || '', u.session || '', u.group || ''); },
       stamp(p){
         if (this.waitingGroup) p.set('group', this.waitingGroup);
@@ -7218,7 +7219,7 @@ function app(){ return {
              aq: p.get('aq') || '', discussion: p.get('discussion') || '',
              ascope: p.get('ascope') || '', arepo: p.get('arepo') || '', astate: p.get('astate') || '',
              alaunched: p.get('alaunched') || '',
-             session: p.get('session') || '', find: p.get('find') || '', hit: p.get('hit') || '',
+             session: p.get('session') || '', group: p.get('group') || '', find: p.get('find') || '', hit: p.get('hit') || '',
              lens: p.get('lens') || '', grain: p.get('grain') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
@@ -7938,8 +7939,9 @@ function app(){ return {
   // hears the event, one mounting reads waitingCall when its list lands. A
   // tab names one of its tabs; an unknown one is Docs. A session, a short
   // session id, keeps that session's calls alone; '' drops the filter. A
-  // group, folder or branch, is how the Docs list groups; '' leaves it to
-  // the list's own default (the choice last made in this browser).
+  // group, 'inquiry', lists the calls by inquiry; folder or branch is how
+  // the Docs list groups under the kind tabs; '' is the kind tabs, the Docs
+  // list left to its own default (the choice last made in this browser).
   goWaiting(call, tab, session, group){
     if (call) this.waitingCall = call;
     if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
@@ -7948,8 +7950,10 @@ function app(){ return {
       document.dispatchEvent(new CustomEvent('web-tools:waiting-session', { detail: { session: this.waitingSession } }));
     }
     if (group !== undefined) {
-      this.waitingGroup = ['folder', 'branch'].includes(group) ? group : '';
-      if (this.waitingGroup) document.dispatchEvent(new CustomEvent('web-tools:waiting-group', { detail: { group: this.waitingGroup } }));
+      // One event for both listeners: the Calls view reads 'inquiry' (any
+      // other value is the kind tabs), the Docs list reads folder or branch.
+      this.waitingGroup = ['inquiry', 'folder', 'branch'].includes(group) ? group : '';
+      document.dispatchEvent(new CustomEvent('web-tools:waiting-group', { detail: { group: this.waitingGroup } }));
     }
     this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
@@ -9984,12 +9988,12 @@ function app(){ return {
   },
   // The Dock row: one label and an icon button per orientation, the shape of
   // the launcher's Panel row (a contributed row's `buttons`, fab.js). Closed,
-  // it docks Recent, the default; open, the label closes whatever is docked
+  // it docks Front, the default; open, the label closes whatever is docked
   // and the buttons move it. The pressed button is the orientation in force,
   // and a tap on it closes the dock, as a pressed toggle turns off. Beside is
   // left out where the window is too narrow to honour it (dockBeside).
   get dockMenuRow(){
-    const open = !!this.dockDef, t = open ? this.dockDef.title : this.DOCKS.recent.title;
+    const open = !!this.dockDef, t = open ? this.dockDef.title : this.DOCKS.front.title;
     const at = (where) => {
       const pressed = open && (where === 'side') === this.dockBeside;
       const place = where === 'side' ? 'beside the view' : 'below the view';
@@ -9998,14 +10002,14 @@ function app(){ return {
         icon: where === 'side' ? 'ph-square-split-horizontal' : 'ph-square-split-vertical',
         pressed,
         title: pressed ? 'Close the ' + t + ' dock' : (open ? 'Move the ' + t + ' dock ' : 'Dock ' + t + ' ') + place,
-        run: () => pressed ? this.setDock('') : this.setDock(open ? this.dock : 'recent', where),
+        run: () => pressed ? this.setDock('') : this.setDock(open ? this.dock : 'front', where),
       };
     };
     return {
       label: open ? 'Undock' : 'Dock',
       icon: open ? 'ph-x-square' : 'ph-columns',
       title: open ? 'Close the ' + t + ' dock' : 'Dock ' + t + ' beside or below the view',
-      run: () => this.setDock(open ? '' : 'recent'),
+      run: () => this.setDock(open ? '' : 'front'),
       buttons: [...(this._dockRoom ? [at('side')] : []), at('below')],
     };
   },
@@ -10029,9 +10033,11 @@ function app(){ return {
   //   mount(host)         builds the body into host; false while not ready
   //   refresh()           optional: the header's read-again button
   //
-  // Recent is the one row. Its body is fab.js's RECENT_BODY, bound to the
-  // launcher's state, and the launcher's Recent tab reads the same cards. Opening or closing the dock replaces the history entry, as
-  // setHeader does, so Back returns to the previous view.
+  // Front and Recent are the rows. Their bodies are fab.js's FRONT_BODY and
+  // RECENT_BODY, bound to the launcher's state, so the launcher's tabs of
+  // the same names read the same rows. The Dock row docks Front. Opening or
+  // closing the dock replaces the history entry, as setHeader does, so Back
+  // returns to the previous view.
   //
   // ORIENTATION, ?dockat=side|below. Absent, the dock sits beside the view
   // from lg (1024px) and below it under that, the width rule it always had.
@@ -10054,6 +10060,24 @@ function app(){ return {
   _dockWide: false,
   _dockRoom: false,
   DOCKS: {
+    front: {
+      title: 'Front', icon: 'ph-newspaper',
+      note: 'calls, summaries, material to render and the standing sessions',
+      mount(host){
+        const fab = this._fabData();
+        if (!fab || typeof fab.frontBody !== 'string') return false;
+        const box = document.createElement('div');
+        // pb-24 keeps the last rows clear of the launcher in the corner.
+        box.className = '@container pb-24';
+        box.innerHTML = fab.frontBody;
+        Alpine.addScopeToNode(box, fab);
+        Alpine.mutateDom(() => host.replaceChildren(box));
+        Alpine.initTree(box);
+        fab.loadFront();
+        return true;
+      },
+      refresh(){ this._fabData()?.loadFront(true); },
+    },
     recent: {
       title: 'Recent', icon: 'ph-clock-counter-clockwise',
       note: 'the newest pages and documents on open branches',

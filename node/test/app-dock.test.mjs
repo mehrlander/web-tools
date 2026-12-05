@@ -47,7 +47,7 @@ test('setDock calls history.replaceState and never pushState', () => {
   assert.doesNotMatch(calls[1][1], /dock=/);
 });
 
-test('the long-press Dock row docks Recent, offers beside and below, and closes from its label or the pressed button', () => {
+test('the long-press Dock row docks Front, offers beside and below, and closes from its label or the pressed button', () => {
   const { shell } = makeShell();
   shell._dockRoom = true;
   const row = () => shell.menu.find(m => m.label === 'Dock' || m.label === 'Undock');
@@ -55,19 +55,19 @@ test('the long-press Dock row docks Recent, offers beside and below, and closes 
   assert.equal(shell.menu.filter(m => /Dock/i.test(m.label)).length, 1, 'one Dock row');
   assert.deepEqual(row().buttons.map(b => b.label).join(','), 'Dock beside,Dock below');
   row().run();
-  assert.equal(shell.dock, 'recent', 'the label docks Recent');
+  assert.equal(shell.dock, 'front', 'the label docks Front');
   assert.equal(shell.dockAt, '', 'by the width rule');
   assert.equal(row().label, 'Undock');
   row().run();
   assert.equal(shell.dock, '');
   btn('Dock below').run();
-  assert.equal(shell.dock, 'recent');
+  assert.equal(shell.dock, 'front');
   assert.equal(shell.dockAt, 'below');
   assert.equal(btn('Dock below').pressed, true);
   assert.equal(btn('Dock beside').pressed, false);
   btn('Dock beside').run();
   assert.equal(shell.dockAt, 'side', 'the other button moves the open dock');
-  assert.equal(shell.dock, 'recent');
+  assert.equal(shell.dock, 'front');
   btn('Dock beside').run();
   assert.equal(shell.dock, '', 'the pressed button closes the dock');
   assert.equal(shell.dockAt, '', 'and closing clears the orientation');
@@ -190,7 +190,7 @@ test('an app view docks in a frame when ?view= alone opens it', () => {
   shell.setDock('map');
   assert.equal(shell.dock, 'map');
   assert.match(shell.dockFrameSrc, /\?view=map&header=0&sidebar=0$/);
-  assert.ok(shell.dockChoices.some(c => c.key === 'recent') && shell.dockChoices.some(c => c.key === 'map'));
+  assert.ok(shell.dockChoices.some(c => c.key === 'recent') && shell.dockChoices.some(c => c.key === 'front') && shell.dockChoices.some(c => c.key === 'map'));
   assert.equal(shell.dockMenuRow.label, 'Undock');
   assert.equal(shell.dockMenuRow.title, 'Close the Map dock');
 });

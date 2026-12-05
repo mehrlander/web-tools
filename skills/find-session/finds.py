@@ -31,9 +31,16 @@ Usage:
   finds.py add <text> --ask <owner's words> [--cue CUE]
                [--hit KIND URL [TITLE]]...
                [--glyph KIND-INDEX=EMOJI] [--found STATE] [--standing SEAT]
-               [--asked-title T] [--session SHORT] [--dry-run]
+               [--asked-title T] [--session SHORT] [--at TIME] [--dry-run]
   finds.py again <id> [--hit KIND URL [TITLE]]... [--found STATE] [--dry-run]
   finds.py show <id>
+  finds.py harvest --since YYYY-MM-DD [--all] [--json]
+
+`harvest` reads the session archive in the registry checkout and lists the
+owner's find-shaped asks (FIND_PATTERNS) since a date, each with the session's
+answer, marking those Finds already holds; it writes nothing. A chosen one is
+logged with `add --session SHORT --at TIME`, so the entry names the session
+and time it was asked in rather than the harvesting session's.
 """
 
 import argparse
@@ -45,6 +52,7 @@ import sys
 import tempfile
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 for stream in (sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
@@ -198,6 +206,154 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+# ── harvest: find-shaped asks in the session archive ─────────────────────────
+
+# What makes an owner's prompt find-shaped, matched case-insensitively anywhere
+# in it. One list, so widening the net is one line.
+FIND_PATTERNS = [
+    r"\bwhich session\b",
+    r"\bwhere did (?:we|i|you)\b",
+    r"\bdo we (?:have|already have)\b",
+    r"\bdid \S+(?: \S+){0,4} land\b",
+    r"\bcan you (?:find|point (?:me )?to|locate|dig up)\b",
+    r"\bis there (?:a|an|any)\b.{0,80}?\bfor\b",
+]
+FIND_RE = re.compile("|".join(f"(?:{p})" for p in FIND_PATTERNS), re.I | re.S)
+TRIM = 300
+NOISE = re.compile(r"`?Stop hook|Quiet check-in|\*\*Recap\b", re.I)
+ENDED = re.compile(r'"ended":\s*"([^"]+)"')
+
+
+def since_date(text):
+    try:
+        datetime.strptime(text, "%Y-%m-%d")
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {text!r}")
+    return text
+
+
+def iso(text):
+    """A time as the Z-suffixed ISO form the list keeps."""
+    try:
+        t = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        raise SystemExit(f"finds.py: --at takes an ISO 8601 time: {text!r}")
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return t.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def trim(text, n=TRIM):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
+def shards_module(repo):
+    """The registry's sessions/tools/shards.py, imported by path: every record
+    is read through its load(), which assembles a sharded record."""
+    import importlib.util
+    path = Path(repo) / "sessions" / "tools" / "shards.py"
+    if not path.is_file():
+        raise SystemExit(f"finds.py: {path} is missing; harvest needs the registry checkout")
+    spec = importlib.util.spec_from_file_location("registry_shards", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def is_owner(prompt):
+    """A prompt the owner typed, not a task notification or a system turn."""
+    line = prompt.get("line") or {}
+    origin = prompt.get("origin") or (line.get("origin") or {}).get("kind") or line.get("turnOrigin")
+    if origin and str(origin).replace("-", "_") not in ("human",):
+        return False
+    if line.get("renderedRole") == "system":
+        return False
+    return not str(prompt.get("text") or "").lstrip().startswith("<")
+
+
+def seats(root):
+    """Standing sessions' seats, by claude.ai session key, from .web-tools.json."""
+    try:
+        programs = json.loads((Path(root) / ".web-tools.json").read_text(encoding="utf-8")).get("programs") or []
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for p in programs:
+        key = str(p.get("session") or "").partition("_")[2]
+        if key and (p.get("label") or p.get("name")):
+            out[key] = p.get("label") or p.get("name")
+    return out
+
+
+def records(repo, since):
+    """Every record whose `ended` is on or after `since`, assembled. A record's
+    `ended` is read from the head of its file first, so a record that ended
+    earlier is never assembled; a file whose head does not show it is loaded."""
+    shards = shards_module(repo)
+    month = since[:7]
+    for path in sorted((Path(repo) / "sessions").glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.json")):
+        if path.parent.parent.name + "-" + path.parent.name < month[:4] + "-00":
+            continue
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            m = ENDED.search(fh.read(65536))
+        if m and m.group(1)[:10] < since:
+            continue
+        rec = shards.load(path, root=repo)
+        if str(rec.get("ended") or "")[:10] < since:
+            continue
+        yield rec
+
+
+def answer(prompt, prompts, replies):
+    """The session's reply to a prompt: of its replies before the owner's next
+    prompt, the longest, since a turn's answer outweighs its progress lines and
+    the Stop-hook and check-in notes that can follow it."""
+    at = prompt["at"]
+    nxt = min((p["at"] for p in prompts if p["at"] > at), default="\uffff")
+    turn = [str(r.get("text") or "").strip() for r in replies if at < str(r.get("at") or "") < nxt]
+    said = [t for t in turn if not NOISE.match(t)] or turn
+    return max(said, key=len, default="")
+
+
+def logged_by(items):
+    asks = [" ".join(str(it.get("ask") or "").split()).lower() for it in items]
+    asks = [a for a in asks if a]
+    times = [(str(it.get("session") or ""), str((it.get("asked") or {}).get("at") or "")[:16]) for it in items]
+
+    def logged(short, at, text):
+        norm = " ".join(text.split()).lower()
+        if any(a == norm or (len(a) >= 20 and (a in norm or norm in a)) for a in asks):
+            return True
+        return any(s and s == short and t and t == at[:16] for s, t in times)
+    return logged
+
+
+def harvest(repo, since, items):
+    seat_of = seats(Path(__file__).resolve().parents[2])
+    logged = logged_by(items)
+    out = []
+    for rec in records(repo, since):
+        short = str(rec.get("short") or rec.get("session_id") or "")[:16]
+        key = (re.search(r"session_([A-Za-z0-9]+)", str(rec.get("agent_session") or "")) or [None, ""])[1]
+        standing = seat_of.get(key, "")
+        name = (f"{standing} standing session" if standing
+                else trim(rec.get("title") or rec.get("opening_ask") or "Session " + short, 70))
+        prompts = [p for p in rec.get("prompts") or [] if is_owner(p) and p.get("at")]
+        replies = rec.get("replies") or []
+        for p in prompts:
+            text = str(p.get("text") or "")
+            if p["at"][:10] < since or not FIND_RE.search(text):
+                continue
+            at = iso(p["at"])
+            out.append({"day": at[:10], "time": at[11:16], "at": at, "session": short,
+                        "name": name, "standing": standing, "title": trim(rec.get("title") or "", 120),
+                        "ask": trim(text), "reply": trim(answer(p, prompts, replies)),
+                        "logged": logged(short, at, text)})
+    out.sort(key=lambda c: c["at"])
+    return out
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo", help="the registry checkout, when the search would not find it")
@@ -215,8 +371,31 @@ def main(argv):
     a.add_argument("--standing", help="the asking session's seat, for a standing session")
     a.add_argument("--asked-title", help="the asking session's title")
     a.add_argument("--session", help="the asking session's short id (default: this session)")
+    a.add_argument("--at", help="when the owner asked, ISO 8601 (a harvested find's prompt time)")
     s = sub.add_parser("show"); s.add_argument("id")
+    h = sub.add_parser("harvest", help="list find-shaped owner asks from the session archive")
+    h.add_argument("--since", required=True, type=since_date, metavar="YYYY-MM-DD")
+    h.add_argument("--all", action="store_true", help="include asks Finds already holds")
+    h.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.cmd == "harvest":
+        repo = find_store(args.repo)
+        cands = harvest(repo, args.since, read(repo)["items"])
+        shown = cands if args.all else [c for c in cands if not c["logged"]]
+        if args.json:
+            print(json.dumps(shown, ensure_ascii=False, indent=2))
+            return
+        print(f"{len(cands)} find-shaped asks since {args.since}, {sum(c['logged'] for c in cands)} already in Finds"
+              + ("" if args.all else f"; showing the {len(shown)} not logged"))
+        for c in shown:
+            print()
+            print(f"{c['day']} {c['time']} · {c['session']} · {c['name']}" + (" · logged" if c["logged"] else ""))
+            print(f"  ask:   {c['ask']}")
+            print(f"  reply: {c['reply'] or '(no reply)'}")
+            print(f"  log:   finds.py add <text> --ask <words> --session {c['session']} --at {c['at']}"
+                  + (f" --standing {c['standing']}" if c["standing"] else ""))
+        return
 
     if args.cmd == "show":
         repo = find_store(args.repo)
@@ -230,7 +409,7 @@ def main(argv):
     if args.cmd == "add":
         if not args.text.strip() or not args.ask.strip():
             raise SystemExit("finds.py: a find needs its text and the owner's ask")
-        session = (args.session or os.environ.get("CLAUDE_CODE_SESSION_ID", ""))[:8]
+        session = args.session.strip() if args.session else os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8]
         entry = {"id": "", "text": args.text.strip(), "note": note_of(hits), "hits": hits,
                  "session": session, "created_at": now(), "ask": args.ask.strip()}
         # Where the thing found stands is a judgment, so it is written only when
@@ -240,7 +419,8 @@ def main(argv):
         entry = {"id": entry["id"], "text": entry["text"], **lead, **{k: v for k, v in entry.items() if k not in ("id", "text")}}
         if args.found or not hits:
             entry["found"] = args.found or "none"
-        asked = {k: v for k, v in (("title", args.asked_title), ("standing", args.standing)) if v}
+        asked = {k: v for k, v in (("title", args.asked_title), ("standing", args.standing),
+                                   ("at", iso(args.at) if args.at else None)) if v}
         if asked:
             entry["asked"] = asked
         if args.dry_run:

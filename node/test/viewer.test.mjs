@@ -259,6 +259,29 @@ test('markdown offers a separate full-width History reading', () => {
   assert.match(doc.body.firstElementChild.className, /overflow-auto/);
 });
 
+test('Preview draws the held edits on the stripped Markdown, for the file it read', async () => {
+  const mod = window.ViewRegistry.modules.find(mode => mode.id === 'preview');
+  const root = window.document.createElement('div');
+  root.innerHTML = '<div class="prose"><p>Current wording.</p></div>';
+  window.document.body.append(root);
+  const marked = [];
+  const prior = { mdDoc: window.mdDoc, mdVariants: window.mdVariants, HeldEdits: window.HeldEdits };
+  window.mdDoc = { enhance: () => {} };
+  window.mdVariants = { mark: async () => ({ count: 0 }) };
+  window.HeldEdits = { mark: async (box, md, opts) => { marked.push({ box, md, opts }); return { count: 0 }; } };
+  try {
+    mod.after({ ext: 'md', content: '---\ntitle: x\n---\nCurrent wording.\n', repo: 'mehrlander/web-tools',
+                name: 'docs/x.md', ref: 'main' }, { root, alive: () => true });
+    assert.equal(marked.length, 1);
+    assert.equal(marked[0].box, root.querySelector('.prose'));
+    assert.equal(marked[0].md, 'Current wording.\n');
+    assert.deepEqual({ ...marked[0].opts.file }, { repo: 'mehrlander/web-tools', ref: 'main', path: 'docs/x.md' });
+  } finally {
+    for (const [k, v] of Object.entries(prior)) { if (v === undefined) delete window[k]; else window[k] = v; }
+    root.remove();
+  }
+});
+
 test('Preview marks its variants after the render, on the stripped Markdown, for the file it read', async () => {
   const mod = window.ViewRegistry.modules.find(mode => mode.id === 'preview');
   const root = window.document.createElement('div');
