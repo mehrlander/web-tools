@@ -210,8 +210,8 @@ node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,no,no,y
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,no,no,no
 node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered headlessly with seeded rows,node/render/scenarios,67,driver,,no,no,no
 node/render/scenarios/kind-labels-the-aim.mjs,the aim menu labelling itself from the declared kind,node/render/scenarios,53,driver,,no,no,no
+node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,39,driver,,no,no,no
-node/render/scenarios/looks-by-page.mjs,,node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/map-categories.mjs,,node/render/scenarios,160,driver,,no,no,no
 node/render/scenarios/map-context.mjs,"Context grouping and list-detail flow: visible questions, source navigation, usage sorting and phone layout.",node/render/scenarios,143,driver,,no,no,no
 node/render/scenarios/map-data-census.mjs,,node/render/scenarios,64,driver,,no,no,yes
@@ -265,6 +265,7 @@ node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/rendered-compare.mjs,,node/render/scenarios,218,driver,,no,no,no
+node/render/scenarios/rendered.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/repo-landing-row.mjs,"the per-repo sidebar for a repo declaring a `landing`: the Landing row beside Overview, which no real repo produces",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/report-layout-by-year.mjs,"Shoots the report-layout demo on its second committed layout, the half a default shot cannot reach: the same rows banded on fiscal year instead of on budget version.",node/render/scenarios,13,driver,,no,no,no
 node/render/scenarios/repos-abandoned-badge.mjs,"the repo card's abandoned-branch badge, beside stranded and open PRs",node/render/scenarios,12,driver,,no,no,no
@@ -332,7 +333,7 @@ node/testing/select.mjs,,node/testing,204,imported,node/test/;node/testing/publi
 node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
 node/testing/summary.mjs,,node/testing,78,imported,.github/workflows/test.yml;node/test/;node/testing/publish.mjs,no,no,yes
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,475,npm:ui-units,node/test/,yes,yes,yes
-node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/looks-by-page.mjs;node/render/scenarios/map-categories.mjs;node/test/,no,no,yes
+node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/map-categories.mjs;node/render/scenarios/rendered.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
 python/annotate/anchors.py,,python/annotate,344,imported,node/build/commit-rules.mjs,no,yes,yes
 python/annotate/audit-payload.py,"build a standoff annotation from a document plus its segmentation and labels, and the audit/1 delivery payload that carries it into a page",python/annotate,157,argv,docs/annotation.md;skills/doc-audit/SKILL.md,no,yes,yes
@@ -402,7 +403,7 @@ skills/hooks/doc-route.py,,skills/hooks,579,hook:PreToolUse,.github/workflows/do
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/held-edits.py,,skills/hooks,211,hook:PreToolUse,,yes,no,yes
-skills/hooks/inquiry-pending.py,,skills/hooks,119,hook:SessionStart,,no,no,yes
+skills/hooks/inquiry-pending.py,,skills/hooks,119,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-default.sh,tells a session to invoke /portable:default when no checkout it read @-imports the conversation rules,skills/hooks,224,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-session-logging.sh,tells a session to invoke /portable:session-logging when no session-record store is checked out beside the project root,skills/hooks,99,hook:SessionStart,,no,no,yes
 skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-msg calls: refuses a commit whose added lines name a path into one machine's user folder; --tree scans every tracked file for the suite,skills/hooks,139,imported,.githooks/commit-msg,no,no,yes
