@@ -96,6 +96,8 @@ node/render/scenarios/annotate-touch-scroll.mjs,"drag real touch events through 
 node/render/scenarios/annotate-triple-tap.mjs,"the buffer scrolled to its newest line in a box of whole lines, then three taps in a run taking the whole thing",node/render/scenarios,102,driver,,no,no,no
 node/render/scenarios/annotate-units-demo.mjs,"the two unit modes, element pick and region drag, driven through real pointer events",node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/app-deck-subject.mjs,"the app's branch deck naming the document a slide is showing, two levels down: a real fab adopting it, and the drilled file deck taking the subject and handing it back",node/render/scenarios,115,driver,,no,no,no
+node/render/scenarios/app-dock-drag.mjs,,node/render/scenarios,53,driver,,no,no,no
+node/render/scenarios/app-dock-tab-drag.mjs,,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/app-waiting.mjs,,node/render/scenarios,91,driver,,no,no,no
@@ -153,6 +155,7 @@ node/render/scenarios/data-view-item-tossed.mjs,"the #item= addressing end to en
 node/render/scenarios/data-view-item.mjs,"data-view's #item= addressing, read and written",node/render/scenarios,67,driver,node/render/scenarios/data-view-item-tossed.mjs,no,yes,yes
 node/render/scenarios/data-view-items.mjs,"the data-view demo through its envelope's three items, each declared view winning",node/render/scenarios,13,driver,,no,no,no
 node/render/scenarios/deck-chrome.mjs,,node/render/scenarios,144,driver,,no,no,yes
+node/render/scenarios/deck-find.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/deck-split.mjs,,node/render/scenarios,45,driver,,yes,no,no
 node/render/scenarios/dictate-notes.mjs,,node/render/scenarios,66,driver,,no,no,no
 node/render/scenarios/dictate-page.mjs,"pages/dictate.html mid-dictation with SpeechRecognition stubbed: committed text, a live hypothesis, the mark row and the header instruments. Options take it on to a word selected by long press (the casing face) and the armed target",node/render/scenarios,77,driver,,no,no,yes
@@ -183,6 +186,7 @@ node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scena
 node/render/scenarios/fab-guide.mjs,the fab's Render tab seeded token-free so the guide pane renders,node/render/scenarios,144,driver,,no,no,no
 node/render/scenarios/fab-item-notes.mjs,Checks item and page note targeting with fixture writes plus failed saves and phone keyboard geometry.,node/render/scenarios,101,driver,,no,no,no
 node/render/scenarios/fab-menu.mjs,"The launcher's long-press menu on the app: its three built-in rows, one line each, and the app answering as a stage host so its paste stays in place.",node/render/scenarios,39,driver,,no,no,no
+node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,75,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
@@ -195,10 +199,14 @@ node/render/scenarios/fab-watch.mjs,,node/render/scenarios,123,driver,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
+node/render/scenarios/finder-lists.mjs,,node/render/scenarios,69,driver,,no,no,no
 node/render/scenarios/here-expired-token.mjs,,node/render/scenarios,50,driver,node/render/scenarios/here-stored.mjs,no,no,no
 node/render/scenarios/here-page.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/inbox-demo.mjs,the inbox resolution with the armed redirect button on screen,node/render/scenarios,36,driver,,no,no,no
+node/render/scenarios/inquiries-group.mjs,,node/render/scenarios,13,driver,,no,no,no
+node/render/scenarios/inquiries-item.mjs,,node/render/scenarios,25,driver,,no,no,no
+node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,no,no,yes
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,no,no,no
 node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered headlessly with seeded rows,node/render/scenarios,67,driver,,no,no,no
 node/render/scenarios/kind-labels-the-aim.mjs,the aim menu labelling itself from the declared kind,node/render/scenarios,53,driver,,no,no,no
@@ -268,7 +276,7 @@ node/render/scenarios/search-cold.mjs,the Files view's cold open: a bare arrival
 node/render/scenarios/search-controls.mjs,"the Files view's scope controls, with the ref picker open",node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/search-deck.mjs,"the Files view's hits read in the swipe deck: the header naming the file, and the contents list under sheet=1",node/render/scenarios,71,driver,,no,no,no
 node/render/scenarios/search-files.mjs,"the Files view a level into a folder, with a file from it open in the shared viewer",node/render/scenarios,64,driver,,no,no,no
-node/render/scenarios/search-finds.mjs,,node/render/scenarios,50,driver,,no,no,no
+node/render/scenarios/search-finds.mjs,,node/render/scenarios,60,driver,,no,no,no
 node/render/scenarios/section-structure.mjs,"the section rules a markdown aim draws, at two widths",node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/session-contents.mjs,"enters the session deck from the outline the page opens on, then opens the deck's own contents list: the rows readable at 390px, the reader marked, and one pager gap per exchange",node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/session-exchange-card.mjs,,node/render/scenarios,58,driver,,no,no,no
@@ -276,6 +284,7 @@ node/render/scenarios/session-list.mjs,"seed a token and wait for the list's own
 node/render/scenarios/session-table.mjs,"the Sessions pane's Table tab at any of its three grains, seeded from a sibling web-tools-private checkout where there is one and from invented rows where there is not; LATE=1 seeds the rows after the mount instead of before it, which is the order the app boots in and the only one that shows a table left empty by late-arriving rows",node/render/scenarios,166,driver,,no,no,no
 node/render/scenarios/session-topic-card.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/session-topics.mjs,,node/render/scenarios,81,driver,,no,no,no
+node/render/scenarios/sheet-cell-links.mjs,,node/render/scenarios,125,driver,,no,no,no
 node/render/scenarios/shortcut-log-app-view.mjs,,node/render/scenarios,75,driver,,no,no,no
 node/render/scenarios/showing-paste-rows.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/sidebar-compare.mjs,,node/render/scenarios,194,driver,,no,no,yes
@@ -308,6 +317,7 @@ node/render/scenarios/tending-stand-in.mjs,,node/render/scenarios,48,driver,,no,
 node/render/scenarios/toss-fragment.mjs,prove toss-render hands a trailing #frag to the rendered page in both trust postures,node/render/scenarios,96,driver,,no,no,no
 node/render/scenarios/transform-layout-view.mjs,"Drives the Transform page to the Layout view on a small budget extract, through the component's own ingest, run and view switch rather than by planting a model.",node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/usage-view.mjs,"the Activity row's Usage tab over stand-in usage extracts, token-free",node/render/scenarios,144,driver,,no,no,no
+node/render/scenarios/view-search-finder.mjs,,node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/xlsx-picker-load.mjs,"drive pages/xlsx-picker.html with a real workbook named by XLSX_FIXTURE, since the page's whole surface is downstream of one being open and a shot of the empty drop target proves nothing",node/render/scenarios,47,driver,node/render/scenarios/xlsx-picker-overflow.mjs,no,no,no
 node/render/scenarios/xlsx-picker-overflow.mjs,horizontal-overflow probe for pages/xlsx-picker.html: the manifest table must scroll inside its own container rather than push the page sideways,node/render/scenarios,16,driver,,no,no,no
 node/render/screenshot.mjs,the Chromium pixel render behind npm run shot; --script drives a scenario first,node/render,289,npm:shot,node/render/preview.mjs,yes,yes,yes
@@ -365,7 +375,7 @@ python/repo_address.py,"the owner/repo[@ref]:path address and its GitHub blob UR
 python/sandbox-sizes.py,"report what has accumulated on this sandbox's disk, one row per item (each checkout's working tree, .git and fetch garbage, the sessions recorder's publish clone, the harness store, /tmp, df's used total), with the change since the last run saved under ~/.claude. Reports only; deletes nothing",python,132,argv,,no,no,no
 python/scheduled-tasks.py,"the scheduled-tasks workflow's script: reads the scheduled-tasks registry, runs the statute check by progressive action, and dispatches the other scheduled workflows",python,585,imported,.github/workflows/scheduled-tasks.yml,yes,no,yes
 python/session-render-links.py,,python,179,npm:session-render-links,node/render/scenarios/calls-tabs.mjs,no,yes,no
-python/showing.py,"decide which render link, if any, shows what a branch changed, and print it ready to paste. Executes rules already stated as data (routes.json showing.picker, showing-mechanisms.csv) rather than restating them: lib or dist to ?use=, a page file to a toss, the renderer to a nested toss, a shell change touching the top-level document to no link at all. Also checks the two failures that are silent: that the SHA it names is pushed, and that dist/ was rebuilt so ?use= carries the change. On a page that takes look links, checks any anchor the link names, and where the page declares anchors says the link can carry a marker. Advisory, never gates",python,1470,npm:showing,node/render/scenarios/estate-sessions.mjs;node/test/,no,yes,yes
+python/showing.py,"decide which render link, if any, shows what a branch changed, and print it ready to paste. Executes rules already stated as data (routes.json showing.picker, showing-mechanisms.csv) rather than restating them: lib or dist to ?use=, a page file to a toss, the renderer to a nested toss, a shell change touching the top-level document to no link at all. Also checks the two failures that are silent: that the SHA it names is pushed, and that dist/ was rebuilt so ?use= carries the change. On a page that takes look links, checks any anchor the link names, and where the page declares anchors says the link can carry a marker. Advisory, never gates",python,1532,npm:showing,node/render/scenarios/estate-sessions.mjs;node/test/,no,yes,yes
 python/source-bundles.py,"write and check a repository's declared source-bundle tables: one row per bundle from its README frontmatter, one row per file from the Git index",python,397,argv,,no,yes,yes
 python/stranded-titles.py,,python,386,npm:stranded-titles,,no,no,yes
 python/stranded-triage.py,"split a stranded branch's `missing` paths into moved, retired, stranded and unknown, using the default branch's whole tree and its deletion history, which the API-side scan reads neither of",python,269,argv,skills/tend/SKILL.md,no,yes,yes
@@ -385,14 +395,14 @@ skills/hooks/acronym-hint.py,"adds, when the user submits a prompt that names a 
 skills/hooks/ask-question-guard.sh,refuses AskUserQuestion in every session the plugin reaches and says to ask in prose; the project-settings deny in home and web-tools stays as a backstop,skills/hooks,38,hook:PreToolUse,,no,yes,yes
 skills/hooks/check-edit-policy.py,"the edit-policy gate a repo's .githooks/commit-msg calls: refuses a change that breaks the edit attribute .gitattributes gives a file, unless the message names it as an exception; --range checks a branch's commits for CI",skills/hooks,278,imported,.githooks/commit-msg;.github/workflows/test.yml,yes,no,yes
 skills/hooks/check-in.py,"has a cloud session schedule a check-in for shortly before its prompt cache lapses and move it forward at each owner prompt, and says when it is read whether to re-arm it, keep the cache warm with one line, or recap and close out",skills/hooks,649,hook:UserPromptSubmit,,yes,yes,yes
-skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,324,imported,.githooks/commit-msg,no,yes,yes
+skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,328,imported,.githooks/commit-msg,no,yes,yes
 skills/hooks/context-size-hint.py,"says, when the user submits a prompt, that the session's context has passed a size band not yet announced and that typing /compact would shrink it; silent below the threshold and within a band already announced",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/default-files-hint.py,"says, when the user submits a prompt, that the default skill files changed since the session last read them and that it should invoke /portable:default and review them; silent when they match",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
-skills/hooks/doc-route.py,,skills/hooks,578,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,no,yes
+skills/hooks/doc-route.py,,skills/hooks,579,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,yes,yes
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/held-edits.py,,skills/hooks,211,hook:PreToolUse,,yes,no,yes
-skills/hooks/inquiry-pending.py,,skills/hooks,91,hook:SessionStart,,no,no,yes
+skills/hooks/inquiry-pending.py,,skills/hooks,119,hook:SessionStart,,no,no,yes
 skills/hooks/invoke-default.sh,tells a session to invoke /portable:default when no checkout it read @-imports the conversation rules,skills/hooks,224,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-session-logging.sh,tells a session to invoke /portable:session-logging when no session-record store is checked out beside the project root,skills/hooks,99,hook:SessionStart,,no,no,yes
 skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-msg calls: refuses a commit whose added lines name a path into one machine's user folder; --tree scans every tracked file for the suite,skills/hooks,139,imported,.githooks/commit-msg,no,no,yes

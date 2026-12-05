@@ -357,7 +357,7 @@
       "path": "programs/content",
       "governs": [
         "docs/QUALIFIED-WRITING.md",
-        "skills/doc-craft/",
+        "skills/documentation/",
         "data/doc-growth/",
         "skills/html-style/",
         "skills/agents/house-style-critic.md",
