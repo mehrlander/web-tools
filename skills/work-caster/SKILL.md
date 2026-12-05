@@ -30,7 +30,7 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 3. **Replace restatements.** For each rule in the draft, link the document that states it instead:
    - the [house policies](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md), cited as `h:<key>`;
    - [CONVERSATION.md](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md), for the PR guide and how a reply ends;
-   - [doc-craft](../doc-craft/SKILL.md) and [user-calls](../user-calls/SKILL.md), for documentation;
+   - [documentation](../documentation/SKILL.md) and [user-calls](../user-calls/SKILL.md), for documentation;
    - the repository's `CLAUDE.md` (in web-tools, [CLAUDE.md](https://github.com/mehrlander/web-tools/blob/main/CLAUDE.md)), for setup, the commit hook and tests.
 
    Where no document states a rule, keep the rule in the brief and tell the owner which rule has no document.

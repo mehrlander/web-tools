@@ -54,6 +54,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, writeCsv } from './build/registries-load.mjs';
+import { SHELL_SURFACES } from './ui-units-surfaces.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HUB = path.resolve(HERE, '..');
@@ -152,6 +153,8 @@ for (const r of routes) {
     add(tab);
   }
 }
+// Shell surfaces no route declares (node/ui-units-surfaces.mjs).
+for (const s of SHELL_SURFACES) add({ repo: 'web-tools', app_ring: 0, host: 'Web Tools app', group: 'shell', address: '', ...s });
 for (const l of landed) {
   const hit = units.filter(u => u.address.split(' | ')[0] === l.to);
   if (!hit.length) throw new Error(`app-routes.csv: ${l.from} lands on ${l.to}, which no unit has`);

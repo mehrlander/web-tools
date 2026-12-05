@@ -65,23 +65,23 @@ const call = (id, branch, path, extra = {}) => ({ id, kind: 'documentation', sta
   question: `Reword ${path}?`, brief: `The ${path} edit.`, file: `o/r@${branch}:${path}`, ...extra });
 
 test('a held document lists its branch, call, state, summary and both pages', () => {
-  const s = sandbox([call('abcd1234-guide', 'claude/docs/docs', 'docs/guide.md')]);
+  const s = sandbox([call('abcd1234-guide', 'docs/docs', 'docs/guide.md')]);
   try {
     const r = s.run(['docs/guide.md']);
     assert.equal(r.status, 0);
     assert.match(r.out, /proposals, not adopted on main/);
-    assert.match(r.out, /claude\/docs\/docs {2}abcd1234-guide \(open, unanswered\)/);
+    assert.match(r.out, /docs\/docs {2}abcd1234-guide \(open, unanswered\)/);
     assert.match(r.out, /The docs\/guide\.md edit\./);
-    assert.match(r.out, /branch\.html#gh=o\/r@claude\/docs\/docs&base=main&file=docs\/guide\.md/);
+    assert.match(r.out, /branch\.html#gh=o\/r@docs\/docs&base=main&file=docs\/guide\.md/);
     assert.match(r.out, /user-call\.html#src=o\/s:user-calls\/abcd1234-guide\.json/);
   } finally { s.done(); }
 });
 
 test('closed calls, other kinds and other repos hold nothing', () => {
   const s = sandbox([
-    call('c1-closed', 'claude/docs/docs', 'docs/guide.md', { status: 'closed' }),
-    call('c2-decision', 'claude/docs/docs', 'docs/guide.md', { kind: 'decision' }),
-    { ...call('c3-other', 'claude/docs/docs', 'docs/guide.md'), file: 'o/x@claude/docs/docs:docs/guide.md' },
+    call('c1-closed', 'docs/docs', 'docs/guide.md', { status: 'closed' }),
+    call('c2-decision', 'docs/docs', 'docs/guide.md', { kind: 'decision' }),
+    { ...call('c3-other', 'docs/docs', 'docs/guide.md'), file: 'o/x@docs/docs:docs/guide.md' },
   ]);
   try {
     assert.match(s.run(['docs/guide.md']).out, /No held edits on docs\/guide\.md/);
@@ -89,8 +89,8 @@ test('closed calls, other kinds and other repos hold nothing', () => {
 });
 
 test('an answered call shows its answer, and --json gives one row per call', () => {
-  const s = sandbox([call('a1-guide', 'claude/docs/docs', 'docs/guide.md'),
-                     call('a2-guide', 'claude/other', 'docs/guide.md')],
+  const s = sandbox([call('a1-guide', 'docs/docs', 'docs/guide.md'),
+                     call('a2-guide', 'gemini/other', 'docs/guide.md')],
                     { 'a1-guide': { answer: '1 confirmed', at: '2026-12-02T08:05:25Z' } });
   try {
     const rows = JSON.parse(s.run(['docs/guide.md', '--json']).out);
@@ -100,8 +100,8 @@ test('an answered call shows its answer, and --json gives one row per call', () 
 });
 
 test('with no path, the files the current branch changes are checked', () => {
-  const s = sandbox([call('b1-guide', 'claude/docs/docs', 'docs/guide.md'),
-                     call('b2-free', 'claude/docs/docs', 'docs/free.md')]);
+  const s = sandbox([call('b1-guide', 'docs/docs', 'docs/guide.md'),
+                     call('b2-free', 'docs/docs', 'docs/free.md')]);
   try {
     s.git('checkout', '-q', '-b', 'claude/work');
     put(s.work, { 'docs/guide.md': 'y\n' });
@@ -112,15 +112,15 @@ test('with no path, the files the current branch changes are checked', () => {
 });
 
 test('the read hook speaks once per document per session, and not on the holding branch', () => {
-  const s = sandbox([call('h1-guide', 'claude/docs/docs', 'docs/guide.md')]);
+  const s = sandbox([call('h1-guide', 'docs/docs', 'docs/guide.md')]);
   try {
     const first = s.hook('docs/guide.md');
-    assert.match(first, /^Held edits: docs\/guide\.md has wording pending the owner's sign-off on claude\/docs\/docs \(call h1-guide\); it is a proposal, not adopted on main\./);
+    assert.match(first, /^Held edits: docs\/guide\.md has wording pending the owner's sign-off on docs\/docs \(call h1-guide\); it is a proposal, not adopted on main\./);
     assert.equal(first.split('\n').length, 1);
     assert.equal(s.hook('docs/guide.md'), '', 'silent on the second read');
     assert.match(s.hook('docs/guide.md', 's2'), /h1-guide/, 'a new session hears it again');
     assert.equal(s.hook('docs/free.md'), '', 'silent on a document nothing holds');
-    s.git('checkout', '-q', '-b', 'claude/docs/docs');
+    s.git('checkout', '-q', '-b', 'docs/docs');
     assert.equal(s.hook('docs/guide.md', 's3'), '', 'silent on the branch that holds it');
   } finally { s.done(); }
 });
