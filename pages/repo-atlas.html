@@ -155,7 +155,7 @@
 
   <!-- Main -->
   <div id="mapPane" role="tabpanel" aria-labelledby="tabMap" class="flex gap-2 grow min-h-0">
-    <div id="mapWrap" class="panel rounded-lg grow relative overflow-hidden" data-pattern="figure">
+    <div id="mapWrap" class="panel rounded-lg grow relative overflow-hidden" data-pattern="figure" data-own-drop="files">
       <canvas id="map" class="absolute inset-0 w-full h-full"></canvas>
       <div id="overlayMsg" class="absolute inset-0 hidden items-center justify-center flex-col gap-2 text-sm" style="color:var(--ink-3)"></div>
     </div>
@@ -1166,8 +1166,12 @@ async function loadZip(file) {
   }
 }
 
-$('mapWrap').addEventListener('dragover', ev => ev.preventDefault());
+// The map takes dropped files and folders only (data-own-drop="files" on
+// #mapWrap); a link or text drag passes through, to the app when framed.
+const fileDrag = ev => [...(ev.dataTransfer?.types || [])].includes('Files');
+$('mapWrap').addEventListener('dragover', ev => { if (fileDrag(ev)) ev.preventDefault(); });
 $('mapWrap').addEventListener('drop', async ev => {
+  if (!fileDrag(ev)) return;
   ev.preventDefault();
   try {
     const items = [...(ev.dataTransfer?.items || [])];
