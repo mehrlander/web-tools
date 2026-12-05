@@ -30,7 +30,7 @@ import repo_address  # noqa: E402  python/repo_address.py, the shared grammar
 
 # THE LABELS ARE DATA. A vocabulary is a TSV of label / side / gloss, with an
 # optional color column (an "r,g,b" string the page paints with). The default
-# is doc-craft's binding question; --vocab names any other, and --question says
+# is documentation's binding question; --vocab names any other, and --question says
 # what that vocabulary asks. check.py never reads the label column, so nothing
 # downstream branches on which vocabulary a run used.
 #
@@ -38,7 +38,7 @@ import repo_address  # noqa: E402  python/repo_address.py, the shared grammar
 # IS; `verdicts` is KEEP or DROP, whether it stays. labels.tsv seeds both and
 # owns neither: the pass writes it, the builder copies it in, and from then on
 # the standoff is the live one, because an edit in the page lands there.
-BINDING = pathlib.Path(__file__).resolve().parents[2] / "skills/doc-craft/binding/vocab.tsv"
+BINDING = pathlib.Path(__file__).resolve().parents[2] / "skills/documentation/binding/vocab.tsv"
 
 def load_vocab(path):
     rows = csv.DictReader(open(path, encoding="utf-8"), delimiter="\t")

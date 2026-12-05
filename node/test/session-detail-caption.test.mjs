@@ -174,7 +174,7 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Calls view');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md' });
-    assert.equal(waiting(2), `[✍️1](${CALLS}&call=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');
+    assert.equal(waiting(2), `[✍️1](${CALLS}&item=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md', status: 'closed' });
     assert.equal(waiting(3), undefined, 'a closed call signs it off');
@@ -187,7 +187,7 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     call(s.root, 'skill-elsewhere', { file: 'acme/lib:skills/x/SKILL.md', status: 'closed' });
     call(s.root, 'skill-other-session', { file: 'acme/app:skills/x/SKILL.md', status: 'closed', session: 'a0000001' });
     call(s.root, 'merge-1', { kind: 'merge', status: 'open', created: '2026-11-14T01:00:00+00:00' });
-    assert.equal(waiting(4), `[✍️2](${CALLS}&call=f701fa79-other-new)`,
+    assert.equal(waiting(4), `[✍️2](${CALLS}&item=f701fa79-other-new)`,
       'mixed: the latest call for a path decides, another repo\'s or session\'s does not cover it, and the link is the first open documentation call');
   } finally { s.done(); }
 });
@@ -200,7 +200,7 @@ test('✍️ counts an open call on a path the test does not take for documentat
     const app = checkout(s.root, 'app', { changed: 1 });
     doc(app, 'notes/dump/raw.md');
     call(s.root, 'raw-words', { file: 'acme/other@claude/work:notes/dump/raw.md' });
-    assert.equal(waiting(0), `[✍️1](${CALLS}&call=f701fa79-raw-words)`, 'an open call waits, whatever its path');
+    assert.equal(waiting(0), `[✍️1](${CALLS}&item=f701fa79-raw-words)`, 'an open call waits, whatever its path');
 
     call(s.root, 'raw-words', { file: 'acme/other@claude/work:notes/dump/raw.md', status: 'closed' });
     for (const p of ['docs/guide.md', 'skills/default/guide.md']) {

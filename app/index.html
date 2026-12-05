@@ -213,6 +213,9 @@
   await gh.load('kits/repo-address.js');
   // Ctrl+F inside a deck: find in the slide on screen (window.DeckFind).
   await gh.load('kits/deck-find.js');
+  // A filter for a declared list with no box of its own (window.ListFilter),
+  // driven by the header's find pill.
+  await gh.load('kits/list-filter.js');
   await gh.load('kits/persistence.js');
   // The allowlist that decides what a visit may store (window.VisitLog).
   await gh.load('kits/visit-log.js');
@@ -601,7 +604,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            focus made inside the tap. No Done button: the keyboard's Search
            key, the iOS bar's Done, Enter, and a tap elsewhere all close it;
            Escape clears it as well. -->
-      <div x-data="findPill()" x-effect="view; mapTab; projectTab; resolve()" x-show="has" class="contents">
+      <div x-data="findPill()" x-effect="view; mapTab; projectTab; listsTab; programTab; waitingTab; hereTab; stageTab; resolve()" x-show="has" class="contents">
         <!-- Over a deck the tap opens the deck's find (kits/deck-find.js),
              since the view's filter would narrow a list the deck covers. -->
         <button type="button" @click="window.DeckFind?.openTop?.() || (open ? $refs.box.blur() : $refs.box.focus())" @pointerdown="open && $event.preventDefault()"
@@ -2552,7 +2555,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-24"></div>
     <div x-show="dockDef?.frame" class="flex-1 min-h-0">
       <template x-if="dockDef?.frame">
-        <iframe :src="dockFrameSrc" data-dock-frame class="w-full h-full border-0 bg-base-100" :title="dockDef?.title"></iframe>
+        <iframe :src="_dockSrc" @load="dockFrameLoad($el)" data-dock-frame class="w-full h-full border-0 bg-base-100" :title="dockDef?.title"></iframe>
       </template>
     </div>
   </aside>
@@ -2681,11 +2684,13 @@ const MAP_HOME = 'overview';
 // syncCtxAddress, syncSetAddress, syncGrowthAddress and syncPolicyAddress),
 // each key with the tab it belongs to: Context's grouping, sort, question and
 // source, Set's question, Growth's corpus, the Policies tab's entry, and the
-// skill and the agent the Skills and Agents tabs mark (goMapItem).
+// skill, agent, document and script the Skills, Agents, Docs and Automation
+// tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
-                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents' };
+                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents',
+                      doc: 'docs', tool: 'harness' };
 // The Map tabs that mark one item by name, and the address key each uses.
-const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent' };
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', docs: 'doc', harness: 'tool' };
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
 const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
@@ -2708,7 +2713,7 @@ const sessionTabOf = p => p.get('view') === 'sessions' ? p.get('tab') || p.get('
 // one, read here for the view the address names. `legacy` is the key the view
 // stamped before 2026-12-04 (Branches `detail`, Sessions `session`, Calls
 // `call`), still read on arrival so the links already out there land.
-const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view');
+const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view') === 'looks' ? 'rendered' : p.get('view');
 const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p.get(legacy) || '';
 // On Sessions, `&item=` names the open session on every tab but Repos, where
 // it has named the tab's repo since before this convention; a session open
@@ -2947,6 +2952,10 @@ function app(){ return {
   // from the same config cache as appViews (loadEstateSidebar), so it is
   // token-gated and empty without a token.
   estateRepos: [], // resolved [{repo, short, icon, group, order}]
+  // Each estate repo's branch names, from the activity cache the Activity
+  // views read (alpineComponents/estate.js, publishBranchNames), so a pasted
+  // GitHub URL's ref splits where the branch name ends (kits/link-route.js).
+  branchNames: {},
   accountRepoNames: [], // every repo the config cache names, member or not (satelliteClaims)
   estateConfigs: {}, // repo -> its .web-tools.json, from the same cache pass
   // ── The hide list ────────────────────────────────────────────────────────
@@ -2977,6 +2986,8 @@ function app(){ return {
   // first visit and kept; the open record's id, once a reader picks one.
   inquiriesSeen: false,
   inquiriesItem: '',
+  // The Tasks pane (lib/alpineComponents/tasks.js): mounted on the first visit and kept.
+  tasksSeen: false,
   // The Inquiries list's grouping as the address writes it (`&group=`):
   // '' for the default (status), 'none' for flat, else keys outer first.
   inquiriesGroup: '',
@@ -3013,7 +3024,9 @@ function app(){ return {
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
   usageSeen: false, // mount the Usage pane on its first visit, and keep it
-  looksSeen: false, // mount the Walkthroughs pane on its first visit, and keep it
+  renderedSeen: false, // mount the Rendered pane on its first visit, and keep it
+  renderedTab: '',  // '' (By page) | 'walkthroughs'
+  renderedItem: '', // the open row's target, as pages/<name>.html or view/<key>
   tendingTab: '',   // '' (Open) | 'settled'
   tendingItem: '',  // a finding's note id, when a link names one
   tendingRepo: '',  // a filter handed in from a card or a row; not stamped
@@ -3280,6 +3293,7 @@ function app(){ return {
     await this.drainStageHandoff();
 
     this.wireAppDrop();
+    this.wireTabDrag();
     this.wireAppPaste();
     this.wireAppTypeahead();
     this.guardFocusZoom();
@@ -6973,6 +6987,8 @@ function app(){ return {
         for (const [k, v] of Object.entries(this.inquiriesPicks)) if (v) p.set(k, v);
         if (this.inquiriesItem) p.set('item', this.inquiriesItem);
       } },
+    // Tasks: every tracker task the estate declares, an Activity pill.
+    { key: 'tasks', open(){ this.goTasks(); } },
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
@@ -6986,9 +7002,15 @@ function app(){ return {
     // Usage: where token spending goes across the sessions, an Activity pill.
     // Its five readings are pills inside the pane, with no address.
     { key: 'usage', open(){ this.goUsage(); } },
-    // Walkthroughs: the walkthroughs stored once and opened by a short id
-    // (#look=; lib/alpineComponents/looks.js), an Activity pill.
-    { key: 'looks', open(){ this.goLooks(); } },
+    // Rendered: each page or app view with the merged changes that reached it
+    // and the walkthroughs that open on it, an Activity pill
+    // (lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not
+    // the default By page, and `item` the open row's target.
+    { key: 'rendered', open(u){ this.goRendered({ tab: u.tab, item: u.item }); },
+      stamp(p){
+        if (this.renderedTab) p.set('tab', this.renderedTab);
+        if (this.renderedItem && !this.renderedTab) p.set('item', this.renderedItem);
+      } },
     // The Search view's address carries the ran search (sq + friends, stamped
     // from searchSeed, which the view updates on each run) AND the file open in
     // it (sfile, an owner/repo[@ref]:path address), so the screen can be shared
@@ -7170,6 +7192,9 @@ function app(){ return {
     // ?view=waiting is the Calls view's name until 2026-11-30, read as calls
     // so an old link opens it and is rewritten.
     if (p.get('view') === 'waiting') p.set('view', 'calls');
+    // ?view=looks is the Walkthroughs view's key until 2026-12-04, when its
+    // list became the Rendered view's Walkthroughs tab: read as that tab.
+    if (p.get('view') === 'looks') { p.set('view', 'rendered'); if (!p.get('tab')) p.set('tab', 'walkthroughs'); }
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
              // A row to land on in the file: ?col=<header>&row=<value>. Every
@@ -7664,7 +7689,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'looks', 'inquiries', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'rendered', 'inquiries', 'tasks', 'usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7738,7 +7763,7 @@ function app(){ return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'looks', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'rendered', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
@@ -7855,9 +7880,10 @@ function app(){ return {
     this.goMap('policy');
     document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
   },
-  // One skill or agent on its Map tab (?view=map&tab=skills&skill=<name>,
-  // &tab=agents&agent=<name>), reached from the finder's Skills and Agents
-  // rows. The tab marks the card and scrolls to it, the other cards staying in
+  // One skill, agent, document or script on its Map tab
+  // (?view=map&tab=skills&skill=<name>, &tab=agents&agent=<name>,
+  // &tab=docs&doc=<path>, &tab=harness&tool=<path>), reached from the
+  // finder's Skills and Agents rows and from a dropped document link. The tab marks the card and scrolls to it, the other cards staying in
   // view; map.js reads the name from mapCtx, so a mounted Map and a first
   // mount answer alike.
   goMapItem(tab, id){
@@ -8266,9 +8292,28 @@ function app(){ return {
   // Usage reads the session store's usage extracts itself, on its first
   // visit; mounted then and kept (usageSeen), as Compactions is.
   goUsage(){ this.estateSeen = true; this.usageSeen = true; this.view = 'usage'; this.syncUrl(); },
-  // Walkthroughs lists the registry's looks/ folder itself, on its first
-  // visit; mounted then and kept (looksSeen), as Usage is.
-  goLooks(){ this.estateSeen = true; this.looksSeen = true; this.view = 'looks'; this.syncUrl(); },
+  // Rendered reads the merged pull requests and the registry's looks/ folder
+  // itself, on its first visit; mounted then and kept (renderedSeen), as
+  // Usage is.
+  goRendered(opts = {}){
+    this.estateSeen = true; this.renderedSeen = true; this.view = 'rendered';
+    if ('tab' in opts) this.renderedTab = opts.tab === 'walkthroughs' ? 'walkthroughs' : '';
+    if ('item' in opts) this.renderedItem = opts.item || '';
+    this.syncUrl();
+  },
+  // A tab or a row picked inside the pane follows in place, as Compactions'
+  // summary does.
+  setRendered(opts = {}){
+    const tab = 'tab' in opts ? (opts.tab === 'walkthroughs' ? 'walkthroughs' : '') : this.renderedTab;
+    const item = 'item' in opts ? opts.item || '' : this.renderedItem;
+    if (tab === this.renderedTab && item === this.renderedItem) return;
+    this.renderedTab = tab; this.renderedItem = item;
+    if (this.view !== 'rendered') return;
+    const restoring = this._restoring;
+    this._restoring = true;
+    try { this.syncUrl(); } finally { this._restoring = restoring; }
+  },
+  goTasks(){ this.estateSeen = true; this.tasksSeen = true; this.view = 'tasks'; this.syncUrl(); },
   // `repo` is a filter a Repos card or a branch row hands in, deliberately not
   // stamped: it narrows a reading, and a shared link should open the whole set.
   goTending(opts = {}){
@@ -8879,7 +8924,8 @@ function app(){ return {
   // place resolves to null and stages, the safe direction for a guess.
   linkRoute(text, gesture){
     return window.LinkRoute?.resolve(text, { loc: location, hub: this.DEFAULT_REPO,
-      appViews: this.appViews || [], gesture }) || null;
+      appViews: this.appViews || [], estate: (this.estateRepos || []).map(r => r.repo),
+      branches: this.branchNames || {}, gesture }) || null;
   },
   // Open a route the way look:route opens a walkthrough's next stop: push the
   // entry, so Back returns to where the link was handed over, then route
@@ -9975,10 +10021,11 @@ function app(){ return {
   // phone. budget-drs can dock any of its views because it renders each into a
   // section of its own. This shell's views read the one `view` and other shell
   // state, so they cannot render twice in one shell. A docked app view is
-  // therefore a second instance of this page in an iframe, at ?view=<key> with
-  // the header and sidebar off: it keeps its own state and lays out at the
-  // pane's width, so at the pane's narrowest a view shows its phone layout.
-  // Any VIEWS row that needs no other address key can dock (dockDefOf).
+  // therefore a second instance of this page in an iframe, at ?view=<key> and
+  // the view's own keys (?dock.<key>=), with the header and sidebar off: it
+  // keeps its own state and lays out at the pane's width, so at the pane's
+  // narrowest a view shows its phone layout. Any VIEWS row whose address those
+  // keys complete can dock (dockDefOf).
   //
   // A DOCKS row is a body mounted into this shell instead of a frame:
   //
@@ -9998,6 +10045,13 @@ function app(){ return {
   // for a wider window. dockBeside is the answer the layout reads.
   dock: '',
   dockAt: '',
+  // ?dock.<key>=: the docked view's own keys (tab, list, program and the
+  // rest), so a link opens the dock on the same tab. The frame keeps them
+  // current as the reader moves inside it (dockFrameMoved).
+  dockQuery: '',
+  dockTabLabel: '',
+  _dockSrc: '',
+  _dockReplay: null,
   DOCK_PCT: 38,
   dockPct: 38,
   _dockMounted: '',
@@ -10037,13 +10091,16 @@ function app(){ return {
     this._dockMq = true;
   },
   // A DOCKS row, or an app view shown in a frame. A view qualifies when its
-  // VIEWS row opens from ?view= alone: not a row with `when` (it needs another
-  // key) or `self` (it names itself another way).
-  dockDefOf(key){
+  // VIEWS row opens from ?view= and the docked view's own keys (`query`, the
+  // dock's ?dock.<key>= keys): a row with `when` qualifies when those keys
+  // meet it (Program needs &program=), and a row with `self` never does (it
+  // names itself another way).
+  dockDefOf(key, query = key === this.dock ? this.dockQuery : ''){
     if (!key) return null;
     if (this.DOCKS[key]) return this.DOCKS[key];
     const r = this.routeFor(key);
-    if (!r || r.when || r.self) return null;
+    if (!r || r.self) return null;
+    if (r.when && !r.when(Object.fromEntries(new URLSearchParams(query)))) return null;
     const nav = this.estateNav.find(n => n.view === key);
     return { title: nav ? nav.label : key[0].toUpperCase() + key.slice(1),
              icon: nav ? nav.icon : 'ph-app-window', note: '', frame: true };
@@ -10052,12 +10109,21 @@ function app(){ return {
   // the docked key if it is none of those.
   get dockChoices(){
     const keys = [...Object.keys(this.DOCKS), ...this.estateNav.map(n => n.view), this.dock];
+    const tab = this.dockTabLabel;
     return [...new Set(keys)].map(key => ({ key, def: this.dockDefOf(key) }))
-      .filter(c => c.def).map(c => ({ key: c.key, title: c.def.title, icon: c.def.icon }));
+      .filter(c => c.def).map(c => ({ key: c.key, icon: c.def.icon,
+        title: c.key === this.dock && tab && tab !== c.def.title ? c.def.title + ' \u00b7 ' + tab : c.def.title }));
   },
+  // The frame's address: the view, its own keys, the shell off. The iframe
+  // reads _dockSrc, a copy taken when the dock is set from outside the frame,
+  // so the frame's own moves (dockFrameMoved) re-address the dock without
+  // reloading it.
   get dockFrameSrc(){
     if (!this.dockDef?.frame) return '';
-    const q = new URLSearchParams({ view: this.dock, header: '0', sidebar: '0' });
+    const q = new URLSearchParams({ view: this.dock });
+    for (const [k, v] of new URLSearchParams(this.dockQuery)) q.append(k, v);
+    q.set('header', '0');
+    q.set('sidebar', '0');
     const use = new URLSearchParams(location.search).get('use');
     if (use) q.set('use', use);
     return location.pathname + '?' + q.toString();
@@ -10069,17 +10135,33 @@ function app(){ return {
   },
   // `at` is 'side', 'below' or '' (the width rule); left out, the orientation
   // in force stays. Closing clears it, so the next dock opens by the rule.
-  setDock(key, at){
-    key = this.dockDefOf(key) ? key : '';
+  // `query` is the docked view's own keys; left out, a key already docked
+  // keeps them and a new key opens bare.
+  setDock(key, at, query){
+    const q = this.DOCKS[key] ? '' : query !== undefined ? this._dockKeys(query) : key === this.dock ? this.dockQuery : '';
+    key = this.dockDefOf(key, q) ? key : '';
+    const nextQ = key ? q : '';
     const nextAt = !key ? '' : at === undefined ? this.dockAt : (this.DOCK_ATS.includes(at) ? at : '');
-    if (key === this.dock && nextAt === this.dockAt) return;
-    const moved = key !== this.dock;
+    if (key === this.dock && nextAt === this.dockAt && nextQ === this.dockQuery) return;
+    const moved = key !== this.dock || nextQ !== this.dockQuery;
     this.dock = key;
+    this.dockQuery = nextQ;
     this.dockAt = nextAt;
-    if (moved) this._dockMount();
+    if (moved) {
+      this.dockTabLabel = '';
+      this._dockSrc = this.dockFrameSrc;
+      this._dockMount();
+    }
     this._dockStamp();
   },
-  DOCK_ATS: ['side', 'below'],
+  // A view's own keys from an app address: everything but the view, the
+  // shell's reading keys and the dock's own.
+  _dockKeys(src){
+    const p = new URLSearchParams(src);
+    for (const k of [...p.keys()])
+      if (['view', 'header', 'sidebar', 'use', 'dock', 'dockpct', 'dockat'].includes(k) || k.startsWith('dock.')) p.delete(k);
+    return p.toString();
+  },  DOCK_ATS: ['side', 'below'],
   dockRefresh(){ this.dockDef?.refresh?.call(this); },
   // Builds the docked body once per key. The launcher mounts after the shell;
   // on a first load with ?dock=, the mount retries until the launcher exists.
@@ -10101,6 +10183,8 @@ function app(){ return {
     if (this.dockDef) p.set('dock', this.dock); else p.delete('dock');
     if (this.dockDef && this.dockPct !== this.DOCK_PCT) p.set('dockpct', String(this.dockPct)); else p.delete('dockpct');
     if (this.dockDef && this.dockAt) p.set('dockat', this.dockAt); else p.delete('dockat');
+    for (const k of [...p.keys()]) if (k.startsWith('dock.')) p.delete(k);
+    if (this.dockDef?.frame) for (const [k, v] of new URLSearchParams(this.dockQuery)) p.append('dock.' + k, v);
     return p;
   },
   _dockStamp(){
@@ -10121,8 +10205,14 @@ function app(){ return {
     // A docked frame is this page too; it opens no dock of its own.
     let framed = false;
     try { framed = !!window.top && window.self !== window.top; } catch { framed = true; }
-    this.dock = !framed && this.dockDefOf(key) ? key : '';
+    const query = new URLSearchParams();
+    for (const [k, v] of q) if (k.startsWith('dock.') && k.length > 5) query.append(k.slice(5), v);
+    const qs = this.DOCKS[key] ? '' : query.toString();
+    this.dock = !framed && this.dockDefOf(key, qs) ? key : '';
+    this.dockQuery = this.dock ? qs : '';
     this.dockAt = this.dock && this.DOCK_ATS.includes(at) ? at : '';
+    this.dockTabLabel = '';
+    this._dockSrc = this.dockFrameSrc;
     this._dockMount();
   },
   // The splitter between the view and the dock: a column line while the dock
@@ -10160,7 +10250,7 @@ function app(){ return {
   // zones light: one docks beside the view, the other below it.
   //
   // A ZONE TAKES ONLY WHAT CAN DOCK. A dropped link docks when it is this
-  // app's address naming a dockable view and nothing else (dropDockKey). Any
+  // app's address naming a view that can dock with its keys (dropDock). Any
   // other link is left unprevented, so the window's drop (wireAppDrop) opens
   // or stages it as it would anywhere else, and the zone adds a verb to the
   // existing link drop rather than a second reading of it.
@@ -10177,11 +10267,14 @@ function app(){ return {
   dragIsView(dt){ return Array.from(dt?.types || []).includes(this.VIEW_DRAG); },
   viewDragStart(e, key){
     const dt = e.dataTransfer;
-    if (!dt || !this.dockDefOf(key)) { e.preventDefault(); return; }
+    if (!dt || !this.dockDefOf(key, '')) { e.preventDefault(); return; }
     const q = new URLSearchParams({ view: key });
     const use = new URLSearchParams(location.search).get('use');
     if (use) q.set('use', use);
-    const href = new URL(location.pathname + '?' + q.toString(), location.href).href;
+    this._tabDrag = null;
+    this._beginViewDrag(dt, key, new URL(location.pathname + '?' + q.toString(), location.href).href);
+  },
+  _beginViewDrag(dt, key, href){
     dt.setData(this.VIEW_DRAG, key);
     dt.setData('text/uri-list', href);
     dt.setData('text/plain', href);
@@ -10194,6 +10287,7 @@ function app(){ return {
   },
   viewDragEnd(){
     this._ownViewDrag = false;
+    this._tabDrag = null;
     this._viewDrag = '';
     this._dockZone = '';
     this._appDrag = 0;
@@ -10206,26 +10300,146 @@ function app(){ return {
   },
   dockZoneDrop(e, at){
     this._dockZone = '';
-    const key = this.dropDockKey(e.dataTransfer);
-    if (!key) return;
+    const d = this.dropDock(e.dataTransfer);
+    if (!d) return;
     e.preventDefault();
-    this.setDock(key, at);
+    const before = this._dockSrc;
+    this._dockReplay = d.replay || null;
+    this.setDock(d.key, at, d.query);
+    // The same frame already open: no load will come to run the replay.
+    if (d.replay && this._dockSrc === before) {
+      const w = document.querySelector('[data-dock-frame]')?.contentWindow;
+      if (w) this._dockRunReplay(w);
+    }
   },
-  // The view a drop docks, or ''. This page's own tab names its key; a link
-  // docks when the link rules read it as this app (kits/link-route.js) and
-  // its query holds a dockable ?view= and only the keys a docked frame keeps.
-  dropDockKey(dt){
-    if (!dt) return '';
+  // What a drop docks, { key, query, replay }, or null. A tab of a view's own
+  // strip docks that view as it stands, then replays the tab (tabDragStart);
+  // a header tab docks its view bare; a link docks when the link rules read
+  // it as this app (kits/link-route.js) and it names a view that can dock
+  // with the keys it carries, which become the dock's own. A link with a
+  // fragment does not dock, since the frame's address has no room for it.
+  dropDock(dt){
+    if (!dt) return null;
+    if (this._tabDrag && this.dragIsView(dt)) return this._tabDrag;
     const own = this.dragIsView(dt) ? dt.getData(this.VIEW_DRAG) : '';
-    if (own) return this.dockDefOf(own) ? own : '';
+    if (own) return this.dockDefOf(own, '') ? { key: own, query: '' } : null;
     const r = this.droppedRoute(dt);
-    if (r?.kind !== 'app' || !r.here) return '';
+    if (r?.kind !== 'app' || !r.here) return null;
     let u;
-    try { u = new URL(r.href, location.href); } catch { return ''; }
-    if (u.hash) return '';
-    const key = u.searchParams.get('view') || '';
-    for (const k of u.searchParams.keys()) if (!['view', 'use', 'header', 'sidebar'].includes(k)) return '';
-    return this.dockDefOf(key) ? key : '';
+    try { u = new URL(r.href, location.href); } catch { return null; }
+    if (u.hash) return null;
+    const key = u.searchParams.get('view') || '', query = this._dockKeys(u.searchParams);
+    return this.dockDefOf(key, query) ? { key, query } : null;
+  },
+
+  // ── A view's own tabs into the dock ──────────────────────────────────────
+  // The app's tab strips share no component, only their markup: a
+  // role="tablist" marked data-slot="frame:tabs" (or "frame:subtabs", a
+  // second row) holding role="tab" buttons,
+  // each calling its own view's setter. So the drag is wired once, here, by
+  // delegation over every such strip in <main>, and what a tab sets is not
+  // read from it: the dock opens the view as it stands (its own keys, from
+  // the address) and, once the frame has loaded, presses the same tab there,
+  // found by its strip's place and its label. The frame then reports its
+  // address (dockFrameMoved), which is how the tab's keys reach ?dock.<key>=.
+  // A strip whose tab the view does not stamp still docks at that tab, but a
+  // reload opens the dock where the address left it.
+  _tabDrag: null,
+  // The two slots a strip fills (data/ui-units/codebook.md): a view's tabs,
+  // and a second row of tabs under one of them.
+  TAB_STRIPS: '[data-slot="frame:tabs"], [data-slot="frame:subtabs"]',
+  wireTabDrag(){
+    const hit = (t) => {
+      const tab = t?.closest?.('[role="tab"]'), strip = tab?.closest(this.TAB_STRIPS);
+      return tab && strip && strip.closest('main') ? { tab, strip } : null;
+    };
+    // Set as the pointer arrives, before any press, since a drag starts only
+    // from an element already draggable.
+    document.addEventListener('pointerover', (e) => {
+      const h = hit(e.target);
+      if (h) h.tab.draggable = !!this.dockDefOf(this.view, this._dockKeys(location.search));
+    });
+    document.addEventListener('dragstart', (e) => { const h = hit(e.target); if (h) this.tabDragStart(e, h); });
+    document.addEventListener('dragend', (e) => { if (hit(e.target)) this.viewDragEnd(); });
+  },
+  tabDragStart(e, { tab, strip }){
+    const key = this.view, query = this._dockKeys(location.search);
+    if (!e.dataTransfer || !this.dockDefOf(key, query)) { e.preventDefault(); return; }
+    this._tabDrag = { key, query, replay: { strip: this.tabStrips(document).indexOf(strip), label: this.tabLabel(tab) } };
+    this._beginViewDrag(e.dataTransfer, key, location.href);
+  },
+  tabStrips(doc){
+    return [...doc.querySelectorAll(this.TAB_STRIPS.split(', ').map(x => 'main ' + x).join(', '))].filter(s => s.getClientRects().length);
+  },
+  // A tab's name: its aria-label, else its text without counts and badges.
+  tabLabel(el){
+    const a = el.getAttribute('aria-label');
+    if (a) return a.trim();
+    const c = el.cloneNode(true);
+    c.querySelectorAll('.badge, .font-mono, .tabular-nums, [aria-hidden="true"]').forEach(n => n.remove());
+    return c.textContent.replace(/\s+/g, ' ').trim();
+  },
+  // Press the dragged tab in the docked frame, once its strip has rendered.
+  async _dockRunReplay(w){
+    const r = this._dockReplay;
+    this._dockReplay = null;
+    if (!r) return;
+    const find = () => {
+      try {
+        const strips = this.tabStrips(w.document);
+        for (const s of strips[r.strip] ? [strips[r.strip], ...strips] : strips) {
+          const t = [...s.querySelectorAll('[role="tab"]')].find(t => t.getClientRects().length && this.tabLabel(t) === r.label);
+          if (t) return t;
+        }
+      } catch {}
+      return null;
+    };
+    let tab = null;
+    await waitFor(() => !!(tab = find()), 15000, 100);
+    if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
+  },
+  // The docked frame loaded: follow its address from now on, and press a
+  // pending tab. Same-origin, so the frame's history is reachable; the hook
+  // sits on its History object, flagged there, so a reload hooks it once.
+  dockFrameLoad(f){
+    let w;
+    try { w = f.contentWindow; void w.location.search; } catch { return; }
+    const H = w.history, shell = this;
+    if (!H.__dockHooked) {
+      for (const m of ['pushState', 'replaceState']) {
+        const orig = H[m];
+        H[m] = function (...a) { const out = orig.apply(this, a); queueMicrotask(() => shell.dockFrameMoved(w)); return out; };
+      }
+      w.addEventListener('popstate', () => this.dockFrameMoved(w));
+      H.__dockHooked = true;
+    }
+    this.dockFrameMoved(w);
+    this._dockRunReplay(w);
+  },
+  // The frame moved: its view and keys become the dock's, without reloading
+  // it, and the header picker names the tab now selected in its first strip
+  // (Map's Overview row, not its second row).
+  dockFrameMoved(w){
+    if (!this.dockDef?.frame) return;
+    let q;
+    try { q = new URLSearchParams(w.location.search); } catch { return; }
+    const key = q.get('view') || '', query = this._dockKeys(q);
+    if (this.DOCKS[key] || !this.dockDefOf(key, query)) return;
+    if (key !== this.dock || query !== this.dockQuery) {
+      this.dock = key;
+      this.dockQuery = query;
+      this._dockStamp();
+    }
+    clearTimeout(this._dockLabelT);
+    this._dockLabelT = setTimeout(() => { this.dockTabLabel = this._frameTabLabel(w); }, 300);
+  },
+  _frameTabLabel(w){
+    try {
+      const strip = this.tabStrips(w.document)[0];
+      const on = strip && [...strip.querySelectorAll('[role="tab"]')]
+        .find(t => t.getAttribute('aria-selected') === 'true' && t.getClientRects().length);
+      return on ? this.tabLabel(on) : '';
+    } catch { return ''; }
   },
 
   // ── Swipe paging between dashboard views (touch only) ─────────────────────
@@ -10661,7 +10875,9 @@ function findPill(){
   // dispatchEvent.
   let box = null, list = null, scroller = null, saved = 0, watch = null, frame = 0, typed = 0;
   const seen = el => !!el && el.getClientRects().length > 0;
-  const viewOf = el => el.closest('[data-find-hoist]');
+  // A list filter's stand-in box (kits/list-filter.js) sits in a view that
+  // need not hoist, so its view is the <main> region.
+  const viewOf = el => el.closest('[data-find-hoist]') || el.closest('main') || document.body;
   // The nearest ancestor that scrolls, which is the view itself for most and
   // an inner column for a project.
   const scrollerOf = el => {
@@ -10690,15 +10906,27 @@ function findPill(){
     has: false, open: false, q: '', placeholder: 'Filter', shown: '', busy: false, also: [], recents: [], submit: '',
 
     // Retried because a view mounts its component lazily on first visit.
-    resolve(){ this.$nextTick(() => [0, 250, 1000, 2500].forEach(ms => setTimeout(() => this.find(), ms))); },
+    resolve(){ this.$nextTick(() => [0, 250, 1000, 2500, 5000].forEach(ms => setTimeout(() => this.find(), ms))); },
+    // A view with a box of its own, shown or hoisted, keeps it. A view with
+    // none, showing a declared list long enough to owe a filter (inquiry
+    // view-search-9l12tr, question 1), gets kits/list-filter.js's stand-in.
+    listBox(){
+      const main = document.querySelector('main');
+      if (!main || !window.ListFilter || window.swipeDeck?.stack?.length) return null;
+      if ([...main.querySelectorAll('[data-find-input]')].some(el => seen(el) || live(el))) return null;
+      return window.ListFilter.boxFor(main);
+    },
     find(){
       const hit = [...document.querySelectorAll('[data-find-hoist] input[data-find-input]')]
-        .find(live) || null;
+        .find(live) || this.listBox() || null;
       // The placeholder is read even when the box is the same one: Activity's
       // four panes share a box whose placeholder follows the pane.
       this.placeholder = hit?.placeholder || 'Filter';
       if (hit === box) return;
       this.release();
+      // Leaving a list filter shows its rows again, so the list is whole when
+      // the reader returns to it.
+      if (box?.hasAttribute?.('data-list-filter')) window.ListFilter?.reset(box);
       box = hit;
       this.has = !!box;
       this.q = box ? box.value : '';
