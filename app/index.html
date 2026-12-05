@@ -371,8 +371,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 <!-- App-wide drag cue. Purely visual (pointer-events-none), so the drop still
      lands on the window handler wireAppDrop() registered. It stands down on the
      Stage, where the bench draws its own cue over the thing being aimed at: two
-     overlays for one gesture is one too many, and the specific one is better. -->
-<div x-show="(_appDrag > 0 || _frameDrag) && view !== 'stage' && !_viewDrag" x-cloak
+     overlays for one gesture is one too many, and the specific one is better.
+     For the same reason it stands down over a field, and over a page's drop
+     zone that takes this drag (_zoneDrag, dropClaimed): one target is lit at a
+     time, and its label is the one that says what the drop does. -->
+<div x-show="(_appDrag > 0 || _frameDrag) && view !== 'stage' && !_viewDrag && !_zoneDrag" x-cloak data-app-drop-cue
      class="pointer-events-none fixed inset-0 z-[70] p-3 bg-base-300/60">
   <div class="w-full h-full rounded-2xl border-2 border-dashed border-primary bg-primary/10
               flex items-center justify-center">
@@ -399,7 +402,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                            { at: 'below', icon: 'ph-square-split-vertical', label: 'Dock below', box: 'left-0 bottom-0 h-[32%] right-0 sm:right-[calc(32%+0.75rem)]' }]" :key="z.at">
       <div :data-dock-zone="z.at" class="pointer-events-auto absolute rounded-2xl border-2 border-dashed border-primary flex items-center justify-center transition-colors"
            :class="z.box + (_dockZone === z.at ? ' bg-primary/30 shadow-[0_0_24px_var(--color-primary)]' : ' bg-primary/10')"
-           @dragenter.prevent="_dockZone = z.at" @dragover.prevent="_dockZone = z.at"
+           @dragenter="if (_viewDrag || dragIsLink($event.dataTransfer)) { $event.preventDefault(); _dockZone = z.at }"
+           @dragover="if (_viewDrag || dragIsLink($event.dataTransfer)) { $event.preventDefault(); _dockZone = z.at }"
            @dragleave="dockZoneLeave($event)" @drop="dockZoneDrop($event, z.at)">
         <div class="pointer-events-none flex items-center gap-3 rounded-xl bg-base-100 shadow-xl px-5 py-3 text-primary text-lg font-medium">
           <i class="ph text-3xl" :class="z.icon"></i>
@@ -2829,6 +2833,7 @@ function app(){ return {
   // moment for a cue to describe.
   _appDrag: 0,
   _frameDrag: false,      // a link drag over a framed page (wireFrameDrop)
+  _zoneDrag: false,       // the pointer is over a field or a page zone that takes this drag (dropClaimed)
   _dragNote: '',
   _dragLink: false,
 
@@ -8733,6 +8738,7 @@ function app(){ return {
     // dragover fires continuously and re-deriving it on every frame would be
     // work nobody sees.
     window.addEventListener('dragover', (e) => {
+      this._zoneDrag = !!e.dataTransfer && this.dropClaimed(e);
       if (!mine(e)) return;
       e.preventDefault();
       if (!this._dragNote) this._dragNote = this.dragNote(e.dataTransfer);
@@ -8744,13 +8750,14 @@ function app(){ return {
     // the cue standing over an app nobody is dragging onto.
     window.addEventListener('dragleave', (e) => {
       this._appDrag = e.relatedTarget ? Math.max(0, this._appDrag - 1) : 0;
-      if (!this._appDrag) { this._dragNote = ''; this._dragLink = false; }
+      if (!this._appDrag) { this._dragNote = ''; this._dragLink = false; this._zoneDrag = false; }
     });
     window.addEventListener('drop', async (e) => {
       this.endLinkDrag();
       this._appDrag = 0;
       this._dragNote = '';
       this._dragLink = false;
+      this._zoneDrag = false;
       // A header tab dropped outside the dock's zones (viewDragStart).
       if (this._ownViewDrag) { e.preventDefault(); return; }
       if (e.defaultPrevented || !mine(e)) return;
@@ -8791,10 +8798,9 @@ function app(){ return {
   // skipped where its window refuses access.
   //
   // Only link drags are taken. A page keeps a drop it handles itself: one it
-  // prevented (pages/dictate.html, pages/repo-atlas.html), one over an
-  // editable field, and one over an element marked `data-own-drop`, the
-  // attribute a page or container uses to keep link drops for itself. Files
-  // and dragged text stay the page's, as they were.
+  // prevented, one over an editable field, and one over a zone whose
+  // `data-own-drop` takes this drag (dropClaimed). Files and dragged text
+  // stay the page's, as they were.
   wireFrames(doc = document){
     try {
       const scan = () => doc.querySelectorAll('iframe').forEach(f => this.wireFrame(f));
@@ -8838,8 +8844,7 @@ function app(){ return {
   // Returns a function that removes the listeners it added.
   wireFrameDrop(w){
     const Ctl = w.AbortController || AbortController, ctl = new Ctl(), on = { signal: ctl.signal };
-    const kept = (e) => e.defaultPrevented || !!e.target?.closest?.('[data-own-drop]')
-      || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || !!e.target?.isContentEditable;
+    const kept = (e) => e.defaultPrevented || this.dropClaimed(e);
     const link = (e) => this.dragIsLink(e.dataTransfer);
     const clear = () => { this._frameDrag = false; this._dragNote = ''; this._dragLink = false; };
     w.addEventListener('dragover', (e) => {
@@ -8848,7 +8853,9 @@ function app(){ return {
       // The FAB lights over a page that keeps its drops too: it is the drop
       // target that stays the app's wherever the page underneath stands.
       if (link(e)) this.noteLinkDrag();
-      if (!link(e) || kept(e)) return;
+      // Recomputed on every dragover, so the cue gives way as the pointer
+      // enters a zone that takes the drag and returns as it leaves.
+      if (!link(e) || kept(e)) { this._frameDrag = false; return; }
       e.preventDefault();
       this._frameDrag = true;
       this._dragLink = true;
@@ -8868,6 +8875,33 @@ function app(){ return {
       this.takeAppDrop(e.dataTransfer);
     }, on);
     return () => ctl.abort();
+  },
+
+  // THE CUE GRAMMAR (tracker/inquiries/app-link-drop-jur75f.md, question 8).
+  // A page zone that takes drops says which with `data-own-drop`: a
+  // space-separated list of `files` (types include Files), `link`
+  // (text/uri-list) and `text` (any text/* type, a link included). The zone
+  // prevents the default and lights only for those drags; every other drag
+  // passes through it to the app. The app reads the same declaration, so it
+  // stands down over a zone that takes the drag and keeps its cue elsewhere:
+  // one target lit at a time. An empty `data-own-drop` takes every drag, as
+  // the attribute did before it carried kinds. A field takes dragged text
+  // natively, so it counts as a zone for text.
+  dropTakes(kinds, dt){
+    const types = Array.from(dt?.types || []);
+    const k = String(kinds ?? '').trim().split(/\s+/).filter(Boolean);
+    if (!k.length) return true;
+    return (k.includes('files') && types.includes('Files'))
+      || (k.includes('link') && types.includes('text/uri-list'))
+      || (k.includes('text') && types.some(t => /^text\//.test(t)));
+  },
+  dropClaimed(e){
+    const t = e.target;
+    if (!t?.closest) return false;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable)
+      return !Array.from(e.dataTransfer?.types || []).includes('Files');
+    const zone = t.closest('[data-own-drop]');
+    return !!zone && this.dropTakes(zone.getAttribute?.('data-own-drop'), e.dataTransfer);
   },
 
   // A LINK DRAG IN FLIGHT, ANYWHERE IN THE APP, announced for the FAB
@@ -10283,7 +10317,7 @@ function app(){ return {
   _ownViewDrag: false,
   _dockZone: '',
   _dockZoneTop: 0,
-  get dockZonesOn(){ return !!this._viewDrag || ((this._appDrag > 0 || this._frameDrag) && this._dragLink); },
+  get dockZonesOn(){ return !!this._viewDrag || ((this._appDrag > 0 || this._frameDrag) && this._dragLink && !this._zoneDrag); },
   dragIsView(dt){ return Array.from(dt?.types || []).includes(this.VIEW_DRAG); },
   viewDragStart(e, key){
     const dt = e.dataTransfer;
@@ -10312,6 +10346,7 @@ function app(){ return {
     this._dockZone = '';
     this._appDrag = 0;
     this._frameDrag = false;
+    this._zoneDrag = false;
     this._dragNote = '';
     this._dragLink = false;
   },
