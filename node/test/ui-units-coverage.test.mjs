@@ -57,8 +57,12 @@ test('every Web Tools unit is still an address of the app', () => {
     if (!r.lands) live.add(`view/${r.key}`);
     if (r.key !== 'map') for (const t of list(r.tabs)) live.add(`view/${r.key}/${t}`);
   }
+  // The shell surfaces node/ui-units.mjs declares without a route (SHELL_SURFACES:
+  // the dock and the FAB's Recent tab) are units of the app with no address.
+  const surfaces = new Set(['shell/dock', 'fab/recent']);
   for (const u of app) {
     const key = u.unit.replace(/^web-tools:/, '');
+    if (surfaces.has(key)) continue;
     // A tab drawn several ways by its data is one unit per rendering, under the tab.
     assert.ok(live.has(key) || live.has(key.split('/').slice(0, 3).join('/')),
       `${u.unit} names no route or tab in docs/app-routes.csv or docs/map-tabs.csv; ${FIX}`);
