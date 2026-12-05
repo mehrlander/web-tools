@@ -542,7 +542,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
             <span x-text="v.label"></span>
             <span x-show="v.badge" class="badge badge-xs badge-warning tabular-nums" x-text="v.badge"></span>
             <!-- The New badge's roll-up: something under this entry awaits review. -->
-            <span x-show="newNavMark(v)" x-cloak class="size-1.5 shrink-0 self-start mt-1 -ml-0.5 rounded-full bg-info" aria-label="New inside"></span>
+            <span class="size-1.5 shrink-0 self-start mt-1 -ml-0.5 rounded-full bg-info" :class="newNavMark(v) ? '' : 'invisible'" aria-label="New inside"></span>
           </button>
         </template>
         <div x-show="appNav.length" class="shrink-0 mx-1.5 h-5 w-px bg-base-300"></div>
@@ -613,7 +613,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            panel below with every one of them. -->
       <button type="button" x-show="newOpenRows.length" x-cloak @click="newShow('', $el)" data-at="new-list"
               class="shrink-0 flex items-center gap-1 h-9 px-2 rounded-lg cursor-pointer transition-colors"
-              :class="newPop && !newPop.unit ? 'bg-info/10 text-info' : 'text-info hover:bg-base-200'"
+              :class="newPop && !newPop.unit ? 'bg-info/10 text-primary' : 'text-info hover:text-primary'"
               :aria-label="newOpenRows.length + ' new, not yet reviewed'" :aria-expanded="newPop && !newPop.unit ? 'true' : 'false'">
         <i class="ph ph-sparkle text-lg leading-none"></i>
         <span class="text-sm font-medium tabular-nums min-w-[1ch]" x-text="newOpenRows.length"></span>
@@ -781,6 +781,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
     <span x-show="!newPop?.unit" class="text-sm tabular-nums text-base-content/50" x-text="newOpenRows.length"></span>
     <i class="ph text-base text-base-content/40" :class="newKind === 'shared' ? 'ph-cloud-check' : 'ph-browser'"
        :data-title-tip="newKind === 'shared' ? 'Reviews are saved to the registry, for every device' : 'Reviews are saved in this browser only: no token'"></i>
+    <span x-show="newKind === 'browser'" class="text-xs text-base-content/50">this browser</span>
     <span class="grow"></span>
     <button type="button" x-show="!newPop?.unit && newOpenRows.length > 1" @click="newReview(newOpenRows)" :disabled="newBusy"
             class="btn btn-xs btn-ghost text-base-content/75 hover:text-primary cursor-pointer" data-at="new-all">Mark all reviewed</button>
