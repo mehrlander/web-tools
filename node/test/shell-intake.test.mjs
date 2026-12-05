@@ -579,7 +579,28 @@ test('a framed page hands a link drop to the app unless it keeps the drop', () =
     assert.equal(taken.length, 1, 'a prevented drop, a data-own-drop container and a field keep theirs');
     fire('drop', { dataTransfer: { types: ['Files'] } });
     assert.equal(taken.length, 1, 'files stay the page\'s');
+    // A zone that declares the kinds it takes keeps only those.
+    const zone = (kinds) => ({ tagName: 'DIV', closest: (sel) => (sel === '[data-own-drop]' ? { getAttribute: () => kinds } : null) });
+    fire('drop', { target: zone('files') });
+    assert.equal(taken.length, 2, 'a files-only zone lets a link drop through to the app');
+    fire('drop', { target: zone('files text') });
+    fire('drop', { target: zone('link') });
+    assert.equal(taken.length, 2, 'a zone that takes text or links keeps the link drop');
   } finally { console.info = info; }
+});
+
+// The cue grammar's matcher: data-own-drop kinds against dataTransfer.types.
+test('a zone takes the drags its data-own-drop names', () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  const link = { types: ['text/uri-list', 'text/plain'] }, file = { types: ['Files'] }, text = { types: ['text/plain'] };
+  assert.deepEqual([link, file, text].map(dt => shell.dropTakes('files', dt)), [false, true, false]);
+  assert.deepEqual([link, file, text].map(dt => shell.dropTakes('text', dt)), [true, false, true]);
+  assert.deepEqual([link, file, text].map(dt => shell.dropTakes('link', dt)), [true, false, false]);
+  assert.deepEqual([link, file, text].map(dt => shell.dropTakes('', dt)), [true, true, true], 'a bare attribute takes every drag');
+  const ev = (target, types) => ({ target, dataTransfer: { types } });
+  const field = { tagName: 'TEXTAREA', closest: () => null };
+  assert.equal(shell.dropClaimed(ev(field, ['text/plain'])), true, 'a field takes dragged text');
+  assert.equal(shell.dropClaimed(ev(field, ['Files'])), false, 'a field does not take a file');
 });
 
 // The FAB stays a drop target over a page that keeps its drops: the drag is
