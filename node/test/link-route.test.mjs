@@ -35,7 +35,7 @@ const hub = (page, frag = '', use = '') =>
 // [text, expected route (rule included) or null, { gesture } when only one applies, note]
 const map = (q) => app(APP + '?view=map&' + q);
 // The branch names the shell publishes from the activity cache.
-const branches = { 'mehrlander/web-tools': ['main', 'claude/docs/skills.naming', 'claude/x-1', 'feat'] };
+const branches = { 'mehrlander/web-tools': ['main', 'docs/skills.naming', 'claude/x-1', 'feat'] };
 const CASES = [
   // document: a link naming a hub document at main opens its Map entry
   [TOSS + '#data=mehrlander/web-tools:skills/look-markers/SKILL.md', { rule: 'document', ...map('tab=skills&skill=look-markers') }, {}, 'a toss #data= link to a skill'],
@@ -48,8 +48,8 @@ const CASES = [
   ['https://github.com/mehrlander/web-tools/blob/main/docs/registries.md', { rule: 'document', ...map('tab=docs&doc=docs/registries.md') }, {}, 'a GitHub blob URL on main'],
   ['https://example.org/web-tools/pages/toss-render.html#data=mehrlander/web-tools:docs/APP.md', { rule: 'document', ...map('tab=docs&doc=docs/APP.md') }, {}, 'another origin\'s toss'],
   // document: what the Map cannot show keeps the document page
-  [ORIGIN + APP + '?view=app&appPath=pages/data-view.html#src=mehrlander/web-tools@claude/docs/skills.naming@6571d1009:skills/naming/SKILL.md',
-    { rule: 'app-address', ...app(APP + '?view=app&appPath=pages/data-view.html#src=mehrlander/web-tools@claude/docs/skills.naming@6571d1009:skills/naming/SKILL.md') },
+  [ORIGIN + APP + '?view=app&appPath=pages/data-view.html#src=mehrlander/web-tools@docs/skills.naming@6571d1009:skills/naming/SKILL.md',
+    { rule: 'app-address', ...app(APP + '?view=app&appPath=pages/data-view.html#src=mehrlander/web-tools@docs/skills.naming@6571d1009:skills/naming/SKILL.md') },
     {}, 'a link pinned to a commit keeps the framed page'],
   [TOSS + '#data=mehrlander/web-tools@feat:docs/APP.md', { rule: 'toss-link', ...app(hub('pages/toss-render.html', 'data=mehrlander/web-tools@feat:docs/APP.md')) }, {}, 'pinned to a branch'],
   [TOSS + '#data=mehrlander/web-tools:README.md', { rule: 'toss-link', ...app(hub('pages/toss-render.html', 'data=mehrlander/web-tools:README.md')) }, {}, 'a file no Map tab holds'],
@@ -100,10 +100,10 @@ const CASES = [
   ['https://github.com/mehrlander/web-tools/blob/claude/x-1/lib/kits/csv.js', { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/web-tools', ref: 'claude/x-1', path: 'lib/kits/csv.js', query: '' } }, {}, 'an assistant ref takes two segments'],
   ['https://raw.githubusercontent.com/mehrlander/home/refs/heads/main/a/b.json', { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/home', ref: '', path: 'a/b.json', query: '' } }],
   ['https://raw.githubusercontent.com/mehrlander/web-tools/main/skills/peeves/SKILL.md', { rule: 'document', ...map('tab=skills&skill=peeves') }, {}, 'a raw hub document is the document rule\'s'],
-  ['https://github.com/mehrlander/web-tools/blob/claude/docs/skills.naming/skills/naming/SKILL.md', { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/web-tools', ref: 'claude/docs/skills.naming', path: 'skills/naming/SKILL.md', query: '' } }, {}, 'a known three-segment ref'],
+  ['https://github.com/mehrlander/web-tools/blob/docs/skills.naming/skills/naming/SKILL.md', { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/web-tools', ref: 'docs/skills.naming', path: 'skills/naming/SKILL.md', query: '' } }, {}, 'a known three-segment ref'],
   ['https://github.com/mehrlander/web-tools/blob/feat/lib/kits/csv.js', { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/web-tools', ref: 'feat', path: 'lib/kits/csv.js', query: '' } }, {}, 'a known one-segment ref'],
-  ['https://github.com/mehrlander/web-tools/tree/claude/docs/skills.naming/docs', { rule: 'github', ...app(APP + '?repo=mehrlander/web-tools&ref=claude/docs/skills.naming&view=files&path=docs') }, {}, 'a folder on a known slashed branch'],
-  ['https://github.com/mehrlander/web-tools/tree/claude/docs/skills.naming', { rule: 'branch', kind: 'branch', repo: 'mehrlander/web-tools', name: 'claude/docs/skills.naming' }, {}, 'the bare branch stays a deck'],
+  ['https://github.com/mehrlander/web-tools/tree/docs/skills.naming/docs', { rule: 'github', ...app(APP + '?repo=mehrlander/web-tools&ref=docs/skills.naming&view=files&path=docs') }, {}, 'a folder on a known slashed branch'],
+  ['https://github.com/mehrlander/web-tools/tree/docs/skills.naming', { rule: 'branch', kind: 'branch', repo: 'mehrlander/web-tools', name: 'docs/skills.naming' }, {}, 'the bare branch stays a deck'],
   ['https://github.com/mehrlander/home/tree/main/projects', { rule: 'github', ...app(APP + '?repo=mehrlander/home&view=files&path=projects') }, {}, 'a folder opens in Files'],
   ['https://github.com/mehrlander/home/tree/feat/projects/a', { rule: 'github', ...app(APP + '?repo=mehrlander/home&ref=feat&view=files&path=projects/a') }],
   ['https://github.com/mehrlander/web-tools/pull/1814', { rule: 'github', ...app(hub('pages/branch.html', 'gh=mehrlander/web-tools&pr=1814')) }],

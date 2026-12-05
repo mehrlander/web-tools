@@ -1,11 +1,12 @@
 // alpineComponents/search-view.js, its Finds tab: the owner's finds log
 // (web-tools-private lists/finds.json) as a list read for recognition. A bare
-// arrival lands on it and reads the log from the registry; the rows run newest
-// first under a label for each month, each the find's cue with its key word
-// in bold (its text where it has none), one mark per kind of hit and where the answer stands, with no detail pane;
-// a mark or the cue opens the find's panel-tip, which holds the hits as links
-// out and the ask in full; and the address names the find. GH is stubbed.
-// No pixels.
+// arrival lands on it and reads the log from the registry; the finds run
+// newest first under a label for each month, each a short story: a tile and
+// kind word for what was found, the cue with its key word in bold (its text
+// where it has none) and its age, the ask as a two-line quote, up to three
+// hits as named links out, and a foot with the seat, the day and where the
+// answer stands. The cue opens the find's panel-tip, which holds every hit and
+// the ask in full; and the address names the find. GH is stubbed. No pixels.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,20 +84,48 @@ test('a bare arrival opens Finds and reads the log from the registry, newest fir
   assert.equal(!!$('[data-finds]').querySelector('[data-part="detail"], [data-part="pane"]'), false, 'no detail pane');
 });
 
-test('a row is its cue, the key word bold and the rest escaped; a find with no cue shows its text', async () => {
+test('a find leads with its cue, the key word bold and the rest escaped; a find with no cue shows its text', async () => {
   await until(() => row('f-new')?.querySelector('[data-part="cue"] strong'), 'the cue');
   const cue = row('f-new').querySelector('[data-part="cue"]');
+  assert.equal(cue.tagName, 'BUTTON');
   assert.equal(cue.querySelector('strong').textContent, 'Drag and drop');
   assert.equal(cue.textContent, 'Drag and drop a link <in>');
   assert.equal(!!cue.querySelector('in'), false, 'markup in a cue is text');
   assert.equal(!!$('[data-finds] [data-part="image"]'), false, 'no memory image');
   assert.equal(row('f-old').querySelector('[data-part="cue"]').textContent, 'An old find with only a note');
   assert.equal(!!row('f-old').querySelector('[data-part="cue"] strong'), false);
-  // Nothing in a row sets the ask, a note, a day or an id.
-  for (const r of $$('[data-find]')) {
-    assert.equal(!!r.querySelector('.italic, .line-clamp-2, [data-part="note"], [data-part="ask"], [data-part="meta"]'), false, r.dataset.find);
-    assert.doesNotMatch(r.textContent, /\d\d\/\d\d|f-\w+/, r.dataset.find);
-  }
+  assert.equal($$('[data-finds] [data-find-mark], [data-finds] [data-part="lineup"], [data-concept]').length, 0, 'no marks, no style switch');
+});
+
+test('the story: a kind tile and word for what was found, the ask as a quote, up to three hits named, and a foot', async () => {
+  const r = row('f-new');
+  // The lead is the most concrete hit: a PR before a file or a session.
+  assert.equal(r.querySelector('[data-part="kind"]').textContent, 'PR');
+  assert.ok(r.querySelector('[data-part="tile"]').className.includes('bg-violet-100'));
+  assert.ok(r.querySelector('[data-part="tile"] i').className.includes('ph-git-merge'));
+  assert.equal(r.querySelector('[data-part="ago"]').textContent.length > 0, true);
+  const ask = r.querySelector('[data-part="ask"]');
+  assert.equal(ask.textContent, 'Which session was working on drag and drop of links?');
+  assert.ok(ask.className.includes('line-clamp-2'));
+  await until(() => r.querySelectorAll('[data-part="hit"]').length === 3, 'three hits');
+  const hits = [...r.querySelectorAll('[data-part="hit"]')];
+  // The lead hit first, then the rest in the order logged.
+  assert.deepEqual(hits.map(h => h.dataset.kind), ['pr', 'file', 'pr']);
+  assert.equal(hits[0].getAttribute('href'), 'https://github.com/mehrlander/web-tools/pull/1705');
+  assert.match(hits[0].textContent, /web-tools#1705\s*Open a dropped link in place/);
+  assert.match(hits[1].textContent, /lists\.js/);
+  assert.equal(r.querySelector('[data-part="more"]').textContent, '+1');
+  assert.equal(r.querySelector('[data-part="seat"]').textContent.trim(), 'Search');
+  assert.match(r.querySelector('[data-part="day"]').textContent, /^Dec \d+$/);
+  assert.match(r.querySelector('[data-part="found"]').textContent, /Landed/);
+  assert.ok(row('f-mid').querySelector('[data-part="found"]').className.includes('text-amber-600'));
+  // A find whose only hit is a session is a session; one with only a note
+  // has its hits read back out of the note's links.
+  assert.equal(row('f-mid').querySelector('[data-part="kind"]').textContent, 'Session');
+  assert.equal(row('f-old').querySelector('[data-part="kind"]').textContent, 'Page');
+  assert.equal(row('f-old').querySelector('[data-part="hit"]').getAttribute('href'), 'https://example.com/s');
+  assert.equal(row('f-old').querySelector('[data-part="seat"]').textContent.trim(), 'Session 5b1e176c');
+  assert.doesNotMatch(r.textContent, /f-\w+/);
 });
 
 test('a month label heads the first find of each month', async () => {
@@ -104,22 +133,9 @@ test('a month label heads the first find of each month', async () => {
   assert.deepEqual(heads.map(h => h.replace(/ 2026$/, '')), ['December', 'November', 'October']);
 });
 
-test('the marks: one per kind of hit with a count past one, then where the answer stands, coloured only when it asks', async () => {
-  const r = row('f-new');
-  assert.deepEqual([...r.querySelectorAll('[data-find-mark]')].map(e => e.dataset.flair), ['session', 'pr', 'file']);
-  const pr = r.querySelector('[data-find-mark][data-flair="pr"]');
-  assert.equal(pr.tagName, 'BUTTON');
-  assert.equal(pr.textContent.trim(), '2');
-  assert.equal(pr.getAttribute('aria-label'), '2 PRs');
-  assert.ok(pr.querySelector('i.ph-git-merge'));
-  assert.ok(r.querySelector('[data-part="found"]').className.includes('ph-check-circle'));
-  assert.ok(row('f-mid').querySelector('[data-part="found"]').className.includes('text-amber-600'));
-});
-
-test("a mark opens the find's panel pinned, its kind's hits marked, every hit a link out, the ask in full", async () => {
-  row('f-new').querySelector('[data-find-mark][data-flair="pr"]').click();
-  await until(() => data.findTip?.pinned, 'the panel');
-  assert.deepEqual({ id: data.findTip.id, kind: data.findTip.kind }, { id: 'f-new', kind: 'pr' });
+test("the cue opens the find's panel pinned, every hit a link out, the ask in full; a second tap closes it", async () => {
+  row('f-new').querySelector('[data-find-cue]').click();
+  await until(() => data.findTip?.id === 'f-new', 'the panel');
   assert.equal(data.findId, 'f-new');
   assert.equal(shell.searchSeed.find, 'f-new');
   const tip = $('[data-find-tip]');
@@ -129,11 +145,10 @@ test("a mark opens the find's panel pinned, its kind's hits marked, every hit a 
   assert.equal(hits[1].querySelector('[data-part="lead"]').textContent, 'web-tools#1705');
   assert.ok(hits[0].querySelector('[data-part="lead"]').className.includes('font-mono'));
   assert.match(hits[3].textContent, /🖋️/);
-  assert.deepEqual(hits.map(h => h.className.includes('bg-primary/10')), [false, true, true, false]);
   assert.equal(tip.querySelector('[data-part="ask"]').textContent, 'Which session was working on drag and drop of links?');
   assert.match(tip.querySelector('[data-part="found"]').textContent, /Landed/);
   assert.equal(tip.querySelector('[data-part="asked-in"]').getAttribute('href'), SESSION + 'a5dce315');
-  row('f-new').querySelector('[data-find-mark][data-flair="pr"]').click();
+  row('f-new').querySelector('[data-find-cue]').click();
   await until(() => data.findTip === null, 'a second tap closes it');
 });
 
@@ -151,10 +166,9 @@ test('a resize closes the open panel without asking the window whether it is ins
   assert.deepEqual(errors, []);
 });
 
-test('a tap on the cue opens the same panel with no kind marked; a find with no hits shows its note, nothing in italics', async () => {
+test('a find with no hits shows its note in the panel, nothing in italics', async () => {
   row('f-old').querySelector('[data-find-cue]').click();
   await until(() => data.findTip?.id === 'f-old', 'the old find');
-  assert.equal(data.findTip.kind, '');
   const note = await until(() => $('[data-find-tip] [data-part="note"] a'), 'the note link');
   assert.equal(note.getAttribute('href'), 'https://example.com/s');
   assert.equal(!!$('[data-find-tip] [data-part="note"] em'), false);
