@@ -11,6 +11,8 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'python/session-render-links.py');
+// A 🥏 link to the page, pinned as branch@commit or as the commit alone.
+const PAGE = /^🥏 \[pages\/x\.html\]\(https:\/\/mehrlander\.github\.io\/web-tools\/pages\/toss-render\.html#gh=acme\/app@(claude\/work@)?[0-9a-f]{7,40}:pages\/x\.html\)$/;
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 
 function estate() {
@@ -54,10 +56,14 @@ test('a changed page prints its render link, which reply-check accepts, and unpu
     e.commit('pages/x.html', '<p>hi</p>\n');
     const unpushed = e.run().split('\n');
     assert.match(unpushed[0], /^No render link: 1 commit on claude\/work not pushed/);
-    assert.match(unpushed[1], /^🥏 \[pages\/x\.html\]\(https:\/\/mehrlander\.github\.io\/web-tools\/pages\/toss-render\.html#gh=acme\/app@claude\/work/);
+    // showing.py names the branch beside the commit only once the web-tools
+    // checkout it reads has an origin/main whose renderer takes that form; a
+    // PR's CI checkout (fetch-depth 1) has none, so the pin is the commit alone.
+    // Which form is showing.py's call, so either passes here.
+    assert.match(unpushed[1], PAGE);
     e.push();
     const out = e.run();
-    assert.match(out, /^🥏 \[pages\/x\.html\]\(/);
+    assert.match(out, PAGE);
     assert.ok(!/🔷|view=branches/.test(out), 'the deck is the caption\'s, not this output\'s');
     assert.equal(out.split('\n').length, 1, 'only the page, not every changed file');
   } finally { e.done(); }
