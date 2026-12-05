@@ -52,7 +52,8 @@ const CASES = [
   [TOSS + '#data=mehrlander/web-tools@feat:docs/APP.md', { rule: 'toss-link', ...app(hub('pages/toss-render.html', 'data=mehrlander/web-tools@feat:docs/APP.md')) }, {}, 'pinned to a branch'],
   [TOSS + '#data=mehrlander/web-tools:README.md', { rule: 'toss-link', ...app(hub('pages/toss-render.html', 'data=mehrlander/web-tools:README.md')) }, {}, 'a file no Map tab holds'],
   [TOSS + '#data=owner/repo:docs/a.md', { rule: 'toss-link', ...app(hub('pages/toss-render.html', 'data=owner/repo:docs/a.md')) }, {}, 'another repo\'s file'],
-  ['https://github.com/mehrlander/web-tools/blob/feat/docs/APP.md', null, {}, 'a blob URL off main stages, as before'],
+  ['https://github.com/mehrlander/web-tools/blob/feat/docs/APP.md',
+    { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/web-tools', ref: 'feat', path: 'docs/APP.md', query: '' } }, {}, 'a blob URL off main opens the file at its ref'],
   // app-address
   [ORIGIN + APP + '?view=sessions#x=1', { rule: 'app-address', ...app(APP + '?view=sessions#x=1') }],
   [ORIGIN + APP + 'index.html?view=branches', { rule: 'app-address', ...app(APP + 'index.html?view=branches') }],
@@ -86,6 +87,22 @@ const CASES = [
   // repo-address
   ['mehrlander/home:projects/app/view/app.html?data=sub_packages',
     { rule: 'repo-address', kind: 'address', addr: { repo: 'mehrlander/home', ref: '', path: 'projects/app/view/app.html', query: 'data=sub_packages' } }],
+  // github: an estate repo's URL opens the view that shows it
+  ['https://github.com/mehrlander/budget-drs', { rule: 'github', ...app(APP + '?repo=mehrlander/budget-drs') }, {}, 'a repo root opens its landing'],
+  ['https://github.com/mehrlander/home/blob/main/projects/a/notes.md', { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/home', ref: '', path: 'projects/a/notes.md', query: '' } }, {}, 'main is no pin'],
+  ['https://github.com/mehrlander/web-tools/blob/claude/x-1/lib/kits/csv.js', { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/web-tools', ref: 'claude/x-1', path: 'lib/kits/csv.js', query: '' } }, {}, 'an assistant ref takes two segments'],
+  ['https://raw.githubusercontent.com/mehrlander/home/refs/heads/main/a/b.json', { rule: 'github', kind: 'address', addr: { repo: 'mehrlander/home', ref: '', path: 'a/b.json', query: '' } }],
+  ['https://raw.githubusercontent.com/mehrlander/web-tools/main/skills/peeves/SKILL.md', { rule: 'document', ...map('tab=skills&skill=peeves') }, {}, 'a raw hub document is the document rule\'s'],
+  ['https://github.com/mehrlander/home/tree/main/projects', { rule: 'github', ...app(APP + '?repo=mehrlander/home&view=files&path=projects') }, {}, 'a folder opens in Files'],
+  ['https://github.com/mehrlander/home/tree/feat/projects/a', { rule: 'github', ...app(APP + '?repo=mehrlander/home&ref=feat&view=files&path=projects/a') }],
+  ['https://github.com/mehrlander/web-tools/pull/1814', { rule: 'github', ...app(hub('pages/branch.html', 'gh=mehrlander/web-tools&pr=1814')) }],
+  ['https://github.com/mehrlander/web-tools/pull/1814/files', { rule: 'github', ...app(hub('pages/branch.html', 'gh=mehrlander/web-tools&pr=1814&pane=files')) }],
+  ['https://github.com/mehrlander/web-tools/compare/main...claude/doc-link-route', { rule: 'github', ...app(hub('pages/branch.html', 'gh=mehrlander/web-tools@claude/doc-link-route&base=main')) }],
+  ['https://github.com/mehrlander/web-tools/commits/claude/doc-link-route', { rule: 'github', kind: 'branch', repo: 'mehrlander/web-tools', name: 'claude/doc-link-route' }],
+  ['https://github.com/acme/tools', { rule: 'github', ...app(APP + '?repo=acme/tools') }, {}, 'a repo ctx.estate lists'],
+  ['https://github.com/other/thing/blob/main/a.md', null, {}, 'outside the estate stages, as before'],
+  ['https://github.com/mehrlander/web-tools/issues/12', null, {}, 'no view shows an issue'],
+  ['https://github.com/mehrlander/web-tools/commit/9a038ac2765a', null, {}, 'no view shows one commit'],
   // session
   ['https://claude.ai/code/session_01Xqmvcv6DYk3xkw5zWHZqR7', { rule: 'session', kind: 'session', agent: 'session_01Xqmvcv6DYk3xkw5zWHZqR7' }],
   ['session_01Xqmvcv6DYk3xkw5zWHZqR7', { rule: 'session', kind: 'session', agent: 'session_01Xqmvcv6DYk3xkw5zWHZqR7' }],
@@ -109,7 +126,7 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
 test('every example link resolves to its route, under each gesture it names', () => {
   for (const [text, want, only = {}, note = ''] of CASES) {
     for (const gesture of only.gesture ? [only.gesture] : ['drop', 'paste']) {
-      const got = LR.resolve(text, { loc, hub: 'mehrlander/web-tools', appViews, gesture });
+      const got = LR.resolve(text, { loc, hub: 'mehrlander/web-tools', appViews, estate: ['acme/tools'], gesture });
       assert.deepEqual(got && plain(got), want, `${gesture} ${JSON.stringify(text)}${note ? ' (' + note + ')' : ''}`);
     }
   }
