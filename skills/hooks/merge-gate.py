@@ -4,7 +4,7 @@ documentation file it modifies has no cited owner approval.
 
     merge-gate.py --hook    PreToolUse on mcp__.*__merge_pull_request and Bash (stdin payload)
 
-WHAT IT GATES. doc-craft's Review puts the owner's approval of a document's
+WHAT IT GATES. documentation's Review puts the owner's approval of a document's
 wording before its merge, and since folder staging the edits wait on branches,
 where commit-consent.py lets them through. This hook checks that merge:
 
@@ -59,7 +59,7 @@ TRAILERS = ("Doc-change-approved", "Doc-branch-approved")
 APPROVING = re.compile(r"^\s*(approv|appl(y|ied)|keep|take|accept|yes\b|amended|already applied|merge approved)", re.I)
 URL = re.compile(r"repos/([\w.-]+)/([\w.-]+)/pulls/(\d+)/(merge|ccr/auto_merge)\b")
 WRITES = {"PUT", "POST", "PATCH"}
-REVIEW = "https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#review"
+REVIEW = "https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#review"
 
 
 def load(name, file):
