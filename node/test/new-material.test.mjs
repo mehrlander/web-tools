@@ -8,11 +8,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { candidates, guideLine } from '../new-material.mjs';
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/csv.js'), 'utf8'))(win);
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/new-material.js'), 'utf8'))(win);
 const N = win.NewMaterial, Csv = win.Csv;
 const rows = Csv.rows(readFileSync(path.join(repoRoot, 'data/new-material.csv'), 'utf8'));
@@ -54,6 +55,7 @@ test('reviewed rows leave the open set, newest merge first, grouped by pull requ
   for (let i = 1; i < open.length; i++) assert.ok(open[i - 1].merged >= open[i].merged);
   const groups = N.byPr(open);
   assert.equal(groups.length, new Set(open.map(r => r.pr)).size);
+  assert.equal(N.pull('a/b#7').url, 'https://github.com/a/b/pull/7');
   assert.equal(N.lineHtml('a `b` <c>'), 'a <code>b</code> &lt;c&gt;');
 });
 
