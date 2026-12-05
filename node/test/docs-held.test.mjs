@@ -10,14 +10,14 @@ import { makeWindow, startAlpine } from './bootstrap.mjs';
 const call = (id, file, extra = {}) => ({ id, kind: 'documentation', open: true, file, base: 'main',
   question: 'Apply edits to ' + file + '?', created: '2026-11-30T09:00:00Z', edits: [{ from: 'a b', to: 'a b c' }], ...extra });
 const CALLS = [
-  call('c1', 'mehrlander/web-tools@claude/docs/docs.forms:docs/forms/README.md'),
+  call('c1', 'mehrlander/web-tools@docs/docs.forms:docs/forms/README.md'),
   call('c2', 'mehrlander/web-tools@claude/docs-old-topic:docs/forms/kinds.md'),
-  call('c3', 'mehrlander/web-tools@claude/docs/root:CLAUDE.md'),
+  call('c3', 'mehrlander/web-tools@docs/root:CLAUDE.md'),
   call('c4', 'mehrlander/web-tools@claude/some-feature:skills/x/SKILL.md'),
   call('c5', 'acme/other@claude/whatever:README.md'),
 ];
 const ACTIVITY = { 'mehrlander/web-tools': {
-  openPRs: [{ head: 'claude/docs/docs.forms', number: 12, draft: true, title: 'Docs held: docs/forms', aheadBy: 2, behindBy: 5, firstDate: '2026-11-30T08:00:00Z' },
+  openPRs: [{ head: 'docs/docs.forms', number: 12, draft: true, title: 'Docs held: docs/forms', aheadBy: 2, behindBy: 5, firstDate: '2026-11-30T08:00:00Z' },
             { head: 'claude/some-feature', number: 30, draft: false, title: 'A feature' }],
   branchPRs: [] } };
 
@@ -42,8 +42,11 @@ for (let i = 0; i < 50 && (data.loading || !el.querySelector('[data-docs-row]'))
 
 test('a folder maps to its staging branch as doc-route.py names it', () => {
   const D = window.DocsHeld;
-  assert.equal(D.folderBranch('docs/forms'), 'claude/docs/docs.forms');
-  assert.equal(D.folderBranch(''), 'claude/docs/root', 'the repo root');
+  assert.equal(D.folderBranch('docs/forms'), 'docs/docs.forms');
+  assert.equal(D.folderBranch(''), 'docs/root', 'the repo root');
+  assert.equal(D.kindOf('claude/docs/docs.forms'), 'folder', 'a legacy folder branch is still one');
+  assert.equal(D.branchLabel('claude/docs/docs.forms'), 'docs/forms/');
+  assert.equal(D.kindOf('claude/docs-old-topic'), 'held');
 });
 
 test('the list groups by folder until the reader picks branch', () => {
@@ -61,7 +64,7 @@ test('a folder head carries its staging branch\'s pull request while a call is h
   assert.equal(forms.pr?.number, 12);
   assert.equal(forms.drift, '↑2 ↓5');
   const skills = data.groups.find((g) => g.label === 'skills/x/');
-  assert.equal(skills.pr, null, 'no call on claude/docs/skills.x, so the head names no branch');
+  assert.equal(skills.pr, null, 'no call on docs/skills.x, so the head names no branch');
   assert.equal(skills.branchHref, '');
 });
 
@@ -69,8 +72,8 @@ test('a call off its folder branch is marked, named in the tip, and flagged', ()
   const row = (id) => data.rows.find((r) => r.id === id);
   const flag = (id) => row(id).flags.find((f) => f.key === 'offbranch');
   assert.equal(flag('c1'), undefined, 'on its folder branch');
-  assert.equal(flag('c3'), undefined, 'the root on claude/docs/root');
-  assert.match(flag('c2').tip, /claude\/docs\/docs\.forms.*held on claude\/docs-old-topic/);
+  assert.equal(flag('c3'), undefined, 'the root on docs/root');
+  assert.match(flag('c2').tip, /docs\/docs\.forms.*held on claude\/docs-old-topic/);
   assert.match(flag('c4').tip, /held on claude\/some-feature, pull request #30/, 'its open pull request named');
   assert.equal(flag('c5'), undefined, 'a repo that does not stage by folder is never marked');
   assert.equal(data.flaggedCount, 2, 'Flagged counts the off-branch calls');
@@ -196,4 +199,26 @@ test('the grouping rides in the Calls address, the browser\'s choice only the de
   assert.equal(Alpine.$data(three).group, 'folder');
   Alpine.destroyTree(two); Alpine.destroyTree(three); two.remove(); three.remove();
   delete window.__app;
+});
+
+test('a row marks its document\'s kind and goes by its bare name, the file name where a folder head names it', async () => {
+  const row = (id) => el.querySelector('[data-docs-row="' + id + '"]');
+  const shown = (id) => row(id).querySelector('[data-docs-name]').textContent;
+  const mark = (id) => row(id).querySelector('[data-docs-kind]');
+  data.setGroup('none');
+  await tick();
+  assert.equal(mark('c4').dataset.kind, 'skills');
+  assert.equal(mark('c4').getAttribute('data-title-tip'), 'Skill', 'the mark names the kind in words');
+  assert.equal(mark('c4').getAttribute('data-title-tip-lead'), 'skills/x/SKILL.md', 'the path leads the tip');
+  assert.equal(shown('c4'), 'x', 'flat, a skill goes by its folder\'s name');
+  assert.doesNotMatch(shown('c4'), /skill/i, 'and not by the word');
+  assert.equal(mark('c1').dataset.kind, 'readmes');
+  assert.equal(shown('c1'), 'forms');
+  assert.equal(mark('c2').dataset.kind, 'docs');
+  assert.equal(shown('c2'), 'kinds');
+  assert.equal(mark('c3').dataset.kind, 'instructions');
+  data.setGroup('folder');
+  await tick();
+  assert.equal(shown('c1'), 'README.md', 'under its folder\'s head, a README goes by its file name');
+  assert.equal(shown('c2'), 'kinds', 'a document not named by its folder keeps its name');
 });

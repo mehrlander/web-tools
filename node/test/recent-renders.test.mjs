@@ -11,6 +11,7 @@ import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs'
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/doc-kinds.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8'))(win);
 const R = win.RecentRenders;
 
