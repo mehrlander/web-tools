@@ -32,7 +32,7 @@ When a path is missing, fetch the file from web-tools main:
 Where the three files give URL templates, substitute the current repo; where
 the current repo's own CLAUDE.md conflicts on a point, the current repo wins.
 
-Documentation edits waiting for the owner's sign-off are held on a branch, normally `claude/docs/<folder>`. Each held edit has an open documentation [user call](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md). Main does not contain held wording. The owner may still revise or refuse it. Before editing or relying on a document, read the edits held for it. `python3 ${CLAUDE_SKILL_DIR}/../hooks/held-edits.py <path>` lists those that have an open call, with links to each branch and call. With no path, it checks the files the current branch changes.
+Documentation edits waiting for the owner's sign-off are held on a branch, normally `docs/<folder>`. Each held edit has an open documentation [user call](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md). Main does not contain held wording. The owner may still revise or refuse it. Before editing or relying on a document, read the edits held for it. `python3 ${CLAUDE_SKILL_DIR}/../hooks/held-edits.py <path>` lists those that have an open call, with links to each branch and call. With no path, it checks the files the current branch changes.
 
 ## Working mandate
 
