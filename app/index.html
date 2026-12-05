@@ -2949,6 +2949,10 @@ function app(){ return {
   // from the same config cache as appViews (loadEstateSidebar), so it is
   // token-gated and empty without a token.
   estateRepos: [], // resolved [{repo, short, icon, group, order}]
+  // Each estate repo's branch names, from the activity cache the Activity
+  // views read (alpineComponents/estate.js, publishBranchNames), so a pasted
+  // GitHub URL's ref splits where the branch name ends (kits/link-route.js).
+  branchNames: {},
   accountRepoNames: [], // every repo the config cache names, member or not (satelliteClaims)
   estateConfigs: {}, // repo -> its .web-tools.json, from the same cache pass
   // ── The hide list ────────────────────────────────────────────────────────
@@ -8884,7 +8888,8 @@ function app(){ return {
   // place resolves to null and stages, the safe direction for a guess.
   linkRoute(text, gesture){
     return window.LinkRoute?.resolve(text, { loc: location, hub: this.DEFAULT_REPO,
-      appViews: this.appViews || [], estate: (this.estateRepos || []).map(r => r.repo), gesture }) || null;
+      appViews: this.appViews || [], estate: (this.estateRepos || []).map(r => r.repo),
+      branches: this.branchNames || {}, gesture }) || null;
   },
   // Open a route the way look:route opens a walkthrough's next stop: push the
   // entry, so Back returns to where the link was handed over, then route
