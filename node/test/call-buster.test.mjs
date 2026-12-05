@@ -51,7 +51,7 @@ const sweep = (fx) => {
 };
 
 const call = (id, extra) => ({ id, status: 'open', kind: 'decision', created: '2026-11-01T00:00:00+00:00', question: id, ...extra });
-const doc = (id, edits, extra) => call(id, { kind: 'documentation', file: 'o/r@claude/docs/x:docs/a.md', base: 'main', edits, ...extra });
+const doc = (id, edits, extra) => call(id, { kind: 'documentation', file: 'o/r@docs/x:docs/a.md', base: 'main', edits, ...extra });
 
 test('a documentation call whose edits all read on main is done, not recorded', () => {
   const out = sweep({

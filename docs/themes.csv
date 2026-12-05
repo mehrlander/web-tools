@@ -34,6 +34,7 @@ programs/alignment/manager.md,programs/content/manager.md,24,,programs skill ski
 docs/CONVERSATION.md,skills/tend/SKILL.md,18,,github com mehrlander web tools private blob main sessions tools topic correct py from a web tools private checkout;with topic correct py https github com mehrlander web tools private blob main sessions topics readme md,10,237
 docs/loader.md,node/README.md,15,,the build still honors use ref an explicit ref falls through to the network so a built page can be re pinned for review,10,237
 README.md,node/README.md,15,,claude md claude md the pre build the build on commit hook under verification stays independent says how to repair the tree it leaves,10,237
+docs/house-policies.md,skills/default/SKILL.md,13,,conversation md https github com mehrlander web tools blob main docs qualified writing md;documentation https github com mehrlander web tools blob main skills documentation skill md;https github com mehrlander web tools blob main docs conversation md,10,237
 pages/wsl-sync/IMPORT.md,sites/lawfilesext.leg.wa.gov/IMPORT.md,12,,import provenance imported from mehrlander wa bills https github com mehrlander wa bills at commit c3a9f4a on 2026 05 07 files,10,237
 docs/environment/testing.md,programs/testing/README.md,11,,the selection pilot https github com mehrlander web tools private blob main tracker tasks test selection by reach p2xtc5 md,10,237
 docs/APP.md,skills/web-tools-app/SKILL.md,11,true,a stage holding only pasted text mints as gz which carries the text in the link and needs no token,10,237
@@ -45,8 +46,6 @@ docs/house-policies.md,skills/html-style/SKILL.md,10,,js https github com mehrla
 docs/envelopes/user-call.md,skills/user-calls/SKILL.md,10,,in web tools private https github com mehrlander web tools private tree main user calls 's user calls folder,10,237
 skills/html-style/SKILL.md,skills/html-style/references/mechanics.md,9,,js https github com mehrlander web tools blob main lib kits title tip js;github com mehrlander web tools blob main lib kits panel tip js;csv https github com mehrlander web tools blob main docs,10,237
 docs/house-policies.md,skills/work-caster/SKILL.md,9,,conversation md https github com mehrlander web tools blob main docs conversation md;web tools claude md https github com mehrlander web tools blob main;md https github com mehrlander web tools blob main claude md,10,237
-docs/house-policies.md,skills/default/SKILL.md,9,,conversation md https github com mehrlander web tools blob main docs qualified writing md;https github com mehrlander web tools blob main docs conversation md;qualified writing md https github com mehrlander web tools blob main,10,237
-skills/tend/SKILL.md,skills/work-caster/SKILL.md,8,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries;md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/scour/SKILL.md,skills/wayback/SKILL.md,8,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md the,10,237
 skills/notes/SKILL.md,skills/tend/SKILL.md,8,,lib kits findings js https github com mehrlander web tools blob main lib kits findings js;md https github com mehrlander web tools blob main docs,10,237
 skills/design-sprint/SKILL.md,skills/documentation/SKILL.md,8,,the user calls https github com mehrlander web tools blob main skills user calls skill md skill,10,237
@@ -76,7 +75,8 @@ evals/portable/catch-up/graders/plain-dry.md,skills/peeves/peeves.md,6,,'it does
 docs/house-policies.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,237
 skills/scour/PRIOR-ART.md,skills/scour/SKILL.md,5,,relevant cluster can sit behind a page that scores low on its own;leads harvested from a business association return more business associations,10,237
 skills/process-improvement/SKILL.md,skills/work-caster/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,237
-skills/process-improvement/SKILL.md,skills/tend/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,237
+skills/inquiries/SKILL.md,skills/work-caster/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,237
+skills/inquiries/SKILL.md,skills/process-improvement/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,237
 skills/agents/house-style-critic.md,skills/screenshot-review/SKILL.md,5,,a style verdict on a broken render grades the failure as a design choice,10,237
 docs/envelopes/audit.md,docs/envelopes/shorter.md,5,,pages audit render html https mehrlander github io web tools pages audit render html,10,237
 docs/TRACKER.md,skills/tasks/SKILL.md,5,,entry to restamp a fact add a new entry that corrects it;https github com mehrlander web tools private tree main tracker;web tools private https github com mehrlander web tools private,10,237
@@ -89,12 +89,16 @@ skills/default/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https git
 skills/default/SKILL.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/agents/work-caster.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/agents/work-caster.md,skills/default/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
+programs/sessions/manager.md,skills/tend/SKILL.md,4,,user calls https github com mehrlander web tools private tree main user calls,10,237
 programs/alignment/current/pages.md,programs/alignment/future/pages.md,4,,html https github com mehrlander wa bills blob main wsl api data;github com mehrlander wa bills blob main wsl api tools,10,237
 lib/kits/README.md,node/README.md,4,,load and build are one contract in docs loader md docs loader md,10,237
 docs/house-policies.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 docs/house-policies.md,skills/agents/work-caster.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 docs/environment/capabilities.md,docs/environment/extending.md,4,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab,10,237
+docs/CONVERSATION.md,docs/house-policies.md,4,,https github com mehrlander web tools blob main skills documentation skill md review,10,237
 courier/README.md,sites/wsldocs.sos.wa.gov/README.md,4,,which route reaches a page bookmarklets readme md which route reaches a page,10,237
+skills/tend/SKILL.md,skills/work-caster/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,237
+skills/tend/SKILL.md,skills/user-calls/SKILL.md,3,,https github com mehrlander web tools private tree main user calls;md https github com mehrlander web tools blob main docs,10,237
 skills/tend/SKILL.md,skills/tree/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/tasks/SKILL.md,skills/user-calls/SKILL.md,3,,web tools private https github com mehrlander web tools private tree main,10,237
 skills/find-session/SKILL.md,skills/tend/SKILL.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,237
