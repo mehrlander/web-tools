@@ -23,8 +23,13 @@ on the store's origin/main by git plumbing, never through the working tree, so
 the checkout can sit on any branch. A push that loses a race refetches and
 retries on the new tip.
 
+An entry may also carry `cue`, the short phrase the Finds tab shows for it,
+written for recognition with its key word or words in markdown bold ("A
+meaning for **show**"). The printed block leads with the cue, bold kept, in place of the text.
+
 Usage:
-  finds.py add <text> --ask <owner's words> [--hit KIND URL [TITLE]]...
+  finds.py add <text> --ask <owner's words> [--cue CUE]
+               [--hit KIND URL [TITLE]]...
                [--glyph KIND-INDEX=EMOJI] [--found STATE] [--standing SEAT]
                [--asked-title T] [--session SHORT] [--dry-run]
   finds.py again <id> [--hit KIND URL [TITLE]]... [--found STATE] [--dry-run]
@@ -150,7 +155,9 @@ def row(hit):
 
 
 def block(entry, again=False):
-    head = f"📌 [{'Updated' if again else 'Logged'} Finds]({LIST_URL}): **{entry['text']}**"
+    cue = (entry.get("cue") or "").strip()
+    named = cue if cue and "**" in cue else f"**{cue or entry['text']}**"
+    head = f"📌 [{'Updated' if again else 'Logged'} Finds]({LIST_URL}): {named}"
     hits = entry.get("hits") or []
     if not hits:
         return head + " · nothing found"
@@ -204,6 +211,7 @@ def main(argv):
         p.add_argument("--dry-run", action="store_true")
     a = sub.choices["add"]
     a.add_argument("--ask", required=True, help="the owner's words")
+    a.add_argument("--cue", help="the phrase the Finds tab shows, key word(s) in **bold**")
     a.add_argument("--standing", help="the asking session's seat, for a standing session")
     a.add_argument("--asked-title", help="the asking session's title")
     a.add_argument("--session", help="the asking session's short id (default: this session)")
@@ -227,6 +235,9 @@ def main(argv):
                  "session": session, "created_at": now(), "ask": args.ask.strip()}
         # Where the thing found stands is a judgment, so it is written only when
         # given, except that a find with no hits is "none" by definition.
+        cue = (args.cue or "").strip()
+        lead = {"cue": cue} if cue else {}
+        entry = {"id": entry["id"], "text": entry["text"], **lead, **{k: v for k, v in entry.items() if k not in ("id", "text")}}
         if args.found or not hits:
             entry["found"] = args.found or "none"
         asked = {k: v for k, v in (("title", args.asked_title), ("standing", args.standing)) if v}

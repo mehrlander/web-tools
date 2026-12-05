@@ -78,7 +78,7 @@ const sessions = [];
 window.document.addEventListener('web-tools:open-session', (e) => sessions.push(JSON.parse(JSON.stringify(e.detail))));
 window.__cfg = {
   label: (short) => (short === 'aaaa0001' ? 'A titled session' : ''),
-  sessionHref: (short) => '?view=sessions&session=' + short,
+  sessionHref: (short) => '?view=sessions&item=' + short,
   compactionHref: (name) => '?view=compactions&item=' + name,
   openCompaction: (name) => opened.push(name),
   shown: () => true,
@@ -255,7 +255,7 @@ test('Spend: one bar of four named parts, then a one-line row per session with t
   // one of which drew no call.
   assert.equal(rows[1].querySelector('[data-usage-part]').parentElement.getAttribute('data-title-tip'),
     'Reads $2.60 · Re-loads $2.00 · Writes $5.20 · Output $1.30 · 3 prompts · 1 re-load', 'the short bar gives its four parts, and the counts, in its tip');
-  assert.equal(rows[0].querySelector('a[data-usage-out]').getAttribute('href'), '?view=sessions&session=bbbb0002&pane=cost');
+  assert.equal(rows[0].querySelector('a[data-usage-out]').getAttribute('href'), '?view=sessions&item=bbbb0002&itemtab=cost');
   assert.match(text(pane), /No price: claude-haiku-4-5 \(1 session\)/);
   assert.match(pane.querySelector('[data-usage-part="read"]').className, /bg-\[#2a78d6\]/, 'the chart\'s blue');
   assert.match(pane.querySelector('[data-usage-part="reload"]').className, /bg-\[#eb6834\]/, 'the chart\'s orange');
@@ -337,7 +337,7 @@ test('a tap on a session\'s row goes nowhere: it marks the row where it stands, 
   assert.equal(pane.querySelectorAll('[data-usage-marked]').length, 0, 'leaving by the arrow marks nothing');
   assert.deepEqual(moved(), ['session aaaa0001']);
   tap(out, { ctrlKey: true });
-  assert.deepEqual(moved(), ['link ?view=sessions&session=aaaa0001&pane=cost'], 'a modified click is the browser\'s, to open in a new tab');
+  assert.deepEqual(moved(), ['link ?view=sessions&item=aaaa0001&itemtab=cost'], 'a modified click is the browser\'s, to open in a new tab');
 });
 
 test('Calls: a one-line row per bin, the share of prompts over the share of calls on one scale', async () => {
@@ -453,7 +453,7 @@ test('Continue: one line a session, an orange bar where lapsed; where warm a gre
   tap(rows()[0].querySelector('span'));
   assert.deepEqual(rows().map((x) => x.hasAttribute('data-usage-marked')), [true, false, false, false, false]);
   const out = rows()[0].querySelector('a[data-usage-out]');
-  assert.equal(out.getAttribute('href'), '?view=sessions&session=aaaa0001');
+  assert.equal(out.getAttribute('href'), '?view=sessions&item=aaaa0001');
   assert.equal(out.getAttribute('aria-label'), 'Open the session');
   tap(out);
   assert.deepEqual(sessions, [{ id: 'aaaa0001', day: '2026-11-01' }]);
