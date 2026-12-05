@@ -218,7 +218,9 @@ test('reader labels clarify the stable route keys', () => {
 // time. That keeps the shell's first-visible data-find-input rule deterministic
 // while letting each large inventory use the same `/` interaction.
 const sectionSource = (key) => {
-  const start = src.indexOf(`<section x-show="mapTab==='${key}'">`);
+  // The tag may carry more attributes after x-show (an x-effect that marks a
+  // named item), so the match stops at the attribute.
+  const start = src.indexOf(`<section x-show="mapTab==='${key}'"`);
   if (start < 0) return '';
   const end = src.indexOf('</section>', start);
   return src.slice(start, end < 0 ? undefined : end);
