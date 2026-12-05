@@ -12,7 +12,7 @@
   four parts: the concept, candidates by field, collisions, contrasts) drawn
   three ways, switched in the header:
 
-    specimens   a type-specimen sheet: each candidate set large, by field, with
+    specimens   a type-font-serif tracking-tight sheet: each candidate set large, by field, with
                 its meaning, notes and a crowding mark from its file counts
     map         each field a constellation of its candidates; a star's size is
                 how crowded the word already is
@@ -40,7 +40,6 @@
   // ---------- the structured stage: Markdown -> study object ----------
   const strip = s => String(s || '').replace(/\*\*|__|\*|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
   const slug = s => strip(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   // Body lines -> blocks: para, list (items), table (head, rows).
@@ -195,11 +194,11 @@
       if (!/^[a-z]+:/i.test(href) && base) {
         const dir = base.path.split('/').slice(0, -1);
         for (const part of href.split('#')[0].split('/')) { if (part === '..') dir.pop(); else if (part !== '.') dir.push(part); }
-        href = `https://github.com/${base.repo}/blob/${base.ref || 'main'}/${dir.join('/')}`;
+        href = window.RepoAddress.github.blob(base.repo, base.ref, dir.join('/'));
       }
       return /^https?:/i.test(href) ? `<a class="link link-hover text-primary" href="${href}" target="_blank" rel="noopener">${t}</a>` : t;
     };
-    return esc(s)
+    return window.esc(s)
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => link(t, u))
       .replace(/`([^`]+)`/g, '<code class="font-mono bg-base-200 rounded px-1">$1</code>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
@@ -228,8 +227,7 @@
       const p = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
       this.view = p('view') || '';
       try {
-        if (!window.GzPayload) await window.gh.load('kits/gz-payload.js');
-        if (!window.TitleTip) await window.gh.load('kits/title-tip.js');
+        await window.__depsReady;
         this.md = await this.load(p('src') || p('gh'), p('gz'));
         this.S = parseStudy(this.md);
         if (!this.view) this.view = this.S.contrasts.length ? 'contrasts' : 'specimens';
@@ -274,7 +272,7 @@
     tip(c) { return c ? strip(c.meaning || c.notes) : ''; },
     get all() { return this.S ? this.S.fields.flatMap(f => f.candidates) : []; },
     get maxCount() { return Math.max(1, ...this.all.map(c => c.count?.total || 0)); },
-    get srcUrl() { const a = this.base; return a ? `https://github.com/${a.repo}/blob/${a.ref || 'main'}/${a.path}` : 'demos/naming-study.md'; },
+    get srcUrl() { return this.base ? window.RepoAddress.github.of(this.base) : 'demos/naming-study.md'; },
     md2(s) { return inline(s, this.base); },
     strip2(s) { return window.NamingStudy.strip(s); },
     byId(id) { return this.all.find(c => c.id === id); },
@@ -345,6 +343,7 @@
   })));
 })();
 </script>
+<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
 <script type="module">
   const q = new URLSearchParams(location.search);
   const ref = q.get('use');
@@ -356,29 +355,28 @@
   } else {
     await import('../dist/web-tools.js');
   }
+  // The kits this page reads beyond the pre-build's boot list, behind the ready gate init() awaits.
+  try {
+    if (!window.GzPayload) await gh.load('kits/gz-payload.js');
+    if (!window.TitleTip) await gh.load('kits/title-tip.js');
+  } finally { window.__depsDone(); }
 </script>
-<style>
-  [x-cloak]{display:none!important}
-  .specimen{font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,ui-serif,serif;letter-spacing:-.01em}
-  .hot{outline:3px solid var(--color-primary);outline-offset:2px}
-  .pills{scrollbar-width:none}.pills::-webkit-scrollbar{display:none}
-</style>
 </head>
 <body class="bg-base-100 text-base-content" data-title-tip-look="plain">
-<div x-data="namingStudy()" x-cloak class="h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
+<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
 
   <!-- Header: identity, the view switcher, the count -->
   <header class="border-b border-base-300 bg-base-100 px-4 py-2 flex items-center gap-3 min-w-0">
     <i class="ph ph-signature text-2xl text-primary shrink-0"></i>
     <div class="min-w-0 flex-1">
-      <h1 class="font-semibold text-lg truncate specimen" x-text="short"></h1>
+      <h1 class="font-semibold text-lg truncate font-serif tracking-tight" x-text="short"></h1>
       <div class="text-xs text-base-content/60 tabular-nums truncate" x-show="S">
         <span x-text="all.length"></span> candidates · <span x-text="S?.fields.length"></span> fields · <span x-text="S?.collisions.length"></span> ruled out · <span x-text="S?.contrasts.length"></span> contrasts
       </div>
     </div>
     <nav class="join shrink-0" role="tablist" aria-label="View">
       <template x-for="[k, ic, label] in views" :key="k">
-        <button role="tab" class="btn btn-sm join-item gap-1 cursor-pointer" :class="view === k ? 'btn-primary' : 'btn-ghost'" :aria-selected="view === k" @click="view = k" :aria-label="label">
+        <button role="tab" class="btn btn-sm join-item gap-1 cursor-pointer" :class="view === k ? 'btn-neutral' : 'btn-ghost'" :aria-selected="view === k" @click="view = k" :aria-label="label">
           <i class="ph text-lg" :class="ic"></i><span class="max-md:hidden" x-text="label"></span>
         </button>
       </template>
@@ -387,7 +385,7 @@
 
   <!-- Filter rows: fields, then the contrast lens -->
   <div class="border-b border-base-300 bg-base-100 text-sm" x-show="S && view !== 'source'">
-    <div class="pills flex items-center gap-2 px-4 py-1.5 overflow-x-auto whitespace-nowrap">
+    <div class="[scrollbar-width:none] flex items-center gap-2 px-4 py-1.5 overflow-x-auto whitespace-nowrap">
       <span class="text-xs uppercase tracking-wide text-base-content/50 w-16 shrink-0">Field</span>
       <template x-for="f in S?.fields || []" :key="f.slug">
         <button class="btn btn-xs rounded-full gap-1 cursor-pointer border" @click="field = field === f.slug ? '' : f.slug"
@@ -397,7 +395,7 @@
         </button>
       </template>
     </div>
-    <div class="pills flex items-center gap-2 px-4 py-1.5 overflow-x-auto whitespace-nowrap border-t border-base-200" x-show="S?.contrasts.length">
+    <div class="[scrollbar-width:none] flex items-center gap-2 px-4 py-1.5 overflow-x-auto whitespace-nowrap border-t border-base-200" x-show="S?.contrasts.length">
       <span class="text-xs uppercase tracking-wide text-base-content/50 w-16 shrink-0">Contrast</span>
       <template x-for="k in S?.contrasts || []" :key="k.n">
         <button class="btn btn-xs rounded-full gap-1.5 cursor-pointer" :class="axis === k.n ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="axis = axis === k.n ? -1 : k.n">
@@ -428,7 +426,7 @@
           <ol class="grid gap-2 sm:grid-cols-3 content-start">
             <template x-for="(d, i) in S.concept.distinctions">
               <li class="rounded-box bg-base-200/70 p-3 text-base leading-6">
-                <div class="flex items-baseline gap-2"><span class="specimen text-2xl text-primary tabular-nums" x-text="i + 1"></span><strong class="leading-tight" x-text="d.label"></strong></div>
+                <div class="flex items-baseline gap-2"><span class="font-serif tracking-tight text-2xl text-base-content/40 tabular-nums" x-text="i + 1"></span><strong class="leading-tight" x-text="d.label"></strong></div>
                 <p class="mt-1" x-html="md2(d.text)"></p>
               </li>
             </template>
@@ -441,17 +439,17 @@
             <section class="pt-5" x-show="!field || field === f.slug">
               <h2 class="flex items-baseline gap-3 border-b-2 pb-1 mb-3" :style="`border-color:${hue(f.slug)}`">
                 <i class="ph-bold text-xl self-center" :class="icon(f.name)" :style="`color:${hue(f.slug)}`"></i>
-                <span class="specimen text-2xl" x-text="f.name"></span>
+                <span class="font-serif tracking-tight text-2xl" x-text="f.name"></span>
                 <span class="text-xs tabular-nums text-base-content/50" x-text="f.candidates.length"></span>
               </h2>
               <template x-for="p in f.intro"><p class="text-base leading-7 mb-3" x-html="md2(p)"></p></template>
               <div class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
                 <template x-for="c in f.candidates" :key="c.id">
                   <article class="relative rounded-box border bg-base-100 p-4 flex flex-col transition-opacity" :data-id="c.id"
-                           :class="[dim(c) ? 'opacity-30' : '', hot === c.id ? 'hot' : '', c.axes.length ? 'border-base-content/25 shadow-sm' : 'border-base-200']"
+                           :class="[dim(c) ? 'opacity-30' : '', hot === c.id ? 'outline-3 outline-primary outline-offset-2' : '', c.axes.length ? 'border-base-content/25 shadow-sm' : 'border-base-200']"
                            @mouseenter="enter(c.id)" :style="`border-top:4px solid ${tint(c)}`">
-<h3 class="specimen text-4xl leading-tight break-words" :style="pole(c) != null && pole(c) >= 0 ? `color:${tint(c)}` : ''" x-text="c.head"></h3>
-                    <div class="specimen text-xl text-base-content/55 mt-1" x-show="c.variants.length" x-text="c.variants.join(' · ')"></div>
+<h3 class="font-serif tracking-tight text-4xl leading-tight break-words" :style="pole(c) != null && pole(c) >= 0 ? `color:${tint(c)}` : ''" x-text="c.head"></h3>
+                    <div class="font-serif tracking-tight text-xl text-base-content/55 mt-1" x-show="c.variants.length" x-text="c.variants.join(' · ')"></div>
                     <div class="flex items-center gap-2 mt-2" :data-title-tip="crowdTip(c)">
                       <span class="block h-1.5 w-20 rounded-full bg-base-200 overflow-hidden">
                         <span class="block h-full rounded-full" :style="`width:${Math.max(4, (crowd(c) || 0) * 100)}%;background:${crowd(c) == null ? 'transparent' : crowd(c) < .05 ? '#16a34a' : '#64748b'}`"></span>
@@ -474,13 +472,13 @@
           <!-- Collisions: struck specimens -->
           <section class="pt-6" x-show="S.collisions.length && !field">
             <h2 class="flex items-baseline gap-3 border-b-2 border-error/60 pb-1 mb-3">
-              <i class="ph-bold ph-prohibit text-xl self-center text-error"></i><span class="specimen text-2xl">Ruled out</span>
+              <i class="ph-bold ph-prohibit text-xl self-center text-error"></i><span class="font-serif tracking-tight text-2xl">Ruled out</span>
               <span class="text-xs tabular-nums text-base-content/50" x-text="S.collisions.length"></span>
             </h2>
             <div class="grid gap-x-6 gap-y-3 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
               <template x-for="x in S.collisions">
                 <div class="flex flex-col">
-                  <span class="specimen text-3xl line-through decoration-error/70 decoration-2 text-base-content/50" x-text="x.terms.join(', ')"></span>
+                  <span class="font-serif tracking-tight text-3xl line-through decoration-error/70 decoration-2 text-base-content/50" x-text="x.terms.join(', ')"></span>
                   <span class="text-base leading-6" x-html="md2(x.sense)"></span>
                 </div>
               </template>
@@ -505,7 +503,7 @@
                       :style="`left:${layout.pos[c.id].x + (layout.pos[c.id].left ? star(c) / 2 : -star(c) / 2)}px;top:${layout.pos[c.id].y}px`"
                       @mouseenter="enter(c.id)" @click="pick(c.id)" :aria-label="c.head">
                 <span class="rounded-full shrink-0 transition-all" :style="`width:${star(c)}px;height:${star(c)}px;background:${tint(c)};box-shadow:0 0 0 ${sel === c.id ? 4 : c.axes.length ? 2 : 0}px #fff, 0 0 0 ${sel === c.id ? 6 : c.axes.length ? 3 : 0}px ${tint(c)}`"></span>
-                <span class="specimen whitespace-nowrap leading-none px-1 rounded bg-base-100/80" :class="[c.axes.length ? 'text-lg font-semibold' : 'text-base', hot === c.id || sel === c.id ? 'text-primary underline' : '', c.warn ? 'decoration-wavy decoration-error/70 underline' : '']" x-text="c.head"></span>
+                <span class="font-serif tracking-tight whitespace-nowrap leading-none px-1 rounded bg-base-100/80" :class="[c.axes.length ? 'text-lg font-semibold' : 'text-base', hot === c.id || sel === c.id ? 'text-primary underline' : '', c.warn ? 'decoration-wavy decoration-error/70 underline' : '']" x-text="c.head"></span>
               </button>
             </template>
           </div>
@@ -514,8 +512,8 @@
             <template x-if="c">
               <div>
                 <div class="flex items-center gap-2 text-sm" :style="`color:${hue(c.field)}`"><i class="ph-bold" :class="icon(fieldOf(c).name)"></i><span x-text="fieldOf(c).name"></span></div>
-                <h3 class="specimen text-5xl leading-none mt-2" x-text="c.head"></h3>
-                <div class="specimen text-xl text-base-content/55 mt-1" x-show="c.variants.length" x-text="c.variants.join(' · ')"></div>
+                <h3 class="font-serif tracking-tight text-5xl leading-none mt-2" x-text="c.head"></h3>
+                <div class="font-serif tracking-tight text-xl text-base-content/55 mt-1" x-show="c.variants.length" x-text="c.variants.join(' · ')"></div>
                 <div class="font-mono text-xs tabular-nums text-base-content/60 mt-2" x-text="crowdTip(c)"></div>
                 <p class="text-base leading-6 mt-3" x-show="c.meaning" x-html="md2(c.meaning)"></p>
                 <p class="text-base leading-6 mt-2 text-base-content/75" x-html="md2(c.notes)"></p>
@@ -532,7 +530,7 @@
             <div class="mt-6" x-show="S.collisions.length">
               <div class="text-xs uppercase tracking-wide text-base-content/50 mb-1 flex items-center gap-1"><i class="ph-bold ph-prohibit text-error"></i>Ruled out</div>
               <div class="flex flex-wrap gap-x-3 gap-y-1">
-                <template x-for="x in S.collisions"><span class="specimen text-lg line-through decoration-error/70 text-base-content/50" :data-title-tip="strip2(x.sense)" x-text="x.terms.join(', ')"></span></template>
+                <template x-for="x in S.collisions"><span class="font-serif tracking-tight text-lg line-through decoration-error/70 text-base-content/50" :data-title-tip="strip2(x.sense)" x-text="x.terms.join(', ')"></span></template>
               </div>
             </div>
           </aside>
@@ -542,18 +540,18 @@
         <div x-show="view === 'contrasts'" class="px-4 pb-8">
           <template x-for="k in S.contrasts" :key="k.n">
             <section class="pt-5" :class="axis >= 0 && axis !== k.n ? 'opacity-40' : ''">
-              <h2 class="specimen text-2xl mb-2 flex items-center gap-2">
+              <h2 class="font-serif tracking-tight text-2xl mb-2 flex items-center gap-2">
                 <button class="cursor-pointer hover:text-primary" @click="axis = axis === k.n ? -1 : k.n" x-text="k.axis"></button>
               </h2>
               <div class="grid gap-3" :class="k.poles.length > 1 ? 'md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]' : ''">
                 <template x-for="(p, i) in k.poles" :key="i">
                   <div class="contents">
-                    <div x-show="i === 1" class="hidden md:flex items-center specimen italic text-base-content/40 text-lg">vs</div>
+                    <div x-show="i === 1" class="hidden md:flex items-center font-serif tracking-tight italic text-base-content/40 text-lg">vs</div>
                     <div class="rounded-box p-4 border-2" :style="`border-color:${poleColor(i)}55;background:${poleColor(i)}0d`" :class="i === 1 ? 'md:text-right' : ''">
                       <div class="text-xs uppercase tracking-wide font-semibold" :style="`color:${poleColor(i)}`" x-text="p.label"></div>
                       <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1" :class="i === 1 ? 'md:justify-end' : ''">
                         <template x-for="id in p.ids" :key="id">
-                          <span class="specimen text-4xl leading-tight" :class="hot === id ? 'underline' : ''" :style="`color:${poleColor(i)}`" @mouseenter="enter(id)" :data-title-tip="tip(byId(id))" x-text="byId(id).head"></span>
+                          <span class="font-serif tracking-tight text-4xl leading-tight" :class="hot === id ? 'underline' : ''" :style="`color:${poleColor(i)}`" @mouseenter="enter(id)" :data-title-tip="tip(byId(id))" x-text="byId(id).head"></span>
                         </template>
                       </div>
                       <p class="text-base leading-6 mt-2" x-html="md2(p.text)"></p>
@@ -577,7 +575,7 @@
                 <tbody>
                   <template x-for="c in contrasted" :key="c.id">
                     <tr :class="hot === c.id ? 'bg-base-200' : ''" @mouseenter="enter(c.id)">
-                      <th class="whitespace-nowrap"><span class="inline-flex items-center gap-2"><i class="ph-bold" :class="icon(fieldOf(c).name)" :style="`color:${hue(c.field)}`"></i><span class="specimen text-xl font-normal" :data-title-tip="tip(c)" x-text="c.head"></span><i x-show="c.warn" class="ph-bold ph-warning text-error" aria-label="Collision noted" :data-title-tip="'Collision noted: ' + strip2(c.notes)"></i></span></th>
+                      <th class="whitespace-nowrap"><span class="inline-flex items-center gap-2"><i class="ph-bold" :class="icon(fieldOf(c).name)" :style="`color:${hue(c.field)}`"></i><span class="font-serif tracking-tight text-xl font-normal" :data-title-tip="tip(c)" x-text="c.head"></span><i x-show="c.warn" class="ph-bold ph-warning text-error" aria-label="Collision noted" :data-title-tip="'Collision noted: ' + strip2(c.notes)"></i></span></th>
                       <td class="text-right whitespace-nowrap" :data-title-tip="crowdTip(c)">
                         <span class="inline-flex items-center gap-2"><span class="font-mono text-xs tabular-nums text-base-content/60" x-text="c.count ? c.count.text : '—'"></span>
                         <span class="block h-1.5 w-12 rounded-full bg-base-200 overflow-hidden"><span class="block h-full rounded-full" :style="`width:${Math.max(4, (crowd(c) || 0) * 100)}%;background:${crowd(c) == null ? 'transparent' : crowd(c) < .05 ? '#16a34a' : '#64748b'}`"></span></span></span>
@@ -597,12 +595,12 @@
             <div class="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1" x-show="bench.length">
               <span class="text-xs uppercase tracking-wide text-base-content/50">Not contrasted</span>
               <template x-for="c in bench" :key="c.id">
-                <span class="specimen text-lg text-base-content/60 inline-flex items-center gap-1" @mouseenter="enter(c.id)" :data-title-tip="tip(c)" :class="hot === c.id ? 'text-primary' : ''"><span class="size-2 rounded-full" :style="`background:${hue(c.field)}`"></span><span x-text="c.head"></span></span>
+                <span class="font-serif tracking-tight text-lg text-base-content/60 inline-flex items-center gap-1" @mouseenter="enter(c.id)" :data-title-tip="tip(c)" :class="hot === c.id ? 'text-primary' : ''"><span class="size-2 rounded-full" :style="`background:${hue(c.field)}`"></span><span x-text="c.head"></span></span>
               </template>
             </div>
             <div class="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1" x-show="S.collisions.length">
               <span class="text-xs uppercase tracking-wide text-base-content/50 inline-flex items-center gap-1"><i class="ph-bold ph-prohibit text-error"></i>Ruled out</span>
-              <template x-for="x in S.collisions"><span class="specimen text-lg line-through decoration-error/70 text-base-content/50" :data-title-tip="strip2(x.sense)" x-text="x.terms.join(', ')"></span></template>
+              <template x-for="x in S.collisions"><span class="font-serif tracking-tight text-lg line-through decoration-error/70 text-base-content/50" :data-title-tip="strip2(x.sense)" x-text="x.terms.join(', ')"></span></template>
             </div>
           </section>
         </div>
