@@ -57,7 +57,7 @@ Each audit declares its labels in a vocabulary, a TSV with the columns `label`, 
 
 | Question | Vocabulary | Labels |
 | --- | --- | --- |
-| *is this unit binding?* (the builder's default) | [`skills/doc-craft/binding/vocab.tsv`](../../skills/doc-craft/binding/vocab.tsv) | WHAT, HOW, WHY, PROV, EVID, NAV, META |
+| *is this unit binding?* (the builder's default) | [`skills/documentation/binding/vocab.tsv`](../../skills/documentation/binding/vocab.tsv) | WHAT, HOW, WHY, PROV, EVID, NAV, META |
 | *is this unit's wording weak or wrong?* | [`skills/doc-audit/vocab.tsv`](../../skills/doc-audit/vocab.tsv) | OK, WEAK, WRONG |
 
 ## Verdicts
