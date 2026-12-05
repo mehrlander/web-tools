@@ -2684,11 +2684,13 @@ const MAP_HOME = 'overview';
 // syncCtxAddress, syncSetAddress, syncGrowthAddress and syncPolicyAddress),
 // each key with the tab it belongs to: Context's grouping, sort, question and
 // source, Set's question, Growth's corpus, the Policies tab's entry, and the
-// skill and the agent the Skills and Agents tabs mark (goMapItem).
+// skill, agent, document and script the Skills, Agents, Docs and Automation
+// tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
-                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents' };
+                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents',
+                      doc: 'docs', tool: 'harness' };
 // The Map tabs that mark one item by name, and the address key each uses.
-const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent' };
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', docs: 'doc', harness: 'tool' };
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
 const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
@@ -7873,9 +7875,10 @@ function app(){ return {
     this.goMap('policy');
     document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
   },
-  // One skill or agent on its Map tab (?view=map&tab=skills&skill=<name>,
-  // &tab=agents&agent=<name>), reached from the finder's Skills and Agents
-  // rows. The tab marks the card and scrolls to it, the other cards staying in
+  // One skill, agent, document or script on its Map tab
+  // (?view=map&tab=skills&skill=<name>, &tab=agents&agent=<name>,
+  // &tab=docs&doc=<path>, &tab=harness&tool=<path>), reached from the
+  // finder's Skills and Agents rows and from a dropped document link. The tab marks the card and scrolls to it, the other cards staying in
   // view; map.js reads the name from mapCtx, so a mounted Map and a first
   // mount answer alike.
   goMapItem(tab, id){

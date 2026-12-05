@@ -33,7 +33,26 @@ const hub = (page, frag = '', use = '') =>
   APP + '?app=mehrlander/web-tools:' + page + (use ? '&use=' + use : '') + (frag ? '#' + frag : '');
 
 // [text, expected route (rule included) or null, { gesture } when only one applies, note]
+const map = (q) => app(APP + '?view=map&' + q);
 const CASES = [
+  // document: a link naming a hub document at main opens its Map entry
+  [TOSS + '#data=mehrlander/web-tools:skills/look-markers/SKILL.md', { rule: 'document', ...map('tab=skills&skill=look-markers') }, {}, 'a toss #data= link to a skill'],
+  [TOSS + '#gh=mehrlander/web-tools@main:docs/APP.md', { rule: 'document', ...map('tab=docs&doc=docs/APP.md') }, {}, 'a #gh= toss naming a document, at main'],
+  [TOSS + '#data=mehrlander/web-tools:skills/agents/closer.md', { rule: 'document', ...map('tab=agents&agent=closer') }],
+  [ORIGIN + '/web-tools/pages/data-view.html#src=python/showing.py', { rule: 'document', ...map('tab=harness&tool=python/showing.py') }, {}, 'a bare src is the hub\'s'],
+  [ORIGIN + APP + '?view=app&appRepo=mehrlander/web-tools&appPath=pages/data-view.html#src=mehrlander/web-tools:skills/README.md',
+    { rule: 'document', ...map('tab=skills') }, {}, 'the app framing data-view'],
+  [ORIGIN + APP + '?app=mehrlander/web-tools:pages/toss-render.html#data=mehrlander/web-tools:docs/loader.md', { rule: 'document', ...map('tab=docs&doc=docs/loader.md') }],
+  ['https://github.com/mehrlander/web-tools/blob/main/docs/registries.md', { rule: 'document', ...map('tab=docs&doc=docs/registries.md') }, {}, 'a GitHub blob URL on main'],
+  ['https://example.org/web-tools/pages/toss-render.html#data=mehrlander/web-tools:docs/APP.md', { rule: 'document', ...map('tab=docs&doc=docs/APP.md') }, {}, 'another origin\'s toss'],
+  // document: what the Map cannot show keeps the document page
+  [ORIGIN + APP + '?view=app&appPath=pages/data-view.html#src=mehrlander/web-tools@claude/docs/skills.naming@6571d1009:skills/naming/SKILL.md',
+    { rule: 'app-address', ...app(APP + '?view=app&appPath=pages/data-view.html#src=mehrlander/web-tools@claude/docs/skills.naming@6571d1009:skills/naming/SKILL.md') },
+    {}, 'a link pinned to a commit keeps the framed page'],
+  [TOSS + '#data=mehrlander/web-tools@feat:docs/APP.md', { rule: 'toss-link', ...app(hub('pages/toss-render.html', 'data=mehrlander/web-tools@feat:docs/APP.md')) }, {}, 'pinned to a branch'],
+  [TOSS + '#data=mehrlander/web-tools:README.md', { rule: 'toss-link', ...app(hub('pages/toss-render.html', 'data=mehrlander/web-tools:README.md')) }, {}, 'a file no Map tab holds'],
+  [TOSS + '#data=owner/repo:docs/a.md', { rule: 'toss-link', ...app(hub('pages/toss-render.html', 'data=owner/repo:docs/a.md')) }, {}, 'another repo\'s file'],
+  ['https://github.com/mehrlander/web-tools/blob/feat/docs/APP.md', null, {}, 'a blob URL off main stages, as before'],
   // app-address
   [ORIGIN + APP + '?view=sessions#x=1', { rule: 'app-address', ...app(APP + '?view=sessions#x=1') }],
   [ORIGIN + APP + 'index.html?view=branches', { rule: 'app-address', ...app(APP + 'index.html?view=branches') }],
@@ -98,6 +117,31 @@ test('every example link resolves to its route, under each gesture it names', ()
       const got = LR.resolve(text, { loc, hub: 'mehrlander/web-tools', appViews, gesture });
       assert.deepEqual(got && plain(got), want, `${gesture} ${JSON.stringify(text)}${note ? ' (' + note + ')' : ''}`);
     }
+  }
+});
+
+test('a document link carries the app\'s build to the Map', () => {
+  const pinned = { ...loc, href: ORIGIN + APP + '?view=map&use=feat', search: '?view=map&use=feat' };
+  assert.deepEqual(plain(LR.resolve(TOSS + '#data=mehrlander/web-tools:docs/APP.md', { loc: pinned, gesture: 'drop' })),
+    { rule: 'document', ...map('tab=docs&doc=docs/APP.md&use=feat') });
+});
+
+// ── the placement rule against the registries it reads the Map through ─────
+const csvRows = (p) => Csv.rows(readFileSync(path.join(repoRoot, p), 'utf8'));
+
+test('place() puts each registry\'s files on the Map tab that lists them', () => {
+  for (const r of csvRows('docs/docs.csv')) assert.equal(LR.place(r.path)?.tab, 'docs', r.path);
+  for (const r of csvRows('docs/agents.csv').filter(r => r.kind === 'definition'))
+    assert.deepEqual([LR.place(r.path)?.tab, LR.place(r.path)?.value], ['agents', r.id.split(':').pop()], r.path);
+  for (const r of csvRows('docs/harness.csv'))
+    assert.equal(LR.place(r.path)?.tab, r.path.startsWith('skills/') ? 'skills' : 'harness', r.path);
+});
+
+test('place() keeps the Set\'s cross-reference: kind first, then the skill a script ships in', () => {
+  for (const r of csvRows('docs/portable.csv')) {
+    const want = r.kind === 'agent' ? 'agents' : r.kind === 'skill' || r.path === 'skills' || r.path.startsWith('skills/') ? 'skills'
+      : r.kind === 'script' ? 'harness' : 'docs';
+    assert.equal(LR.place(r.path)?.tab, want, r.kind + ' ' + r.path);
   }
 });
 
