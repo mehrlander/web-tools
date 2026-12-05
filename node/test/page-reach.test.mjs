@@ -55,6 +55,19 @@ test('a walkthrough\'s page names its target, and a page-focused list groups cha
   assert.equal(out.sharedOnly, 1);
 });
 
+test('a row keeps the changes that reached it through shared files apart from its own', () => {
+  const out = R.targets(R.index(rows), [
+    { number: 3, title: 'own and shared', merged: '2026-12-03', sentence: 'S', files: ['pages/branch.html', 'lib/alpineComponents/fab.js'] },
+    { number: 4, title: 'shared only', merged: '2026-12-04', files: ['lib/alpineComponents/fab.js'] },
+  ], []);
+  const branch = out.rows.find(r => r.target === 'web-tools:pages/branch.html');
+  assert.deepEqual(branch.changes.map(c => [c.number, c.files, c.sharedFiles, c.sentence]),
+    [[3, ['pages/branch.html'], ['lib/alpineComponents/fab.js'], 'S']], 'an own change names the shared files it also touched, and keeps the PR\'s other keys');
+  assert.deepEqual(branch.shared.map(c => [c.number, c.files, c.sharedFiles]), [[4, [], ['lib/alpineComponents/fab.js']]]);
+  assert.ok(!out.rows.some(r => r.target === 'web-tools:view/app'), 'a shared file makes no row of its own');
+  assert.equal(out.sharedOnly, 1);
+});
+
 test('the CSV reader keeps quoted commas and quotes', () => {
   assert.deepEqual(R.csv('a,b\n"x, y","say ""hi"""\n'), [{ a: 'x, y', b: 'say "hi"' }]);
 });
