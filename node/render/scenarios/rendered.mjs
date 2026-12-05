@@ -1,11 +1,12 @@
-// The Activity view's Walkthroughs tab, By page pane, over REAL data: the
-// walkthrough records in a web-tools-private checkout's looks/ folder, the
-// registries in this checkout, and the last merged pull requests with their
-// files, read once through `gh api`. Each target row is opened when
-// LOOKS_OPEN=<label> names it. The page must not scroll sideways.
+// The Activity view's Rendered pane, By page tab, over REAL data: the
+// walkthrough records in web-tools-private's looks/ folder (a checkout's, else
+// read through `gh api`), the registries in this checkout, and the last merged
+// pull requests with their bodies and files, read once through `gh api`. The
+// row RENDERED_OPEN=<id> names (view/map, pages/branch.html) is opened, else
+// the first. The page must not scroll sideways.
 //
-//   npm run shot -- app/index.html --query "view=looks" \
-//     --script node/render/scenarios/looks-by-page.mjs --width 390 --height 844
+//   npm run shot -- app/index.html --query "view=rendered" \
+//     --script node/render/scenarios/rendered.mjs --width 390 --height 844
 //
 // The fake token opens the gate; GH.prototype.req and get answer the pull
 // request list, each one's files and the two registries from what this script
@@ -18,13 +19,20 @@ import { findRepositoryCheckout } from '../../workspace-paths.mjs';
 
 const api = (route) => JSON.parse(execFileSync('gh', ['api', route], { encoding: 'utf8', maxBuffer: 64 << 20 }));
 
+function storedLooks(root) {
+  const store = process.env.CATALOG_STORE || findRepositoryCheckout(root, 'web-tools-private');
+  if (store) return execFileSync('git', ['ls-files', 'looks'], { cwd: store, encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(readFileSync(path.join(store, f), 'utf8')));
+  const tree = api('repos/mehrlander/web-tools-private/git/trees/main?recursive=1').tree;
+  return tree.filter((t) => /^looks\/\d+\/\d+\/.+\.json$/.test(t.path))
+    .map((t) => JSON.parse(Buffer.from(api('repos/mehrlander/web-tools-private/git/blobs/' + t.sha).content, 'base64').toString('utf8')));
+}
+
 export default async (page, ctx) => {
   const root = ctx?.repoRoot || process.cwd();
-  const store = process.env.CATALOG_STORE || findRepositoryCheckout(root, 'web-tools-private') || path.resolve(root, '..', 'web-tools-private');
-  const looks = execFileSync('git', ['ls-files', 'looks'], { cwd: store, encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.json'))
-    .map((f) => JSON.parse(readFileSync(path.join(store, f), 'utf8')));
+  const looks = storedLooks(root);
   const closed = api('repos/mehrlander/web-tools/pulls?state=closed&sort=updated&direction=desc&per_page=100')
-    .map((p) => ({ number: p.number, title: p.title, merged_at: p.merged_at }));
+    .map((p) => ({ number: p.number, title: p.title, merged_at: p.merged_at, merge_commit_sha: p.merge_commit_sha, body: p.body }));
   const files = {};
   for (const p of closed.filter((p) => p.merged_at).sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, 60)) {
     files[p.number] = api(`repos/mehrlander/web-tools/pulls/${p.number}/files?per_page=100`).map((f) => ({ filename: f.filename }));
@@ -45,12 +53,11 @@ export default async (page, ctx) => {
     d.error = ''; d.loading = false;
     d.rows = looks.sort(window.Looks.order).map(window.Looks.row);
     d.started = Promise.resolve();
-    d.setPane('pages');
-    await new Promise((r) => { const t = setInterval(() => { if (!d.pagesBusy) { clearInterval(t); r(); } }, 50); });
-    if (open) d.open = (d.pageRows.find((r) => r.label === open) || {}).target || '';
-  }, { looks, closed, files, csv, open: process.env.LOOKS_OPEN || '' });
-  await page.waitForSelector('[data-at="looks-pages"] li[data-part="item"]', { timeout: 20000 });
-  await page.waitForTimeout(400);
+    if (open) window.__app.renderedItem = open;
+    await d.readPages();
+  }, { looks, closed, files, csv, open: process.env.RENDERED_OPEN || '' });
+  await page.waitForSelector('[data-at="rendered-pages"] [data-rnd]', { timeout: 20000 });
+  await page.waitForTimeout(600);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(wide <= 1, 'the page scrolls sideways by ' + wide + 'px');
 };
