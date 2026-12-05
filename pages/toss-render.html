@@ -1873,7 +1873,13 @@ document.addEventListener('click',function(e){
         // a pinned link keeps this page (kits/link-route.js, the document rule).
         mapLink: spec => {
           const search = window.LinkRoute?.mapSearch?.(spec.repo, spec.path, DATA_VIEWER_REPO);
-          return search ? { href: new URL('../app/' + search, location.href).href, label: window.LinkRoute.place(spec.path).label } : null;
+          if (!search) return null;
+          // Framed in the app, this page's location is about:srcdoc or a blob,
+          // so the app is found from the document's base, else the hosted one.
+          let href;
+          try { href = new URL('../app/' + search, document.baseURI).href; } catch (e) {}
+          if (!href || !/^https?:/.test(href)) href = 'https://mehrlander.github.io/web-tools/app/' + search;
+          return { href, label: window.LinkRoute.place(spec.path).label };
         },
         onItem: stamp,
         onAddress: item => {
