@@ -139,9 +139,19 @@ reading and triggers nothing.
 
 ## Inquiries
 
-The [`inquiries`](../inquiries/SKILL.md) skill's Tend section owns the pass over
-the records in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries):
-what to correct on `main`, and which records to propose closing.
+The [`inquiries`](../inquiries/SKILL.md) skill owns record structure, log rules, close criteria, and the base tending pass under [`inquiries`'s Tend section](../inquiries/SKILL.md#tend).
+
+- **Act:** run the edits in [`inquiries`'s Tend section](../inquiries/SKILL.md#tend), plus three coordination updates:
+  1. record closed user calls in `## Decisions` from `web-tools-private`'s [`user-calls/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls) folder;
+  2. update `Next:` in `## Progress log` to name the lead once a blocking user call closes;
+  3. add a dated entry under `## Positions` following [`inquiries`'s Structure section](../inquiries/SKILL.md#structure) when cross-record evidence settles or reframes an open question.
+- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in the [`inquiry_check.py`](../inquiries/inquiry_check.py) `queue` output, leaderless open records, and stale or met records flagged by [`inquiries`'s Tend section](../inquiries/SKILL.md#tend).
+- **Propose:** file one `decision` user call via [`user-calls`](../user-calls/SKILL.md) for any of these coordination changes:
+  1. assigning a lead to a leaderless open record;
+  2. reassigning records from a lead holding five or more waiting `Next:` steps;
+  3. splitting one record whose scope covers separate decisions;
+  4. dropping an abandoned record.
+- **Owner only:** dropping a record, or changing its `Goal:` or settled rulings in `## Decisions`.
 
 ## Prod
 
@@ -176,6 +186,7 @@ before sending it.
   session's open work.
 - **Connected work:** `Connected work: <session link> (<title>, <pull
   request>).`, another session's open work on the same files or question.
+- **Inquiry work:** `Inquiry: <record link> (<Goal>; Next: <step>; Related: <links>).`, for an inquiry's lead session.
 - **Restore:** the line below, for a session whose link is missing from every
   record's `agent_session` field in the session-record store
   (`/portable:session-logging`).
@@ -198,12 +209,9 @@ principles above:
 - **Land what is already approved,** up to a pull request ready to merge:
   merge main into the branch, fix conflicts and failing checks, sync the
   body.
-- **Ripen the open decision:** one question, a recommendation, the evidence.
-  Where cheap and reversible, build the recommended option on the branch as a
-  commit of its own, so the owner's answer is keep or revert. Ripen only
-  decisions already open.
-- **Review documentation edits again,** even after an earlier pass: revise
-  each against the documentation skill and show it as its Review section directs.
+- **Advance an inquiry named by an `Inquiry:` line:** act on `Next:` when `Next:` names the session. When `Next:` names another actor, take unblocked branch work or inquiry-record updates toward the `Goal:` line. Leave the pending step untouched and keep settled decisions unchanged.
+- **Develop an open decision:** present one question, a recommendation, and the supporting evidence. When building the recommended option on the branch is cheap and reversible, place that built option in its own commit. Do not open new decisions under this step.
+- **Re-check documentation edits:** after making or modifying a documentation edit on the branch, revise the wording against the [`documentation`](../documentation/SKILL.md) skill and present the update as [`documentation`'s Review section](../documentation/SKILL.md#review) directs.
 - **Stand in for a hand check** the session asked the owner to make: a
   headless screenshot, a measurement at phone width, a test.
 - **Mark where to pick up** when the work continues until the owner is
