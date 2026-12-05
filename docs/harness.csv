@@ -195,7 +195,7 @@ node/render/scenarios/fab-text-match.mjs,"drive the Text tab for a shot: the rea
 node/render/scenarios/fab-toss.mjs,toss-render address mode with the fab's toss integration and singleton guard,node/render/scenarios,49,driver,,no,no,no
 node/render/scenarios/fab-traffic-toss.mjs,"the Traffic tab inside a toss: the bands describe the tossed page, not the shell",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/fab-traffic.mjs,the fab's Traffic tab with a real BOOT band from the loopback render,node/render/scenarios,78,driver,,no,no,no
-node/render/scenarios/fab-watch.mjs,,node/render/scenarios,123,driver,,no,no,no
+node/render/scenarios/fab-watch.mjs,,node/render/scenarios,153,driver,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
@@ -210,8 +210,8 @@ node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,no,no,y
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,no,no,no
 node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered headlessly with seeded rows,node/render/scenarios,67,driver,,no,no,no
 node/render/scenarios/kind-labels-the-aim.mjs,the aim menu labelling itself from the declared kind,node/render/scenarios,53,driver,,no,no,no
+node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,39,driver,,no,no,no
-node/render/scenarios/looks-by-page.mjs,,node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/map-categories.mjs,,node/render/scenarios,160,driver,,no,no,no
 node/render/scenarios/map-context.mjs,"Context grouping and list-detail flow: visible questions, source navigation, usage sorting and phone layout.",node/render/scenarios,143,driver,,no,no,no
 node/render/scenarios/map-data-census.mjs,,node/render/scenarios,64,driver,,no,no,yes
@@ -265,6 +265,7 @@ node/render/scenarios/record-deck-wide.mjs,,node/render/scenarios,68,driver,,no,
 node/render/scenarios/record-deck.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/ref-switch.mjs,the header ref switch seeded token-free,node/render/scenarios,57,driver,,no,no,no
 node/render/scenarios/rendered-compare.mjs,,node/render/scenarios,218,driver,,no,no,no
+node/render/scenarios/rendered.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/repo-landing-row.mjs,"the per-repo sidebar for a repo declaring a `landing`: the Landing row beside Overview, which no real repo produces",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/report-layout-by-year.mjs,"Shoots the report-layout demo on its second committed layout, the half a default shot cannot reach: the same rows banded on fiscal year instead of on budget version.",node/render/scenarios,13,driver,,no,no,no
 node/render/scenarios/repos-abandoned-badge.mjs,"the repo card's abandoned-branch badge, beside stranded and open PRs",node/render/scenarios,12,driver,,no,no,no
@@ -276,7 +277,7 @@ node/render/scenarios/search-cold.mjs,the Files view's cold open: a bare arrival
 node/render/scenarios/search-controls.mjs,"the Files view's scope controls, with the ref picker open",node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/search-deck.mjs,"the Files view's hits read in the swipe deck: the header naming the file, and the contents list under sheet=1",node/render/scenarios,71,driver,,no,no,no
 node/render/scenarios/search-files.mjs,"the Files view a level into a folder, with a file from it open in the shared viewer",node/render/scenarios,64,driver,,no,no,no
-node/render/scenarios/search-finds.mjs,,node/render/scenarios,60,driver,,no,no,no
+node/render/scenarios/search-finds.mjs,,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/section-structure.mjs,"the section rules a markdown aim draws, at two widths",node/render/scenarios,47,driver,,no,no,no
 node/render/scenarios/session-contents.mjs,"enters the session deck from the outline the page opens on, then opens the deck's own contents list: the rows readable at 390px, the reader marked, and one pager gap per exchange",node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/session-exchange-card.mjs,,node/render/scenarios,58,driver,,no,no,no
@@ -332,7 +333,7 @@ node/testing/select.mjs,,node/testing,204,imported,node/test/;node/testing/publi
 node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
 node/testing/summary.mjs,,node/testing,78,imported,.github/workflows/test.yml;node/test/;node/testing/publish.mjs,no,no,yes
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,475,npm:ui-units,node/test/,yes,yes,yes
-node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/looks-by-page.mjs;node/render/scenarios/map-categories.mjs;node/test/,no,no,yes
+node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/map-categories.mjs;node/render/scenarios/rendered.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
 python/annotate/anchors.py,,python/annotate,344,imported,node/build/commit-rules.mjs,no,yes,yes
 python/annotate/audit-payload.py,"build a standoff annotation from a document plus its segmentation and labels, and the audit/1 delivery payload that carries it into a page",python/annotate,157,argv,docs/annotation.md;skills/doc-audit/SKILL.md,no,yes,yes
@@ -374,7 +375,7 @@ python/progress-digest.py,,python,531,imported,.github/workflows/progress-digest
 python/repo_address.py,"the owner/repo[@ref]:path address and its GitHub blob URL for the Python side, matching lib/kits/repo-address.js; imported by scheduled-tasks.py and the annotate scripts",python,52,imported,python/annotate/anchors.py;python/annotate/audit-payload.py;python/scheduled-tasks.py,no,no,yes
 python/sandbox-sizes.py,"report what has accumulated on this sandbox's disk, one row per item (each checkout's working tree, .git and fetch garbage, the sessions recorder's publish clone, the harness store, /tmp, df's used total), with the change since the last run saved under ~/.claude. Reports only; deletes nothing",python,132,argv,,no,no,no
 python/scheduled-tasks.py,"the scheduled-tasks workflow's script: reads the scheduled-tasks registry, runs the statute check by progressive action, and dispatches the other scheduled workflows",python,585,imported,.github/workflows/scheduled-tasks.yml,yes,no,yes
-python/session-render-links.py,,python,179,npm:session-render-links,node/render/scenarios/calls-tabs.mjs,no,yes,no
+python/session-render-links.py,,python,383,npm:session-render-links,node/render/scenarios/calls-tabs.mjs;skills/hooks/session-detail-caption.py,no,yes,yes
 python/showing.py,"decide which render link, if any, shows what a branch changed, and print it ready to paste. Executes rules already stated as data (routes.json showing.picker, showing-mechanisms.csv) rather than restating them: lib or dist to ?use=, a page file to a toss, the renderer to a nested toss, a shell change touching the top-level document to no link at all. Also checks the two failures that are silent: that the SHA it names is pushed, and that dist/ was rebuilt so ?use= carries the change. On a page that takes look links, checks any anchor the link names, and where the page declares anchors says the link can carry a marker. Advisory, never gates",python,1532,npm:showing,node/render/scenarios/estate-sessions.mjs;node/test/,no,yes,yes
 python/source-bundles.py,"write and check a repository's declared source-bundle tables: one row per bundle from its README frontmatter, one row per file from the Git index",python,397,argv,,no,yes,yes
 python/stranded-titles.py,,python,386,npm:stranded-titles,,no,no,yes
@@ -402,7 +403,7 @@ skills/hooks/doc-route.py,,skills/hooks,579,hook:PreToolUse,.github/workflows/do
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/held-edits.py,,skills/hooks,211,hook:PreToolUse,,yes,no,yes
-skills/hooks/inquiry-pending.py,,skills/hooks,119,hook:SessionStart,,no,no,yes
+skills/hooks/inquiry-pending.py,,skills/hooks,119,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-default.sh,tells a session to invoke /portable:default when no checkout it read @-imports the conversation rules,skills/hooks,224,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-session-logging.sh,tells a session to invoke /portable:session-logging when no session-record store is checked out beside the project root,skills/hooks,99,hook:SessionStart,,no,no,yes
 skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-msg calls: refuses a commit whose added lines name a path into one machine's user folder; --tree scans every tracked file for the suite,skills/hooks,139,imported,.githooks/commit-msg,no,no,yes
@@ -418,7 +419,7 @@ skills/hooks/refresh-plugin.sh,"moves the portable plugin's pin to the tip of we
 skills/hooks/reply-check.py,"sends the final reply back once at Stop: a closing ⚖️ call with no Recommended: clause, or a page committed this turn with no render link",skills/hooks,205,hook:Stop,,no,no,yes
 skills/hooks/send-later-guard.sh,refuses a scheduled check-in other than the check-in hook's: denies any other send_later under any server spelling and points at create_trigger for a reminder actually asked for,skills/hooks,72,hook:PreToolUse,,no,no,yes
 skills/hooks/session-activity.py,,skills/hooks,255,hook:SessionEnd,,no,yes,yes
-skills/hooks/session-detail-caption.py,"prints the session detail caption a reply closes with at each prompt, and again after a Bash call that changes its count of documentation edits awaiting sign-off",skills/hooks,823,hook:UserPromptSubmit,skills/hooks/check-in.py;skills/hooks/topic-context.py,yes,no,yes
+skills/hooks/session-detail-caption.py,"prints the session detail caption a reply closes with at each prompt, and again after a Bash call that changes its count of documentation edits awaiting sign-off",skills/hooks,847,hook:UserPromptSubmit,skills/hooks/check-in.py;skills/hooks/topic-context.py,yes,no,yes
 skills/hooks/session-dispatch.sh,the plugin's dispatcher: runs every checkout's own session-*.sh whatever the project root is,skills/hooks,251,hook:SessionStart,,no,yes,yes
 skills/hooks/session-record.sh,writes a session receipt at Stop where a checkout declares a sessions store; inert elsewhere,skills/hooks,103,hook:Stop,,no,no,yes
 skills/hooks/standing-compact-window.py,raises autoCompactWindow in ~/.claude/settings.json to 400000 at session start when the session is a program's standing session,skills/hooks,150,hook:SessionStart,,yes,no,yes
