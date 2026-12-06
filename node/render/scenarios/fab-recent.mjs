@@ -1,4 +1,4 @@
-// The FAB bottom panel's Recent tab, populated from fixtures, with no token.
+// The FAB floor panel's Recent tab, populated from fixtures, with no token.
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-recent.mjs
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-recent.mjs --width 390 --touch
@@ -47,7 +47,7 @@ export default async (page) => {
     try { localStorage.setItem('ghToken', 'FIXTURE'); } catch (e) {}
     try { localStorage.setItem('wt:recentSeen', JSON.stringify(Object.fromEntries(k.map(x => [x, 1])))); } catch (e) {}
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    d.openBottom('recent');
+    d.openFloor('recent');
   }, seenKeys);
   await page.waitForFunction(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
