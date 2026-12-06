@@ -64,10 +64,11 @@
     'active-session':'session activity was detected in the folder',
     'worker-active':'a Gemini worker is active',
     'worker-settling':'the Gemini worker quiet period is not complete',
+    'gemini-scope-unknown':'Gemini is active but has not reported its folder',
     'activity-unavailable':'session activity could not be checked',
     'activity-process-unavailable':'Windows process activity could not be read',
     'activity-provider-unavailable':'session activity records could not be read',
-    'activity-uncertain':'session activity could not be matched confidently',
+    'activity-uncertain':'Web Tools could not tell whether an assistant still uses the folder',
     'workspace-maintenance':'the workspace layout is being maintained',
     'workspace-layout-unavailable':'the workspace layout could not be validated',
     'fetch-failed':'the GitHub check failed',
@@ -76,7 +77,7 @@
     'verification-failed':'the resulting checkout could not be verified',
     'post-update-changes':'local changes were detected after the update'
   };
-  const protectedReasons=new Set(['active-session','worker-active','worker-settling','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy','workspace-maintenance']);
+  const protectedReasons=new Set(['active-session','worker-active','worker-settling','gemini-scope-unknown','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy','workspace-maintenance']);
   function mainSyncDetail(repo,checkout){
     const value=repo?.mainSync;
     if(!value||!['current','updated','blocked','failed'].includes(value.state)||!utc(value.checkedAt)
@@ -130,6 +131,7 @@
     for(const repo of data?.repositories||[]){
       const checkout=repo.mainSync?.folder?repo.checkouts.find(row=>checkoutPath(row)===repo.mainSync.folder):repo.checkouts[0];
       const detail=mainSyncDetail(repo,checkout);
+      if(detail?.protected&&detail.folder&&repo.mainSync.reason==='sparse-checkout'&&comparisonStatus(checkout).current&&checkout.tracked.branch===checkout.branch)continue;
       if(detail?.attention||detail?.protected)health[detail.protected?'protected':'attention'].push({repo,checkout,detail});
     }
     return health;
@@ -138,7 +140,8 @@
     'active-session':'Finish the active work before the next automatic check.',
     'worker-active':'A later scheduled check can retry after the Gemini worker finishes.',
     'worker-settling':'A later scheduled check can retry after the Gemini worker quiet period finishes.',
-    'activity-uncertain':'Review session activity before updating this folder.',
+    'gemini-scope-unknown':'Automatic updates are paused to protect your work. Let Gemini finish, or close its session, then let the next scheduled check retry.',
+    'activity-uncertain':'Finish or close assistant sessions using this folder, then let the next scheduled check retry. Check GitHub refreshes comparisons only.',
     'activity-unavailable':'A later scheduled check can retry reading session activity.',
     'activity-process-unavailable':'A later scheduled check can retry reading process activity. If the warning continues, review Windows process access on the Lenovo.',
     'activity-provider-unavailable':'A later scheduled check can retry reading session activity records. If the warning continues, review the session activity sources on the Lenovo.',
@@ -228,6 +231,7 @@
       +`<span class="block text-stone-600">${escape(checkout.tracked.branch?'Compared with GitHub '+checkout.tracked.branch:'No GitHub comparison target')}</span>`
       +(asRepository?`<span class="block text-stone-600">${escape(sync)}</span>${repo?.notice?`<span class="block text-amber-800">${escape(repo.notice)}</span>`:''}`:'')
       +(update?`<span data-main-sync class="mt-1 block border-t border-stone-100 pt-1 ${update.attention?'text-amber-800':'text-stone-600'}">${update.protected?'<span class="inline-flex items-center gap-1 text-stone-500">'+icons.shield+'Protected</span><span class="block">'+escape(update.summary)+'</span>':escape(update.summary)}</span><span class="block text-[10px] text-stone-500">${escape(update.time)}</span>`:'')
+      +(update?.attention||update?.protected?`<span class="mt-1 block text-stone-600">${escape(guidance(repo.mainSync.reason))}</span>`:'')
       +(asRepository?`<span class="mt-1 block border-t border-stone-100 pt-1 text-[10px] text-stone-500">${escape(checkAge(repo))}</span>`:'')
       +(!asRepository&&meta.checkedAt?`<span class="mt-1 block border-t border-stone-100 pt-1 text-[10px] text-stone-500">Checked ${escape(ago(meta.checkedAt))}</span>`:'')
       +'</span></span>';
