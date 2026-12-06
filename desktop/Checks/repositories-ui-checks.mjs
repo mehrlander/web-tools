@@ -322,7 +322,7 @@ if(folderLink){
  check(panelOpen()&&syncPanel().contains(doc.activeElement)&&(!focusKey||doc.activeElement.dataset.focus===focusKey)&&position()===160,
   'A focused protected-folder link stays inside its open panel during polling without scrolling.');
 }
-const beforeHealth=structuredClone(c),protectedCases=['active-session','worker-active','worker-settling','local-changes','ignored-collision','index-flags','sparse-checkout','local-commits','git-operation','updater-busy'];
+const beforeHealth=structuredClone(c),protectedCases=['active-session','worker-active','worker-settling','gemini-scope-unknown','local-changes','ignored-collision','index-flags','local-commits','git-operation','updater-busy'];
 c.branch='main';c.upstream='origin/main';c.tracked=comp('current',0,0,'main');c.main=comp('current',0,0,'main');c.branchStatus={state:'main'};
 for(const reason of protectedCases){
  repo.mainSync={state:'blocked',reason,folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
@@ -331,6 +331,19 @@ for(const reason of protectedCases){
   &&primaryIcon().classList.contains('text-emerald-700')&&primaryIcon().getAttribute('aria-label').includes('Protected.'),
   'An aligned folder stays current and separately protected for the explicit guard: '+reason);
 }
+repo.mainSync={state:'blocked',reason:'sparse-checkout',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
+check(!syncStrip().querySelector('[data-sync-count]')&&!syncPanel().querySelector('[data-sync-group]')
+ &&primaryIcon().classList.contains('text-emerald-700')&&branchPanel().textContent.includes('the folder uses a sparse checkout'),
+ 'A known-current sparse folder keeps its protection detail without adding an aggregate status count.');
+for(const comparison of [comp('behind',0,4,'main'),comp('unavailable',null,null,'main'),comp('not-checked',null,null,'main'),comp('current',0,0,'other')]){
+ c.tracked=comparison;await poll();
+ check(syncStrip().querySelector('[data-sync-count="protected"]')?.textContent==='1'
+  &&syncPanel().querySelector('[data-sync-group="protected"]')?.textContent.includes('the folder uses a sparse checkout'),
+  'A sparse hold remains visible when its default branch is behind, unavailable, pending or mismatched: '+comparison.state+' '+comparison.branch);
+}
+c.tracked=comp('current',0,0,'main');repo.mainSync={...repo.mainSync,state:'failed'};await poll();
+check(syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1',
+ 'A failed sparse result retains attention even when the comparison is current.');
 for(const folder of [c.name,null]){
  repo.mainSync={state:'blocked',reason:'worker-active',folder,checkedAt:syncChecked,updatedAt:null};await poll();
  const protectedGroup=syncPanel().querySelector('[data-sync-group="protected"]'),shield=syncStrip().querySelector('[data-sync-count="protected"]');
@@ -343,6 +356,27 @@ for(const folder of [c.name,null]){
   &&!/activity (?:was )?detected|worker (?:is )?active (?:in|within)\b/i.test(protectedGroup.textContent+' '+primaryIcon().getAttribute('aria-label')),
   'The Gemini worker hold offers a retry after completion without claiming activity was detected in the selected folder.');
 }
+for(const folder of [c.name,null])for(const behind of [0,4]){
+ c.tracked=comp(behind?'behind':'current',0,behind,'main');
+ repo.mainSync={state:'blocked',reason:'gemini-scope-unknown',folder,checkedAt:syncChecked,updatedAt:null,
+  error:'PRIVATE_GEMINI_ERROR',command:'PRIVATE_GEMINI_COMMAND'};await poll();
+ const protectedGroup=syncPanel().querySelector('[data-sync-group="protected"]');
+ check(syncStrip().querySelector('[data-sync-count="protected"]')?.textContent==='1'&&!syncStrip().querySelector('[data-sync-count="attention"]')
+  &&protectedGroup?.textContent.includes('Gemini is active but has not reported its folder')
+  &&protectedGroup.textContent.includes('Automatic updates are paused to protect your work.')
+  &&protectedGroup.textContent.includes('next scheduled check retry')
+  &&primaryIcon().classList.contains(behind?'text-stone-500':'text-emerald-700')
+  &&(behind?indicator('behind')?.textContent==='4':!indicator('behind')),
+  'An active Gemini session without folder scope is a protected hold with accurate current or behind comparison, with '+(folder?'a selected folder.':'repository-wide scope.'));
+ click(`[data-branch-signal="${key}"]`);
+ check(branchPanel().textContent.includes('Gemini is active but has not reported its folder')
+  &&branchPanel().textContent.includes('Let Gemini finish, or close its session')
+  &&primaryIcon().getAttribute('aria-label').includes('Gemini is active but has not reported its folder')
+  &&!/PRIVATE_GEMINI_|activity was detected in|was blocked/.test(branchPanel().textContent),
+  'The repository book explains missing Gemini scope and gives retry guidance without inventing a folder match or showing private diagnostics.');
+ click('[data-sync-strip]');
+}
+c.tracked=comp('current',0,0,'main');
 repo.mainSync={state:'blocked',reason:'worker-settling',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
 const settlingGroup=syncPanel().querySelector('[data-sync-group="protected"]'),settlingShield=syncStrip().querySelector('[data-sync-count="protected"]');
 check(settlingShield?.textContent==='1'&&settlingShield.classList.contains('text-stone-500')
@@ -372,6 +406,16 @@ for(const reason of ['activity-unavailable','activity-process-unavailable','acti
   &&syncPanel().querySelector('[data-sync-group="attention"]')&&primaryIcon().classList.contains('text-amber-700')&&!syncPanel().textContent.includes('native code'),
   'An uncertain, unavailable, invalid or unfamiliar check stays in Needs attention: '+reason);
 }
+repo.mainSync={state:'blocked',reason:'activity-uncertain',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
+check(syncPanel().querySelector('[data-sync-group="attention"]')?.textContent.includes('Web Tools could not tell whether an assistant still uses the folder')
+ &&syncPanel().textContent.includes('Finish or close assistant sessions using this folder')
+ &&!syncPanel().textContent.includes('Gemini is active'),
+ 'Unattributed activity uncertainty retains an attention warning with general session guidance.');
+click(`[data-branch-signal="${key}"]`);
+check(branchPanel().textContent.includes('Finish or close assistant sessions using this folder')
+ &&branchPanel().textContent.includes('Check GitHub refreshes comparisons only.'),
+ 'The repository book supplies the same actionable uncertainty guidance without implying that a manual check updates the folder.');
+click('[data-sync-strip]');
 const readingCases=[['refs-unavailable','Git references could not be read','reading Git references'],
  ['activity-process-unavailable','Windows process activity could not be read','reading process activity'],
  ['activity-provider-unavailable','session activity records could not be read','reading session activity records']];

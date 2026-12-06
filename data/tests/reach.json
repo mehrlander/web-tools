@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "2de6d7c64994c3d0b1410f7f83857f9c8dba350f",
-    "head_sha": "2de6d7c64994c3d0b1410f7f83857f9c8dba350f",
+    "checkout_sha": "ef7ccc51232295db577dd5431d26bf4bb742995c",
+    "head_sha": "ef7ccc51232295db577dd5431d26bf4bb742995c",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-06T04:54:52.533Z",
+  "finished_at": "2026-12-06T06:12:49.851Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -8548,6 +8548,7 @@
       ],
       "directories": [],
       "missing": [
+        "docs/TRACKER.md",
         "docs/forms/branch.md",
         "docs/forms/session.md",
         "docs/venues.md",
@@ -8638,7 +8639,6 @@
         "docs/MARKETPLACE.md",
         "docs/QUALIFIED-WRITING.md",
         "docs/README.md",
-        "docs/TRACKER.md",
         "docs/account-skills.csv",
         "docs/agents.csv",
         "docs/aims-goals.csv",
@@ -9457,7 +9457,6 @@
         "docs/MARKETPLACE.md",
         "docs/QUALIFIED-WRITING.md",
         "docs/README.md",
-        "docs/TRACKER.md",
         "docs/annotation.md",
         "docs/artifacts.md",
         "docs/case-studies.md",
@@ -12461,7 +12460,6 @@
         "desktop/worker/workspace_migration_runtime.py",
         "desktop/worker/workspace_tasks.py",
         "desktop/worker/workspace_writer.py",
-        "docs/TRACKER.md",
         "docs/aims.json",
         "docs/delivery.json",
         "docs/envelopes/approval.md",
@@ -14271,7 +14269,6 @@
       "files": [
         "docs/CONSTELLATION.md",
         "docs/CONVERSATION.md",
-        "docs/TRACKER.md",
         "docs/csv-census.md",
         "docs/envelopes/user-call.md",
         "docs/forms/README.md",
@@ -14288,6 +14285,7 @@
         "node/repo-root.mjs",
         "node/test/glossary.test.mjs",
         "skills/html-style/SKILL.md",
+        "skills/inquiries/SKILL.md",
         "skills/look-markers/SKILL.md"
       ],
       "directories": [],
@@ -16672,7 +16670,6 @@
         "data/ui-units/units.csv",
         "docs/CONSTELLATION.md",
         "docs/MARKETPLACE.md",
-        "docs/TRACKER.md",
         "docs/agents.csv",
         "docs/aims-goals.csv",
         "docs/aims-reading.csv",
@@ -16716,7 +16713,8 @@
         "python/comment-blocks.py",
         "python/scheduled-tasks.py",
         "research/README.md",
-        "skills/peeves/peeves.csv"
+        "skills/peeves/peeves.csv",
+        "skills/tasks/SKILL.md"
       ],
       "directories": [],
       "missing": [],
@@ -17462,7 +17460,6 @@
         "docs/MARKETPLACE.md",
         "docs/QUALIFIED-WRITING.md",
         "docs/README.md",
-        "docs/TRACKER.md",
         "docs/account-skills.csv",
         "docs/agents.csv",
         "docs/aims-goals.csv",
@@ -20873,7 +20870,6 @@
         "docs/MARKETPLACE.md",
         "docs/QUALIFIED-WRITING.md",
         "docs/README.md",
-        "docs/TRACKER.md",
         "docs/account-skills.csv",
         "docs/agents.csv",
         "docs/aims-goals.csv",
@@ -26587,7 +26583,6 @@
         "docs/CONSTELLATION.md",
         "docs/CONVERSATION.md",
         "docs/QUALIFIED-WRITING.md",
-        "docs/TRACKER.md",
         "docs/agents.csv",
         "docs/artifacts.md",
         "docs/column-primitives.md",
@@ -27083,7 +27078,6 @@
         "docs/CONVERSATION.md",
         "docs/MARKETPLACE.md",
         "docs/QUALIFIED-WRITING.md",
-        "docs/TRACKER.md",
         "docs/agents.csv",
         "docs/components.csv",
         "docs/context-sources.csv",
@@ -29177,6 +29171,7 @@
         "pages/wsl-sync/rcw"
       ],
       "missing": [
+        "docs/TRACKER.md",
         "docs/forms/branch.md",
         "docs/forms/session.md",
         "docs/venues.md",
@@ -33034,7 +33029,6 @@
         "docs/MARKETPLACE.md",
         "docs/QUALIFIED-WRITING.md",
         "docs/README.md",
-        "docs/TRACKER.md",
         "docs/account-skills.csv",
         "docs/agents.csv",
         "docs/aims-goals.csv",
@@ -35785,7 +35779,6 @@
       "files": [
         "CLAUDE.md",
         "docs/CONVERSATION.md",
-        "docs/TRACKER.md",
         "docs/annotation.md",
         "docs/loader.md",
         "docs/manifest.md",
@@ -35796,6 +35789,7 @@
         "node/README.md",
         "node/repo-root.mjs",
         "node/test/state-the-rule.test.mjs",
+        "skills/tasks/SKILL.md",
         "skills/tree/SKILL.md"
       ],
       "directories": [],
@@ -38140,7 +38134,6 @@
         "docs/MARKETPLACE.md",
         "docs/QUALIFIED-WRITING.md",
         "docs/README.md",
-        "docs/TRACKER.md",
         "docs/annotation.md",
         "docs/artifacts.md",
         "docs/case-studies.md",
