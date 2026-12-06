@@ -627,7 +627,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <i class="ph ph-sparkle text-lg leading-none"></i>
         <span class="text-sm font-medium tabular-nums min-w-[1ch]" x-text="newOpenRows.length"></span>
       </button>
-      <div x-data="findPill()" x-effect="view; mapTab; projectTab; listsTab; programTab; waitingTab; hereTab; stageTab; resolve()" x-show="has" class="contents">
+      <div x-data="findPill()" x-effect="view; mapTab; projectTab; listsTab; programTab; waitingTab; docsTab; hereTab; stageTab; resolve()" x-show="has" class="contents">
         <!-- Over a deck the tap opens the deck's find (kits/deck-find.js),
              since the view's filter would narrow a list the deck covers. -->
         <button type="button" @click="window.DeckFind?.openTop?.() || (open ? $refs.box.blur() : $refs.box.focus())" @pointerdown="open && $event.preventDefault()"
@@ -2522,8 +2522,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </template>
     </div>
 
-    <!-- The Calls view (once Waiting): the open user calls, one tab per kind,
-         documentation calls first (lib/alpineComponents/waiting.js,
+    <!-- The Calls view (once Waiting): the open user calls but documentation
+         ones, one tab per kind (lib/alpineComponents/waiting.js,
          lib/kits/user-calls.js). Lazy-mounted like Tending. The pane does not
          scroll: the view is two containers that split its height, a list
          beside or over a strip of detail cards, and each scrolls inside itself. -->
@@ -2533,6 +2533,21 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           <div x-data="waiting()" class="h-full"></div>
         </template>
       </div>
+    </div>
+
+    <!-- The Docs view: every document in one list, the Calls view's
+         component in its docs mode, waiting({ mode: 'docs' }): the documents
+         (docs-held.js), held ones with their change facts, beside the
+         selected one, a held Markdown document with its edits and Approve,
+         any other read only. Held is a filter in the list's toolbar, on by
+         default while anything is held, in place of the Held and Documents
+         tabs (owner, 2026-12-06). It does not scroll, as Calls does not. -->
+    <div x-show="view==='docs'" data-pane="docs" class="h-full overflow-hidden">
+      <template x-if="docsSeen">
+        <div class="h-full px-4 pt-3 pb-3 lg:p-6" data-docs-held>
+          <div x-data="waiting({ mode: 'docs' })" class="h-full"></div>
+        </div>
+      </template>
     </div>
 
     <!-- The Tending view: findings from tending passes, kept as notes in the
@@ -2747,8 +2762,10 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // ?tab= param before the component mounts. A tab shares its key with the
 // subview it lands on; every other address is a subview and keeps the key it
 // was first published at, so an old ?tab= link still lands where it pointed.
-const MAP_TABS = ['overview', 'reach', 'research', 'harness', 'model', 'docs', 'data', 'watch'];
-const MAP_SUBVIEWS = ['aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'growth', 'policy', 'themes', 'glossary', 'comments', 'categories', 'registries', 'relations', 'attributes', 'public', 'names'];
+// The Docs group lands on Growth: its Inventory, once ?tab=docs, is the Docs
+// view's Documents tab since 2026-12-06, and parseUrl sends the old address there.
+const MAP_TABS = ['overview', 'reach', 'research', 'harness', 'model', 'growth', 'data', 'watch'];
+const MAP_SUBVIEWS = ['aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'policy', 'themes', 'glossary', 'comments', 'categories', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview, every address with its sentence. Reach held it until
@@ -2760,11 +2777,19 @@ const MAP_HOME = 'overview';
 // source, Set's question, Growth's corpus, the Policies tab's entry, and the
 // skill, agent, document and script the Skills, Agents, Docs and Automation
 // tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
+// `doc` is the documents inventory's, which is the Docs view's Documents tab
+// (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
                       growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents',
                       doc: 'docs', tool: 'harness' };
 // The Map tabs that mark one item by name, and the address key each uses.
-const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', docs: 'doc', harness: 'tool' };
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool' };
+// The Docs view's tabs until its one list (2026-12-06), each now read as a
+// Held pick: held keeps the default, documents shows every document.
+const DOCS_TABS = ['held', 'documents'];
+// The Calls view's tabs; Decisions is the default since Docs left for the
+// Docs view.
+const CALLS_TABS = ['decision', 'merge', 'other'];
 // The Program view's tabs, in their order; a program shows those it has
 // something for (lib/alpineComponents/program.js, tabs).
 const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
@@ -3055,7 +3080,7 @@ function app(){ return {
   // a failed write; the Unfiled rows carry the same idiom for the same reason.
   _hiddenOverride: null,
   stageTab: '',     // the Stage's sub-address; 'errands' opens the errand panel
-  waitingCount: 0,  // open user calls; the Waiting entry's badge
+  waitingCount: 0,  // open user calls but documentation ones; the Calls entry's badge
   waitingSeen: false,
   // The Inquiries view (lib/alpineComponents/inquiries.js): mounted on the
   // first visit and kept; the open record's id, once a reader picks one.
@@ -3073,9 +3098,21 @@ function app(){ return {
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
   waitingCall: recordOf(new URLSearchParams(location.search), 'calls', 'call'),
-  waitingTab: '', // the Calls view's tab: docs (the default), decision, merge or other
+  waitingTab: '', // the Calls view's tab: decision (the default), merge or other
   waitingSession: '', // the Calls view's session filter: a short session id, or none
-  waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry), or the Docs list's grouping in kits/list-facets.js's form (folder, branch,folder, none); '' is the kind tabs, the Docs list left to the browser's last choice
+  waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry); '' is the kind tabs
+  // The Docs view (?view=docs): its tab (DOCS_TABS), each tab mounted on its
+  // first visit and kept, and the Held tab's own call, session filter and
+  // grouping (the Docs list's, in kits/list-facets.js's form: folder,
+  // branch,folder, none; '' leaves it to the browser's last choice). Kept
+  // apart from Calls' so a call picked in one view does not move the other.
+  docsSeen: false, docsTab: 'held',
+  docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
+  docsSession: '', docsGroup: '',
+  // The Docs list's filter picks in the address form (docs-held.js): held
+  // ('' the default, all, unheld), in (a repo) and watch (a program).
+  docsPicks: { held: '', in: '', watch: '' },
+  docsCount: 0,   // held documents; the Docs entry's badge
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
@@ -5077,7 +5114,8 @@ function app(){ return {
     try {
       const list = await window.UserCalls.list();
       this.userCallIndex = Object.fromEntries(list.map(c => [c.id, c]));
-      this.waitingCount = list.filter(c => c.open).length;
+      this.waitingCount = list.filter(c => c.open && c.kind !== 'documentation').length;
+      this.docsCount = list.filter(c => c.open && c.kind === 'documentation' && /@[^:]+:/.test(c.file || '')).length;
     }
     catch { this.waitingCount = 0; }
   },
@@ -7098,19 +7136,32 @@ function app(){ return {
         if (this.filesFile && this.filesAt) { p.set('col', this.filesAt.col); p.set('row', this.filesAt.row); }
       } },
     { key: 'tools',     open(){ this.goTools(); } },
-    // Calls: the open user calls, a tab per kind (`tab`: docs, the default,
-    // decision, merge, other), the call in view (`call`), the session
-    // whose calls alone it lists (`session`), and `group`: `inquiry` for
-    // every open call by the inquiry it names, or the Docs list's grouping
-    // (up to two facets, outer first, such as folder or branch,folder, or
-    // none for flat, once the reader has chosen); the kind tabs are the
-    // default. ?view=waiting, its name until 2026-11-30, is read as calls (urlParams).
+    // Calls: the open user calls but documentation ones, a tab per kind
+    // (`tab`: decision, the default, merge, other), the call in view
+    // (`item`), the session whose calls alone it lists (`session`), and
+    // `group=inquiry` for every open call by the inquiry it names; the kind
+    // tabs are the default. ?view=waiting, its name until 2026-11-30, is read
+    // as calls, and an address asking Calls for its old Docs tab opens the
+    // Docs view (parseUrl).
     { key: 'calls',   open(u){ this.goWaiting(u.item || u.call, u.tab || '', u.session || '', u.group || ''); },
       stamp(p){
         if (this.waitingGroup) p.set('group', this.waitingGroup);
         if (this.waitingCall) p.set('item', this.waitingCall);
-        if (this.waitingTab && this.waitingTab !== 'docs') p.set('tab', this.waitingTab);
+        if (this.waitingTab && this.waitingTab !== CALLS_TABS[0]) p.set('tab', this.waitingTab);
         if (this.waitingSession) p.set('session', this.waitingSession);
+      } },
+    // Docs: documentation in two tabs (`tab`, DOCS_TABS). Held, the default,
+    // is the documentation calls with the selected one's form, its call in
+    // view as `item`, `session` and the Docs list's `group`; Documents is the
+    // documents inventory, its marked document as `doc`.
+    { key: 'docs',
+      open(u){ this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
+                                         picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } }); },
+      stamp(p){
+        if (this.docsGroup) p.set('group', this.docsGroup);
+        if (this.docsCall) p.set('item', this.docsCall);
+        if (this.docsSession) p.set('session', this.docsSession);
+        for (const k of ['held', 'in', 'watch']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
@@ -7300,7 +7351,7 @@ function app(){ return {
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'group', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
-              'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'program', 'area', 'board', 'pick',
+              'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -7330,6 +7381,16 @@ function app(){ return {
     // ?view=looks is the Walkthroughs view's key until 2026-12-04, when its
     // list became the Rendered view's Walkthroughs tab: read as that tab.
     if (p.get('view') === 'looks') { p.set('view', 'rendered'); if (!p.get('tab')) p.set('tab', 'walkthroughs'); }
+    // Documentation left Calls and the Map for the Docs view on 2026-12-06.
+    // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
+    // &group=folder, which only that tab read) opens Held, keeping the call,
+    // session and grouping; a bare ?view=calls opens Decisions. The Map's
+    // documents inventory (?view=map&tab=docs) opens Documents, keeping &doc=.
+    if (p.get('view') === 'calls') {
+      const t = p.get('tab'), g = p.get('group');
+      if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'docs'); p.set('tab', 'held'); }
+    }
+    if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
              // A row to land on in the file: ?col=<header>&row=<value>. Every
@@ -7359,6 +7420,7 @@ function app(){ return {
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
              lead: p.get('lead') || '', subject: p.get('subject') || '',
+             held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
              item: p.get('item') || '', itemtab: p.get('itemtab') || '', at: p.get('at') || '', call: p.get('call') || '',
@@ -7905,6 +7967,10 @@ function app(){ return {
       ...(this.hasToken() || this.waitingCount || this.view === 'calls'
         ? [{ view: 'calls', icon: 'ph-tray', label: 'Calls', badge: this.waitingCount, go: () => this.goWaiting(undefined, undefined, '') }]
         : []),
+      // Docs: documentation, the edits held for sign-off and the documents
+      // inventory. Standing, since Documents reads the hub without a token;
+      // the badge is the held documents.
+      { view: 'docs', icon: 'ph-files', label: 'Docs', badge: this.docsCount, go: () => this.goDocs() },
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
       // One stop, named Stage, over the two things a surface is for, switched
@@ -8022,6 +8088,7 @@ function app(){ return {
   // view; map.js reads the name from mapCtx, so a mounted Map and a first
   // mount answer alike.
   goMapItem(tab, id){
+    if (tab === 'docs') return this.goDocs('documents', { doc: id || '' });
     const key = MAP_ITEM_KEY[tab];
     if (!key) return this.goMap(tab);
     this.mapCtx = { ...this.mapCtx, [key]: id || '' };
@@ -8080,8 +8147,13 @@ function app(){ return {
   // tabs, the Docs list left to its own default (the choice last made in
   // this browser).
   goWaiting(call, tab, session, group){
+    // A documentation call, as the badge's read knows it, opens in the Docs
+    // view whatever tab was asked; so does Calls' old Docs tab.
+    if (call && this.userCallIndex[call]?.kind === 'documentation') tab = 'docs';
     if (call) this.waitingCall = call;
-    if (tab !== undefined) this.waitingTab = ['docs', 'decision', 'merge', 'other'].includes(tab) ? tab : 'docs';
+    // Calls' old Docs tab is the Docs view's Held tab.
+    if (tab === 'docs') return this.goDocs('held', { item: call || '', session, group });
+    if (tab !== undefined) this.waitingTab = CALLS_TABS.includes(tab) ? tab : CALLS_TABS[0];
     if (session !== undefined) {
       this.waitingSession = /^[0-9a-z]{8}$/i.test(session) ? session.toLowerCase() : '';
       document.dispatchEvent(new CustomEvent('web-tools:waiting-session', { detail: { session: this.waitingSession } }));
@@ -8095,6 +8167,42 @@ function app(){ return {
     this.waitingSeen = true; this.view = 'calls'; this.syncUrl();
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
     if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
+  },
+  // The Docs view (?view=docs), one list. tab, from an address before
+  // 2026-12-06, is read as a Held pick: documents shows every document, held
+  // the default. opts.picks ({ held, in, watch }, the address form) sets the
+  // list's filters. opts.item is a documentation call, or a document as
+  // doc:owner/repo:path, to select (and no longer Calls' to open); opts.doc,
+  // the Documents tab's key, a hub path or owner/repo:path, selects that
+  // document. opts.session (a short session id, '' for none) and opts.group
+  // (the Docs list's grouping) as goWaiting takes them.
+  goDocs(tab, opts = {}){
+    const picks = { ...this.docsPicks };
+    if (tab === 'documents') picks.held = 'all';
+    else if (tab === 'held') picks.held = '';
+    if (opts.picks) {
+      const h = opts.picks.held;
+      if (h !== undefined) picks.held = ['all', 'unheld'].includes(h) ? h : '';
+      if (opts.picks.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(opts.picks.in) ? opts.picks.in : '';
+      if (opts.picks.watch !== undefined) picks.watch = String(opts.picks.watch || '');
+    }
+    const doc = opts.doc ? (opts.doc.includes(':') ? opts.doc : 'mehrlander/web-tools:' + opts.doc) : '';
+    if (doc && !opts.item) opts = { ...opts, item: 'doc:' + doc };
+    if (JSON.stringify(picks) !== JSON.stringify(this.docsPicks)) {
+      this.docsPicks = picks;
+      document.dispatchEvent(new CustomEvent('web-tools:docs-picks', { detail: picks }));
+    }
+    if (opts.item) { this.docsCall = opts.item; if (this.waitingCall === opts.item) this.waitingCall = ''; }
+    if (opts.session !== undefined) {
+      this.docsSession = /^[0-9a-z]{8}$/i.test(opts.session) ? opts.session.toLowerCase() : '';
+      document.dispatchEvent(new CustomEvent('web-tools:docs-session', { detail: { session: this.docsSession } }));
+    }
+    if (opts.group !== undefined) {
+      this.docsGroup = /^[a-z]+(,[a-z]+)?$/.test(opts.group) && opts.group !== 'inquiry' ? opts.group : '';
+      document.dispatchEvent(new CustomEvent('web-tools:docs-group', { detail: { group: this.docsGroup } }));
+    }
+    this.docsSeen = true; this.view = 'docs'; this.syncUrl();
+    if (opts.item) document.dispatchEvent(new CustomEvent('web-tools:docs-call', { detail: { id: opts.item } }));
   },
   goInquiries(opts = {}){
     this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';

@@ -502,7 +502,7 @@ test('each row arms its own aim on the kit, and turns the annotator on first', a
   window.Annotate = {
     enabled: false,
     // Every aim goes through openAnnotate now, since the card lives in the
-    // bottom panel's Comment tab and an aim taken with it shut has to open it; the kit's
+    // floor panel's Comment tab and an aim taken with it shut has to open it; the kit's
     // enable is idempotent for one document and one host, as this one is.
     enable(o) { hosts.push(o && o.host); if (!this.enabled) calls.push('enable'); this.enabled = true; },
     notePage(o) { calls.push('page:' + JSON.stringify(o)); },
@@ -611,13 +611,13 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   // Leaving the tab turns the probe off (fab-sidebar-state-y2oe6d question
   // 7), since the tab is always there to turn it on again; a held trace is
   // being read, so it stays on, in the Probe tab, while the panel is away.
-  d.closeBottom(); await tick(2);
+  d.closeFloor(); await tick(2);
   assert.equal(d.probeOn, false, 'put away, an unheld probe goes off');
   assert.equal(doc.getElementById('wt-probe'), null);
   await d.openProbe(); await tick(2);
   assert.equal(d.probeOn, true, 'the tab arms it again');
   d.probeVerb('hold'); await tick(2);
-  d.closeBottom(); await tick(2);
+  d.closeFloor(); await tick(2);
   const kept = doc.getElementById('wt-probe');
   assert.ok(kept && kept.closest('[data-fab-probe-host]') && !kept.hasAttribute('data-corner'),
     'a held reading stays in the Probe tab, not the corner');

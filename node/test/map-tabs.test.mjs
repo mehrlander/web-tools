@@ -81,7 +81,7 @@ const GROUPS = [
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['showing', 'Showing'], ['fab', 'FAB']]],
-  ['Docs', [['docs', 'Inventory'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'], ['glossary', 'Glossary'], ['comments', 'Comments'], ['categories', 'Categories']]],
+  ['Docs', [['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'], ['glossary', 'Glossary'], ['comments', 'Comments'], ['categories', 'Categories']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
 ];
@@ -118,6 +118,8 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // carry each, at the owner's request in session bb564bb3.
   // 2026-12-02: Categories joins Docs, the documentation catalog's
   // dimensions as facets, at the owner's request.
+  // 2026-12-06: Inventory leaves Docs for the Docs view's Documents tab
+  // (inquiry doc-release-u24wev, phase 1a), and Docs lands on Growth.
   assert.equal(TABS.length, 8, 'eight top-level tabs, Overview first and Reach second');
   assert.deepEqual(TABS.map(t => t.n), GROUPS.map(([n]) => n), 'the tabs, by label, in strip order');
   assert.deepEqual(SUBVIEW_GROUPS.map(g => [TABS.find(t => t.k === g.parent)?.n, g.options]), GROUPS,
@@ -140,7 +142,7 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   assert.match(src, /<template x-for="t in TABS"/, 'the strip loops over the array');
   assert.match(src, /<template x-for="s in subviews"/, 'the nested strip loops over the current parent subviews');
   assert.match(src, /@click="setTab\(t\.k\)"/,
-    'a top-level stop opens its own route, so Docs opens Inventory');
+    'a top-level stop opens its own route, so Docs opens Growth');
   assert.match(src, /displayTab === t\.k/, 'a selected subview keeps its parent highlighted');
   assert.match(src, /lede: this\.ledeParts\.map\(/, 'the About contract carries the selected description, including its references');
 });
@@ -254,7 +256,13 @@ test('every tab key the view dispatches on has an entry', () => {
   // A section drawing two addresses names both: mapTab==='a' || mapTab==='b'.
   const shown = new Set([...src.matchAll(/<section x-show="((?:mapTab==='[a-z]+'(?: \|\| )?)+)"/g)]
     .flatMap(m => [...m[1].matchAll(/mapTab==='([a-z]+)'/g)].map(k => k[1])));
-  const declared = new Set([...TABS.map(t => t.k), ...Object.keys(SUBVIEW_PARENT)]);
+  // A section another view mounts the component pinned to, as the Docs
+  // view's Documents tab mounted map({ only: 'docs' }), has no Map route.
+  const pinned = [...readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8').matchAll(/x-data="map\(\{ only: '([a-z]+)' \}\)"/g)].map(m => m[1]);
+  // The documents inventory lost its last mount on 2026-12-06, when the
+  // Docs view's tabs became one list; its section stays until it is removed.
+  pinned.push('docs');
+  const declared = new Set([...TABS.map(t => t.k), ...Object.keys(SUBVIEW_PARENT), ...pinned]);
   for (const [child, parent] of Object.entries(SUBVIEW_PARENT))
     assert.ok(TABS.some(t => t.k === parent), `${child} names missing top-level parent ${parent}`);
   for (const k of shown) assert.ok(declared.has(k), `section "${k}" has no top-level or subview route`);
