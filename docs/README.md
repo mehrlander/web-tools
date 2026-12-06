@@ -5,8 +5,8 @@
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
-2 arrive in every session's context, 17 are named by CLAUDE.md,
-27 by a skill, 44 by a page or component. The remaining 51 are
+2 arrive in every session's context, 18 are named by CLAUDE.md,
+27 by a skill, 43 by a page or component. The remaining 51 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
