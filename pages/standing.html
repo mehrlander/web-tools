@@ -205,7 +205,7 @@
   document.addEventListener('alpine:init', () => {
     Alpine.data('standingPage', () => ({
       KIND, PR_SHOWN, programs: [], busy: false, err: '', noToken: false, stale: '', indexAt: '', now: Date.now(),
-      sessionsIndexUrl: `https://github.com/${STORE}/blob/main/state/sessions.json`,
+      get sessionsIndexUrl() { return window.RepoAddress?.github.blob(STORE, 'main', 'state/sessions.json') || ''; },
 
       async init() {
         await window.__depsReady;
