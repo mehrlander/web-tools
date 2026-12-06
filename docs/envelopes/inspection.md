@@ -1,8 +1,8 @@
 # Inspection: the envelope contract
 
-An **inspection** shows model outputs, one by one. Each output is anchored to a passage of an input, or is a version of the whole input. The owner may add a note to each output. Where a set of verdicts is declared, the owner may also give each output one verdict from it.
+An **inspection** shows model outputs, one by one. Each output is anchored to a passage of an input, or is a version of the whole input; a version may carry a picture. The owner may add a note to each output. Where a set of verdicts is declared, the owner may also give each output one verdict from it.
 
-An `inspection/1` payload holds its inputs and outputs as runs, where a run is one input and the outputs made from it. 🔷 [pages/inspection.html](https://mehrlander.github.io/web-tools/pages/inspection.html) shows a run's input with each output's passages marked, and the selected output below it, numbered to match. It appends the notes and verdicts to the payload's [answers file](#answers).
+An `inspection/1` payload holds its inputs and outputs as runs, where a run is one input and the outputs made from it. 🔷 [pages/inspection.html](https://mehrlander.github.io/web-tools/pages/inspection.html) draws a payload in one of three [layouts](#layouts) and appends the notes and verdicts to the payload's [answers file](#answers).
 
 The first producer is [`flag_inspection.py`](https://github.com/mehrlander/home/blob/main/projects/text/runs/2026-11-06-prompt-sentiment/src/flag_inspection.py) in [home](https://github.com/mehrlander/home). The script's outputs are the preferences a model flagged in the owner's messages, each anchored at the sentence it quotes.
 
@@ -27,6 +27,7 @@ The page reads `#gz=` before `?src=`:
 | `tags` | Optional: the values an output's `tag` takes, each with `tag`, `label` and optionally an `icon` and a `tone` |
 | `answers` | Optional: where the notes and verdicts are saved, as [Answers](#answers) describes |
 | `made` | Optional: `by` (the producer's address) and `from` (the addresses it read) |
+| `source` | Optional: an input every run shares, shaped as a run's `source` |
 | `runs` | In order |
 
 Without `verdicts`, each output has only a note field.
@@ -35,7 +36,7 @@ A verdict may also have an `icon`, a Phosphor class such as `ph-check`. Its `ton
 
 A tag with an `icon` is drawn as that icon alone, in the tag's tone, with its label in a tooltip. A tag without one is a badge in its tone. The tone also colours the passages the tag's output rests on. Without a `tone`, `like` is `success`, `dislike` is `error`, and any other tag is neutral.
 
-A **run** has an `id` unique in the payload, a `title`, a `meta` line (a date and a count, say), a `source` and its `outputs`. `source` holds `blocks`, each with `id`, `label` and `text`, and optionally an `address` where the input lives.
+A **run** has an `id` unique in the payload, a `title`, a `meta` line (a date and a count, say), a `source` and its `outputs`. `source` holds `blocks`, each with `id`, `label` and `text`, and optionally an `address` where the input lives. Where the payload has a shared `source`, a run may omit its own.
 
 An **output** has an `id` unique in its run and a `text`, and may have:
 
@@ -47,8 +48,28 @@ An **output** has an `id` unique in its run and a `text`, and may have:
 | `note` | The producer's remark, shown as the tooltip of an icon after the text |
 | `anchor` | The passage the output rests on, as `{block, start, end}`. `start` and `end` are offsets into that block's text in code points, with `end` exclusive. Where no span applies, the anchor is `{block}` alone. |
 | `anchors` | A list of anchors, in place of `anchor`, for an output that rests on several passages. The page marks each passage and scrolls to the first. |
+| `sketch` | A picture: a complete SVG document or an HTML fragment, under the idea board's [sketch rules](../idea-board.md#sketches) |
+| `image` | A picture, in place of `sketch`: a URL or a `data:` URI |
 
-**Versions.** When no output in the payload has an `anchor` or `anchors`, the page shows each run's input first and then its outputs side by side as cards. Each card is headed by its `title`, or by "Output" and its number where it has none. Its verdict and note sit at its foot.
+## Layouts
+
+The page picks a layout from the payload's shape.
+
+**Passages**, when any output has an `anchor` or `anchors`. A run's card shows its input with each output's passages marked, and the selected output below it, numbered to match.
+
+**Versions**, when no output has an `anchor` or `anchors`. A run's card is a row of tabs over one pane: a tab per output, named by its `title` or by "Output" and its number, then an Input tab for the run's own `source`. An output's pane shows its picture at full width above its `text`, then its verdict and note. A shared `source` gets a card of its own, first in the list. Tapping a picture opens every picture in the payload full size, one per screen. [`pages/demos/inspection-versions.json`](../../pages/demos/inspection-versions.json) is a sample: one brief given to two methods, and the diagrams each drew.
+
+**Lineup**, a form of versions, when there are two or more runs and every run's outputs have the same two or more `id`s. Each such `id` is an **assignment**: one task every run did, such as drawing a branch's drift. A row of pill buttons under the heading picks the assignment and shows its `title`; `#asg=<id>` in the address opens one.
+
+Each card then shows its run's output for the assignment, in the view picked in the card's head row:
+
+| View | Shows |
+| --- | --- |
+| Diagram | The picture, fitted to the card |
+| Report | The `text`, as Markdown |
+| Input | The blocks of the input that belong to the assignment |
+
+A block belongs to an assignment when the assignment's `id` is a whole word of the block's `id`, as `commit` is of `commit-log`. A block that names no assignment belongs to all of them. The shared `source`'s card shows the same selection. The card's footer holds the output's flair, verdict and note. Tapping the picture opens the assignment's pictures, one per run.
 
 ## Answers
 
