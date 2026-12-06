@@ -143,8 +143,9 @@ test('the first visit lists the store by three levels and reads each file once, 
   assert.equal(keptRows.size, 5, 'each read file is kept in this browser under its sha');
   assert.equal(keptRows.get('2026-11-01-aaaa0001').sha, blobSha(store.get('2026-11-01-aaaa0001')));
   assert.match(text($('[data-usage]')), new RegExp('5 sessions · Oct 20 → ' + localDay('2026-11-04T09:45:00.000Z')));
+  assert.equal(data.store, 'mehrlander/web-tools-private');
   assert.equal($('a[data-usage-source]').getAttribute('href'),
-    'https://github.com/mehrlander/web-tools-private/tree/main/sessions/usage', 'the view\'s jump-over to what it reads');
+    'https://github.com/' + data.store + '/tree/main/sessions/usage', 'the view\'s jump-over to what it reads');
   assert.deepEqual(problems, [], 'mounting is quiet');
 });
 

@@ -315,7 +315,7 @@ test('a rewrap is reflow, counted apart from the changes, and a quote is held to
     ['quote_in', ['have home and [mehrlander/budget-drs](…) checked out', 'from a checkout that has home and budget-drs beside it']],
     ['quote_in', ['The `unit` of … starts `budget-drs:`', 'The unit of each row starts budget-drs: always.']],
     ['quote_in', ['so that the lines / stay short', 'so that the lines\nstay short']],
-    ['quote_in', ['[mehrlander/home](…) holds', 'This folder of [mehrlander/home](https://github.com/mehrlander/home) holds']],
+    ['quote_in', ['[example/notes](…) holds', 'This folder of [example/notes](https://github.com/example/notes) holds']],
   ]);
   assert.deepEqual(quotes, [false, true, true, true], 'the pilot\'s misquote is caught; an ellipsis, a line break and a link are read');
 });
