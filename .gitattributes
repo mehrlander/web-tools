@@ -86,7 +86,6 @@ data/csv-census.csv                   edit=regenerated linguist-generated
 skills/default/CONVERSATION.md        edit=regenerated linguist-generated
 skills/default/QUALIFIED-WRITING.md   edit=regenerated linguist-generated
 skills/peeves/peeves.csv             edit=regenerated linguist-generated
-skills/peeves/peeves.md              edit=regenerated linguist-generated
 docs/house-policies.md               edit=regenerated linguist-generated
 docs/components.csv                  edit=regenerated linguist-generated
 data/comments/web-tools.json         edit=regenerated linguist-generated

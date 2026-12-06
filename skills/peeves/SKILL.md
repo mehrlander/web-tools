@@ -5,22 +5,29 @@ description: "The owner's pet peeves: a numbered list (peeves.csv beside this fi
 
 # Pet peeves
 
-[`lists/peeves.json`](../../lists/peeves.json) is the list, one item per peeve; [`peeves.md`](peeves.md) and [`peeves.csv`](peeves.csv) are written from it, the CSV with these columns:
+Each peeve names a behavior the owner has corrected an assistant for repeatedly, stated so a reviewer can check work against it.
+
+## Resources
+
+- **The list:** [`lists/peeves.json`](../../lists/peeves.json), one item per peeve. Sessions propose changes to it. The owner makes them.
+- **The CSV:** [`peeves.csv`](peeves.csv), written from the list by [`peeves-csv.mjs`](../../node/build/peeves-csv.mjs). The critic agents read it.
+- **The view:** the Map view's [Peeves tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves). Adding `&peeve=P05` to its address opens one entry.
+- **The evidence:** web-tools-private [`sessions/peeves/evidence.csv`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/peeves/evidence.csv), the owner's quotes behind each row, kept out of this skill because it travels publicly.
+- **The reviewers:** the [peeves-critic](../agents/peeves-critic.md) agent checks work against the list, and [owner-proxy](../agents/owner-proxy.md) uses it to predict the owner's view.
+
+## Columns
+
+The CSV's columns that need a gloss:
 
 | Column | Holds |
 | --- | --- |
-| `id` | `P01` onward; cite it when a piece of work trips the peeve |
-| `name` | a short label, unique and six words or fewer, that the Map view lists the peeve by |
-| `area` | writing, chat-reply, page-design, code, process, git-pr, questions, reporting, naming |
-| `peeve` | the behavior, stated so a reviewer can check work against it |
-| `look_for` | indicators, or signs to take a closer look |
-| `owner` | where the rule is already written down, when it is; that document governs and this row only points at it |
+| `owner` | the document where the rule is already written down, when one exists |
 | `detector` | what catches a trip: `reader` (judgment, the peeves-critic's job), `lint` (a script), `hook` (refused or flagged at edit or commit time), `measure` (web-tools' page-measures) |
 | `sessions` | roughly how many recorded sessions show the owner correcting it, from the 2026-08 to 2026-10 records |
 | `status` | active or guidance; the Map shows active entries in one list |
 | `merged_into` | the retained peeve ID when this row supplies examples, references and evidence to a consolidation |
 
-The owner's quotes behind each row are in web-tools-private `sessions/peeves/evidence.csv`, kept out of this skill because it travels publicly. Original IDs remain stable. Merged rows keep their historical wording; review the retained entry and its contributing examples together. Guidance rows hold contextual working requirements. The Map's session bar uses the largest source estimate for a consolidation, since the source estimates can overlap.
+Original IDs remain stable. Merged rows keep their historical wording; review the retained entry and its contributing examples together. Guidance rows hold contextual working requirements. The Map's session bar uses the largest source estimate for a consolidation, since the source estimates can overlap.
 
 ## Using it
 
