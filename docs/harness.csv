@@ -26,7 +26,7 @@ node/build/component-shots.mjs,,node/build,143,npm:component-shots,data/ui-units
 node/build/components-index.mjs,,node/build,291,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
-node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,99,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
+node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
 node/build/graph.mjs,the static resolver for a page's gh.load chain; feeds build.mjs its cache,node/build,116,imported,node/build/bake.mjs;node/build/build.mjs,no,yes,yes
 node/build/graphql-schema.mjs,regenerate the pruned GitHub GraphQL schema the suite typechecks queries against,node/build,229,npm:graphql-schema,node/test/,yes,no,no
 node/build/kit-shim.mjs,run a browser-shaped gh.load kit inside Node; the bridge build.mjs and the suite share,node/build,19,imported,node/build/bake.mjs;node/build/build-app.mjs;node/build/build-lib.mjs;node/build/build.mjs;node/build/registries-load.mjs;node/build/repo-pages-shots.mjs;node/new-material.mjs;node/test/,no,yes,yes
