@@ -23,7 +23,7 @@ REASONS = frozenset((
     'refs-changed', 'refs-unavailable', 'git-unavailable', 'git-operation', 'updater-busy',
     'local-changes', 'index-flags', 'sparse-checkout', 'local-commits',
     'history-unavailable', 'active-session', 'worker-active', 'worker-settling', 'activity-unavailable',
-    'activity-process-unavailable', 'activity-provider-unavailable',
+    'activity-process-unavailable', 'activity-provider-unavailable', 'gemini-scope-unknown',
     'activity-uncertain', 'merge-failed', 'verification-failed',
     'post-update-changes', 'ignored-collision', 'workspace-maintenance', 'workspace-layout-unavailable'))
 MAX_ENTRIES = 256

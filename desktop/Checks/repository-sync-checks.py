@@ -157,7 +157,7 @@ class RepositorySyncChecks(unittest.TestCase):
 
     def test_unknown_and_active_activity_never_expire_into_idle(self):
         for reason in ('active-session', 'activity-uncertain', 'activity-unavailable',
-                       'activity-process-unavailable', 'activity-provider-unavailable'):
+                       'activity-process-unavailable', 'activity-provider-unavailable', 'gemini-scope-unknown'):
             self.assert_blocked(reason, activity_probe=lambda _p, _profile, reason=reason: {'allow': False, 'reason': reason})
         self.assert_blocked('activity-uncertain', activity_probe=lambda _p, _profile: {'allow': False, 'reason': 'a private path'})
 
@@ -559,7 +559,7 @@ class ActivityChecks(unittest.TestCase):
         self.assertTrue(self.probe()['allow'])
         with database(path) as conn:
             conn.execute("UPDATE conversation_summaries SET status='CASCADE_RUN_STATUS_RUNNING',not_fully_idle=1")
-        self.assertEqual(self.probe()['reason'], 'activity-uncertain')
+        self.assertEqual(self.probe(), {'allow': False, 'reason': 'gemini-scope-unknown'})
 
     def test_claude_unarchived_metadata_is_not_idle_proof(self):
         root = self.profile / 'AppData' / 'Roaming' / 'Claude' / 'claude-code-sessions'
