@@ -10,6 +10,9 @@
 // list from fixtures/recent-pull-files.json (an empty list for a PR it does not
 // name). The token is a placeholder the routes never check.
 //
+// FLOOR_VIEW=front opens the Front view instead, over the same routes, for a
+// shot of the header with Front selected.
+//
 // RECENT_SEEN=<n,n> marks those PR numbers as already rendered, so the shot
 // shows seen cards and up next moving on. RECENT_TAP=<n> renders card n's first
 // file and prints where the tap went: `recent-tap: <address>`.
@@ -49,6 +52,7 @@ export default async (page) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     d.openFloor('recent');
   }, seenKeys);
+  if (process.env.FLOOR_VIEW === 'front') await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab("]')).openFloor('front'));
   await page.waitForFunction(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     return d.recentAt || d.recentError;
