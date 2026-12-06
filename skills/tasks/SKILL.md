@@ -12,10 +12,10 @@ description: >-
   "add a task", "file a task", "make a tracker task", "claim a task", "check
   the tracker", "what's on the board", "regenerate the board", "close task X",
   "assess the tracker", "refine the tracker", "groom the tracker", "clean up
-  the backlog", "audit the tasks", "prune stale tasks", "open an inquiry", or
-  "assign a lead", or when a follow-up needs to survive across sessions. Owns
-  the tracker's operations and filing rules. PR bodies and surfacing links
-  belong to the default skill.
+  the backlog", "audit the tasks", or "prune stale tasks", or when a follow-up
+  needs to survive across sessions. Owns the tracker's operations and filing
+  rules; the default skill loads the conventions for PR bodies and surfacing
+  links, so route those there.
 ---
 
 # tasks
@@ -192,27 +192,9 @@ branch work is complete, not at merge: nothing updates a task at merge time,
 so a close deferred to merge never happens. Close each task as it finishes and
 report the close in your reply.
 
-## Open and lead an inquiry
+## Inquiries
 
-Open an
-[inquiry](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md#inquiries)
-when two or more sessions hold positions on one question, or when the owner
-names one. Opening an inquiry needs the owner's assent, as filing a task does
-(rule 2 above). A lead is optional, for an inquiry the owner wants coordinated:
-set `lead:` to a session id and send that session a brief naming the
-inquiry file.
-
-Before working a question, look in the tracker's `inquiries/` folder for an
-open inquiry on it. A session with a position sends it to the lead as a
-message. Where no lead is set, the session adds its position under
-`## Positions`. The session opens a PR on the question only when the lead or the owner
-asks for one.
-
-The lead keeps the record. It reconciles the positions and puts the decision to
-the owner as a user call
-([`user-calls`](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md)).
-It records each answer under `## Decisions` and each resulting PR under
-`## Landing`, and closes the inquiry when the owner says it is done.
+For a question that two or more sessions take positions on, use the [`inquiries`](../inquiries/SKILL.md) skill (`tracker/inquiries/<id>.md`) instead of filing a tracker task.
 
 ## Assess the tracker
 
