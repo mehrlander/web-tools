@@ -441,6 +441,26 @@ for(const [reason,explanation,retry] of readingCases)for(const state of ['blocke
  check(!/PRIVATE_READING_|Git was unavailable|timed out/.test(syncPanel().textContent),
   'The '+reason+' sync popup ignores raw diagnostic, command and environment fields.');
 }
+const contentCases=[['checkout-content-unavailable','files needed for the update could not be checked or downloaded','retry downloading the needed files'],
+ ['checkout-content-limit','preparing the update files exceeded an automatic limit','If the limit is reached again']];
+for(const [reason,explanation,retry] of contentCases)for(const state of ['blocked','failed'])for(const behind of [0,4]){
+ c.tracked=comp(behind?'behind':'current',0,behind,'main');
+ repo.mainSync={state,reason,folder:c.name,checkedAt:syncChecked,updatedAt:null,
+  error:'PRIVATE_CONTENT_ERROR',command:'PRIVATE_CONTENT_COMMAND',missing:['PRIVATE_CONTENT_OBJECT']};await poll();
+ const attention=syncPanel().querySelector('[data-sync-group="attention"]');
+ check(syncStrip().querySelector('[data-sync-count="attention"]')?.textContent==='1'&&!syncStrip().querySelector('[data-sync-count="protected"]')
+  &&attention?.textContent.includes(explanation)&&attention.textContent.includes(retry)
+  &&attention.textContent.includes('update this folder on the laptop after active work finishes')
+  &&primaryIcon().classList.contains('text-amber-700')&&!/PRIVATE_CONTENT_|promisor|blob|SHA/.test(attention.textContent),
+  'A '+state+' '+reason+' stays in attention with file download and safe laptop guidance even when '+(behind?'behind.':'current.'));
+ click(`[data-branch-signal="${key}"]`);
+ check(branchPanel().textContent.includes(explanation)&&branchPanel().textContent.includes(retry)
+  &&branchPanel().textContent.includes('after active work finishes')&&primaryIcon().getAttribute('aria-label').includes(explanation)
+  &&(behind?indicator('behind')?.textContent==='4'&&indicator('behind').getAttribute('data-title-tip').includes(explanation):!indicator('behind'))
+  &&!/PRIVATE_CONTENT_|was updated automatically|Protected/.test(branchPanel().textContent),
+  'The '+reason+' repository book and available comparison tooltip retain the download explanation without a protection or update claim.');
+ click('[data-sync-strip]');
+}
 c.tracked=comp('current',0,0,'main');
 repo.mainSync={state:'blocked',reason:'refs-changed',folder:c.name,checkedAt:syncChecked,updatedAt:null};await poll();
 check(syncPanel().textContent.includes('Git references changed during the check')&&!syncPanel().textContent.includes('Git references could not be read'),
