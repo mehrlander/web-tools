@@ -2,17 +2,11 @@
 
 <!-- GENERATED from docs/docs.csv by node/build/docs-readme.mjs; do not hand-edit. -->
 
-Reference docs that don't belong at the repo root. This index is generated
-from [`docs.csv`](docs.csv), the documentation registry, which also renders
-live in [the Web Tools app's Map → Docs → Inventory](https://mehrlander.github.io/web-tools/app/?view=map&tab=docs).
-A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is
-not edited once on main: a note corrects it; a **measured** doc carries dated
-observations and is corrected by re-probing; everything else is living and
-must stay correct.
+Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
-2 arrive in every session's context, 17 are named by CLAUDE.md,
-27 by a skill, 45 by a page or component. The remaining 49 are
+2 arrive in every session's context, 16 are named by CLAUDE.md,
+28 by a skill, 44 by a page or component. The remaining 51 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -22,7 +16,6 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`MARKETPLACE.md`](MARKETPLACE.md) — the plugin marketplace: how the set is published and subscribed to
 - [`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md) — the prose rules: qualify noun phrases, introduce before you refer, no em dashes
 - [`README.md`](README.md) — the docs folder's front door: the generated index of this registry
-- [`TRACKER.md`](TRACKER.md) — the opt-in cross-session project tracker: schema, ids, board
 - [`aims-initiatives.csv`](aims-initiatives.csv) — the eight strategic initiatives the estate is pursuing
 - [`aims-goals.csv`](aims-goals.csv) — the five goals the estate's material is held to
 - [`aims-reading.csv`](aims-reading.csv) — the guided reading list Overview/Purpose offers a new reader
@@ -168,6 +161,7 @@ marked *(orphan)* below: nothing points at them except this index.
 ## docs/prototypes/
 
 - [`content-maturity-ideas.json`](prototypes/content-maturity-ideas.json) *(record, orphan)* — the idea board for a diagram of content maturity: eight ways to draw four levels from Markdown notes to a view in the app, and the staircase selected with three grafts
+- [`fab-front-ideas.json`](prototypes/fab-front-ideas.json) *(record, orphan)* — the idea board for the FAB bottom panel's Front tab: eight ways to give one overview of open calls, Gemini summaries, material to render and the standing sessions that docks well, and a column per source selected with three grafts
 - [`fab-recent-ideas.json`](prototypes/fab-recent-ideas.json) *(record, orphan)* — the idea board for the FAB bottom panel's Recent tab: eight ways to lay out recent work on open pull requests for a wide screen, and an up-next card over a grid selected with three grafts
 - [`md-edit-ideas.json`](prototypes/md-edit-ideas.json) *(record, orphan)* — the idea board for the Markdown section editor: eight concepts drawn over the Intake section of docs/stage.md, and the selection the two built editors came from
 - [`session-repos-ideas.json`](prototypes/session-repos-ideas.json) *(record, orphan)* — the idea board for the Sessions view's Repos tab: eight ways to draw which repos one repo is worked alongside and how heavily
@@ -184,3 +178,4 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`program-areas-ideas.json`](prototypes/program-areas-ideas.json) *(record, orphan)* — the idea board for the Program view's Areas tab: eight ways to show every area of a program at once, drawn on the Sessions program's five areas, and the bento of tiles each area declares its panels for
 - [`talk-page-ideas.json`](prototypes/talk-page-ideas.json) *(record, orphan)* — the idea board for a Talk tab on the program view: eight ways to keep a standing conversation beside a program, and threads with a Log tab selected with two grafts
 - [`ui-concepts-ideas.json`](prototypes/ui-concepts-ideas.json) *(record, orphan)* — the idea board for a diagram of the UI concepts: eight ways to draw how Alpine components, kits, units, patterns, parts and slots relate, and the selection
+- [`new-badge-ideas.json`](prototypes/new-badge-ideas.json) *(record, orphan)* — the idea board for the New badge: eight placements for a mark on merged app material, and the chip on the element with a dot on its parents, selected with three grafts

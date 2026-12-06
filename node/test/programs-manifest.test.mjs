@@ -224,11 +224,12 @@ function relativeLinks(md) {
 // `## ` headings match the Processes rows and the table links it. Where it does
 // not, the steps sit in the README itself, one `### ` subsection per row under
 // `## Processes`.
-// Moved tracker/ links in two docs currently held on open claude/docs/*
+// Moved tracker/ links in two docs currently held on open docs/*
 // branches; remove once those branches repoint them to web-tools-private.
 const HELD_MOVED_TRACKER_LINKS = new Set([
   'mehrlander/web-tools:programs/sessions/manager.md -> ../../tracker/board.csv',
   'mehrlander/web-tools:programs/testing/README.md -> ../../tracker/tasks/test-selection-by-reach-p2xtc5.md',
+  'mehrlander/web-tools:programs/alignment/README.md -> ../../docs/TRACKER.md',
 ]);
 
 test('each charter Processes table matches its steps, in manager.md or under ## Processes, and relative links in charters and manager briefs resolve', () => {

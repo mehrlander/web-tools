@@ -1,4 +1,4 @@
-// Drive the FAB's bottom panel through its three menu buttons: the launcher
+// Drive the FAB's floor panel through its three menu buttons: the launcher
 // menu with its Panel row, then Peek, Probe and Comment, each opened from that
 // row. FAB_SHOT picks where it stops: menu, peek, probe, all (Peek, then Probe)
 // or comment (default). Every probe or comment run checks that the panel
@@ -12,7 +12,7 @@ async function checkGutter(page) {
   const r = await page.evaluate(() => {
     const p = document.querySelector('[data-fab-bottom]').getBoundingClientRect();
     const l = document.querySelector('[data-fab-wrap]').getBoundingClientRect();
-    const head = document.querySelector('[data-fab-bottom] [role="tablist"]').getBoundingClientRect();
+    const head = document.querySelector('[data-fab-bottom-head]').getBoundingClientRect();
     const zl = +getComputedStyle(document.querySelector('[data-fab-wrap]')).zIndex;
     const zp = +getComputedStyle(document.querySelector('[data-fab-bottom-viewport]')).zIndex;
     return { right: Math.round(p.right), vw: innerWidth, above: zl > zp, covers: l.top < head.bottom && l.bottom > head.top && l.left < head.right };

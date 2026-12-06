@@ -221,7 +221,7 @@ file and put it to the user instead. Ask plainly and quote whatever they answer;
 never tell them what words to use.
 
 When you share the task link in discussion, use the task marker
-(docs/TRACKER.md, under the board: `🎫 [title](tasks/<file>.md)`)."""
+(skills/tasks/SKILL.md, under the board: `🎫 [title](tasks/<file>.md)`)."""
 
 DOC_PROMPT = """Commit rejected: {what}.
 

@@ -173,7 +173,7 @@
       const onMain=m=>isMain(m.checkout);
       const primary=members.find(m=>m.entry.name===name&&onMain(m))||members.find(onMain)||members.find(m=>m.checkout.branchStatus?.state==='snapshot')||members.find(m=>m.entry.name===name)||members[0];
       for(const m of members)used.add(m.entry.name);
-      groups.push({key:repo.key,name,primary,others:members.filter(m=>m!==primary).sort((a,b)=>a.entry.name.localeCompare(b.entry.name))});
+      groups.push({key:repo.key,name:groups.some(g=>g.name===name)?primary.entry.name:name,primary,others:members.filter(m=>m!==primary).sort((a,b)=>a.entry.name.localeCompare(b.entry.name))});
     }
     return {groups:groups.sort((a,b)=>a.name.localeCompare(b.name)),other:items.filter(e=>!used.has(e.name))};
   }
