@@ -19,7 +19,7 @@ const HOOKS_JSON = JSON.parse(
 const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
 const SESSION = 'f701fa79-e1c0-5997-b6c3-709182f8e137';
 // The ✍️ link: the app's Calls view on Docs, holding the session's calls.
-const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79';
+const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79';
 // The 💬 link: the turn page at an ask's instant, the session's own by default.
 const TURN = (at, id = 'f701fa79') => PAGES + 'turn.html#id=' + id + '&at=' + at;
 // The closing mark: the Sessions program's emoji, linking its page.
@@ -163,7 +163,7 @@ function call(root, slug, { kind = 'documentation', file, status = 'open', creat
     created: created || '2026-11-14T10:00:00+00:00' }));
 }
 
-test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Calls view', () => {
+test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Docs view', () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];
@@ -173,7 +173,7 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     assert.equal(waiting(0), undefined, 'no docs: changed files that are not documentation show nothing');
 
     doc(app, 'docs/guide.md');
-    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Calls view');
+    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Docs view');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md' });
     assert.equal(waiting(2), `[✍️1](${CALLS}&item=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');

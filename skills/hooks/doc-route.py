@@ -25,8 +25,7 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
 
 WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
 call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
-staging ref, refs/remotes/origin/docs/* (or the legacy
-refs/remotes/origin/claude/docs/*), changes PATH against the default
+staging ref, refs/remotes/origin/docs/*, changes PATH against the default
 branch and that branch has an open pull request. Both are read from local git
 objects: the store from its checkout's origin/main, the refs from their merge
 base. A missing store, a missing ref, or a ref with no merge base (a shallow
@@ -65,11 +64,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER_PREFIX = "docs/"
-# Staging branches lived under claude/docs/ until 2026-12; a branch there still
-# holds what it changes until its pull request closes. Drop LEGACY_PREFIX once
-# no claude/docs/ pull request is open.
-LEGACY_PREFIX = "claude/docs/"
-STAGING_PREFIXES = (FOLDER_PREFIX, LEGACY_PREFIX)
+STAGING_PREFIXES = (FOLDER_PREFIX,)
 STAGING_REFS = tuple("refs/remotes/origin/" + p for p in STAGING_PREFIXES)
 ESCAPE = "Doc-branch-approved"
 FETCH_EVERY = 6 * 3600
