@@ -50,7 +50,7 @@ Text reads what the page says, as against Render, Inspect and Traffic, which rep
 
 ## Notes and the annotator
 
-About lists the notes for the page or the selected item. Its Write button opens the composer in the [bottom panel](#the-bottom-panel)'s Comment tab. Item / Page chooses the subject named above the field. Each subject keeps its own draft. Save note appends a signed, dated note to the private [notes store](../skills/notes/SKILL.md); a failed save keeps the draft. The notes in About follow that subject, including replies and notes on entries consolidated into it.
+About lists the notes for the page or the selected item. Its Write button opens the composer in the [floor panel](#the-floor-panel)'s Comment tab. Item / Page chooses the subject named above the field. Each subject keeps its own draft. Save note appends a signed, dated note to the private [notes store](../skills/notes/SKILL.md); a failed save keeps the draft. The notes in About follow that subject, including replies and notes on entries consolidated into it.
 
 Selecting text lights the FAB with a highlighter icon. Tapping opens the Comment tab and focuses the note field with the passage quoted above it. The passage comes from the page's document, including a tossed frame, and stays highlighted while the note is written. Leaving the tab before saving restores the page's selection and keeps the draft. A successful save keeps the quote as the note's anchor and highlights the passage for the current session.
 
@@ -64,7 +64,7 @@ A LONG PRESS or right-click on the FAB opens a short menu. Every row is one line
 - **"Latest version"** heads the menu while the arrow badge is up and does what a tap on the badge does; the branch rides in its tooltip.
 - **"Test the bridge"** appears in every token state and fires the same kind of link at Log-Repo, which commits what it is handed, so a positive answer lands in the device log. A scheme nothing is registered for fails silently, so every Shortcuts row watches for this document being backgrounded and reports the exact URL it tried when the document stays put.
 - **"Note"** carries the aims as icon buttons beside one label: the page, an element, a section (only where the page declares a kind that names one), and a region. The page aim stages a PAGE draft with the microphone off. **"Hide notes"**, shown only while the card is up, puts the card away and keeps the notes.
-- **"Panel"** opens the bottom panel on the tab it showed last. Its three buttons open one tab each: Peek, Probe and Comment. The Probe button first arms [`kits/probe.js`](../lib/kits/probe.js) on the view if it is off. `?probe=on` or `?probe=1` in the view's address arms the probe and opens the Probe tab when the page loads. On a framed page, the probe runs inside that page, loaded by the page's own `gh.load()` calls.
+- **"Floor panel"** opens the floor panel on the tab it showed last, or on Front. The row's three buttons open one tab each: Peek, Probe and Comment. The Probe button first arms [`kits/probe.js`](../lib/kits/probe.js) on the view if it is off. `?probe=on` or `?probe=1` in the view's address arms the probe and opens the Probe tab when the page loads. On a framed page, the probe runs inside that page, loaded by the page's own `gh.load()` calls.
 - **"Paste"** puts the clipboard on the Stage: a page showing the Stage takes it in place, and any other page parks it through `kits/stage-handoff.js` and leaves for the app's Stage, which picks it up at boot.
 - **"Home"** leaves for the deployed app at the default branch: a fixed address, so it reaches the app from a toss, from a ?use= pin, and from a page that was never part of it.
 - **"Form"** sets the FAB's shape: Basic, Hide or Pad. Pad puts arrow-key chevrons round it.
@@ -75,13 +75,15 @@ A LONG PRESS or right-click on the FAB opens a short menu. Every row is one line
 
 A take menu sits under the render tab in every context the FAB sidebar appears in, toss included, with six named outputs: a rendering copy (one pasteable HTML string carrying the page plus its own code and read() data inlined, for CodePen or any bare HTML preview), a review brief (sized before it is taken, and refused over a token cap rather than silently copying megabytes), a picked REGION (Peek armed on its Render reading: tap an element, step to the ancestor you mean, and copy it wrapped as a page that renders alone, with the theme and vendor tags carried and the framework attributes stripped, proved in a frame before the copy), a stage link, and the two zips. Inside a toss it aims at the subject rather than the shell.
 
-## The bottom panel
+## The floor panel
 
-A panel along the bottom of the window leaves the page above it in view. Its tabs are Console (the page's console output), Probe and Comment ([Notes and the annotator](#notes-and-the-annotator)), with [Peek](../lib/kits/peek.js) added while it is on. The FAB sidebar's footer, unlike the menu's Panel row, has a button each for Console, Probe and Comment. Putting the panel away ends Peek.
+A panel along the bottom of the window leaves the page above it in view. Its header names each tab on a rounded button: Front, Recent, Calls, Topics, Console (the page's console output), Probe and Comment ([Notes and the annotator](#notes-and-the-annotator)), with [Peek](../lib/kits/peek.js) added while it is on. The FAB sidebar's footer has one button, which opens the panel on Front and closes the sidebar. Putting the panel away ends Peek.
+
+Front lists four things: the [user calls](../skills/user-calls/SKILL.md) still open, the newest topic summaries, the files to render, and the standing sessions (the long-running sessions listed on [`pages/standing.html`](../pages/standing.html)). The first three headings open the full lists in Calls, Topics and Recent, and the fourth opens that page. Recent has a card for each open pull request that changed a page, document or data file, newest push first. On a panel narrower than 48rem the cards form one strip, swiped sideways.
 
 The Probe tab shows the probe's readout of live conditions and its trace of recent events. Its **Send** button files the capture (the readout and trace as JSON) to the log repo, or hands it to the share sheet where there is no token. Its **Hold** button pauses the trace so it can be read. Leaving the Probe tab takes the probe off unless the trace is held.
 
-Dragging the panel's top edge sets the panel's height. The height is kept in this browser's local storage.
+Dragging the panel's header up or down sets the panel's height. A fling down puts the panel away. A tap on a tab's button still opens the tab. The height is kept in this browser's local storage.
 
 ## Other controls
 
