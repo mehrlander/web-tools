@@ -147,7 +147,7 @@ node/render/scenarios/calls-docs-sort.mjs,,node/render/scenarios,4,driver,,no,no
 node/render/scenarios/calls-docs-talk.mjs,,node/render/scenarios,23,driver,,no,no,no
 node/render/scenarios/calls-docs.mjs,,node/render/scenarios,20,driver,node/render/scenarios/calls-docs-drag.mjs;node/render/scenarios/calls-docs-edit.mjs;node/render/scenarios/calls-docs-group.mjs;node/render/scenarios/calls-docs-reword.mjs;node/render/scenarios/calls-docs-selected-edit.mjs;node/render/scenarios/calls-docs-sort.mjs;node/render/scenarios/calls-docs-talk.mjs,no,no,no
 node/render/scenarios/calls-other.mjs,,node/render/scenarios,16,driver,,no,no,no
-node/render/scenarios/calls-tabs.mjs,,node/render/scenarios,80,driver,,no,no,no
+node/render/scenarios/calls-tabs.mjs,,node/render/scenarios,82,driver,,no,no,no
 node/render/scenarios/chats-paging.mjs,"the Chats pane's paging control: one earlier month loaded on demand, shot at the footer",node/render/scenarios,20,driver,,no,no,no
 node/render/scenarios/chats-pane.mjs,the estate's Chats pane with the sibling-repo archive actually loaded,node/render/scenarios,20,driver,,no,no,no
 node/render/scenarios/chats-probe.mjs,"diagnostic: whether the Chats pane's failure state is a pending request or a pegged main thread, counted in animation frames",node/render/scenarios,22,driver,,no,no,no
@@ -168,6 +168,7 @@ node/render/scenarios/diff-tool-grab.mjs,"the Sources tab with both slots in Git
 node/render/scenarios/diff-tool-loaded.mjs,diff-tool in its loaded state: two versions diffed on the Diff tab,node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/diff-tool-roots.mjs,the browse panel's root list over a stubbed repo listing,node/render/scenarios,42,driver,,no,no,no
 node/render/scenarios/diff-tool-sources.mjs,the Sources tab with the normalization strip open and two prose drafts loaded,node/render/scenarios,25,driver,,no,no,no
+node/render/scenarios/docs-held-doc.mjs,,node/render/scenarios,61,driver,,no,no,no
 node/render/scenarios/entities-stub.mjs,"pages/entities.html against the committed index, token-free",node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/estate-card-demo.mjs,screenshot driver: render the estate's Repos grid with seeded entries,node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/estate-crawl-progress.mjs,"Branches or Sessions mid-crawl: the pane seeded, then the shell's progress slot written by hand",node/render/scenarios,61,driver,,no,no,no
@@ -404,7 +405,7 @@ skills/hooks/check-in.py,"has a cloud session schedule a check-in for shortly be
 skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,328,imported,.githooks/commit-msg,no,yes,yes
 skills/hooks/context-size-hint.py,"says, when the user submits a prompt, that the session's context has passed a size band not yet announced and that typing /compact would shrink it; silent below the threshold and within a band already announced",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/default-files-hint.py,"says, when the user submits a prompt, that the default skill files changed since the session last read them and that it should invoke /portable:default and review them; silent when they match",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
-skills/hooks/doc-route.py,,skills/hooks,585,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,yes,yes
+skills/hooks/doc-route.py,,skills/hooks,580,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,yes,yes
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,162,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/held-edits.py,,skills/hooks,211,hook:PreToolUse,,yes,no,yes
