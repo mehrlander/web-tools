@@ -59,6 +59,9 @@ pages/drop/fills-concepts/1-chain-constructor/PROMPT.md,pages/drop/fills-concept
 docs/environment/container.md,docs/environment/extending.md,8,,a cloud setup script https code claude com docs en claude code on the web environment caching,10,238
 skills/gold-set/SKILL.md,skills/wayback/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
 skills/gold-set/SKILL.md,skills/scour/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,238
+skills/default/SKILL.md,skills/work-caster/SKILL.md,7,,conversation md https github com mehrlander web tools blob main docs conversation md;https github com mehrlander web tools blob main docs house policies md,10,238
+skills/default/SKILL.md,skills/design-sprint/SKILL.md,7,,https github com mehrlander web tools blob main skills user calls skill md;md https github com mehrlander web tools blob main docs conversation md,10,238
+skills/agents/work-caster.md,skills/default/SKILL.md,7,,conversation md https github com mehrlander web tools blob main docs conversation md;https github com mehrlander web tools blob main docs house policies md,10,238
 skills/agents/owner-proxy.md,skills/doc-audit/SKILL.md,7,,the outlining skill's assessment https github com mehrlander web tools blob main skills outlining assessment md,10,238
 programs/content/manager.md,programs/testing/README.md,7,,the owner's rulings the notes skills notes skill md addressed to mehrlander web tools programs;https mehrlander github io web tools app view map tab,10,238
 docs/house-policies.md,skills/tend/SKILL.md,7,,md https github com mehrlander web tools blob main docs conversation md every reply;js https github com mehrlander web tools blob main lib kits,10,238
@@ -86,16 +89,16 @@ CLAUDE.md,docs/TRACKER.md,5,,at tracker https github com mehrlander web tools pr
 skills/tree/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/load-skill/SKILL.md,skills/web-tools-app/SKILL.md,4,,mcp github get file contents with owner mehrlander repo web tools path;invocable in sessions started from a branch that contains it,10,238
 skills/html-style/references/mechanics.md,skills/look-markers/SKILL.md,4,,html https github com mehrlander web tools blob main lib kits demos;js https github com mehrlander web tools blob main lib,10,238
-skills/default/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/default/SKILL.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
+skills/default/SKILL.md,skills/documentation/SKILL.md,4,,https github com mehrlander web tools blob main skills user calls skill md,10,238
 skills/agents/work-caster.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
-skills/agents/work-caster.md,skills/default/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 programs/sessions/manager.md,skills/tend/SKILL.md,4,,user calls https github com mehrlander web tools private tree main user calls,10,238
 programs/alignment/current/pages.md,programs/alignment/future/pages.md,4,,html https github com mehrlander wa bills blob main wsl api data;github com mehrlander wa bills blob main wsl api tools,10,238
 lib/kits/README.md,node/README.md,4,,load and build are one contract in docs loader md docs loader md,10,238
 docs/house-policies.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 docs/house-policies.md,skills/agents/work-caster.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 docs/environment/capabilities.md,docs/environment/extending.md,4,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab,10,238
+docs/CONVERSATION.md,skills/default/SKILL.md,4,,review https github com mehrlander web tools blob main skills documentation skill md,10,238
 docs/CONVERSATION.md,docs/house-policies.md,4,,https github com mehrlander web tools blob main skills documentation skill md review,10,238
 courier/README.md,sites/wsldocs.sos.wa.gov/README.md,4,,which route reaches a page bookmarklets readme md which route reaches a page,10,238
 skills/tend/SKILL.md,skills/work-caster/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,238
@@ -109,7 +112,6 @@ skills/design-sprint/SKILL.md,skills/tree/SKILL.md,3,,md https github com mehrla
 skills/design-sprint/SKILL.md,skills/tend/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/design-sprint/SKILL.md,skills/html-style/SKILL.md,3,,https github com mehrlander web tools blob main docs forms readme md,10,238
 skills/default/SKILL.md,skills/tend/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,238
-skills/default/SKILL.md,skills/design-sprint/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/agents/work-caster.md,skills/tend/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/agents/work-caster.md,skills/design-sprint/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,238
 skills/agents/house-style-critic.md,skills/agents/peeves-critic.md,3,true,do not rewrite name the fix in one clause only where the,10,238
@@ -134,7 +136,6 @@ docs/environment/README.md,docs/environment/capabilities.md,3,,tools https mehrl
 docs/envelopes/user-call.md,skills/tasks/SKILL.md,3,,web tools private https github com mehrlander web tools private tree main,10,238
 docs/envelopes/approval.md,docs/envelopes/surface.md,3,,schemas profiles approval v1 schema json schemas profiles approval v1 schema json,10,238
 docs/CONVERSATION.md,skills/find-session/SKILL.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,238
-docs/CONVERSATION.md,skills/default/SKILL.md,3,,https github com mehrlander web tools blob main skills documentation skill md,10,238
 docs/CONVERSATION.md,programs/alignment/manager.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,238
 docs/CONVERSATION.md,docs/environment/capabilities.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,238
 desktop/README.md,skills/tend/SKILL.md,3,,readme md https github com mehrlander web tools private blob main;https github com mehrlander web tools private blob background state,10,238
