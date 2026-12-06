@@ -34,4 +34,4 @@ For an edit, assess the revised document against its base. Distinguish problems 
 
 When revisions are requested, separate recommendations from observations. For moves or deletions, state what goes where, which instructions remain or would be retired, and which references need updating.
 
-In web-tools, take placement findings to Content's [Rule placement process](https://github.com/mehrlander/web-tools/blob/main/programs/content/README.md#rule-placement).
+In web-tools, take placement findings to the Rule placement process in the [Content program's charter](https://mehrlander.github.io/web-tools/app/?view=program&program=content).
