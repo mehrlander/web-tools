@@ -34,19 +34,21 @@ const hub = (page, frag = '', use = '') =>
 
 // [text, expected route (rule included) or null, { gesture } when only one applies, note]
 const map = (q) => app(APP + '?view=map&' + q);
+// A document's entry: the Docs view's Documents tab since 2026-12-06.
+const docs = (q) => app(APP + '?view=docs&tab=documents&' + q);
 // The branch names the shell publishes from the activity cache.
 const branches = { 'mehrlander/web-tools': ['main', 'docs/skills.naming', 'claude/x-1', 'feat'] };
 const CASES = [
   // document: a link naming a hub document at main opens its Map entry
   [TOSS + '#data=mehrlander/web-tools:skills/look-markers/SKILL.md', { rule: 'document', ...map('tab=skills&skill=look-markers') }, {}, 'a toss #data= link to a skill'],
-  [TOSS + '#gh=mehrlander/web-tools@main:docs/APP.md', { rule: 'document', ...map('tab=docs&doc=docs/APP.md') }, {}, 'a #gh= toss naming a document, at main'],
+  [TOSS + '#gh=mehrlander/web-tools@main:docs/APP.md', { rule: 'document', ...docs('doc=docs/APP.md') }, {}, 'a #gh= toss naming a document, at main'],
   [TOSS + '#data=mehrlander/web-tools:skills/agents/closer.md', { rule: 'document', ...map('tab=agents&agent=closer') }],
   [ORIGIN + '/web-tools/pages/data-view.html#src=python/showing.py', { rule: 'document', ...map('tab=harness&tool=python/showing.py') }, {}, 'a bare src is the hub\'s'],
   [ORIGIN + APP + '?view=app&appRepo=mehrlander/web-tools&appPath=pages/data-view.html#src=mehrlander/web-tools:skills/README.md',
     { rule: 'document', ...map('tab=skills') }, {}, 'the app framing data-view'],
-  [ORIGIN + APP + '?app=mehrlander/web-tools:pages/toss-render.html#data=mehrlander/web-tools:docs/loader.md', { rule: 'document', ...map('tab=docs&doc=docs/loader.md') }],
-  ['https://github.com/mehrlander/web-tools/blob/main/docs/registries.md', { rule: 'document', ...map('tab=docs&doc=docs/registries.md') }, {}, 'a GitHub blob URL on main'],
-  ['https://example.org/web-tools/pages/toss-render.html#data=mehrlander/web-tools:docs/APP.md', { rule: 'document', ...map('tab=docs&doc=docs/APP.md') }, {}, 'another origin\'s toss'],
+  [ORIGIN + APP + '?app=mehrlander/web-tools:pages/toss-render.html#data=mehrlander/web-tools:docs/loader.md', { rule: 'document', ...docs('doc=docs/loader.md') }],
+  ['https://github.com/mehrlander/web-tools/blob/main/docs/registries.md', { rule: 'document', ...docs('doc=docs/registries.md') }, {}, 'a GitHub blob URL on main'],
+  ['https://example.org/web-tools/pages/toss-render.html#data=mehrlander/web-tools:docs/APP.md', { rule: 'document', ...docs('doc=docs/APP.md') }, {}, 'another origin\'s toss'],
   // document: what the Map cannot show keeps the document page
   [ORIGIN + APP + '?view=app&appPath=pages/data-view.html#src=mehrlander/web-tools@docs/skills.naming@6571d1009:skills/naming/SKILL.md',
     { rule: 'app-address', ...app(APP + '?view=app&appPath=pages/data-view.html#src=mehrlander/web-tools@docs/skills.naming@6571d1009:skills/naming/SKILL.md') },
@@ -143,10 +145,10 @@ test('every example link resolves to its route, under each gesture it names', ()
   }
 });
 
-test('a document link carries the app\'s build to the Map', () => {
+test('a document link carries the app\'s build to the Docs view', () => {
   const pinned = { ...loc, href: ORIGIN + APP + '?view=map&use=feat', search: '?view=map&use=feat' };
   assert.deepEqual(plain(LR.resolve(TOSS + '#data=mehrlander/web-tools:docs/APP.md', { loc: pinned, gesture: 'drop' })),
-    { rule: 'document', ...map('tab=docs&doc=docs/APP.md&use=feat') });
+    { rule: 'document', ...docs('doc=docs/APP.md&use=feat') });
 });
 
 // ── the placement rule against the registries it reads the Map through ─────

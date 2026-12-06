@@ -1,4 +1,5 @@
-// calls-tabs: the Calls view on a fixed set of user calls written here, so a
+// calls-tabs: the Calls view, or the Docs view's Held tab for CALLS_TAB=docs
+// (its Docs tab until 2026-12-06), on a fixed set of user calls written here, so a
 // shot of any tab shows the same rows on any checkout, with or without
 // web-tools-private beside it. The registry's tree and blobs are answered from
 // CALLS below; GitHub's PR, check and compare reads are answered 404, as in
@@ -6,7 +7,8 @@
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/calls-tabs.mjs \
 //     --out node/.preview/calls-docs.png --width 1400 --height 900
-//   CALLS_TAB=decision | merge | other picks the tab (docs by default);
+//   CALLS_TAB=decision | merge | other picks the Calls tab; docs, the
+//   default, opens the Docs view's Held tab;
 //   CALLS_GROUP=branch groups the Docs list by branch.
 //
 // The documentation calls name a SKILL.md, a folder README, a root CLAUDE.md
