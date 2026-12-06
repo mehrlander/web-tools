@@ -39,7 +39,6 @@ docs/loader.md,node/README.md,15,,the build still honors use ref an explicit ref
 README.md,node/README.md,15,,claude md claude md the pre build the build on commit hook under verification stays independent says how to repair the tree it leaves,10,238
 docs/house-policies.md,skills/default/SKILL.md,13,,conversation md https github com mehrlander web tools blob main docs qualified writing md;documentation https github com mehrlander web tools blob main skills documentation skill md;https github com mehrlander web tools blob main docs conversation md,10,238
 pages/wsl-sync/IMPORT.md,sites/lawfilesext.leg.wa.gov/IMPORT.md,12,,import provenance imported from mehrlander wa bills https github com mehrlander wa bills at commit c3a9f4a on 2026 05 07 files,10,238
-skills/default/SKILL.md,skills/documentation/SKILL.md,11,,doc route py https github com mehrlander web tools blob main skills hooks doc route py;https github com mehrlander web tools blob main skills user calls skill md,10,238
 docs/environment/testing.md,programs/testing/README.md,11,,the selection pilot https github com mehrlander web tools private blob main tracker tasks test selection by reach p2xtc5 md,10,238
 docs/APP.md,skills/web-tools-app/SKILL.md,11,true,a stage holding only pasted text mints as gz which carries the text in the link and needs no token,10,238
 data/column-primitives/2026-09-10-first-population.md,docs/column-primitives.md,11,,as the claim itself call where the authored decision is which document a line points at;checking as of holds a date and checks pattern holds a regular expression,10,238
@@ -91,6 +90,7 @@ skills/tree/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https github
 skills/load-skill/SKILL.md,skills/web-tools-app/SKILL.md,4,,mcp github get file contents with owner mehrlander repo web tools path;invocable in sessions started from a branch that contains it,10,238
 skills/html-style/references/mechanics.md,skills/look-markers/SKILL.md,4,,html https github com mehrlander web tools blob main lib kits demos;js https github com mehrlander web tools blob main lib,10,238
 skills/default/SKILL.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
+skills/default/SKILL.md,skills/documentation/SKILL.md,4,,https github com mehrlander web tools blob main skills user calls skill md,10,238
 skills/agents/work-caster.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 programs/sessions/manager.md,skills/tend/SKILL.md,4,,user calls https github com mehrlander web tools private tree main user calls,10,238
 programs/alignment/current/pages.md,programs/alignment/future/pages.md,4,,html https github com mehrlander wa bills blob main wsl api data;github com mehrlander wa bills blob main wsl api tools,10,238
