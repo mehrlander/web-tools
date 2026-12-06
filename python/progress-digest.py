@@ -468,7 +468,7 @@ def write_index(private):
                 d = json.load(open(f))
             except ValueError:
                 continue
-            idx[kind].append({'label': d['window']['label'], 'path': os.path.relpath(f, private),
+            idx[kind].append({'label': d['window']['label'], 'path': os.path.relpath(f, private).replace(os.sep, '/'),
                               'generated': d.get('generated'),
                               'counts': {p: sum(c.values()) for p, c in d.get('counts', {}).items()}})
     with open(os.path.join(root, 'index.json'), 'w') as f:

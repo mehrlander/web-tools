@@ -325,7 +325,7 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     { kind: 'page', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'Map' },
   ];
   const md = (r) => (r.glyph ? r.glyph + ' ' : '') + '[' + (r.code ? '`' + r.label + '`' : r.label) + '](' + r.href + ')' + (r.after ? ' ' + r.after : '');
-  const py = spawnSync('python3', ['-I', '-c',
+  const py = spawnSync('python3', ['-I', '-X', 'utf8', '-c',
     'import json,sys,importlib.util as u;s=u.spec_from_file_location("f",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);' +
     'print(json.dumps([m.row(h) for h in json.loads(sys.stdin.read())], ensure_ascii=False))',
     path.join(repoRoot, 'skills/find-session/finds.py')], { input: JSON.stringify(hits), encoding: 'utf8' });
