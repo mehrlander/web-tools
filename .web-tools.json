@@ -433,6 +433,17 @@
         { "name": "Probes", "panels": [{ "kind": "gallery", "source": "research", "repo": "mehrlander/web-tools-private", "where": { "kind": "^probe$" }, "limit": 8 }] },
         { "name": "Exploration", "panels": [{ "kind": "gallery", "source": "research", "repo": "mehrlander/web-tools-private", "where": { "kind": "^exploration$" }, "limit": 8 }] }
       ]
+    },
+    {
+      "name": "domain",
+      "label": "Domain",
+      "scope": "content repositories: pension, budget and other subject matter",
+      "icon": "programs/domain/icon.svg",
+      "emoji": "🏛️",
+      "session": "session_01Ug8CXBMPPA7MBQvis543tg",
+      "path": "programs/domain",
+      "governs": ["pages/wsl-sync/", "lib/kits/wsl-core.js", "lib/kits/wsl.js"],
+      "reviewers": ["portable:owner-proxy", "portable:peeves-critic"]
     }
   ]
 }
