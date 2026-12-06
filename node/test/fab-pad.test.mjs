@@ -70,18 +70,19 @@ test('with the pad up, the launcher drags inside room for its chevrons, and the 
   } finally { host.remove(); }
 });
 
-test('the menu\'s Form row raises the pad and takes it off again', async () => {
+test('the ring\'s pad circle raises the pad, and a tap on the launcher takes it off again', async () => {
   const { d, host } = await mountFab();
   try {
-    d.fabMenu = true; await tick(2);
-    const btn = host.querySelector('[data-fab-pad-row]');
+    d.openRadial(); await tick(2);
+    const btn = host.querySelector('[data-fab-radial-item="pad"]');
     assert.equal(btn.getAttribute('aria-label'), 'Arrow pad');
+    assert.equal(btn.getAttribute('aria-pressed'), 'false');
     btn.click(); await tick(2);
-    assert.equal(d.fabMenu, false, 'the button closes the menu');
+    assert.equal(d.radial, false, 'the circle puts the ring away');
     assert.equal(d.padOn, true);
-    assert.equal(btn.getAttribute('aria-pressed'), 'true', 'and shows itself pressed');
-    btn.click(); await tick(2);
-    assert.equal(d.padOn, false, 'pressed again, it takes the pad off');
+    d.tap(null); await tick(2);
+    assert.equal(d.padOn, false, 'a tap on the launcher takes the pad off');
+    assert.equal(d.radial, false, 'without opening the ring');
   } finally { host.remove(); }
 });
 
@@ -161,7 +162,7 @@ test('a press aimed from inside the FAB goes to the page instead', async () => {
 test('the menu stands over the chevrons and clear of the top one', async () => {
   const { d, host } = await mountFab();
   try {
-    const menu = () => [...host.querySelectorAll('[data-fab-wrap] > div')].find(e => e.querySelector('[data-fab-hide]'));
+    const menu = () => [...host.querySelectorAll('[data-fab-wrap] > div')].find(e => e.querySelector('[data-fab-panel-row]'));
     d.fabMenu = true; await tick(2);
     assert.match(menu().className, /\bz-10\b/, 'drawn over the chevrons, which come after it');
     assert.match(menu().className, /\bmb-2\b/);
@@ -200,7 +201,10 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     d.onDown(ev('pointerdown', 162, 670));
     assert.equal(d.docked, true, 'a press alone leaves the launcher in the slot');
     d.onUp(ev('pointerup', 162, 670)); await tick(2);
-    assert.equal(d.open, true, 'a tap opens the sidebar, as anywhere');
+    assert.equal(d.radial, true, 'a tap opens the ring, as anywhere');
+    d.onDown(ev('pointerdown', 162, 670));
+    d.onUp(ev('pointerup', 162, 670)); await tick(2);
+    assert.equal(d.open, true, 'and a second the sidebar');
     assert.equal(d.docked, true, 'and the launcher stays in the slot');
     d.close(); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));

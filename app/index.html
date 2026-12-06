@@ -10261,7 +10261,9 @@ function app(){ return {
     }, this.dockMenuRow];
   },
   // The Dock row: one label and an icon button per orientation, the shape of
-  // the launcher's Panel row (a contributed row's `buttons`, fab.js). Closed,
+  // a contributed row's `buttons` (fab.js). `place: 'radial'` puts it on the
+  // launcher's tap ring rather than its long-press menu, one circle per
+  // button, since docking is about where things stand. Closed,
   // it docks Front, the default; open, the label closes whatever is docked
   // and the buttons move it. The pressed button is the orientation in force,
   // and a tap on it closes the dock, as a pressed toggle turns off. Beside is
@@ -10280,6 +10282,7 @@ function app(){ return {
       };
     };
     return {
+      place: 'radial',
       label: open ? 'Undock' : 'Dock',
       icon: open ? 'ph-x-square' : 'ph-columns',
       title: open ? 'Close the ' + t + ' dock' : 'Dock ' + t + ' beside or below the view',
