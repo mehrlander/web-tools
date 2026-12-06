@@ -5,9 +5,12 @@
 //   npm run shot -- app/index.html --width 390 --touch \
 //     --script node/render/scenarios/fab-radial.mjs
 //
-// The harness's own shot is the ring. FAB_RADIAL_SHOTS=<dir> also saves
-// bop-bottom.png and bop-right.png (each taken mid-drag, the finger still down)
-// and menu.png. The script logs what each state read, and throws where a
+// The harness's own shot is the ring. FAB_RADIAL_SHOTS=<dir> also saves, the
+// zone shots taken mid-drag with the finger still down: zone-bottom-entry.png
+// (entered short of the edge), zone-bottom-rest.png (left resting there),
+// tap-floor-before.png and tap-floor-after.png (a tap closes the floor panel),
+// zone-right-entry.png and zone-right-reentry.png (entry opens the sidebar,
+// re-entry closes it), then menu.png and ring.png. The script logs what each state read, and throws where a
 // state did not arrive.
 
 import path from 'node:path';
@@ -30,40 +33,60 @@ export default async function (page) {
   }).then(() => page.waitForTimeout(400));
   const { width: W, height: H } = page.viewportSize();
 
-  // 1. Bottom bop: lift the disc to the middle, then push it against the
-  //    bottom edge and hold, the finger still down.
-  let c = await disc();
-  await page.mouse.move(c.x, c.y);
-  await page.mouse.down();
+  // The zones are 16px bands along the bottom and right edges: a disc whose
+  // edge comes within 16px of the window's fires on entry. The pointer drives
+  // the disc's centre, so a centre 38px off an edge puts the disc 10px into
+  // the band, short of the edge itself.
+  const grab = async () => { const c = await disc(); await page.mouse.move(c.x, c.y); await page.mouse.down(); };
+
+  // 1. Bottom zone: entry short of the edge, then the disc left resting there.
+  await grab();
   await page.mouse.move(W / 2, H / 2, { steps: 8 });
-  await page.mouse.move(W / 2, H + 40, { steps: 8 });
-  await page.waitForTimeout(600);
-  const bottom = await state();
-  await shot('bop-bottom.png');
+  await page.mouse.move(W / 2, H - 38, { steps: 6 });
+  await page.waitForTimeout(120);
+  const entry = await state();
+  await shot('zone-bottom-entry.png');
+  await page.waitForTimeout(900);
+  const rest = await state();
+  await shot('zone-bottom-rest.png');
   await page.mouse.up();
   await page.waitForTimeout(400);
-  const afterBottom = await state();
-  console.log('bop bottom, held:', JSON.stringify(bottom), 'released:', JSON.stringify(afterBottom));
-  if (!bottom.bottom) throw new Error('the bottom bop did not open the floor panel');
+  console.log('bottom zone, entry:', JSON.stringify(entry), 'rest:', JSON.stringify(rest), 'released:', JSON.stringify(await state()));
+  if (!entry.bottom) throw new Error('entering the bottom zone did not open the floor panel');
+  if (!rest.bottom) throw new Error('resting in the bottom zone closed the floor panel again');
+
+  // 2. A tap on the disc with the floor panel up closes it.
+  await shot('tap-floor-before.png');
+  const c0 = await disc();
+  await page.mouse.click(c0.x, c0.y);
+  await page.waitForTimeout(400);
+  const tapped = await state();
+  await shot('tap-floor-after.png');
+  console.log('tap with the floor up:', JSON.stringify(tapped));
+  if (tapped.bottom || tapped.radial) throw new Error('a tap did not just close the floor panel');
   await reset();
 
-  // 2. Right bop, from the middle of the window against the right edge.
-  c = await disc();
-  await page.mouse.move(c.x, c.y);
-  await page.mouse.down();
+  // 3. Right zone: entry opens the sidebar; out and back in closes it.
+  await grab();
   await page.mouse.move(W / 2, H / 2, { steps: 8 });
-  await page.mouse.move(W + 40, H / 2, { steps: 8 });
-  await page.waitForTimeout(600);
+  await page.mouse.move(W - 38, H / 2, { steps: 6 });
+  await page.waitForTimeout(150);
   const right = await state();
-  await shot('bop-right.png');
+  await shot('zone-right-entry.png');
+  await page.mouse.move(W / 2, H / 2, { steps: 6 });
+  await page.mouse.move(W - 38, H / 2, { steps: 6 });
+  await page.waitForTimeout(450);
+  const again = await state();
+  await shot('zone-right-reentry.png');
   await page.mouse.up();
   await page.waitForTimeout(400);
-  console.log('bop right, held:', JSON.stringify(right));
-  if (!right.open) throw new Error('the right bop did not open the sidebar');
+  console.log('right zone, entry:', JSON.stringify(right), 're-entry:', JSON.stringify(again));
+  if (!right.open) throw new Error('entering the right zone did not open the sidebar');
+  if (again.open) throw new Error('entering the right zone again did not close the sidebar');
   await reset();
 
   // 3. The long press, held past LONG_PRESS.
-  c = await disc();
+  let c = await disc();
   await page.mouse.move(c.x, c.y);
   await page.mouse.down();
   await page.waitForTimeout(1000);

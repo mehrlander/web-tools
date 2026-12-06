@@ -108,6 +108,10 @@ test('a drag into the corner tucks the launcher, and the handle brings it back t
     assert.equal(d.tuckAim, false, 'out in the open, nothing is aimed');
     d.onMove(ev('pointermove', 800, 500));
     assert.equal(d.tuckAim, false, 'against one edge is not the corner');
+    // That edge is the right bop zone, which opens the sidebar on entry
+    // (fab-radial.test.mjs); put it away so the release below is read alone.
+    assert.equal(d.open, true, 'the sweep passed through the right zone');
+    d.close(); await tick(2);
     d.onMove(ev('pointermove', 800, 800));
     assert.equal(d.tuckAim, true, 'against both edges, the corner is aimed');
     assert.deepEqual([d.x, d.y], [24, 24], 'and the disc is flush in it');
