@@ -3,7 +3,8 @@
 //   held  (default) the list as it opens: Held picked, the first call selected
 //   all   Held off: every document, held ones first
 //   doc   an unheld document selected, read only (docs/APP.md)
-//   drag  the Repo filter's label lifted and held over the list, mid-gesture
+//   drag  the Repo filter's label (Held's, where no Repo row shows) lifted
+//         and held over the list, mid-gesture
 //
 //   DOCS_MODE=all npm run shot -- app/index.html --script node/render/scenarios/docs-unified.mjs \
 //     --out node/.preview/docs-unified-all.png --width 1440 --height 900
@@ -21,7 +22,12 @@ export default async (page) => {
   await page.waitForSelector('[data-docs-row][data-held="no"]', { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2500);
   if (MODE === 'drag') {
-    const label = page.locator('[data-facet-label="repo"]');
+    // The Repo row shows only where more than one repo has documents (the
+    // crawled index, read from a web-tools-private checkout beside this one);
+    // without it the Held row's label is dragged instead.
+    await page.waitForSelector('[data-facet-label]', { timeout: 30000 });
+    const which = await page.evaluate(() => (document.querySelector('[data-facet-label="repo"]') ? 'repo' : document.querySelector('[data-facet-label]').dataset.facetLabel));
+    const label = page.locator('[data-facet-label="' + which + '"]');
     const list = page.locator('[data-waiting-rows]');
     const a = await label.boundingBox(), b = await list.boundingBox();
     if (a && b) {
