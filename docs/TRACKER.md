@@ -8,14 +8,13 @@ Prose style: no em dashes. Use colons, commas, semicolons, or new sentences.
 
 ## The model
 
-Four kinds of file, all on `main`:
+Three kinds of file, all on `main`:
 
 - `tasks/<id>.md`: one file per task, the source of truth.
 - `board.md`, with `board.csv` and `board-tags.csv` beside it: rollups generated from the task files, never hand-edited.
 - `assessments/YYYY-MM-DD.json`: optional dated assessment records, authored judgment about the tracker as a whole (see Assessment and refinement below).
-- `inquiries/<id>.md`: optional, one file per inquiry (see Inquiries below).
 
-Feature work follows GitHub flow on a branch as usual. Tracker changes operate in Real-time mode: task files, assessment records, inquiry files, and the generated rollups commit directly to `main` and push to GitHub as you go. The [`tasks` skill](../skills/tasks/SKILL.md) defines the standing exception to feature-branch isolation and the push commands.
+Feature work follows GitHub flow on a branch as usual. Tracker changes operate in Real-time mode: task files, assessment records, and the generated rollups are committed directly to `main` and pushed to GitHub as you go, which is what makes the tracker shared. That path is the standing exception to an instruction to keep commits on the feature branch, and nothing else about a repo's branch or PR flow changes; the skill carries the push recipe.
 
 Scope a tracker to a workspace, a bounded area you keep coherent across sessions. A repo may have several (nested or sibling), each in its own directory; a repo whose work is coherent uses one.
 
@@ -82,7 +81,7 @@ Rules: high-signal only (skip "might be related"); one line per pointer; groomin
 
 Calibrate `size` to the session, the real unit of execution: **XS** folds into another task's pass, **S** is one session with room to spare, **M** is one full session, **L** is several, **XL** is a project. **`?`** means not specifiable yet, which is a state rather than a magnitude: the task needs a design pass before it can be sized, and saying so is more useful than guessing. Treat **XL as a smell** rather than a value, since a task that large is usually several outcomes under one title and wants a phase carved off; the `tasks` skill's rule against fragmenting one outcome runs both directions.
 
-`awaiting` is free text and cleared by hand. Natural values of `awaiting` often contain colons ("awaiting: Office of Financial Management ruling: candidate 1"). The parser splits on the first colon and preserves the remaining colons. When an open [user call](envelopes/user-call.md) holds the decision, set the field to `awaiting: user-call <call id>`. The Web Tools app's Board then links the task file to that call in the [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls). The user call names the task back as a `task` link, checked by [`user-call.py`](../skills/user-calls/user-call.py).
+`awaiting` is free text and cleared by hand. Its natural values carry colons ("awaiting: OFM ruling: candidate 1"); the parser splits on the first colon, so they survive. When an open user call holds the decision, the line names it: `awaiting: user-call <call id>`. The Web Tools app's Board then links the task to that call in the Waiting view, and the call names the task back as a `task` link (web-tools-private `user-calls/user-call.py`). The line is cleared by hand once the call is answered, like any other value.
 
 **Task id.** The `id` is a filing handle: it names the task file (`<id>.md`). Mint it as a short interpretable slug plus a random suffix, `<slug>-<rrrrrr>`, mirroring how a working branch is named (`fn-data-tracker-assessment-npjxbj`). The slug is a few lowercase hyphen-separated words drawn from the title, kept under about 40 characters, so a directory listing reads as a table of contents and a `depends-on` reference reads as a phrase. The six-character base36 suffix is what keeps two sessions filing at the same moment from colliding. Do not use a sequential integer (see Conflicts). The slug is frozen at filing: it is a handle, not a live summary, so if the title later changes, leave the filename and `id` as they are.
 
@@ -180,12 +179,6 @@ Everything else is an open, authored section, the record-level analogue of an op
 **Do not copy what the task files and `board.csv` already carry.** Titles, statuses, sizes, and logs live in the tasks; the record cites ids and states judgment about them. `basis` may carry the open counts as read (`onDeck`, `inProgress`, `blocked`) to fix the scale of what was assessed; that is an anchor, not data for a consumer.
 
 The board generator does not read `assessments/`, the board does not render them, and no gate owns them: an authored record has no source to be held to. What is checked is only the identity and the four required keys (web-tools: `node/test/tracker-assessments.test.mjs`).
-
-## Inquiries
-
-An inquiry record holds one cross-session question at `inquiries/<id>.md` on `main`. Each record uses the `<slug>-<rrrrrr>` id scheme and flat `key: value` frontmatter syntax defined above. The board generator ignores `inquiries/`.
-
-The [`inquiries` skill](../skills/inquiries/SKILL.md) owns the inquiry frontmatter keys, status values, section order, workflow, and closing rules. [`node/test/tracker-inquiries.test.mjs`](../node/test/tracker-inquiries.test.mjs) validates each inquiry record's frontmatter against the skill's key and status rules, verifies that `## Progress log` is the final `##` heading, and rejects em dashes.
 
 ## Conflicts
 
