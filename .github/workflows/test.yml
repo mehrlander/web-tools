@@ -79,7 +79,12 @@ permissions:
 # A second push to a branch supersedes the first, so cancel the run it
 # obsoleted instead of paying for both.
 concurrency:
-  group: tests-${{ github.ref }}
+  # A push to main gets a group of its own, keyed by commit, so every main
+  # push leaves a completed run for the run history and the selection trial.
+  # cancel-in-progress: false alone would not do it: a group holds one
+  # running and one pending run, and a newer queued run cancels the pending
+  # one. Other refs keep one group each and cancel superseded runs.
+  group: tests-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:

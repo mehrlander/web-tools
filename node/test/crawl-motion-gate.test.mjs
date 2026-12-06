@@ -279,10 +279,10 @@ test('a crawl that threw still stops saying it is checking', async () => {
 });
 
 test('the row reads the flag, which is what subscribes it', () => {
-  // window.__shell is the shell's own Alpine data, so reading a property of it
+  // window.__app is the shell's own Alpine data, so reading a property of it
   // inside a component expression registers the dependency and the row
   // re-renders when the flag moves. Same mechanism as busy().
-  assert.match(viewSrc, /checking\(r\) \{ return !!window\.__shell\?\.crawlChecking\?\.\[r\.key\]; \}/);
+  assert.match(viewSrc, /checking\(r\) \{ return !!window\.__app\?\.crawlChecking\?\.\[r\.key\]; \}/);
   assert.match(viewSrc, /<template x-if="checking\(r\)">/);
   assert.match(viewSrc, /<template x-if="!checking\(r\)">/);
 });

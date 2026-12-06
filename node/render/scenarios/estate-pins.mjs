@@ -17,7 +17,7 @@
 // only short, spaced titles could not have shown the bug.
 export default async function (page) {
   const ok = await page.evaluate(() => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
     window.TOKEN = 'fixture-token';
 
     const h = (n) => new Date(Date.now() - n * 36e5).toISOString();
@@ -54,10 +54,10 @@ export default async function (page) {
     const origReq = window.GH.prototype.req;
     const origLs = window.GH.prototype.ls;
     window.GH.prototype.get = async function (name) {
-      if (name === 'lists/pin.json' && this.repo === window.__shell.REGISTRY_REPO) return { text: JSON.stringify(PINS) };
-      if (name === 'lists/jot.json' && this.repo === window.__shell.REGISTRY_REPO) return { text: JSON.stringify(JOTS) };
-      if (name === 'lists/to-do.json' && this.repo === window.__shell.REGISTRY_REPO) return { text: JSON.stringify(TODOS) };
-      if (name === '.web-tools.json' && this.repo === window.__shell.REGISTRY_REPO) return { text: '{"repos":[]}' };
+      if (name === 'lists/pin.json' && this.repo === window.__app.REGISTRY_REPO) return { text: JSON.stringify(PINS) };
+      if (name === 'lists/jot.json' && this.repo === window.__app.REGISTRY_REPO) return { text: JSON.stringify(JOTS) };
+      if (name === 'lists/to-do.json' && this.repo === window.__app.REGISTRY_REPO) return { text: JSON.stringify(TODOS) };
+      if (name === '.web-tools.json' && this.repo === window.__app.REGISTRY_REPO) return { text: '{"repos":[]}' };
       if (name === 'state/configs.json' || name === 'state/activity.json')
         throw Object.assign(new Error('404'), { status: 404 });
       return origGet.call(this, name);
@@ -72,7 +72,7 @@ export default async function (page) {
       return origReq.call(this, path);
     };
 
-    window.__shell.goLists('pin');
+    window.__app.goLists('pin');
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';

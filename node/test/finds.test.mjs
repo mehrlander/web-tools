@@ -22,6 +22,9 @@ git(tmp, 'clone', '-q', 'origin.git', 'registry');
 const reg = path.join(tmp, 'registry');
 mkdirSync(path.join(reg, 'lists'));
 writeFileSync(path.join(reg, 'lists', 'finds.json'), JSON.stringify({ title: 'Finds', items: [] }, null, 2) + '\n');
+writeFileSync(path.join(reg, '.web-tools.json'), JSON.stringify({
+  programs: [{ name: 'sessions', label: 'Sessions', session: 'session_01Ug8CX9xPk1ZyngCSXmxb2a' }],
+}, null, 2) + '\n');
 git(reg, 'add', '.');
 git(reg, 'commit', '-qm', 'init');
 git(reg, 'push', '-q', 'origin', 'main');
@@ -46,7 +49,7 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
     '--found', 'landed', '--standing', 'Search');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), [
-    '📌 [Logged Finds](https://mehrlander.github.io/web-tools/app/?view=lists&tab=finds): **Dropping links onto the app**',
+    '📌 [Logged Finds](https://mehrlander.github.io/web-tools/app/?view=search&tab=finds): **Dropping links onto the app**',
     `- 🖋️ [Content standing session](${SESSION})`,
     `- [web-tools#1705](${PR}) Open a dropped link in place`,
     `- [\`208b13646\`](${COMMIT}) Open inquiry finds-log`,
@@ -72,9 +75,11 @@ test('a find with no hits says nothing found and is logged as none', () => {
 });
 
 test('a hit without a found state leaves found unset rather than guessing', () => {
-  const r = run('add', 'Another find', '--ask', 'Where?', '--hit', 'chat', 'https://claude.ai/chat/x', 'A chat');
+  const r = run('add', 'Another find', '--ask', 'Where?', '--hit', 'chat', 'https://claude.ai/chat/x', 'A chat',
+    '--hit', 'page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'The Map');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /- 🏷️ \[A chat\]\(https:\/\/claude\.ai\/chat\/x\)/);
+  assert.match(r.stdout, /- 🔷 \[The Map\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=map\)/, 'a page is a diamond and its title');
   assert.equal('found' in onMain()[0], false);
 });
 
@@ -97,4 +102,114 @@ test('a bad kind or a bare URL is refused, and nothing is written', () => {
     assert.doesNotMatch(r.stderr, /Traceback/);
   }
   assert.equal(onMain().length, before);
+});
+
+test('a cue is stored after the text, and the block leads with the cue, bold kept', () => {
+  const r = run('add', "Defining show as the owner's request verb", '--ask', 'What do I mean by show?',
+    '--cue', 'A meaning for **show**', '--hit', 'session', SESSION, 'Content standing session');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^📌 \[Logged Finds\]\([^)]+\): A meaning for \*\*show\*\*\n/);
+  const [e] = onMain();
+  assert.deepEqual(Object.keys(e).slice(0, 3), ['id', 'text', 'cue']);
+  assert.equal(e.cue, 'A meaning for **show**');
+  assert.equal('image' in e, false);
+  assert.equal(e.text, "Defining show as the owner's request verb");
+});
+
+test('a cue with no bold is bolded whole, and --image is no longer taken', () => {
+  const r = run('add', 'Plain', '--ask', 'x', '--cue', 'A plain cue', '--dry-run');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /: \*\*A plain cue\*\* · nothing found/);
+  const bad = run('add', 'Bad image', '--ask', 'x', '--image', 'frog');
+  assert.notEqual(bad.status, 0);
+  assert.doesNotMatch(bad.stderr, /Traceback/);
+});
+
+// harvest: a tiny session archive in the registry's working tree, one whole
+// record, one sharded record (head plus a shard, assembled by the registry's
+// own shards.py load, stubbed here), and one that ended before --since.
+const SHARDS_STUB = `import json
+from pathlib import Path
+def load(path, root=None):
+    head = json.loads(Path(path).read_text(encoding="utf-8"))
+    if "shards" not in head:
+        return head
+    rec = {k: v for k, v in head.items() if k not in ("format", "keys", "shards")}
+    for s in head["shards"]:
+        body = json.loads((Path(root) / s["path"]).read_text(encoding="utf-8"))
+        for field, ops in body["ops"].items():
+            rows = rec.setdefault(field, [])
+            for op in ops:
+                rows[op["at"]:op["at"] + op["del"]] = op["rows"]
+    return rec
+`;
+const human = (at, text) => ({ at, text, line: { origin: { kind: 'human' } } });
+const say = (at, text) => ({ at, text });
+mkdirSync(path.join(reg, 'sessions', 'tools'), { recursive: true });
+mkdirSync(path.join(reg, 'sessions', '2026', '11'), { recursive: true });
+mkdirSync(path.join(reg, 'sessions', '2026', '12'), { recursive: true });
+mkdirSync(path.join(reg, 'sessions', 'shards', '2026', '12', '2026-12-02-bbbbbbbb'), { recursive: true });
+writeFileSync(path.join(reg, 'sessions', 'tools', 'shards.py'), SHARDS_STUB);
+writeFileSync(path.join(reg, 'sessions', '2026', '11', '2026-11-30-aaaaaaaa.json'), JSON.stringify({
+  short: 'aaaaaaaa', ended: '2026-12-01T02:00:00Z', title: 'Whole record',
+  prompts: [human('2026-11-30T23:00:00Z', 'Which session built the old thing?'),
+    human('2026-12-01T01:00:00Z', 'Where did we put the chart kit?'),
+    { at: '2026-12-01T01:30:00Z', text: 'Which session? (a task notification)', origin: 'task_notification' },
+    human('2026-12-01T01:40:00Z', 'Thanks, carry on.')],
+  replies: [say('2026-12-01T01:00:05Z', 'Looking.'), say('2026-12-01T01:01:00Z', 'The chart kit is lib/kits/chart.js, merged in #12.'),
+    say('2026-12-01T01:02:00Z', '`Stop hook:` still running a fairly long line of noise that is the longest of all here.')],
+}, null, 2));
+writeFileSync(path.join(reg, 'sessions', '2026', '11', '2026-11-20-cccccccc.json'), JSON.stringify({
+  short: 'cccccccc', ended: '2026-11-21T00:00:00Z', prompts: [human('2026-11-20T10:00:00Z', 'Do we have a kit for this?')], replies: [],
+}));
+const shard = 'sessions/shards/2026/12/2026-12-02-bbbbbbbb/1.json';
+writeFileSync(path.join(reg, 'sessions', '2026', '12', '2026-12-02-bbbbbbbb.json'), JSON.stringify({
+  short: 'bbbbbbbb', ended: '2026-12-02T12:00:00Z', agent_session: 'https://claude.ai/code/session_01Ug8CX9xPk1ZyngCSXmxb2a',
+  format: 'sharded/1', keys: ['short', 'ended', 'prompts', 'replies'], shards: [{ seq: 1, path: shard }],
+}));
+writeFileSync(path.join(reg, shard), JSON.stringify({ format: 'sharded/1', seq: 1, ops: {
+  prompts: [{ at: 0, del: 0, rows: [human('2026-12-02T10:00:00Z', 'Did the sharded loader land?'),
+    human('2026-12-02T11:00:00Z', 'Is there a test for the HARVEST command?')] }],
+  replies: [{ at: 0, del: 0, rows: [say('2026-12-02T10:00:09Z', 'Yes, it merged.'), say('2026-12-02T11:00:09Z', 'Not yet.')] }],
+} }));
+
+const harvest = (...args) => {
+  const r = run('harvest', '--since', '2026-12-01', '--json', ...args);
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+};
+
+test('harvest lists find-shaped owner asks since the date, sharded records included', () => {
+  const c = harvest();
+  assert.deepEqual(c.map((x) => x.ask), ['Where did we put the chart kit?', 'Did the sharded loader land?',
+    'Is there a test for the HARVEST command?']);
+  assert.equal(c[0].session, 'aaaaaaaa');
+  assert.equal(c[0].name, 'Whole record');
+  assert.equal(c[0].reply, 'The chart kit is lib/kits/chart.js, merged in #12.', 'the answer, not the progress line or the Stop-hook note');
+  assert.equal(c[1].session, 'bbbbbbbb');
+  assert.equal(c[1].standing, 'Sessions', 'a standing session is named by its seat');
+  assert.equal(c[1].reply, 'Yes, it merged.');
+  assert.equal(c[1].at, '2026-12-02T10:00:00.000Z');
+});
+
+test('add --session --at records the asking session and time, and harvest then skips it', () => {
+  const r = run('add', 'The sharded loader', '--ask', 'Did the sharded loader land?', '--session', 'bbbbbbbb',
+    '--at', '2026-12-02T10:00:00Z', '--standing', 'Sessions', '--found', 'landed');
+  assert.equal(r.status, 0, r.stderr);
+  const e = onMain()[0];
+  assert.equal(e.session, 'bbbbbbbb');
+  assert.deepEqual(e.asked, { standing: 'Sessions', at: '2026-12-02T10:00:00.000Z' });
+  assert.equal(harvest().length, 2);
+  const all = harvest('--all');
+  assert.equal(all.length, 3);
+  assert.equal(all.find((x) => x.session === 'bbbbbbbb' && x.logged).ask, 'Did the sharded loader land?');
+  const text = run('harvest', '--since', '2026-12-01');
+  assert.match(text.stdout, /^3 find-shaped asks since 2026-12-01, 1 already in Finds; showing the 2 not logged/);
+  assert.match(text.stdout, /--session aaaaaaaa --at 2026-12-01T01:00:00\.000Z/);
+});
+
+test('harvest refuses a bad date without a traceback', () => {
+  const r = run('harvest', '--since', '12/1');
+  assert.notEqual(r.status, 0);
+  assert.doesNotMatch(r.stderr, /Traceback/);
 });

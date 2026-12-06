@@ -114,7 +114,7 @@ const perf = await page.evaluate(() => {
   try { const L = window.__traffic; ledger = Array.isArray(L) ? { n: L.length, sample: L.slice(0, 3) } : L ? { keys: Object.keys(L).slice(0, 10) } : null; } catch {}
   return { domContentLoaded: nav && Math.round(nav.domContentLoadedEventEnd), load: nav && Math.round(nav.loadEventEnd),
     heapMB: mem, trafficKeys: keys, ledgerSummary: ledger ? JSON.stringify(ledger).slice(0, 400) : null,
-    view: (window.__shell && window.__shell.view) || null, title: document.title };
+    view: (window.__app && window.__app.view) || null, title: document.title };
 }).catch(e => ({ err: e.message }));
 await browser.close(); server.close();
 

@@ -8,7 +8,8 @@ web-tools-private research/2026-11-22-doc-catalog-codes/README.md, Codes).
     position      python/doc-placement.py, bucket() with research()
     edit          `git check-attr edit`, one --stdin call per repo
     approval      skills/hooks/governing-docs.py, documentation()
-    program       .web-tools.json programs[].governs, the program-files.sh test
+    program       .web-tools.json programs[].watches from every checkout present,
+                  read by skills/programs/watches.py, as program-files.sh reads it
     folder_kind   FOLDER_RULES below, the one rule set this script adds
     role_by_path  ROLE_RULES below: what the path decides; blank means reading does
     links_in      other tracked files in the five repos whose Markdown links or
@@ -99,6 +100,7 @@ def load(path, name):
 
 dp = load(os.path.join(HERE, "doc-placement.py"), "doc_placement")
 gd = load(os.path.join(HERE, "..", "skills", "hooks", "governing-docs.py"), "governing_docs")
+wa = load(os.path.join(HERE, "..", "skills", "programs", "watches.py"), "watches")
 
 
 def manifest(root):
@@ -133,13 +135,15 @@ class Repo:
         self.projects = [p["path"].strip("/") for p in m.get("projects") or []
                          if isinstance(p, dict) and isinstance(p.get("path"), str)]
         self.programs = [p for p in m.get("programs") or [] if isinstance(p, dict)]
+        self.slug = wa.slug(self.root)
+        # Every present checkout's programs as (name, watched pairs), set by
+        # main(): a program declared in one repo may watch another's files.
+        self.watchers = []
         self.attrs = {}
         self.cache = {}
 
     def program(self, rel):
-        covers = lambda g: isinstance(g, str) and (rel == g or (g.endswith("/") and rel.startswith(g)))
-        return ";".join(p.get("name") or "" for p in self.programs
-                        if any(covers(g) for g in p.get("governs") or []))
+        return ";".join(name for name, pairs in self.watchers if wa.match(pairs, self.slug, rel) is not None)
 
     def row(self, rel, links):
         position = dp.bucket(rel, self.declared)
@@ -238,6 +242,9 @@ def main(argv):
         print(f"doc-catalog: no {opts['repo']} checkout under {parent}", file=sys.stderr)
         return 2
     repos = {n: Repo(roots[n], n) for n in present}
+    watchers = [(p.get("name") or "", wa.watched(p, r.slug)) for r in repos.values() for p in r.programs]
+    for r in repos.values():
+        r.watchers = watchers
 
     if lookups:
         wanted = []
