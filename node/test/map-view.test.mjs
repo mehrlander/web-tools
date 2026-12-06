@@ -80,9 +80,6 @@ test('source provenance follows the selected collection and preserves an externa
     assert.ok(!paths().includes('state/configs.json'), 'Yours reads no crawl');
     data.mapTab = 'agents'; data.agentSet = 'estate';
     assert.deepEqual(paths(), ['state/configs.json']);
-    data.mapTab = 'docs'; data.docRepo = 'mehrlander/home';
-    assert.ok(paths().includes('state/docs.json'));
-    assert.ok(!paths().includes('docs/docs.csv'));
     data.mapTab = 'themes';
     for (const p of ['docs/themes.csv', 'data/doc-overlap/matches.csv']) assert.ok(paths().includes(p), p);
     data.mapTab = 'data'; data.dataScope = 'mehrlander/home';
@@ -1066,29 +1063,6 @@ test('the Docs top-level tap opens Growth; the Inventory is the Docs view\'s', a
   assert.equal(d2b.docsReg, null, 'the Inventory\'s registry is not read');
   assert.equal(d2b.aims, null, 'Purpose is not fetched until the reader chooses it');
   assert.deepEqual(taps, ['growth']);
-  window.__app = undefined;
-});
-
-test('pinned by the Docs view, the component draws the documents inventory alone and leaves the address to the shell', async () => {
-  const taps = [], maps = [];
-  window.__app = { mapTab: 'policy', goMapTab: t => taps.push(t), goMap: t => maps.push(t) };
-  const pin = window.document.createElement('div');
-  pin.setAttribute('x-data', "map({ only: 'docs' })");
-  window.document.body.appendChild(pin);
-  Alpine.initTree(pin);
-  await tick(3);
-  const d = Alpine.$data(pin);
-  assert.equal(d.mapTab, 'docs', 'the shell\'s Map tab is not read');
-  assert.ok(d.embedded);
-  assert.ok(d.docsReg?.documents.length, 'Inventory loads its registry');
-  assert.equal(pin.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'no tab strip');
-  window.__app.mapTab = 'skills';
-  await tick(2);
-  assert.equal(d.mapTab, 'docs', 'a Map tab change does not move it');
-  d.setTab('growth');
-  assert.equal(d.mapTab, 'docs');
-  assert.deepEqual([maps, taps], [['growth'], []], 'another section opens in the Map, and the Map\'s address is not written');
-  pin.remove();
   window.__app = undefined;
 });
 

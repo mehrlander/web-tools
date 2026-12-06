@@ -21,6 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, writeCsv } from '../../../node/build/registries-load.mjs';
 import { loadKit } from '../../../node/build/kit-shim.mjs';
+import { privateRoot } from '../../../node/private-root.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hub = path.resolve(here, '../../..');
@@ -47,7 +48,7 @@ const declared = (repo, root) => {
   return list.filter(p => p && p.name).map(p => ({ name: p.name, watches: RepoAddress.watches(p, repo) }));
 };
 const programs = [...declared('mehrlander/web-tools', hub),
-  ...declared('mehrlander/web-tools-private', path.resolve(hub, '../web-tools-private'))];
+  ...declared('mehrlander/web-tools-private', privateRoot || path.resolve(hub, '../web-tools-private'))];
 
 export function projectOf(loc) {
   const m = /^mehrlander\/home:projects\/([^/]+)\//.exec(loc);
@@ -63,7 +64,7 @@ export function programOf(loc, progs = programs) {
 const rows = parseCsv(readFileSync(FILE, 'utf8'));
 const problems = [];
 const fresh = rows.map(r => {
-  const want = { ...r, project: projectOf(r.path), program: programOf(r.path) };
+  const want = { ...r, project: projectOf(r.path), program: programs.length ? programOf(r.path) : (r.program || '') };
   for (const c of ['project', 'program']) {
     if ((r[c] || '') !== want[c]) problems.push(`${r.item}: ${c} is "${r[c] || ''}", measured "${want[c]}"`);
   }
