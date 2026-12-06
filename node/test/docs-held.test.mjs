@@ -166,32 +166,32 @@ test('the top-folder pills are drawn from the facet declaration and narrow the l
   await tick();
 });
 
-test('the grouping rides in the Calls address, the browser\'s choice only the default', async () => {
+test('the grouping rides in the Docs address, the browser\'s choice only the default', async () => {
   const synced = [];
-  window.__app = { view: 'calls', waitingGroup: '', syncUrl: () => synced.push(window.__app.waitingGroup) };
+  window.__app = { view: 'docs', docsGroup: '', syncUrl: () => synced.push(window.__app.docsGroup) };
   data.setGroup('branch');
-  assert.equal(window.__app.waitingGroup, 'branch', 'the toggle writes the address');
+  assert.equal(window.__app.docsGroup, 'branch', 'the toggle writes the address');
   assert.deepEqual(synced, ['branch'], 'and the shell restamps it');
   assert.equal(window.localStorage.getItem('web-tools:docs-held:group'), 'branch', 'kept as the default too');
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-group', { detail: { group: 'folder' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-group', { detail: { group: 'folder' } }));
   assert.equal(data.group, 'folder', 'an address naming a grouping switches the mounted list');
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-group', { detail: { group: 'inquiry' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-group', { detail: { group: 'inquiry' } }));
   assert.equal(data.group, 'folder', 'the Calls view\'s own grouping leaves the list as it is');
   data.setGroup('branch,folder');
-  assert.equal(window.__app.waitingGroup, 'branch,folder', 'two levels in the address, outer first');
+  assert.equal(window.__app.docsGroup, 'branch,folder', 'two levels in the address, outer first');
   data.setGroup('none');
-  assert.equal(window.__app.waitingGroup, 'none', 'flat written as none');
+  assert.equal(window.__app.docsGroup, 'none', 'flat written as none');
   data.setGroup('branch');
   // A list mounted on an address that names one follows the address, not the browser.
   window.localStorage.setItem('web-tools:docs-held:group', 'folder');
-  window.__app.waitingGroup = 'branch';
+  window.__app.docsGroup = 'branch';
   const two = window.document.createElement('div');
   two.setAttribute('x-data', 'docsHeld(window.cfg)');
   window.document.body.append(two);
   Alpine.initTree(two);
   assert.equal(Alpine.$data(two).group, 'branch');
   // With none in the address, the browser's choice.
-  window.__app.waitingGroup = '';
+  window.__app.docsGroup = '';
   const three = window.document.createElement('div');
   three.setAttribute('x-data', 'docsHeld(window.cfg)');
   window.document.body.append(three);

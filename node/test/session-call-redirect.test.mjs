@@ -85,7 +85,7 @@ test('an address naming a call goes to the Calls view on its tab, at the call, h
 test('a documentation call lands on Docs, and the name may be the whole id or the older `call` key', async () => {
   const d = mountAt('id=c0ffee01&call=c0ffee01-readme');
   assert.ok(await until(() => !!d()._leftFor));
-  assert.deepEqual([d()._leftFor], ['../app/?view=calls&tab=docs&item=c0ffee01-readme&session=c0ffee01']);
+  assert.deepEqual([d()._leftFor], ['../app/?view=docs&item=c0ffee01-readme&session=c0ffee01']);
 });
 
 test('a call the store no longer holds still goes to the view, which picks its tab', async () => {
