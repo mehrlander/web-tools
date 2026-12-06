@@ -58,5 +58,5 @@ the owner, in the reply, each errand's title and outcome.
 
 **`next` also prints tickets**, the owner's own requests
 ([errands/README.md, "Tickets"](https://github.com/mehrlander/web-tools-private/blob/main/errands/README.md#tickets)),
-each with the steps its taker follows (a `ticket/<id>` branch and a draft pull request) and the command that closes it. When the repository a
+each with the steps its taker follows: a `ticket/<id>` branch and a draft pull request. The taker closes the ticket with that pull request's URL. When the repository a
 ticket is about is not in the session, attach it with `add_repo`.
