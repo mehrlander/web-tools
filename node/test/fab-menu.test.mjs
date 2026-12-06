@@ -670,7 +670,7 @@ test('the probe\'s verbs sit in the panel beside its reading, and only while one
   await d.openProbe();
   await tick(2);
   assert.deepEqual(verbs(),
-    ['Send the capture', 'Hold the trace'], 'Move and Off are gone: leaving the tab is off, the splitter is the way out of the way');
+    ['Hold the trace', 'Snapshot the capture'], 'Move and Off are gone: leaving the tab is off, the splitter is the way out of the way; filing is the Snapshot row\'s');
 
   // Hold, whose glyph is the state: a mirror again, since the kit's flag is a
   // cross-realm read Alpine cannot track.
