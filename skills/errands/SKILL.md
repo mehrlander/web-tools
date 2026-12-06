@@ -11,7 +11,7 @@ The owner's work runs on several machines, listed in [`docs/machines.md`](https:
 
 ## Resources
 
-- **The design and the commands:** web-tools-private [`errands/README.md`](https://github.com/mehrlander/web-tools-private/blob/main/errands/README.md), on [Gemini errands](https://github.com/mehrlander/web-tools-private/blob/main/errands/README.md#gemini-errands), filed with [`errand_runner.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/errand_runner.py), and [agent errands](https://github.com/mehrlander/web-tools-private/blob/main/errands/README.md#agent-errands), filed and taken with [`agent_errand.py`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/tools/agent_errand.py). Each script gives its request format in its docstring.
+- **The design and the commands:** web-tools-private `errands/README.md`. Its "Gemini errands" section covers errands filed with `errand_runner.py`, and its "agent errands" section covers those filed and taken with `agent_errand.py`. Each script gives its request format in its docstring.
 - **Who can do what:** [`docs/run-methods.csv`](https://github.com/mehrlander/web-tools/blob/main/docs/run-methods.csv), a row per run method with the machines it allows and how its output returns.
 - **The record's fields:** [`docs/manifest.md`, Errands](https://github.com/mehrlander/web-tools/blob/main/docs/manifest.md#errands-errandsrequests--errandsresults).
 

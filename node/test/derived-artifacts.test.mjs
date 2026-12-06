@@ -50,7 +50,7 @@ test('the default skill\'s vendored docs match docs/', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'vendor-docs --check failed');
 });
 
-test('docs/house-policies.md and skills/peeves/peeves.md match their lists', () => {
+test('docs/house-policies.md matches its list', () => {
   const r = check(['node/build/lists-md.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'lists-md --check failed');
 });
@@ -60,7 +60,7 @@ test('the h plugin\'s skills match docs/house-policies.md', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'policy-skills --check failed');
 });
 
-test('skills/peeves/peeves.csv matches skills/peeves/peeves.md', () => {
+test('skills/peeves/peeves.csv matches lists/peeves.json', () => {
   const r = check(['node/build/peeves-csv.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'peeves-csv --check failed');
 });
