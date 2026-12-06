@@ -61,10 +61,10 @@ test('`call` draws that call\'s edits alone, and `head: false` leaves the head l
 test('`always` draws past the reader\'s switch, which still hides them on a reading', async () => {
   H.setOn(false);
   const box = render();
-  assert.equal((await H.mark(box, DOC, { file, call: 'c1-a', head: false })).count, 0, 'a reading honours the switch');
-  assert.equal((await H.mark(box, DOC, { file, call: 'c1-a', head: false, always: true })).count, 2);
-  H.setOn(true);
-  box.remove();
+  try {
+    assert.equal((await H.mark(box, DOC, { file, call: 'c1-a', head: false })).count, 0, 'a reading honours the switch');
+    assert.equal((await H.mark(box, DOC, { file, call: 'c1-a', head: false, always: true })).count, 2);
+  } finally { H.setOn(true); box.remove(); }
 });
 
 test('a chip\'s decision reaches `onChange` and the draft, and `forget` drops it', async () => {
