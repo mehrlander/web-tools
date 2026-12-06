@@ -153,12 +153,14 @@ export function loadKit(name, { window: w = {}, imports = KIT_IMPORTS, console: 
   // is gh-api.js's base64, on whatever window.GH the test has, or a bare one,
   // and the byte-count rule, window.Traffic.fmtBytes.
   if (!w.RepoAddress && file !== ADDRESS_KIT) new Function('window', readFileSync(ADDRESS_KIT, 'utf8'))(w);
+  if (!w.DocKinds && file !== DOC_KINDS_KIT) new Function('window', readFileSync(DOC_KINDS_KIT, 'utf8'))(w);
   if (file !== TRAFFIC_KIT) withTraffic(w);
   withBase64(w.GH ??= {});
   w.__kitReturn = new Function('window', 'console', src)(w, cons);
   return w;
 }
 const ADDRESS_KIT = path.join(repoRoot, 'lib', 'kits', 'repo-address.js');
+const DOC_KINDS_KIT = path.join(repoRoot, 'lib', 'kits', 'doc-kinds.js');
 const TRAFFIC_KIT = path.join(repoRoot, 'lib', 'kits', 'traffic.js');
 
 // The byte-count rule a view or kit reads at call time (window.Traffic.fmtBytes),
@@ -305,10 +307,10 @@ export function captureAlpineErrors(Alpine) {
 // real dependency goes missing (see the `stub-hides-the-wiring` snag). The
 // address grammar is another: components read window.RepoAddress at call
 // time, since lib/kits/repo-address.js owns the owner/repo[@ref]:path grammar,
-// the assistant prefixes a branch label drops are window.AssistantMark's, a
+// a document's kind is window.DocKinds', the assistant prefixes a branch label drops are window.AssistantMark's, a
 // repository's mark is window.RepoMark's, and every byte count a view shows is
 // window.Traffic.fmtBytes'.
-const STANDING = ['lib/kits/repo-address.js', 'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/repo-mark.js', 'lib/kits/traffic.js'];
+const STANDING = ['lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/kits/repo-mark.js', 'lib/kits/traffic.js'];
 
 // Import the real Alpine, register it on the window, run each component file
 // in the window realm (they hook 'alpine:init'), start Alpine, and let the

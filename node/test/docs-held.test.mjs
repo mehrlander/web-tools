@@ -44,8 +44,8 @@ test('a folder maps to its staging branch as doc-route.py names it', () => {
   const D = window.DocsHeld;
   assert.equal(D.folderBranch('docs/forms'), 'docs/docs.forms');
   assert.equal(D.folderBranch(''), 'docs/root', 'the repo root');
-  assert.equal(D.kindOf('claude/docs/docs.forms'), 'folder', 'a legacy folder branch is still one');
-  assert.equal(D.branchLabel('claude/docs/docs.forms'), 'docs/forms/');
+  assert.equal(D.kindOf('docs/docs.forms'), 'folder');
+  assert.equal(D.kindOf('claude/docs/docs.forms'), 'other', 'the retired prefix is not a folder branch');
   assert.equal(D.kindOf('claude/docs-old-topic'), 'held');
 });
 
@@ -166,32 +166,32 @@ test('the top-folder pills are drawn from the facet declaration and narrow the l
   await tick();
 });
 
-test('the grouping rides in the Calls address, the browser\'s choice only the default', async () => {
+test('the grouping rides in the Docs address, the browser\'s choice only the default', async () => {
   const synced = [];
-  window.__app = { view: 'calls', waitingGroup: '', syncUrl: () => synced.push(window.__app.waitingGroup) };
+  window.__app = { view: 'docs', docsGroup: '', syncUrl: () => synced.push(window.__app.docsGroup) };
   data.setGroup('branch');
-  assert.equal(window.__app.waitingGroup, 'branch', 'the toggle writes the address');
+  assert.equal(window.__app.docsGroup, 'branch', 'the toggle writes the address');
   assert.deepEqual(synced, ['branch'], 'and the shell restamps it');
   assert.equal(window.localStorage.getItem('web-tools:docs-held:group'), 'branch', 'kept as the default too');
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-group', { detail: { group: 'folder' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-group', { detail: { group: 'folder' } }));
   assert.equal(data.group, 'folder', 'an address naming a grouping switches the mounted list');
-  window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-group', { detail: { group: 'inquiry' } }));
+  window.document.dispatchEvent(new window.CustomEvent('web-tools:docs-group', { detail: { group: 'inquiry' } }));
   assert.equal(data.group, 'folder', 'the Calls view\'s own grouping leaves the list as it is');
   data.setGroup('branch,folder');
-  assert.equal(window.__app.waitingGroup, 'branch,folder', 'two levels in the address, outer first');
+  assert.equal(window.__app.docsGroup, 'branch,folder', 'two levels in the address, outer first');
   data.setGroup('none');
-  assert.equal(window.__app.waitingGroup, 'none', 'flat written as none');
+  assert.equal(window.__app.docsGroup, 'none', 'flat written as none');
   data.setGroup('branch');
   // A list mounted on an address that names one follows the address, not the browser.
   window.localStorage.setItem('web-tools:docs-held:group', 'folder');
-  window.__app.waitingGroup = 'branch';
+  window.__app.docsGroup = 'branch';
   const two = window.document.createElement('div');
   two.setAttribute('x-data', 'docsHeld(window.cfg)');
   window.document.body.append(two);
   Alpine.initTree(two);
   assert.equal(Alpine.$data(two).group, 'branch');
   // With none in the address, the browser's choice.
-  window.__app.waitingGroup = '';
+  window.__app.docsGroup = '';
   const three = window.document.createElement('div');
   three.setAttribute('x-data', 'docsHeld(window.cfg)');
   window.document.body.append(three);
@@ -199,4 +199,26 @@ test('the grouping rides in the Calls address, the browser\'s choice only the de
   assert.equal(Alpine.$data(three).group, 'folder');
   Alpine.destroyTree(two); Alpine.destroyTree(three); two.remove(); three.remove();
   delete window.__app;
+});
+
+test('a row marks its document\'s kind and goes by its bare name, the file name where a folder head names it', async () => {
+  const row = (id) => el.querySelector('[data-docs-row="' + id + '"]');
+  const shown = (id) => row(id).querySelector('[data-docs-name]').textContent;
+  const mark = (id) => row(id).querySelector('[data-docs-kind]');
+  data.setGroup('none');
+  await tick();
+  assert.equal(mark('c4').dataset.kind, 'skills');
+  assert.equal(mark('c4').getAttribute('data-title-tip'), 'Skill', 'the mark names the kind in words');
+  assert.equal(mark('c4').getAttribute('data-title-tip-lead'), 'skills/x/SKILL.md', 'the path leads the tip');
+  assert.equal(shown('c4'), 'x', 'flat, a skill goes by its folder\'s name');
+  assert.doesNotMatch(shown('c4'), /skill/i, 'and not by the word');
+  assert.equal(mark('c1').dataset.kind, 'readmes');
+  assert.equal(shown('c1'), 'forms');
+  assert.equal(mark('c2').dataset.kind, 'docs');
+  assert.equal(shown('c2'), 'kinds');
+  assert.equal(mark('c3').dataset.kind, 'instructions');
+  data.setGroup('folder');
+  await tick();
+  assert.equal(shown('c1'), 'README.md', 'under its folder\'s head, a README goes by its file name');
+  assert.equal(shown('c2'), 'kinds', 'a document not named by its folder keeps its name');
 });
