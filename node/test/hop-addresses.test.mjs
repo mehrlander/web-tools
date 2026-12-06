@@ -10,7 +10,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { readRows, lands, ungate, relative } from '../render/hops.mjs';
 
-const COLS = ['id', 'address', 'handed_by', 'redirect', 'expect_loads', 'expect_final', 'condition'];
+const COLS = ['id', 'address', 'provenance', 'redirect', 'expect_loads', 'expect_final', 'note'];
 const header = readFileSync(path.join(repoRoot, 'docs/hop-addresses.csv'), 'utf8').split(/\r?\n/)[0];
 const rows = readRows();
 const fileOf = (address) => {
@@ -22,7 +22,7 @@ test('the registry has its columns and unique ids', () => {
   assert.deepEqual(header.split(','), COLS);
   assert.ok(rows.length >= 10);
   assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
-  for (const r of rows) for (const c of ['id', 'address', 'handed_by', 'redirect', 'expect_loads', 'expect_final']) assert.ok(r[c], `${r.id}: ${c} is blank`);
+  for (const r of rows) for (const c of ['id', 'address', 'provenance', 'redirect', 'expect_loads', 'expect_final']) assert.ok(r[c], `${r.id}: ${c} is blank`);
 });
 
 test('every address and every landing names a file in the tree', () => {
@@ -41,7 +41,7 @@ test('the redirect kind agrees with the expected loads and the condition', () =>
     // leaves at load or after its data costs at least the hop.
     if (r.redirect === 'none' || r.redirect === 'close') assert.equal(r.expect_loads, '1', r.id);
     else assert.ok(+r.expect_loads >= 2, r.id);
-    if (r.redirect !== 'none') assert.ok(r.condition, `${r.id}: a page that leaves says when`);
+    if (r.redirect !== 'none') assert.ok(r.note, `${r.id}: a page that leaves says when`);
   }
 });
 
