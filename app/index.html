@@ -2772,15 +2772,15 @@ const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // 2026-10-12, when the sentences left the tops of the tabs for one front door.
 const MAP_HOME = 'overview';
 // The Map subviews' own sub-addresses (lib/alpineComponents/map.js,
-// syncCtxAddress, syncSetAddress, syncGrowthAddress and syncPolicyAddress),
-// each key with the tab it belongs to: Context's grouping, sort, question and
-// source, Set's question, Growth's corpus, the Policies tab's entry, and the
-// skill, agent, document and script the Skills, Agents, Docs and Automation
-// tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
+// syncCtxAddress, syncSetAddress, syncGrowthAddress, syncPolicyAddress and
+// syncPeeveAddress), each key with the tab it belongs to: Context's grouping,
+// sort, question and source, Set's question, Growth's corpus, the Policies
+// and Peeves tabs' entries, and the skill, agent, document and script the
+// Skills, Agents, Docs and Automation tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
 // `doc` is the documents inventory's, which is the Docs view's Documents tab
 // (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
-                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents',
+                      growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', agent: 'agents',
                       doc: 'docs', tool: 'harness' };
 // The Map tabs that mark one item by name, and the address key each uses.
 const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool' };
@@ -10261,7 +10261,9 @@ function app(){ return {
     }, this.dockMenuRow];
   },
   // The Dock row: one label and an icon button per orientation, the shape of
-  // the launcher's Panel row (a contributed row's `buttons`, fab.js). Closed,
+  // a contributed row's `buttons` (fab.js). `place: 'radial'` puts it on the
+  // launcher's tap ring rather than its long-press menu, one circle per
+  // button, since docking is about where things stand. Closed,
   // it docks Front, the default; open, the label closes whatever is docked
   // and the buttons move it. The pressed button is the orientation in force,
   // and a tap on it closes the dock, as a pressed toggle turns off. Beside is
@@ -10280,6 +10282,7 @@ function app(){ return {
       };
     };
     return {
+      place: 'radial',
       label: open ? 'Undock' : 'Dock',
       icon: open ? 'ph-x-square' : 'ph-columns',
       title: open ? 'Close the ' + t + ' dock' : 'Dock ' + t + ' beside or below the view',

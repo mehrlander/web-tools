@@ -333,7 +333,9 @@ test('the press it consumed does not eat the NEXT ordinary tap', async () => {
   assert.equal(d._lpFired, false, 'a fresh press starts unspent');
   d._clearLongPress();
   d.onUp({});
-  assert.equal(d.open, true, 'so the next tap still opens the drawer');
+  assert.equal(d.radial, true, 'so the next tap still opens the ring');
+  d.tap(null);
+  assert.equal(d.open, true, 'and a second tap the drawer');
 });
 
 // ── The aim rows ───────────────────────────────────────────────────────────
@@ -633,14 +635,16 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   d.fabMenu = false;
 });
 
-test('the launcher menu carries one Panel row, its three buttons wired to the methods that open each tab', () => {
+test('the launcher menu carries one Look row, and the probe and the floor panel are on the tap ring', () => {
   // The row and the methods are two files apart in review and one tap apart in
   // use: a renamed method leaves a button that looks right and does nothing.
   const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
   assert.match(src, /fabMenu = false; openPeek\(\)/, 'Peek opens its tab');
-  assert.match(src, /fabMenu = false; openProbe\(\)/, 'Probe opens its tab');
   assert.match(src, /fabMenu = false; openComment\(\)/, 'Comment opens its tab');
-  assert.match(src, /fabMenu = false; openPanel\(\)/, 'and the label opens the panel');
+  assert.doesNotMatch(src, /fabMenu = false; openProbe\(\)/, 'the probe left the long press');
+  assert.doesNotMatch(src, /fabMenu = false; openPanel\(\)/, 'and so did the floor panel');
+  assert.match(src, /run: \(\) => this\.openProbe\(\)/, 'the ring\'s probe circle arms it');
+  assert.match(src, /this\.closeFloor\(\) : this\.openPanel\(\)/, 'and its floor circle opens the panel');
   assert.doesNotMatch(src, /x-text="probeOn|:class="probeOn/,
     'bound to the live cross-realm read, the pressed state renders once and then lies');
 });
@@ -835,12 +839,17 @@ test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap 
   assert.equal(d.fabMenu, true);
   assert.equal(d.open, false);
 
-  // The gesture the launcher exists for is untouched: press, release, drawer.
+  // The gesture the launcher exists for is untouched: press, release, the
+  // tap's ring, and a second tap for the drawer.
   d.open = false; d.fabMenu = false;
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
   await tick(2);
-  assert.equal(d.open, true, 'a left tap still opens the drawer');
+  assert.equal(d.radial, true, 'a left tap opens the ring');
+  sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
+  sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
+  await tick(2);
+  assert.equal(d.open, true, 'and a second the drawer');
   assert.equal(d.fabMenu, false);
 });
 
@@ -1087,7 +1096,7 @@ test('the menu offers the walkthroughs a page declares, and a row starts one', a
 // A page that declares a walkthrough shows a badge on the launcher, top-left,
 // and a tap on it starts the first one; the Form row's Basic brings the
 // launcher back to rest from any other form.
-test('the walkthrough badge offers a declared walkthrough, and Basic returns the launcher to rest', async () => {
+test('the walkthrough badge offers a declared walkthrough, hidden while the launcher wears the pad', async () => {
   const decl = doc.createElement('script');
   decl.type = 'application/json';
   decl.id = 'look-walkthroughs';
@@ -1114,18 +1123,9 @@ test('the walkthrough badge offers a declared walkthrough, and Basic returns the
     assert.equal(JSON.stringify(started), JSON.stringify([{ say: 'Welcome' }]), 'a tap starts it');
     d.raisePad(); await tick(2); await settle();
     assert.equal(badge.style.display, 'none', 'hidden while the launcher wears the pad');
-    d.fabMenu = true; await tick(2);
-    const basic = host.querySelector('[data-fab-basic]');
-    assert.equal(basic.getAttribute('aria-pressed'), 'false', 'Basic is not the form in force');
-    basic.click(); await tick(2);
-    assert.equal(d.padOn, false, 'Basic takes the pad off');
-    d._lookDoc = doc; d.lookSlot = { left: 10, top: 10 }; await tick(2);
-    d.basicForm(); await tick(2);
-    assert.equal(stopped, 1, 'and ends a walkthrough the launcher stands in');
-    d._lookDoc = null; d.lookSlot = null;
-    d.hide(); await tick(2);
-    d.basicForm(); await tick(2);
-    assert.equal(d.tuckNow, false, 'and brings it out of the corner');
+    d.tap(null); await tick(2);
+    assert.equal(d.padOn, false, 'a tap takes the pad off');
+    assert.equal(host.querySelector('[data-fab-basic]'), null, 'Basic left the menu with Form');
     decl.remove();
     d.readPageWalks(); await tick(2); await settle();
     assert.equal(badge.style.display, 'none', 'a page with no walkthrough shows no badge');

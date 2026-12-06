@@ -229,9 +229,10 @@ def report(repo, prog, since):
         by_repo.setdefault(r, []).append(p)
     charter_path = f"{prog['path']}/README.md"
     charter = f"{me}:{charter_path}"
-    # A program that moved folders keeps its notes: a note addressed to the
-    # charter under a folder `formerly` names counts as addressed to this one.
-    charters = {charter} | {f"{me}:{old.rstrip('/')}/README.md" for old in prog.get("formerly") or []}
+    # A program that moved keeps its notes: a note addressed to the charter
+    # under a folder `formerly` names, or at the repository its declaration
+    # moved from, counts as addressed to this one (watches.charters).
+    charters = {charter, *watches.charters(prog, me)}
     subjects = charters | {f"{r}:{p}" for r, p in pairs}
 
     def about_program(locator):

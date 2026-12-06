@@ -305,7 +305,7 @@ token:
   taken when the owner tells a session on that machine to look for errands
   left for Claude. Codex files it with `sessions/tools/agent_errand.py --agent
   claude` in web-tools-private, and the session follows the
-  [`claude-errands`](../skills/claude-errands/SKILL.md) skill.
+  [`errands`](../skills/errands/SKILL.md) skill.
 - **`agent-ticket`** (no venue) is the owner's request for a change, which
   the Gemini daemon, Claude or Codex may take, as `run.args.open_to` allows.
   The viewer's Submit ticket files one. How a taker works a ticket and hands

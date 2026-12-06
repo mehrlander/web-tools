@@ -74,6 +74,26 @@ def match(pairs, repo, rel):
     return max(hits, key=len) if hits else None
 
 
+# The repository a declaring repository's programs were declared in before.
+# PR #1874 moved the program folders and their declarations from web-tools to
+# web-tools-private; the notes store is append-only, so a note addressed to a
+# charter's old public address still belongs to that charter.
+# lib/alpineComponents/program.js (CHARTER_MOVED_FROM) holds the same alias.
+CHARTER_MOVED_FROM = {"mehrlander/web-tools-private": "mehrlander/web-tools"}
+
+
+def charters(prog, repo):
+    """Every address a note on the program's charter may carry, the current one
+    first: README.md of its folder (`path`) and of each folder `formerly` names,
+    in the declaring repository `repo` and in the one CHARTER_MOVED_FROM gives."""
+    if not isinstance(prog, dict):
+        return []
+    folders = [prog.get("path"), *(prog.get("formerly") or [])]
+    folders = [f.strip("/") for f in folders if isinstance(f, str) and f.strip("/")]
+    repos = [repo, *([CHARTER_MOVED_FROM[repo]] if repo in CHARTER_MOVED_FROM else [])]
+    return [f"{r}:{f}/README.md" for r in repos for f in folders]
+
+
 def slug(root):
     """A checkout's owner/repo from its origin, else its folder's name."""
     try:
