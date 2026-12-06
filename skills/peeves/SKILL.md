@@ -5,7 +5,19 @@ description: "The owner's pet peeves: a numbered list (peeves.csv beside this fi
 
 # Pet peeves
 
-Each peeve names a behavior the owner has corrected an assistant for repeatedly, stated so a reviewer can check work against it. [`lists/peeves.json`](../../lists/peeves.json) is the list, one item per peeve. Sessions propose changes to the list. The owner makes the changes. [`peeves.csv`](peeves.csv) is written from the list. The Map view's [Peeves tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves) shows the list. Adding `&peeve=P05` to the Peeves tab's address opens one entry. The CSV's columns that need a gloss:
+Each peeve names a behavior the owner has corrected an assistant for repeatedly, stated so a reviewer can check work against it.
+
+## Resources
+
+- **The list:** [`lists/peeves.json`](../../lists/peeves.json), one item per peeve. Sessions propose changes to it. The owner makes them.
+- **The CSV:** [`peeves.csv`](peeves.csv), written from the list by [`peeves-csv.mjs`](../../node/build/peeves-csv.mjs). The critic agents read it.
+- **The view:** the Map view's [Peeves tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves). Adding `&peeve=P05` to its address opens one entry.
+- **The evidence:** web-tools-private [`sessions/peeves/evidence.csv`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/peeves/evidence.csv), the owner's quotes behind each row, kept out of this skill because it travels publicly.
+- **The reviewers:** the [peeves-critic](../agents/peeves-critic.md) agent checks work against the list, and [owner-proxy](../agents/owner-proxy.md) uses it to predict the owner's view.
+
+## Columns
+
+The CSV's columns that need a gloss:
 
 | Column | Holds |
 | --- | --- |
@@ -15,7 +27,7 @@ Each peeve names a behavior the owner has corrected an assistant for repeatedly,
 | `status` | active or guidance; the Map shows active entries in one list |
 | `merged_into` | the retained peeve ID when this row supplies examples, references and evidence to a consolidation |
 
-The owner's quotes behind each row are in web-tools-private `sessions/peeves/evidence.csv`, kept out of this skill because it travels publicly. Original IDs remain stable. Merged rows keep their historical wording; review the retained entry and its contributing examples together. Guidance rows hold contextual working requirements. The Map's session bar uses the largest source estimate for a consolidation, since the source estimates can overlap.
+Original IDs remain stable. Merged rows keep their historical wording; review the retained entry and its contributing examples together. Guidance rows hold contextual working requirements. The Map's session bar uses the largest source estimate for a consolidation, since the source estimates can overlap.
 
 ## Using it
 
