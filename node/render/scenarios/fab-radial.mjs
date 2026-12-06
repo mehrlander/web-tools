@@ -10,7 +10,10 @@
 // (entered short of the edge), zone-bottom-rest.png (left resting there),
 // tap-floor-before.png and tap-floor-after.png (a tap closes the floor panel),
 // zone-right-entry.png and zone-right-reentry.png (entry opens the sidebar,
-// re-entry closes it), then menu.png and ring.png. The script logs what each state read, and throws where a
+// re-entry closes it), then menu.png (the long press, no Look row),
+// notes-tab.png (the Note row's page aim on the Notes tab) and ring.png. The
+// ring step throws if a circle leaves the window or lands on another, so a
+// run at --width 1280 checks the app's wide ring (Dock beside and below). The script logs what each state read, and throws where a
 // state did not arrive.
 
 import path from 'node:path';
@@ -96,7 +99,21 @@ export default async function (page) {
     .filter(s => s.offsetParent).map(s => s.textContent.trim()).filter(Boolean));
   console.log('long-press rows:', JSON.stringify(menu));
   if (!(await state()).fabMenu) throw new Error('the long press did not raise the menu');
+  if (await page.locator('[data-fab-panel-row]').count()) throw new Error('the Look row is still in the long press');
   await shot('menu.png');
+
+  // The Note row's page aim opens the Notes tab on the plain composer.
+  await page.click('[x-show="fabMenu"] [aria-label="Note the page"]');
+  await page.waitForSelector('[data-fab-bottom] [data-fab-note-ta]', { state: 'visible', timeout: 5000 });
+  await page.waitForTimeout(400);
+  const notes = await page.evaluate(() => {
+    const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
+    const pill = document.querySelector('[data-fab-bottom-tabs] [aria-selected="true"]');
+    return { bottom: d.bottom, view: d.notesView, pill: pill && pill.textContent.trim() };
+  });
+  console.log('notes tab:', JSON.stringify(notes));
+  if (notes.bottom !== 'notes' || notes.view !== 'compose' || !/^Notes/.test(notes.pill || '')) throw new Error('the page aim did not open the Notes tab on its composer: ' + JSON.stringify(notes));
+  await shot('notes-tab.png');
   await reset();
 
   // 4. The ring: one tap. Left up for the harness's own shot.
@@ -107,5 +124,18 @@ export default async function (page) {
     .map(b => { const r = b.getBoundingClientRect(); return `${b.dataset.fabRadialItem}@${Math.round(r.x)},${Math.round(r.y)}`; }));
   console.log('ring:', JSON.stringify(await state()), JSON.stringify(ring));
   if (!(await state()).radial) throw new Error('a tap did not open the ring');
+  // Every circle inside the window and clear of every other, at this width.
+  const clash = await page.evaluate(() => {
+    const rs = [...document.querySelectorAll('[data-fab-radial-item]')].map(b => ({ k: b.dataset.fabRadialItem, r: b.getBoundingClientRect() }));
+    const out = rs.filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).map(x => x.k + ' outside');
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+      const a = rs[i].r, b = rs[j].r;
+      if (Math.hypot(a.x - b.x, a.y - b.y) < a.width - 0.5) out.push(rs[i].k + ' on ' + rs[j].k);
+    }
+    return { keys: rs.map(x => x.k), out };
+  });
+  console.log('ring circles:', JSON.stringify(clash));
+  if (!clash.keys.includes('peek')) throw new Error('the ring has no Peek circle');
+  if (clash.out.length) throw new Error('ring circles collide: ' + clash.out.join(', '));
   await shot('ring.png');
 }

@@ -504,7 +504,7 @@ test('each row arms its own aim on the kit, and turns the annotator on first', a
   window.Annotate = {
     enabled: false,
     // Every aim goes through openAnnotate now, since the card lives in the
-    // floor panel's Comment tab and an aim taken with it shut has to open it; the kit's
+    // floor panel's Notes tab and an aim taken with it shut has to open it; the kit's
     // enable is idempotent for one document and one host, as this one is.
     enable(o) { hosts.push(o && o.host); if (!this.enabled) calls.push('enable'); this.enabled = true; },
     notePage(o) { calls.push('page:' + JSON.stringify(o)); },
@@ -516,8 +516,8 @@ test('each row arms its own aim on the kit, and turns the annotator on first', a
   const d = await mountFab();
   try {
     await d.annAim('page');
-    // A page note is written with the panel up, in the Comment tab's dock.
-    assert.equal(d.bottom, 'comment', 'a page note opens the Comment tab');
+    // A page note is written with the panel up, in the Notes tab's dock.
+    assert.equal(d.bottom, 'notes', 'a page note opens the Notes tab');
     assert.ok(hosts[0] && hosts[0].hasAttribute('data-fab-note-dock') && hosts[0].closest('[data-fab-bottom]'),
       'the card is aimed at the panel\'s dock');
     await d.annAim('pick');
@@ -635,12 +635,14 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   d.fabMenu = false;
 });
 
-test('the launcher menu carries one Look row, and the probe and the floor panel are on the tap ring', () => {
+test('the launcher menu has no Look row: the Note row\'s page aim opens the composer, and Peek, the probe and the floor panel are on the tap ring', () => {
   // The row and the methods are two files apart in review and one tap apart in
   // use: a renamed method leaves a button that looks right and does nothing.
   const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-  assert.match(src, /fabMenu = false; openPeek\(\)/, 'Peek opens its tab');
-  assert.match(src, /fabMenu = false; openComment\(\)/, 'Comment opens its tab');
+  assert.doesNotMatch(src, /data-fab-panel-row|data-fab-panel-peek|openComment/, 'the Look row and Comment are gone');
+  assert.match(src, /fabMenu = false; openNotes\(\)" aria-label="Note the page"/, 'the page aim opens the plain composer');
+  assert.match(src, /fabMenu = false; annAim\('pick'\)/, 'the element aim keeps the annotator');
+  assert.match(src, /key: 'peek'[^\n]*run: \(\) => this\.openPeek\(\)/, 'the ring\'s Peek circle starts Peek');
   assert.doesNotMatch(src, /fabMenu = false; openProbe\(\)/, 'the probe left the long press');
   assert.doesNotMatch(src, /fabMenu = false; openPanel\(\)/, 'and so did the floor panel');
   assert.match(src, /run: \(\) => this\.openProbe\(\)/, 'the ring\'s probe circle arms it');
