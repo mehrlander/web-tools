@@ -95,18 +95,41 @@ def programs_of(root):
     return [p for p in progs if isinstance(p, dict)] if isinstance(progs, list) else []
 
 
+def _sibling_roots(root):
+    """Candidate parent directories that hold sibling checkouts (flat or canonical `<repo>/main`)."""
+    parent = os.path.dirname(root)
+    parents = [parent]
+    base = os.path.basename(root)
+    pbase = os.path.basename(parent)
+    if base == "main":
+        estate = os.path.dirname(parent)
+        if estate and estate != parent:
+            parents.append(estate)
+    elif pbase == "worktrees":
+        estate = os.path.dirname(os.path.dirname(parent))
+        if estate and estate != parent:
+            parents.append(estate)
+    seen = set()
+    candidates = []
+    for base_dir in parents:
+        try:
+            names = sorted(os.listdir(base_dir))
+        except OSError:
+            continue
+        for name in names:
+            for d in (os.path.join(base_dir, name), os.path.join(base_dir, name, "main")):
+                if d not in seen and os.path.isdir(d):
+                    seen.add(d)
+                    candidates.append((name, d))
+    return candidates
+
+
 def checkouts(root):
     """{slug: path} for `root` and each checkout beside it that declares
     programs; `root` wins its own slug."""
     root = os.path.abspath(root)
     found = {slug(root): root}
-    parent = os.path.dirname(root)
-    try:
-        names = sorted(os.listdir(parent))
-    except OSError:
-        names = []
-    for name in names:
-        d = os.path.join(parent, name)
+    for name, d in _sibling_roots(root):
         if d == root or not os.path.exists(os.path.join(d, ".git")) or not programs_of(d):
             continue
         s = slug(d)
@@ -120,8 +143,17 @@ def sibling(root, repo):
     root = os.path.abspath(root)
     if slug(root) == repo:
         return root
-    d = os.path.join(os.path.dirname(root), repo.split("/")[-1])
-    return d if os.path.isdir(d) and slug(d) == repo else checkouts(root).get(repo)
+    short = repo.split("/")[-1]
+    parent = os.path.dirname(root)
+    for d in (
+        os.path.join(parent, short),
+        os.path.join(parent, short, "main"),
+        os.path.join(os.path.dirname(parent), short, "main"),
+        os.path.join(os.path.dirname(os.path.dirname(parent)), short, "main"),
+    ):
+        if os.path.isdir(d) and slug(d) == repo:
+            return d
+    return checkouts(root).get(repo)
 
 
 def declarations(root):

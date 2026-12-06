@@ -163,14 +163,12 @@ test('a staging ref that changes the document holds it: right there, wrong elsew
   } finally { s.done(); }
 });
 
-test('a legacy claude/docs/ staging ref still holds the document it changes', () => {
+test('a claude/docs/ branch, the retired prefix, holds nothing', () => {
   const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs/docs': { [DOC]: 'y' } } });
   try {
-    const away = s.run([DOC, '--branch', 'claude/other']);
-    assert.equal(away.status, 1);
-    assert.match(away.out, /claude\/docs\/docs already holds it\. Edit it there, not on claude\/other/);
-    const there = s.run([DOC, '--branch', 'claude/docs/docs']);
-    assert.equal(there.status, 0, there.out);
+    const r = s.run([DOC, '--branch', 'claude/docs/docs']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /No branch holds it yet\. Stage the edit on docs\/docs/);
   } finally { s.done(); }
 });
 

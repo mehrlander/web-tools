@@ -1,4 +1,4 @@
-// Drive the FAB's bottom panel through its three menu buttons: the launcher
+// Drive the FAB's floor panel through its three menu buttons: the launcher
 // menu with its Panel row, then Peek, Probe and Comment, each opened from that
 // row. FAB_SHOT picks where it stops: menu, peek, probe, all (Peek, then Probe)
 // or comment (default). Every probe or comment run checks that the panel

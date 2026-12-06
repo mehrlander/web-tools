@@ -1,6 +1,6 @@
 // tracker/assessments/ holds dated tracker-assessment records: authored
 // judgment about the tracker as a whole, anchored to a commit of main
-// (TRACKER.md, "The assessment record"). The tracker-assessment/1 contract is
+// (skills/tasks/SKILL.md, "Assessment"). The tracker-assessment/1 contract is
 // four required keys; every other section is authored and deliberately
 // unchecked, the record-level analogue of an open tag. So this gate holds only
 // the identity convention and the required keys. Nothing here checks that the
