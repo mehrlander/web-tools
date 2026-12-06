@@ -98,6 +98,7 @@ node/render/scenarios/annotate-triple-tap.mjs,"the buffer scrolled to its newest
 node/render/scenarios/annotate-units-demo.mjs,"the two unit modes, element pick and region drag, driven through real pointer events",node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/app-deck-subject.mjs,"the app's branch deck naming the document a slide is showing, two levels down: a real fab adopting it, and the drilled file deck taking the subject and handing it back",node/render/scenarios,115,driver,,no,no,no
 node/render/scenarios/app-dock-drag.mjs,,node/render/scenarios,53,driver,,no,no,no
+node/render/scenarios/app-dock-head.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/app-dock-tab-drag.mjs,,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
