@@ -12,7 +12,7 @@ must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-27 by a skill, 45 by a page or component. The remaining 51 are
+29 by a skill, 43 by a page or component. The remaining 51 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/

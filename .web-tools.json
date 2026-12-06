@@ -145,6 +145,7 @@
         "skills/user-calls/",
         "skills/work-caster/",
         "skills/claude-errands/",
+        "skills/errands/",
         "docs/harness.csv",
         "docs/harness-tools.csv",
         "docs/harness-limits.csv",
