@@ -136,8 +136,10 @@ test('the second key rides along, for the views that carry one', () => {
     ['calls', (s) => { s.waitingGroup = 'inquiry'; }, 'group', 'inquiry'],
     ['docs', (s) => { s.docsCall = 'd0c5e001-readme'; }, 'item', 'd0c5e001-readme', (r) => r.docsCall],
     ['docs', (s) => { s.docsGroup = 'branch'; }, 'group', 'branch'],
-    ['docs', (s) => { s.docsTab = 'documents'; }, 'tab', 'documents'],
-    ['docs', (s) => { s.docsTab = 'documents'; s.mapCtx = { ...s.mapCtx, doc: 'docs/APP.md' }; }, 'doc', 'docs/APP.md'],
+    ['docs', (s) => { s.docsPicks = { held: 'all', in: '', watch: '' }; }, 'held', 'all'],
+    ['docs', (s) => { s.docsPicks = { held: '', in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
+    ['docs', (s) => { s.docsPicks = { held: 'unheld', in: '', watch: 'content' }; }, 'watch', 'content'],
+    ['docs', (s) => { s.docsCall = 'doc:mehrlander/web-tools:docs/APP.md'; }, 'item', 'doc:mehrlander/web-tools:docs/APP.md', (r) => r.docsCall],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
   ];
@@ -617,13 +619,17 @@ test('an address with a view\'s older record key lands on the record and leaves 
 // (inquiry doc-release-u24wev, phase 1a). An address that asked for it there
 // lands in the Docs view with its other keys; a bare Calls address opens
 // Decisions; and a documentation call named without a tab opens in Docs.
+// The Docs view's Held and Documents tabs became one list the same day: an
+// address naming Documents (or the Map's documents) opens every document,
+// &held=all, with its marked document selected as doc:owner/repo:path.
 test('the old documentation addresses land in the Docs view, keeping their keys', async () => {
   const cases = [
     ['?view=calls&tab=docs&item=d0c5e001-readme&session=d0c5e001', 'held', { docsCall: 'd0c5e001-readme', docsSession: 'd0c5e001' }],
     ['?view=calls&tab=docs&group=branch,folder', 'held', { docsGroup: 'branch,folder' }],
     ['?view=calls&group=folder', 'held', { docsGroup: 'folder' }],
     ['?view=waiting&tab=docs', 'held', {}],
-    ['?view=map&tab=docs&doc=docs/APP.md', 'documents', {}],
+    ['?view=map&tab=docs&doc=docs/APP.md', 'documents', { docsCall: 'doc:mehrlander/web-tools:docs/APP.md' }],
+    ['?view=docs&tab=documents', 'documents', {}],
   ];
   for (const [search, tab, fields] of cases) {
     const { shell: s } = makeShell({ search });
@@ -631,11 +637,14 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
     const url = s.parseUrl();
     assert.deepEqual([url.view, url.tab], ['docs', tab], search);
     await s.routeFromUrl(url);
-    assert.deepEqual([s.view, s.docsTab], ['docs', tab], search + ' opens the Docs view');
+    assert.equal(s.view, 'docs', search + ' opens the Docs view');
+    assert.equal(s.docsPicks.held, tab === 'documents' ? 'all' : '', search + ' picks Held, or every document for Documents');
     for (const [k, v] of Object.entries(fields)) assert.equal(s[k], v, search + ' keeps ' + k);
     const p = s.deepLinkParams(new URLSearchParams());
     assert.equal(p.get('view'), 'docs', search + ' leaves as the Docs view');
-    if (tab === 'documents') assert.equal(p.get('doc'), 'docs/APP.md', 'the marked document rides along');
+    assert.equal(p.has('tab'), false, search + ' leaves without a tab');
+    if (tab === 'documents') assert.equal(p.get('held'), 'all', 'every document rides along as &held=all');
+    if (fields.docsCall) assert.equal(p.get('item'), fields.docsCall, 'the marked document rides along as the item');
   }
   for (const search of ['?view=calls', '?view=calls&group=inquiry', '?view=calls&tab=merge']) {
     const { shell: s } = makeShell({ search });
@@ -649,9 +658,9 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
   assert.equal(s.waitingTab, 'decision', 'a bare Calls address opens Decisions');
   s.userCallIndex = { 'd0c5e001-readme': { id: 'd0c5e001-readme', kind: 'documentation' } };
   s.goWaiting('d0c5e001-readme');
-  assert.deepEqual([s.view, s.docsTab, s.docsCall], ['docs', 'held', 'd0c5e001-readme'], 'a documentation call opens in Docs');
+  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', '', 'd0c5e001-readme'], 'a documentation call opens in Docs');
   s.goMapItem('docs', 'docs/loader.md');
-  assert.deepEqual([s.view, s.docsTab, s.mapCtx.doc], ['docs', 'documents', 'docs/loader.md'], 'a document\'s entry opens in Documents');
+  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', 'all', 'doc:mehrlander/web-tools:docs/loader.md'], 'a document\'s entry opens it among every document');
 });
 
 test('a session\'s tab rides &itemtab= (read from &pane=) and its turn &at=, on Turns alone', () => {

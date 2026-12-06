@@ -35,7 +35,7 @@ stage/1,docs/envelopes/surface.md,none,no,profile,none,no,,"a saved stage as a s
 standoff/1,docs/envelopes/audit.md,none,no,kind,python/annotate/audit-payload.py,yes,audit,"a document's units as offsets, each with a label and a verdict, held to the document's digest"
 surface/2,docs/envelopes/surface.md,docs/envelopes/schemas/surface-v2.schema.json,no,schema,mehrlander/home:projects/text/runs/2026-10-22-doc-survey/build-walkthrough.py,yes,,"a curated, annotated set of cross-repo items presented for a reason"
 swarm/1,python/swarm/swarm.py,none,no,kind,python/swarm/swarm.py,yes,,"a reduction swarm: reader entries over one passage, round by round, with one result per round"
-tracker-assessment/1,docs/TRACKER.md,none,no,schema,skills/tasks/SKILL.md,no,,"authored judgment about a tracker as a whole, at one date"
+tracker-assessment/1,skills/tasks/SKILL.md,none,no,schema,skills/tasks/SKILL.md,no,,"authored judgment about a tracker as a whole, at one date"
 usage/1,mehrlander/web-tools-private:sessions/tools/usage.py,none,no,schema,mehrlander/web-tools-private:sessions/tools/usage.py,no,,"what each prompt of a session cost in tokens, and how much context it left"
 user-call/1,docs/envelopes/user-call.md,none,no,schema,skills/user-calls/user-call.py,yes,,"one question for the owner, with the materials it concerns; the answers sit beside it"
 web-tools-test-measures/1,node/testing/summary.mjs,none,no,schema,node/testing/summary.mjs,no,,"one test run's timing and selection measures with provenance and limits"

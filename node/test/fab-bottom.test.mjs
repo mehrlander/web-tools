@@ -52,13 +52,13 @@ test('the sidebar\'s footer has one button, which opens the floor panel on Front
   }
 });
 
-test('the header names every view as a pill, Front first, under an inverted header', async () => {
+test('the header names every view as a pill, Front first, under a dark blue header', async () => {
   const { d, host } = await mountFab();
   try {
     d.openFloor('console'); await tick(3);
     const head = host.querySelector('[data-fab-bottom-head]');
-    assert.match(head.className, /\bbg-neutral\b/);
-    assert.match(head.className, /\btext-neutral-content\b/);
+    assert.match(head.className, /\bbg-blue-900\b/);
+    assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
     assert.deepEqual(pills.map(p => p.querySelector('span').textContent).slice(0, 4), ['Front', 'Recent', 'Calls', 'Topics']);
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
@@ -187,8 +187,10 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.equal(d.bottom, '', 'a drag to the floor puts it away');
     d.openFloor('front'); await tick(2);
     assert.equal(d.bottomPct, 58, 'and it comes back at the kept height');
-    // The grip takes the arrow keys.
+    // The grip takes the arrow keys, and draws nothing until keyboard focus.
     const grip = head.querySelector('[data-fab-floor-grip]');
+    assert.match(grip.className, /(^|\s)opacity-0(\s|$)/, 'no handle shows on the header');
+    assert.match(grip.className, /\bfocus-visible:opacity-100\b/);
     grip.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     assert.equal(d.bottomPct, 60);
     // A double-click on the header's ground goes back to the default.
