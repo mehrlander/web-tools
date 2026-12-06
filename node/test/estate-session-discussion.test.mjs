@@ -22,7 +22,7 @@ function estate(search = async () => result(['aaaa1111', 'cccc3333', 'dddd4444']
   window.Alpine = Alpine;
   window.TOKEN = 'fixture-token';
   window.gh = { load: async () => {} };
-  window.__shell = { REGISTRY_REPO: 'me/store', sessionTopicSpec: '', sessionListSpec: '',
+  window.__app = { REGISTRY_REPO: 'me/store', sessionTopicSpec: '', sessionListSpec: '',
     goSearch: seed => searches.push(seed), setSessionSearch: seed => stamps.push(seed) };
   window.EstateSearch = { sessions: search };
   window.SessionIndex = {};
@@ -95,10 +95,10 @@ test('Discussion keeps repo, state, topic and ordered list filters strict in lis
   assert.equal(data.sessionStates.find(r => r.key === 'closed').count, 0);
   assert.equal(data.grainRows.length, 0);
   data.sessionStateFilter = '';
-  window.__shell.sessionTopicSpec = 'routing';
+  window.__app.sessionTopicSpec = 'routing';
   assert.deepEqual(ids(data.sessionDeckRows), ['aaaa1111']);
-  window.__shell.sessionTopicSpec = '';
-  window.__shell.sessionListSpec = 'eeee5555,aaaa1111,ffff6666';
+  window.__app.sessionTopicSpec = '';
+  window.__app.sessionListSpec = 'eeee5555,aaaa1111,ffff6666';
   data.sessionScope = 'list';
   assert.deepEqual(ids(data.sessionDeckRows), ['eeee5555', 'aaaa1111']);
   assert.deepEqual(ids(data.grainRows), ['eeee5555', 'aaaa1111']);

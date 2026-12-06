@@ -19,6 +19,7 @@ main,,entities,Entities,entities.html,thumbs/mehrlander/web-tools/pages/entities
 main,,gist-editor,Gist Editor,gist-editor.html,thumbs/mehrlander/web-tools/pages/gist-editor.png,https://github.com/mehrlander/web-tools/blob/main/pages/gist-editor.html,Browse and edit GitHub gists in the browser.
 main,,idea-board,Idea board,idea-board.html,thumbs/mehrlander/web-tools/pages/idea-board.png,https://github.com/mehrlander/web-tools/blob/main/pages/idea-board.html,
 main,,image-board,Image board,image-board.html,thumbs/mehrlander/web-tools/pages/image-board.png,https://github.com/mehrlander/web-tools/blob/main/pages/image-board.html,
+main,,inquiry,Inquiry,inquiry.html,thumbs/mehrlander/web-tools/pages/inquiry.png,https://github.com/mehrlander/web-tools/blob/main/pages/inquiry.html,
 main,,inspection,Inspection,inspection.html,thumbs/mehrlander/web-tools/pages/inspection.png,https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html,
 main,,launcher,Popup Launcher · setup,launcher.html,thumbs/mehrlander/web-tools/pages/launcher.png,https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html,"Popup launcher setup — paste a token, copy out the bookmarklet."
 main,,links,Links,links.html,thumbs/mehrlander/web-tools/pages/links.png,https://github.com/mehrlander/web-tools/blob/main/pages/links.html,"home's bookmarks board: a pinned rail, areas of links, and an area's markdown dossier, all editable in place."

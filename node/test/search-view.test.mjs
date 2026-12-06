@@ -89,7 +89,7 @@ const shell = {
   _opened: [],
   openFile(p) { shell._opened.push(p); },
 };
-window.__shell = shell;
+window.__app = shell;
 
 ANSWER = { hits: [], total: 0 };
 const Alpine = await startAlpine(window, [
@@ -551,7 +551,7 @@ test('the reader opens a file in the mode its type deserves, and falls back on s
   assert.equal(m('md', 400000), 'raw');
 });
 
-test('a bare arrival lists the browsed repo rather than landing on nothing', async () => {
+test('a bare arrival opens Finds, and the first look at Search lists the browsed repo rather than nothing', async () => {
   CALLS = [];
   LEVEL = { dirs: [], files: [{ path: 'a.js', size: 12 }], truncated: false };
   shell.searchSeed = null;
@@ -565,6 +565,10 @@ test('a bare arrival lists the browsed repo rather than landing on nothing', asy
   await tick();
 
   const cold = Alpine.$data(el);
+  assert.equal(cold.tab, 'finds', 'a bare arrival opens on Finds');
+  assert.equal(CALLS.filter(c => c[0] === 'level').length, 0, 'and lists nothing until Search is opened');
+  cold.setTab('search');
+  await tick();
   assert.equal(cold.repo, 'me/browsed');
   assert.equal(cold.ref, 'topic', 'a browsed ref off the default is carried; the default itself is left as ""');
   assert.equal(CALLS.filter(c => c[0] === 'level').length, 1);

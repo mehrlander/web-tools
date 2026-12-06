@@ -237,9 +237,9 @@ Approved), one per documentation file it changes:
 
 
 def routes(root, paths):
-    """doc-route.py's text for each path, and the paths it says are on the
-    wrong branch. A router that cannot load or fails says nothing and blocks
-    nothing."""
+    """doc-route.py's text for each path, and (path, reason) pairs it says are
+    on the wrong branch. A router that cannot load or fails says nothing and
+    blocks nothing."""
     try:
         dr = router()
         co = dr.Checkout(root)
@@ -247,7 +247,7 @@ def routes(root, paths):
     except Exception:
         return "", []
     text = "\n\n".join(dr.text(r) for r in found if r["verdict"] != "not-doc")
-    return text, [r["path"] for r in found if r["verdict"] in ("elsewhere", "double")]
+    return text, [(r["path"], r["verdict"]) for r in found if r["verdict"] in ("elsewhere", "double", "unstaged")]
 
 
 def main(argv):
@@ -298,9 +298,13 @@ def main(argv):
 
     route, misplaced = routes(root, docs + new_docs)
     escaped = {t.rsplit("->", 1)[-1].strip() for t in trailers(msg, "Doc-branch-approved") if "->" in t}
-    misplaced = [p for p in misplaced if p not in escaped]
+    misplaced = [(p, v) for p, v in misplaced if p not in escaped]
     if misplaced:
-        what = "another branch holds " + ", ".join(misplaced[:3])
+        held = [p for p, v in misplaced if v != "unstaged"]
+        if held:
+            what = "another branch holds " + ", ".join(held[:3])
+        else:
+            what = "stage edits on the folder branch for " + ", ".join(p for p, _ in misplaced[:3])
         print(DOC_PROMPT.format(what=what, route=route), file=sys.stderr)
         return 1
 

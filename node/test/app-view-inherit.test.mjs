@@ -73,6 +73,11 @@ test('a view that carries its own lib keeps it, and the app selection does not o
     R + '#gh=' + HUB + '@page-branch:pages/diff-tool.html?lib=view-lib&view=x');
 });
 
+test('a pinned view keeps its branch beside the commit', () => {
+  assert.equal(appViewAddress(home({ ref: '6167b67b', branch: 'claude/x' }), at('', '')),
+    R + '#gh=mehrlander/home@claude/x@6167b67b:projects/p/page.html');
+});
+
 test('an app at main passes no page ref down', () => {
   assert.equal(appViewAddress(wt(), at('main', '')), R + '#gh=' + HUB + ':pages/diff-tool.html');
   assert.equal(appViewAddress(wt(), at('', '')), R + '#gh=' + HUB + ':pages/diff-tool.html', 'the deployed app has no page ref');

@@ -10,7 +10,7 @@ const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
-window.__shell = Alpine.reactive({ mapTab: 'research', _authState: 'public',
+window.__app = Alpine.reactive({ mapTab: 'research', _authState: 'public',
   hasToken(){ return this._authState === 'auth'; } });
 window.history.replaceState({}, '', '?view=map&tab=research&use=codex/research-preview');
 window.TOKEN = '';
@@ -35,7 +35,7 @@ const manifests = {
   'mehrlander/outside': { estate: false, research: [account('research/README.md', 'Excluded')] },
   'mehrlander/gone': null,
 };
-// A program page's reads: the commits that touched each governed path (one
+// A program page's reads: the commits that touched each watched path (one
 // shared by both, so the page joins them by sha), and the notes store.
 const commit = (sha, date, message) => ({ sha, html_url: 'https://github.com/' + hub + '/commit/' + sha,
   commit: { message, committer: { date } } });
@@ -115,7 +115,7 @@ test('public deep link reads the selected hub revision without private requests'
 });
 
 test('auth arrival includes declared member research and preserves the live hub', async () => {
-  window.TOKEN = 'fixture-token'; window.__shell._authState = 'auth';
+  window.TOKEN = 'fixture-token'; window.__app._authState = 'auth';
   await settled();
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home]);
   assert.equal(data.researchAccounts.length, 5);
@@ -155,14 +155,14 @@ test('a declared status rides on the account, and an unknown one invalidates it'
 });
 
 test('a repository on the registry hidden list leaves research, its strip and projects', async () => {
-  window.__shell.estateHidden = [home];
+  window.__app.estateHidden = [home];
   try {
     await tick();
     assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home], 'the read is unchanged');
     assert.deepEqual([...data.researchAccounts.map(r => r.repo)], [hub]);
     assert.ok(!data.researchRepoItems.some(i => i.key === home));
     assert.ok(!data.workProjectGroups.some(g => g.repo === home));
-  } finally { window.__shell.estateHidden = []; }
+  } finally { window.__app.estateHidden = []; }
   await tick();
   assert.equal(data.researchAccounts.length, 5);
 });
@@ -204,7 +204,8 @@ test('Programs lists each declaration on shared columns, with its open tasks fro
   const rows = data.programRows;
   assert.deepEqual([...rows.map(p => p.key)], [hub + ':surfacing'], 'a program without a name is not a row');
   const p = rows[0];
-  assert.equal(p.governs.length, 2);
+  assert.deepEqual([...p.watches.map(w => w.repo + ':' + w.path)], [hub + ':docs/CONVERSATION.md', hub + ':python/showing.py'],
+    '`governs` read as the alias of `watches`, each path in the declaring repo');
   data.programTasks(p); await tick(3);
   assert.equal(data.programTasks(p), 2, 'open rows whose project is the program');
   assert.equal(data.measureName(p.measures[0]), 'closings.json');
@@ -221,7 +222,7 @@ test('Programs lists each declaration on shared columns, with its open tasks fro
 // rather than under the row.
 test("a program's title opens the Program view, and a measure's name opens it on Measures", async () => {
   const opened = [];
-  window.__shell.goProgram = (name, tab) => opened.push([name, tab]);
+  window.__app.goProgram = (name, tab) => opened.push([name, tab]);
   const tip = () => el.querySelector('[data-map-chart-tip]');
   try {
     data.setTab('programs'); await settled();
@@ -229,7 +230,7 @@ test("a program's title opens the Program view, and a measure's name opens it on
     row.querySelector('[data-map-program-open]').click();
     assert.deepEqual(opened.at(-1), ['surfacing', undefined]);
     const flair = [...row.querySelectorAll('[data-map-program-flair]')];
-    assert.deepEqual(flair.map(f => f.dataset.mapProgramFlair), ['governs', 'tasks', 'measures', 'reviewers'], 'one row, in one order');
+    assert.deepEqual(flair.map(f => f.dataset.mapProgramFlair), ['watches', 'tasks', 'measures', 'reviewers'], 'one row, in one order');
     assert.deepEqual(flair.map(f => f.textContent.trim()), ['2', '2', '1', ''], 'counts, the reviewers by their icons');
     assert.equal(row.querySelector('[data-map-program-measure]'), null, 'no list sits in the row');
 
@@ -240,11 +241,11 @@ test("a program's title opens the Program view, and a measure's name opens it on
     assert.deepEqual(opened.at(-1), ['surfacing', 'measures']);
     assert.equal(data.chartTip, null, 'following a link closes the panel-tip');
 
-    row.querySelector('[data-map-program-flair="governs"]').click(); await settled();
+    row.querySelector('[data-map-program-flair="watches"]').click(); await settled();
     assert.deepEqual([...tip().querySelectorAll('[x-blob]')].slice(1).map(a => a.textContent), ['CONVERSATION.md', 'showing.py'],
-      'the governed paths, by folder, each its own link');
+      'the watched paths, by folder, each its own link');
     assert.deepEqual([...data.chartTip.body.groups.map(g => g.dir)], ['docs/', 'python/']);
-    row.querySelector('[data-map-program-flair="governs"]').click(); await settled();
+    row.querySelector('[data-map-program-flair="watches"]').click(); await settled();
     assert.equal(data.chartTip, null, 'its own flair closes it again');
 
     row.querySelector('[data-map-program-flair="reviewers"]').click(); await settled();
@@ -257,7 +258,7 @@ test("a program's title opens the Program view, and a measure's name opens it on
     assert.equal(el.querySelector('[data-map-program-page]'), null, 'the Map draws no page of its own');
     assert.equal(el.querySelector('[data-map-programs] [data-program-measures]'), null, 'nor any measure charts');
     assert.notEqual(el.querySelector('[data-map-programs]').style.display, 'none', 'the list stays');
-  } finally { delete window.__shell.goProgram; data.closeChartTip(); data.setTab('research'); }
+  } finally { delete window.__app.goProgram; data.closeChartTip(); data.setTab('research'); }
 });
 
 test('Docs omits research folders and declared studies while keeping neighboring documents', () => {
@@ -309,7 +310,7 @@ test('a config refresh re-reads declarations asked for from any tab', async () =
 
 test('signing out removes private research even while another tab is open', async () => {
   data.setTab('harness');
-  window.TOKEN = ''; window.__shell._authState = 'public';
+  window.TOKEN = ''; window.__app._authState = 'public';
   await settled();
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub]);
   data.setTab('research'); await settled();

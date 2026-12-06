@@ -309,9 +309,9 @@ test('plugin-internal scripts cross-reference their parent skill, not Automation
 });
 
 test('a named skill or agent is marked and its tab cleared to show it, the other cards kept', async () => {
-  const keep = { mapTab: data.mapTab, shell: window.__shell, agentsReg: data.agentsReg, estateAgents: data.estateAgents, skillsReg: data.skillsReg };
+  const keep = { mapTab: data.mapTab, shell: window.__app, agentsReg: data.agentsReg, estateAgents: data.estateAgents, skillsReg: data.skillsReg };
   try {
-    window.__shell = Alpine.reactive({ mapCtx: { skill: 'tasks', agent: '' } });
+    window.__app = Alpine.reactive({ mapCtx: { skill: 'tasks', agent: '' } });
     await data.loadSkillsReg();
     data.skillQ = 'zzz'; data.skillSet = 'outside';
     data.mapTab = 'skills';
@@ -327,9 +327,9 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
     data.revealMapItem('skills');
     assert.equal(data.skillQ, 'doc');
     data.skillQ = '';
-    window.__shell.mapCtx.skill = 'me/tools:salt-lick';
+    window.__app.mapCtx.skill = 'me/tools:salt-lick';
     assert.equal(data.skillPickKey, 'estate:me/tools:salt-lick', 'owner/repo:name names an estate skill');
-    window.__shell.mapCtx.skill = 'no-such-skill';
+    window.__app.mapCtx.skill = 'no-such-skill';
     assert.equal(data.skillPickKey, '', 'a name nothing holds marks nothing');
 
     data.agentsReg = window.Csv.rows(readFileSync(path.join(repoRoot, 'docs/agents.csv'), 'utf8'));
@@ -339,10 +339,10 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
                               ['reduction-panel:judge', { set: 'inline', key: 'reduction-panel:judge' }],
                               ['me/tools:salt-reader', { set: 'estate', key: 'estate:me/tools:salt-reader' }],
                               ['nobody', null]]) {
-      window.__shell.mapCtx.agent = want;
+      window.__app.mapCtx.agent = want;
       assert.deepEqual(data.agentPickAt ? { ...data.agentPickAt } : null, at, want);
     }
-    window.__shell.mapCtx.agent = 'closer';
+    window.__app.mapCtx.agent = 'closer';
     data.agentSet = 'critic'; data.agentQ = 'zzz';
     data.mapTab = 'agents';
     data.revealMapItem('agents');
@@ -350,7 +350,7 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
     await tick();
     assert.equal(el.querySelector('[data-map-item="portable:closer"]')?.getAttribute('aria-current'), 'true');
   } finally {
-    window.__shell = keep.shell;
+    window.__app = keep.shell;
     Object.assign(data, { mapTab: keep.mapTab, agentsReg: keep.agentsReg, estateAgents: keep.estateAgents, skillsReg: keep.skillsReg,
                           skillQ: '', skillSet: 'all', agentQ: '', agentSet: 'critic' });
   }
@@ -859,7 +859,7 @@ test('without a token the registry renders and the readership column does not', 
 });
 
 test('readership joins the repo-qualified cache path to the hub-relative registry row', async () => {
-  window.__shell = { hasToken: () => true, REGISTRY_REPO: 'mehrlander/web-tools-private' };
+  window.__app = { hasToken: () => true, REGISTRY_REPO: 'mehrlander/web-tools-private' };
   await data.loadDocReads();
 
   assert.equal(data.registry(), 'mehrlander/web-tools-private');
@@ -977,7 +977,7 @@ const { page, makeShell } = await import('./shell.mjs');
 // set here first: the rows are the strip's own arrays and the sentences the
 // CSV's own cells, so neither can be a second list that drifts.
 test('the Overview\'s Contents lists every address under its tab with its sentence, itself pinned as here, and finds one by name or by file', async () => {
-  window.__shell = undefined;
+  window.__app = undefined;
   const el3 = window.document.createElement('div');
   el3.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el3);
@@ -1019,7 +1019,7 @@ test('the Overview\'s Contents lists every address under its tab with its senten
 
 test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   const taps = [];
-  window.__shell = { mapTab: 'distribution', goMapTab: (t) => taps.push(t) };
+  window.__app = { mapTab: 'distribution', goMapTab: (t) => taps.push(t) };
   const el2 = window.document.createElement('div');
   el2.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el2);
@@ -1039,12 +1039,12 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
 
   d2.setTab('docs');
   assert.deepEqual([...taps], ['docs'], 're-tapping the open tab is not a navigation');
-  window.__shell = undefined;
+  window.__app = undefined;
 });
 
 test('the Docs top-level tap opens Inventory, the route its key has always named', async () => {
   const taps = [];
-  window.__shell = { mapTab: 'distribution', goMapTab: t => taps.push(t) };
+  window.__app = { mapTab: 'distribution', goMapTab: t => taps.push(t) };
   const el2b = window.document.createElement('div');
   el2b.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el2b);
@@ -1062,13 +1062,13 @@ test('the Docs top-level tap opens Inventory, the route its key has always named
   assert.ok(d2b.docsReg?.documents.length, 'Inventory loads its registry');
   assert.equal(d2b.aims, null, 'Purpose is not fetched until the reader chooses it');
   assert.deepEqual(taps, ['docs']);
-  window.__shell = undefined;
+  window.__app = undefined;
 });
 
 test('a deep-linked tab opens on that tab and fetches its manifest', async () => {
   // The click handler is what used to fetch, and it does not run when the URL
   // picked the tab, so mount has to cover it or the pane renders empty.
-  window.__shell = { mapTab: 'tests', goMapTab: () => {} };
+  window.__app = { mapTab: 'tests', goMapTab: () => {} };
   const el3 = window.document.createElement('div');
   el3.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el3);
@@ -1126,12 +1126,12 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   // Every committed row carries the hash it was read at.
   const stamped = window.Csv.rows(explainCsv).filter(r => r.script && /^[0-9a-f]{40}$/.test(r.script_sha)).length;
   assert.equal(stamped, rowsInFile, 'every row is stamped with its script blob hash');
-  window.__shell = undefined;
+  window.__app = undefined;
 });
 
 test('Events lays out every kind of event in the order a change meets them, with what runs on each', async () => {
   window.history.replaceState({}, '', '?view=map&tab=events');
-  window.__shell = { mapTab: 'events', goMapTab: () => {} };
+  window.__app = { mapTab: 'events', goMapTab: () => {} };
   const host = window.document.createElement('div');
   host.setAttribute('x-data', 'map()');
   window.document.body.appendChild(host);
@@ -1186,13 +1186,13 @@ test('Events lays out every kind of event in the order a change meets them, with
     state.harnessInvoke = 'events';
     assert.equal(state.harnessVia({ path: 'skills/hooks/commit-consent.py' }), 'commit-msg', 'the file list names the caller a trigger arrives through');
   } finally {
-    Alpine.destroyTree(host); host.remove(); window.__shell = undefined;
+    Alpine.destroyTree(host); host.remove(); window.__app = undefined;
     window.history.replaceState({}, '', '/');
   }
 });
 
 test('an Aims deep link opens Overview/Purpose and loads its existing sources', async () => {
-  window.__shell = { mapTab: 'aims', goMapTab: () => {} };
+  window.__app = { mapTab: 'aims', goMapTab: () => {} };
   const el4 = window.document.createElement('div');
   el4.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el4);
@@ -1208,7 +1208,7 @@ test('an Aims deep link opens Overview/Purpose and loads its existing sources', 
   assert.deepEqual([...d4.aims.reading.slice(0, 3).map(d => d.path)],
     ['README.md', 'CLAUDE.md', 'docs/CONSTELLATION.md']);
   assert.equal(d4.aims?.reading.length, window.Csv.rows(aimsReadingCsv).length);
-  window.__shell = undefined;
+  window.__app = undefined;
 });
 
 test('the shell stamps ?tab= for every tab but the default', () => {
@@ -1303,7 +1303,7 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', about: '', skill: '', agent: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', about: '', skill: '', agent: '', doc: '', tool: '' });
 });
 
 test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {

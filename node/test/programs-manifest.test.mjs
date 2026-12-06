@@ -3,10 +3,16 @@
 // skill and the program-files hook all read, so a path in it that no longer
 // exists misleads all three at once. This holds every declaration to the
 // files on disk: the program's folder and its README.md charter exist, every
-// governed path exists, no file answers
-// to two programs, and every reviewer is an agent docs/agents.csv lists.
+// watched path exists, no file is listed by two programs, and every reviewer
+// is an agent docs/agents.csv lists. A watched path is an entry of `watches`
+// (`governs` is its deprecated alias; a declaration with both is an error),
+// read by lib/kits/repo-address.js's RepoAddress.watches: a path in the
+// declaration's `repo` when it names one, else in the declaring repository,
+// or owner/repo:path in another. A path in a repository not checked out
+// beside this one is skipped, and the test says so. Declarations are read
+// from web-tools and the checkouts beside it, web-tools-private among them.
 // A program with status "proposed" has a folder and a mark but no charter,
-// and governs nothing until it is adopted. Its `areas`, the Program view's
+// and watches nothing until it is adopted. Its `areas`, the Program view's
 // tiles, name rows of its charter's Areas table, icons the font carries, and
 // registries on disk whose header has every column a panel reads. A groups
 // panel draws a chip a group, so it names an icon for every group it draws,
@@ -18,12 +24,16 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateRoot } from '../private-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { loadKit } from '../build/kit-shim.mjs';
+
+const { RepoAddress } = loadKit(repoRoot, 'lib/kits/repo-address.js');
 
 const SIBLINGS = ['home', 'chat-histories', 'web-tools-private', 'shortcut-tools', 'fun'];
 
 function declarations() {
   const found = [];
   const read = (repo, root) => {
+    if (!root) return;
     const p = path.join(root, '.web-tools.json');
     if (!existsSync(p)) return;
     let m;
@@ -31,8 +41,17 @@ function declarations() {
     for (const e of Array.isArray(m.programs) ? m.programs : []) found.push({ repo, root, e });
   };
   read('mehrlander/web-tools', repoRoot);
-  for (const name of SIBLINGS) read('mehrlander/' + name, path.join(repoRoot, '..', name));
+  for (const name of SIBLINGS) read('mehrlander/' + name, checkoutOf('mehrlander/' + name));
   return found;
+}
+
+// Where a repository is checked out: this one for web-tools, the private
+// checkout node/private-root.mjs finds, else a plain sibling; '' when absent.
+function checkoutOf(repo) {
+  if (repo === 'mehrlander/web-tools') return repoRoot;
+  if (repo === 'mehrlander/web-tools-private') return privateRoot;
+  const d = path.join(repoRoot, '..', repo.split('/').pop());
+  return existsSync(d) ? d : '';
 }
 
 const agents = new Set(parseCsv(readFileSync(path.join(repoRoot, 'docs', 'agents.csv'), 'utf8')).map(r => r.id));
@@ -58,26 +77,36 @@ test('every program names itself, an icon and a folder whose README.md is its ch
   assert.deepEqual(gaps, []);
 });
 
-test('every governed path exists, and no file answers to two programs', () => {
-  // An entry ending in / governs everything under it, so two entries collide
-  // when one equals the other or sits inside it.
-  const gaps = [], seen = [];
+test('every watched path exists, and no file is listed by two programs', (t) => {
+  // An entry ending in / covers everything under it, so two entries collide
+  // when one equals the other or sits inside it, in the same repository.
+  const gaps = [], seen = [], skipped = new Set();
   const inside = (a, b) => a === b || (b.endsWith('/') && a.startsWith(b));
   for (const { repo, root, e } of declarations()) {
-    const governs = Array.isArray(e?.governs) ? e.governs : [];
-    if (e?.status === 'proposed') { if (governs.length) gaps.push(`${repo}: ${e.name} is proposed and governs files`); continue; }
-    if (!governs.length) gaps.push(`${repo}: ${e?.name} governs nothing`);
-    for (const g of governs) {
-      if (typeof g !== 'string' || !existsSync(path.join(root, g))) { gaps.push(`${repo}: ${e?.name} governs missing ${g}`); continue; }
+    const id = `${repo}: ${e?.name}`;
+    if (e && 'watches' in e && 'governs' in e) gaps.push(`${id} declares both watches and governs; governs is the old name of watches`);
+    for (const k of ['watches', 'governs']) if (e && k in e && !Array.isArray(e[k])) gaps.push(`${id}: ${k} is not a list`);
+    if (e?.repo !== undefined && !(typeof e.repo === 'string' && RepoAddress.parseRepo(e.repo) && !e.repo.includes('@')))
+      gaps.push(`${id}: repo ${e.repo} is not owner/repo`);
+    for (const x of RepoAddress.watchEntries(e)) if (typeof x !== 'string') gaps.push(`${id} watches ${x}, which is not a path`);
+    const watched = RepoAddress.watches(e, repo);
+    if (e?.status === 'proposed') { if (watched.length) gaps.push(`${id} is proposed and watches files`); continue; }
+    if (!watched.length) gaps.push(`${id} watches nothing`);
+    for (const { repo: r, path: g } of watched) {
+      const where = r === repo ? root : checkoutOf(r);
+      if (!where) { skipped.add(r); continue; }
+      const name = r === repo ? g : `${r}:${g}`;
+      if (!existsSync(path.join(where, g))) { gaps.push(`${id} watches missing ${name}`); continue; }
       // The overlap check compares strings, so an entry must already be in
       // canonical form: no leading ./, directories ending in /.
-      const canon = path.posix.normalize(g).replace(/^\.\//, '') + (statSync(path.join(root, g)).isDirectory() && !g.endsWith('/') ? '/' : '');
-      if (canon !== g) gaps.push(`${repo}: ${e?.name} governs ${g}, which should be written ${canon}`);
-      const clash = seen.find(s => s.repo === repo && (inside(g, s.g) || inside(s.g, g)));
-      if (clash) gaps.push(`${repo}:${g} is governed by both ${clash.name} (${clash.g}) and ${e.name}`);
-      seen.push({ repo, g, name: e.name });
+      const canon = path.posix.normalize(g).replace(/^\.\//, '') + (statSync(path.join(where, g)).isDirectory() && !g.endsWith('/') ? '/' : '');
+      if (canon !== g) gaps.push(`${id} watches ${name}, which should be written ${canon}`);
+      const clash = seen.find(x => x.repo === r && (inside(g, x.g) || inside(x.g, g)));
+      if (clash) gaps.push(`${r}:${g} is listed by two programs, ${clash.name} (${clash.g}) and ${e.name}`);
+      seen.push({ repo: r, g, name: e.name });
     }
   }
+  if (skipped.size) t.diagnostic(`watched paths not checked, as no checkout sits beside this one: ${[...skipped].sort().join(', ')}`);
   assert.deepEqual(gaps, []);
 });
 
@@ -195,7 +224,7 @@ function relativeLinks(md) {
 // `## ` headings match the Processes rows and the table links it. Where it does
 // not, the steps sit in the README itself, one `### ` subsection per row under
 // `## Processes`.
-// Moved tracker/ links in two docs currently held on open claude/docs/*
+// Moved tracker/ links in two docs currently held on open docs/*
 // branches; remove once those branches repoint them to web-tools-private.
 const HELD_MOVED_TRACKER_LINKS = new Set([
   'mehrlander/web-tools:programs/sessions/manager.md -> ../../tracker/board.csv',
