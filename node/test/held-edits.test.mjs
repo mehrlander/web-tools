@@ -1,126 +1,79 @@
-// skills/hooks/held-edits.py: the held edits on a document, read from the open
-// documentation calls in a user-call store beside the checkout. Each case is a
-// throwaway origin, a clone of it, and a store whose origin/main holds the
-// calls, since the script reads only local git objects.
-import { test } from 'node:test';
+// kits/held-edits.js — a document's held edits on its own render, as the
+// viewer's Preview and the Docs view's document card (alpineComponents/
+// held-doc.js) draw them. Held here: the options the card relies on (phase 1b
+// of inquiry doc-release-u24wev): `call` draws one call's edits alone, `head:
+// false` leaves out the head line the card replaces with its strip, `always`
+// draws past the reader's switch, and `onChange` hears a chip's decision,
+// which `draft` then reads.
+//
+// md-diff, marked and the call list are stubbed: their own suites hold them.
+
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { readFileSync } from 'node:fs';
+import { makeWindow } from './bootstrap.mjs';
 
-const SCRIPT = join(repoRoot, 'skills/hooks/held-edits.py');
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't',
-              GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
+const DOC = 'One.\n\nTwo.\n\nThree.\n';
+const call = (id, edits, branch = 'claude/docs/docs') => ({ id, open: true, kind: 'documentation', question: 'Q ' + id,
+  file: 'me/widget@' + branch + ':docs/x.md', edits });
+const CALLS = [call('c1-a', [{ from: 'One.', to: 'First.' }, { from: 'Three.', to: 'Third.' }]), call('c1-b', [{ from: 'Two.', to: 'Second.' }])];
 
-function git(cwd, ...args) {
-  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: ENV });
-  if (r.status) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
-  return r.stdout;
-}
-function put(root, files) {
-  for (const [p, body] of Object.entries(files)) {
-    mkdirSync(join(root, dirname(p)), { recursive: true });
-    writeFileSync(join(root, p), body);
-  }
-}
-function repo(box, name, files) {
-  const origin = join(box, name + '.git');
-  const work = join(box, name);
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(box, 'clone', '-q', origin, work);
-  git(work, 'checkout', '-q', '-b', 'main');
-  put(work, files);
-  git(work, 'add', '-A');
-  git(work, 'commit', '-qm', 'seed');
-  git(work, 'push', '-q', 'origin', 'main');
-  git(work, 'fetch', '-q', 'origin');
-  return work;
-}
+const { window } = makeWindow();
+window.GH = function () {};
+window.TOKEN = 'tkn';
+window.esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+window.gh = { load: async () => {} };
+window.marked = { parse: (s) => String(s).split('\n\n').map((p) => '<p>' + p + '</p>').join('') };
+window.UserCalls = { list: async () => CALLS, fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+window.CallAnswer = { summary: (d) => d.join(',') };
+window.mdDiff = {
+  blocks: (md) => String(md).split('\n\n').map((text) => ({ text })),
+  render: async (host, a, b) => { host.innerHTML = '<div class="md-diff-change"><span class="md-diff-idx"></span>' + b + '</div>'; },
+};
+window.eval(readFileSync(new URL('../../lib/kits/held-edits.js', import.meta.url), 'utf8'));
+const H = window.HeldEdits;
+const render = () => {
+  const box = window.document.createElement('div');
+  box.innerHTML = window.marked.parse(DOC);
+  window.document.body.append(box);
+  return box;
+};
+const file = { repo: 'me/widget', ref: 'main', path: 'docs/x.md' };
 
-/** o/r as the checkout (its origin path ends o/r.git), and a store o/s beside
- *  it holding `calls` and `answers` ({id: answer line}). */
-function sandbox(calls = [], answers = {}) {
-  const box = mkdtempSync(join(tmpdir(), 'held-edits-'));
-  const work = repo(join(box, 'o'), 'r', { 'README.md': 'x\n', 'docs/guide.md': 'x\n', 'docs/free.md': 'x\n' });
-  const files = { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls' }) };
-  for (const c of calls) files[`user-calls/${c.id}.json`] = JSON.stringify(c);
-  for (const [id, a] of Object.entries(answers)) files[`user-calls/${id}.answers.jsonl`] = JSON.stringify(a) + '\n';
-  repo(join(box, 'o'), 's', files);
-  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box };
-  const run = (args, input) => {
-    const r = spawnSync('python3', [SCRIPT, ...args], { cwd: work, encoding: 'utf8', env, input });
-    return { status: r.status, out: r.stdout, err: r.stderr };
-  };
-  const hook = (rel, session = 's1') => {
-    const r = run(['--hook'], JSON.stringify({ session_id: session, tool_input: { file_path: join(work, rel) } }));
-    return r.out.trim() ? JSON.parse(r.out).hookSpecificOutput.additionalContext : '';
-  };
-  return { work, run, hook, git: (...a) => git(work, ...a), done: () => rmSync(box, { recursive: true, force: true }) };
-}
-
-const call = (id, branch, path, extra = {}) => ({ id, kind: 'documentation', status: 'open', base: 'main',
-  question: `Reword ${path}?`, brief: `The ${path} edit.`, file: `o/r@${branch}:${path}`, ...extra });
-
-test('a held document lists its branch, call, state, summary and both pages', () => {
-  const s = sandbox([call('abcd1234-guide', 'docs/docs', 'docs/guide.md')]);
-  try {
-    const r = s.run(['docs/guide.md']);
-    assert.equal(r.status, 0);
-    assert.match(r.out, /proposals, not adopted on main/);
-    assert.match(r.out, /docs\/docs {2}abcd1234-guide \(open, unanswered\)/);
-    assert.match(r.out, /The docs\/guide\.md edit\./);
-    assert.match(r.out, /branch\.html#gh=o\/r@docs\/docs&base=main&file=docs\/guide\.md/);
-    assert.match(r.out, /user-call\.html#src=o\/s:user-calls\/abcd1234-guide\.json/);
-  } finally { s.done(); }
+test('every open call on the file draws, under a head line, by default', async () => {
+  const box = render();
+  const r = await H.mark(box, DOC, { file });
+  assert.equal(r.count, 3);
+  assert.ok(box.querySelector('[data-held-edits-head]'), 'the head line counts them');
+  box.remove();
 });
 
-test('closed calls, other kinds and other repos hold nothing', () => {
-  const s = sandbox([
-    call('c1-closed', 'docs/docs', 'docs/guide.md', { status: 'closed' }),
-    call('c2-decision', 'docs/docs', 'docs/guide.md', { kind: 'decision' }),
-    { ...call('c3-other', 'docs/docs', 'docs/guide.md'), file: 'o/x@docs/docs:docs/guide.md' },
-  ]);
-  try {
-    assert.match(s.run(['docs/guide.md']).out, /No held edits on docs\/guide\.md/);
-  } finally { s.done(); }
+test('`call` draws that call\'s edits alone, and `head: false` leaves the head line to the host', async () => {
+  const box = render();
+  const r = await H.mark(box, DOC, { file, call: 'c1-a', head: false });
+  assert.equal(r.count, 2);
+  assert.deepEqual([...box.querySelectorAll('[data-held-edit]')].map((x) => x.dataset.heldEdit), ['c1-a:0', 'c1-a:1']);
+  assert.equal(box.querySelector('[data-held-edits-head]'), null);
+  box.remove();
 });
 
-test('an answered call shows its answer, and --json gives one row per call', () => {
-  const s = sandbox([call('a1-guide', 'docs/docs', 'docs/guide.md'),
-                     call('a2-guide', 'gemini/other', 'docs/guide.md')],
-                    { 'a1-guide': { answer: '1 confirmed', at: '2026-12-02T08:05:25Z' } });
-  try {
-    const rows = JSON.parse(s.run(['docs/guide.md', '--json']).out);
-    assert.deepEqual(rows.map(r => r.call), ['a1-guide', 'a2-guide']);
-    assert.equal(rows[0].state, 'open, answered "1 confirmed" 2026-12-02');
-  } finally { s.done(); }
+test('`always` draws past the reader\'s switch, which still hides them on a reading', async () => {
+  H.setOn(false);
+  const box = render();
+  assert.equal((await H.mark(box, DOC, { file, call: 'c1-a', head: false })).count, 0, 'a reading honours the switch');
+  assert.equal((await H.mark(box, DOC, { file, call: 'c1-a', head: false, always: true })).count, 2);
+  H.setOn(true);
+  box.remove();
 });
 
-test('with no path, the files the current branch changes are checked', () => {
-  const s = sandbox([call('b1-guide', 'docs/docs', 'docs/guide.md'),
-                     call('b2-free', 'docs/docs', 'docs/free.md')]);
-  try {
-    s.git('checkout', '-q', '-b', 'claude/work');
-    put(s.work, { 'docs/guide.md': 'y\n' });
-    const out = s.run([]).out;
-    assert.match(out, /b1-guide/);
-    assert.doesNotMatch(out, /b2-free/);
-  } finally { s.done(); }
-});
-
-test('the read hook speaks once per document per session, and not on the holding branch', () => {
-  const s = sandbox([call('h1-guide', 'docs/docs', 'docs/guide.md')]);
-  try {
-    const first = s.hook('docs/guide.md');
-    assert.match(first, /^Held edits: docs\/guide\.md has wording pending the owner's sign-off on docs\/docs \(call h1-guide\); it is a proposal, not adopted on main\./);
-    assert.equal(first.split('\n').length, 1);
-    assert.equal(s.hook('docs/guide.md'), '', 'silent on the second read');
-    assert.match(s.hook('docs/guide.md', 's2'), /h1-guide/, 'a new session hears it again');
-    assert.equal(s.hook('docs/free.md'), '', 'silent on a document nothing holds');
-    s.git('checkout', '-q', '-b', 'docs/docs');
-    assert.equal(s.hook('docs/guide.md', 's3'), '', 'silent on the branch that holds it');
-  } finally { s.done(); }
+test('a chip\'s decision reaches `onChange` and the draft, and `forget` drops it', async () => {
+  const heard = [];
+  const box = render();
+  await H.mark(box, DOC, { file, call: 'c1-a', head: false, onChange: (c) => heard.push(c.id) });
+  box.querySelector('[data-held-edit="c1-a:1"] [data-act="discarded"]').click();
+  assert.deepEqual(heard, ['c1-a']);
+  assert.deepEqual([...H.draft(CALLS[0]).decisions], ['open', 'discarded']);
+  H.forget(CALLS[0]);
+  assert.deepEqual([...H.draft(CALLS[0]).decisions], ['open', 'open']);
+  box.remove();
 });
