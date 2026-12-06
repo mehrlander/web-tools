@@ -12,7 +12,7 @@ Each peeve names a behavior the owner has corrected an assistant for repeatedly,
 - **The list:** [`lists/peeves.json`](../../lists/peeves.json), one item per peeve. Sessions propose changes to it. The owner makes them.
 - **The CSV:** [`peeves.csv`](peeves.csv), written from the list by [`peeves-csv.mjs`](../../node/build/peeves-csv.mjs). The critic agents read it.
 - **The view:** the Map view's [Peeves tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves). Adding `&peeve=P05` to its address opens one entry.
-- **The evidence:** web-tools-private `sessions/peeves/evidence.csv`, the owner's quotes behind each row, kept out of this skill because it travels publicly.
+- **The evidence:** web-tools-private [`sessions/peeves/evidence.csv`](https://github.com/mehrlander/web-tools-private/blob/main/sessions/peeves/evidence.csv), the owner's quotes behind each row, kept out of this skill because it travels publicly.
 - **The reviewers:** the [peeves-critic](../agents/peeves-critic.md) agent checks work against the list, and [owner-proxy](../agents/owner-proxy.md) uses it to predict the owner's view.
 
 ## Columns
