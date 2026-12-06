@@ -49,13 +49,10 @@ function render(reg) {
   lines.push('');
   lines.push('<!-- GENERATED from docs/docs.csv by node/build/docs-readme.mjs; do not hand-edit. -->');
   lines.push('');
-  lines.push('Reference docs that don\'t belong at the repo root. This index is generated');
-  lines.push('from [`docs.csv`](docs.csv), the documentation registry, which also renders');
-  lines.push('live in [the Web Tools app\'s Docs → Documents](https://mehrlander.github.io/web-tools/app/?view=docs&tab=documents).');
-  lines.push('A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is');
-  lines.push('not edited once on main: a note corrects it; a **measured** doc carries dated');
-  lines.push('observations and is corrected by re-probing; everything else is living and');
-  lines.push('must stay correct.');
+  lines.push('Reference docs that don\'t belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, '
+    + 'which also renders live in [the Web Tools app\'s Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). '
+    + 'A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; '
+    + 'a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.');
   lines.push('');
   const reach = {};
   for (const d of reg.documents) reach[d.reach] = (reach[d.reach] || 0) + 1;
