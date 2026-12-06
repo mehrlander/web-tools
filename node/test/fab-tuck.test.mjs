@@ -60,16 +60,16 @@ test('a page’s mark pad tucks the launcher into its corner, and a tap brings i
   } finally { host.remove(); }
 });
 
-test('the menu\'s Hide tucks the launcher into the corner on any page, until the handle brings it back', async () => {
+test('the ring\'s Hide tucks the launcher into the corner on any page, until the handle brings it back', async () => {
   const { d, host } = await mountFab();
   const pad = shown => window.dispatchEvent(new window.CustomEvent('mark-pad', { detail: { shown } }));
   try {
-    d.fabMenu = true; await tick(2);
-    const row = host.querySelector('[data-fab-hide]');
-    assert.ok(row, 'the menu offers Hide');
-    assert.equal(row.getAttribute('aria-label'), 'Hide', 'an icon button on the Place row, named for what it does');
+    d.openRadial(); await tick(2);
+    const row = host.querySelector('[data-fab-radial-item="hide"]');
+    assert.ok(row, 'the ring offers Hide');
+    assert.equal(row.getAttribute('aria-label'), 'Hide in the corner', 'a circle named for what it does');
     row.click(); await tick(2);
-    assert.equal(d.fabMenu, false, 'the row closes the menu');
+    assert.equal(d.radial, false, 'the circle puts the ring away');
     assert.equal(d.tuckNow, true, 'and tucks the launcher with no pad on the page');
     pad(true); pad(false); await tick(2);
     assert.equal(d.tuckNow, true, 'a pad coming and going leaves it hidden');

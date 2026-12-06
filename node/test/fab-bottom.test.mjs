@@ -28,18 +28,20 @@ const wide = (on) => {
   return () => { window.matchMedia = mm; };
 };
 
-test('the sidebar\'s footer has one button, which opens the floor panel on Front and puts the sidebar away', async () => {
+test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens the panel on Front', async () => {
   for (const isWide of [false, true]) {
     const restore = wide(isWide);
     const { d, host } = await mountFab();
     try {
       d.toggle(); await tick(3);
       assert.equal(d.open, true);
-      const foot = host.querySelector('[data-fab-footer]');
-      assert.equal(foot.querySelectorAll('button').length, 1, 'one button in the footer');
-      foot.querySelector('[data-fab-footer-floor]').click(); await tick(3);
+      assert.equal(host.querySelector('[data-fab-footer]'), null, 'the footer is gone');
+      d.close(); await tick(3);
+      d.openRadial(); await tick(3);
+      host.querySelector('[data-fab-radial-item="floor"]').click(); await tick(3);
+      assert.equal(d.radial, false, 'the ring puts itself away');
       assert.equal(d.bottom, 'front', 'it opens on Front');
-      assert.equal(d.open, false, 'and the sidebar makes way, at either width');
+      assert.equal(d.open, false);
       const panel = host.querySelector('[data-fab-bottom]');
       assert.ok(panel && !panel.closest('[data-fab-viewport]'), 'the panel is its own surface, outside the sidebar');
       assert.match(panel.className, /bottom-0/);
