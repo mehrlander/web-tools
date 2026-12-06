@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "f313ff835b0064d5b21d8db16613b400acb8b944",
-    "head_sha": "f313ff835b0064d5b21d8db16613b400acb8b944",
+    "checkout_sha": "771599fd83c10c7d7960173893e09fe75e60791e",
+    "head_sha": "771599fd83c10c7d7960173893e09fe75e60791e",
     "base_sha": null,
     "dirty": false
   },
@@ -12,12 +12,12 @@
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
-    "dependency_fingerprint": "a6478a4d9811ed00276417e4fa8b6f955595a5fecc60892a873458d447b566d6"
+    "dependency_fingerprint": "be468b21ac104e78676bd16f91f3d726420d895000fe86a911d3e522ec161338"
   },
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-06T10:43:51.761Z",
+  "finished_at": "2026-12-06T16:38:26.472Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -6050,8 +6050,7 @@
         "skills/default/CONVERSATION.md",
         "skills/default/QUALIFIED-WRITING.md",
         "skills/hooks/reading-column.py",
-        "skills/peeves/peeves.csv",
-        "skills/peeves/peeves.md"
+        "skills/peeves/peeves.csv"
       ],
       "directories": [
         "docs"
@@ -9247,7 +9246,6 @@
         "skills/passage-reading/references/skill-prefs-description.json",
         "skills/passage-reading/scripts/check.py",
         "skills/peeves/SKILL.md",
-        "skills/peeves/peeves.md",
         "skills/phosphor-icons/SKILL.md",
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
@@ -17013,6 +17011,7 @@
         "docs/APP.md",
         "docs/README.md",
         "docs/commit-rules.csv",
+        "docs/house-policies.md",
         "lib/gh-api.js",
         "lib/kits/md-doc.js",
         "lib/kits/md-edit.js",
@@ -17021,8 +17020,7 @@
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/md-edit.test.mjs",
-        "pages/README.md",
-        "skills/peeves/peeves.md"
+        "pages/README.md"
       ],
       "directories": [],
       "missing": [],
@@ -19589,7 +19587,6 @@
         "skills/peeves",
         "skills/peeves/SKILL.md",
         "skills/peeves/peeves.csv",
-        "skills/peeves/peeves.md",
         "skills/phosphor-icons",
         "skills/phosphor-icons/SKILL.md",
         "skills/phosphor-icons/references",
@@ -22927,7 +22924,6 @@
         "skills/peeves",
         "skills/peeves/SKILL.md",
         "skills/peeves/peeves.csv",
-        "skills/peeves/peeves.md",
         "skills/phosphor-icons",
         "skills/phosphor-icons/SKILL.md",
         "skills/phosphor-icons/references",
@@ -26220,7 +26216,6 @@
         "skills/passage-reading/scripts/check.py",
         "skills/peeves/SKILL.md",
         "skills/peeves/peeves.csv",
-        "skills/peeves/peeves.md",
         "skills/phosphor-icons/SKILL.md",
         "skills/phosphor-icons/references",
         "skills/phosphor-icons/references/icons.md",
@@ -31280,7 +31275,6 @@
         "skills/passage-reading/scripts/check.py",
         "skills/peeves/SKILL.md",
         "skills/peeves/peeves.csv",
-        "skills/peeves/peeves.md",
         "skills/phosphor-icons/SKILL.md",
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
@@ -37129,7 +37123,6 @@
         "skills/passage-reading/scripts/check.py",
         "skills/peeves/SKILL.md",
         "skills/peeves/peeves.csv",
-        "skills/peeves/peeves.md",
         "skills/phosphor-icons/SKILL.md",
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
@@ -41476,7 +41469,6 @@
         "skills/page-design-loop/references/checks.md",
         "skills/passage-reading/SKILL.md",
         "skills/peeves/SKILL.md",
-        "skills/peeves/peeves.md",
         "skills/phosphor-icons/SKILL.md",
         "skills/phosphor-icons/references/icons.md",
         "skills/power-query/SKILL.md",
