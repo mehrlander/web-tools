@@ -55,7 +55,6 @@ skill,/portable:powershell-ise-theming,skills/powershell-ise-theming/SKILL.md,po
 skill,/portable:reduction-panel,skills/reduction-panel/SKILL.md,reduction-panel,,plugin
 skill,/portable:peeves,skills/peeves/SKILL.md,peeves,,plugin
 skill,/portable:review-panel,skills/review-panel/SKILL.md,review-panel,,plugin
-skill,/portable:reorient-me,skills/reorient-me/SKILL.md,reorient-me,,plugin
 skill,/portable:report-distiller,skills/report-distiller/SKILL.md,report-distiller,,plugin
 skill,/portable:roles-sheet,skills/roles-sheet/SKILL.md,roles-sheet,,plugin
 skill,/portable:screenshot-review,skills/screenshot-review/SKILL.md,screenshot-review,,plugin
