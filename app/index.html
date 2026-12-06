@@ -9741,6 +9741,7 @@ function app(){ return {
     if (!src || this._leftFor === src) return;
     this._leftFor = src;
     const href = new URL(src, location.href).href;
+    window.Probe?.nav?.leaving?.(href, 'replace');
     try { window.top.location.replace(href); } catch (e) { location.replace(href); }
   },
   // Select an estate-level app view; the main area renders it live via
