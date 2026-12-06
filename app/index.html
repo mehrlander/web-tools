@@ -2630,11 +2630,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          ability to close out of it." Another view docks by a drag onto the
          dock's zones or from the launcher's ring. The New chip stays while
          the dock is new to this reader, and goes once seen. -->
-    <div class="shrink-0 flex items-center gap-1.5 px-2 py-1 border-b border-base-300" data-dock-head>
+    <div class="shrink-0 flex items-center gap-1.5 px-2 py-0.5 border-b border-base-300" data-dock-head>
       <i class="ph text-base text-base-content/70" :class="dockDef?.icon"></i>
       <span class="min-w-0 truncate text-sm font-semibold" data-dock-label x-text="dockLabel"></span>
       <template x-if="newMark('web-tools:shell/dock') === 'new'"><span data-new-chip @click.stop="newShow('web-tools:shell/dock', $el)" class="badge badge-xs border-0 bg-info/20 text-base-content/75 font-medium cursor-pointer hover:bg-info/40" aria-label="New: what changed">New</span></template>
-      <button type="button" @click="setDock('')" class="btn btn-ghost btn-sm btn-square ml-auto pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+      <button type="button" @click="setDock('')" class="relative ml-auto grid size-6 shrink-0 place-items-center rounded-full cursor-pointer text-base-content/70 hover:bg-base-200 hover:text-base-content before:absolute before:-inset-2.5 before:content-['']"
               data-dock-close data-title-tip="Close the dock" aria-label="Close the dock">
         <i class="ph ph-x text-base"></i></button>
     </div>
