@@ -138,6 +138,18 @@ test('a document no branch holds gets its folder branch, flattened so refs canno
   } finally { s.done(); }
 });
 
+test('a new document goes on its folder branch, not the working branch', () => {
+  const s = sandbox({ seed: { 'README.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    put(s.work, { 'docs/fresh.md': 'new\n' });
+    const r = s.run(['docs/fresh.md']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /It is new\. Add it on docs\/docs, its folder's branch, rather than on claude\/work/);
+    assert.equal(s.run(['docs/fresh.md', '--branch', 'docs/docs']).status, 0, 'its folder branch passes');
+  } finally { s.done(); }
+});
+
 test('on main the route names the branch to use and exits 1', () => {
   const s = sandbox({ seed: { [DOC]: 'x' } });
   try {
@@ -269,16 +281,6 @@ test('two holders are flagged on every branch, theirs included', () => {
     const r = s.run([DOC, '--branch', 'docs/a']);
     assert.equal(r.status, 1);
     assert.match(r.out, /More than one branch holds it \(docs\/a, docs\/b\)/);
-  } finally { s.done(); }
-});
-
-test('a new document stays on its work branch', () => {
-  const s = sandbox();
-  try {
-    s.git('checkout', '-q', '-b', 'claude/work');
-    const r = s.run(['docs/fresh.md']);
-    assert.equal(r.status, 0);
-    assert.match(r.out, /It is new, so it stays on claude\/work/);
   } finally { s.done(); }
 });
 
