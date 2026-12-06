@@ -72,6 +72,7 @@ docs/environment/capabilities.md,skills/scour/SKILL.md,7,true,the webfetch summa
 docs/envelopes/README.md,docs/envelopes/workbook-extract.md,7,true,no change to lib kits data payload js lib kits data payload js;why this is a profile over data view rather than a sibling,10,238
 skills/doc-craft/SKILL.md,skills/user-calls/SKILL.md,6,,review https github com mehrlander web tools blob main docs envelopes user call md review,10,238
 skills/default/SKILL.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,238
+skills/default/SKILL.md,skills/doc-craft/SKILL.md,6,,https github com mehrlander web tools blob main skills user calls skill md;py https github com mehrlander web tools blob main skills hooks,10,238
 programs/discovery/manager.md,skills/tend/SKILL.md,6,,json https github com mehrlander web tools private blob background state;json https github com mehrlander web tools private blob main state;readme md https github com mehrlander web tools private blob main,10,238
 programs/alignment/manager.md,skills/find-session/SKILL.md,6,,search py https github com mehrlander web tools private blob main sessions tools search py,10,238
 programs/alignment/manager.md,programs/testing/README.md,6,,the owner's rulings the notes skills notes skill md addressed to mehrlander web tools programs,10,238
@@ -92,7 +93,6 @@ skills/tree/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https github
 skills/load-skill/SKILL.md,skills/web-tools-app/SKILL.md,4,,mcp github get file contents with owner mehrlander repo web tools path;invocable in sessions started from a branch that contains it,10,238
 skills/html-style/references/mechanics.md,skills/look-markers/SKILL.md,4,,html https github com mehrlander web tools blob main lib kits demos;js https github com mehrlander web tools blob main lib,10,238
 skills/default/SKILL.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
-skills/default/SKILL.md,skills/doc-craft/SKILL.md,4,,https github com mehrlander web tools blob main skills user calls skill md,10,238
 skills/agents/work-caster.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 programs/alignment/current/pages.md,programs/alignment/future/pages.md,4,,html https github com mehrlander wa bills blob main wsl api data;github com mehrlander wa bills blob main wsl api tools,10,238
 lib/kits/README.md,node/README.md,4,,load and build are one contract in docs loader md docs loader md,10,238
