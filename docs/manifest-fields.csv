@@ -46,6 +46,8 @@ programs[].session,string,session-hook,,no,"The claude.ai id of the program's st
 programs[].path,string,app,,yes,"The program's folder, repo-root-relative. Its README.md is the charter, stating the program's purpose, standard, measures and reviewers; the program's own material accumulates beside it."
 programs[].formerly,array,app,,no,"Folders the program had before `path`, repo-root-relative. The programs skill counts a note addressed to the charter under one as addressed to the present charter."
 programs[].governs,array,session-hook,,yes,"Repo-root-relative paths the program governs; an entry ending in / covers everything under it. A file belongs to at most one program; the program-files hook names the program when a session edits one."
+programs[].watches,array,session-hook,,no,"The paths the program watches, the current name of `governs`: an entry is a path in the declaration's `repo` (else the declaring repository), or 'owner/repo:path' in another; an entry ending in / covers everything under it. Read by skills/programs/watches.py and RepoAddress.watches."
+programs[].repo,string,session-hook,,no,"The repository, as owner/repo, an unqualified `watches` entry points into, for a declaration kept in one repository about files in another."
 programs[].measures,array,app,,no,"Data files that measure the standard, as repo-root-relative paths or qualified 'owner/repo[@ref]:path' locators."
 programs[].reviewers,array,app,,no,"Agent ids from docs/agents.csv that a proposed change to the program's files goes to before the owner sees it."
 programs[].views,array,app,,no,"App addresses that display the program, as query strings such as '?view=map&tab=showing'."
