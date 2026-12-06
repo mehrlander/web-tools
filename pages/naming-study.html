@@ -261,14 +261,14 @@
     t = t.split(/,|\s+and\s+/)[0].trim().replace(/^the\s+/i, '').split(/\s+/).slice(0, 2).join(' ');
     return t.replace(/^./, c => c.toUpperCase());
   };
-  const INK = '#334155', QUIET = '#94a3b8', AXIS = '#64748b';
+  const INK = '#334155', QUIET = '#94a3b8', AXIS = '#475569';
   const SANS = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
   const FONT = "Georgia, 'Iowan Old Style', ui-serif, serif", NS = 'http://www.w3.org/2000/svg', ERR = '#dc2626';
   const L10 = n => Math.log10(n + 1);
 
   document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
     S: null, json: '', md: '', base: null, err: '', view: 'cloud', axis: -1, field: '', coll: false,
-    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, L: null, words: [],
+    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, flag: 'n', L: null, words: [],
     views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['source', 'ph-file-md', 'Source']],
 
     async init() {
@@ -281,7 +281,7 @@
         this.json = JSON.stringify(this.S, null, 2);
         this.words = this.mkWords();
         const ax = p('axis'); if (ax != null && this.S.contrasts[+ax]) this.axis = +ax;
-        if (p('plot') === 'scatter') this.layout = 'scatter'; if (p('size') === '0') this.sized = false;
+        if (p('plot') === 'scatter') this.layout = 'scatter'; if (['x', 'tag', 'ink'].includes(p('flag'))) this.flag = p('flag'); if (p('size') === '0') this.sized = false;
         document.title = this.short + ' · naming study';
       } catch (e) { this.err = e.message; }
       let raf = 0;
@@ -337,6 +337,8 @@
       return [...m.values()].map(w => Object.assign(w, { c: w.cs.find(c => c.count) || w.cs[0], warn: w.cs.some(c => c.warn), names: [...new Set(w.cs.flatMap(c => c.names))],
         axes: [...new Map(w.cs.flatMap(c => c.axes).map(a => [a[0], a])).values()], rest: [...new Set(w.cs.map(c => c.rest).filter(r => r && !/^see\b/i.test(strip(r))))].join(' ') }));
     },
+    // How many places the clashing sense lives: the paths the Where column names, ∞ where it says the word is everywhere.
+    places(w) { const x = this.clash(w); if (!x) return ''; if (/everywhere|thousands/i.test(x.where + x.sense)) return '∞'; return String((x.where.match(/`[^`]+`/g) || []).length || 1); },
     wordById(id) { return this.words.find(w => w.id === id); },
     wordOf(cid) { return this.words.find(w => w.cs.some(c => c.id === cid)); },
     inField(w, f) { return w.cs.some(c => c.field === f); },
@@ -393,7 +395,7 @@
           const asp = Math.max(.4, Math.min(2.6, g.rw / g.rh)), top = [];
           for (const c of [...g.members].sort((a, b) => rel(b) - rel(a))) {
             const fs = Math.max(minFs, Math.round(unit * rel(c) * g.scale)), tw = this.measureW(c.head, fs, wt(fs));
-            const ex = c.warn ? fs * .28 : 0, th = fs * .8, pad = Math.max(3, fs * .14);
+            const ex = c.warn ? fs * .6 : 0, th = fs * .8, pad = Math.max(3, fs * .14);
             let at = null;
             for (let i = 0; i < 6000 && !at; i++) {
               const t = i * .19, r = 1.4 * t, x = g.cx + asp * r * Math.cos(t), y = g.cy + r * Math.sin(t);
@@ -441,7 +443,7 @@
       const placed = [], items = [];
       const order = [...this.words].sort((a, b) => fsOf(b) - fsOf(a) || free(b) - free(a));
       for (const w of order) {
-        const fs = fsOf(w), wt = fs > 20 ? 600 : 500, tw = this.measureW(w.head, fs, wt, SANS) + (w.warn ? fs * .45 : 0), th = fs * .92;
+        const fs = fsOf(w), wt = fs > 20 ? 600 : 500, tw = this.measureW(w.head, fs, wt, SANS) + (w.warn ? fs * .7 : 0), th = fs * .92;
         const v = V(w), [b0, b1] = band(w), rest = k && this.pole(w) === -1;
         if (rest) { const u = (b0 + b1) / 2, d = vert ? { x: u, y: v } : { x: v, y: u }; items.push({ c: w, ...d, fs, tw, wt, ff: SANS, dot: d, hide: true, small: true }); continue; }
         const ext = vert ? tw : th, mid = (b0 + b1) / 2;
@@ -457,16 +459,16 @@
         }
         if (at) placed.push(at.rc);
         const d = vert ? { x: mid, y: v } : { x: v, y: mid };
-        items.push({ c: w, x: at ? at.x - (w.warn ? fs * .225 : 0) : d.x, y: at ? at.y : d.y, fs, tw, wt, ff: SANS, dot: at ? null : d, hide: !at });
+        items.push({ c: w, x: at ? at.x - (w.warn ? fs * .35 : 0) : d.x, y: at ? at.y : d.y, fs, tw, wt, ff: SANS, dot: at ? null : d, hide: !at });
       }
       // The axis: log ticks with faint guides through the field, and "?" for the uncounted.
       const tk = [0, 10, 100, 1000, 10000].filter(n => n <= this.maxCount * 1.05), at = n => m.a0 + L10(n) / L10(this.maxCount) * (m.a1 - m.a0);
       const lbl = n => n >= 1000 ? n / 1000 + 'k' : n;
-      let ax = `<g font-family="${SANS}" font-size="13" fill="${AXIS}">`;
+      let ax = `<g font-family="${SANS}" font-size="15" font-weight="500" fill="${AXIS}">`;
       if (vert) {
         ax += tk.map(n => `<line x1="${m.c0 - 6}" x2="${m.c1}" y1="${at(n)}" y2="${at(n)}" stroke="${QUIET}" stroke-opacity=".22"/><text x="${m.c0 - 10}" y="${at(n) + 4}" text-anchor="end">${lbl(n)}</text>`).join('');
         ax += `<text x="${m.c0 - 10}" y="${m.a0 - lane / 2 + 2}" text-anchor="end">?</text>`;
-        ax += `<text x="8" y="${H - 8}" font-size="12" transform="rotate(-90 8 ${H - 8})" dy="4">files in use →</text>`;
+        ax += `<text x="8" y="${H - 8}" font-size="14" transform="rotate(-90 8 ${H - 8})" dy="5">files in use →</text>`;
       } else {
         ax += tk.map(n => `<line x1="${at(n)}" x2="${at(n)}" y1="${m.c0}" y2="${m.c1 + 6}" stroke="${QUIET}" stroke-opacity=".22"/><text x="${at(n)}" y="${m.c1 + 24}" text-anchor="middle">${lbl(n)}</text>`).join('');
         ax += `<text x="${m.a0 - lane / 2 - 2}" y="${m.c1 + 24}" text-anchor="middle">?</text><text x="${m.a1}" y="${m.c1 + 42}" text-anchor="end">files in use →</text>`;
@@ -507,7 +509,7 @@
       // Labels in order of freedom, so the free names get the near places.
       const order = [...pts].sort((a, b) => (a.c.c.count?.total ?? -1) - (b.c.c.count?.total ?? -1));
       for (const p of order) {
-        const w = p.c, wt = 500, tw = this.measureW(w.head, fs, wt, SANS) + (w.warn ? fs * .45 : 0);
+        const w = p.c, wt = 500, tw = this.measureW(w.head, fs, wt, SANS) + (w.warn ? fs * .7 : 0);
         const rest = k && this.pole(w) === -1;
         let at = null;
         if (!rest) {
@@ -523,14 +525,14 @@
           }
         }
         if (at) placed.push(at.rc);
-        items.push({ c: w, x: at ? at.x - (w.warn ? fs * .225 : 0) : p.dx, y: at ? at.y : p.dy, fs, tw, wt, ff: SANS, dot: { x: p.dx, y: p.dy },
+        items.push({ c: w, x: at ? at.x - (w.warn ? fs * .35 : 0) : p.dx, y: at ? at.y : p.dy, fs, tw, wt, ff: SANS, dot: { x: p.dx, y: p.dy },
           hide: !at, lead: at && (at.lead || k) ? at.rc : null });
       }
       // Axes: log ticks across, letters down (or the sides' rows), and the free-and-short corner.
       const tk = [0, 10, 100, 1000, 10000].filter(n => n <= this.maxCount * 1.05);
       const lx = n => x0 + L10(n) / L10(this.maxCount) * (x1 - x0);
       const t = (x, y, s, a = 'middle', more = '') => `<text x="${x}" y="${y}" text-anchor="${a}" ${more}>${s}</text>`;
-      let ax = `<g font-family="${SANS}" font-size="13" fill="${AXIS}">`;
+      let ax = `<g font-family="${SANS}" font-size="15" font-weight="500" fill="${AXIS}">`;
       ax += `<line x1="${x0}" x2="${x1}" y1="${bot + 8}" y2="${bot + 8}" stroke="${QUIET}" stroke-opacity=".5"/>`;
       ax += tk.map(n => `<line x1="${lx(n)}" x2="${lx(n)}" y1="${top - 6}" y2="${bot + 8}" stroke="${QUIET}" stroke-opacity=".18"/>` + t(lx(n), bot + 24, n >= 1000 ? n / 1000 + 'k' : n)).join('');
       ax += t(m.l + lane / 2 - 4, bot + 24, '?') + t(x1, bot + 42, 'files in use →', 'end');
@@ -565,7 +567,7 @@
         const fresh = !g;
         if (fresh) {
           g = document.createElementNS(NS, 'g'); g.setAttribute('data-id', c.id); g.style.cursor = 'pointer';
-          g.innerHTML = '<line stroke-width="1"/><circle class="hit" r="11" fill="transparent"/><circle class="dot"/><g class="lab"><text text-anchor="middle" dominant-baseline="central"></text><circle class="warn"/></g>';
+          g.innerHTML = '<line stroke-width="1"/><circle class="hit" r="11" fill="transparent"/><circle class="dot"/><g class="lab"><text text-anchor="middle" dominant-baseline="central"></text><g class="warn"><rect rx="5"/><text text-anchor="middle" dominant-baseline="central" font-weight="700"></text></g></g>';
           const tx = g.querySelector('text'); tx.textContent = c.head;
           svg.appendChild(g);
         }
@@ -585,11 +587,19 @@
         tx.setAttribute('fill', plot || p === 0 ? INK : open ? '#fff' : hue);
         tx.setAttribute('stroke', open ? INK : 'none'); tx.setAttribute('stroke-width', open ? Math.max(.8, it.fs / 30) : 0);
         tx.setAttribute('paint-order', 'stroke');
-        // The collision mark: a red dot at the word's shoulder.
-        if (c.warn) {
-          const r = Math.max(2.6, it.fs * .1);
-          wn.setAttribute('r', r); wn.setAttribute('cx', (this.measureW(c.head, it.fs, it.wt, it.ff || FONT) / 2 + r + 2).toFixed(1)); wn.setAttribute('cy', (-it.fs * .3).toFixed(1)); wn.setAttribute('fill', ERR);
-        } else wn.setAttribute('r', 0);
+        // The collision mark at the word's top right: a small red figure (how many places the
+        // clashing sense lives, ∞ for a plain word used everywhere), a ×, a tag, or red ink.
+        const [wr, wt2] = wn.children, mk = c.warn ? this.flag : '';
+        const glyph = mk === 'x' ? '×' : mk === 'n' || mk === 'tag' ? this.places(c) : '';
+        wn.style.display = glyph ? '' : 'none';
+        if (glyph) {
+          const f = Math.max(10, Math.round(it.fs * (mk === 'tag' ? .52 : .6))), gw = this.measureW(glyph, f, 700, SANS), half = this.measureW(c.head, it.fs, it.wt, it.ff || FONT) / 2;
+          const cx = half + gw / 2 + (mk === 'tag' ? 5 : 1.5), cy = -it.fs * .42;
+          wt2.textContent = glyph; wt2.setAttribute('x', cx.toFixed(1)); wt2.setAttribute('y', cy.toFixed(1)); wt2.setAttribute('font-size', f); wt2.setAttribute('font-family', SANS);
+          wt2.setAttribute('fill', mk === 'tag' ? '#fff' : ERR);
+          if (mk === 'tag') { wr.setAttribute('x', (cx - gw / 2 - 3.5).toFixed(1)); wr.setAttribute('y', (cy - f * .62).toFixed(1)); wr.setAttribute('width', (gw + 7).toFixed(1)); wr.setAttribute('height', (f * 1.24).toFixed(1)); wr.setAttribute('fill', ERR); } else wr.setAttribute('width', 0);
+        }
+        if (mk === 'ink') tx.setAttribute('fill', ERR);
         lab.style.opacity = it.hide && hot !== c.id ? 0 : 1;
         g.style.opacity = dim ? (plot ? .22 : .13) : hot && hot !== c.id ? .45 : 1;
         // Leader lines appear once the words have landed.
@@ -677,7 +687,7 @@
       </div>
       <button class="btn btn-sm sm:btn-xs rounded-full gap-1.5 cursor-pointer" x-show="nColl" @click="coll = !coll" data-title-tip="Collides with a sense in use"
               :class="[coll ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC?.warn ? 'ring-2 ring-primary/60' : '']">
-        <span class="size-2 rounded-full bg-error"></span><span>Collides</span><span class="tabular-nums opacity-50" x-text="nColl"></span>
+        <span :class="coll ? '' : 'text-error'" class="font-semibold">Collides</span><span class="tabular-nums opacity-50" x-text="nColl"></span>
       </button>
       <template x-for="k in S?.contrasts || []" :key="k.n">
         <button class="btn btn-sm sm:btn-xs rounded-full gap-1 cursor-pointer" @click="axis = axis === k.n ? -1 : k.n" :data-title-tip="k.axis" x-effect="axis === k.n && $el.scrollIntoView({ block: 'nearest', inline: 'center' })"
