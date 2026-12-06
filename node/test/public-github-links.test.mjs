@@ -81,18 +81,6 @@ function trackedTextFiles() {
 // Legacy files still carrying non-public `mehrlander` GitHub URLs, grouped by
 // area, paired with their exact match count so counts can only shrink.
 const BASELINE = new Map([
-  // Programs (moving to the private registry repository)
-  ['programs/alignment/README.md', 3],
-  ['programs/alignment/current/pages.md', 3],
-  ['programs/alignment/future/pages.md', 1],
-  ['programs/alignment/manager.md', 1],
-  ['programs/content/manager.md', 1],
-  ['programs/discovery/README.md', 6],
-  ['programs/discovery/manager.md', 3],
-  ['programs/sessions/README.md', 1],
-  ['programs/sessions/manager.md', 3],
-  ['programs/testing/README.md', 6],
-
   // Documentation
   ['docs/APP.md', 1],
   ['docs/CONSTELLATION.md', 6],

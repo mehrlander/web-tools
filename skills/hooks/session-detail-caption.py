@@ -198,15 +198,31 @@ def save(path, state):
 
 # ── The program session ─────────────────────────────────────────────────────
 
-def declarations(environ):
-    """The program declarations, or [] where they cannot be read."""
-    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
+def _read_programs_file(path):
     try:
         with open(path, encoding="utf-8") as fh:
             programs = json.load(fh).get("programs") or []
     except (OSError, ValueError, AttributeError):
         return []
     return [program for program in programs if isinstance(program, dict)]
+
+
+def declarations(environ):
+    """The program declarations, or [] where they cannot be read."""
+    override = environ.get("WEB_TOOLS_PROGRAMS")
+    if override:
+        return _read_programs_file(os.path.expanduser(override))
+    merged = _read_programs_file(PROGRAMS)
+    seen = {p.get("name") for p in merged if p.get("name")}
+    arch = archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    if arch:
+        for p in _read_programs_file(os.path.join(arch, ".web-tools.json")):
+            name = p.get("name")
+            if not name or name not in seen:
+                if name:
+                    seen.add(name)
+                merged.append(p)
+    return merged
 
 
 def standing(environ):
@@ -503,6 +519,16 @@ def archive(root):
     for base in [root] + ([] if parent in ("", os.sep, ".", root) else [parent]):
         try:
             folders += [os.path.join(base, name) for name in sorted(os.listdir(base))]
+        except OSError:
+            pass
+    estate = ""
+    if os.path.basename(root) == "main" and parent not in ("", os.sep, ".", root):
+        estate = os.path.dirname(parent)
+    elif os.path.basename(parent) == "worktrees":
+        estate = os.path.dirname(os.path.dirname(parent))
+    if estate and estate not in ("", os.sep, ".", root, parent):
+        try:
+            folders += [os.path.join(estate, name, "main") for name in sorted(os.listdir(estate))]
         except OSError:
             pass
     for folder in folders:
