@@ -172,7 +172,7 @@
            class="paper relative inline-block select-none touch-none shrink-0" id="stage"
            @pointerdown="pointerDown($event)" @pointermove="pointerMove($event)"
            @pointerup="pointerUp($event)" @pointercancel="pointerUp($event)"
-           @pointerleave="clearProbe()">
+           @pointerleave="clearProbe()" @dblclick="dividerDblclick($event)">
         <canvas id="page" class="block"></canvas>
         <svg class="layer" id="ov" :width="W" :height="H"></svg>
         <div class="layer" id="probeMark"></div>
@@ -310,9 +310,29 @@
                   @click="copy(matrix.map(r => r.join('\t')).join('\n'), 'table')">copy TSV</button>
         </span>
       </div>
+      <div class="flex items-center gap-1.5 flex-wrap mb-1.5">
+        <button class="btn btn-sm lg:btn-xs gap-1" :class="splitOn ? 'btn-primary' : 'btn-ghost'"
+                @click="toggleSplit()"><i class="ph ph-columns"></i>Dividers</button>
+        <template x-if="splitOn">
+          <div class="contents">
+            <button class="btn btn-sm lg:btn-xs btn-ghost" @click="proposeSplits()">detect</button>
+            <button class="btn btn-sm lg:btn-xs btn-ghost" @click="splits = []; refreshSplit()">clear</button>
+            <template x-for="(x,i) in splits" :key="i + ':' + x">
+              <button class="badge badge-outline gap-1 font-mono" @click="removeDivider(i)"
+                      :aria-label="`remove divider at ${Math.round(x)}`">
+                <span x-text="Math.round(x)"></span><i class="ph ph-x"></i>
+              </button>
+            </template>
+          </div>
+        </template>
+      </div>
+      <p class="text-sm opacity-50 leading-snug mb-1.5" x-show="splitOn">
+        Tap the page to add a divider. Drag one to move it; drag it off the page,
+        double-click it or tap its badge to remove it.
+      </p>
       <div class="text-xs mb-1.5 opacity-65 flex items-center gap-1">
         <i class="ph text-sm" :class="agree ? 'ph-check-circle text-success' : 'ph-warning-circle text-warning'"
-           x-show="matrix.length"></i>
+           x-show="matrix.length && !splitOn"></i>
         <span x-text="tableInfo"></span>
       </div>
       <div class="overflow-auto max-h-72 rounded border border-base-300" x-show="matrix.length">
@@ -488,7 +508,11 @@ const S = { doc: null, v: null, items: [], projected: [] };
 // until the last finger lifts, so the finger left behind after a pinch does
 // not start a selection. `press` is one touch finger before it has declared
 // itself: waiting, then panning or (after a long press) selecting.
-const G = { pts: new Map(), pinch: null, spent: false, press: null };
+const G = { pts: new Map(), pinch: null, spent: false, press: null, divider: null };
+
+// One hue per column the dividers make, cycled. The overlay fills each text
+// item with its column's hue, from the same `split` result the table reads.
+const COLUMN_HUES = ['#0ea5e9', '#f97316', '#22c55e', '#a855f7', '#ef4444', '#eab308', '#14b8a6', '#ec4899'];
 // How long a still finger must rest before it selects, and how far it may
 // wander while resting.
 const LONG_PRESS_MS = 400, LONG_PRESS_SLOP = 8;
@@ -522,6 +546,9 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   layers: { items: true, glyphs: false, rules: true, columns: false, gutters: false, cells: true },
   counts: {}, sel: [], selMode: 'contain', selInfo: '', drag: null, dragStyle: '',
   matrix: [], tableInfo: '', agree: false,
+  // Column dividers, as x in PDF units: stored in page space so a zoom keeps
+  // them on the ink, converted to and from the pointer only through `S.v`.
+  splitOn: false, splits: [],
   stackLegend: STACK_LEGEND, presets: PRESETS,
   axis: 'yaw', views: [],
   axisMeta: {
@@ -1007,7 +1034,75 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
       if (!g.char.trim()) continue;
       rect(g, g.underline || g.strikethrough ? '#f43f5e' : c.glyphs, 'none', 0.5);
     }
+    if (this.splitOn) this.drawDividers(add, rect);
     this.counts = counts;
+  },
+
+  // The dividers' layer. Each text item is filled with its column's hue from
+  // `split`'s own `parts`, the assignment the table reads, so the colours and
+  // the table cannot disagree. Each divider gets a wide clear handle; the
+  // stage's pointer handlers find it by `data-split`.
+  drawDividers(add, rect) {
+    S.split = window.pdf.stream.split(S.items, this.splits);
+    const shown = new Map(S.projected.map(p => [p.source, p]));
+    for (const row of S.split) row.parts.forEach((col, k) => {
+      const hue = COLUMN_HUES[k % COLUMN_HUES.length];
+      for (const chunk of col) for (const it of chunk.items) {
+        const p = shown.get(it);
+        if (p) rect(p, hue, hue + '55', 1);
+      }
+    });
+    this.splits.forEach((x, i) => {
+      const sx = S.v.point(x, 0).x;
+      add('line', { x1: sx, y1: 0, x2: sx, y2: this.H, stroke: '#0f172a', 'stroke-width': 2, 'stroke-opacity': 0.8 });
+      add('rect', { x: sx - 6, y: 0, width: 12, height: 22, rx: 3, fill: '#0f172a', 'fill-opacity': 0.8 });
+      add('rect', { x: sx - 14, y: 0, width: 28, height: this.H, fill: 'transparent',
+                    'pointer-events': 'all', 'data-split': i, style: 'cursor: col-resize' });
+    });
+  },
+
+  // Turn the dividers on or off. The first time on, start from the columns
+  // the alignment detector proposes, so there is something to drag.
+  toggleSplit() {
+    this.splitOn = !this.splitOn;
+    if (this.splitOn && !this.splits.length) this.proposeSplits();
+    else this.refreshSplit();
+  },
+  proposeSplits() {
+    this.splits = window.pdf.stream.columns(S.items).map(c => c.x1).toSorted((a, b) => a - b);
+    this.refreshSplit();
+  },
+  refreshSplit() {
+    if (!S.v) return;
+    this.drawOverlay(this.pageNum);
+    this.readTable(this.pageNum);
+  },
+  // Screen x (relative to the stage) in, PDF x stored.
+  addDivider(px) {
+    if (!this.splitOn || !S.v) return;
+    this.splits = [...this.splits, S.v.unpoint(px, 0).x].toSorted((a, b) => a - b);
+    this.refreshSplit();
+  },
+  removeDivider(i) {
+    this.splits = this.splits.filter((_, k) => k !== i);
+    this.refreshSplit();
+  },
+  dividerDblclick(e) {
+    const h = this.splitOn && e.target.closest?.('[data-split]');
+    if (h) this.removeDivider(+h.dataset.split);
+  },
+  moveDivider(e) {
+    const r = G.divider.stage.getBoundingClientRect();
+    this.splits[G.divider.i] = S.v.unpoint(e.clientX - r.left, 0).x;
+    this.refreshSplit();
+  },
+  // Dropped off either side of the page, the divider goes.
+  endDivider(e, d) {
+    const r = d.stage.getBoundingClientRect();
+    const px = e.clientX - r.left;
+    if (e.type !== 'pointercancel' && (px < 0 || px > r.width)) this.splits = this.splits.filter((_, k) => k !== d.i);
+    this.splits = this.splits.toSorted((a, b) => a - b);
+    this.refreshSplit();
   },
 
   // --- the stack -----------------------------------------------------------
@@ -1195,6 +1290,14 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // table by construction and says nothing. Scoped to the ruled area, the two
   // readings are actually answerable against each other.
   readTable(n) {
+    if (this.splitOn) {
+      S.split = window.pdf.stream.split(S.items, this.splits);
+      this.matrix = S.split.map(r => r.cells);
+      this.agree = false;
+      const k = Math.max(1, this.splits.length);
+      this.tableInfo = `${this.splits.length} dividers · ${S.split.length} rows × ${k} columns · as coloured on the page`;
+      return;
+    }
     const grids = S.doc.grids(n);
     const items = S.doc.page(n);
     if (!grids.length) {
@@ -1229,6 +1332,17 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   // planned column dividers) would claim it here, on `e.target`, before the
   // press starts waiting, and the pinch would not change.
   pointerDown(e) {
+    // A divider handle claims the one-finger gesture before a press can start.
+    const handle = this.splitOn && !G.pts.size && e.target.closest?.('[data-split]');
+    if (handle) {
+      e.preventDefault();
+      G.pts.set(e.pointerId, e);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      G.divider = { id: e.pointerId, i: +handle.dataset.split, stage: e.currentTarget };
+      return;
+    }
+    // A second finger during a divider drag ends the drag and pinches.
+    if (G.divider) { this.endDivider(e, G.divider); G.divider = null; }
     G.pts.set(e.pointerId, e);
     e.currentTarget.setPointerCapture?.(e.pointerId);
     if (G.pts.size === 1) {
@@ -1247,6 +1361,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
   pointerMove(e) {
     if (G.pts.has(e.pointerId)) G.pts.set(e.pointerId, e);
+    if (G.divider) { if (G.divider.id === e.pointerId) this.moveDivider(e); return; }
     if (G.pinch) { this.pinchMove(); return; }
     if (G.spent) return;
     const p = G.press;
@@ -1269,11 +1384,21 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
   },
   pointerUp(e) {
     if (!G.pts.delete(e.pointerId)) return;
+    if (G.divider?.id === e.pointerId) {
+      const d = G.divider; G.divider = null;
+      this.endDivider(e, d);
+      return;
+    }
     const p = G.press;
     if (p && p.id === e.pointerId) {
       clearTimeout(p.timer); G.press = null;
       if (p.mode === 'select' && e.type !== 'pointercancel') this.dragEnd(e);
-      else this.drag = null;
+      else {
+        // A tap, with the dividers on, places one where the finger landed.
+        if (p.mode === 'wait' && e.type !== 'pointercancel')
+          this.addDivider(p.x - p.stage.getBoundingClientRect().left);
+        this.drag = null;
+      }
     } else if (G.pinch && G.pts.size < 2) this.pinchEnd();
     else if (e.type === 'pointercancel') this.drag = null;
     else if (!G.spent && !G.pts.size) this.dragEnd(e);
@@ -1405,6 +1530,7 @@ document.addEventListener('alpine:init', () => Alpine.data('pdfInspect', () => (
     if (!this.drag) return;
     const { x0, y0, x1, y1 } = this.drag;
     this.drag = null;
+    if (Math.abs(x1 - x0) < 4 && Math.abs(y1 - y0) < 4) { this.addDivider(x0); return; }
     if (Math.abs(x1 - x0) < 4 || Math.abs(y1 - y0) < 4) return;
     const rect = { left: x0, top: y0, right: x1, bottom: y1 };
     const picked = S.v.select(rect, S.projected, { mode: this.selMode })
