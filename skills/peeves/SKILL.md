@@ -5,16 +5,11 @@ description: "The owner's pet peeves: a numbered list (peeves.csv beside this fi
 
 # Pet peeves
 
-[`lists/peeves.json`](../../lists/peeves.json) is the list, one item per peeve; [`peeves.md`](peeves.md) and [`peeves.csv`](peeves.csv) are written from it, the CSV with these columns:
+Each peeve names a behavior the owner has corrected an assistant for repeatedly, stated so a reviewer can check work against it. [`lists/peeves.json`](../../lists/peeves.json) is the list, one item per peeve. Sessions propose changes to the list. The owner makes the changes. [`peeves.csv`](peeves.csv) is written from the list. The Map view's [Peeves tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves) shows the list. Adding `&peeve=P05` to the Peeves tab's address opens one entry. The CSV's columns that need a gloss:
 
 | Column | Holds |
 | --- | --- |
-| `id` | `P01` onward; cite it when a piece of work trips the peeve |
-| `name` | a short label, unique and six words or fewer, that the Map view lists the peeve by |
-| `area` | writing, chat-reply, page-design, code, process, git-pr, questions, reporting, naming |
-| `peeve` | the behavior, stated so a reviewer can check work against it |
-| `look_for` | indicators, or signs to take a closer look |
-| `owner` | where the rule is already written down, when it is; that document governs and this row only points at it |
+| `owner` | the document where the rule is already written down, when one exists |
 | `detector` | what catches a trip: `reader` (judgment, the peeves-critic's job), `lint` (a script), `hook` (refused or flagged at edit or commit time), `measure` (web-tools' page-measures) |
 | `sessions` | roughly how many recorded sessions show the owner correcting it, from the 2026-08 to 2026-10 records |
 | `status` | active or guidance; the Map shows active entries in one list |
