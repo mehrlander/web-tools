@@ -22,6 +22,9 @@ git(tmp, 'clone', '-q', 'origin.git', 'registry');
 const reg = path.join(tmp, 'registry');
 mkdirSync(path.join(reg, 'lists'));
 writeFileSync(path.join(reg, 'lists', 'finds.json'), JSON.stringify({ title: 'Finds', items: [] }, null, 2) + '\n');
+writeFileSync(path.join(reg, '.web-tools.json'), JSON.stringify({
+  programs: [{ name: 'sessions', label: 'Sessions', session: 'session_01Ug8CX9xPk1ZyngCSXmxb2a' }],
+}, null, 2) + '\n');
 git(reg, 'add', '.');
 git(reg, 'commit', '-qm', 'init');
 git(reg, 'push', '-q', 'origin', 'main');

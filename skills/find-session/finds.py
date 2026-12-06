@@ -272,17 +272,20 @@ def is_owner(prompt):
     return not str(prompt.get("text") or "").lstrip().startswith("<")
 
 
-def seats(root):
+def seats(*roots):
     """Standing sessions' seats, by claude.ai session key, from .web-tools.json."""
-    try:
-        programs = json.loads((Path(root) / ".web-tools.json").read_text(encoding="utf-8")).get("programs") or []
-    except (OSError, ValueError):
-        return {}
     out = {}
-    for p in programs:
-        key = str(p.get("session") or "").partition("_")[2]
-        if key and (p.get("label") or p.get("name")):
-            out[key] = p.get("label") or p.get("name")
+    for root in roots:
+        if not root:
+            continue
+        try:
+            programs = json.loads((Path(root) / ".web-tools.json").read_text(encoding="utf-8")).get("programs") or []
+        except (OSError, ValueError):
+            continue
+        for p in programs:
+            key = str(p.get("session") or "").partition("_")[2]
+            if key and (p.get("label") or p.get("name")) and key not in out:
+                out[key] = p.get("label") or p.get("name")
     return out
 
 
@@ -330,7 +333,7 @@ def logged_by(items):
 
 
 def harvest(repo, since, items):
-    seat_of = seats(Path(__file__).resolve().parents[2])
+    seat_of = seats(repo, Path(__file__).resolve().parents[2])
     logged = logged_by(items)
     out = []
     for rec in records(repo, since):
