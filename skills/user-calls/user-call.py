@@ -102,6 +102,7 @@ CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
 INQUIRIES = "tracker/inquiries"
+PRIVATE_REPO = "mehrlander/web-tools-private"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 
@@ -1782,7 +1783,7 @@ def brief_lines(calls, titles, page, waiting=None):
         groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
     out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
     for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
-        head = (f"**[{rid}](https://github.com/mehrlander/web-tools-private/blob/main/{INQUIRIES}/{rid}.md)**"
+        head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
                 + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
         out.append(head)
         for c, qs in groups[rid]:

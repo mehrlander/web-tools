@@ -3674,10 +3674,10 @@ test('askAge is coarse, and says nothing when the record carries no date', () =>
 });
 
 test('errandTaskUrl links the citation, and stays quiet without one', () => {
-  assert.equal(data.errandTaskUrl({ for: 'mehrlander/home:projects/wps/tracker/tasks/x.md' }),
-    'https://github.com/mehrlander/home/blob/HEAD/projects/wps/tracker/tasks/x.md');
-  assert.equal(data.errandTaskUrl({ for: 'mehrlander/home@main:t.md' }),
-    'https://github.com/mehrlander/home/blob/main/t.md');
+  assert.equal(data.errandTaskUrl({ for: 'example/notes:projects/wps/tracker/tasks/x.md' }),
+    'https://github.com/example/notes/blob/HEAD/projects/wps/tracker/tasks/x.md');
+  assert.equal(data.errandTaskUrl({ for: 'example/notes@main:t.md' }),
+    'https://github.com/example/notes/blob/main/t.md');
   assert.equal(data.errandTaskUrl({}), '');
   assert.equal(data.errandTaskUrl({ for: 'nonsense' }), '');
 });
