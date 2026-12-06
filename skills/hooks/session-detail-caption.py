@@ -3,7 +3,7 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
     `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
@@ -67,8 +67,8 @@ is not. ✍️ counts the paths whose latest call is open, whether or not the te
 above takes the path for documentation, and the changed documents no call
 names; documents with the same text in one checkout count once, so a copy the
 commit hook writes from its source goes with it. The ✍️ links the first open
-documentation call in the Calls view,
-`app/?view=calls&tab=docs&session=<short>&item=<short>-<slug>`, or with none
+documentation call in the Docs view's Held tab,
+`app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
 open that view without `call`. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
@@ -157,7 +157,7 @@ import time
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
-CALLS = "https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs"
+CALLS = "https://mehrlander.github.io/web-tools/app/?view=docs"
 PROGRAMS = os.path.join("~", ".claude", "plugins", "marketplaces", "web-tools", ".web-tools.json")
 PILL_GAP = " \u00a0"
 TAIL = 400_000
@@ -198,15 +198,31 @@ def save(path, state):
 
 # ── The program session ─────────────────────────────────────────────────────
 
-def declarations(environ):
-    """The program declarations, or [] where they cannot be read."""
-    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
+def _read_programs_file(path):
     try:
         with open(path, encoding="utf-8") as fh:
             programs = json.load(fh).get("programs") or []
     except (OSError, ValueError, AttributeError):
         return []
     return [program for program in programs if isinstance(program, dict)]
+
+
+def declarations(environ):
+    """The program declarations, or [] where they cannot be read."""
+    override = environ.get("WEB_TOOLS_PROGRAMS")
+    if override:
+        return _read_programs_file(os.path.expanduser(override))
+    merged = _read_programs_file(PROGRAMS)
+    seen = {p.get("name") for p in merged if p.get("name")}
+    arch = archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    if arch:
+        for p in _read_programs_file(os.path.join(arch, ".web-tools.json")):
+            name = p.get("name")
+            if not name or name not in seen:
+                if name:
+                    seen.add(name)
+                merged.append(p)
+    return merged
 
 
 def standing(environ):
@@ -503,6 +519,16 @@ def archive(root):
     for base in [root] + ([] if parent in ("", os.sep, ".", root) else [parent]):
         try:
             folders += [os.path.join(base, name) for name in sorted(os.listdir(base))]
+        except OSError:
+            pass
+    estate = ""
+    if os.path.basename(root) == "main" and parent not in ("", os.sep, ".", root):
+        estate = os.path.dirname(parent)
+    elif os.path.basename(parent) == "worktrees":
+        estate = os.path.dirname(os.path.dirname(parent))
+    if estate and estate not in ("", os.sep, ".", root, parent):
+        try:
+            folders += [os.path.join(estate, name, "main") for name in sorted(os.listdir(estate))]
         except OSError:
             pass
     for folder in folders:
