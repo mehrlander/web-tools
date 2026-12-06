@@ -2535,40 +2535,17 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       </div>
     </div>
 
-    <!-- The Docs view: documentation in two tabs. Held is the Calls view's
-         component in its docs mode, waiting({ mode: 'docs' }): the
-         documentation calls by folder (docs-held.js) beside the selected
-         call's form. Documents is the Map component pinned to its documents
-         inventory, map({ only: 'docs' }). Each tab mounts on its first visit
-         and is kept. Held does not scroll, as Calls does not; Documents
-         scrolls as the Map's pane does. -->
+    <!-- The Docs view: every document in one list, the Calls view's
+         component in its docs mode, waiting({ mode: 'docs' }): the documents
+         (docs-held.js), held ones with their change facts, beside the
+         selected one, a held Markdown document with its edits and Approve,
+         any other read only. Held is a filter in the list's toolbar, on by
+         default while anything is held, in place of the Held and Documents
+         tabs (owner, 2026-12-06). It does not scroll, as Calls does not. -->
     <div x-show="view==='docs'" data-pane="docs" class="h-full overflow-hidden">
       <template x-if="docsSeen">
-        <div class="h-full flex flex-col">
-          <div class="shrink-0 px-4 lg:px-6 pt-3 lg:pt-6">
-            <div class="flex min-w-0 max-w-full w-fit items-center gap-0.5 overflow-x-auto no-scrollbar rounded-lg bg-base-200/60 p-0.5" role="tablist" data-docs-tabs data-slot="frame:tabs">
-              <template x-for="t in [{ key: 'held', label: 'Held', icon: 'ph-pencil-line', n: docsCount }, { key: 'documents', label: 'Documents', icon: 'ph-folder-open', n: null }]" :key="t.key">
-                <button type="button" role="tab" :data-docs-tab="t.key" @click="goDocs(t.key)" :aria-selected="String(docsTab === t.key)"
-                        class="shrink-0 flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-md text-base font-medium transition-colors cursor-pointer"
-                        :class="docsTab === t.key ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-                  <i class="ph text-lg" :class="t.icon"></i><span x-text="t.label"></span>
-                  <span x-show="t.n" class="font-mono text-sm opacity-60 tabular-nums" x-text="t.n"></span>
-                </button>
-              </template>
-            </div>
-          </div>
-          <div x-show="docsTab==='held'" class="flex-1 min-h-0 px-4 pt-2 pb-3 lg:px-6 lg:pb-6" data-docs-held>
-            <template x-if="docsHeldSeen">
-              <div x-data="waiting({ mode: 'docs' })" class="h-full"></div>
-            </template>
-          </div>
-          <div x-show="docsTab==='documents'" data-find-hoist class="flex-1 min-h-0 overflow-y-auto [&_label:has(>input[data-find-input])]:hidden" data-docs-documents>
-            <div class="mx-auto px-4 lg:px-6 pt-3 pb-8 !max-w-none">
-              <template x-if="docsDocumentsSeen">
-                <div x-data="map({ only: 'docs' })"></div>
-              </template>
-            </div>
-          </div>
+        <div class="h-full px-4 pt-3 pb-3 lg:p-6" data-docs-held>
+          <div x-data="waiting({ mode: 'docs' })" class="h-full"></div>
         </div>
       </template>
     </div>
@@ -2807,8 +2784,8 @@ const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context
                       doc: 'docs', tool: 'harness' };
 // The Map tabs that mark one item by name, and the address key each uses.
 const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool' };
-// The Docs view's tabs: Held, the documentation calls (the default), and
-// Documents, the documents inventory the Map held until 2026-12-06.
+// The Docs view's tabs until its one list (2026-12-06), each now read as a
+// Held pick: held keeps the default, documents shows every document.
 const DOCS_TABS = ['held', 'documents'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
@@ -3129,9 +3106,12 @@ function app(){ return {
   // grouping (the Docs list's, in kits/list-facets.js's form: folder,
   // branch,folder, none; '' leaves it to the browser's last choice). Kept
   // apart from Calls' so a call picked in one view does not move the other.
-  docsSeen: false, docsTab: 'held', docsHeldSeen: false, docsDocumentsSeen: false,
+  docsSeen: false, docsTab: 'held',
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '',
+  // The Docs list's filter picks in the address form (docs-held.js): held
+  // ('' the default, all, unheld), in (a repo) and watch (a program).
+  docsPicks: { held: '', in: '', watch: '' },
   docsCount: 0,   // held documents; the Docs entry's badge
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
@@ -7175,16 +7155,13 @@ function app(){ return {
     // view as `item`, `session` and the Docs list's `group`; Documents is the
     // documents inventory, its marked document as `doc`.
     { key: 'docs',
-      open(u){ this.goDocs(u.tab || DOCS_TABS[0], { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '' }); },
+      open(u){ this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
+                                         picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } }); },
       stamp(p){
-        if (this.docsTab !== DOCS_TABS[0]) {
-          p.set('tab', this.docsTab);
-          if (this.mapCtx.doc) p.set('doc', this.mapCtx.doc);
-          return;
-        }
         if (this.docsGroup) p.set('group', this.docsGroup);
         if (this.docsCall) p.set('item', this.docsCall);
         if (this.docsSession) p.set('session', this.docsSession);
+        for (const k of ['held', 'in', 'watch']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
@@ -7443,6 +7420,7 @@ function app(){ return {
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
              lead: p.get('lead') || '', subject: p.get('subject') || '',
+             held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
              item: p.get('item') || '', itemtab: p.get('itemtab') || '', at: p.get('at') || '', call: p.get('call') || '',
@@ -8190,15 +8168,30 @@ function app(){ return {
     if (call) document.dispatchEvent(new CustomEvent('web-tools:waiting-call', { detail: { id: call } }));
     if (tab !== undefined) document.dispatchEvent(new CustomEvent('web-tools:waiting-tab', { detail: { tab: this.waitingTab } }));
   },
-  // The Docs view (?view=docs): tab is one of DOCS_TABS, an unknown one Held,
-  // and none keeps the open tab. opts.item is a documentation call to open in
-  // Held (and no longer Calls' to open); opts.doc the document Documents
-  // marks; opts.session (a short session id, '' for none) and opts.group (the
-  // Docs list's grouping) as goWaiting takes them.
+  // The Docs view (?view=docs), one list. tab, from an address before
+  // 2026-12-06, is read as a Held pick: documents shows every document, held
+  // the default. opts.picks ({ held, in, watch }, the address form) sets the
+  // list's filters. opts.item is a documentation call, or a document as
+  // doc:owner/repo:path, to select (and no longer Calls' to open); opts.doc,
+  // the Documents tab's key, a hub path or owner/repo:path, selects that
+  // document. opts.session (a short session id, '' for none) and opts.group
+  // (the Docs list's grouping) as goWaiting takes them.
   goDocs(tab, opts = {}){
-    if (tab !== undefined) this.docsTab = DOCS_TABS.includes(tab) ? tab : DOCS_TABS[0];
-    if (this.docsTab === 'held') this.docsHeldSeen = true; else this.docsDocumentsSeen = true;
-    if ('doc' in opts) this.mapCtx = { ...this.mapCtx, doc: opts.doc || '' };
+    const picks = { ...this.docsPicks };
+    if (tab === 'documents') picks.held = 'all';
+    else if (tab === 'held') picks.held = '';
+    if (opts.picks) {
+      const h = opts.picks.held;
+      if (h !== undefined) picks.held = ['all', 'unheld'].includes(h) ? h : '';
+      if (opts.picks.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(opts.picks.in) ? opts.picks.in : '';
+      if (opts.picks.watch !== undefined) picks.watch = String(opts.picks.watch || '');
+    }
+    const doc = opts.doc ? (opts.doc.includes(':') ? opts.doc : 'mehrlander/web-tools:' + opts.doc) : '';
+    if (doc && !opts.item) opts = { ...opts, item: 'doc:' + doc };
+    if (JSON.stringify(picks) !== JSON.stringify(this.docsPicks)) {
+      this.docsPicks = picks;
+      document.dispatchEvent(new CustomEvent('web-tools:docs-picks', { detail: picks }));
+    }
     if (opts.item) { this.docsCall = opts.item; if (this.waitingCall === opts.item) this.waitingCall = ''; }
     if (opts.session !== undefined) {
       this.docsSession = /^[0-9a-z]{8}$/i.test(opts.session) ? opts.session.toLowerCase() : '';
