@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "99de8fbf02041d07d368b74a0f6cd65dcb76b5b4",
-    "head_sha": "99de8fbf02041d07d368b74a0f6cd65dcb76b5b4",
+    "checkout_sha": "b712b0deb1f55152eef4d818d5b3b7fd67b60b6f",
+    "head_sha": "b712b0deb1f55152eef4d818d5b3b7fd67b60b6f",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-06T00:44:59.988Z",
+  "finished_at": "2026-12-06T01:10:40.441Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -1069,6 +1069,7 @@
         "docs/aims.json",
         "docs/app-routes.csv",
         "docs/components.csv",
+        "docs/docs.csv",
         "docs/environment/lifetimes.json",
         "docs/forms/README.md",
         "docs/house-policies.md",
@@ -16575,7 +16576,6 @@
         "docs/app-routes.csv",
         "docs/column-primitives.md",
         "docs/context-sources.csv",
-        "docs/docs.csv",
         "docs/environment/container.md",
         "docs/environment/lifetimes.json",
         "docs/fab-signals.csv",
