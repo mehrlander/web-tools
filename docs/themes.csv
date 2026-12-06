@@ -74,7 +74,6 @@ evals/portable/quick-answer/graders/plain-dry.md,skills/peeves/peeves.md,6,,'it 
 evals/portable/choice/graders/plain-dry.md,skills/peeves/peeves.md,6,,'it does one thing' 'is the floor' 'held to' 'carries weight' 'does the work' 'deliberately',10,238
 evals/portable/catch-up/graders/plain-dry.md,skills/peeves/peeves.md,6,,'it does one thing' 'is the floor' 'held to' 'carries weight' 'does the work' 'deliberately',10,238
 docs/house-policies.md,skills/report-distiller/SKILL.md,6,,qualified writing md https github com mehrlander web tools blob main docs qualified writing md,10,238
-docs/TRACKER.md,skills/inquiries/SKILL.md,6,,node test tracker inquiries test mjs node test tracker inquiries test mjs checks each;https github com mehrlander web tools private tree main tracker,10,238
 skills/scour/PRIOR-ART.md,skills/scour/SKILL.md,5,,relevant cluster can sit behind a page that scores low on its own;leads harvested from a business association return more business associations,10,238
 skills/process-improvement/SKILL.md,skills/work-caster/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,238
 skills/inquiries/SKILL.md,skills/work-caster/SKILL.md,5,,in tracker inquiries https github com mehrlander web tools private tree main tracker inquiries,10,238
@@ -97,6 +96,7 @@ lib/kits/README.md,node/README.md,4,,load and build are one contract in docs loa
 docs/house-policies.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 docs/house-policies.md,skills/agents/work-caster.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,238
 docs/environment/capabilities.md,docs/environment/extending.md,4,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab,10,238
+docs/TRACKER.md,skills/inquiries/SKILL.md,4,,node test tracker inquiries test mjs node test tracker inquiries test mjs;https github com mehrlander web tools private tree main tracker,10,238
 docs/TRACKER.md,docs/envelopes/user-call.md,4,,calls view https mehrlander github io web tools app view calls;in web tools private https github com mehrlander web tools private,10,238
 docs/CONVERSATION.md,skills/user-calls/SKILL.md,4,,https github com mehrlander web tools blob main docs envelopes user call md,10,238
 docs/CONVERSATION.md,skills/documentation/SKILL.md,4,,https github com mehrlander web tools blob main docs envelopes user call md,10,238
