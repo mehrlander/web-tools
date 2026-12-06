@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naming study</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+
+<!--
+  naming-study.html: one naming study (the naming skill's output, Markdown in
+  four parts: the concept, candidates by field, collisions, contrasts) drawn
+  three ways from one parsed object.
+
+    cloud    every candidate as a word; size is how free it is (the fewer
+             files already use it, the larger), colour its field, a red dot
+             at its shoulder a collision.
+    plot     files in use across (log), letters down: free and short sit top
+             left. A contrast folds the plot into one line per side.
+    source   the Markdown as written, beside the parsed object.
+
+  Hover or tap a word for its panel-tip; a click pins it. The rows under the
+  header filter: a field dims the others, Collides dims words without one, a
+  contrast splits the words into its sides (filled and open marks).
+
+  The root is h-dvh, not fixed, so the page can be embedded (html-style rule 5).
+  On a phone the smallest word is 14px and the stage scrolls when words need
+  the room. Address: #src=owner/repo[@ref]:path (also #gh=), read with the
+  stored GitHub token; #gz= a gzipped Markdown study (GzPayload); with none it
+  draws demos/naming-study.md. #view=cloud|plot|source, #axis=N the contrast.
+-->
+<script>
+(() => {
+  // ---------- the structured stage: Markdown -> study object ----------
+  const strip = s => String(s || '').replace(/\*\*|__|\*|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
+  const slug = s => strip(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  // The first content word of a label: "An established term" -> "established".
+  const word1 = s => (strip(s).replace(/^(a|an|the)\s+/i, '').match(/[\w'’-]+/) || [''])[0];
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  // Body lines -> blocks: para, list (items), table (head, rows).
+  function blocks(lines) {
+    const out = []; let i = 0;
+    while (i < lines.length) {
+      const l = lines[i];
+      if (!l.trim()) { i++; continue; }
+      if (/^\s*\|/.test(l)) {
+        const rows = [];
+        while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+        const cells = r => r.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim());
+        const body = rows.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r));
+        out.push({ t: 'table', head: cells(body[0] || ''), rows: body.slice(1).map(cells) });
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(l)) {
+        const items = [];
+        while (i < lines.length && lines[i].trim() && (/^\s*[-*]\s+/.test(lines[i]) || /^\s{2,}\S/.test(lines[i]))) {
+          if (/^\s*[-*]\s+/.test(lines[i])) items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
+          else items[items.length - 1] += ' ' + lines[i].trim();
+          i++;
+        }
+        out.push({ t: 'list', items });
+        continue;
+      }
+      const p = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*(\||[-*]\s)/.test(lines[i])) p.push(lines[i++].trim());
+      out.push({ t: 'para', text: p.join(' ') });
+    }
+    return out;
+  }
+  // "- **Label.** text" or "- **term**: sense" -> [label, text]
+  const leadBold = item => {
+    const m = item.match(/^\*\*(.+?)\*\*\s*[:.]?\s*(.*)$/);
+    return m ? [m[1].replace(/[.:]$/, ''), m[2]] : ['', item];
+  };
+  const IS = {
+    concept: /concept/i,
+    candidates: /candidate/i,
+    collisions: /collision|ruled out/i,
+    contrasts: /contrast|separate/i,
+  };
+  // A file count in a candidate's notes: "7 / 7" or "0 / 3 / 2" (one figure per
+  // repository, in the order the Candidates note names), "About 120 files",
+  // "5 to 8 files each".
+  function counts(notes) {
+    const t = strip(notes);
+    let m = t.match(/\b\d+(?:\s*\/\s*\d+)+\b/);
+    if (m) { const nums = m[0].split('/').map(x => +x.trim()); return { nums, a: nums[0], b: nums[1], total: nums.reduce((x, y) => x + y, 0), text: nums.join(' / ') }; }
+    m = t.match(/\b(\d+)\s+to\s+(\d+)\s+files/i);
+    if (m) return { a: null, b: null, total: Math.round((+m[1] + +m[2]) / 2), text: `${m[1]}–${m[2]}` };
+    m = t.match(/(about\s+)?\b(\d+)\s+files/i);
+    if (m) return { a: null, b: null, total: +m[2], text: (m[1] ? '~' : '') + m[2] };
+    return null;
+  }
+  const warns = notes => /collide|collision|live sense/i.test(strip(notes));
+  // The notes without the "N / M." count, which the page draws as labelled figures.
+  const uncount = notes => String(notes || '').replace(/^\s*\d+(?:\s*\/\s*\d+)+\.?\s*/, '').trim();
+  // The repositories the counts run over, read from the Candidates note: a
+  // "web-tools / web-tools-private / home" sequence, else "web-tools, then
+  // web-tools-private"; private is shortened for the column heads. The
+  // first note that names web-tools wins.
+  function countLabels(note) {
+    const t = strip(note.join(' '));
+    const m = t.match(/[\w.-]+(?:\s*\/\s*[\w.-]+)+/g)?.find(x => /web-tools/.test(x))
+      || t.match(/[\w.-]+(?:,?\s*then\s+[\w.-]+)+/)?.[0]?.replace(/,?\s*then\s+/g, '/');
+    const names = m ? m.split('/').map(x => x.trim().replace(/[.,;:]+$/, '')) : ['web-tools', 'web-tools-private'];
+    return names.map(n => n.replace(/^web-tools-private$/, 'private'));
+  }
+
+  function parseStudy(md) {
+    const lines = String(md).replace(/\r/g, '').split('\n');
+    const S = { title: '', lead: [], concept: { paras: [], distinctions: [] }, extra: [], countsNote: [], fields: [], collisions: [], contrasts: [] };
+    // Sections: h1 title; h2 sections; h3 subsections within.
+    const secs = []; let cur = { h: '', body: [], subs: [] }, sub = null; secs.push(cur);
+    for (const l of lines) {
+      const m = l.match(/^(#{1,4})\s+(.*)$/);
+      if (m && m[1].length === 1) { S.title = m[2].trim(); continue; }
+      if (m && m[1].length === 2) { cur = { h: m[2].trim(), body: [], subs: [] }; secs.push(cur); sub = null; continue; }
+      if (m && m[1].length >= 3) { sub = { h: m[2].trim(), body: [] }; cur.subs.push(sub); continue; }
+      (sub ? sub.body : cur.body).push(l);
+    }
+    S.lead = blocks(secs[0].body).filter(b => b.t === 'para').map(b => b.text);
+    const takeCollisions = body => { takeCollisionTables(body); blocks(body).filter(b => b.t === 'list').flatMap(b => b.items).forEach(it => {
+      const i = it.indexOf(':');
+      const head = i > 0 ? it.slice(0, i) : it, sense = i > 0 ? it.slice(i + 1).trim() : '';
+      const terms = [...head.matchAll(/\*\*(.+?)\*\*/g)].map(x => x[1]);
+      S.collisions.push({ terms: terms.length ? terms : [strip(head)], label: strip(head), sense, where: '' });
+    }); };
+    // A collisions table: Candidate | Sense still in use | Where.
+    const takeCollisionTables = body => blocks(body).filter(b => b.t === 'table').forEach(t => {
+      const col = re => t.head.findIndex(h => re.test(h));
+      const ci = Math.max(0, col(/candidate|name|term/i)), si = col(/sense|meaning|clash/i), wi = col(/where|file/i);
+      for (const r of t.rows) {
+        const terms = strip(r[ci] || '').split(/\s*,\s*/).filter(Boolean);
+        if (!terms.length) continue;
+        S.collisions.push({ terms, label: terms.join(', '), sense: si >= 0 ? r[si] || '' : '', where: wi >= 0 ? r[wi] || '' : '' });
+      }
+    });
+    for (const sec of secs.slice(1)) {
+      if (IS.concept.test(sec.h) && !IS.candidates.test(sec.h)) {
+        for (const b of blocks(sec.body)) {
+          if (b.t === 'para') S.concept.paras.push(b.text);
+          if (b.t === 'list') b.items.forEach(it => { const [label, text] = leadBold(it); S.concept.distinctions.push({ label, text }); });
+        }
+        sec.subs.forEach(s => S.extra.push({ h: s.h, blocks: blocks(s.body) }));
+      } else if (IS.candidates.test(sec.h)) {
+        S.countsNote = blocks(sec.body).filter(b => b.t === 'para').map(b => b.text);
+        for (const s of sec.subs) {
+          const bl = blocks(s.body), tables = bl.filter(b => b.t === 'table');
+          if (!tables.length && IS.collisions.test(s.h)) { takeCollisions(s.body); continue; }
+          const f = { name: s.h, slug: slug(s.h), intro: bl.filter(b => b.t === 'para').map(b => b.text), candidates: [] };
+          for (const t of tables) {
+            const col = re => t.head.findIndex(h => re.test(h));
+            const ci = Math.max(0, col(/candidate|name|term/i)), mi = col(/mean/i), ni = col(/note/i);
+            for (const r of t.rows) {
+              const names = strip(r[ci]).split(/\s*,\s*/).filter(Boolean);
+              if (!names.length) continue;
+              const notes = ni >= 0 ? r[ni] || '' : '', meaning = mi >= 0 ? r[mi] || '' : '';
+              f.candidates.push({ id: f.slug + ':' + slug(names[0]), head: names[0], variants: names.slice(1), names, meaning, notes, rest: uncount(notes), field: f.slug, count: counts(notes), warn: warns(notes) });
+            }
+          }
+          S.fields.push(f);
+        }
+      } else if (IS.collisions.test(sec.h)) {
+        takeCollisions(sec.body);
+      } else if (IS.contrasts.test(sec.h)) {
+        blocks(sec.body).filter(b => b.t === 'list').flatMap(b => b.items).forEach(it => {
+          const [axis, text] = leadBold(it);
+          S.contrasts.push({ axis, text });
+        });
+      } else {
+        S.extra.push({ h: sec.h, blocks: blocks(sec.body) });
+      }
+    }
+    // The counts note sits under Candidates, or in the lead before the concept.
+    S.countLabels = countLabels([...S.countsNote, ...S.lead]);
+    const most = Math.max(0, ...S.fields.flatMap(f => f.candidates).map(c => c.count?.nums?.length || 0));
+    while (S.countLabels.length < most) S.countLabels.push('');
+    // A candidate named in Collisions carries the collision mark wherever it is drawn.
+    const clashing = new Set(S.collisions.flatMap(x => x.terms.map(t => t.toLowerCase())));
+    S.fields.forEach(f => f.candidates.forEach(c => { if (c.names.some(n => clashing.has(n.toLowerCase()))) c.warn = true; }));
+    placePoles(S);
+    return S;
+  }
+
+  // Which candidates each contrast names, sentence by sentence: the first
+  // sentence naming candidates is pole A, the next naming new ones pole B; the
+  // rest is the contrast's remainder. "X versus Y" in the axis labels the poles.
+  function placePoles(S) {
+    const all = S.fields.flatMap(f => f.candidates);
+    const names = all.flatMap(c => c.names.map(n => [n.toLowerCase(), c.id])).sort((x, y) => y[0].length - x[0].length);
+    // Where a contrast marks its names in code spans, only those spans count,
+    // so a plain word such as "code" in its prose is not read as a candidate.
+    const mentions = (s, coded) => {
+      let t = ' ' + (coded ? String(s).replace(/`([^`]+)`|[^`]/g, (m, c) => c ? ' ' + c + ' ' : (m === '\n' ? ' ' : '.'.repeat(m.length))) : strip(s)).toLowerCase() + ' '; const at = new Map();
+      for (const [n, id] of names) {
+        const re = new RegExp('(^|[^a-z])' + reEsc(n) + '(?=[^a-z]|$)', 'g');
+        const m = re.exec(t);
+        if (m) { if (!at.has(id) || at.get(id) > m.index) at.set(id, m.index); t = t.replace(re, (x, pre) => pre + ' '.repeat(n.length)); }
+      }
+      return [...at].sort((x, y) => x[1] - y[1]).map(x => x[0]);
+    };
+    S.contrasts.forEach((k, ki) => {
+      const coded = /`[^`]+`/.test(k.text);
+      const sents = k.text.split(/(?<=[.!?]["”]?)\s+(?=["“*`A-Z])/);
+      const labels = k.axis.split(/\s+(?:versus|vs\.?|against)\s+/i);
+      k.n = ki;
+      k.poles = []; k.rest = []; const seen = new Set();
+      for (const s of sents) {
+        const ids = mentions(s, coded).filter(id => !seen.has(id));
+        if (ids.length && k.poles.length < 2 && !(k.rest.length && k.poles.length)) {
+          k.poles.push({ text: s, ids }); ids.forEach(id => seen.add(id));
+        } else k.rest.push(s);
+      }
+      k.poles.forEach((p, i) => { p.label = labels.length === 2 ? labels[i].replace(/^./, c => c.toUpperCase()).replace(/\.$/, '') : ''; p.short = p.label ? word1(p.label).toLowerCase() : ''; });
+      k.short = labels.length === 2 ? '' : word1(k.axis);
+      k.ids = [...seen];
+    });
+    all.forEach(c => c.axes = S.contrasts.filter(k => k.ids.includes(c.id)).map(k => [k.n, k.poles.findIndex(p => p.ids.includes(c.id))]));
+  }
+
+  // Inline Markdown: bold, italic, code, links (relative links resolved against the study's address).
+  function inline(s, base) {
+    const link = (t, u) => {
+      let href = u.replace(/&amp;/g, '&');
+      if (!/^[a-z]+:/i.test(href) && base) {
+        const dir = base.path.split('/').slice(0, -1);
+        for (const part of href.split('#')[0].split('/')) { if (part === '..') dir.pop(); else if (part !== '.') dir.push(part); }
+        href = window.RepoAddress.github.blob(base.repo, base.ref, dir.join('/'));
+      }
+      return /^https?:/i.test(href) ? `<a class="link link-hover text-primary" href="${href}" target="_blank" rel="noopener">${t}</a>` : t;
+    };
+    return window.esc(s)
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => link(t, u))
+      .replace(/`([^`]+)`/g, '<code class="font-mono bg-base-200 rounded px-1">$1</code>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*\w])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+  }
+
+  window.NamingStudy = { parseStudy, inline, strip };
+
+  // ---------- the field palette: one hue, one icon and one short name per field ----------
+  // A contrast's two sides are a filled and an open mark, named by their labels,
+  // since which side a sentence states first carries no meaning.
+  const HUES = ['#059669', '#7c3aed', '#0284c7', '#65a30d', '#4f46e5', '#b45309', '#0f766e', '#9333ea', '#4d7c0f', '#475569'];
+  const ICONS = [
+    [/caller|owner/i, 'ph-user-circle', 'Caller'], [/repositor|estate|already use/i, 'ph-folders', 'Estate'],
+    [/trade/i, 'ph-hammer', 'Trades'], [/plain/i, 'ph-chat-text', 'Plain'],
+    [/memory|commonplace/i, 'ph-brain', 'Memory'], [/platform|github|git\b/i, 'ph-git-branch', 'Platform'],
+    [/software|product|engineering|code/i, 'ph-code', 'Software'],
+    [/journal|press|writing|newsroom/i, 'ph-newspaper'], [/librar|classif|catalog/i, 'ph-books'],
+    [/place|jurisdic|geograph/i, 'ph-map-pin'], [/field|archae|geolog|navig/i, 'ph-shovel'],
+    [/medic|inspect/i, 'ph-first-aid-kit'], [/modif|size/i, 'ph-arrows-in-line-horizontal'],
+    [/print|type|foundry/i, 'ph-text-aa'], [/cartog|map/i, 'ph-compass'], [/theat|stage|casting/i, 'ph-mask-happy'],
+    [/botan|natural|herbar/i, 'ph-leaf'], [/lexico|diction/i, 'ph-book-bookmark'],
+  ];
+  // A field's short name: the table's, else the heading cut to its head words.
+  const shortName = n => {
+    let t = strip(n).replace(/\s*\([^)]*\)/g, '');
+    if (t.includes(':')) t = t.split(':').pop();
+    t = t.split(/,|\s+and\s+/)[0].trim().replace(/^the\s+/i, '').split(/\s+/).slice(0, 2).join(' ');
+    return t.replace(/^./, c => c.toUpperCase());
+  };
+  const INK = '#334155', QUIET = '#94a3b8', AXIS = '#64748b';
+  const SANS = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+  const FONT = "Georgia, 'Iowan Old Style', ui-serif, serif", NS = 'http://www.w3.org/2000/svg', ERR = '#dc2626';
+  const L10 = n => Math.log10(n + 1);
+
+  document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
+    S: null, json: '', md: '', base: null, err: '', view: 'cloud', axis: -1, field: '', coll: false,
+    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, L: null, words: [],
+    views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['source', 'ph-file-md', 'Source']],
+
+    async init() {
+      const p = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
+      this.view = this.views.some(v => v[0] === p('view')) ? p('view') : 'cloud';
+      try {
+        await window.__depsReady;
+        this.md = await this.load(p('src') || p('gh'), p('gz'));
+        this.S = parseStudy(this.md);
+        this.json = JSON.stringify(this.S, null, 2);
+        this.words = this.mkWords();
+        const ax = p('axis'); if (ax != null && this.S.contrasts[+ax]) this.axis = +ax;
+        if (p('plot') === 'scatter') this.layout = 'scatter'; if (p('size') === '0') this.sized = false;
+        document.title = this.short + ' · naming study';
+      } catch (e) { this.err = e.message; }
+      let raf = 0;
+      const measure = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const b = this.$refs.stage; if (b && b.clientWidth) { this.w = b.clientWidth; this.h = b.clientHeight; } }); };
+      new ResizeObserver(measure).observe(this.$refs.stage);
+      measure();
+      this.$watch('w', () => this.relayout()); this.$watch('h', () => this.relayout());
+      this.$watch('axis', () => { this.close(); this.relayout(); this.hash(); });
+      this.$watch('layout', () => { this.close(); this.relayout(); this.hash(); }); this.$watch('sized', () => { this.close(); this.relayout(); this.hash(); });
+      let popping = false;
+      this.$watch('view', () => { this.close(); this.relayout(); this.hash(!popping); popping = false; });
+      addEventListener('popstate', () => { const v = p('view'); if (v && v !== this.view) { popping = true; this.view = v; } });
+      addEventListener('keydown', e => {
+        if (e.target.closest('input,textarea')) return;
+        if (e.key === 'Escape' && !this.tip) { this.axis = -1; this.field = ''; this.coll = false; }
+      });
+      if (window.PanelTip) PanelTip.wire(this.$refs.tip, { onClose: () => this.close(), except: ['svg [data-id]'] });
+    },
+    async load(spec, gz) {
+      if (gz) return window.GzPayload.decode(gz);
+      if (spec) {
+        const a = window.RepoAddress.parse(spec);
+        if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);
+        this.base = a;
+        const token = window.TOKEN || window.ghAuth?.resolve() || '';
+        try { return (await new GH({ token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text; }
+        catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${e.message}`); }
+      }
+      const r = await fetch('demos/naming-study.md');
+      if (!r.ok) throw new Error('No study. Address one with #src=owner/repo@ref:path or #gz=…');
+      return r.text();
+    },
+    hash(push) {
+      const h = new URLSearchParams(location.hash.slice(1));
+      const was = h.get('view');
+      h.set('view', this.view); this.axis >= 0 ? h.set('axis', this.axis) : h.delete('axis');
+      this.layout === 'scatter' ? h.set('plot', 'scatter') : h.delete('plot'); this.sized ? h.delete('size') : h.set('size', '0');
+      const url = '#' + h.toString().replace(/%2F/g, '/').replace(/%3A/g, ':').replace(/%40/g, '@');
+      push && was && was !== this.view ? history.pushState(null, '', url) : history.replaceState(null, '', url);
+    },
+
+    get short() { return (this.S?.title || 'Naming study').replace(/^naming study:\s*/i, '').replace(/^./, c => c.toUpperCase()); },
+    get all() { return this.S ? this.S.fields.flatMap(f => f.candidates) : []; },
+    get maxCount() { return Math.max(1, ...this.all.map(c => c.count?.total || 0)); },
+    get srcUrl() { return this.base ? window.RepoAddress.github.of(this.base) : 'demos/naming-study.md'; },
+    get hotC() { return this.hot ? this.wordById(this.hot) : null; },
+    get tc() { return this.tip ? this.wordById(this.tip.id) : null; },
+    get nColl() { return this.words.filter(w => w.warn).length; },
+    // One word per name: a name listed under two fields is one word carrying both entries.
+    mkWords() {
+      const m = new Map();
+      for (const c of this.all) { const k = c.head.toLowerCase(); if (!m.has(k)) m.set(k, { id: k, head: c.head, cs: [] }); m.get(k).cs.push(c); }
+      return [...m.values()].map(w => Object.assign(w, { c: w.cs.find(c => c.count) || w.cs[0], warn: w.cs.some(c => c.warn), names: [...new Set(w.cs.flatMap(c => c.names))],
+        axes: [...new Map(w.cs.flatMap(c => c.axes).map(a => [a[0], a])).values()], rest: [...new Set(w.cs.map(c => c.rest).filter(r => r && !/^see\b/i.test(strip(r))))].join(' ') }));
+    },
+    wordById(id) { return this.words.find(w => w.id === id); },
+    wordOf(cid) { return this.words.find(w => w.cs.some(c => c.id === cid)); },
+    inField(w, f) { return w.cs.some(c => c.field === f); },
+    md2(s) { return inline(s, this.base); },
+    fi(slug) { return this.S.fields.findIndex(f => f.slug === slug); },
+    hue(slug) { return HUES[this.fi(slug) % HUES.length]; },
+    icon(name) { return (ICONS.find(([re]) => re.test(name)) || [0, 'ph-tag'])[1]; },
+    fshort(name) { return (ICONS.find(([re]) => re.test(name)) || [])[2] || shortName(name); },
+    fieldOf(c) { return this.S.fields[this.fi(c.field)]; },
+    pole(c) { if (this.axis < 0) return null; const a = c.axes.find(([n]) => n === this.axis); return a ? a[1] : -1; },
+    mark(p) { return p ? 'border-2 border-base-content/70 bg-base-100' : 'bg-base-content/70 border-2 border-transparent'; },
+    crowd(c) { return c.count ? L10(c.count.total) / L10(this.maxCount) : null; },
+    // Per-repository figures with a bar fraction on one log scale for the whole study.
+    bars(c) {
+      if (!c.count) return [];
+      const xs = c.count.nums ? c.count.nums.map((n, i) => [n, this.S.countLabels[i] || '']) : [[c.count.total, 'files']];
+      return xs.map(([n, l]) => [n, l, L10(n) / L10(this.maxCount)]);
+    },
+    clash(w) { const n = new Set(w.names.map(x => x.toLowerCase())); return this.S.collisions.find(x => x.terms.some(t => n.has(t.toLowerCase()))); },
+    sideName(n, p) { const k = this.S.contrasts[n]; return k.poles[p]?.short || k.short || k.axis; },
+    dim(w) { return (this.field && !this.inField(w, this.field)) || (this.coll && !w.warn) || this.pole(w) === -1; },
+
+    relayout() {
+      if (!this.S || !this.w || !this.h || this.view === 'source') return;
+      this.L = this.view === 'plot' ? this.plot() : this.cloud();
+      this.ch = this.L.H;
+    },
+    measureW(t, fs, wt = 500, ff = FONT) { const ctx = (this._cv ||= document.createElement('canvas').getContext('2d')); ctx.font = `${wt} ${fs}px ${ff}`; return ctx.measureText(t).width; },
+    dotR: 2.6,
+
+    // ---------- the cloud: an Archimedean spiral per group, largest word first ----------
+    // Size is freedom (the fewer files use a name, the larger). On a phone the
+    // smallest word is 14px; where the words do not fit, the stage grows and scrolls.
+    cloud() {
+      const W = this.w, H0 = this.h, all = this.words, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
+      const narrow = W < 640, minFs = narrow ? 14 : 12;
+      const wt = fs => fs > 26 ? 600 : 500;
+      const free = w => { const q = this.crowd(w.c); return q == null ? .45 : 1 - q; };
+      const rel = c => 1 + 2.3 * Math.pow(free(c), 1.4);
+      const area = all.reduce((t, c) => t + this.measureW(c.head, 16 * rel(c)) * 16 * rel(c), 0);
+      let unit = 16 * Math.max(.5, Math.min(2.4, Math.sqrt((k ? .3 : .4) * (narrow ? 1.25 : 1) * W * H0 / area)));
+      const n = k ? k.poles.length : 0;
+      const pw = p => [...new Set(p.ids.map(id => this.wordOf(id)).filter(Boolean))];
+      const ids = new Set(k ? k.poles.flatMap(p => pw(p).map(w => w.id)) : []);
+      const run = (H, unit) => {
+        const groups = [];
+        if (k) k.poles.forEach((p, i) => groups.push({ i, members: pw(p),
+          cx: n < 2 ? W / 2 : narrow ? W / 2 : W * (i ? .73 : .27), cy: n < 2 ? H / 2 : narrow ? H * (i ? .72 : .28) : H / 2,
+          rw: n < 2 || narrow ? W : W / 2, rh: n < 2 || !narrow ? H : H / 2, scale: 1.15 }));
+        groups.push({ i: -1, members: all.filter(c => !ids.has(c.id)), cx: W / 2, cy: H / 2, rw: W, rh: H, scale: k ? .72 : 1 });
+        const placed = [], items = [], poles = []; let miss = 0;
+        const hit = r => placed.some(q => r.x < q.x2 && r.x2 > q.x && r.y < q.y2 && r.y2 > q.y);
+        for (const g of groups) {
+          const asp = Math.max(.4, Math.min(2.6, g.rw / g.rh)), top = [];
+          for (const c of [...g.members].sort((a, b) => rel(b) - rel(a))) {
+            const fs = Math.max(minFs, Math.round(unit * rel(c) * g.scale)), tw = this.measureW(c.head, fs, wt(fs));
+            const ex = c.warn ? fs * .28 : 0, th = fs * .8, pad = Math.max(3, fs * .14);
+            let at = null;
+            for (let i = 0; i < 6000 && !at; i++) {
+              const t = i * .19, r = 1.4 * t, x = g.cx + asp * r * Math.cos(t), y = g.cy + r * Math.sin(t);
+              const rc = { x: x - tw / 2 - pad, x2: x + tw / 2 + ex + pad, y: y - th / 2 - pad, y2: y + th / 2 + pad };
+              if (rc.x < 2 || rc.x2 > W - 2 || rc.y < 2 || rc.y2 > H - 2 || hit(rc)) continue;
+              at = { x, y, rc };
+            }
+            if (!at) { miss++; at = { x: g.cx, y: g.cy, rc: { x: 0, x2: 0, y: 0, y2: 0 } }; }
+            placed.push(at.rc); top.push(at.rc.y);
+            items.push({ c, x: at.x, y: at.y, fs, tw, wt: wt(fs), ink: null });
+          }
+          if (g.i >= 0) poles.push({ i: g.i, x: g.cx, y: Math.max(4, Math.min(...top) - 24), name: k.poles[g.i].short || '' });
+        }
+        return { items, poles, miss, H };
+      };
+      let H = H0, out = run(H, unit);
+      for (let i = 0; i < 12 && out.miss; i++) {
+        if (unit > 16 * .62) unit *= .93; else H = Math.round(H * 1.12);
+        out = run(H, unit);
+      }
+      return { ...out, kind: 'cloud', axes: '' };
+    },
+
+    // ---------- the plot: two layouts on one files-in-use axis ----------
+    // swarm    the word is the mark: each sits at its exact files-in-use value and
+    //          is pushed sideways (across the axis) until it no longer overlaps,
+    //          so no dot, leader or legend is needed. On a phone the axis runs
+    //          down the screen, free at the top, so nothing scrolls. Size, when
+    //          on, repeats freedom.
+    // scatter  files across, letters down, labels on leader lines.
+    // A contrast splits either layout into one band or line per side.
+    plot() { return this.layout === 'scatter' ? this.scatter() : this.swarm(); },
+    swarm() {
+      const W = this.w, H = Math.max(this.h, 320), vert = W < 640, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
+      const lane = 26, pad = 3;
+      // The value axis: along x on a wide screen, along y on a phone.
+      const m = vert ? { a0: (k ? 40 : 18) + lane, a1: H - 14, c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: k ? 14 : 10, c1: H - 46 };
+      const V = w => w.c.count ? m.a0 + L10(w.c.count.total) / L10(this.maxCount) * (m.a1 - m.a0) : m.a0 - lane / 2 - 2;
+      const free = w => { const q = this.crowd(w.c); return q == null ? .45 : 1 - q; };
+      const fsOf = w => this.sized ? Math.round((vert ? 13 : 15) + (vert ? 9 : 17) * Math.pow(free(w), 1.3)) : vert ? 15 : 17;
+      // Bands across the axis: the whole width, or one per side and a thin one for the rest.
+      const restW = 16, sides = k ? k.poles.length : 0;
+      const span = m.c1 - m.c0 - (k ? restW + 6 : 0);
+      const band = w => { if (!k) return [m.c0, m.c1]; const p = this.pole(w); if (p < 0) return [m.c1 - restW, m.c1]; return [m.c0 + p * span / sides, m.c0 + (p + 1) * span / sides - 6]; };
+      const placed = [], items = [];
+      const order = [...this.words].sort((a, b) => fsOf(b) - fsOf(a) || free(b) - free(a));
+      for (const w of order) {
+        const fs = fsOf(w), wt = fs > 20 ? 600 : 500, tw = this.measureW(w.head, fs, wt, SANS) + (w.warn ? fs * .45 : 0), th = fs * .92;
+        const v = V(w), [b0, b1] = band(w), rest = k && this.pole(w) === -1;
+        if (rest) { const u = (b0 + b1) / 2, d = vert ? { x: u, y: v } : { x: v, y: u }; items.push({ c: w, ...d, fs, tw, wt, ff: SANS, dot: d, hide: true, small: true }); continue; }
+        const ext = vert ? tw : th, mid = (b0 + b1) / 2;
+        // Dodge across the axis first; only when the band is full, let the word slip a little along it.
+        const along = vert ? th : tw / 3, lo = vert ? th / 2 + 2 : tw / 2 + pad + 2, hi = (vert ? H : W) - lo;
+        let at = null;
+        for (const sl of [0, .7, -.7, 1.4, -1.4, 2.1, -2.1]) for (let i = 0; i < 600 && !at; i++) {
+          const off = Math.ceil(i / 2) * 2.5 * (i % 2 ? 1 : -1), u = mid + off, a = Math.max(lo, Math.min(hi, v + sl * along));
+          if (u - ext / 2 < b0 || u + ext / 2 > b1) { if (Math.abs(off) > (b1 - b0)) break; continue; }
+          const rc = vert ? { x: u - tw / 2 - pad, x2: u + tw / 2 + pad, y: a - th / 2, y2: a + th / 2 } : { x: a - tw / 2 - pad, x2: a + tw / 2 + pad, y: u - th / 2, y2: u + th / 2 };
+          if (rc.y < 2 || rc.y2 > H - 2 || rc.x < 2 || rc.x2 > W - 2) continue;
+          if (!placed.some(q => rc.x < q.x2 && rc.x2 > q.x && rc.y < q.y2 && rc.y2 > q.y)) at = { rc, x: (rc.x + rc.x2) / 2, y: (rc.y + rc.y2) / 2 };
+        }
+        if (at) placed.push(at.rc);
+        const d = vert ? { x: mid, y: v } : { x: v, y: mid };
+        items.push({ c: w, x: at ? at.x - (w.warn ? fs * .225 : 0) : d.x, y: at ? at.y : d.y, fs, tw, wt, ff: SANS, dot: at ? null : d, hide: !at });
+      }
+      // The axis: log ticks with faint guides through the field, and "?" for the uncounted.
+      const tk = [0, 10, 100, 1000, 10000].filter(n => n <= this.maxCount * 1.05), at = n => m.a0 + L10(n) / L10(this.maxCount) * (m.a1 - m.a0);
+      const lbl = n => n >= 1000 ? n / 1000 + 'k' : n;
+      let ax = `<g font-family="${SANS}" font-size="13" fill="${AXIS}">`;
+      if (vert) {
+        ax += tk.map(n => `<line x1="${m.c0 - 6}" x2="${m.c1}" y1="${at(n)}" y2="${at(n)}" stroke="${QUIET}" stroke-opacity=".22"/><text x="${m.c0 - 10}" y="${at(n) + 4}" text-anchor="end">${lbl(n)}</text>`).join('');
+        ax += `<text x="${m.c0 - 10}" y="${m.a0 - lane / 2 + 2}" text-anchor="end">?</text>`;
+        ax += `<text x="8" y="${H - 8}" font-size="12" transform="rotate(-90 8 ${H - 8})" dy="4">files in use →</text>`;
+      } else {
+        ax += tk.map(n => `<line x1="${at(n)}" x2="${at(n)}" y1="${m.c0}" y2="${m.c1 + 6}" stroke="${QUIET}" stroke-opacity=".22"/><text x="${at(n)}" y="${m.c1 + 24}" text-anchor="middle">${lbl(n)}</text>`).join('');
+        ax += `<text x="${m.a0 - lane / 2 - 2}" y="${m.c1 + 24}" text-anchor="middle">?</text><text x="${m.a1}" y="${m.c1 + 42}" text-anchor="end">files in use →</text>`;
+      }
+      if (k) for (let i = 1; i <= sides; i++) {
+        const u = i < sides ? m.c0 + i * span / sides - 3 : m.c1 - restW - 3;
+        ax += vert ? `<line x1="${u}" x2="${u}" y1="${m.a0 - lane}" y2="${m.a1}" stroke="${QUIET}" stroke-opacity=".45" stroke-dasharray="2 4"/>` : `<line x1="${m.a0 - lane}" x2="${m.a1}" y1="${u}" y2="${u}" stroke="${QUIET}" stroke-opacity=".45" stroke-dasharray="2 4"/>`;
+      }
+      ax += '</g>';
+      const poles = k ? k.poles.map((p, i) => vert ? { i, x: m.c0 + (i + .5) * span / sides, y: 8, name: p.short || '' } : { i, x: m.a0 - lane, y: m.c0 + i * span / sides - 2, name: p.short || '', left: true }) : [];
+      return { kind: 'plot', items, poles, axes: ax, H, miss: items.filter(i => i.hide && !i.small).length };
+    },
+    scatter() {
+      const W = this.w, narrow = W < 640, fs = 14, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
+      const H = Math.max(this.h, 320);
+      const m = { l: narrow ? 30 : 48, r: 12, t: 34, b: 46 }, lane = 26;
+      const x0 = m.l + lane, x1 = W - m.r, top = m.t, bot = H - m.b;
+      const X = w => w.c.count ? x0 + L10(w.c.count.total) / L10(this.maxCount) * (x1 - x0) : m.l + lane / 2 - 4;
+      const len = w => w.head.length, lmin = Math.min(...this.words.map(len)), lmax = Math.max(...this.words.map(len));
+      const Yl = w => top + (len(w) - lmin) / Math.max(1, lmax - lmin) * (bot - top);
+      // Rows when a contrast is chosen: one per side, and a low row for the rest.
+      const rows = k ? k.poles.map((p, i) => top + (i + .5) * (bot - 46 - top) / k.poles.length) : [];
+      const restY = bot - 14;
+      const Y = w => { if (!k) return Yl(w); const p = this.pole(w); return p >= 0 ? rows[p] : restY; };
+      const pts = this.words.map(w => ({ c: w, dx: X(w), dy: Y(w) }));
+      // Spread exact ties on a row a little, so two dots never sit on one another.
+      const seen = new Map();
+      for (const p of pts.sort((a, b) => a.dx - b.dx)) {
+        const key = Math.round(p.dy) + ':' + Math.round(p.dx / 7); const n = seen.get(key) || 0; seen.set(key, n + 1);
+        if (n) p.dx += (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 7;
+      }
+      const R = this.dotR + 1.4, obst = pts.map(p => ({ x: p.dx - R, x2: p.dx + R, y: p.dy - R, y2: p.dy + R, id: p.c.id }));
+      const placed = [], th = fs * 1.05, items = [];
+      const free = (rc, id) => rc.x > 2 && rc.x2 < W - 2 && rc.y > 2 && rc.y2 < H - 2
+        && !placed.some(q => rc.x < q.x2 && rc.x2 > q.x && rc.y < q.y2 && rc.y2 > q.y)
+        && !obst.some(q => q.id !== id && rc.x < q.x2 && rc.x2 > q.x && rc.y < q.y2 && rc.y2 > q.y);
+      const ring = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1], [.5, -1], [-.5, -1], [.5, 1], [-.5, 1]];
+      // Labels in order of freedom, so the free names get the near places.
+      const order = [...pts].sort((a, b) => (a.c.c.count?.total ?? -1) - (b.c.c.count?.total ?? -1));
+      for (const p of order) {
+        const w = p.c, wt = 500, tw = this.measureW(w.head, fs, wt, SANS) + (w.warn ? fs * .45 : 0);
+        const rest = k && this.pole(w) === -1;
+        let at = null;
+        if (!rest) {
+          const cands = [];
+          if (k) for (let t = 1; t < 9; t++) for (const s of [-1, 1]) for (const sh of [0, .5, -.5, 1, -1]) cands.push([sh * tw, s * t * (th + 3), t > 1 || sh !== 0]);
+          else {
+            cands.push([R + 3 + tw / 2, 0, false], [-(R + 3 + tw / 2), 0, false], [0, -(th / 2 + R + 2), false], [0, th / 2 + R + 2, false]);
+            for (const rad of [20, 30, 42, 56, 72, 90, 110]) for (const [ux, uy] of ring) cands.push([ux * (rad + tw / 2), uy * rad * .8, true]);
+          }
+          for (const [ox, oy, lead] of cands) {
+            const cx = p.dx + ox, cy = p.dy + oy, rc = { x: cx - tw / 2 - 2, x2: cx + tw / 2 + 2, y: cy - th / 2, y2: cy + th / 2 };
+            if (free(rc, w.id)) { at = { x: cx, y: cy, rc, lead }; break; }
+          }
+        }
+        if (at) placed.push(at.rc);
+        items.push({ c: w, x: at ? at.x - (w.warn ? fs * .225 : 0) : p.dx, y: at ? at.y : p.dy, fs, tw, wt, ff: SANS, dot: { x: p.dx, y: p.dy },
+          hide: !at, lead: at && (at.lead || k) ? at.rc : null });
+      }
+      // Axes: log ticks across, letters down (or the sides' rows), and the free-and-short corner.
+      const tk = [0, 10, 100, 1000, 10000].filter(n => n <= this.maxCount * 1.05);
+      const lx = n => x0 + L10(n) / L10(this.maxCount) * (x1 - x0);
+      const t = (x, y, s, a = 'middle', more = '') => `<text x="${x}" y="${y}" text-anchor="${a}" ${more}>${s}</text>`;
+      let ax = `<g font-family="${SANS}" font-size="13" fill="${AXIS}">`;
+      ax += `<line x1="${x0}" x2="${x1}" y1="${bot + 8}" y2="${bot + 8}" stroke="${QUIET}" stroke-opacity=".5"/>`;
+      ax += tk.map(n => `<line x1="${lx(n)}" x2="${lx(n)}" y1="${top - 6}" y2="${bot + 8}" stroke="${QUIET}" stroke-opacity=".18"/>` + t(lx(n), bot + 24, n >= 1000 ? n / 1000 + 'k' : n)).join('');
+      ax += t(m.l + lane / 2 - 4, bot + 24, '?') + t(x1, bot + 42, 'files in use →', 'end');
+      if (!k) {
+        const yl = l => top + (l - lmin) / Math.max(1, lmax - lmin) * (bot - top);
+        ax += `<rect x="${x0 - 6}" y="${top - 14}" width="${lx(10) - x0 + 12}" height="${yl(Math.round((lmin + lmax) / 2)) - top + 14}" rx="10" fill="#059669" fill-opacity=".06"/>`;
+        for (let l = lmin; l <= lmax; l++) if ((l - lmin) % 2 === 0) ax += t(m.l - 10, yl(l) + 4, l, 'end');
+        ax += t(4, top - 16, 'letters ↓', 'start');
+      } else {
+        k.poles.forEach((p, i) => {
+          ax += `<line x1="${x0 - 6}" x2="${x1}" y1="${rows[i]}" y2="${rows[i]}" stroke="${INK}" stroke-opacity=".35"/>`;
+        });
+        ax += `<line x1="${x0 - 6}" x2="${x1}" y1="${restY}" y2="${restY}" stroke="${QUIET}" stroke-opacity=".35" stroke-dasharray="2 4"/>`;
+      }
+      ax += '</g>';
+      const poles = k ? k.poles.map((p, i) => ({ i, x: 6, y: rows[i] - 34, name: p.short || '', left: true })) : [];
+      return { kind: 'plot', items, poles, axes: ax, H, miss: items.filter(i => i.hide && !(k && this.pole(i.c) === -1)).length };
+    },
+
+    paint() {
+      const L = this.L, svg = this.$refs.svg, hot = this.hot, view = this.view;
+      const state = L ? L.items.map(it => [it, this.pole(it.c), this.dim(it.c)]) : [];
+      if (!L || !svg || view === 'source') return;
+      const moved = this._lastL !== L; this._lastL = L;
+      let axes = svg.querySelector('g.axes');
+      if (!axes) { axes = document.createElementNS(NS, 'g'); axes.setAttribute('class', 'axes'); svg.prepend(axes); }
+      if (moved) { axes.innerHTML = L.axes; axes.style.opacity = 0; axes.style.transition = 'none'; requestAnimationFrame(() => { axes.style.transition = 'opacity .5s .35s'; axes.style.opacity = 1; }); }
+      const plot = L.kind === 'plot';
+      for (const [it, p, dim] of state) {
+        const c = it.c;
+        let g = svg.querySelector(`g[data-id="${CSS.escape(c.id)}"]`);
+        const fresh = !g;
+        if (fresh) {
+          g = document.createElementNS(NS, 'g'); g.setAttribute('data-id', c.id); g.style.cursor = 'pointer';
+          g.innerHTML = '<line stroke-width="1"/><circle class="hit" r="11" fill="transparent"/><circle class="dot"/><g class="lab"><text text-anchor="middle" dominant-baseline="central"></text><circle class="warn"/></g>';
+          const tx = g.querySelector('text'); tx.textContent = c.head;
+          svg.appendChild(g);
+        }
+        const [ln, hitC, dot, lab] = g.children, tx = lab.firstChild, wn = lab.lastChild;
+        const ease = 'cubic-bezier(.2,.7,.2,1)';
+        for (const el of [lab, dot, hitC, tx]) el.style.transition = fresh ? 'none' : `transform .7s ${ease}, font-size .7s ${ease}, opacity .3s`;
+        lab.style.transform = `translate(${it.x.toFixed(1)}px,${it.y.toFixed(1)}px)`;
+        tx.setAttribute('font-family', it.ff || FONT); tx.style.fontSize = it.fs + 'px'; tx.setAttribute('font-weight', it.wt);
+        const d = it.dot || { x: it.x, y: it.y };
+        dot.style.transform = hitC.style.transform = `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px)`;
+        dot.setAttribute('r', plot && it.dot ? (hot === c.id ? 5.5 : it.small ? 3 : 4) : 0);
+        hitC.setAttribute('r', plot && it.dot ? 11 : 0);
+        const hue = this.hue(c.c.field);
+        dot.setAttribute('fill', p === 0 ? INK : p === 1 ? '#fff' : hue);
+        dot.setAttribute('stroke', p === 1 ? INK : '#fff'); dot.setAttribute('stroke-width', p === 1 ? 1.6 : 1);
+        const open = p === 1 && !plot;
+        tx.setAttribute('fill', plot || p === 0 ? INK : open ? '#fff' : hue);
+        tx.setAttribute('stroke', open ? INK : 'none'); tx.setAttribute('stroke-width', open ? Math.max(.8, it.fs / 30) : 0);
+        tx.setAttribute('paint-order', 'stroke');
+        // The collision mark: a red dot at the word's shoulder.
+        if (c.warn) {
+          const r = Math.max(2.6, it.fs * .1);
+          wn.setAttribute('r', r); wn.setAttribute('cx', (this.measureW(c.head, it.fs, it.wt, it.ff || FONT) / 2 + r + 2).toFixed(1)); wn.setAttribute('cy', (-it.fs * .3).toFixed(1)); wn.setAttribute('fill', ERR);
+        } else wn.setAttribute('r', 0);
+        lab.style.opacity = it.hide && hot !== c.id ? 0 : 1;
+        g.style.opacity = dim ? (plot ? .22 : .13) : hot && hot !== c.id ? .45 : 1;
+        // Leader lines appear once the words have landed.
+        if (it.lead && !it.hide) {
+          const r = it.lead, ex = Math.max(r.x, Math.min(r.x2, d.x)), ey = Math.max(r.y, Math.min(r.y2, d.y));
+          ln.setAttribute('x1', d.x); ln.setAttribute('y1', d.y); ln.setAttribute('x2', ex); ln.setAttribute('y2', ey);
+          ln.setAttribute('stroke', QUIET);
+          if (moved) { ln.style.transition = 'none'; ln.style.opacity = 0; requestAnimationFrame(() => { ln.style.transition = 'opacity .3s .6s'; ln.style.opacity = .8; }); }
+        } else { ln.style.opacity = 0; }
+      }
+    },
+
+    // ---------- the panel-tip ----------
+    idAt(e) { return e.target.closest?.('[data-id]')?.getAttribute('data-id') || ''; },
+    over(e) { const id = this.idAt(e); if (id && !this.pin && !(this.tip && this.tip.id === id)) this.open(id); },
+    click(e) { const id = this.idAt(e); if (!id) return; if (this.pin === id) return this.close(); this.open(id); this.pin = id; },
+    open(id) {
+      const it = this.L.items.find(x => x.c.id === id), d = it.dot;
+      this.hot = id; this.tip = d ? { id, x: d.x, y: d.y, fs: 14 } : { id, x: it.x, y: it.y, fs: it.fs };
+    },
+    close() { this.tip = null; this.pin = ''; this.hot = ''; },
+    // The panel sits in the stage's own coordinates, above or below the word,
+    // on whichever side has more room, and no taller than that room.
+    get tipStyle() {
+      if (!this.tip) return '';
+      const { x, fs } = this.tip, y = this.tip.y - (this.$refs.scroll?.scrollTop || 0), g = fs * .6 + 10;
+      const pw = Math.min(360, this.w - 24), left = Math.max(12, Math.min(this.w - pw - 12, x - pw / 2));
+      const up = y - g - 8, down = this.h - y - g - 8;
+      return `left:${left}px;width:${pw}px;` + (up > down ? `bottom:${this.h - y + g}px;max-height:${up}px` : `top:${y + g}px;max-height:${down}px`);
+    },
+    get closeHTML() { return window.PanelTip ? PanelTip.closeHTML(!!this.pin) : ''; },
+  })));
+})();
+</script>
+<script>window.__depsReady = new Promise(r => { window.__depsDone = r; });</script>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const ref = q.get('use');
+  if (ref) {
+    const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+    if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+    const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+    try { await import(url); } finally { URL.revokeObjectURL(url); }
+  } else {
+    await import('../dist/web-tools.js');
+  }
+  // The kits this page reads beyond the pre-build's boot list, behind the ready gate init() awaits.
+  try {
+    if (!window.GzPayload) await gh.load('kits/gz-payload.js');
+    if (!window.TitleTip) await gh.load('kits/title-tip.js');
+    if (!window.PanelTip) await gh.load('kits/panel-tip.js');
+  } finally { window.__depsDone(); }
+</script>
+</head>
+<body class="bg-base-100 text-base-content" data-title-tip-look="plain">
+<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
+
+  <header class="border-b border-base-300 bg-base-100 px-4 py-2 flex items-center gap-3 min-w-0">
+    <i class="ph ph-signature text-2xl text-primary shrink-0"></i>
+    <h1 class="min-w-0 flex-1 font-semibold text-lg leading-tight line-clamp-2 font-serif tracking-tight" x-text="short"></h1>
+    <nav class="join shrink-0" role="tablist" aria-label="View">
+      <template x-for="[k, ic, label] in views" :key="k">
+        <button role="tab" class="btn btn-sm btn-square join-item cursor-pointer" :class="view === k ? 'btn-neutral' : 'btn-ghost'" :aria-selected="view === k" @click="view = k" :aria-label="label" :data-title-tip="label">
+          <i class="ph text-lg" :class="ic"></i>
+        </button>
+      </template>
+    </nav>
+  </header>
+
+  <div class="border-b border-base-300 bg-base-100" x-show="S && view !== 'source'">
+    <div data-at="fields" class="[scrollbar-width:none] flex items-center gap-1.5 px-4 py-1.5 overflow-x-auto whitespace-nowrap">
+      <template x-for="f in S?.fields || []" :key="f.slug">
+        <button class="btn btn-sm sm:btn-xs rounded-full gap-1 cursor-pointer transition-shadow" @click="field = field === f.slug ? '' : f.slug" :data-title-tip="f.name"
+                :class="[field === f.slug ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC && inField(hotC, f.slug) ? 'ring-2 ring-primary/60' : '']">
+          <i class="ph-bold" :class="icon(f.name)" :style="`color:${hue(f.slug)}`"></i>
+          <span x-text="fshort(f.name)"></span><span class="tabular-nums opacity-50" x-text="f.candidates.length"></span>
+        </button>
+      </template>
+    </div>
+    <div data-at="lens" class="[scrollbar-width:none] flex items-center gap-1.5 px-4 py-1.5 overflow-x-auto whitespace-nowrap border-t border-base-200">
+      <div class="join shrink-0 mr-1" x-show="view === 'plot'" data-at="layout">
+        <button class="btn btn-sm sm:btn-xs join-item cursor-pointer" :class="layout === 'swarm' ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="layout = 'swarm'" data-title-tip="Words at their file counts"><i class="ph ph-text-align-center"></i>Swarm</button>
+        <button class="btn btn-sm sm:btn-xs join-item cursor-pointer" :class="layout === 'scatter' ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="layout = 'scatter'" data-title-tip="Files across, letters down"><i class="ph ph-chart-scatter"></i>Scatter</button>
+        <button class="btn btn-sm sm:btn-xs btn-square join-item cursor-pointer" x-show="layout === 'swarm'" :class="sized ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="sized = !sized" aria-label="Size by freedom" data-title-tip="Size by freedom"><i class="ph ph-text-aa"></i></button>
+      </div>
+      <button class="btn btn-sm sm:btn-xs rounded-full gap-1.5 cursor-pointer" x-show="nColl" @click="coll = !coll" data-title-tip="Collides with a sense in use"
+              :class="[coll ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC?.warn ? 'ring-2 ring-primary/60' : '']">
+        <span class="size-2 rounded-full bg-error"></span><span>Collides</span><span class="tabular-nums opacity-50" x-text="nColl"></span>
+      </button>
+      <template x-for="k in S?.contrasts || []" :key="k.n">
+        <button class="btn btn-sm sm:btn-xs rounded-full gap-1 cursor-pointer" @click="axis = axis === k.n ? -1 : k.n" :data-title-tip="k.axis" x-effect="axis === k.n && $el.scrollIntoView({ block: 'nearest', inline: 'center' })"
+                :class="[axis === k.n ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC && hotC.cs.some(c => k.ids.includes(c.id)) ? 'ring-2 ring-primary/60' : '']">
+          <template x-if="k.poles.length && k.poles.every(p => p.short)">
+            <span class="inline-flex items-center gap-1"><span class="size-2.5 rounded-full" :class="mark(0)"></span><span x-text="k.poles[0].short"></span><template x-if="k.poles[1]"><span class="inline-flex items-center gap-1 ml-1"><span class="size-2.5 rounded-full" :class="mark(1)"></span><span x-text="k.poles[1].short"></span></span></template></span>
+          </template>
+          <template x-if="!(k.poles.length && k.poles.every(p => p.short))">
+            <span class="inline-flex items-center gap-1"><span class="inline-flex"><span class="size-2.5 rounded-full" :class="mark(0)"></span><span class="size-2.5 rounded-full -ml-0.5" x-show="k.poles.length > 1" :class="mark(1)"></span></span><span x-text="k.short || k.axis"></span></span>
+          </template>
+        </button>
+      </template>
+    </div>
+  </div>
+
+  <main x-ref="stage" class="relative min-h-0 overflow-hidden">
+    <div x-show="err" class="p-4 text-error" x-text="err"></div>
+
+    <div x-ref="scroll" x-show="view !== 'source'" class="absolute inset-0 overflow-y-auto overflow-x-hidden" @scroll.passive="close()">
+      <div class="relative" :style="`height:${ch || h}px`">
+        <svg data-at="cloud" x-ref="svg" class="absolute inset-0 size-full select-none" :viewBox="`0 0 ${w || 1} ${ch || h || 1}`"
+             x-effect="paint()" @mouseover="over($event)" @click="click($event)" role="img" :aria-label="short"></svg>
+
+        <template x-for="p in L?.poles || []" :key="L.kind + p.i">
+          <div class="absolute pointer-events-none flex items-center gap-1.5 text-sm text-base-content/70 whitespace-nowrap" :class="p.left ? '' : '-translate-x-1/2'" :style="`left:${p.x}px;top:${p.y}px`" x-show="p.name || L.kind === 'cloud'">
+            <span class="size-3 rounded-full" :class="mark(p.i)"></span><span class="font-serif italic" x-text="p.name"></span>
+          </div>
+        </template>
+
+      </div>
+    </div>
+
+    <div x-ref="tip" x-show="tip" x-transition.opacity.duration.150ms class="absolute z-10 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm overflow-y-auto" :style="tipStyle">
+      <template x-if="tc">
+        <div class="space-y-2.5">
+          <div class="flex items-start gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="font-serif text-xl font-semibold leading-tight" x-text="tc.names.join(' · ')"></div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-base-content/70">
+                <template x-for="c in tc.cs" :key="c.id"><span class="inline-flex items-center gap-1"><i class="ph-bold" :class="icon(fieldOf(c).name)" :style="`color:${hue(c.field)}`"></i><span x-text="fshort(fieldOf(c).name)"></span></span></template>
+              </div>
+            </div>
+            <span class="shrink-0" x-html="closeHTML"></span>
+          </div>
+          <p x-show="tc.c.meaning" x-html="md2(tc.c.meaning)"></p>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-xs" x-show="bars(tc.c).length">
+            <template x-for="[n, l, f] in bars(tc.c)">
+              <div class="contents">
+                <span class="text-base-content/60" x-text="l"></span>
+                <span class="h-2 rounded-full bg-base-200 overflow-hidden"><span class="block h-full rounded-full" :style="`width:${Math.max(f * 100, n ? 3 : 0)}%;background:${hue(tc.c.field)}`"></span></span>
+                <span class="font-mono tabular-nums text-right" x-text="n"></span>
+              </div>
+            </template>
+          </div>
+          <div x-show="!tc.c.count" class="text-xs text-base-content/60">not counted</div>
+          <template x-if="clash(tc)">
+            <div class="rounded-box bg-error/8 border-l-4 border-error px-2.5 py-1.5">
+              <div class="flex items-center gap-1.5 text-error font-semibold text-xs uppercase tracking-wide"><span class="size-2 rounded-full bg-error"></span>Collides</div>
+              <div class="mt-0.5" x-html="md2(clash(tc).sense)"></div>
+              <div class="mt-0.5 text-xs text-base-content/60 break-words" x-show="clash(tc).where" x-html="md2(clash(tc).where)"></div>
+            </div>
+          </template>
+          <div class="flex flex-wrap gap-1.5" x-show="tc.axes.length">
+            <template x-for="[n, p] in tc.axes" :key="n">
+              <button class="badge gap-1.5 cursor-pointer hover:border-primary" :class="axis === n ? 'badge-neutral' : 'badge-ghost'" @click="axis = n" :data-title-tip="S.contrasts[n].axis">
+                <span class="size-2.5 rounded-full" :class="mark(p)"></span><span x-text="sideName(n, p)"></span>
+              </button>
+            </template>
+          </div>
+          <p class="text-base-content/70 border-t border-base-200 pt-2" x-show="tc.rest" x-html="md2(tc.rest)"></p>
+        </div>
+      </template>
+    </div>
+    <div x-show="view === 'cloud' && L" class="absolute left-3 bottom-2 pointer-events-none flex items-baseline gap-1.5 text-base-content/60 bg-base-100/85 rounded-box px-1.5 py-0.5">
+      <span class="font-serif text-2xl leading-none">A</span><span class="font-serif text-base leading-none">a</span>
+      <span class="text-sm tabular-nums ml-1" x-text="`0 → ${maxCount} files`"></span>
+    </div>
+
+    <div x-show="view === 'source'" class="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+      <div class="grid lg:grid-cols-2 gap-4 p-4 min-w-0">
+        <div class="min-w-0">
+          <a class="link link-hover text-primary text-sm inline-flex items-center gap-1" :href="srcUrl" target="_blank" rel="noopener"><i class="ph ph-file-md"></i><span x-text="base ? base.repo + ':' + base.path : 'demos/naming-study.md'"></span><i class="ph ph-arrow-square-out"></i></a>
+          <pre class="mt-2 text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="md"></pre>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm inline-flex items-center gap-1 text-base-content/60"><i class="ph ph-brackets-curly"></i>Parsed</div>
+          <pre class="mt-2 text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="json"></pre>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
