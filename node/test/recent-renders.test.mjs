@@ -110,7 +110,7 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   d.clockNow = Date.now(); await tick(2);
   assert.match(clock.textContent, /last push 2 min 1[34] s ago/);
   const ring = host.querySelector('[data-fab-recent-ring]');
-  assert.ok(ring && !ring.classList.contains('hidden'), 'the ring shows on the Recent tab');
+  assert.ok(ring && !ring.classList.contains('invisible'), 'the ring shows on the Recent view');
   assert.ok(+ring.querySelector('[role=progressbar]').getAttribute('aria-valuenow') > 90, 'nearly full just after a read');
   assert.match(ring.getAttribute('data-title-tip'), /^Next read of the activity cache in \d min \d+ s$/);
   const reads = calls.filter(c => c.includes('activity.json')).length;
