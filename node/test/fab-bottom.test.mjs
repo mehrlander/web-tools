@@ -12,7 +12,7 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 async function mountFab() {
@@ -113,21 +113,20 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     }
     assert.equal(host.querySelector('[data-fab-front]'), null, 'Front\'s stacked scroll is gone');
     // jsdom lays nothing out and keeps scrollLeft at 0: give the track a
-    // width and a scroll position of its own, once the opening frame has
-    // scrolled the track to Calls.
+    // width and a scroll position of its own, and each page a box where that
+    // scroll puts it, as the strip driver (kits/swipe-deck.js) measures.
     await new Promise(r => window.setTimeout(r, 30));
     let left = 0;
     Object.defineProperty(track, 'clientWidth', { value: 390, configurable: true });
     Object.defineProperty(track, 'scrollLeft', { get: () => left, set: (v) => { left = v; }, configurable: true });
-    track.scrollLeft = 2 * 390;
-    track.dispatchEvent(new window.Event('scroll'));
-    await new Promise(r => window.setTimeout(r, 150)); await tick(2);
+    track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
+    pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
+    const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
+    left = 2 * 390; await settle();
     assert.equal(d.bottom, 'recent', 'a swipe that settles on the third page names Recent');
     assert.equal(head(host).querySelector('[data-fab-bottom-recent]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
-    track.scrollLeft = 390 * 1.5;
-    track.dispatchEvent(new window.Event('scroll'));
-    await new Promise(r => window.setTimeout(r, 150)); await tick(2);
-    assert.equal(d.bottom, 'recent', 'a scroll caught between pages names nothing');
+    left = 3 * 390 - 40; await settle();
+    assert.equal(d.bottom, 'standing', 'the page nearest the track\'s edge is the one named');
     d.openFloor('console'); await tick(2);
     await new Promise(r => window.setTimeout(r, 20));
     assert.equal(track.style.display, 'none', 'a tool hides the track');
