@@ -162,7 +162,7 @@ test('a press aimed from inside the FAB goes to the page instead', async () => {
 test('the menu stands over the chevrons and clear of the top one', async () => {
   const { d, host } = await mountFab();
   try {
-    const menu = () => [...host.querySelectorAll('[data-fab-wrap] > div')].find(e => e.querySelector('[data-fab-panel-row]'));
+    const menu = () => host.querySelector('[x-show="fabMenu"]');
     d.fabMenu = true; await tick(2);
     assert.match(menu().className, /\bz-10\b/, 'drawn over the chevrons, which come after it');
     assert.match(menu().className, /\bmb-2\b/);
