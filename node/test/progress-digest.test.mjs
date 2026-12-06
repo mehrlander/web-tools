@@ -46,7 +46,7 @@ put(prs, JSON.stringify([
   { repo: 'mehrlander/web-tools', number: 11, title: 'Test only', url: 'https://github.com/mehrlander/web-tools/pull/11',
     created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['node/test/x.test.mjs'], sessions: [WORKER] },
   // 07:30Z on 12/3 is 11:30pm on 12/2 in Los Angeles.
-  { repo: 'mehrlander/web-tools-private', number: 5, title: 'Late', url: 'https://github.com/mehrlander/web-tools-private/pull/5',
+  { repo: 'mehrlander/web-tools-private', number: 5, title: 'Late', url: 'https://github.com/example/private-repo/pull/5',
     created_at: '2026-12-03T07:30:00Z', merged_at: null, files: ['node/test/y.mjs'], sessions: [] },
 ]));
 const run = (...args) => execFileSync('python3', [script, '--hub', hub, '--private', priv, '--prs', prs, ...args], { encoding: 'utf8' });
@@ -114,9 +114,9 @@ test('a program declared in web-tools-private attributes the web-tools files it 
     put(prs2, JSON.stringify([
       { repo: 'mehrlander/web-tools', number: 1, title: 'App doc', url: 'https://github.com/mehrlander/web-tools/pull/1',
         created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['docs/APP.md'], sessions: [] },
-      { repo: 'mehrlander/web-tools-private', number: 2, title: 'A list', url: 'https://github.com/mehrlander/web-tools-private/pull/2',
+      { repo: 'mehrlander/web-tools-private', number: 2, title: 'A list', url: 'https://github.com/example/private-repo/pull/2',
         created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['lists/snag.json'], sessions: [] },
-      { repo: 'mehrlander/web-tools-private', number: 3, title: 'Not watched', url: 'https://github.com/mehrlander/web-tools-private/pull/3',
+      { repo: 'mehrlander/web-tools-private', number: 3, title: 'Not watched', url: 'https://github.com/example/private-repo/pull/3',
         created_at: '2026-12-02T16:00:00Z', merged_at: null, files: ['docs/APP.md'], sessions: [] },
     ]));
     const d = JSON.parse(execFileSync('python3', [script, '--hub', h2, '--private', p2, '--prs', prs2, '--day', '2026-12-02', '--json'], { encoding: 'utf8' }));

@@ -243,7 +243,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
     { path: 'CLAUDE.md', gloss: 'Agent contract.' },
     { path: 'docs/README.md', gloss: 'Documentation index.' },
     { path: 'docs/X.md', gloss: 'Hub doc.' },
-    { repo: 'mehrlander/home', path: 'created/Y.md', private: true, gloss: 'Elsewhere.' },
+    { repo: 'example/notes', path: 'created/Y.md', private: true, gloss: 'Elsewhere.' },
   ] };
   assert.equal(data.aimsMd(),
     '# Purpose\n\n## Mission\n\nM.\n\n## Goals\n\n1. **One.** First.\n2. **Two.** Second.\n'
@@ -252,7 +252,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
     + '- [CLAUDE.md](' + data.hubUrl('CLAUDE.md') + ') Agent contract.\n'
     + '- [docs/README.md](' + data.hubUrl('docs/README.md') + ') Documentation index.\n'
     + '- [docs/X.md](' + data.hubUrl('docs/X.md') + ') Hub doc.\n'
-    + '- [mehrlander/home created/Y.md](https://github.com/mehrlander/home/blob/main/created/Y.md)'
+    + '- [example/notes created/Y.md](https://github.com/example/notes/blob/main/created/Y.md)'
     + ' (private) Elsewhere.\n');
   data.aims = null;
   assert.equal(data.aimsMd(), '', 'nothing loaded copies nothing rather than a heading');
@@ -1894,7 +1894,7 @@ test("a call edit's mark shows a glyph per note, corrections first, and folds on
 
 test('a proposal basis is read into fields, and its tip counts from the collection', () => {
   if (!window.TextCollection) new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/text-collection.js'), 'utf8'))();
-  const RUN = 'https://github.com/mehrlander/home/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
+  const RUN = 'https://github.com/example/notes/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
   assert.deepEqual({ ...data.basisOf(RUN) }, { kind: 'run', run: '2026-09-27-doc-simplification', date: '2026-09-27',
     name: 'Doc simplification run', short: 'Sep 27' });
   assert.deepEqual({ ...data.basisOf('https://github.com/mehrlander/web-tools/pull/807') },
@@ -1953,7 +1953,7 @@ test('Peeves searches the real list and preserves repository identity in its ref
     const source = data.peeveReference(data.peevesReg.find(p => p.id === 'P02'));
     assert.equal(source.repo, 'mehrlander/home');
     assert.equal(source.path, 'CLAUDE.md');
-    assert.equal(source.href, 'https://github.com/mehrlander/home/blob/main/CLAUDE.md');
+    assert.equal(source.href, 'https://github.com/' + source.repo + '/blob/main/CLAUDE.md');
     const hub = data.peeveReference(data.peevesReg.find(p => p.id === 'P42'));
     assert.equal(hub.repo, 'mehrlander/web-tools');
     assert.equal(hub.path, 'skills/html-style/SKILL.md');

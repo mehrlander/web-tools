@@ -1127,27 +1127,27 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
 test('a cross-repo tracker and a panel repo read from the named repository', async () => {
   const cross = {
     key: hub + ':cross', repo: hub, ref: 'codex/program-preview', name: 'surfacing', label: 'Cross',
-    root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'mehrlander/web-tools-private:tracker/board.md' },
-    areas: [{ name: 'Trackers', icon: 'ph-kanban', panels: [{ kind: 'breakdown', repo: 'mehrlander/web-tools-private',
+    root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'example/private-repo:tracker/board.md' },
+    areas: [{ name: 'Trackers', icon: 'ph-kanban', panels: [{ kind: 'breakdown', repo: 'example/private-repo',
       registry: 'tracker/board.csv', by: 'status', only: ['in-progress', 'backlog'], labels: {}, icons: {}, where: {},
-      sig: '{"kind":"breakdown","repo":"mehrlander/web-tools-private","registry":"tracker/board.csv","by":"status"}' }] }],
+      sig: '{"kind":"breakdown","repo":"example/private-repo","registry":"tracker/board.csv","by":"status"}' }] }],
   };
   const origGet = window.GH.prototype.get;
   window.GH.prototype.get = async function (file, opts) {
-    if (this.opts.repo === 'mehrlander/web-tools-private' && file === 'tracker/board.csv') {
+    if (this.opts.repo === 'example/private-repo' && file === 'tracker/board.csv') {
       return { text: 'id,title,status,project,href\nx,Cross task,in-progress,surfacing,tasks/x.md\n' };
     }
     return origGet.call(this, file, opts);
   };
   try {
-    assert.equal(data.trackerUrl(cross), 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/board.md');
+    assert.equal(data.trackerUrl(cross), 'https://github.com/example/private-repo/blob/main/tracker/board.md');
     await data.loadPanels(cross, true);
     await tick(3);
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).state, 'ok');
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).total, 1);
     data.boardOf(cross);
     await tick(3);
-    assert.deepEqual(JSON.parse(JSON.stringify(data.taskRows(cross).map(t => [t.repo, t.path]))), [['mehrlander/web-tools-private', 'tracker/tasks/x.md']]);
+    assert.deepEqual(JSON.parse(JSON.stringify(data.taskRows(cross).map(t => [t.repo, t.path]))), [['example/private-repo', 'tracker/tasks/x.md']]);
   } finally {
     window.GH.prototype.get = origGet;
   }
