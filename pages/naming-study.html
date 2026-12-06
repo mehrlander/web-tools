@@ -89,11 +89,13 @@
     collisions: /collision|ruled out/i,
     contrasts: /contrast|separate/i,
   };
-  // A file count in a candidate's notes: "7 / 7", "About 120 files", "5 to 8 files each".
+  // A file count in a candidate's notes: "7 / 7" or "0 / 3 / 2" (one figure per
+  // repository, in the order the Candidates note names), "About 120 files",
+  // "5 to 8 files each".
   function counts(notes) {
     const t = strip(notes);
-    let m = t.match(/\b(\d+)\s*\/\s*(\d+)\b/);
-    if (m) return { a: +m[1], b: +m[2], total: +m[1] + +m[2], text: `${m[1]} / ${m[2]}` };
+    let m = t.match(/\b\d+(?:\s*\/\s*\d+)+\b/);
+    if (m) { const nums = m[0].split('/').map(x => +x.trim()); return { nums, a: nums[0], b: nums[1], total: nums.reduce((x, y) => x + y, 0), text: nums.join(' / ') }; }
     m = t.match(/\b(\d+)\s+to\s+(\d+)\s+files/i);
     if (m) return { a: null, b: null, total: Math.round((+m[1] + +m[2]) / 2), text: `${m[1]}–${m[2]}` };
     m = t.match(/(about\s+)?\b(\d+)\s+files/i);
@@ -102,7 +104,18 @@
   }
   const warns = notes => /collide|collision|live sense/i.test(strip(notes));
   // The notes without the "N / M." count, which the page draws as labelled figures.
-  const uncount = notes => String(notes || '').replace(/^\s*\d+\s*\/\s*\d+\.?\s*/, '').trim();
+  const uncount = notes => String(notes || '').replace(/^\s*\d+(?:\s*\/\s*\d+)+\.?\s*/, '').trim();
+  // The repositories the counts run over, read from the Candidates note: a
+  // "web-tools / web-tools-private / home" sequence, else "web-tools, then
+  // web-tools-private"; private is shortened for the column heads. The
+  // first note that names web-tools wins.
+  function countLabels(note) {
+    const t = strip(note.join(' '));
+    const m = t.match(/[\w.-]+(?:\s*\/\s*[\w.-]+)+/g)?.find(x => /web-tools/.test(x))
+      || t.match(/[\w.-]+(?:,?\s*then\s+[\w.-]+)+/)?.[0]?.replace(/,?\s*then\s+/g, '/');
+    const names = m ? m.split('/').map(x => x.trim().replace(/[.,;:]+$/, '')) : ['web-tools', 'web-tools-private'];
+    return names.map(n => n.replace(/^web-tools-private$/, 'private'));
+  }
 
   function parseStudy(md) {
     const lines = String(md).replace(/\r/g, '').split('\n');
@@ -117,11 +130,22 @@
       (sub ? sub.body : cur.body).push(l);
     }
     S.lead = blocks(secs[0].body).filter(b => b.t === 'para').map(b => b.text);
-    const takeCollisions = body => blocks(body).filter(b => b.t === 'list').flatMap(b => b.items).forEach(it => {
+    const takeCollisions = body => { takeCollisionTables(body); blocks(body).filter(b => b.t === 'list').flatMap(b => b.items).forEach(it => {
       const i = it.indexOf(':');
       const head = i > 0 ? it.slice(0, i) : it, sense = i > 0 ? it.slice(i + 1).trim() : '';
       const terms = [...head.matchAll(/\*\*(.+?)\*\*/g)].map(x => x[1]);
       S.collisions.push({ terms: terms.length ? terms : [strip(head)], label: strip(head), sense });
+    }); };
+    // A collisions table: Candidate | Sense still in use | Where.
+    const takeCollisionTables = body => blocks(body).filter(b => b.t === 'table').forEach(t => {
+      const col = re => t.head.findIndex(h => re.test(h));
+      const ci = Math.max(0, col(/candidate|name|term/i)), si = col(/sense|meaning|clash/i), wi = col(/where|file/i);
+      for (const r of t.rows) {
+        const terms = strip(r[ci] || '').split(/\s*,\s*/).filter(Boolean);
+        if (!terms.length) continue;
+        const where = wi >= 0 && r[wi] ? ' (' + r[wi] + ')' : '';
+        S.collisions.push({ terms, label: terms.join(', '), sense: (si >= 0 ? r[si] || '' : '') + where });
+      }
     });
     for (const sec of secs.slice(1)) {
       if (IS.concept.test(sec.h) && !IS.candidates.test(sec.h)) {
@@ -159,6 +183,13 @@
         S.extra.push({ h: sec.h, blocks: blocks(sec.body) });
       }
     }
+    // The counts note sits under Candidates, or in the lead before the concept.
+    S.countLabels = countLabels([...S.countsNote, ...S.lead]);
+    const most = Math.max(0, ...S.fields.flatMap(f => f.candidates).map(c => c.count?.nums?.length || 0));
+    while (S.countLabels.length < most) S.countLabels.push('');
+    // A candidate named in Collisions carries the collision mark wherever it is drawn.
+    const clashing = new Set(S.collisions.flatMap(x => x.terms.map(t => t.toLowerCase())));
+    S.fields.forEach(f => f.candidates.forEach(c => { if (c.names.some(n => clashing.has(n.toLowerCase()))) c.warn = true; }));
     placePoles(S);
     return S;
   }
@@ -306,10 +337,10 @@
     mark(p) { return p ? 'border-2 border-base-content/70 bg-base-100' : 'bg-base-content/70 border-2 border-transparent'; },
     dim(c) { return (this.field && c.field !== this.field) || this.pole(c) === -1; },
     crowd(c) { return c.count ? Math.log10(c.count.total + 1) / Math.log10(this.maxCount + 1) : null; },
-    // The file counts as labelled figures: web-tools, then web-tools-private.
+    // The file counts as labelled figures, one per repository counted.
     figures(c) {
       if (!c.count) return [['?', 'not counted']];
-      return c.count.a != null ? [[c.count.a, 'web-tools'], [c.count.b, 'private']] : [[c.count.text, 'files']];
+      return c.count.nums ? c.count.nums.map((n, i) => [n, this.S.countLabels[i] || '']) : [[c.count.text, 'files']];
     },
     poleName(k, i) { return k.poles[i]?.label || (k.poles.length > 1 ? (i ? 'Second pole' : 'First pole') : k.axis); },
     // Counterparts: hover marks an item's other appearances; a tap pins the mark, a second tap clears it.
@@ -403,7 +434,7 @@
     <div class="min-w-0 flex-1">
       <h1 class="font-semibold text-lg truncate font-serif tracking-tight" x-text="short"></h1>
       <div class="text-xs text-base-content/60 tabular-nums truncate" x-show="S">
-        <span x-text="all.length"></span> candidates · <span x-text="S?.fields.length"></span> fields · <span x-text="S?.collisions.length"></span> ruled out · <span x-text="S?.contrasts.length"></span> contrasts
+        <span x-text="all.length"></span> candidates · <span x-text="S?.fields.length"></span> fields · <span x-text="S?.collisions.length"></span> collisions · <span x-text="S?.contrasts.length"></span> contrasts
       </div>
     </div>
     <nav class="join shrink-0" role="tablist" aria-label="View">
@@ -508,15 +539,15 @@
               </div>
             </section>
           </template>
-          <!-- Collisions: struck words, each with its reason -->
+          <!-- Collisions: each clashing word with the sense it meets; noted, not ruled out -->
           <section class="pt-6" x-show="S.collisions.length && !field">
             <h2 class="flex items-center gap-2 border-b border-base-300 pb-1 mb-3">
-              <i class="ph-bold ph-prohibit text-error"></i><span class="font-semibold">Ruled out</span>
+              <i class="ph-bold ph-warning text-error"></i><span class="font-semibold">Collisions</span>
               <span class="text-xs tabular-nums text-base-content/50" x-text="S.collisions.length"></span>
             </h2>
             <div class="grid gap-x-6 gap-y-3 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
               <template x-for="x in S.collisions">
-                <div><span class="font-serif font-semibold line-through decoration-error/70 decoration-2 text-base-content/60" x-text="x.terms.join(', ')"></span>
+                <div><span class="font-serif font-semibold underline decoration-wavy decoration-error/70" x-text="x.terms.join(', ')"></span>
                   <span x-html="md2(x.sense)"></span></div>
               </template>
             </div>
@@ -575,9 +606,9 @@
                 </div>
               </template>
               <div class="mt-6 max-lg:hidden" x-show="S.collisions.length">
-                <div class="text-xs uppercase tracking-wide text-base-content/50 mb-1 flex items-center gap-1"><i class="ph-bold ph-prohibit text-error"></i>Ruled out</div>
+                <div class="text-xs uppercase tracking-wide text-base-content/50 mb-1 flex items-center gap-1"><i class="ph-bold ph-warning text-error"></i>Collisions</div>
                 <ul class="space-y-1">
-                  <template x-for="x in S.collisions"><li><span class="font-serif font-semibold line-through decoration-error/70 text-base-content/60" x-text="x.terms.join(', ')"></span> <span x-html="md2(x.sense)"></span></li></template>
+                  <template x-for="x in S.collisions"><li><span class="font-serif font-semibold underline decoration-wavy decoration-error/70" x-text="x.terms.join(', ')"></span> <span x-html="md2(x.sense)"></span></li></template>
                 </ul>
               </div>
             </div>
@@ -618,8 +649,7 @@
               <table class="table w-auto text-lg">
                 <thead><tr class="text-xs">
                   <th></th>
-                  <th class="text-right align-bottom">web-tools</th>
-                  <th class="text-right align-bottom">private</th>
+                  <template x-for="l in S.countLabels"><th class="text-right align-bottom" x-text="l"></th></template>
                   <template x-for="k in S.contrasts" :key="k.n"><th class="text-center align-bottom min-w-28"><button class="cursor-pointer hover:text-primary" @click="axis = axis === k.n ? -1 : k.n" x-text="k.axis"></button></th></template>
                 </tr></thead>
                 <tbody>
@@ -629,7 +659,7 @@
                         <span class="flex items-center gap-2"><i class="ph-bold" :class="icon(fieldOf(c).name)" :style="`color:${hue(c.field)}`"></i><span class="font-serif font-semibold" :class="hot === c.id ? 'text-primary' : ''" x-text="c.head"></span><i x-show="c.warn" class="ph-bold ph-warning text-error" aria-label="Collision noted" data-title-tip="Collision noted"></i></span>
                         <span class="block text-base-content/70" x-html="md2(c.meaning)"></span>
                       </th>
-                      <template x-for="[n] in (c.count?.a != null ? figures(c) : [[c.count ? c.count.text : '?'], ['']])">
+                      <template x-for="[n] in (c.count?.nums ? figures(c) : S.countLabels.map((l, i) => [i ? '' : (c.count ? c.count.text : '?')]))">
                         <td class="text-right font-mono text-xs tabular-nums whitespace-nowrap pt-4" x-text="n"></td>
                       </template>
                       <template x-for="k in S.contrasts" :key="k.n">
@@ -653,9 +683,9 @@
               </ul>
             </div>
             <div class="mt-6" x-show="S.collisions.length">
-              <div class="text-xs uppercase tracking-wide text-base-content/50 mb-1 flex items-center gap-1"><i class="ph-bold ph-prohibit text-error"></i>Ruled out</div>
+              <div class="text-xs uppercase tracking-wide text-base-content/50 mb-1 flex items-center gap-1"><i class="ph-bold ph-warning text-error"></i>Collisions</div>
               <ul class="grid gap-x-6 gap-y-2 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
-                <template x-for="x in S.collisions"><li><span class="font-serif font-semibold line-through decoration-error/70 text-base-content/60" x-text="x.terms.join(', ')"></span> <span class="text-base-content/70" x-html="md2(x.sense)"></span></li></template>
+                <template x-for="x in S.collisions"><li><span class="font-serif font-semibold underline decoration-wavy decoration-error/70" x-text="x.terms.join(', ')"></span> <span class="text-base-content/70" x-html="md2(x.sense)"></span></li></template>
               </ul>
             </div>
           </section>
