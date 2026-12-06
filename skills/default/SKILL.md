@@ -3,8 +3,8 @@ name: default
 description: >-
   The context every session runs on: the portable conventions from
   mehrlander/web-tools, the conversation rules (docs/CONVERSATION.md), the
-  Qualified writing rules (docs/QUALIFIED-WRITING.md) and the doc-craft
-  rules (skills/doc-craft/SKILL.md), shipped in the plugin. Load them at
+  Qualified writing rules (docs/QUALIFIED-WRITING.md) and the documentation
+  rules (skills/documentation/SKILL.md), shipped in the plugin. Load them at
   the start of any session that did not receive them, and in any repo when
   the user
   mentions "my conventions", "house rules", surfacing/per-file link
@@ -21,13 +21,13 @@ even when a summary or an earlier read seems to cover them.
 - `${CLAUDE_SKILL_DIR}/CONVERSATION.md` governs how a reply reaches the reader.
 - `${CLAUDE_SKILL_DIR}/QUALIFIED-WRITING.md` governs the prose of every
   document, commit message, PR body and reply the session writes.
-- `${CLAUDE_SKILL_DIR}/../doc-craft/SKILL.md` governs every edit to
+- `${CLAUDE_SKILL_DIR}/../documentation/SKILL.md` governs every edit to
   documentation.
 
 When a path is missing, fetch the file from web-tools main:
 [CONVERSATION.md](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md),
 [QUALIFIED-WRITING.md](https://github.com/mehrlander/web-tools/blob/main/docs/QUALIFIED-WRITING.md) or
-[doc-craft](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md).
+[documentation](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md).
 
 Where the three files give URL templates, substitute the current repo; where
 the current repo's own CLAUDE.md conflicts on a point, the current repo wins.

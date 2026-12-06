@@ -11,6 +11,7 @@ import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs'
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/doc-kinds.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8'))(win);
 const R = win.RecentRenders;
 
@@ -55,7 +56,7 @@ test('every file docs/commit-rules.csv says the hook writes is a generated file 
 });
 
 test('the Recent tab reads the cache on opening, and a tap opens the showing rule\'s target', async () => {
-  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
   window.localStorage.setItem('ghToken', 'test-token');
   window.RecentRenders = R;
   const calls = [];
@@ -138,25 +139,56 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.equal(d.recentOpened, card(2).key);
   assert.equal(d.recentNext.number, 1, 'with 2 and 9 rendered, 1 is up next');
 
-  // Inside the app, a document opens in the app's own file viewer at the
-  // branch, and a page goes through the address a dropped render link takes.
-  const pushed = [];
+  // INSIDE THE APP NOTHING LEAVES, and each button says so before the tap.
+  // The app answers where a link goes with the resolver a dropped link takes
+  // (kits/link-route.js, wired as app/index.html's linkRoute) and opens it
+  // with openLinkRoute, so the panel stays. One assertion per target kind:
+  // a document or data file, a page, a page declared as an app view, and a
+  // page off the app, which must leave and is drawn dashed with an arrow.
+  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))();
+  const pushed = [], opened = [];
   const push = window.history.pushState.bind(window.history);
   window.history.pushState = (s, t, href) => { pushed.push(href); };
-  let restored = 0, dropped = '';
+  let restored = 0;
   window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() { restored++; },
-                   dropAddress(link) { dropped = link; return { href: '/app/?app=x', here: true }; } };
+                   linkRoute(text, gesture) { return window.LinkRoute.resolve(text, { loc: window.location, hub: 'mehrlander/web-tools',
+                     appViews: [], estate: [], branches: {}, gesture }); },
+                   async openLinkRoute(r) { opened.push(r); return true; } };
+  const button = (f) => [...host.querySelectorAll('[data-fab-recent-render]')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
   try {
+    d.recentPlans = {}; await d._recentPlan(); await tick(3);
+    const plan = (n, f) => d.recentPlans[card(n).key + ':' + f];
+    // A document: the app's file view.
+    assert.equal(plan(2, 'docs/new.md').open, 'file');
+    assert.equal(button('docs/new.md').getAttribute('data-fab-stays'), 'yes');
     await d.openRecentFile(card(2), 'docs/new.md');
     assert.match(pushed[0], /\?ref=claude\/new&file=docs\/new\.md$/);
+    // A page: framed in the page area at its branch.
+    assert.equal(plan(2, 'pages/b.html').stays, true);
+    assert.equal(button('pages/b.html').getAttribute('data-fab-stays'), 'yes');
+    assert.equal(button('pages/b.html').querySelector('[data-fab-recent-leaves]').style.display, 'none', 'no arrow on a button that stays');
     await d.openRecentFile(card(2), 'pages/b.html');
-    assert.match(dropped, /toss-render\.html#gh=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
-    assert.equal(pushed[1], '/app/?app=x');
+    assert.match(opened[0].href, /\?app=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
+    // A page a repo declares as an app view (budget-drs's showing block).
+    assert.equal(plan(9, 'cem/x.html').stays, true);
+    await d.openRecentFile(card(9), 'cem/x.html');
+    assert.match(opened[1].href, /\?app=mehrlander\/budget-drs@claude\/mid:app\/view\/app\.html#view=cem$/);
+    // A hub page (the branch page) also opens through the resolver.
+    assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), true);
     d.recentGoPage(d.recentBranchPage(card(2)));
-    assert.match(dropped, /pages\/branch\.html#gh=mehrlander\/web-tools&pr=2$/);
-    assert.equal(restored, 3);
+    assert.match(opened[2].href, /\?app=mehrlander\/web-tools:pages\/branch\.html#gh=mehrlander\/web-tools&pr=2$/);
+    assert.equal(restored, 1, 'only the file view routed through restoreFromUrl');
     assert.equal(went.length, 2, 'none of these taps left the app');
   } finally { delete window.__app; window.history.pushState = push; }
+  // Off the app, a page with no renderer to re-address must leave: dashed,
+  // with the arrow, and a tip naming where it goes.
+  d.recentPlans = {}; await d._recentPlan(); await tick(3);
+  const leaving = button('pages/b.html');
+  assert.equal(leaving.getAttribute('data-fab-stays'), 'no');
+  assert.ok(leaving.classList.contains('border-dashed'));
+  assert.notEqual(leaving.querySelector('[data-fab-recent-leaves]').style.display, 'none');
+  assert.match(leaving.getAttribute('data-title-tip'), /^Leaves for another page/);
+  assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
 
   // The sidebar's footer carries a button for the tab, which a second tap puts away.
   d.closeBottom(); d.toggle(); await tick(3);

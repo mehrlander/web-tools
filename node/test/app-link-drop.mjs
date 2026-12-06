@@ -95,7 +95,7 @@ try {
   ok('Back returns to where the drop happened', s.view === 'map', JSON.stringify(s));
 
   console.log('a repo page:');
-  await drag('drop', `${origin}/web-tools/pages/turn.html#id=01abcdef&at=2026-12-02T17:55:00Z`);
+  await drag('drop', `${origin}/web-tools/pages/turn.html#id=01abcdef&turn=3`);
   await page.waitForFunction(() => window.__app.view === 'app', { timeout: 10000 }).catch(() => {});
   s = await now();
   ok('the page opens as its app view', s.view === 'app' && s.appPath === 'pages/turn.html', JSON.stringify(s));

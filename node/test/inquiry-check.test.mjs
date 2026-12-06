@@ -2,7 +2,8 @@
 // against the records on disk without GitHub: it must parse every record, and
 // `related` must rank a record by a PR its Landing names. Against a fixture
 // tree, `state` lists draft records with their lead and log age, and `pending`
-// names the drafts a given session leads, whichever spelling of its id.
+// names the drafts a given session leads, whichever spelling of its id, and the
+// open records whose current Next: names it.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,13 +71,35 @@ test('state lists each draft record with its lead and the age of its last log en
   assert.match(text, /mine-aaaaaa\n  lead: session_01Lead; last log entry 2026-11-28, 4 days ago/);
 });
 
-test('pending names only the drafts the session leads, under either id prefix', () => {
+test('pending names the drafts the session leads and the open records whose Next: names it, under either id prefix', () => {
   const root = fixture();
   for (const sid of ['session_01Lead', 'cse_01Lead', '01Lead']) {
     assert.equal(at(root, 'pending', sid, '--today', '2026-12-02').trim(),
-      'mine-aaaaaa: Question mine-aaaaaa (draft, last log entry 2026-11-28, 4 days ago)', sid);
+      'mine-aaaaaa: Question mine-aaaaaa (draft, last log entry 2026-11-28, 4 days ago)\n'
+      + 'taken-cccccc: Question taken-cccccc (open, Next: the lead takes it up.)', sid);
   }
   assert.equal(at(root, 'pending', 'session_03None').trim(), '');
+});
+
+test('pending resolves a Next: that names a session by id, by link, or as its program\'s standing session', () => {
+  const root = fixture();
+  const d = path.join(root, 'tracker', 'inquiries');
+  const next = (id, text, lead = 'session_09Other') => writeFileSync(path.join(d, `${id}.md`),
+    record(id, 'open', lead, '2026-12-01').replace('Next: the lead takes it up.', `Next: ${text}`));
+  next('byid-dddddd', 'session_04Prog reviews the draft.');
+  next('bylink-eeeeee', 'the owner answers; then https://claude.ai/code/session_04Prog applies it.');
+  next('byprog-ffffff', 'the owner decides, and the Alpha standing session lands it.');
+  next('bystep-gggggg', 'Alpha carries the answer onto the branch.');
+  next('notmine-hhhhhh', 'the Beta standing session lands it; the lead logs it.');
+  const programs = path.join(root, 'programs.json');
+  writeFileSync(programs, JSON.stringify({ programs: [
+    { name: 'alpha', session: 'session_04Prog' }, { name: 'beta', session: 'session_05Beta' }] }));
+  const env = { ...process.env, WEB_TOOLS_PROGRAMS: programs };
+  const rows = JSON.parse(execFileSync('python3', [script, '--root', root, '--json', 'pending', 'cse_04Prog'], { encoding: 'utf8', env }));
+  assert.deepEqual(rows.drafts, []);
+  assert.deepEqual(rows.next.map((r) => r.id), ['byid-dddddd', 'bylink-eeeeee', 'byprog-ffffff', 'bystep-gggggg']);
+  assert.equal(rows.next[0].goal, 'a test record.');
+  assert.equal(rows.next[0].next, 'session_04Prog reviews the draft.');
 });
 
 test('queue groups open records by the actor their last Next: names, following "unchanged" back', () => {

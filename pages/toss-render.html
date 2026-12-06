@@ -1142,15 +1142,16 @@ document.addEventListener('click',function(e){
     // the mark's CustomEvent channel), since the failed write leaves nothing
     // anyone outside can read: the frame's location stays the bare blob: URL.
     // The renderer relays it one window up (relaySubjectRoute), where the app
-    // writes a framed full app's route into its own address. A hash-only
-    // write is not a route change and is not announced.
+    // writes a framed full app's route into its own address, pushing where
+    // the page pushed (`push`). A hash-only write is not a route change and is
+    // not announced.
     if (!top) prelude += '<script>(function(){var H=window.history;if(!H)return;' +
       'var rs=H.replaceState,ps=H.pushState;' +
-      'function ann(u){try{if(u==null||String(u).charAt(0)==="#"||parent===window)return;' +
-      'var t=new URL(String(u),document.baseURI);parent.__tossSubjectRoute={search:t.search,hash:t.hash};' +
+      'function ann(u,p){try{if(u==null||String(u).charAt(0)==="#"||parent===window)return;' +
+      'var t=new URL(String(u),document.baseURI);parent.__tossSubjectRoute={search:t.search,hash:t.hash,push:p};' +
       'parent.dispatchEvent(new parent.CustomEvent("toss-subject-route"))}catch(e){}}' +
-      'H.replaceState=function(){ann(arguments[2]);try{return rs.apply(H,arguments)}catch(e){}};' +
-      'H.pushState=function(){ann(arguments[2]);try{return ps.apply(H,arguments)}catch(e){}};' +
+      'H.replaceState=function(){ann(arguments[2],false);try{return rs.apply(H,arguments)}catch(e){}};' +
+      'H.pushState=function(){ann(arguments[2],true);try{return ps.apply(H,arguments)}catch(e){}};' +
       '})();<\/script>';
     else prelude += topHistoryShim();
     prelude += hashNavigationShim();
@@ -1806,7 +1807,9 @@ document.addEventListener('click',function(e){
         const at = refForIn(SELECTED, {}, DATA_VIEWER_REPO, full) || ref;
         return load.call(loader, 'https://raw.githubusercontent.com/' + DATA_VIEWER_REPO + '/' + at + '/' + full, opts);
       };
-      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
+      // kits/link-route.js again at the viewer's ref: entry.js booted main's, and
+      // the data view's Map link (mapLink, below) reads this ref's rule.
+      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'kits/link-route.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
       return { loader, host: window.DataViewHost };
     })());
     return dataRuntimes.get(ref);
@@ -1866,6 +1869,18 @@ document.addEventListener('click',function(e){
       dataHost = runtime.host.mount(dataRoot, {
         src: address, text: options.text, gz, base: params.get('base') || '', item: params.get('item'), loader: runtime.loader,
         refFor: (repo, path) => refForIn(SELECTED, {}, repo, path),
+        // A file the app's Map holds links to its entry there, pinned or not:
+        // a pinned link keeps this page (kits/link-route.js, the document rule).
+        mapLink: spec => {
+          const search = window.LinkRoute?.mapSearch?.(spec.repo, spec.path, DATA_VIEWER_REPO);
+          if (!search) return null;
+          // Framed in the app, this page's location is about:srcdoc or a blob,
+          // so the app is found from the document's base, else the hosted one.
+          let href;
+          try { href = new URL('../app/' + search, document.baseURI).href; } catch (e) {}
+          if (!href || !/^https?:/.test(href)) href = 'https://mehrlander.github.io/web-tools/app/' + search;
+          return { href, label: window.LinkRoute.place(spec.path).label };
+        },
         onItem: stamp,
         onAddress: item => {
           fragment = window.UrlParams.withKey(fragment, 'item', item);

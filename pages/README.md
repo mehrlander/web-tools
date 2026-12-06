@@ -35,6 +35,7 @@ the link-dense text twin of the visual index above.
 | `idea-board` | Idea board | [view](https://mehrlander.github.io/web-tools/pages/idea-board.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/idea-board.html) |
 | `image-board` | Image board | [view](https://mehrlander.github.io/web-tools/pages/image-board.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/image-board.html) |
 | `index` | web-tools | [view](https://mehrlander.github.io/web-tools/pages/index.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/index.html) |
+| `inquiry` | Inquiry | [view](https://mehrlander.github.io/web-tools/pages/inquiry.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/inquiry.html) |
 | `inspection` | Inspection | [view](https://mehrlander.github.io/web-tools/pages/inspection.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html) |
 | `launcher` | Popup Launcher · setup | [view](https://mehrlander.github.io/web-tools/pages/launcher.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html) |
 | `links` | Links | [view](https://mehrlander.github.io/web-tools/pages/links.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/links.html) |

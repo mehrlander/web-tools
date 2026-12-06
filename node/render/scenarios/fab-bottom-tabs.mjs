@@ -12,7 +12,7 @@ async function checkGutter(page) {
   const r = await page.evaluate(() => {
     const p = document.querySelector('[data-fab-bottom]').getBoundingClientRect();
     const l = document.querySelector('[data-fab-wrap]').getBoundingClientRect();
-    const head = document.querySelector('[data-fab-bottom] [role="tablist"]').getBoundingClientRect();
+    const head = document.querySelector('[data-fab-bottom-head]').getBoundingClientRect();
     const zl = +getComputedStyle(document.querySelector('[data-fab-wrap]')).zIndex;
     const zp = +getComputedStyle(document.querySelector('[data-fab-bottom-viewport]')).zIndex;
     return { right: Math.round(p.right), vw: innerWidth, above: zl > zp, covers: l.top < head.bottom && l.bottom > head.top && l.left < head.right };
