@@ -3035,7 +3035,7 @@ test('the reader copies the file it was given, not the text it shows', async () 
 
 test('stage-link mints a #gz= read link the stage decodes, and refuses what will not ride', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'stage-link-'));
-  const cli = new URL('../stage-link.mjs', import.meta.url).pathname;
+  const cli = path.join(repoRoot, 'node', 'stage-link.mjs');
   const run = (...args) => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   try {
     const a = path.join(dir, 'Do-Thing.ps1');
