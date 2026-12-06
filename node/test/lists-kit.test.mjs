@@ -278,11 +278,11 @@ test('a hit is drawn by its kind: an id where one names it, a glyph where a titl
   assert.equal(pr.lead, 'web-tools#1705');
   assert.equal(pr.glyph, '', 'a PR wears no glyph');
   assert.equal(pr.pane, 'link');
-  const c = L.hitOf({ kind: 'commit', url: 'https://github.com/mehrlander/home/commit/729ffa2347b91869b731ee2e87068c492dd4238c', title: 'Apply repairs' });
+  const c = L.hitOf({ kind: 'commit', url: 'https://github.com/example/notes/commit/729ffa2347b91869b731ee2e87068c492dd4238c', title: 'Apply repairs' });
   assert.equal(c.lead, '729ffa234');
   assert.equal(c.code, true);
-  const f = L.hitOf({ kind: 'file', url: 'https://github.com/mehrlander/budget-drs/blob/main/data/design/FINDINGS.md' });
-  assert.deepEqual({ ...f.file }, { repo: 'mehrlander/budget-drs', ref: 'main', path: 'data/design/FINDINGS.md' });
+  const f = L.hitOf({ kind: 'file', url: 'https://github.com/example/budget/blob/main/data/design/FINDINGS.md' });
+  assert.deepEqual({ ...f.file }, { repo: 'example/budget', ref: 'main', path: 'data/design/FINDINGS.md' });
   assert.equal(f.lead, 'data/design/FINDINGS.md');
   assert.equal(f.pane, 'file');
   const inq = L.hitOf({ kind: 'inquiry', url: 'https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/held-edits.md', title: 'Held edits' });
@@ -316,8 +316,8 @@ test("a find's hit rows match finds.py's block, glyph by kind, five then +N more
     { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca', title: 'Content standing session', glyph: '🖋️' },
     { kind: 'session', url: 'https://mehrlander.github.io/web-tools/pages/session.html#id=5b1e176c' },
     { kind: 'chat', url: 'https://claude.ai/chat/0f3c', title: 'Notes on finds' },
-    { kind: 'inquiry', url: 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/finds-log-0td19o.md', title: 'Log a find' },
-    { kind: 'task', url: 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/tasks/t-1.md' },
+    { kind: 'inquiry', url: 'https://github.com/example/private-repo/blob/main/tracker/inquiries/finds-log-0td19o.md', title: 'Log a find' },
+    { kind: 'task', url: 'https://github.com/example/private-repo/blob/main/tracker/tasks/t-1.md' },
     { kind: 'branch', url: 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/x' },
     { kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Link drop' },
     { kind: 'commit', url: 'https://github.com/mehrlander/web-tools/commit/208b1364652fb0b81b9cc3338f88b73ef1b6480f' },

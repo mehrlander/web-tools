@@ -289,7 +289,7 @@ def short_text(s, n=220):
 
 
 def private_url(path):
-    return f'https://github.com/mehrlander/web-tools-private/blob/main/{path}'
+    return f'https://github.com/{PRIVATE}/blob/main/{path}'
 
 
 _JOINS = {}
