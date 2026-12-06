@@ -1,4 +1,4 @@
-// kits/recent-renders.js and the FAB bottom panel's Recent tab (inquiry
+// kits/recent-renders.js and the FAB floor panel's Recent tab (inquiry
 // fab-sidebar-state-y2oe6d, question 10): rows from the activity cache's open
 // PRs, newest push first, pages before documents before data, generated files
 // left out; and a tap that hands the file to the showing rules.
@@ -84,7 +84,7 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   Alpine.initTree(host);
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
-  d.openBottom('recent');
+  d.openFloor('recent');
   await until(() => d.recentAt, 'the Recent tab read the cache');
   assert.equal(d.bottom, 'recent');
   // One card per PR, newest push first; the fake lists docs/new.md for every PR.
@@ -119,11 +119,11 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   d.clockTick(); await tick(2);
   assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'and only once');
   d.recentCards = d.recentCards.filter(c => c.number !== 77);
-  d.closeBottom(); await tick(2);
+  d.closeFloor(); await tick(2);
   assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops when it is put away');
 
   // A second open within the minute reads nothing.
-  d.closeBottom(); await tick(2); d.openBottom('recent'); await tick(3);
+  d.closeFloor(); await tick(2); d.openFloor('recent'); await tick(3);
   assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1);
 
   // A tap renders through the showing rules, and marks its card seen, so up
@@ -190,13 +190,11 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.match(leaving.getAttribute('data-title-tip'), /^Leaves for another page/);
   assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
 
-  // The sidebar's footer carries a button for the tab, which a second tap puts away.
-  d.closeBottom(); d.toggle(); await tick(3);
-  const btn = host.querySelector('[data-fab-footer-recent]');
-  assert.ok(btn, 'the footer has a Recent button');
-  btn.click(); await tick(3);
+  // The header's Recent pill opens the view.
+  d.closeFloor(); await tick(2); d.openFloor('front'); await tick(3);
+  host.querySelector('[data-fab-bottom-recent]').click(); await tick(3);
   assert.equal(d.bottom, 'recent');
-  btn.click(); await tick(3);
+  d.closeFloor(); await tick(2);
   assert.equal(d.bottom, '');
   window.GH = Real;
 });
