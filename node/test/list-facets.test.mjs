@@ -70,3 +70,19 @@ test('the address form: default left out, flat as none, unknown keys dropped', (
   assert.deepEqual(L.read('program,bogus,lead,status', facets, dflt), ['program', 'lead']);
   for (const keys of [[], ['status'], ['lead', 'status']]) assert.deepEqual(L.read(L.stamp(keys, dflt), facets, dflt), keys);
 });
+
+test('a pill drop groups by a dropped label and ungroups a level dropped away, and says so', () => {
+  const keys = ['status'];
+  assert.deepEqual(L.drop(keys, { key: 'program', from: 'row', zone: 'list' }), ['status', 'program']);
+  assert.deepEqual(L.drop(keys, { key: 'program', from: 'row', zone: 'group' }), ['status', 'program'], 'the Group row takes a label too');
+  assert.equal(L.drop(keys, { key: 'program', from: 'row', zone: '' }), keys, 'a label dropped elsewhere changes nothing');
+  assert.equal(L.drop(keys, { key: 'status', from: 'row', zone: 'list' }), keys, 'a facet already grouped stays');
+  assert.deepEqual(L.drop(keys, { key: 'status', from: 'group', zone: '' }), []);
+  assert.equal(L.drop(keys, { key: 'status', from: 'group', zone: 'list' }), keys, 'a level dropped back in stays');
+  const label = (k) => ({ status: 'Status', program: 'Program', lead: 'Lead' }[k]);
+  assert.deepEqual(L.tag(keys, { key: 'program', from: 'row', zone: 'list' }, label), { text: 'group by program', away: false });
+  assert.deepEqual(L.tag(['status', 'program'], { key: 'lead', from: 'row', zone: 'list' }, label), { text: 'group by lead in place of program', away: false });
+  assert.deepEqual(L.tag(keys, { key: 'status', from: 'group', zone: '' }, label), { text: 'ungroup', away: true });
+  assert.equal(L.tag(keys, { key: 'program', from: 'row', zone: '' }, label), null);
+  assert.match(L.groupRow({ slot: 'data-x' }), /data-pill-zone="group"[\s\S]*data-pill-from="group"/);
+});
