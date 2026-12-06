@@ -114,7 +114,7 @@ test('a drag into the corner tucks the launcher, and the handle brings it back t
     d.close(); await tick(2);
     d.onMove(ev('pointermove', 800, 800));
     assert.equal(d.tuckAim, true, 'against both edges, the corner is aimed');
-    assert.deepEqual([d.x, d.y], [24, 24], 'and the disc is flush in it');
+    assert.deepEqual([d.x, d.y], [d.HOME, d.HOME], 'and the disc is flush in it');
     d.onUp(ev('pointerup', 800, 800)); await tick(2);
     assert.equal(d.tuckNow, true, 'the release tucks it');
     assert.equal(d.hidden, true, 'the same tuck as Hide, so a pad coming and going leaves it');
@@ -129,15 +129,15 @@ test('a drag pulled back out of the corner, or cancelled in it, does not tuck', 
   const { d, host } = await mountFab();
   try {
     d.onDown(ev('pointerdown', 900, 700));
-    d.onMove(ev('pointermove', 960, 760));
+    d.onMove(ev('pointermove', 1000, 800));
     assert.equal(d.tuckAim, true);
     d.onMove(ev('pointermove', 880, 690));
     assert.equal(d.tuckAim, false, 'pulled back out, the aim is off');
     d.onUp(ev('pointerup', 880, 690)); await tick(2);
     assert.equal(d.tuckNow, false);
     d.onDown(ev('pointerdown', 900, 700));
-    d.onMove(ev('pointermove', 960, 760));
-    d.onUp(ev('pointercancel', 960, 760)); await tick(2);
+    d.onMove(ev('pointermove', 1000, 800));
+    d.onUp(ev('pointercancel', 1000, 800)); await tick(2);
     assert.equal(d.tuckNow, false, 'a gesture the system took over is not a release');
     assert.equal(d.tuckAim, false);
   } finally { host.remove(); }
@@ -182,8 +182,8 @@ test('Hide or a drag into the corner tucks the launcher with the drawer open, an
   try {
     d.open = true; await tick(2);
     d.onDown(ev('pointerdown', 900, 700));
-    d.onMove(ev('pointermove', 960, 760));
-    d.onUp(ev('pointerup', 960, 760)); await tick(2);
+    d.onMove(ev('pointermove', 1000, 800));
+    d.onUp(ev('pointerup', 1000, 800)); await tick(2);
     assert.equal(d.tuckNow, true, 'the drag tucks it over the open drawer');
     assert.equal(d.open, true, 'and the drawer stays open');
     host.querySelector('[data-fab-tab]').click(); await tick(2);
