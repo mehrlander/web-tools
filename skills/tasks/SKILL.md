@@ -45,7 +45,7 @@ Task frontmatter consists of flat `key: value` scalar pairs split on the first c
 | --- | --- | --- |
 | Intro (under `# <title>`) | first | what the task is, why it matters, and the machine constraint for any `venue`-pinned task |
 | `## Parameters` | when `action` is set | inputs for `action`, preferring a derivation rule ("every month in X missing Y") over a literal list |
-| `## Related` | optional, before `## Done when` | one pointer per line (`\`path/to/file\`: role`, `task <id>: role`, or `PR #<n>: role`); [`node/test/tracker-tasks.test.mjs`](../../node/test/tracker-tasks.test.mjs) verifies that backticked tokens before the first colon resolve to existing repo paths, while backticks after the colon are unchecked prose |
+| `## Related` | optional, before `## Done when` | one pointer per line (`path/to/file`: role, `task <id>`: role, or `PR #<n>`: role); [`node/test/tracker-tasks.test.mjs`](../../node/test/tracker-tasks.test.mjs) verifies that backticked tokens before the first colon resolve to existing repo paths, while backticks after the colon are unchecked prose |
 | `## Done when` | before `## Progress log` | one or two sentences stating the observable exit condition; folding a task into another copies its exit condition into the host task's `## Done when` |
 | `## Progress log` | always last | dated entries appended at the bottom, oldest first (`- YYYY-MM-DD: <what happened>. Next: <next step>`); append a new entry to correct a past fact instead of rewriting an old entry |
 
@@ -150,7 +150,7 @@ Compare every non-dormant task body and log against the current repository tree.
 
 Flag status-to-key mismatches: tasks waiting on a decision or machine use `backlog` with `awaiting:` or `venue:` rather than `blocked`, and `backlog` has no `session:`.
 
-Delivery closes where a merged PR already satisfies `## Done when` run unattended. Closing, reframing, or splitting for staleness or scope drift requires owner confirmation.
+Closing a task when a merged pull request satisfies `## Done when` is a delivery close, unattended. Closing, reframing, or splitting for staleness or scope drift requires owner confirmation.
 
 Where an earlier session left an explicit merge or fold condition in writing, cite that condition instead of claiming owner agreement.
 
