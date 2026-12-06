@@ -195,26 +195,27 @@ test('an app view docks in a frame when ?view= alone opens it', () => {
   assert.equal(shell.dockMenuRow.title, 'Close the Map dock');
 });
 
-test('a dock opens on what is showing: the floor panel\'s Front or Recent, else the main view as it stands', () => {
+test('a dock opens on the floor panel\'s view, else the one it showed last, else Front, and never on the main view', () => {
   const { shell } = makeShell();
   let closed = 0;
-  const fab = { bottom: 'recent', closeFloor() { closed++; this.bottom = ''; } };
+  const fab = { bottom: 'recent', bottomLast: 'recent', closeFloor() { closed++; this.bottom = ''; } };
   shell._fabData = () => fab;
   shell.view = 'map';
-  assert.equal(shell.dockTarget.key, 'recent', 'the floor panel on Recent leads');
+  assert.equal(shell.dockTarget.key, 'recent', 'the floor panel up on Recent leads');
   shell.dockShowing('below');
   assert.equal(shell.dock, 'recent');
   assert.equal(shell.dockAt, 'below');
   assert.equal(closed, 1, 'and the panel goes down, having handed its view over');
   shell.setDock('');
-  fab.bottom = 'console';
-  assert.equal(shell.dockTarget.key, 'map', 'a floor view that cannot dock gives way to the main view');
+  assert.equal(shell.dockTarget.key, 'recent', 'with the panel down, the view it showed last');
   shell.dockShowing();
-  assert.equal(shell.dock, 'map');
-  assert.equal(closed, 1, 'and the panel stays up');
-  assert.equal(shell.dockLabel, 'Map');
+  assert.equal(closed, 1, 'and there is no panel to put away');
   shell.setDock('');
-  fab.bottom = '';
-  shell.view = 'landing';
-  assert.equal(shell.dockTarget.key, 'front', 'Front only where neither can dock');
+  fab.bottom = 'console'; fab.bottomLast = 'console';
+  assert.equal(shell.dockTarget.key, 'front', 'a floor view that cannot dock gives way to Front');
+  fab.bottom = ''; fab.bottomLast = '';
+  for (const view of ['map', 'docs', 'landing']) {
+    shell.view = view;
+    assert.equal(shell.dockTarget.key, 'front', 'never the main view (' + view + ')');
+  }
 });
