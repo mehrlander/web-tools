@@ -1,4 +1,4 @@
-// kits/watch-feed.js, the data behind the FAB bottom panel's Calls, Topics and Front
+// kits/watch-feed.js, the data behind the FAB floor panel's Calls, Topics and Front
 // tabs: open calls newest first; the companions the background branch's
 // commit messages name, newest first and each once; and a companion's
 // headlines, waiting lines, last closing state and flagged preferences.

@@ -229,6 +229,7 @@ function relativeLinks(md) {
 const HELD_MOVED_TRACKER_LINKS = new Set([
   'mehrlander/web-tools:programs/sessions/manager.md -> ../../tracker/board.csv',
   'mehrlander/web-tools:programs/testing/README.md -> ../../tracker/tasks/test-selection-by-reach-p2xtc5.md',
+  'mehrlander/web-tools:programs/alignment/README.md -> ../../docs/TRACKER.md',
 ]);
 
 test('each charter Processes table matches its steps, in manager.md or under ## Processes, and relative links in charters and manager briefs resolve', () => {
