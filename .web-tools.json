@@ -300,8 +300,8 @@
         "docs/themes.csv",
         "docs/glossary/terms.csv",
         "docs/glossary/senses.csv",
-        "skills/term-explorer/",
-        "skills/agents/term-explorer.md",
+        "skills/naming/",
+        "skills/agents/naming.md",
         "lib/kits/lists.js"
       ],
       "measures": [

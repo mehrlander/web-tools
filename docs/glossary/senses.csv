@@ -30,3 +30,4 @@ tile,plain,general,a thin square of ceramic or stone,,current,
 toss,showing,showing,"the 🥏 preview link for anything the deployed page does not already show, rendered by pages/toss-render.html",docs/showing.md,current,
 user call,owner,conversation,"one question a session puts to the owner, answered on its page in the Web Tools app",docs/envelopes/user-call.md,current,
 wake,reply,conversation,a turn the reader did not start,docs/CONVERSATION.md,current,
+term-explorer,skill,skills,"the skill and agent that weighed candidate names and recommended one, renamed naming on 2026-12-04",skills/naming/SKILL.md,retired,naming
