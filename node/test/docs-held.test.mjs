@@ -44,8 +44,8 @@ test('a folder maps to its staging branch as doc-route.py names it', () => {
   const D = window.DocsHeld;
   assert.equal(D.folderBranch('docs/forms'), 'docs/docs.forms');
   assert.equal(D.folderBranch(''), 'docs/root', 'the repo root');
-  assert.equal(D.kindOf('claude/docs/docs.forms'), 'folder', 'a legacy folder branch is still one');
-  assert.equal(D.branchLabel('claude/docs/docs.forms'), 'docs/forms/');
+  assert.equal(D.kindOf('docs/docs.forms'), 'folder');
+  assert.equal(D.kindOf('claude/docs/docs.forms'), 'other', 'the retired prefix is not a folder branch');
   assert.equal(D.kindOf('claude/docs-old-topic'), 'held');
 });
 

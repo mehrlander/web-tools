@@ -2273,9 +2273,9 @@ def main(argv):
         store = Store(at_store)
         held = {}
         for c in (json.loads(t) for t in store.calls().values()):
-            # A held branch is named for its folder (docs/<folder>, or the
-            # legacy claude/docs/<folder>) or its topic (claude/docs-<topic>).
-            m = re.match(r"([\w.-]+/[\w.-]+)@((?:[^:]*/)?docs[-/][^:]+):", str(c.get("file", "")))
+            # A held branch is named for its folder (docs/<folder>) or its
+            # topic (claude/docs-<topic>).
+            m = re.match(r"([\w.-]+/[\w.-]+)@((?:docs/|claude/docs-)[^:]+):", str(c.get("file", "")))
             if c.get("status") == "open" and c.get("kind") == "documentation" and m:
                 held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
         for where in sorted(held):
