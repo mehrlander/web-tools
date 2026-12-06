@@ -59,7 +59,8 @@ test('the circles point where their surfaces appear', async () => {
   try {
     d.openRadial(); await tick(2);
     const at = Object.fromEntries(d.radialItems.map(r => [r.key, r]));
-    assert.deepEqual(Object.keys(at), ['sidebar', 'hide', 'floor', 'probe', 'pad'], 'five built-in circles');
+    assert.equal(Object.keys(at).join(), 'sidebar,hide,floor,peek,probe,pad', 'six built-in circles');
+    assert.ok(at.peek.dx < 0 && at.peek.dy > 0, 'Peek bottom left');
     assert.ok(at.sidebar.dx > 0 && at.sidebar.dy === 0, 'the sidebar to the right');
     assert.ok(at.floor.dy > 0 && at.floor.dx === 0, 'the floor panel below');
     assert.ok(at.hide.dx > 0 && at.hide.dy > 0, 'Hide toward the bottom-right corner');
@@ -71,6 +72,21 @@ test('the circles point where their surfaces appear', async () => {
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
       assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 40, `${all[i].key} and ${all[j].key} overlap`);
   } finally { d.closeRadial(); host.remove(); }
+});
+
+test('a page\'s circles, one or two, keep clear of the built-in ones', async () => {
+  const { d, host } = await mountFab();
+  const row = (labels) => ({ label: 'Dock', place: 'radial', run() {}, buttons: labels.map(label => ({ label, run() {} })) });
+  try {
+    for (const labels of [['Dock below'], ['Dock beside', 'Dock below']]) {
+      d.pageMenu = [row(labels)];
+      const all = d.radialItems;
+      assert.equal(all.filter(r => r.row).length, labels.length);
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
+        assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 40,
+          `${labels.length} page circle(s): ${all[i].key} and ${all[j].key} overlap`);
+    }
+  } finally { d.pageMenu = []; host.remove(); }
 });
 
 test('at home the launcher steps in to make room for the ring, and steps back when it closes', async () => {

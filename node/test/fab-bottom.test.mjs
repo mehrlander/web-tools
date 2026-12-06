@@ -68,7 +68,7 @@ test('the header names every view as a pill, Front first, under a dark blue head
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
     d.noteLoaded = true; d.notesList = [{ text: 'a' }, { text: 'b' }]; await tick(2);
-    assert.equal(head.querySelector('[data-fab-comment-count]').textContent, '2', 'the Comment pill counts the page\'s comments');
+    assert.equal(head.querySelector('[data-fab-notes-count]').textContent, '2', 'the Notes pill counts the page\'s notes');
     d.closeFloor(); await tick(2);
     d.openPanel(); await tick(2);
     assert.equal(d.bottom, 'console', 'the menu row reopens the view shown last');
