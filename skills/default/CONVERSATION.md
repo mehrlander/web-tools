@@ -10,7 +10,7 @@ How a session shapes its replies in chat, from the first line to the closing sta
   - the closing state.
 
 * **Closing state.** The reader will usually check the closing state before reading the full reply, and ideally can proceed from it alone. Use one of the following:
-  - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only the reader's confirmation. A 🟢 line gives the reader no instruction. When the next step is to merge the branch, lead **Ready to merge:** instead.
+  - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only the reader's confirmation. The 🟢 line names the step the session will take next. When the next step is to merge the branch, lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
   - 🟡 **Pending:** Waiting on an action or a dependency, such as a running check or another session's report.
   - ⚖️ **Choice needed:** Use ⚖️ only for a choice between competing proposals. Give the question, then `Recommended: <answer>, because <reason>.`
