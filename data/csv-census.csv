@@ -64,7 +64,7 @@ docs/run-methods.csv,11,6,5602,"[""method"",""machines"",""filed_by"",""output_r
 docs/showing-mechanisms.csv,5,11,3451,"[""key"",""glyph"",""label"",""form"",""subject"",""opens"",""handles"",""use"",""reaches"",""misses"",""narrative""]"
 docs/subjects.csv,9,7,2672,"[""key"",""label"",""needs"",""carrier"",""detect"",""icon"",""gloss""]"
 docs/tests-authored.csv,621,3,158455,"[""path"",""kind"",""protects""]"
-docs/tests.csv,621,6,524210,"[""path"",""test_count"",""method"",""runner"",""boot_smoke"",""test_names""]"
+docs/tests.csv,621,6,524251,"[""path"",""test_count"",""method"",""runner"",""boot_smoke"",""test_names""]"
 docs/text-fields.csv,13,5,4165,"[""field"",""audience"",""gloss"",""use_when"",""instead_of""]"
 docs/themes.csv,104,7,30061,"[""a"",""b"",""w"",""rule"",""quoted"",""shingle"",""scanned""]"
 docs/tools.csv,5,2,190,"[""path"",""icon""]"
