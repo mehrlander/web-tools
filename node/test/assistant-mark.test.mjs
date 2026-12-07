@@ -110,10 +110,19 @@ test('svg renders distinct marks with appropriate stroke colors', () => {
   assert.match(geminiSvg, /stroke:#1a73e8/);
   assert.ok(geminiSvg.includes(assistantMark.PATH.gemini));
 
-  // Codex renders swirl in OpenAI teal
+  // Antigravity renders orbital planet mark in indigo
+  const agSvg = assistantMark.svg('antigravity');
+  assert.match(agSvg, /stroke:#4f46e5/);
+  assert.ok(agSvg.includes(assistantMark.PATH.antigravity));
+
+  // Codex renders 6-loop OpenAI hexagonal knot in OpenAI teal
   const codexSvg = assistantMark.svg('codex');
   assert.match(codexSvg, /stroke:#10a37f/);
   assert.ok(codexSvg.includes(assistantMark.PATH.codex));
+  assert.ok(!assistantMark.PATH.codex.includes('A8,8'), 'codex is no longer a plain circle');
+  assert.equal(assistantMark.PATH.codex.split('M').filter(Boolean).length, 6, 'codex has 6 interlocked loops');
+  const launcherSrc = readFileSync(path.join(repoRoot, 'userscripts/lib/launcher.js'), 'utf8');
+  assert.ok(launcherSrc.includes(assistantMark.PATH.codex), 'userscripts launcher carries PATH.codex verbatim');
 
   // Grok renders slash in dark slate
   const grokSvg = assistantMark.svg('grok');

@@ -149,8 +149,6 @@
   // A dot under a tab's number marks an output that carries a note, leaving
   // the tab's fill to its stance or verdict.
   const NOTED = 'after:absolute after:bottom-0.5 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current';
-  // The page's corner button sits over the foot of the output's panel.
-  const FAB_ROOM = 'mr-16';
   // A tab under the pointer, or whose passage is.
   const HOT = ['ring-1', 'ring-primary'];
 
@@ -343,7 +341,7 @@
   function controls(r, o, under) {
     const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
     const beside = !under ? '' : (judged ? P.flairy ? '@3xl:w-[34rem]' : '@3xl:w-[28rem]' : P.flairy ? '@3xl:w-96' : '@3xl:w-80') + ' @3xl:flex-none';
-    return `<div class="flex flex-wrap items-center gap-2 ${under ? FAB_ROOM + ' ' + beside : ''}">
+    return `<div class="flex flex-wrap items-center gap-2 ${under ? beside : ''}">
       ${flair ? `<span class="flex shrink-0 gap-1">${flair}</span>` : ''}
       ${judged ? `<div class="join shrink-0" role="radiogroup" aria-label="Verdict">${P.verdicts.map(v => {
         const on = s.verdict === v.verdict;
@@ -575,7 +573,7 @@
   function footHTML(r, o) {
     const s = stateOf(keyOf(r.id, o.id)), flair = flairHTML(o);
     return `<div data-item="${esc(keyOf(r.id, o.id))}" data-out="${esc(o.id)}" class="@container flex-none border-t border-base-200 px-3 pt-1.5 pb-6">
-      <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 ${FAB_ROOM}">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
       ${flair ? `<span class="flex min-w-0 max-w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @2xl:flex-none">${flair}</span>` : ''}
       <span class="flex min-w-0 flex-1 basis-48 items-center gap-2">
       ${judged ? `<div class="join shrink-0" role="radiogroup" aria-label="${esc(P.question || 'Verdict')}">${P.verdicts.map(v => {

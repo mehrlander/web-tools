@@ -90,7 +90,9 @@ Use `x-blob` with an `owner/repo[@ref]:path` address for exact files. It derives
 
 ## Shared gestures
 
-**Drop and paste.** `wireAppDrop` and `wireAppPaste` stage incoming content and open Stage. `window.StageIntake` interprets the input. The app's paste listener is the only window paste listener; do not add a second. On phones, the launcher menu and Stage's Paste button call `pasteAnywhere` → `StageIntake.takeClipboard`. Read the clipboard during the tap's user activation; await nothing first. Outside the app, the FAB parks clipboard content through `lib/kits/stage-handoff.js` for the app to collect at startup.
+**Drop and paste.** Dropped or pasted links open by the rules in [`lib/kits/link-route.js`](../lib/kits/link-route.js) ([`routes-paste.csv`](routes-paste.csv)). Other dropped or pasted content stages through `window.StageIntake` and opens Stage. The app's paste listener is the only window paste listener; do not add a second. On phones, the launcher menu and Stage's Paste button call `pasteAnywhere` → `StageIntake.takeClipboard` synchronously during user activation. Outside the app, the FAB parks clipboard content through `lib/kits/stage-handoff.js` for the app to collect at startup.
+
+**A page's own drops.** The app yields a drop to the page when a page handler prevents default, when a non-file drag lands on an `input`, `textarea`, `select`, or `contenteditable` field, or when a drag lands inside an element whose `data-own-drop` attribute matches the drag (`files`, `link`, `text`, or empty for all drags).
 
 **Expanded decks.** Swipe-deck takeovers fill the view pane at `lg` and above and the window below `lg`. CSS maps `--deck-left` and `--deck-top` at `lg` and above; `syncDeckFrame()` measures the header and decides whether the sidebar and header insets apply. Leaving the view calls the deck's `drop()` from `syncUrl()`.
 
