@@ -198,13 +198,14 @@ node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
 node/render/scenarios/fab-radial.mjs,,node/render/scenarios,142,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,79,driver,,no,no,no
+node/render/scenarios/fab-renders-list.mjs,,node/render/scenarios,48,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/fab-take-deck.mjs,the FAB Take browser after moving from deferred HTML to live Capture JSON,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/fab-text-match.mjs,"drive the Text tab for a shot: the read is real, the tree and registry reads are seeded, and STATE picks the un-run pane, the resolved match, or a selection-scoped read",node/render/scenarios,89,driver,,no,no,no
 node/render/scenarios/fab-toss.mjs,toss-render address mode with the fab's toss integration and singleton guard,node/render/scenarios,49,driver,,no,no,no
 node/render/scenarios/fab-traffic-toss.mjs,"the Traffic tab inside a toss: the bands describe the tossed page, not the shell",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/fab-traffic.mjs,the fab's Traffic tab with a real BOOT band from the loopback render,node/render/scenarios,78,driver,,no,no,no
-node/render/scenarios/fab-watch.mjs,,node/render/scenarios,153,driver,,no,no,no
+node/render/scenarios/fab-watch.mjs,,node/render/scenarios,150,driver,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
@@ -403,7 +404,7 @@ python/vendored-copies.py,"names each staged file data/vendored-copies.txt lists
 python/web_tools_workspace_paths.py,"shared mixed-layout checkout discovery, estate roots and repository lookup for public Python CLIs",python,128,imported,python/annotate/anchors.py;python/dead-links.py;python/declared-paths.py;python/doc-catalog.py;python/session-render-links.py;python/showing.py,no,no,no
 skills/hooks/account-skills.py,"compares the claude.ai account's synced skills with docs/account-skills.csv and the plugin's own copies, printing one line at session start only when something needs attention; by hand it lists every skill's state, writes the observation, and builds upload zips",skills/hooks,338,hook:SessionStart,,yes,yes,yes
 skills/hooks/acronym-hint.py,"adds, when the user submits a prompt that names a coined acronym in capitals (SPUR, TOUR, CDE), that acronym's entry from the Acronyms list in a web-tools-private checkout to the session's context; silent otherwise",skills/hooks,94,hook:UserPromptSubmit,,no,no,yes
-skills/hooks/ask-question-guard.sh,refuses AskUserQuestion in every session the plugin reaches and says to ask in prose; the project-settings deny in home and web-tools stays as a backstop,skills/hooks,38,hook:PreToolUse,,no,yes,yes
+skills/hooks/ask-question-guard.sh,refuses AskUserQuestion in every session the plugin reaches and says to ask in prose; the project-settings deny in home and web-tools stays as a backstop,skills/hooks,38,hook:PreToolUse,,no,no,yes
 skills/hooks/check-edit-policy.py,"the edit-policy gate a repo's .githooks/commit-msg calls: refuses a change that breaks the edit attribute .gitattributes gives a file, unless the message names it as an exception; --range checks a branch's commits for CI",skills/hooks,278,imported,.githooks/commit-msg;.github/workflows/test.yml,yes,no,yes
 skills/hooks/check-in.py,"has a cloud session schedule a check-in for shortly before its prompt cache lapses and move it forward at each owner prompt, and says when it is read whether to re-arm it, keep the cache warm with one line, or recap and close out",skills/hooks,649,hook:UserPromptSubmit,,yes,yes,yes
 skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,328,imported,.githooks/commit-msg,no,yes,yes
