@@ -3,8 +3,13 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-export function installTrafficMeter({ caller = 'node', GH = null, etagCachePath = '', tallyOutPath = '' } = {}) {
+// A crawl run makes several hundred distinct reads; the browser's cap of 200 would
+// keep only the tail of one run.
+export const NODE_ETAG_CAP = 2000;
+
+export function installTrafficMeter({ caller = 'node', GH = null, etagCachePath = '', tallyOutPath = '', summaryPath = process.env.GITHUB_STEP_SUMMARY || '' } = {}) {
   const realFetch = globalThis.fetch;
+  if (GH && GH.ETAG_CAP < NODE_ETAG_CAP) GH.ETAG_CAP = NODE_ETAG_CAP;
   if (etagCachePath && GH?.importEtags && existsSync(etagCachePath)) {
     try {
       const saved = JSON.parse(readFileSync(etagCachePath, 'utf8'));
@@ -81,6 +86,14 @@ export function installTrafficMeter({ caller = 'node', GH = null, etagCachePath 
       try {
         mkdirSync(path.dirname(tallyOutPath), { recursive: true });
         appendFileSync(tallyOutPath, line + '\n');
+      } catch {}
+    }
+    if (summaryPath) {
+      // The Actions job summary: the run page shows the tally without opening the log.
+      const r = out.rate.core || {};
+      const row = `| ${caller} | ${out.ok2xx} | ${out.cached304} | ${out.err4xx} | ${out.graphql} | ${r.used ?? ''} | ${r.remaining ?? ''} |`;
+      try {
+        appendFileSync(summaryPath, '\n| caller | 2xx | 304 | 4xx | GraphQL | core used | core remaining |\n|---|---|---|---|---|---|---|\n' + row + '\n');
       } catch {}
     }
     return out;

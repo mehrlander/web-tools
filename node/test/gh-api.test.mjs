@@ -426,3 +426,26 @@ test('exportEtags and importEtags round-trip validators across fresh GH state', 
     assert.deepEqual(await gh2.req('pulls?state=open', GH.FRESH), { n: 9 });
   });
 });
+
+test('a read pinned to a commit sha keeps no ETag; a status read on a sha does', async () => {
+  GH.memoClear();
+  const gh = new GH({ token: 'tok', repo: 'o/r' });
+  const sha = 'a'.repeat(40);
+  const seen = [];
+  await withFetch(async (url, init) => {
+    seen.push([String(url).split('/repos/o/r/')[1], init.headers['If-None-Match'] || null]);
+    return {
+      ok: true, status: 200,
+      headers: { get: k => ({ etag: '"e"', 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+      text: async () => '{}',
+    };
+  }, async () => {
+    for (let i = 0; i < 2; i++) {
+      await gh.req(`git/trees/${sha}?recursive=1`, GH.FRESH);
+      await gh.req(`compare/main...${sha}`, GH.FRESH);
+      await gh.req(`commits/${sha}/status`, GH.FRESH);
+    }
+  });
+  assert.deepEqual(seen.slice(3).map(([, h]) => h), [null, null, '"e"']);
+  GH.memoClear();
+});

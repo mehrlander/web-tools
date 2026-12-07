@@ -53,7 +53,7 @@ node/check-branch-status.mjs,the stated agreement check for the branches view ag
 node/checkout-setup.mjs,"configures checkout hooks and the CSV merge driver, installs browser-free development dependencies, and diagnoses readiness without regenerating tracked artifacts",node,421,npm:setup,.claude/hooks/session-githooks.sh;.claude/hooks/session-start.sh;README.md;node/README.md;node/test/,yes,yes,yes
 node/derived-csv-merge.mjs,"A git merge driver for the registry CSVs: reads docs/properties.csv for which columns a deriver owns, unions the rows on the declared key, and refuses to a normal conflict on anything else. Registered per clone by .claude/hooks/session-githooks.sh.",node,167,imported,node/checkout-setup.mjs;node/test/,yes,no,yes
 node/doc-index-seed.mjs,"seed the document index (state/docs.json in web-tools-private) from local checkouts, so the hourly crawl starts incremental instead of reading every Markdown file in the estate through the API",node,104,argv,,yes,no,no
-node/gh-traffic.mjs,,node,91,imported,node/activity-crawl.mjs;node/sessions-crawl.mjs;node/test/,yes,no,yes
+node/gh-traffic.mjs,,node,104,imported,node/activity-crawl.mjs;node/sessions-crawl.mjs;node/test/,yes,no,yes
 node/git-change.mjs,,node,305,argv,,yes,no,yes
 node/gold-set.mjs,,node,199,npm:gold-set,,yes,yes,no
 node/new-material.mjs,,node,87,npm:new-material,node/test/,no,no,yes
@@ -422,7 +422,7 @@ skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-ms
 skills/hooks/mcp-fail-hint.sh,turns an MCP -32003 approval wall into the sandbox-traps diagnosis at the moment it fires,skills/hooks,41,hook:PostToolUseFailure,,no,yes,no
 skills/hooks/merge-gate.py,"the merge gate: refuses a pull request's merge, by MCP or by gh api in Bash, while a documentation file it modifies has no cited owner approval",skills/hooks,298,hook:PreToolUse,,no,no,yes
 skills/hooks/merge-method-guard.sh,,skills/hooks,84,hook:PreToolUse,,no,no,yes
-skills/hooks/pr_cache.py,,skills/hooks,74,argv,skills/hooks/doc-route.py;skills/hooks/pr-conflict-hint.py,yes,no,yes
+skills/hooks/pr_cache.py,,skills/hooks,79,argv,skills/hooks/doc-route.py;skills/hooks/pr-conflict-hint.py,yes,no,yes
 skills/hooks/pr-conflict-hint.py,"tells the session, when the user submits a prompt, that its branch's open PR conflicts with its base (GitHub's mergeable_state dirty) and to merge the base in",skills/hooks,184,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/pr-subscribe-hint.sh,reminds the session to subscribe a just-created PR,skills/hooks,53,hook:PostToolUse,,no,yes,no
 skills/hooks/program-files.sh,,skills/hooks,50,hook:PostToolUse,,yes,no,yes

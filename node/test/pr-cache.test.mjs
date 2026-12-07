@@ -156,3 +156,30 @@ print('ok')
     rmSync(box, { recursive: true, force: true });
   }
 });
+
+test('pr_cache keeps "no open PR" for 30 s at most, so a freshly opened PR shows', () => {
+  const box = mkdtempSync(path.join(tmpdir(), 'pr-cache-neg-'));
+  try {
+    const py = `
+import json, sys, time
+sys.path.insert(0, ${JSON.stringify(path.dirname(PR_CACHE_PY))})
+import pr_cache
+pr_cache.put('o/r', 'b', is_open=False)
+assert pr_cache.get('o/r', 'b') is not None
+p = pr_cache._cache_file('o/r', 'b')
+d = json.loads(p.read_text()); d['checked_at'] = time.time() - 60; p.write_text(json.dumps(d))
+assert pr_cache.get('o/r', 'b') is None
+pr_cache.put('o/r', 'b', is_open=True, number=7)
+d = json.loads(p.read_text()); d['checked_at'] = time.time() - 60; p.write_text(json.dumps(d))
+assert pr_cache.get('o/r', 'b')['number'] == 7
+print('ok')
+`;
+    const out = execFileSync('python3', ['-c', py], {
+      env: { ...process.env, TMPDIR: box, TMP: box, TEMP: box, GH_PR_CACHE_TTL: '120' },
+      encoding: 'utf8',
+    }).trim();
+    assert.equal(out, 'ok');
+  } finally {
+    rmSync(box, { recursive: true, force: true });
+  }
+});
