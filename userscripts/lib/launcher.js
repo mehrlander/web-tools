@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '02c644d';
-const BUILT = '2026-12-07T16:41:00Z';
+const BUILD = '46578ce';
+const BUILT = '2026-12-07T19:43:19Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -2080,7 +2080,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     webTools: '<svg viewBox="4.5 4.5 23 23" fill="#2563eb" aria-hidden="true"><path d="M10.5 6.474 H14.6 V11.723 A4.5 4.5 0 0 0 14.6 20.277 V25.526 H10.5 L5 16 Z M17.4 6.474 H21.5 L27 16 L21.5 25.526 H17.4 V20.277 A4.5 4.5 0 0 0 17.4 11.723 Z"/></svg>',
     antigravity: '<svg viewBox="0 0 24 24" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5"/></svg>',
     claude: '<svg viewBox="0 0 24 24" stroke="#d97757" stroke-width="2.2" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12,12 L12.0,1.6 M12,12 L17.62,3.25 M12,12 L21.46,7.68 M12,12 L22.29,13.48 M12,12 L19.86,18.81 M12,12 L14.93,21.98 M12,12 L9.07,21.98 M12,12 L4.14,18.81 M12,12 L1.71,13.48 M12,12 L2.54,7.68 M12,12 L6.38,3.25"/></svg>',
-    codex: '<svg viewBox="0 0 24 24" stroke="#10a37f" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12.00,7.80 L13.13,2.67 Q19.11,3.09 20.85,8.83 L15.64,14.10 M15.64,9.90 L20.64,8.31 Q23.27,13.70 19.17,18.08 L12.00,16.20 M15.64,14.10 L19.52,17.64 Q16.16,22.61 10.32,21.25 L8.36,14.10 M12.00,16.20 L10.87,21.33 Q4.89,20.91 3.15,15.17 L8.36,9.90 M8.36,14.10 L3.36,15.69 Q0.73,10.30 4.83,5.92 L12.00,7.80 M8.36,9.90 L4.48,6.36 Q7.84,1.39 13.68,2.75 L15.64,9.90"/></svg>',
+    codex: '<svg viewBox="0 0 24 24" stroke="#10a37f" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M10.20,13.04 L10.20,5.25 A3.30,3.30 0 1,1 15.04,8.17 M10.20,10.96 L16.95,7.07 A3.30,3.30 0 1,1 16.84,12.72 M12.00,9.92 L18.75,13.82 A3.30,3.30 0 1,1 13.80,16.55 M13.80,10.96 L13.80,18.75 A3.30,3.30 0 1,1 8.96,15.83 M13.80,13.04 L7.05,16.93 A3.30,3.30 0 1,1 7.16,11.28 M12.00,14.08 L5.25,10.18 A3.30,3.30 0 1,1 10.20,7.45"/></svg>',
     gemini: '<svg viewBox="0 0 24 24" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,2 C12,8.5 15.5,12 22,12 C15.5,12 12,15.5 12,22 C12,15.5 8.5,12 2,12 C8.5,12 12,8.5 12,2 Z"/></svg>',
   };
 
