@@ -20,12 +20,15 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly DispatcherTimer loadingTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly HttpClient companion = CompanionAccess.Client();
+    private readonly ModelReader models = new();
     private LenovoSnapshot? snapshot;
     private bool refreshing, lenovoReady, closing, lenovoSelected, webNavigating;
     private DateTimeOffset refreshStarted, navigationStarted, restartAttempt;
     private double syncMilliseconds;
     private string? webError;
     private readonly string? diagnosticsPath;
+    private readonly string? startupModel;
+    private JsonElement? localModelDiagnostics;
 
     public MainWindow()
     {
@@ -36,6 +39,8 @@ public partial class MainWindow : Window
         }
         var diagnosticAt = Array.IndexOf(args, "--diagnostics");
         if (diagnosticAt >= 0 && diagnosticAt + 1 < args.Length) diagnosticsPath = Path.GetFullPath(args[diagnosticAt + 1]);
+        var modelAt = Array.IndexOf(args, "--model");
+        if (modelAt >= 0 && modelAt + 1 < args.Length && ModelReader.ValidId(args[modelAt + 1])) startupModel = args[modelAt + 1];
         InitializeComponent();
         var availableWidth = Math.Max(320, SystemParameters.WorkArea.Width);
         var availableHeight = Math.Max(240, SystemParameters.WorkArea.Height);
@@ -77,7 +82,7 @@ public partial class MainWindow : Window
                 lenovoReady = a.IsSuccess;
                 if (lenovoReady) await SendSnapshot();
             };
-            LenovoView.Source = new Uri(NavigationPolicy.LocalUrl);
+            LenovoView.Source = new Uri(NavigationPolicy.LocalUrl + (startupModel is null ? "" : "#view=models&model=" + startupModel));
             _ = Refresh();
             timer.Start();
             loadingTimer.Start();
@@ -115,7 +120,7 @@ public partial class MainWindow : Window
             };
             WebView.Source = new Uri(NavigationPolicy.IsWebTools(settings.WebUrl) ? settings.WebUrl : NavigationPolicy.AppUrl);
             var cliArgs = Environment.GetCommandLineArgs();
-            if (cliArgs.Contains("--lenovo") || cliArgs.Contains("--laptop")) SelectLenovo(true);
+            if (startupModel is not null || cliArgs.Contains("--lenovo") || cliArgs.Contains("--laptop")) SelectLenovo(true);
         } catch (Exception ex) {
             webError = "The desktop browser could not initialize. Check that Microsoft Edge WebView2 Runtime is installed. " + ex.Message;
             ShowWebError();
@@ -158,6 +163,12 @@ public partial class MainWindow : Window
                 + $"Cloud records every 30 seconds. Local scan: {snapshot.ScanMilliseconds:F0} ms · Last record sync: {syncMilliseconds:F0} ms\n"
                 + (snapshot.Activity.SyncedAt is { } at ? "Last record sync: " + at.ToLocalTime().ToString("h:mm:ss tt") : "No completed record sync yet.");
             await SendSnapshot();
+            if (diagnosticsPath is not null && lenovoReady && LenovoView.CoreWebView2 is { } local) {
+                try {
+                    using var modelState = JsonDocument.Parse(await local.ExecuteScriptAsync("window.NowNativeModels?.getDiagnostics() ?? null"));
+                    localModelDiagnostics = modelState.RootElement.Clone();
+                } catch { localModelDiagnostics = null; }
+            }
             WriteDiagnostics();
         } catch (Exception ex) {
             SyncText.Text = "Activity unavailable";
@@ -176,7 +187,20 @@ public partial class MainWindow : Window
     {
         if (lenovoReady && snapshot is not null && !closing)
             LenovoView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "snapshot", data = snapshot }, Json));
+        SendLocalVisibility();
         return Task.CompletedTask;
+    }
+
+    private void SendLocalVisibility()
+    {
+        if (lenovoReady && !closing) LenovoView.CoreWebView2.PostWebMessageAsJson(
+            JsonSerializer.Serialize(new { type = "host-visibility", active = lenovoSelected }, Json));
+    }
+
+    private void ModelReply(string requestId, int status, object? data)
+    {
+        if (lenovoReady && !closing) LenovoView.CoreWebView2.PostWebMessageAsJson(
+            JsonSerializer.Serialize(new { type = "model-result", requestId, status, data }, Json));
     }
 
     private async void LenovoMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -187,6 +211,7 @@ public partial class MainWindow : Window
             var message = document.RootElement;
             var action = Activity.Text(message, "action");
             var id = Activity.Text(message, "id");
+            var requestId = Activity.Text(message, "requestId");
             switch (action) {
                 case "ready": await SendSnapshot(); break;
                 case "refresh": await Refresh(force: true); break;
@@ -205,6 +230,18 @@ public partial class MainWindow : Window
                     }
                     break;
                 case "web": SelectLenovo(false); break;
+                case "models-list":
+                    if (requestId.Length is > 0 and <= 64 && requestId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) {
+                        var result = await models.List(CancellationToken.None);
+                        ModelReply(requestId, result.Status, result.Value);
+                    }
+                    break;
+                case "models-read":
+                    if (requestId.Length is > 0 and <= 64 && requestId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) {
+                        var result = await models.Read(id, CancellationToken.None);
+                        ModelReply(requestId, result.Status, result.Value);
+                    }
+                    break;
                 case "files":
                     var filesUrl = NavigationPolicy.FilesUrl(CompanionAccess.Load().PhoneUrl);
                     if (filesUrl is null) throw new InvalidOperationException("Private Files is unavailable. Configure the private phone address first.");
@@ -243,6 +280,7 @@ public partial class MainWindow : Window
     private void SelectLenovo(bool selected)
     {
         lenovoSelected = selected;
+        SendLocalVisibility();
         WebView.Visibility = selected ? Visibility.Hidden : Visibility.Visible;
         LenovoView.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
         WebTab.Background = selected ? Brushes.Transparent : Brushes.White;
@@ -296,7 +334,7 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(Path.GetDirectoryName(diagnosticsPath)!);
             File.WriteAllText(diagnosticsPath, JsonSerializer.Serialize(new {
                 tab = lenovoSelected ? "lenovo" : "web", webUrl = WebView.Source?.AbsoluteUri,
-                webError, lenovoReady, activity = snapshot, observedAt = DateTimeOffset.UtcNow
+                webError, lenovoReady, localModel = localModelDiagnostics, activity = snapshot, observedAt = DateTimeOffset.UtcNow
             }, Json));
         } catch { }
     }

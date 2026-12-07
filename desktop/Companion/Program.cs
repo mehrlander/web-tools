@@ -14,6 +14,7 @@ var computer = new ComputerReader();
 var repositories = new RepositoryReader();
 var folders = new FolderReader();
 var fileContents = new FileContentReader();
+var models = new ModelReader();
 try { Directory.CreateDirectory(FileRoots.OutputsDirectory); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 using var stereo = new StereoBridgeClient();
 var builder = WebApplication.CreateSlimBuilder(args);
@@ -167,6 +168,16 @@ app.MapMethods("/api/v1/files/content", ["GET", "HEAD"], async Task<IResult> (Ht
     context.Response.RegisterForDisposeAsync(value.Stream);
     return Results.File(value.Stream, value.ContentType, value.DownloadName, enableRangeProcessing: true);
 });
+app.MapGet("/api/v1/models", async (HttpContext context) => {
+    if (context.Request.Query.Count != 0) return Results.BadRequest();
+    var result = await models.List(context.RequestAborted);
+    return result.Value is { } value ? Results.Json(value, json) : Results.StatusCode(result.Status);
+});
+app.MapGet("/api/v1/models/{id}", async (HttpContext context, string id) => {
+    if (context.Request.Query.Count != 0) return Results.BadRequest();
+    var result = await models.Read(id, context.RequestAborted);
+    return result.Value is { } value ? Results.Json(value, json) : Results.StatusCode(result.Status);
+});
 app.MapPost("/api/v1/devices/stereo/{action}", async (HttpContext context, string action) => {
     var result = await stereo.Execute(action, context.RequestAborted);
     return Results.Json(new { result.Ok, result.Message }, json, statusCode: result.Status);
@@ -186,6 +197,12 @@ var assets = new Dictionary<string, (string File, string Type)> {
     ["/views.js"] = ("views.js", "text/javascript; charset=utf-8"),
     ["/repositories.js"] = ("repositories.js", "text/javascript; charset=utf-8"),
     ["/local-files.js"] = ("local-files.js", "text/javascript; charset=utf-8"),
+    ["/models.js"] = ("models.js", "text/javascript; charset=utf-8"),
+    ["/model-browser.js"] = ("model-browser.js", "text/javascript; charset=utf-8"),
+    ["/model-browser.css"] = ("model-browser.css", "text/css; charset=utf-8"),
+    ["/model-viewer.js"] = ("model-viewer.js", "text/javascript; charset=utf-8"),
+    ["/vendor/three.module.js"] = ("vendor/three.module.js", "text/javascript; charset=utf-8"),
+    ["/vendor/three.core.js"] = ("vendor/three.core.js", "text/javascript; charset=utf-8"),
     ["/sw.js"] = ("sw.js", "text/javascript; charset=utf-8"),
     ["/reading.js"] = ("reading.js", "text/javascript; charset=utf-8"),
     ["/now-shared.js"] = ("now-shared.js", "text/javascript; charset=utf-8"),

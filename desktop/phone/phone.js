@@ -86,7 +86,7 @@
   const active = i => i.state === 'working' && !i.needsAttention;
   const recordedChange = change => ({...change,kind:'change',state:'recorded'});
   const selected = () => { try { const p=new URLSearchParams(location.hash.slice(1)); return p.get('item') || ((!p.get('view') || p.get('view') === 'now') ? p.get('session') || '' : ''); } catch { return ''; } };
-  const backLabel = () => history.state?.nowDetail && history.state.fromDetail ? '← Back' : '← ' + (history.state?.nowDetail ? ({now:'Now',usage:'Usage',errands:'Errands',computer:'Computer',files:'Files'}[history.state.originView] || 'Now') : 'Now');
+  const backLabel = () => history.state?.nowDetail && history.state.fromDetail ? '← Back' : '← ' + (history.state?.nowDetail ? ({now:'Now',usage:'Usage',errands:'Errands',computer:'Computer',files:'Files',models:'Models'}[history.state.originView] || 'Now') : 'Now');
   const nowScroll = () => window.NowViews?.scrollPosition?.() ?? window.scrollY;
   const scrollNow = top => window.NowViews?.scrollTo ? window.NowViews.scrollTo(top) : window.scrollTo(0,top);
   const metadata = () => window.NowPhoneUsage?.sessionUsage?.() || {};

@@ -1,6 +1,9 @@
 using WebTools.Desktop;
 using System.Text.Json;
 
+if (args.Length == 1 && args[0] == "--models-only") { await ModelReaderChecks.Run(); return; }
+if (args.Length == 2 && args[0] == "--model-probe") { await ModelReaderChecks.Probe(args[1]); return; }
+
 var checks = 0;
 void Check(bool condition, string description)
 {
@@ -348,7 +351,8 @@ manualFirst.Published(manualFirst.CaptureCompleted());
 Check(manualFirst.TryQueueAutomatic([keyB]).SequenceEqual(new[] { keyB }),
     "Publishing manual work leaves the initial automatic pass eligible without an invented cooldown.");
 
-Console.WriteLine($"{checks} file root and repository refresh checks passed.");
+await ModelReaderChecks.RunIsolated(Check);
+Console.WriteLine($"{checks} file root, model and repository refresh checks passed.");
 
 sealed class RepositoryCheckClock(DateTimeOffset now) : TimeProvider
 {
