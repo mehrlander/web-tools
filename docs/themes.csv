@@ -23,7 +23,6 @@ docs/loader.md,node/README.md,15,,the build still honors use ref an explicit ref
 README.md,node/README.md,15,,claude md claude md the pre build the build on commit hook under verification stays independent says how to repair the tree it leaves,10,225
 docs/house-policies.md,skills/default/SKILL.md,13,,conversation md https github com mehrlander web tools blob main docs qualified writing md;documentation https github com mehrlander web tools blob main skills documentation skill md;https github com mehrlander web tools blob main docs conversation md,10,225
 pages/wsl-sync/IMPORT.md,sites/lawfilesext.leg.wa.gov/IMPORT.md,12,,import provenance imported from mehrlander wa bills https github com mehrlander wa bills at commit c3a9f4a on 2026 05 07 files,10,225
-docs/house-policies.md,skills/html-style/SKILL.md,11,,js https github com mehrlander web tools blob main lib kits linked swiper js;https github com mehrlander web tools blob main docs code layers md;csv https github com mehrlander web tools blob main docs showing,10,225
 docs/APP.md,skills/web-tools-app/SKILL.md,11,true,a stage holding only pasted text mints as gz which carries the text in the link and needs no token,10,225
 data/column-primitives/2026-09-10-first-population.md,docs/column-primitives.md,11,,as the claim itself call where the authored decision is which document a line points at;checking as of holds a date and checks pattern holds a regular expression,10,225
 skills/documentation/references/minimal-edit.md,skills/tend/SKILL.md,10,,that is idle last showed activity between 30 minutes and a week ago and has an open pull request,10,225
@@ -37,6 +36,7 @@ skills/notes/SKILL.md,skills/tend/SKILL.md,8,,lib kits findings js https github 
 skills/design-sprint/SKILL.md,skills/documentation/SKILL.md,8,,the user calls https github com mehrlander web tools blob main skills user calls skill md skill,10,225
 pages/drop/fills-concepts/2-tagged-factory/PROMPT.md,pages/drop/fills-concepts/3-reactive-surface/PROMPT.md,8,,each was pasted into its own fresh session see catalog md for the cross page analysis;the prompt that generated the pages in this folder aic,10,225
 pages/drop/fills-concepts/1-chain-constructor/PROMPT.md,pages/drop/fills-concepts/3-reactive-surface/PROMPT.md,8,,each was pasted into its own fresh session see catalog md for the cross page analysis;the prompt that generated the pages in this folder aic,10,225
+docs/house-policies.md,skills/html-style/SKILL.md,8,,https github com mehrlander web tools blob main docs code layers md;csv https github com mehrlander web tools blob main docs showing;js https github com mehrlander web tools blob main lib kits,10,225
 docs/environment/container.md,docs/environment/extending.md,8,,a cloud setup script https code claude com docs en claude code on the web environment caching,10,225
 skills/gold-set/SKILL.md,skills/wayback/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,225
 skills/gold-set/SKILL.md,skills/scour/SKILL.md,7,,docs environment capabilities md https github com mehrlander web tools blob main docs environment capabilities md,10,225
@@ -89,7 +89,6 @@ docs/house-policies.md,skills/html-style/references/mechanics.md,3,,js https git
 docs/house-policies.md,skills/design-sprint/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,225
 docs/github/post-merge-branch-mutation.md,docs/house-policies.md,3,,from the current tip of the target branch and opens a new,10,225
 docs/github/README.md,docs/github/markdown.md,3,,when you view a md on github no javascript no build step,10,225
-docs/environment/container.md,docs/headless-vendoring.md,3,,capabilities md network access two gates and a browser with unreliable egress,10,225
 docs/environment/capabilities.md,skills/tend/SKILL.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,225
 docs/environment/capabilities.md,skills/find-session/SKILL.md,3,,py https github com mehrlander web tools private blob main sessions tools,10,225
 docs/environment/capabilities.md,docs/github/README.md,3,,mcp layer does to a call and to the text it carries,10,225
