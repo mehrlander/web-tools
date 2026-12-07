@@ -1,0 +1,58 @@
+// Live GitHub API reads for a headless render, through the sandbox's agent
+// proxy, which supplies the credentials. Used by screenshot.mjs when
+// SHOT_LIVE_API=proxy, for the api.github.com reads no rule in cdn.mjs answers.
+//
+// Why: Chromium in a render reaches the network directly and carries no usable
+// token, so a private read fails, and a 401 or 403 sends the app to its token
+// view. Node can reach the same API through the agent proxy (HTTPS_PROXY), with
+// TLS checked against the proxy's CA bundle (/root/.ccr/ca-bundle.crt), and the
+// proxy adds the session's credentials. The page's own Authorization header is
+// dropped, so a fixture token set in localStorage never reaches GitHub.
+//
+// Reads only: GET, HEAD, and a POST to /graphql whose body is a query, not a
+// mutation. Anything else is answered 403 locally and never leaves the sandbox.
+
+import { readFileSync, existsSync } from 'node:fs';
+import { EnvHttpProxyAgent } from 'undici';
+
+const CA = '/root/.ccr/ca-bundle.crt';
+let agent = null;
+function dispatcher() {
+  if (agent) return agent;
+  const ca = existsSync(CA) ? readFileSync(CA, 'utf8') : undefined;
+  agent = new EnvHttpProxyAgent(ca ? { connect: { ca }, requestTls: { ca }, proxyTls: { ca } } : {});
+  return agent;
+}
+
+const DROP = new Set(['authorization', 'host', 'cookie', 'origin', 'referer', 'content-length']);
+
+export function isLiveRead(method, url, body) {
+  const u = new URL(url);
+  if (u.hostname !== 'api.github.com') return false;
+  if (method === 'GET' || method === 'HEAD') return true;
+  if (method !== 'POST' || u.pathname !== '/graphql') return false;
+  try { return !/^\s*mutation\b/.test(String(JSON.parse(body || '{}').query || '')); } catch { return false; }
+}
+
+// Returns { status, headers, body } for route.fulfill.
+export async function liveFetch(method, url, headers, body) {
+  if (!isLiveRead(method, url, body)) {
+    return { status: 403, headers: { 'content-type': 'application/json' },
+             body: JSON.stringify({ message: 'Refused by live-proxy.mjs: reads only' }) };
+  }
+  const h = {};
+  for (const [k, v] of Object.entries(headers || {})) if (!DROP.has(k.toLowerCase())) h[k] = v;
+  const res = await fetch(url, { method, headers: h, body: method === 'POST' ? body : undefined, dispatcher: dispatcher() });
+  // The proxy's credential covers only the session's repositories, so a read
+  // of another repository or of /user/repos comes back 401 or 403. Passed on,
+  // that sends the app to its token view, which a drift check would report as
+  // a move. Answer it 404, as SHOT_NO_LIVE_API does: missing data, not a
+  // failed sign-in. The caller logs the original status.
+  if (res.status === 401 || res.status === 403) {
+    return { status: 404, refused: res.status, headers: { 'content-type': 'application/json' },
+             body: JSON.stringify({ message: `Not Found (live-proxy: GitHub answered ${res.status})` }) };
+  }
+  const out = {};
+  res.headers.forEach((v, k) => { if (!/^(content-encoding|content-length|transfer-encoding)$/i.test(k)) out[k] = v; });
+  return { status: res.status, headers: out, body: Buffer.from(await res.arrayBuffer()) };
+}
