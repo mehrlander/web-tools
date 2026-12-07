@@ -173,10 +173,12 @@ test('a headline\'s pills come from its pull requests\' files: app views, pages,
       routesTouched: (m, paths) => ({ on: m.routes.filter(r => r.files.some(f => paths.includes(f))), near: [] }),
       viewUrl: (r) => 'https://mehrlander.github.io/web-tools/app/?view=' + r.key };
     d._repoTone = async (repo) => repo === 'mehrlander/budget-drs' ? 'emerald' : '';
+    d._hubPageTitles = async () => ({ 'pages/branch.html': 'Branch' });
+    d._repoPageTitles = async () => ({});
     d.newsList = [{ key: 'headline W/a', prs: ['mehrlander/web-tools#1', 'mehrlander/web-tools#2', 'mehrlander/budget-drs#7'], look: 'https://mehrlander.github.io/web-tools/app/?view=map' }];
     await d._newsTargetsLoad('tok');
     const t = d.newsTargets['headline W/a'];
-    assert.equal(t.map(x => x.kind + ':' + x.label).join(), 'view:Map,view:Docs,page:branch,app:budget-drs · cem/x');
+    assert.equal(t.map(x => x.kind + ':' + x.label).join(), 'view:Map,view:Docs,page:Branch,app:budget-drs · cem/x', 'a page reads by its title, and keeps its slug without one');
     assert.match(d.newsPillClass(t[1]), /bg-primary\/10/, 'a view wears the route chip\'s light blue');
     assert.match(d.newsPillClass(t[3]), /emerald/, 'another repo\'s app wears its tone');
     assert.match(d.newsPillClass(t[2]), /bg-base-200/, 'a page of this app is neutral');

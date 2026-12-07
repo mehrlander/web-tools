@@ -34,7 +34,7 @@ export default async function (page) {
     const view = (key, label) => ({ id: 'view:' + key, kind: 'view', label, url: 'https://mehrlander.github.io/web-tools/app/?view=' + key, title: 'The ' + label + ' view of the app' });
     d.newsTargets = {
       'headline 2026-W49/docs-view': [view('docs', 'Docs'), view('calls', 'Calls')],
-      'headline 2026-W49/floor-panel': [{ id: 'page:standing', kind: 'page', label: 'standing', repo: 'mehrlander/web-tools', path: 'pages/standing.html', title: 'pages/standing.html' }, view('map', 'Map')],
+      'headline 2026-W49/floor-panel': [{ id: 'page:standing', kind: 'page', label: 'Standing sessions', repo: 'mehrlander/web-tools', path: 'pages/standing.html', title: 'pages/standing.html' }, view('map', 'Map')],
       'headline 2026-W49/budget-cem': [{ id: 'app:b', kind: 'app', label: 'budget-drs · cem', repo: 'mehrlander/budget-drs', path: 'cem/index.html', tone: 'emerald', title: 'mehrlander/budget-drs: cem/index.html' }],
     };
     d.openFloor('new');
