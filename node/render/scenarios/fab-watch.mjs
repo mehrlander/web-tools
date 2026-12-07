@@ -8,9 +8,7 @@
 // answers the session index (state/sessions.json) from FIXTURE.sessions.
 // WATCH_DOCK=1 reads Front's sources without opening the floor panel, for
 // a shot of the app at ?dock=front. WATCH_PCT=<n> opens the panel at n% of
-// the window's height, as a drag of its header would. WATCH_FOLLOW, a session
-// URL, opens Recent following that session (one with three open PRs in the
-// fixture is https://claude.ai/code/session_01Ug8CX8oDZA5wUvGbpM163L). Every GitHub read the
+// the window's height, as a drag of its header would. Every GitHub read the
 // three tabs make is answered by page.route, so the component's own GH chain
 // runs unmodified: the user-calls tree and its blobs, the background branch's
 // commit list under sessions/topics, one "+N more" commit's file list, and
@@ -125,13 +123,12 @@ export default async (page) => {
   });
 
   await page.waitForFunction(() => document.querySelector('[x-data^="fab("]') && window.Alpine, null, { timeout: 15000 });
-  await page.evaluate(([t, follow, dock, pct]) => {
+  await page.evaluate(([t, dock, pct]) => {
     try { localStorage.setItem('ghToken', 'FIXTURE'); } catch (e) {}
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    if (follow) d.recentFollow = follow;
     if (dock) d.loadFront(); else d.openFloor(t);
     if (pct) d.bottomPct = pct;
-  }, [tab, process.env.WATCH_FOLLOW || '', !!process.env.WATCH_DOCK, +process.env.WATCH_PCT || 0]);
+  }, [tab, !!process.env.WATCH_DOCK, +process.env.WATCH_PCT || 0]);
   await page.waitForFunction((t) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     if (t === 'calls') return d.callsAt || d.callsError;
