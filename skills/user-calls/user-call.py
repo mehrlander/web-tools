@@ -54,6 +54,13 @@ branch, unless --replaces names that call. The new call then carries every
 pending edit to the file, and the old one closes as Replaced, with a note
 naming the new one, in the same commit.
 
+A documentation call on an existing web-tools document is held on that
+document's folder branch, the one skills/hooks/doc-route.py names: `add`
+refuses one whose file names another branch, and names the folder branch.
+Existing means on origin/main in a checkout of web-tools in or beside the
+project root; a new document stays on its session's branch, so its call may
+name any.
+
 A documentation call may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
 entry in `item`, with `from` and `to` the entry's {text, note} before and after.
@@ -103,6 +110,8 @@ CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
 INQUIRIES = "tracker/inquiries"
 PRIVATE_REPO = "mehrlander/web-tools-private"
+# The repo whose documents are held on folder branches (doc-route.py's).
+STAGED_REPO = "mehrlander/web-tools"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 
@@ -1760,6 +1769,33 @@ def record_errors(ref, read):
     return []
 
 
+def doc_route():
+    """skills/hooks/doc-route.py, loaded by path like caption_hook, so add
+    names a document's folder branch with the hook's own folder_branch."""
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "hooks" / "doc-route.py"
+    spec = importlib.util.spec_from_file_location("doc_route", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def folder_branch_error(c):
+    """The refusal for a documentation call on a web-tools document, new or
+    existing, held on a branch other than its folder's, else ''. A call naming
+    no branch, a list call and another repo's document pass."""
+    route = doc_route()
+    f = route.call_file(c) if c.get("kind") == "documentation" and not is_list(c) else None
+    if not f or f[0] != STAGED_REPO:
+        return ""
+    repo, ref, path = f
+    home = route.folder_branch(path)
+    if ref == home:
+        return ""
+    return (f"edits to {repo}'s {path} are held on its folder branch, {home}, not {ref}: "
+            f"move them to {home} and file the call with file {repo}@{home}:{path}")
+
+
 def caption_hook():
     """skills/hooks/session-detail-caption.py, loaded by path since its name is
     hyphenated, so brief counts ✍️ with the hook's own functions."""
@@ -2188,6 +2224,8 @@ def main(argv):
             repo, ref, path, _ = list_target(c)
             items = list_at(repo, c.get("base") or ref, path)
             errs = [items] if isinstance(items, str) else entry_base_errors(c, items)
+        if not errs:
+            errs = [e for e in [folder_branch_error(c)] if e]
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"
