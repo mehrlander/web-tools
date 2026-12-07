@@ -94,8 +94,13 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
   assert.equal(calls.filter(c => c.includes('/files')).length, 3, 'one file list per PR, newest few only');
   await tick(3);
-  assert.equal(host.querySelectorAll('[data-fab-recent-up-next]').length, 1);
-  assert.equal(host.querySelectorAll('[data-fab-recent-card]').length, 2);
+  // On screen, a row per file and no pull request: no card, no strip.
+  const rows = d.recentBands.flatMap(b => b.rows);
+  assert.equal(new Set(rows.map(r => r.card.repo + ':' + r.path)).size, rows.length, 'a file changed on two branches is one row');
+  assert.equal(rows.map(r => r.at).join(), [...rows.map(r => r.at)].sort().reverse().join(), 'newest change first');
+  assert.equal(host.querySelectorAll('[data-fab-recent-row]').length, rows.length);
+  assert.equal(host.querySelectorAll('[data-fab-recent-card], [data-fab-recent-strip], [data-fab-recent-up-next]').length, 0);
+  assert.ok(host.querySelector('[data-fab-recent-band] h3'), 'the rows sit under a band heading');
   assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-recent]').textContent), 'no session id on screen');
 
   // The panel header's clock: the time, and the newest push's age, ticking
@@ -154,7 +159,7 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
                    linkRoute(text, gesture) { return window.LinkRoute.resolve(text, { loc: window.location, hub: 'mehrlander/web-tools',
                      appViews: [], estate: [], branches: {}, gesture }); },
                    async openLinkRoute(r) { opened.push(r); return true; } };
-  const button = (f) => [...host.querySelectorAll('[data-fab-recent-render]')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
+  const button = (f) => [...host.querySelectorAll('[data-fab-recent-row] button')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
   try {
     d.recentPlans = {}; await d._recentPlan(); await tick(3);
     const plan = (n, f) => d.recentPlans[card(n).key + ':' + f];
