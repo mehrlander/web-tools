@@ -198,13 +198,14 @@ node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
 node/render/scenarios/fab-radial.mjs,,node/render/scenarios,142,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,79,driver,,no,no,no
+node/render/scenarios/fab-renders-list.mjs,,node/render/scenarios,48,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/fab-take-deck.mjs,the FAB Take browser after moving from deferred HTML to live Capture JSON,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/fab-text-match.mjs,"drive the Text tab for a shot: the read is real, the tree and registry reads are seeded, and STATE picks the un-run pane, the resolved match, or a selection-scoped read",node/render/scenarios,89,driver,,no,no,no
 node/render/scenarios/fab-toss.mjs,toss-render address mode with the fab's toss integration and singleton guard,node/render/scenarios,49,driver,,no,no,no
 node/render/scenarios/fab-traffic-toss.mjs,"the Traffic tab inside a toss: the bands describe the tossed page, not the shell",node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/fab-traffic.mjs,the fab's Traffic tab with a real BOOT band from the loopback render,node/render/scenarios,78,driver,,no,no,no
-node/render/scenarios/fab-watch.mjs,,node/render/scenarios,153,driver,,no,no,no
+node/render/scenarios/fab-watch.mjs,,node/render/scenarios,150,driver,,no,no,no
 node/render/scenarios/fab-width-bar.mjs,"the FAB Render tab's width bar, shot on toss-render where the lever is live",node/render/scenarios,30,driver,,no,no,no
 node/render/scenarios/fence-label-clear.mjs,,node/render/scenarios,64,driver,,no,no,no
 node/render/scenarios/files-view-tap-and-deck.mjs,,node/render/scenarios,61,driver,,no,no,yes
