@@ -467,6 +467,43 @@ test('🌿 counts the branches ahead of main, links their deck, and leaves out o
   } finally { s.done(); }
 });
 
+// The 📄 mark: pages this session put on main, linking the floor panel's
+// Renders list narrowed to the session's pages.
+const CLOUD = '01FloorTestSession0001';
+const PAGES_MARK = (n) => `[📄${n}](https://mehrlander.github.io/web-tools/app/?floor=recent&floor.session=${CLOUD}&floor.only=pages)`;
+
+test('📄 counts the pages this session\'s commits put on main and are still there, and links Renders narrowed to them', () => {
+  const s = scratch();
+  try {
+    const entries = [typed('one'), reply(50_000)];
+    const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_' + CLOUD };
+    const mark = (i, more = env) => caption(s.run(entries, { session_id: 'pages-' + i }, more)).match(/\[📄\d+\]\([^)]*\)/)?.[0];
+    const app = checkout(s.root, 'app', { branch: '' });
+    const trailer = (id) => `\n\nClaude-Session: https://claude.ai/code/session_${id}`;
+    const land = (files, id = CLOUD, rm = []) => {
+      for (const f of files) { mkdirSync(path.dirname(path.join(app.repo, f)), { recursive: true }); writeFileSync(path.join(app.repo, f), f); }
+      for (const f of rm) app.git('rm', '-q', f);
+      app.git('add', '.');
+      app.git('commit', '-q', '-m', 'work' + trailer(id));
+      app.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    };
+    assert.equal(mark(0), undefined, 'nothing landed: no mark');
+    land(['pages/a.html', 'docs/a.md', 'pages/index.html']);
+    assert.equal(mark(1), PAGES_MARK(1), 'a page counts; a document and the generated catalog page do not');
+    land(['pages/b.html'], '01SomeoneElseEntirely');
+    assert.equal(mark(2), PAGES_MARK(1), 'another session\'s page is not this one\'s');
+    land(['tools/c.html']);
+    assert.equal(mark(3), PAGES_MARK(2), 'a page anywhere in the tree counts');
+    land([], CLOUD, ['pages/a.html']);
+    assert.equal(mark(4), PAGES_MARK(1), 'a page since removed from main is not there to see');
+    app.git('checkout', '-q', '-b', 'claude/more');
+    land(['pages/d.html']);
+    app.git('update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+    assert.equal(mark(5), PAGES_MARK(1), 'a page on a branch alone has not landed');
+    assert.equal(mark(6, { CLAUDE_CODE_REMOTE_SESSION_ID: '' }), undefined, 'without a claude.ai id there is no mark');
+  } finally { s.done(); }
+});
+
 test('a Bash call with no caption printed yet prints one', () => {
   const s = scratch();
   try {

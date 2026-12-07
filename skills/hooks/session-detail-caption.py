@@ -39,7 +39,16 @@ this file (the test warn-governing-docs.sh applies). After ✍️,
 deck on them; the count, the deck and the merged-branch rule are
 python/session-render-links.py's branch_mark(), loaded from the repository
 this plugin is a folder of, which asks git and never GitHub (its docstring, THE
-MERGED CACHE). Where that script is absent or fails, the mark is left off. A
+MERGED CACHE). Where that script is absent or fails, the mark is left off.
+After 🌿, 📄3 counts the HTML pages this session put on main, which 🌿 stops
+counting once a branch merges: pages a commit carrying the session's
+Claude-Session trailer added or changed, read from each checkout's origin/main
+with `git log --grep` and still there (landed(), below). It links the app's
+floor panel on Renders narrowed to the session's pages,
+`app/?floor=recent&floor.session=<id>&floor.only=pages`, the id being the
+claude.ai one (CLAUDE_CODE_REMOTE_SESSION_ID); with no such id there is no 📄.
+A prompt also fetches origin/main in the background, at most every ten
+minutes, so a merge made on GitHub reaches a later count. A
 zero count is left off, and so is a part the transcript cannot supply: the time
 before any owner message, the context before any response. The line closes,
 after those, with the Sessions program's emoji (🎙️, its `emoji` in the
@@ -158,6 +167,12 @@ OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
 CALLS = "https://mehrlander.github.io/web-tools/app/?view=docs"
+# The 📄 link: the floor panel's Renders list, narrowed to this session's pages.
+FLOOR = "https://mehrlander.github.io/web-tools/app/?floor=recent&floor.session={id}&floor.only=pages"
+# How far back a session's landed commits are looked for, and how often the
+# checkouts' origin/main is fetched for them in the background.
+LANDED_SINCE = "30.days.ago"
+LANDED_FETCH = 600
 PROGRAMS = os.path.join("~", ".claude", "plugins", "marketplaces", "web-tools", ".web-tools.json")
 PILL_GAP = " \u00a0"
 TAIL = 400_000
@@ -723,6 +738,87 @@ def branch_page(repos, counts, cwd):
     return f"{PAGES}branch.html#gh={slug.group(1)}/{slug.group(2)}" + (f"@{branch}" if branch else "")
 
 
+def cloud_id(environ):
+    """This session's claude.ai id, the part after the prefix in
+    CLAUDE_CODE_REMOTE_SESSION_ID (cse_<id>), which is the part after
+    session_ in the Claude-Session trailer its commits carry; or ""."""
+    raw = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
+    found = re.fullmatch(r"(?:cse_|session_)?([A-Za-z0-9]{12,})", raw)
+    return found.group(1) if found else ""
+
+
+def landed(repos, cloud):
+    """The HTML pages on each checkout's origin/main that a commit carrying
+    this session's trailer added or changed and that are still there, as
+    (checkout, path) pairs, one per page across checkouts of one repository.
+    Git only, two commands a checkout, the logs side by side."""
+    import subprocess
+    if not cloud:
+        return []
+    runs, seen = [], set()
+    for repo in repos:
+        try:
+            common = git_dirs(repo)[1]
+        except OSError:
+            continue
+        if common in seen:
+            continue
+        seen.add(common)
+        try:
+            runs.append((repo, subprocess.Popen(
+                ["git", "-C", repo, "log", "origin/main", f"--since={LANDED_SINCE}", "-F",
+                 f"--grep=Claude-Session: https://claude.ai/code/session_{cloud}",
+                 "--diff-filter=AMR", "--name-only", "--format="],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)))
+        except OSError:
+            pass
+    found = []
+    for repo, run in runs:
+        try:
+            out, _ = run.communicate(timeout=4)
+        except subprocess.TimeoutExpired:
+            run.kill()
+            continue
+        if run.returncode != 0:
+            continue
+        pages = sorted({p for p in out.decode("utf-8", "replace").splitlines()
+                        if p.endswith((".html", ".htm")) and p != "pages/index.html"})
+        if not pages:
+            continue
+        try:
+            there = subprocess.run(["git", "-C", repo, "ls-tree", "--name-only", "origin/main", "--", *pages],
+                                   capture_output=True, text=True, timeout=4)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        found += [(repo, p) for p in there.stdout.splitlines() if p]
+    return found
+
+
+def fetch_main(repos, state, now):
+    """Fetches origin/main in each checkout in the background, at most every
+    LANDED_FETCH seconds, so a merge made on GitHub reaches the 📄 count by a
+    later prompt without this run waiting on the network."""
+    import subprocess
+    if now - float(state.get("fetched") or 0) < LANDED_FETCH:
+        return
+    state["fetched"] = now
+    for repo in repos:
+        try:
+            subprocess.Popen(["timeout", "90", "git", "-C", repo, "fetch", "-q", "origin", "main"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError:
+            pass
+
+
+def pages_mark(repos, environ):
+    """The 📄N mark: N pages this session put on main, linking the floor
+    panel's Renders list narrowed to the session's pages; or ""."""
+    cloud = cloud_id(environ)
+    count = len(landed(repos, cloud))
+    return f"[📄{count}]({FLOOR.format(id=cloud)})" if count else ""
+
+
 def branch_mark(root):
     """The 🌿N mark, from session-render-links.py's branch_mark(), or "" on
     any failure or where that script is not beside this plugin."""
@@ -851,6 +947,11 @@ def main():
     deck = branch_mark(root)
     if deck:
         parts.append(deck)
+    landed_pages = pages_mark(repos, os.environ)
+    if landed_pages:
+        parts.append(landed_pages)
+    if event == "UserPromptSubmit" and cloud_id(os.environ) and os.environ.get("SESSION_RENDER_LINKS_NO_GH") != "1":
+        fetch_main(repos, state, now)
     parts.append(closing(os.environ))
 
     news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""

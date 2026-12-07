@@ -2813,6 +2813,16 @@ const sessionTabOf = p => p.get('view') === 'sessions' ? p.get('tab') || p.get('
 // `call`), still read on arrival so the links already out there land.
 const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view') === 'looks' ? 'rendered' : p.get('view');
 const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p.get(legacy) || '';
+// The floor panel's address (?floor=, &floor.session=, &floor.only=; the app's
+// readFloorParams says what each means). A filter with no view names Renders.
+const FLOOR_ALIAS = { renders: 'recent', front: 'new' };
+const floorSpecOf = (q) => {
+  const raw = (q.get('floor') || '').trim(), session = (q.get('floor.session') || '').trim();
+  const only = (q.get('floor.only') || '').trim() === 'pages' ? 'pages' : '';
+  const tab = FLOOR_ALIAS[raw] || raw || (session || only ? 'recent' : '');
+  return { tab, session: tab ? session : '', only: tab ? only : '' };
+};
+const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
 // it has named the tab's repo since before this convention; a session open
 // over the Repos tab keeps `&session=`.
@@ -7478,6 +7488,7 @@ function app(){ return {
     else p.delete('sidebar');
     p.delete('shell'); // SUNSET(2027-02-01): the preset rewrites to the two above
     this.dockParams(p);
+    this.floorParams(p);
     for (const k of this.VIEW_KEYS) p.delete(k);
     // The browsed ref rides beside the repo, not on a view. It was the Files
     // view's key while the Files view was the only thing that read it; the
@@ -10212,6 +10223,7 @@ function app(){ return {
     this.sidebarStart = sidebar;
     this.sidebarOpen = this.sidebarStartsOpen;
     this.readDockParams(q);
+    this.readFloorParams(q);
   },
   // What the sidebar opens as when the address names nothing: out on a wide
   // screen, away on a phone, and away on an app view or with the header off,
@@ -10505,7 +10517,7 @@ function app(){ return {
   _dockKeys(src){
     const p = new URLSearchParams(src);
     for (const k of [...p.keys()])
-      if (['view', 'header', 'sidebar', 'use', 'dock', 'dockpct', 'dockat'].includes(k) || k.startsWith('dock.')) p.delete(k);
+      if (['view', 'header', 'sidebar', 'use', 'dock', 'dockpct', 'dockat', 'floor'].includes(k) || k.startsWith('dock.') || k.startsWith('floor.')) p.delete(k);
     return p.toString();
   },  DOCK_ATS: ['side', 'below'],
   // Builds the docked body once per key. The launcher mounts after the shell;
@@ -10585,6 +10597,67 @@ function app(){ return {
     attach();
     this.$watch('dockBeside', attach);
     el.addEventListener('dblclick', () => { this.dockPct = this.DOCK_PCT; split?.refresh?.(); this._dockStamp(); });
+  },
+
+  // ── The floor panel: ?floor=<view> ───────────────────────────────────────
+  // The launcher's floor panel (fab.js, THE FLOOR PANEL) is the launcher's,
+  // not a view, so it has no VIEWS row; like ?dock= it is a reading key that
+  // rides beside whatever view the address names:
+  //
+  //   floor=<view>          the panel up on that view: new, calls, topics,
+  //                         recent (Renders; `renders` reads the same), standing
+  //   floor.session=<id>    Renders narrowed to one claude.ai session's work,
+  //                         open or merged, by its cloud id (the id after
+  //                         session_ in a commit's Claude-Session trailer)
+  //   floor.only=pages      Renders narrowed to HTML pages
+  //
+  // A filter key alone opens Renders. Opening, moving or putting the panel
+  // away, or changing the filter, replaces the history entry, as the dock
+  // does (_dockStamp), so Back returns to the previous view. An address
+  // WITHOUT these keys leaves the panel as it is rather than closing it: a
+  // tap in Renders opens its target with a pushed address of its own, and
+  // the owner's rule is that the panel stays put through that. A tool view
+  // (console, probe, notes, peek) is not addressed: it holds what this
+  // window is doing, which a link cannot carry.
+  //
+  // floorSpec is seeded from the URL, for detailSpec's reason: deepLinkParams
+  // stamps from it, and the launcher mounts after the first stamp.
+  floorSpec: floorSpecOf(new URLSearchParams(location.search)),
+  _floorPending: false,
+  FLOOR_ADDRESSED: ['new', 'calls', 'topics', 'recent', 'standing'],
+  async readFloorParams(q){
+    const spec = floorSpecOf(q);
+    if (!spec.tab || framedWindow()) return;
+    this.floorSpec = spec;
+    this._floorPending = true;
+    try {
+      if (!await waitFor(() => typeof this._fabData()?.floorAddress === 'function', 15000)) return;
+      this._fabData().floorAddress(spec);
+    } finally { this._floorPending = false; }
+    this.floorMoved();
+  },
+  // The launcher's report that its panel or filter moved (fab.js _floorTell).
+  floorMoved(){
+    if (this._floorPending || framedWindow()) return;
+    const fab = this._fabData();
+    if (!fab) return;
+    const tab = this.FLOOR_ADDRESSED.includes(fab.bottom) ? fab.bottom : '';
+    const next = { tab, session: tab ? fab.recentSession || '' : '', only: tab ? fab.recentOnly || '' : '' };
+    const was = this.floorSpec;
+    if (was.tab === next.tab && was.session === next.session && was.only === next.only) return;
+    this.floorSpec = next;
+    try {
+      const u = new URL(location.href);
+      this.floorParams(u.searchParams);
+      history.replaceState(history.state, '', u.pathname + (u.search ? u.search.replace(/%2F/gi, '/') : '') + u.hash);
+    } catch {}
+  },
+  floorParams(p){
+    const f = this.floorSpec || {};
+    if (f.tab) p.set('floor', f.tab); else p.delete('floor');
+    if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
+    if (f.tab && f.only) p.set('floor.only', f.only); else p.delete('floor.only');
+    return p;
   },
 
   // ── Dragging a view into the dock ─────────────────────────────────────────
