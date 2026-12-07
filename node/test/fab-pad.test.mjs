@@ -40,7 +40,7 @@ test('a drag into the bottom-left corner puts the arrow pad round the launcher t
     assert.equal(d.padOn, true);
     assert.equal(d.tuckNow, false, 'which is not a tuck');
     assert.equal(d.open, false, 'and the drawer does not open behind it');
-    assert.deepEqual([d.x, d.y], [-(W - 80) + 46, 24 - 46], 'the launcher stays in that corner, in far enough for its chevrons');
+    assert.deepEqual([d.x, d.y], [-(W - 118) + 46, 62 - 46], 'the launcher stays in that corner, in far enough for its chevrons');
     assert.doesNotMatch(wrap.className, /(^|\s)hidden(\s|$)/, 'the launcher is still the launcher');
     const pad = wrap.querySelector('[data-fab-pad]');
     assert.ok(pad, 'the chevrons ride inside the launcher, so a drag carries them');
@@ -50,7 +50,7 @@ test('a drag into the bottom-left corner puts the arrow pad round the launcher t
     d.onUp(ev('pointerup', 100, 700)); await tick(2);
     assert.equal(d.padOn, false, 'a tap on the launcher takes the pad off');
     assert.equal(d.open, false, 'rather than opening the drawer');
-    assert.deepEqual([d.x, d.y], [-(W - 80) + 46, 24 - 46], 'where it stands');
+    assert.deepEqual([d.x, d.y], [-(W - 118) + 46, 62 - 46], 'where it stands');
   } finally { host.remove(); }
 });
 
@@ -58,10 +58,10 @@ test('with the pad up, the launcher drags inside room for its chevrons, and the 
   const { d, host } = await mountFab();
   try {
     d.raisePad();
-    assert.deepEqual([d.x, d.y], [-22, -22], 'raised at rest, it slides in to make room');
+    assert.deepEqual([d.x, d.y], [0, 0], 'raised at rest, the home (62px in) already has room for its chevrons');
     d.onDown(ev('pointerdown', 900, 700));
     d.onMove(ev('pointermove', 1100, 900));
-    assert.deepEqual([d.x, d.y], [-22, -22], 'the drag stops short of the edges');
+    assert.deepEqual([d.x, d.y], [16, 16], 'the drag stops its chevrons\' 46px short of the edges');
     assert.equal(d.tuckAim, false, 'and the corner is not aimed');
     d.onUp(ev('pointerup', 1100, 900)); await tick(2);
     assert.equal(d.tuckNow, false);
@@ -70,18 +70,19 @@ test('with the pad up, the launcher drags inside room for its chevrons, and the 
   } finally { host.remove(); }
 });
 
-test('the menu\'s Form row raises the pad and takes it off again', async () => {
+test('the ring\'s pad circle raises the pad, and a tap on the launcher takes it off again', async () => {
   const { d, host } = await mountFab();
   try {
-    d.fabMenu = true; await tick(2);
-    const btn = host.querySelector('[data-fab-pad-row]');
+    d.openRadial(); await tick(2);
+    const btn = host.querySelector('[data-fab-radial-item="pad"]');
     assert.equal(btn.getAttribute('aria-label'), 'Arrow pad');
+    assert.equal(btn.getAttribute('aria-pressed'), 'false');
     btn.click(); await tick(2);
-    assert.equal(d.fabMenu, false, 'the button closes the menu');
+    assert.equal(d.radial, false, 'the circle puts the ring away');
     assert.equal(d.padOn, true);
-    assert.equal(btn.getAttribute('aria-pressed'), 'true', 'and shows itself pressed');
-    btn.click(); await tick(2);
-    assert.equal(d.padOn, false, 'pressed again, it takes the pad off');
+    d.tap(null); await tick(2);
+    assert.equal(d.padOn, false, 'a tap on the launcher takes the pad off');
+    assert.equal(d.radial, false, 'without opening the ring');
   } finally { host.remove(); }
 });
 
@@ -98,7 +99,7 @@ test('the launcher stands on Peek\'s panel while it is docked at the bottom', as
   try {
     root.setAttribute('data-peek-open', 'bottom'); await wait2(); await tick(2);
     assert.equal(d.peekLift, 312, 'the panel\'s height and a gap');
-    assert.match(host.querySelector('[data-fab-wrap]').getAttribute('style'), /translate\(0px,-288px\)/, 'a launcher at home rises to the panel\'s edge');
+    assert.match(host.querySelector('[data-fab-wrap]').getAttribute('style'), /translate\(0px,-250px\)/, 'a launcher at home rises to the panel\'s edge');
     d.y = -400; await tick(2);
     assert.match(host.querySelector('[data-fab-wrap]').getAttribute('style'), /translate\(0px,-400px\)/, 'one already above it stays put');
     d.y = 0;
@@ -161,7 +162,7 @@ test('a press aimed from inside the FAB goes to the page instead', async () => {
 test('the menu stands over the chevrons and clear of the top one', async () => {
   const { d, host } = await mountFab();
   try {
-    const menu = () => [...host.querySelectorAll('[data-fab-wrap] > div')].find(e => e.querySelector('[data-fab-hide]'));
+    const menu = () => host.querySelector('[x-show="fabMenu"]');
     d.fabMenu = true; await tick(2);
     assert.match(menu().className, /\bz-10\b/, 'drawn over the chevrons, which come after it');
     assert.match(menu().className, /\bmb-2\b/);
@@ -186,7 +187,7 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
   let stopped = 0;
   window.Look = { stop: () => { stopped++; slot.remove(); root.removeAttribute('data-look-open'); } };
   const wrap = host.querySelector('[data-fab-wrap]');
-  wrap.getBoundingClientRect = () => d.docked ? { left: d.lookSlot.left, top: d.lookSlot.top } : { left: window.innerWidth - 80 + d.x, top: window.innerHeight - 80 + d.yShown };
+  wrap.getBoundingClientRect = () => d.docked ? { left: d.lookSlot.left, top: d.lookSlot.top } : { left: window.innerWidth - 118 + d.x, top: window.innerHeight - 118 + d.yShown };
   const frames = (n) => new Promise(r => { let i = 0; const f = () => (++i >= n ? r() : window.requestAnimationFrame(f)); window.requestAnimationFrame(f); });
   try {
     d.x = -50; d.y = -60;
@@ -200,7 +201,10 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     d.onDown(ev('pointerdown', 162, 670));
     assert.equal(d.docked, true, 'a press alone leaves the launcher in the slot');
     d.onUp(ev('pointerup', 162, 670)); await tick(2);
-    assert.equal(d.open, true, 'a tap opens the sidebar, as anywhere');
+    assert.equal(d.radial, true, 'a tap opens the ring, as anywhere');
+    d.onDown(ev('pointerdown', 162, 670));
+    d.onUp(ev('pointerup', 162, 670)); await tick(2);
+    assert.equal(d.open, true, 'and a second the sidebar');
     assert.equal(d.docked, true, 'and the launcher stays in the slot');
     d.close(); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
@@ -216,7 +220,7 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     d.onUp(ev('pointerup', 294, 392)); await tick(2);
     assert.equal(stopped, 1, 'a drag out of the slot ends the walkthrough');
     assert.equal(d.docked, false);
-    assert.deepEqual([d.x, d.y], [142 - 8 + 132 - (window.innerWidth - 80), 650 - 8 - 278 - (window.innerHeight - 80)], 'and the launcher stays where it was dropped, its glyph where the drag took it');
+    assert.deepEqual([d.x, d.y], [142 - 8 + 132 - (window.innerWidth - 118), 650 - 8 - 278 - (window.innerHeight - 118)], 'and the launcher stays where it was dropped, its glyph where the drag took it');
     assert.equal(root.style.getPropertyValue('--look-dock-edge'), '', 'the dock gives the edge back');
     // A walkthrough that ends on its own sends the launcher back.
     doc.body.append(slot); at = { left: 120, top: 700 };
