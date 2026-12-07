@@ -29,7 +29,7 @@ what?", then give the compared things one place:
 
 ## Shared page patterns
 
-Start with the reader's job and reuse a [standard presentation](https://github.com/mehrlander/web-tools/blob/main/docs/forms/README.md) where one fits. A **deck** is a swipeable sequence of cards. A **takeover** opens content in an expanded reader with a header, content area, navigation, and a return path to the page beneath it (rule 4).
+Start with the reader's job and reuse a [standard presentation](https://github.com/mehrlander/web-tools/blob/main/docs/forms/README.md) where one fits. A **card** is a bordered box that shows one object. A **tile** is a card in a packed grid. A **panel** is content that a control reveals, such as a panel-tip. A **deck** is a swipeable sequence of cards. A **takeover** opens content in an expanded reader with a header, content area, navigation, and a return path to the page beneath it (rule 4).
 
 | Page need | Pattern | Shared implementation |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Simple pages can remain self-contained. Loading shared code is covered by the [l
 
 ## The rules
 
-**1. No stat cards.** A row of tiles, each a label over a big number, spends the page's best space on figures with no comparison, baseline, denominator, or movement. Show a count with the content or controls that give it context. Filter pills can be especially effective to associate counts with the categories and units that they speak to.
+**1. No stat cards.** A row of cards, each a label over a big number, spends the page's best space on figures with no comparison, baseline, denominator, or movement. Show a count with the content or controls that give it context. Filter pills can be especially effective to associate counts with the categories and units that they speak to.
 
 **2. No explanatory prose.** GitHub doesn't explain and neither should we. Use
 structure, labels, and controls to show relationships: a range control starting
@@ -99,7 +99,7 @@ Leave out a slot the content would leave empty, such as a footer for a single it
 
 **16. Highlight an item and its counterparts together.** Where one item appears in two or more places on a page, hovering or tapping any of them marks the others.
 
-**17. No boilerplate.** Shape each value to its content. Use a label only where structure and context can't make the meaning of the value clear. Use placement, proximity, icons and ingenuity to offer dense clusters of information that the reader can see as an entity and its kind at once.
+**17. No boilerplate.** Shape each value to its content. Use a label only where structure and context can't make the meaning of the value clear. Leave out an id that will not help the reader, and show an icon or a short summary in its place. Use placement, proximity, icons and ingenuity to offer dense clusters of information that the reader can see as an entity and its kind at once.
 
 **18. Find graphical representations.** Reduce information to small marks that bring out its groupings. Use icons to emphasize categories, and symbols for relations, such as `~500` for about 500 and `2018 → 2024` for 2018 through 2024.
 
