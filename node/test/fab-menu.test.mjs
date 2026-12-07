@@ -42,6 +42,7 @@ const Alpine = await startAlpine(window, [
   // not actually write. src-doc first: md-doc declares through it. Loading them
   // costs nothing, since declare and declaredIn touch no marked, which md-doc
   // only reads inside the parsing paths.
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js',
   'lib/kits/src-doc.js', 'lib/kits/md-doc.js',
   'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
@@ -273,6 +274,22 @@ test('a re-pointed shell goes home to its own base', async () => {
   d.appBase = 'https://example.test/app/';
   assert.equal(d.homeUrl, 'https://example.test/app/',
     'writing the address out a second time is how the two copies part');
+});
+
+test('the opened drawer shows the bottom quick-links dock with Web Tools home and grouped AI links', async () => {
+  clearPages();
+  const d = await mountFab();
+  d.toggle();
+  await tick(3);
+  const dock = doc.body.querySelector('[data-fab-dock]');
+  assert.ok(dock, 'bottom quick-links dock mounts inside the opened drawer');
+  const home = dock.querySelector('[data-fab-dock-home]');
+  assert.equal(home?.getAttribute('href'), d.homeUrl);
+  for (const url of ['https://claude.ai/code', 'https://chatgpt.com/codex', 'https://antigravity.google.com/']) {
+    const link = dock.querySelector(`a[href="${url}"]`);
+    assert.ok(link, `dock links to ${url}`);
+    assert.ok(link.querySelector('svg'), `dock link ${url} renders an SVG mark`);
+  }
 });
 
 test('running a row calls its run', async () => {
