@@ -226,17 +226,20 @@ test('an unknown mergeability is read once more, past the cache, while GitHub wo
   assert.equal(data.mergeTip(c), 'Conflicts with main.', 'a decision\'s PR is a material: no promise about what Merge does');
 });
 
-test('the call in view rides in the address, so a reload lands back on it', async () => {
-  const [merge, decision] = CALLS, was = [merge.open, decision.open, data.picked.decision];
+test('the call in view rides in the address, so a reload lands back on it, once the reader has moved', async () => {
+  const [merge, decision] = CALLS, was = [merge.open, decision.open, data.picked.decision, data.moved];
   merge.open = true; decision.open = true;
   window.__app.view = 'calls';
-  const call = () => new URL(window.location.href).searchParams.get('call');
-  pick('s1-merge-7'); await until(() => call() === 's1-merge-7');
-  assert.equal(call(), 's1-merge-7');
+  const call = () => new URL(window.location.href).searchParams.get('item');
+  data.moved = false;
+  pick('s1-merge-7'); await tick(40);
+  assert.equal(call(), null, 'a row the view selects on its own leaves the address bare');
+  data.pickRow('s1-merge-7'); await until(() => call() === 's1-merge-7');
+  assert.equal(call(), 's1-merge-7', 'a tap on the row selected already names it');
   pick('s1-close-two'); await until(() => call() === 's1-close-two');
   assert.equal(call(), 's1-close-two', 'it follows the selection');
   assert.equal(window.__app.waitingCall, 's1-close-two', 'the shell stamps it on its own navigations too');
-  [merge.open, decision.open, data.picked.decision] = was;
+  [merge.open, decision.open, data.picked.decision, data.moved] = was;
   delete window.__app.view;
 });
 
@@ -371,8 +374,8 @@ test('a task link opens the task file at its ref, drawn as a task and named by i
   const { window: w2 } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
   await startAlpine(w2, ['lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']);
   const L = w2.UserCallForm.linkOf;
-  const t = L({ kind: 'task', ref: 'mehrlander/home:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md' });
-  assert.equal(t.href, 'https://github.com/mehrlander/home/blob/main/projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md');
+  const t = L({ kind: 'task', ref: 'example/notes:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md' });
+  assert.equal(t.href, 'https://github.com/example/notes/blob/main/projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md');
   assert.equal(t.label, 'grid-membership-cv0o2a');
   assert.equal(t.icon, 'ph-list-checks');
   assert.equal(t.kind, 'task');

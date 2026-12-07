@@ -88,7 +88,7 @@
       <a class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" aria-label="Sessions program"
          href="https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"><i class="ph ph-squares-four text-lg"></i></a>
       <a class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" aria-label="The sessions index on GitHub"
-         href="https://github.com/mehrlander/web-tools-private/blob/main/state/sessions.json"><i class="ph ph-github-logo text-lg"></i></a>
+         :href="sessionsIndexUrl"><i class="ph ph-github-logo text-lg"></i></a>
     </div>
   </header>
 
@@ -205,6 +205,7 @@
   document.addEventListener('alpine:init', () => {
     Alpine.data('standingPage', () => ({
       KIND, PR_SHOWN, programs: [], busy: false, err: '', noToken: false, stale: '', indexAt: '', now: Date.now(),
+      get sessionsIndexUrl() { return window.RepoAddress?.github.blob(STORE, 'main', 'state/sessions.json') || ''; },
 
       async init() {
         await window.__depsReady;

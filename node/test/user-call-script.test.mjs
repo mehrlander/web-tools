@@ -346,6 +346,13 @@ test('answers prints the notes on the call after its answers, at any repo or ref
   assert.equal(run(dir, ['list']).stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
 });
 
+test('--store given as the checkout root is refused before anything is read', () => {
+  const dir = store();
+  const r = spawnSync('python3', ['-B', SCRIPT, 'list', '--store', dir], { env: ENV, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /checkout's root; pass its user-calls folder/);
+});
+
 test('without --store, the store is the folder a checkout declares as "user-calls"', () => {
   const dir = store({ [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID, status: 'open' }) });
   const r = spawnSync('python3', ['-B', SCRIPT, 'list'],
@@ -359,6 +366,25 @@ test('without --store, the store is the folder a checkout declares as "user-call
     { env: { ...ENV, CLAUDE_PROJECT_DIR: bare }, encoding: 'utf8' });
   assert.notEqual(none.status, 0);
   assert.match(none.stderr, /no checkout declares a user-call store/);
+});
+
+test('without --store, a worktree away from its main checkout finds the store beside that checkout', () => {
+  const dir = store({ [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID, status: 'open' }) });
+  // The main checkout sits beside the store; its worktrees sit in a scratch
+  // folder elsewhere, so a worktree's siblings are only other worktrees.
+  const main = path.join(path.dirname(dir), 'project');
+  mkdirSync(main);
+  git(main, 'init', '-q', '-b', 'main');
+  git(main, 'commit', '-q', '--allow-empty', '-m', 'init');
+  const scratch = path.join(mkdtempSync(path.join(tmpdir(), 'scratch-')), 'worktrees');
+  mkdirSync(scratch);
+  const wt = path.join(scratch, 'one');
+  git(main, 'worktree', 'add', '-q', '-b', 'one', wt);
+  git(main, 'worktree', 'add', '-q', '-b', 'two', path.join(scratch, 'two'));
+  const r = spawnSync('python3', ['-B', SCRIPT, 'list'],
+    { env: { ...ENV, CLAUDE_PROJECT_DIR: wt }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
 });
 
 test('link, answers and patch read the call and its answers from main', () => {
@@ -396,7 +422,8 @@ test('held lists the open documentation calls on docs-held branches, grouped by 
     call('a1-one', 'mehrlander/web-tools@claude/docs-x:docs/x.md'),
     call('a2-two', 'mehrlander/web-tools@claude/docs-x:docs/y.md'),
     call('a3-elsewhere', 'mehrlander/web-tools@claude/feature:docs/x.md'),
-    call('a6-per-file', 'mehrlander/web-tools@claude/docs/programs/p/README.md:programs/p/README.md'),
+    call('a6-per-file', 'mehrlander/web-tools@docs/programs/p/README.md:programs/p/README.md'),
+    call('a7-retired', 'mehrlander/web-tools@claude/docs/docs.forms:docs/forms/a.md'),
     call('a4-closed', 'mehrlander/web-tools@claude/docs-x:docs/z.md', { status: 'closed' }),
     call('a5-pick', 'mehrlander/web-tools@claude/docs-x:docs/z.md', { kind: 'pick' }),
   ]));
@@ -407,6 +434,6 @@ test('held lists the open documentation calls on docs-held branches, grouped by 
     'mehrlander/web-tools@claude/docs-x  https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/docs-x&base=main',
     `  a1-one: ${DOC.question}  ${page('a1-one')}`,
     `  a2-two: ${DOC.question}  ${page('a2-two')}`,
-    'mehrlander/web-tools@claude/docs/programs/p/README.md  https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/docs/programs/p/README.md&base=main',
+    'mehrlander/web-tools@docs/programs/p/README.md  https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@docs/programs/p/README.md&base=main',
     `  a6-per-file: ${DOC.question}  ${page('a6-per-file')}`, ''].join('\n'));
 });

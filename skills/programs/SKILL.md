@@ -31,7 +31,7 @@ in chat. One note addressed to the charter closes each run.
    which snags or tasks bear on it. Recommend a next step.
 3. **Propose.** A change to a governed file goes first to the reviewers the
    declaration names (Agent tool), then to the owner: wording as user calls
-   (doc-craft skill), anything else with its evidence.
+   (documentation skill), anything else with its evidence.
 4. **Record.** Leave one note addressed to the charter (`owner/repo:programs/<name>/README.md`) with the notes skill and `--kind run`: what the report showed and what was decided. The next run starts from it. Material longer than a note, such as a report, goes in the program's folder.
 
 ## Key insights

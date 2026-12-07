@@ -303,7 +303,7 @@ token:
   taken when the owner tells a session on that machine to look for errands
   left for Claude. Codex files it with `sessions/tools/agent_errand.py --agent
   claude` in web-tools-private, and the session follows the
-  [`claude-errands`](../skills/claude-errands/SKILL.md) skill.
+  [`errands`](../skills/errands/SKILL.md) skill.
 
 A session can also send an errand as a reception link, with no file in
 `errands/requests`: `npm run -s reception-link -- <fn.js> --note "<what is wanted>"`
