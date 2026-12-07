@@ -28,12 +28,17 @@ function sample() {
   // apart from a pane that is not in view: every Alpine component's `picked`
   // (the Waiting component keeps one key per tab, e.g. picked.docs), and the
   // app root's per-view item fields (inquiriesItem and the like) with its view.
-  const picked = {};
+  const picked = {}, docs = [];
   for (const el of document.querySelectorAll('[x-data]')) {
     const d = el._x_dataStack?.[0];
     if (!d) continue;
     if (d.picked && typeof d.picked === 'object') Object.assign(picked, JSON.parse(JSON.stringify(d.picked)));
     for (const k of Object.keys(d)) if (/Item$/.test(k) && typeof d[k] === 'string' && d[k]) picked[k] = d[k];
+    // A held document's row is keyed by its call id; name the document it
+    // holds too (`doc:owner/repo:path`, from the call's `file`, branch
+    // dropped), so a doc= address can count as landed on it.
+    const c = d.picked?.docs && (d.openCalls || []).find((x) => x.id === d.picked.docs);
+    if (c?.file) docs.push('doc:' + c.file.replace(/@[^:]*:/, ':'));
   }
   const app = window.__app;
   const sel = [...document.querySelectorAll('[aria-selected="true"], [aria-current="true"]')]
@@ -43,6 +48,7 @@ function sample() {
     address: decodeURIComponent(location.search + location.hash),
     view: app?.view || '',
     picked: JSON.stringify(picked),
+    pickedDoc: docs[0] || '',
     selected: (sel?.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80),
   };
 }
@@ -86,7 +92,7 @@ export default async (page) => {
   const last = JSON.parse(rows.at(-1).picked);
   const own = Object.keys(last).filter((k) => !/Item$/.test(k));
   const held = (own.length ? own : Object.keys(last)).map((k) => last[k]);
-  if (want) console.log(`DRIFT landed: ${held.includes(want) ? 'yes' : 'no'} (asked ${want})`);
+  if (want) console.log(`DRIFT landed: ${held.includes(want) || rows.at(-1).pickedDoc === want ? 'yes' : 'no'} (asked ${want})`);
   console.log(`DRIFT result: ${changes.length ? 'moved' : 'steady'}`);
   for (const c of changes) console.log(`DRIFT change ${c}`);
   for (const n of notes) console.log(`DRIFT note ${n}`);

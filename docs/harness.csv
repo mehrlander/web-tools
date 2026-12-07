@@ -163,7 +163,7 @@ node/render/scenarios/data-view-items.mjs,"the data-view demo through its envelo
 node/render/scenarios/deck-chrome.mjs,,node/render/scenarios,144,driver,,no,no,yes
 node/render/scenarios/deck-find.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/deck-split.mjs,,node/render/scenarios,45,driver,,yes,no,no
-node/render/scenarios/deep-link-drift.mjs,,node/render/scenarios,94,driver,,no,no,no
+node/render/scenarios/deep-link-drift.mjs,,node/render/scenarios,100,driver,,no,no,no
 node/render/scenarios/dictate-notes.mjs,,node/render/scenarios,66,driver,,no,no,no
 node/render/scenarios/dictate-page.mjs,"pages/dictate.html mid-dictation with SpeechRecognition stubbed: committed text, a live hypothesis, the mark row and the header instruments. Options take it on to a word selected by long press (the casing face) and the armed target",node/render/scenarios,77,driver,,no,no,yes
 node/render/scenarios/dictate-proposed.mjs,"pages/dictate.html reviewing the proposal queue: file mode with &proposed, a file's queued Text collection proposals staged as change cards",node/render/scenarios,31,driver,,no,no,no
