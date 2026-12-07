@@ -120,3 +120,24 @@ test('`held` draws only the calls held on the branch on screen', async () => {
   assert.equal(r.count, 0);
   box.remove();
 });
+
+test('an edit that is two items of a longer list is found as those items', async () => {
+  drawn.length = 0;
+  const main = '# T\n\n* **One.** First.\n\n* **Two.** Second.\n  - sub a\n\n* **Three.** Third.\n\n* **Four.** Fourth.\n';
+  const e = { from: '* **Two.** Second.\n  - sub a\n\n* **Three.** Third.', to: '* **Three.** Third, moved up.\n\n* **Two.** Second.\n  - sub a\n  - sub b' };
+  const branch = main.replace(e.from, () => e.to);
+  const call = { ...CALL, id: '28cc5a0f-list', edits: [e] };
+  const list = window.UserCalls.list;
+  window.UserCalls.list = async () => [call];
+  try {
+    for (const [md, ref, held] of [[branch, 'docs/docs', true], [main, 'main', false]]) {
+      const box = render(md);
+      const r = await H.mark(box, md, { file: { repo: 'me/widget', ref, path: 'docs/CONVERSATION.md' }, call: call.id, held, head: false, always: true });
+      assert.equal(r.count, 1, held ? 'on the branch copy' : 'on main');
+      assert.ok(drawn.some((d) => d.a === e.from && d.b === e.to));
+      assert.equal(box.querySelectorAll('li').length - box.querySelectorAll('[data-held-edit-box] li').length, 2, 'One and Four stay outside the change');
+      H.unmark(box);
+      box.remove();
+    }
+  } finally { window.UserCalls.list = list; }
+});
