@@ -348,3 +348,81 @@ test('lists the commits of the client\'s ref, not the default branch', async () 
   await gh.recentFiles(3);
   assert.equal(calls.paths[0], '/repos/o/r/commits?sha=dev&per_page=6');
 });
+
+test('conditional requests send If-None-Match on GH.FRESH repeats and reuse the body on 304', async () => {
+  const gh = new GH({ token: 'tok-1', repo: 'o/r' });
+  const seen = [];
+  let mode = 'first';
+  await withFetch(async (_url, init) => {
+    seen.push(init.headers['If-None-Match'] || null);
+    if (mode === 'first') {
+      return {
+        ok: true, status: 200,
+        headers: { get: k => ({ etag: '"e1"', 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+        text: async () => JSON.stringify({ v: 1 }),
+      };
+    }
+    if (mode === '304') {
+      return { ok: false, status: 304, headers: { get: () => null } };
+    }
+    return {
+      ok: true, status: 200,
+      headers: { get: k => ({ etag: '"e2"', 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+      text: async () => JSON.stringify({ v: 2 }),
+    };
+  }, async () => {
+    assert.deepEqual(await gh.req('pulls?state=open', GH.FRESH), { v: 1 });
+    mode = '304';
+    assert.deepEqual(await gh.req('pulls?state=open', GH.FRESH), { v: 1 });
+    mode = 'updated';
+    assert.deepEqual(await gh.req('pulls?state=open', GH.FRESH), { v: 2 });
+    mode = '304';
+    assert.deepEqual(await gh.req('pulls?state=open', GH.FRESH), { v: 2 });
+  });
+  assert.deepEqual(seen, [null, '"e1"', '"e1"', '"e2"']);
+});
+
+test('cache reload skips If-None-Match and ETag cache isolates credentials', async () => {
+  const a = new GH({ token: 'tok-a', repo: 'o/r' });
+  const b = new GH({ token: 'tok-b', repo: 'o/r' });
+  const seen = [];
+  await withFetch(async (_url, init) => {
+    seen.push({ auth: init.headers.Authorization, inm: init.headers['If-None-Match'] || null });
+    return {
+      ok: true, status: 200,
+      headers: { get: k => ({ etag: `"${init.headers.Authorization}"`, 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+      text: async () => JSON.stringify({ ok: true }),
+    };
+  }, async () => {
+    await a.req('contents/x.json', GH.FRESH);
+    await b.req('contents/x.json', GH.FRESH);
+    await a.req('contents/x.json', { cache: 'reload' });
+  });
+  assert.deepEqual(seen, [
+    { auth: 'Bearer tok-a', inm: null },
+    { auth: 'Bearer tok-b', inm: null },
+    { auth: 'Bearer tok-a', inm: null },
+  ]);
+});
+
+test('exportEtags and importEtags round-trip validators across fresh GH state', async () => {
+  const gh1 = new GH({ token: 'tok-1', repo: 'o/r' });
+  let exported;
+  await withFetch(async () => ({
+    ok: true, status: 200,
+    headers: { get: k => ({ etag: '"e9"', 'content-type': 'application/json' }[k.toLowerCase()] || null) },
+    text: async () => JSON.stringify({ n: 9 }),
+  }), async () => {
+    await gh1.req('pulls?state=open', GH.FRESH);
+    exported = GH.exportEtags();
+  });
+
+  await withFetch(async (_url, init) => {
+    assert.equal(init.headers['If-None-Match'], '"e9"');
+    return { ok: false, status: 304, headers: { get: () => null } };
+  }, async () => {
+    GH.importEtags(exported);
+    const gh2 = new GH({ token: 'tok-1', repo: 'o/r' });
+    assert.deepEqual(await gh2.req('pulls?state=open', GH.FRESH), { n: 9 });
+  });
+});

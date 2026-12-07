@@ -59,7 +59,7 @@
   const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
   const PROMPTS = 5;        // owner prompts shown: the latest, then earlier ones
   const SHARDS_MAX = 24;    // shards read back before giving up on more prompts
-  const POLL_MS = 60000;
+  const POLL_MS = 120000;
   const CALLS_SHOWN = 4;    // open calls listed before the rest fold to a count
   const OWNER_MOVE = new Set(['choice', 'needs', 'signoff', 'look', 'take', 'attention']);
 
@@ -80,6 +80,7 @@
         if (!this.short && this.sessions[0]) this.short = this.sessions[0].id;
         await this.pick(this.short, false);
         setInterval(() => { this.now = Date.now(); this.poll(); }, POLL_MS);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
       },
 
       token() { return window.TOKEN || window.ghAuth?.resolve?.() || ''; },
