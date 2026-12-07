@@ -116,6 +116,9 @@
         this.busy = true; this.err = '';
         try {
           await this.loadSignal();
+          // A pinned session with no signal in the last two days still names
+          // itself in the picker, from an older signal or its id alone.
+          if (!this.sessions.some(s => s.id === id)) this.sessions.unshift(this.sig?.id === id ? this.sig : { id });
           await Promise.all([this.loadPrompts(), this.loadCalls(), this.loadTopics()]);
         } catch (e) { this.err = e?.message || String(e); }
         finally { this.busy = false; }
@@ -203,6 +206,7 @@
 
       label(s) {
         const r = String(s.response || '').split('\n').find(l => l.trim()) || '';
+        if (!s.updatedAt) return `${s.id} · no recent signal`;
         return `${s.id} · ${this.ago(s.updatedAt)} · ${r.replace(/[*`#]/g, '').slice(0, 60)}`;
       },
       clock(at) { return at ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', '') : ''; },
