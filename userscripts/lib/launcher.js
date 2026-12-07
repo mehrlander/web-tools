@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '6a155af';
-const BUILT = '2026-12-06T23:18:47Z';
+const BUILD = 'd6ffa0d';
+const BUILT = '2026-12-07T00:54:52Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -2428,7 +2428,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         <div class="dock-group" role="group" aria-label="AI tools">
           <a class="dock-link" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}<span>Claude</span></a>
           <a class="dock-link" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}<span>Codex</span></a>
-          <a class="dock-link" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}<span>Gemini</span></a>
+          <a class="dock-link" href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Gemini (Antigravity)" title="Open Antigravity">${DOCK_MARK.gemini}<span>Gemini</span></a>
         </div>
       </nav>
       <div class="foot">
