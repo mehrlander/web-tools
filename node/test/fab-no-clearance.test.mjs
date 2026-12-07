@@ -18,9 +18,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { repoRoot as ROOT } from '../repo-root.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DIRS = ['lib', 'app', 'pages'];
 const SKIP = new Set(['node_modules', 'vendor', 'dist']);
 
