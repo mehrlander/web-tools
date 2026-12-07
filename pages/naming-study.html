@@ -904,7 +904,7 @@
     </div>
 
     <div x-show="view === 'source'" class="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
-      <div class="max-w-3xl mx-auto p-4 min-w-0">
+      <div class="p-4 min-w-0">
         <div class="flex flex-wrap items-center gap-2 mb-3">
           <div class="join">
             <template x-for="[k, ic, l] in [['doc', 'ph-article', 'Study'], ['md', 'ph-file-md', 'Markdown'], ['json', 'ph-brackets-curly', 'Parsed']]" :key="k">
@@ -922,7 +922,7 @@
 
     <!-- Help: what the page plots, one line per mark or control. -->
     <div x-show="view === 'help'" class="absolute inset-0 overflow-y-auto" data-at="help">
-      <div class="max-w-2xl mx-auto p-4 space-y-5">
+      <div class="p-4 space-y-5">
         <template x-for="[head, rows] in help" :key="head">
           <section>
             <h2 class="text-xs font-semibold uppercase tracking-wide text-base-content/50 mb-2" x-text="head"></h2>
