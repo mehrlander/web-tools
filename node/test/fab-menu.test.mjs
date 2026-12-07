@@ -276,7 +276,7 @@ test('a re-pointed shell goes home to its own base', async () => {
     'writing the address out a second time is how the two copies part');
 });
 
-test('the opened drawer shows the bottom quick-links dock with Web Tools home and grouped AI links', async () => {
+test('the opened drawer shows the bottom quick-links dock with Tools, Antigravity, and the AI trio', async () => {
   clearPages();
   const d = await mountFab();
   d.toggle();
@@ -285,7 +285,7 @@ test('the opened drawer shows the bottom quick-links dock with Web Tools home an
   assert.ok(dock, 'bottom quick-links dock mounts inside the opened drawer');
   const home = dock.querySelector('[data-fab-dock-home]');
   assert.equal(home?.getAttribute('href'), d.homeUrl);
-  for (const url of ['https://claude.ai/code', 'https://chatgpt.com/codex', 'https://antigravity.google.com/']) {
+  for (const url of ['https://antigravity.google.com/', 'https://claude.ai/code', 'https://chatgpt.com/codex', 'https://gemini.google.com']) {
     const link = dock.querySelector(`a[href="${url}"]`);
     assert.ok(link, `dock links to ${url}`);
     assert.ok(link.querySelector('svg'), `dock link ${url} renders an SVG mark`);

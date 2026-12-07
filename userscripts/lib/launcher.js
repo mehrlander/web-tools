@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'd6ffa0d';
-const BUILT = '2026-12-07T00:54:52Z';
+const BUILD = '02c644d';
+const BUILT = '2026-12-07T16:41:00Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -1237,7 +1237,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     .head-title { margin: 0; font-size: .875rem; font-weight: 600; line-height: 1.25;
                   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wt-bc); }
     .head-sub { margin: 0; font-size: 11px; color: ${mix('var(--wt-bc)', 60)};
-                overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; user-select: none; }
+                display: flex; align-items: center; gap: 3px; min-width: 0; cursor: pointer; user-select: none; }
+    .head-sub-host { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .head-sub-build { flex: none; font: 400 10.5px ui-monospace, monospace; white-space: nowrap; }
     .head-sub:hover { color: var(--wt-bc); }
     .pill { display: inline-flex; align-items: center; gap: 1px;
             padding: .15rem .45rem; border-radius: 9999px;
@@ -1473,7 +1475,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
 
     .deck-nav { border-bottom: 1px solid var(--wt-b300); flex: none; background: var(--wt-b100); }
     .deck-bar { display: flex; overflow-x: auto; scrollbar-width: none;
-                padding: 0 .375rem; gap: .125rem; }
+                padding: 0 1.25rem 0 .375rem; gap: .125rem;
+                -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+                mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent); }
     .deck-bar::-webkit-scrollbar { display: none; }
     .deck-tab { padding: .4375rem .625rem; background: none; border: 0;
                 border-bottom: 2px solid transparent; cursor: pointer;
@@ -1874,7 +1878,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
 
     .slide-body {
       flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
-      padding: .5rem .75rem 1rem; box-sizing: border-box; width: 100%;
+      padding: .5rem .75rem 1.5rem; box-sizing: border-box; width: 100%;
     }
     .slide-body-inner {
       width: 100%; min-width: 0;
@@ -1990,7 +1994,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     .dot:hover::before { background: ${mix('var(--wt-bc)', 45)}; transform: scale(1.2); }
     .dot.on::before { width: 14px; background: var(--wt-p); }
 
-    /* Compact quick-links dock pinned along the bottom of drawer mode;
+    /* Compact borderless quick-links dock pinned along the bottom of drawer mode;
        right padding reserves the corner gutter for the floating FAB button. */
     .dock {
       flex: none;
@@ -1998,20 +2002,22 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       align-items: center;
       gap: .375rem;
       border-top: 1px solid var(--wt-b300);
-      background: var(--wt-b200);
-      padding: .3rem 5.25rem max(.3rem, env(safe-area-inset-bottom, 0px)) .5rem;
+      background: var(--wt-b100);
+      padding: .28rem 5.25rem max(.32rem, env(safe-area-inset-bottom, 0px)) .5rem;
       box-sizing: border-box;
     }
     .panel.fullscreen .dock { display: none !important; }
-    .dock-sep { width: 1px; height: 1.35rem; background: var(--wt-b300); flex: none; }
-    .dock-group {
+    .dock-pair {
       display: inline-flex;
       align-items: center;
       gap: 2px;
-      padding: 2px;
-      border-radius: .625rem;
-      background: var(--wt-b100);
-      border: 1px solid var(--wt-b300);
+      flex: none;
+    }
+    .dock-sep { width: 1px; height: 1.15rem; background: var(--wt-b300); flex: none; }
+    .dock-trio {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
       min-width: 0;
     }
     .dock-link {
@@ -2020,9 +2026,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       align-items: center;
       justify-content: center;
       gap: 2px;
-      min-width: 2.5rem;
-      min-height: 2.1rem;
-      padding: .2rem .35rem;
+      padding: .2rem .4rem;
       border-radius: .45rem;
       border: 1px solid transparent;
       background: transparent;
@@ -2035,12 +2039,6 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     }
     .dock-link:hover, .dock-link:focus-visible { background: var(--wt-b200); outline: none; }
     .dock-link:focus-visible { border-color: ${mix(P, 55)}; }
-    .dock-link.dock-home {
-      background: var(--wt-b100);
-      border-color: var(--wt-b300);
-      padding: .2rem .42rem;
-    }
-    .dock-link.dock-home:hover { background: ${mix(P, 8)}; border-color: ${mix(P, 35)}; }
     .dock-link svg { width: 15px; height: 15px; flex: none; display: block; }
     .dock-link span {
       font: 600 9.5px/1 ui-sans-serif, -apple-system, system-ui, sans-serif;
@@ -2048,20 +2046,41 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       color: ${mix('var(--wt-bc)', 78)};
       white-space: nowrap;
     }
+    .dock-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: .5rem;
+      border: 1px solid transparent;
+      background: transparent;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color .15s, border-color .15s;
+      box-sizing: border-box;
+      flex: none;
+    }
+    .dock-icon:hover, .dock-icon:focus-visible { background: var(--wt-b200); outline: none; }
+    .dock-icon:focus-visible { border-color: ${mix(P, 55)}; }
+    .dock-icon svg { width: 15px; height: 15px; flex: none; display: block; }
     @media (pointer: coarse) {
-      .dock-link { min-height: 40px; min-width: 42px; }
+      .dock-link { min-height: 38px; }
+      .dock-icon { width: 2.35rem; height: 2.35rem; }
     }
     @media (max-width: 350px) {
       .dock { padding-left: .375rem; padding-right: 4.9rem; gap: .25rem; }
-      .dock-link { min-width: 2.25rem; padding: .2rem .25rem; }
+      .dock-link { padding: .2rem .28rem; }
+      .dock-icon { width: 1.85rem; height: 1.85rem; }
     }
   `);
   root.adoptedStyleSheets = [sheet];
 
   const DOCK_MARK = {
     webTools: '<svg viewBox="4.5 4.5 23 23" fill="#2563eb" aria-hidden="true"><path d="M10.5 6.474 H14.6 V11.723 A4.5 4.5 0 0 0 14.6 20.277 V25.526 H10.5 L5 16 Z M17.4 6.474 H21.5 L27 16 L21.5 25.526 H17.4 V20.277 A4.5 4.5 0 0 0 17.4 11.723 Z"/></svg>',
+    antigravity: '<svg viewBox="0 0 24 24" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5"/></svg>',
     claude: '<svg viewBox="0 0 24 24" stroke="#d97757" stroke-width="2.2" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12,12 L12.0,1.6 M12,12 L17.62,3.25 M12,12 L21.46,7.68 M12,12 L22.29,13.48 M12,12 L19.86,18.81 M12,12 L14.93,21.98 M12,12 L9.07,21.98 M12,12 L4.14,18.81 M12,12 L1.71,13.48 M12,12 L2.54,7.68 M12,12 L6.38,3.25"/></svg>',
-    codex: '<svg viewBox="0 0 24 24" stroke="#10a37f" stroke-width="2.2" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12,4 A8,8 0 0,1 18.9,16 M18.9,16 A8,8 0 0,1 7.1,16 M7.1,16 A8,8 0 0,1 12,4"/></svg>',
+    codex: '<svg viewBox="0 0 24 24" stroke="#10a37f" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12.00,7.80 L13.13,2.67 Q19.11,3.09 20.85,8.83 L15.64,14.10 M15.64,9.90 L20.64,8.31 Q23.27,13.70 19.17,18.08 L12.00,16.20 M15.64,14.10 L19.52,17.64 Q16.16,22.61 10.32,21.25 L8.36,14.10 M12.00,16.20 L10.87,21.33 Q4.89,20.91 3.15,15.17 L8.36,9.90 M8.36,14.10 L3.36,15.69 Q0.73,10.30 4.83,5.92 L12.00,7.80 M8.36,9.90 L4.48,6.36 Q7.84,1.39 13.68,2.75 L15.64,9.90"/></svg>',
     gemini: '<svg viewBox="0 0 24 24" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,2 C12,8.5 15.5,12 22,12 C15.5,12 12,15.5 12,22 C12,15.5 8.5,12 2,12 C8.5,12 12,8.5 12,2 Z"/></svg>',
   };
 
@@ -2117,7 +2136,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           <div class="plaque">${svg(ICON.sidebar)}</div>
           <div class="head-titles">
             <h1 class="head-title"><span class="title-text"></span></h1>
-            <p class="head-sub" title="Tap to check for updates"><span></span></p>
+            <p class="head-sub" title="Tap to check for updates"><span class="head-sub-host"></span><span class="head-sub-build"></span></p>
           </div>
           <div class="head-actions">
             <div class="head-tools" hidden>
@@ -2423,12 +2442,15 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         </div>
       </div>
       <nav class="dock" data-wt-dock aria-label="Favorite links">
-        <a class="dock-link dock-home" href="${app}" target="_blank" rel="noopener noreferrer" aria-label="Web Tools" title="Open Web Tools">${DOCK_MARK.webTools}<span>Tools</span></a>
+        <div class="dock-pair">
+          <a class="dock-link" href="${app}" target="_blank" rel="noopener noreferrer" aria-label="Web Tools" title="Open Web Tools">${DOCK_MARK.webTools}<span>Tools</span></a>
+          <a class="dock-link" href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Antigravity" title="Open Antigravity">${DOCK_MARK.antigravity}<span>Antigravity</span></a>
+        </div>
         <span class="dock-sep" aria-hidden="true"></span>
-        <div class="dock-group" role="group" aria-label="AI tools">
-          <a class="dock-link" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}<span>Claude</span></a>
-          <a class="dock-link" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}<span>Codex</span></a>
-          <a class="dock-link" href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Gemini (Antigravity)" title="Open Antigravity">${DOCK_MARK.gemini}<span>Gemini</span></a>
+        <div class="dock-trio" role="group" aria-label="AI tools">
+          <a class="dock-icon" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}</a>
+          <a class="dock-icon" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}</a>
+          <a class="dock-icon" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}</a>
         </div>
       </nav>
       <div class="foot">
@@ -2928,9 +2950,23 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     }
   };
 
+  const setHeadSub = (msg, suffix) => {
+    const hostEl = q('.head-sub-host');
+    const buildEl = q('.head-sub-build');
+    if (msg !== undefined) {
+      if (hostEl) hostEl.textContent = msg;
+      if (buildEl) buildEl.textContent = suffix || '';
+    } else {
+      const fLabel = (state.activeFrameIndex >= 0 && state.frames[state.activeFrameIndex])
+        ? ` · [${state.frames[state.activeFrameIndex].title}]`
+        : '';
+      if (hostEl) hostEl.textContent = `${location.hostname}${fLabel}`;
+      if (buildEl) buildEl.textContent = ` · ${BUILD} · ${age(BUILT).replace(' ago', '')}`;
+    }
+  };
+
   const updateHeader = () => {
     const headTitle = q('.head-title .title-text');
-    const headSub = q('.head-sub span');
     const plaque = q('.plaque');
     const curEl = q('.cur-slide');
     const totalEl = q('.total-slides');
@@ -2940,19 +2976,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
 
     if (state.fullscreen) {
       if (headTitle) headTitle.textContent = slide.label;
-      if (headSub) headSub.textContent = slide.id === 'sandbox'
+      setHeadSub(slide.id === 'sandbox'
         ? `${state.pastedItems.length} unit${state.pastedItems.length === 1 ? '' : 's'} · ${page.title}`
-        : ((state.activeFrameIndex >= 0 && state.frames[state.activeFrameIndex]) ? `[Frame: ${state.frames[state.activeFrameIndex].title}]` : page.title);
+        : ((state.activeFrameIndex >= 0 && state.frames[state.activeFrameIndex]) ? `[Frame: ${state.frames[state.activeFrameIndex].title}]` : page.title));
       if (plaque) plaque.innerHTML = svg(ICON[slide.icon]);
       if (curEl) curEl.textContent = String(state.slide + 1);
       if (totalEl) totalEl.textContent = String(slides.length);
       if (headTools) headTools.hidden = slide.id !== 'md';
     } else {
       if (headTitle) headTitle.textContent = page.title;
-      const fLabel = (state.activeFrameIndex >= 0 && state.frames[state.activeFrameIndex])
-        ? ` · [${state.frames[state.activeFrameIndex].title}]`
-        : '';
-      if (headSub) headSub.textContent = `${location.hostname}${fLabel} · ${BUILD} · built ${age(BUILT)}`;
+      setHeadSub();
       if (plaque) plaque.innerHTML = svg(slide?.id === 'sandbox' ? ICON.clipboardText : ICON.sidebar);
       if (headTools) headTools.hidden = true;
     }
@@ -4493,18 +4526,17 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   });
 
   q('.head-sub')?.addEventListener('click', async () => {
-    const headSubSpan = q('.head-sub span');
+    const headSubSpan = q('.head-sub-host');
     if (headSubSpan && headSubSpan.textContent.includes('reload')) {
       location.reload();
       return;
     }
-    const origSub = headSubSpan ? headSubSpan.textContent : '';
-    if (headSubSpan) headSubSpan.textContent = 'Checking for updates…';
+    if (headSubSpan) setHeadSub('Checking for updates…');
     await checkBuild(true);
-    if (headSubSpan && origSub) {
+    if (headSubSpan) {
       setTimeout(() => {
         if (headSubSpan.textContent.includes('Checking') || headSubSpan.textContent.includes('current')) {
-          headSubSpan.textContent = `${location.hostname} · ${BUILD} · built ${age(BUILT)}`;
+          setHeadSub();
         }
       }, 3500);
     }
@@ -5403,8 +5435,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
 
   const headTitle = q('.head-title .title-text');
   if (headTitle) headTitle.textContent = page.title;
-  const headSub = q('.head-sub span');
-  if (headSub) headSub.textContent = `${location.hostname} · ${BUILD} · built ${age(BUILT)}`;
+  setHeadSub();
 
   // Asked on drawer open (if autoCheck) and on refresh, and never allowed to fail loudly.
   let lastBuildCheck = 0;
@@ -5414,7 +5445,6 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     if (!force && (now - lastBuildCheck < CHECK_COOLDOWN)) return { type: 'cooldown' };
     lastBuildCheck = now;
     const el = q('.stale');
-    const headSubSpan = q('.head-sub span');
     try {
       const raw = await fetchText(MANIFEST + '?_=' + Date.now(), { Accept: 'application/json, */*' });
       const current = JSON.parse(raw)?.launcher?.build;
@@ -5433,8 +5463,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             el.hidden = true;
           }
         }
-        if (force && headSubSpan) {
-          headSubSpan.textContent = `Build ${BUILD} is current`;
+        if (force) {
+          setHeadSub(`Build ${BUILD} is current`);
         }
         return { type: 'current', build: BUILD };
       }
@@ -5448,7 +5478,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           el.style.color = 'var(--wt-p)';
           el.hidden = false;
         }
-        if (headSubSpan) headSubSpan.textContent = `Downloading build ${current}…`;
+        setHeadSub(`Downloading build ${current}…`);
         try {
           const freshCode = await fetchText(`https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/lib/launcher.js?_=${Date.now()}`);
           if (freshCode && freshCode.includes('window.wtLauncher')) {
@@ -5459,7 +5489,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
               el.style.color = 'oklch(60% .18 140)';
               el.querySelector('a')?.addEventListener('click', e => { e.preventDefault(); location.reload(); });
             }
-            if (headSubSpan) headSubSpan.textContent = `Build ${current} ready · Tap to reload`;
+            setHeadSub(`Build ${current} ready · Tap to reload`);
             return { type: 'downloaded', build: current };
           }
         } catch { /* if background fetch fails, fall through to link */ }
