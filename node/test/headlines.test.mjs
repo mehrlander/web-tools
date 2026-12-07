@@ -94,7 +94,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-address.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
-test('the New page lists the lines by program, the pill counts the open ones, and Acknowledge writes them to the shared store', async () => {
+test('the New page lists the lines by program, reads the same acknowledged or not, and a right-click acknowledges a line to the shared store', async () => {
   const saved = [];
   let stored = { 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' };
   window.GH = class {
@@ -126,13 +126,15 @@ test('the New page lists the lines by program, the pill counts the open ones, an
     assert.equal(rows.length, 4, 'every line shows, acknowledged or not');
     assert.deepEqual(rows.map(r => r.dataset.acked), ['no', 'yes', 'no', 'no'], 'the acknowledged line is marked, in its program\'s place');
     assert.match(rows[2].innerHTML, /<code>day<\/code>/, 'code spans draw as code');
-    assert.match(rows[2].innerHTML, /private#262/, 'a registry pull request is labelled as one');
+    assert.doesNotMatch(page.innerHTML, /#\d{3}/, 'no pull request numbers on the page');
+    assert.equal(page.querySelectorAll('[data-fab-news-head], [data-fab-news-ack], [data-fab-news-all]').length, 0, 'nothing on the page is about acknowledging');
+    assert.equal(rows[0].className, rows[1].className, 'an acknowledged row is drawn as an open one is');
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
     assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '3');
     window.__app = { newsWaiting: 0 }; d._newsTell();
     assert.equal(window.__app.newsWaiting, 3, 'the FAB tells the app header how many lines wait');
-    rows[0].querySelector('[data-fab-news-ack]').click(); await tick(3);
+    rows[0].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await tick(3);
     await new Promise(r => window.setTimeout(r, 10)); await tick(2);
     assert.equal(saved.length, 1);
     assert.equal(saved[0].p, 'reviews/new-material.json');
@@ -140,14 +142,47 @@ test('the New page lists the lines by program, the pill counts the open ones, an
     assert.ok(stored['headline 2026-W49/docs-view'], 'the line is in the store');
     assert.ok(stored['headline 2026-W49/dock'], 'and the earlier acknowledgement is kept');
     assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '2');
-    page.querySelector('[data-fab-news-all]').click(); await tick(3);
+    await d.newsAck(d.newsOpen); await tick(3);
     await new Promise(r => window.setTimeout(r, 10)); await tick(2);
-    assert.equal(d.newsOpen.length, 0, 'Acknowledge all empties the open set');
+    assert.equal(d.newsOpen.length, 0, 'acknowledging the rest empties the open set');
     assert.equal(window.__app.newsWaiting, 0, 'and the header hears it');
     const count = pill.querySelector('[data-fab-news-count]');
     for (let i = 0; i < 20 && count.style.display !== 'none'; i++) { await new Promise(r => window.setTimeout(r, 10)); await tick(1); }
     assert.equal(count.style.display, 'none', 'and the count goes');
   } finally { host.remove(); delete window.__app; }
+});
+
+test('a headline\'s pills come from its pull requests\' files: app views, pages, another repo\'s app, and its look', async () => {
+  const host = window.document.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  const d = Alpine.$data(host.firstElementChild);
+  const files = {
+    'mehrlander/web-tools#1': ['lib/alpineComponents/docs-view.js', 'pages/branch.html', 'docs/fab.md', 'dist/app.js'],
+    'mehrlander/web-tools#2': ['lib/alpineComponents/docs-view.js'],
+    'mehrlander/budget-drs#7': ['cem/x.html', 'data/b.csv'],
+  };
+  try {
+    d._prFiles = async (pr) => files[pr] || [];
+    d._routeManifest = async () => ({ shell: 'app/index.html', routes: [
+      { key: 'docs', label: 'Docs', files: ['lib/alpineComponents/docs-view.js'], tabs: [] },
+      { key: 'map', label: 'Map', files: ['lib/alpineComponents/map.js'], tabs: [] }] });
+    window.routeActivity = window.routeActivity || {
+      routesTouched: (m, paths) => ({ on: m.routes.filter(r => r.files.some(f => paths.includes(f))), near: [] }),
+      viewUrl: (r) => 'https://mehrlander.github.io/web-tools/app/?view=' + r.key };
+    d._repoTone = async (repo) => repo === 'mehrlander/budget-drs' ? 'emerald' : '';
+    d._hubPageTitles = async () => ({ 'pages/branch.html': 'Branch' });
+    d._repoPageTitles = async () => ({});
+    d.newsList = [{ key: 'headline W/a', prs: ['mehrlander/web-tools#1', 'mehrlander/web-tools#2', 'mehrlander/budget-drs#7'], look: 'https://mehrlander.github.io/web-tools/app/?view=map' }];
+    await d._newsTargetsLoad('tok');
+    const t = d.newsTargets['headline W/a'];
+    assert.equal(t.map(x => x.kind + ':' + x.label).join(), 'view:Map,view:Docs,page:Branch,app:budget-drs · cem/x', 'a page reads by its title, and keeps its slug without one');
+    assert.match(d.newsPillClass(t[1]), /bg-primary\/10/, 'a view wears the route chip\'s light blue');
+    assert.match(d.newsPillClass(t[3]), /emerald/, 'another repo\'s app wears its tone');
+    assert.match(d.newsPillClass(t[2]), /bg-base-200/, 'a page of this app is neutral');
+  } finally { host.remove(); }
 });
 
 test('without a token the New page says why it is empty', async () => {
