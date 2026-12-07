@@ -236,6 +236,26 @@ test('Programs reads every named declaration, the hub first, as the list, the vi
   assert.equal(window.Programs.viewIcon('?view=waiting'), 'ph-arrow-square-out');
 });
 
+test('a program declared in web-tools-private keeps the talk at its charter\'s old web-tools address and its former folder', () => {
+  const priv = 'mehrlander/web-tools-private';
+  const [p] = window.Programs.rows([{ repo: priv, ref: 'main', config: { programs: [
+    { name: 'sessions', path: 'programs/sessions', formerly: ['programs/surfacing/'], repo: hub }] } }]);
+  assert.deepEqual([...p.charters], [priv + ':programs/sessions/README.md', priv + ':programs/surfacing/README.md',
+    hub + ':programs/sessions/README.md', hub + ':programs/surfacing/README.md']);
+  assert.equal(data.charterAbout(p), priv + ':programs/sessions/README.md', 'a new note goes to the current address');
+  const at = d => '2026-11-0' + d + 'T10:00:00Z';
+  const shaped = data.shapeNotes(p, [
+    { id: 'a', at: at(1), author: 'owner', about: hub + ':programs/sessions/README.md', text: 'The old address' },
+    { id: 'b', at: at(2), author: 'owner', about: hub + ':programs/surfacing/README.md#scope', text: 'A former folder, at a section' },
+    { id: 'c', at: at(3), author: 'owner', about: priv + ':programs/sessions/README.md', text: 'The current address' },
+    { id: 'd', at: at(4), author: 'owner', about: hub + ':programs/sessions/README.mdx', text: 'Not the charter' },
+    { id: 'e', at: at(5), author: 'owner', about: hub + ':programs/testing/README.md', text: 'Another program' },
+  ]);
+  assert.deepEqual([...shaped.rows].map(t => [t.id, t.fragment]), [['c', ''], ['b', 'scope'], ['a', '']]);
+  const [own] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 's', path: 'programs/s' }] } }]);
+  assert.deepEqual([...own.charters], [hub + ':programs/s/README.md'], 'a program declared in web-tools has no earlier address');
+});
+
 test('the hub is read at the selected revision, and the page opens on its masthead and Areas', async () => {
   assert.deepEqual(problems, []);
   assert.ok(asked.some(a => a.repo === hub && a.file === '.web-tools.json' && a.ref === 'codex/program-preview' && a.cache === 'no-store'));

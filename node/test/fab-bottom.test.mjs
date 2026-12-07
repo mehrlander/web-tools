@@ -28,18 +28,20 @@ const wide = (on) => {
   return () => { window.matchMedia = mm; };
 };
 
-test('the sidebar\'s footer has one button, which opens the floor panel on Front and puts the sidebar away', async () => {
+test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens the panel on Front', async () => {
   for (const isWide of [false, true]) {
     const restore = wide(isWide);
     const { d, host } = await mountFab();
     try {
       d.toggle(); await tick(3);
       assert.equal(d.open, true);
-      const foot = host.querySelector('[data-fab-footer]');
-      assert.equal(foot.querySelectorAll('button').length, 1, 'one button in the footer');
-      foot.querySelector('[data-fab-footer-floor]').click(); await tick(3);
+      assert.equal(host.querySelector('[data-fab-footer]'), null, 'the footer is gone');
+      d.close(); await tick(3);
+      d.openRadial(); await tick(3);
+      host.querySelector('[data-fab-radial-item="floor"]').click(); await tick(3);
+      assert.equal(d.radial, false, 'the ring puts itself away');
       assert.equal(d.bottom, 'front', 'it opens on Front');
-      assert.equal(d.open, false, 'and the sidebar makes way, at either width');
+      assert.equal(d.open, false);
       const panel = host.querySelector('[data-fab-bottom]');
       assert.ok(panel && !panel.closest('[data-fab-viewport]'), 'the panel is its own surface, outside the sidebar');
       assert.match(panel.className, /bottom-0/);
@@ -66,7 +68,7 @@ test('the header names every view as a pill, Front first, under a dark blue head
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
     d.noteLoaded = true; d.notesList = [{ text: 'a' }, { text: 'b' }]; await tick(2);
-    assert.equal(head.querySelector('[data-fab-comment-count]').textContent, '2', 'the Comment pill counts the page\'s comments');
+    assert.equal(head.querySelector('[data-fab-notes-count]').textContent, '2', 'the Notes pill counts the page\'s notes');
     d.closeFloor(); await tick(2);
     d.openPanel(); await tick(2);
     assert.equal(d.bottom, 'console', 'the menu row reopens the view shown last');
