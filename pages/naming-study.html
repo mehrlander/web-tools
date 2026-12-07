@@ -808,11 +808,11 @@
 
     <!-- The plot's controls float over its top right corner. -->
     <div x-show="view === 'plot' && S" class="absolute top-2 right-2 z-20 flex flex-col items-end gap-1.5" data-at="layout">
-      <div class="join shadow-sm bg-base-100 rounded-field">
-        <button class="btn btn-sm btn-square join-item cursor-pointer" :class="layout === 'swarm' ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="layout = 'swarm'" aria-label="Swarm" data-title-tip="Swarm: one measure along the axis"><i class="ph ph-dots-three-outline text-lg"></i></button>
-        <button class="btn btn-sm btn-square join-item cursor-pointer" :class="layout === 'scatter' ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="layout = 'scatter'" aria-label="Scatter" data-title-tip="Scatter: one measure across, one down"><i class="ph ph-chart-scatter text-lg"></i></button>
-        <button class="btn btn-sm btn-square join-item cursor-pointer" x-show="layout === 'swarm'" :class="sized ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="sized = !sized" aria-label="Size by freedom" data-title-tip="Size: larger words are in fewer files"><i class="ph ph-text-aa text-lg"></i></button>
-        <button class="btn btn-sm btn-square join-item cursor-pointer" :class="tools ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="tools = !tools; close()" aria-label="Measures" data-title-tip="Choose what to plot" data-at="measures"><i class="ph ph-sliders-horizontal text-lg"></i></button>
+      <div class="flex items-center gap-0.5 rounded-full border border-base-300 bg-base-100/90 p-0.5 shadow-sm backdrop-blur">
+        <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" :class="layout === 'swarm' ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="layout = 'swarm'" aria-label="Swarm" data-title-tip="Swarm: one measure along the axis"><i class="ph ph-dots-three-outline text-lg"></i></button>
+        <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" :class="layout === 'scatter' ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="layout = 'scatter'" aria-label="Scatter" data-title-tip="Scatter: one measure across, one down"><i class="ph ph-chart-scatter text-lg"></i></button>
+        <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" x-show="layout === 'swarm'" :class="sized ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="sized = !sized" aria-label="Size by freedom" data-title-tip="Size: larger words are in fewer files"><i class="ph ph-text-aa text-lg"></i></button>
+        <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" :class="tools ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="tools = !tools; close()" aria-label="Measures" data-title-tip="Choose what to plot" data-at="measures"><i class="ph ph-sliders-horizontal text-lg"></i></button>
       </div>
       <div x-show="tools" x-transition.opacity.duration.150ms class="w-72 max-w-[calc(100vw-2rem)] bg-base-100 border border-base-300 rounded-box shadow-xl p-3 space-y-3 text-sm">
         <template x-for="[slot, name] in (layout === 'scatter' ? [['x', 'Across'], ['y', 'Down']] : [['x', 'Along']])" :key="slot">
