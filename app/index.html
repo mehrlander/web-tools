@@ -4681,22 +4681,13 @@ function app(){ return {
   // repo (the registry itself, which is the store) and because a published
   // record is addressed by a blob sha, so a pass re-reads only what moved.
   //
-  // Cost, measured against the store as of 2026-08-05: one trees call, then one
-  // blob read per stale record. Cold that is ~40 reads; warm it is the day's
-  // handful plus the live session's own record, which is republished on every
-  // Stop and so is always stale by design.
-  //
-  // Throttled shorter than the activity crawl and longer than nothing, since
-  // sessions accrue while you are not looking. See lib/kits/repo-sessions-cache.js
-  // and web-tools-private/sessions/README.md.
-  //
-  // 15 MINUTES, down from 3 hours. This crawl never had the activity crawl's
-  // problem: it is incremental by blob sha, so a pass over a store where
-  // nothing moved is ONE tree read and no blob reads at all. The old 3 hours
-  // was set to sit beneath a 12-hour sibling rather than to ration anything
-  // here, and with the sibling at 30 minutes it had no reason left to be long.
-  // Records land continuously (the live session's own record rewrites on every
-  // Stop), so this is the cache that most rewards being asked often.
+  // The browser runs this crawl only on Refresh. The Gemini daemon and the
+  // Actions job keep the cache current (node/sessions-crawl.mjs, reading blobs
+  // from a local clone), and an arrival reads what they committed: see
+  // refreshSessionsCache. The cost that ended the arrival crawl, measured on
+  // 2026-12-07: a store of 2,271 records and 820 shard files (851 MB), where a
+  // moving sharded record is reread whole, and standing sessions keep several
+  // such records moving at all times.
   SESSIONS_FETCH_POOL: 6,        // record blobs read at once
   SESSIONS_MAX_FETCH: 120,       // records read per crawl; the rest wait for the next
   _sessionsCheckKey: 'wt:sessionsCacheCheckedAt',
@@ -4715,11 +4706,22 @@ function app(){ return {
     // the same cache race each other into a 409 on the registry branch. A
     // second call joins the crawl in flight instead.
     if (this._sessionsCrawl) return this._sessionsCrawl;
+    // An arrival never crawls. The Gemini daemon and the Actions job rebuild
+    // state/sessions.json from a local clone every 15 to 30 minutes, so a
+    // browser crawl only repeats their work, and with standing sessions
+    // rewriting their records the listing moves on nearly every arrival: each
+    // pass reread every shard of the moving records, hundreds of megabytes,
+    // enough to crash Safari on a phone. Unforced, the answer is the cache as
+    // committed, which the caller confirms with one directory listing. Refresh
+    // still forces a crawl, because a tap has to mean go and look.
+    //
+    // Stamped, because that confirmation is this pass's check: unstamped, the
+    // freshness rule would read every arrival as a check that never ran and
+    // come due again at once. A failed confirmation still reports as failed,
+    // since noteCheck also requires the result to carry no error.
     if (!force){
-      try {
-        const last = +localStorage.getItem(this._sessionsCheckKey) || 0;
-        if (Date.now() - last < this.CRAWL_FLOOR_MS) return { skipped: true };
-      } catch {}
+      try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
+      return { skipped: true, reason: 'the daemon keeps this cache; an arrival reads it' };
     }
     this._sessionsCrawl = this._crawlSessions(force);
     try { return await this._sessionsCrawl; } finally { this._sessionsCrawl = null; }
