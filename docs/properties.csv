@@ -421,3 +421,15 @@ harness-limits,retired,recorded,,counted,column,yes,,,value,the date the limit w
 harness-limits,basis,recorded,,counted,column,yes,observed;documented,,label,"how the limit is known: measured in a session, or stated by the platform documentation"
 harness-limits,evidence,recorded,,value,column,yes,,,locator,where the observation is recorded
 harness-limits,prose,recorded,,counted,column,yes,,,locator,"the document that keeps the reasoning, workaround or incident a row cannot hold"
+new-material,merged,recorded,,value,column,yes,,,value,"the date the pull request merged, YYYY-MM-DD, from GitHub"
+new-material,line,recorded,,value,column,yes,,,value,"the pull request guide's ""What this PR does"" sentence, copied at merge; the same on every row of one pull request"
+new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry record in web-tools-private tracker/inquiries/ the change answers; blank where none does
+new-material,look,recorded,,counted,column,yes,,,locator,"a look link to the unit in the app, where one was made; blank otherwise"
+new-material,session,recorded,,value,column,yes,,,label,the Claude Code session id of the pull request's newest Claude-Session trailer
+new-material,confirmed,recorded,,value,column,yes,,,label,the id of the session that kept the row after reading the derived candidates
+hop-addresses,address,recorded,,value,column,yes,,,locator,"a representative address of the shape, relative to the site root: path, query and fragment as handed over, with fixture values that resolve from this checkout and a web-tools-private checkout beside it"
+hop-addresses,provenance,recorded,,value,column,yes,,,value,"what hands the address over: its glyph, the caption or skill that writes it, and whether it is still written or only still lands"
+hop-addresses,redirect,recorded,,value,column,yes,,,label,"when the page leaves its own address: none, never; load, before drawing, from the address alone; data, after reading data the address names; close, only when the reader closes the page's deck"
+hop-addresses,expect_loads,recorded,,value,column,yes,,,value,"the top-level document loads the address should cost, counting the first; the hop script flags a row that costs more"
+hop-addresses,expect_final,recorded,,value,column,yes,,,locator,"where the address should land, relative to the site root; compared on path and query, and on the fragment only when this names one"
+hop-addresses,note,recorded,,counted,column,yes,,,value,"the code that moves the reader, and when it fires; blank where the page never leaves"

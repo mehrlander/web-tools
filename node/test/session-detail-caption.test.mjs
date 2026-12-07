@@ -19,12 +19,14 @@ const HOOKS_JSON = JSON.parse(
 const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
 const SESSION = 'f701fa79-e1c0-5997-b6c3-709182f8e137';
 // The ✍️ link: the app's Calls view on Docs, holding the session's calls.
-const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79';
+const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79';
 // The 💬 link: the turn page at an ask's instant, the session's own by default.
 const TURN = (at, id = 'f701fa79') => PAGES + 'turn.html#id=' + id + '&at=' + at;
 // The closing mark: the Sessions program's emoji, linking its page.
 const MARK = '[🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)';
 const SESSIONS = { name: 'sessions', emoji: '🎙️' };  // the declaration the mark reads
+// The 🌿 mark: the app's Branches view as a deck on the session's branches.
+const DECK = (...specs) => `[🌿${specs.length}](https://mehrlander.github.io/web-tools/app/?view=branches&branches=${specs.join(',')})`;
 const GAP = ' \u00a0';  // between two code spans; one space between any other two parts
 const CLOSE = 'Close the reply with that line, unchanged, as its session detail caption.';
 const WAKE = '<task-notification>\n<task-id>a1</task-id>';  // a prompt that is not the owner's, of no kind it names
@@ -72,7 +74,7 @@ function scratch({ archive = true } = {}) {
     return execFileSync('python3', [HOOK], {
       input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', transcript_path: transcript,
         session_id: SESSION, cwd: root, ...payload }),
-      env: { ...ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '',
+      env: { ...ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '', SESSION_RENDER_LINKS_NO_GH: '1',
         SESSION_CAPTION_NOW: String(NOW / 1000), OWNER_TZ: 'America/Los_Angeles',
         WEB_TOOLS_PROGRAMS: path.join(dir, 'programs.json'), ...env },
       encoding: 'utf8',
@@ -135,10 +137,10 @@ test('the line: the count as the turn link, then the context, the clock, the age
     checkout(s.root, 'app', { changed: 1 });
     const out = s.run([typed('It is a new day.', ago(26 * HOUR + 30 * MIN)), reply(120_000),
       typed('Ok go ahead.'), reply(815_600)], { prompt: 'What next?' });
-    assert.equal(caption(out), `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\``, 'changed files that are not docs show nothing');
+    assert.equal(caption(out), `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\` ${DECK('acme/app@claude/work')}`, 'changed files that are not docs show no ✍️');
     doc(checkout(s.root, 'docs-app'), 'docs/guide.md');
     assert.equal(caption(s.run(null, { prompt: 'And now?' })),
-      `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\` [✍️1](${CALLS})`);
+      `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\` [✍️1](${CALLS}) ${DECK('acme/app@claude/work', 'acme/docs-app@claude/work')}`);
   } finally { s.done(); }
 });
 
@@ -161,7 +163,7 @@ function call(root, slug, { kind = 'documentation', file, status = 'open', creat
     created: created || '2026-11-14T10:00:00+00:00' }));
 }
 
-test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Calls view', () => {
+test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Docs view', () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];
@@ -171,10 +173,10 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     assert.equal(waiting(0), undefined, 'no docs: changed files that are not documentation show nothing');
 
     doc(app, 'docs/guide.md');
-    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Calls view');
+    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Docs view');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md' });
-    assert.equal(waiting(2), `[✍️1](${CALLS}&call=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');
+    assert.equal(waiting(2), `[✍️1](${CALLS}&item=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md', status: 'closed' });
     assert.equal(waiting(3), undefined, 'a closed call signs it off');
@@ -187,7 +189,7 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     call(s.root, 'skill-elsewhere', { file: 'acme/lib:skills/x/SKILL.md', status: 'closed' });
     call(s.root, 'skill-other-session', { file: 'acme/app:skills/x/SKILL.md', status: 'closed', session: 'a0000001' });
     call(s.root, 'merge-1', { kind: 'merge', status: 'open', created: '2026-11-14T01:00:00+00:00' });
-    assert.equal(waiting(4), `[✍️2](${CALLS}&call=f701fa79-other-new)`,
+    assert.equal(waiting(4), `[✍️2](${CALLS}&item=f701fa79-other-new)`,
       'mixed: the latest call for a path decides, another repo\'s or session\'s does not cover it, and the link is the first open documentation call');
   } finally { s.done(); }
 });
@@ -200,7 +202,7 @@ test('✍️ counts an open call on a path the test does not take for documentat
     const app = checkout(s.root, 'app', { changed: 1 });
     doc(app, 'notes/dump/raw.md');
     call(s.root, 'raw-words', { file: 'acme/other@claude/work:notes/dump/raw.md' });
-    assert.equal(waiting(0), `[✍️1](${CALLS}&call=f701fa79-raw-words)`, 'an open call waits, whatever its path');
+    assert.equal(waiting(0), `[✍️1](${CALLS}&item=f701fa79-raw-words)`, 'an open call waits, whatever its path');
 
     call(s.root, 'raw-words', { file: 'acme/other@claude/work:notes/dump/raw.md', status: 'closed' });
     for (const p of ['docs/guide.md', 'skills/default/guide.md']) {
@@ -220,7 +222,7 @@ test('without the archive there is no ✍️', () => {
   const s = scratch({ archive: false });
   try {
     doc(checkout(s.root, 'app'), 'docs/guide.md');
-    assert.match(caption(s.run([typed('one'), reply(50_000)])), / `5m`$/);
+    assert.match(caption(s.run([typed('one'), reply(50_000)])), / `5m` \[🌿1\]\([^)]*\)$/);
   } finally { s.done(); }
 });
 
@@ -373,20 +375,20 @@ test('with the archive checked out the count links the turn page, wherever the s
   try {
     const entries = [typed('one'), reply(50_000)];
     const app = checkout(s.root, 'app', { changed: 1 });
-    assert.match(caption(s.run(entries)), /^🌿/, 'no archive yet');
+    assert.match(caption(s.run(entries)), /^🗨️/, 'no archive yet');
     // Two folders down from the scratch folder, where the search does not look.
     const far = path.join(s.dir, 'far', 'away');
-    assert.match(caption(s.run(entries, {}, { SESSIONS_STORE: path.join(far, 'sessions') })), /^🌿/, 'a named store that is not there');
+    assert.match(caption(s.run(entries, {}, { SESSIONS_STORE: path.join(far, 'sessions') })), /^🗨️/, 'a named store that is not there');
     store(far);
-    assert.match(caption(s.run(entries)), /^🌿/, 'and not found unnamed');
+    assert.match(caption(s.run(entries)), /^🗨️/, 'and not found unnamed');
     assert.equal(caption(s.run(entries, {}, { SESSIONS_STORE: path.join(far, 'sessions') })),
-      `💬[1](${TURN(ago(5 * MIN))}) \`50k\` \`5m\``, 'named by SESSIONS_STORE');
+      `💬[1](${TURN(ago(5 * MIN))}) \`50k\` \`5m\` ${DECK('acme/app@claude/work')}`, 'named by SESSIONS_STORE');
     store(path.join(s.root, 'private'));
     assert.match(caption(s.run(entries)), /^💬\[1\]\(/, 'a child of the root');
     assert.match(caption(s.run(entries, { cwd: app.repo }, { CLAUDE_PROJECT_DIR: app.repo })), /^💬\[1\]\(/, 'a sibling of the root');
     writeFileSync(path.join(s.root, 'private', 'sessions', 'tools', 'on-stop.sh.off'), '');
     rmSync(path.join(s.root, 'private', 'sessions', 'tools', 'on-stop.sh'));
-    assert.match(caption(s.run(entries)), /^🌿/, 'a declared store without its runner is not the archive');
+    assert.match(caption(s.run(entries)), /^🗨️/, 'a declared store without its runner is not the archive');
   } finally { s.done(); }
 });
 
@@ -398,12 +400,12 @@ test('without the archive the count links the branch page of the current checkou
     const app = checkout(s.root, 'app', { changed: 1 });
     const lib = checkout(s.root, 'lib', { changed: 2, branch: 'claude/busy-bell' });
     assert.equal(caption(s.run(entries)),
-      `🌿[1](${PAGES}branch.html#gh=acme/lib@claude/busy-bell) \`50k\` \`5m\``,
+      `🗨️[1](${PAGES}branch.html#gh=acme/lib@claude/busy-bell) \`50k\` \`5m\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`,
       'from above the checkouts, the one with the most files changed');
     assert.equal(caption(s.run(entries, { cwd: path.join(app.repo, 'src') })),
-      `🌿[1](${PAGES}branch.html#gh=acme/app@claude/work) \`50k\` \`5m\``, 'the one the working directory is in');
+      `🗨️[1](${PAGES}branch.html#gh=acme/app@claude/work) \`50k\` \`5m\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`, 'the one the working directory is in');
     lib.git('checkout', '-q', '--detach');
-    assert.match(caption(s.run(entries)), /^🌿\[1\]\(\S+branch\.html#gh=acme\/lib\) /, 'a detached HEAD names no branch');
+    assert.match(caption(s.run(entries)), /^🗨️\[1\]\(\S+branch\.html#gh=acme\/lib\) /, 'a detached HEAD names no branch');
   } finally { s.done(); }
 });
 
@@ -414,7 +416,7 @@ test('after a Bash call it speaks only when the ✍️ count moved, and asks git
     doc(app, 'docs/a.md');
     const bash = (more = {}) => s.run(null, { hook_event_name: 'PostToolUse', tool_name: 'Bash', prompt: undefined, ...more });
     assert.equal(caption(s.run([typed('one'), reply(50_000)], { prompt: 'two' })),
-      `💬[2](${TURN(SUBMIT)}) \`50k\` \`5m\` [✍️1](${CALLS})`);
+      `💬[2](${TURN(SUBMIT)}) \`50k\` \`5m\` [✍️1](${CALLS}) ${DECK('acme/app@claude/work')}`);
     appendFileSync(s.transcript, typed('two') + '\n' + reply(60_000) + '\n');
     assert.equal(bash(), '', 'nothing moved');
 
@@ -430,7 +432,7 @@ test('after a Bash call it speaks only when the ✍️ count moved, and asks git
     doc(app, 'docs/b.md');
     assert.equal(bash({ agent_id: 'a1' }), '', 'a subagent\'s Bash call is passed over');
     assert.equal(caption(bash(), 'PostToolUse'),
-      `💬[2](${TURN(ago(5 * MIN))}) \`60k\` \`5m\` [✍️2](${CALLS})`, 'a commit of a doc moved the count');
+      `💬[2](${TURN(ago(5 * MIN))}) \`60k\` \`5m\` [✍️2](${CALLS}) ${DECK('acme/app@claude/work')}`, 'a commit of a doc moved the count');
     assert.equal(bash(), '', 'said once');
 
     app.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -440,13 +442,38 @@ test('after a Bash call it speaks only when the ✍️ count moved, and asks git
   } finally { s.done(); }
 });
 
+test('🌿 counts the branches ahead of main, links their deck, and leaves out one whose pull request merged', () => {
+  const s = scratch();
+  try {
+    const entries = [typed('one'), reply(50_000)];
+    const deck = (i) => caption(s.run(entries, { session_id: 'deck-' + i })).match(/\[🌿\d+\]\([^)]*\)/)?.[0];
+    const app = checkout(s.root, 'app');
+    checkout(s.root, 'quiet', { branch: '' });
+    assert.equal(deck(0), undefined, 'a branch with nothing origin/main lacks, and a checkout on main: no mark');
+    app.commit('work', 1);
+    assert.equal(deck(1), DECK('acme/app@claude/work'), 'after ✍️, one branch');
+    const lib = checkout(s.root, 'lib', { changed: 1, branch: 'claude/busy-bell' });
+    assert.equal(deck(2), DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell'), 'two branches, one deck');
+
+    const cache = path.join(s.dir, 'session-render-links', 'merged.json');
+    mkdirSync(path.dirname(cache), { recursive: true });
+    const head = lib.git('rev-parse', 'HEAD').trim();
+    writeFileSync(cache, JSON.stringify({ 'acme/lib@claude/busy-bell': { head, merged: true, at: 0 } }));
+    assert.equal(deck(3), DECK('acme/app@claude/work'), 'a merged verdict for the head leaves the branch out');
+    lib.commit('more', 1);
+    assert.equal(deck(4), DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell'), 'a commit since the merge brings it back');
+    writeFileSync(cache, '{not json');
+    assert.equal(deck(5), DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell'), 'an unreadable cache counts every branch');
+  } finally { s.done(); }
+});
+
 test('a Bash call with no caption printed yet prints one', () => {
   const s = scratch();
   try {
     checkout(s.root, 'app', { changed: 1 });
     writeFileSync(s.transcript, [typed('one'), reply(50_000)].join('\n') + '\n');
     const bash = () => s.run(null, { hook_event_name: 'PostToolUse', tool_name: 'Bash', prompt: undefined });
-    assert.equal(caption(bash(), 'PostToolUse'), `💬[1](${TURN(ago(5 * MIN))}) \`50k\` \`5m\``);
+    assert.equal(caption(bash(), 'PostToolUse'), `💬[1](${TURN(ago(5 * MIN))}) \`50k\` \`5m\` ${DECK('acme/app@claude/work')}`);
     assert.equal(bash(), '');
   } finally { s.done(); }
 });

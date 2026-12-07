@@ -1,8 +1,9 @@
-// skills/hooks/inquiry-pending.py: the SessionStart hook that names the draft
-// inquiry records the current session leads. Both halves are asserted: one
-// line per draft whose lead: is this session, whichever web-tools checkout
-// holds it, and silence for an open record, another session's draft, a
-// session with no cloud id, and a root with no checkout.
+// skills/hooks/inquiry-pending.py: the SessionStart hook that names the
+// inquiry records waiting on the current session. Both halves are asserted:
+// one line per draft whose lead: is this session and per open record whose
+// Next: names it, whichever web-tools checkout holds them, capped with a
+// "+N more" tail; and silence for another session, a session with no cloud
+// id, a root with no checkout, and an unreadable record.
 //
 // Driven as a subprocess with a built tree: the hook's contract is
 // (CLAUDE_PROJECT_DIR and CLAUDE_CODE_REMOTE_SESSION_ID in, stdout out,
@@ -10,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { repoRoot } from '../repo-root.mjs';
@@ -39,8 +40,10 @@ const checkout = (dir, recs) => {
   mkdirSync(path.join(dir, 'tracker', 'inquiries'), { recursive: true });
   for (const [id, status, lead] of recs) writeFileSync(path.join(dir, 'tracker', 'inquiries', `${id}.md`), record(id, status, lead));
 };
+const programs = path.join(mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-programs-')), 'programs.json');
+writeFileSync(programs, JSON.stringify({ programs: [{ name: 'alpha', session: 'session_04Prog' }] }));
 const run = (root, remote) => execFileSync('python3', [HOOK], {
-  env: { ...process.env, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: remote, INQUIRY_PENDING_TODAY: '2026-12-02' },
+  env: { ...process.env, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: remote, INQUIRY_PENDING_TODAY: '2026-12-02', WEB_TOOLS_PROGRAMS: programs },
   encoding: 'utf8', input: '{"session_id":"0a1b2c3d-0000"}',
 }).trim();
 
@@ -52,14 +55,33 @@ checkout(path.join(root, 'web-tools'), [
   ['taken-cccccc', 'open', 'session_01Lead'],
 ]);
 
-test('a draft this session leads is named in one line', () => {
+test('a draft this session leads, and an open record whose Next: names its lead, are each named in one line', () => {
   assert.equal(run(root, 'cse_01Lead'),
     'Draft inquiry you lead, not yet taken up: tracker/inquiries/mine-aaaaaa.md, "Question mine-aaaaaa" '
-    + '(last log entry 2026-11-28, 4 days ago). Take it up and set status: open, per the inquiries skill.');
+    + '(last log entry 2026-11-28, 4 days ago). Take it up and set status: open, per the inquiries skill. '
+    + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=mine-aaaaaa\n'
+    + 'Inquiry step naming you: tracker/inquiries/taken-cccccc.md, "Question taken-cccccc". '
+    + 'Goal: a test record. Next: the lead takes it up. Take the step, or a better one toward the Goal. '
+    + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=taken-cccccc');
 });
 
 test('the checkout may be the project root itself', () => {
   assert.match(run(path.join(root, 'web-tools'), 'cse_01Lead'), /mine-aaaaaa/);
+});
+
+test('a program\'s standing session is named by its program, and the lines stop at six with a +N more tail', () => {
+  const many = path.join(tmp, 'many');
+  const d = path.join(many, 'tracker', 'inquiries');
+  mkdirSync(d, { recursive: true });
+  for (let i = 0; i < 8; i++) {
+    const id = `step${i}-aaaaaa`;
+    writeFileSync(path.join(d, `${id}.md`), record(id, 'open', 'session_09Other')
+      .replace('Next: the lead takes it up.', 'Next: the Alpha standing session lands it.'));
+  }
+  const lines = run(many, 'cse_04Prog').split('\n');
+  assert.equal(lines.length, 6);
+  assert.match(lines[0], /^Inquiry step naming you: tracker\/inquiries\/step0-aaaaaa\.md, .*Next: the Alpha standing session lands it\./);
+  assert.equal(lines[5], '+3 more; `inquiry_check.py pending cse_04Prog` lists them all.');
 });
 
 test('silent for another session, no cloud id, or no checkout', () => {
@@ -68,4 +90,22 @@ test('silent for another session, no cloud id, or no checkout', () => {
   const empty = path.join(tmp, 'empty');
   mkdirSync(empty);
   assert.equal(run(empty, 'cse_01Lead'), '');
+});
+
+test('silent and exit 0 when a record cannot be parsed or the programs file is unreadable', () => {
+  const bad = path.join(tmp, 'bad');
+  mkdirSync(path.join(bad, 'tracker', 'inquiries'), { recursive: true });
+  writeFileSync(path.join(bad, 'tracker', 'inquiries', 'broken-aaaaaa.md'), Buffer.from([0xff, 0xfe, 0x00]));
+  const out = execFileSync('python3', [HOOK], {
+    env: { ...process.env, CLAUDE_PROJECT_DIR: bad, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Lead', WEB_TOOLS_PROGRAMS: path.join(bad, 'missing.json') },
+    encoding: 'utf8', input: '',
+  });
+  assert.equal(out, '');
+});
+
+test('hooks.json runs the hook at startup, resume and after a compaction, under a 5 s timeout', () => {
+  const conf = JSON.parse(readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
+  const entry = conf.hooks.SessionStart.find((e) => e.hooks.some((h) => h.command.includes('inquiry-pending.py')));
+  assert.equal(entry.matcher, 'startup|resume|compact');
+  assert.equal(entry.hooks[0].timeout, 5);
 });

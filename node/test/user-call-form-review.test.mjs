@@ -112,7 +112,7 @@ test('a run\'s card names each trip\'s peeve, quotes it, says how it was answere
   assert.equal(trips.length, 2);
   const name = trips[0].querySelector('[data-trip-name]');
   assert.equal(name.textContent, 'Vague writing');
-  assert.ok(name.href.endsWith('/skills/peeves/peeves.md#vague-writing--p05'), name.href);
+  assert.ok(name.href.endsWith('/app/?view=map&tab=peeves&peeve=P05'), name.href);
   assert.equal(trips[0].querySelector('[data-trip-quote]').textContent, 'with no base, the default branch');
   assert.equal(trips[0].querySelector('[data-trip-answer]').dataset.tripAnswer, 'changed');
   assert.equal(trips[1].querySelector('[data-trip-answer]').dataset.tripAnswer, 'kept');

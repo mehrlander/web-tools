@@ -3,7 +3,7 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
     `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
@@ -34,10 +34,15 @@ holding the session's calls. The changed ones are the files changed against main
 (`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
 are the checkout the project root is in and each folder directly under the
 root that holds a .git, that are documentation, by governing-docs.py beside
-this file (the test warn-governing-docs.sh applies). A
+this file (the test warn-governing-docs.sh applies). After ✍️,
+🌿2 counts the session's branches and links the app's Branches view as a swipe
+deck on them; the count, the deck and the merged-branch rule are
+python/session-render-links.py's branch_mark(), loaded from the repository
+this plugin is a folder of, which asks git and never GitHub (its docstring, THE
+MERGED CACHE). Where that script is absent or fails, the mark is left off. A
 zero count is left off, and so is a part the transcript cannot supply: the time
 before any owner message, the context before any response. The line closes,
-after ✍️, with the Sessions program's emoji (🎙️, its `emoji` in the
+after those, with the Sessions program's emoji (🎙️, its `emoji` in the
 declarations below) linking PROGRAM below, so that every line ends on the
 same mark; ‹⋯› as a code span stands in where the program has no emoji.
 
@@ -62,8 +67,8 @@ is not. ✍️ counts the paths whose latest call is open, whether or not the te
 above takes the path for documentation, and the changed documents no call
 names; documents with the same text in one checkout count once, so a copy the
 commit hook writes from its source goes with it. The ✍️ links the first open
-documentation call in the Calls view,
-`app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`, or with none
+documentation call in the Docs view's Held tab,
+`app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
 open that view without `call`. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
@@ -118,9 +123,10 @@ out, found as session-record.sh finds it: a checkout among the project root,
 its children and its siblings whose .web-tools.json declares "sessions" and
 whose store holds tools/on-stop.sh, or SESSIONS_STORE, whose checkout is the
 nearest folder above it holding a .git. Without one the count
-links the 🌿 branch page of the current checkout instead: the one the working
-directory is in or, with that directory above the checkouts, the one with the
-most files changed. With no checkout to link either, the count stands alone.
+links the branch page of the current checkout instead, under 🗨️ rather than
+💬 (not 🌿, which is the branch mark's alone): the one the working directory is
+in or, with that directory above the checkouts, the one with the most files
+changed. With no checkout to link either, the count stands alone.
 
 WHEN IT SPEAKS. On UserPromptSubmit, always. On PostToolUse only when the ✍️
 count differs from the one it last printed, so that a reply made after a
@@ -151,7 +157,7 @@ import time
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
-CALLS = "https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs"
+CALLS = "https://mehrlander.github.io/web-tools/app/?view=docs"
 PROGRAMS = os.path.join("~", ".claude", "plugins", "marketplaces", "web-tools", ".web-tools.json")
 PILL_GAP = " \u00a0"
 TAIL = 400_000
@@ -192,15 +198,31 @@ def save(path, state):
 
 # ── The program session ─────────────────────────────────────────────────────
 
-def declarations(environ):
-    """The program declarations, or [] where they cannot be read."""
-    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
+def _read_programs_file(path):
     try:
         with open(path, encoding="utf-8") as fh:
             programs = json.load(fh).get("programs") or []
     except (OSError, ValueError, AttributeError):
         return []
     return [program for program in programs if isinstance(program, dict)]
+
+
+def declarations(environ):
+    """The program declarations, or [] where they cannot be read."""
+    override = environ.get("WEB_TOOLS_PROGRAMS")
+    if override:
+        return _read_programs_file(os.path.expanduser(override))
+    merged = _read_programs_file(PROGRAMS)
+    seen = {p.get("name") for p in merged if p.get("name")}
+    arch = archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    if arch:
+        for p in _read_programs_file(os.path.join(arch, ".web-tools.json")):
+            name = p.get("name")
+            if not name or name not in seen:
+                if name:
+                    seen.add(name)
+                merged.append(p)
+    return merged
 
 
 def standing(environ):
@@ -499,6 +521,16 @@ def archive(root):
             folders += [os.path.join(base, name) for name in sorted(os.listdir(base))]
         except OSError:
             pass
+    estate = ""
+    if os.path.basename(root) == "main" and parent not in ("", os.sep, ".", root):
+        estate = os.path.dirname(parent)
+    elif os.path.basename(parent) == "worktrees":
+        estate = os.path.dirname(os.path.dirname(parent))
+    if estate and estate not in ("", os.sep, ".", root, parent):
+        try:
+            folders += [os.path.join(estate, name, "main") for name in sorted(os.listdir(estate))]
+        except OSError:
+            pass
     for folder in folders:
         try:
             with open(os.path.join(folder, ".web-tools.json"), "rb") as fh:
@@ -691,6 +723,21 @@ def branch_page(repos, counts, cwd):
     return f"{PAGES}branch.html#gh={slug.group(1)}/{slug.group(2)}" + (f"@{branch}" if branch else "")
 
 
+def branch_mark(root):
+    """The 🌿N mark, from session-render-links.py's branch_mark(), or "" on
+    any failure or where that script is not beside this plugin."""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir,
+                          "python", "session-render-links.py")
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_session_render_links", os.path.normpath(script))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.branch_mark(root)
+    except Exception:
+        return ""
+
+
 KILO, DAY, HOUR, MINUTE = "k", "d", "h", "m"
 
 
@@ -790,7 +837,7 @@ def main():
     else:
         url = branch_page(repos, counts, str(payload.get("cwd") or root))
         if url:
-            glyph = "🌿"
+            glyph = "🗨️"
     shown = counted(count, started_by(event, payload))
     parts = [f"{glyph}[{shown}]({url})" if url else f"{glyph}{shown}"]
     if context:
@@ -799,8 +846,11 @@ def main():
         parts.append(f"`{elapsed(age)}`")
     if waiting:
         short = session[:8]
-        calls = f"{CALLS}&session={short}" + (f"&call={short}-{call}" if call else "")
+        calls = f"{CALLS}&session={short}" + (f"&item={short}-{call}" if call else "")
         parts.append(f"[✍️{waiting}]({calls})")
+    deck = branch_mark(root)
+    if deck:
+        parts.append(deck)
     parts.append(closing(os.environ))
 
     news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""

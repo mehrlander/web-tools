@@ -45,7 +45,7 @@
     {
      "number": 1583,
      "title": "Docs held: skills/user-calls",
-     "head": "claude/docs/skills.user-calls",
+     "head": "docs/skills.user-calls",
      "draft": true,
      "updatedAt": "2026-12-03T19:48:58Z",
      "pages": [],
@@ -61,7 +61,7 @@
     {
      "number": 1579,
      "title": "Docs held: docs/envelopes",
-     "head": "claude/docs/docs.envelopes",
+     "head": "docs/docs.envelopes",
      "draft": true,
      "updatedAt": "2026-12-03T19:48:57Z",
      "pages": [],
@@ -79,7 +79,7 @@
     {
      "number": 1693,
      "title": "Docs held: skills/inquiries",
-     "head": "claude/docs/skills.inquiries",
+     "head": "docs/skills.inquiries",
      "draft": true,
      "updatedAt": "2026-12-03T19:48:23Z",
      "pages": [],

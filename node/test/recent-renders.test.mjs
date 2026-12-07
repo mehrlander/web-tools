@@ -1,4 +1,4 @@
-// kits/recent-renders.js and the FAB bottom panel's Recent tab (inquiry
+// kits/recent-renders.js and the FAB floor panel's Recent tab (inquiry
 // fab-sidebar-state-y2oe6d, question 10): rows from the activity cache's open
 // PRs, newest push first, pages before documents before data, generated files
 // left out; and a tap that hands the file to the showing rules.
@@ -11,6 +11,7 @@ import { repoRoot, makeWindow, startAlpine, tick, until } from './bootstrap.mjs'
 
 const win = {};
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/doc-kinds.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8'))(win);
 const R = win.RecentRenders;
 
@@ -55,7 +56,7 @@ test('every file docs/commit-rules.csv says the hook writes is a generated file 
 });
 
 test('the Recent tab reads the cache on opening, and a tap opens the showing rule\'s target', async () => {
-  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
   window.localStorage.setItem('ghToken', 'test-token');
   window.RecentRenders = R;
   const calls = [];
@@ -83,7 +84,7 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   Alpine.initTree(host);
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
-  d.openBottom('recent');
+  d.openFloor('recent');
   await until(() => d.recentAt, 'the Recent tab read the cache');
   assert.equal(d.bottom, 'recent');
   // One card per PR, newest push first; the fake lists docs/new.md for every PR.
@@ -93,8 +94,13 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
   assert.equal(calls.filter(c => c.includes('/files')).length, 3, 'one file list per PR, newest few only');
   await tick(3);
-  assert.equal(host.querySelectorAll('[data-fab-recent-up-next]').length, 1);
-  assert.equal(host.querySelectorAll('[data-fab-recent-card]').length, 2);
+  // On screen, a row per file and no pull request: no card, no strip.
+  const rows = d.recentBands.flatMap(b => b.rows);
+  assert.equal(new Set(rows.map(r => r.card.repo + ':' + r.path)).size, rows.length, 'a file changed on two branches is one row');
+  assert.equal(rows.map(r => r.at).join(), [...rows.map(r => r.at)].sort().reverse().join(), 'newest change first');
+  assert.equal(host.querySelectorAll('[data-fab-recent-row]').length, rows.length);
+  assert.equal(host.querySelectorAll('[data-fab-recent-card], [data-fab-recent-strip], [data-fab-recent-up-next]').length, 0);
+  assert.ok(host.querySelector('[data-fab-recent-band] h3'), 'the rows sit under a band heading');
   assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-recent]').textContent), 'no session id on screen');
 
   // The panel header's clock: the time, and the newest push's age, ticking
@@ -103,12 +109,27 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.ok(host.querySelector('[data-fab-clock-tick]'), 'the clock ticks while the panel is up');
   assert.match(clock.textContent, /last push \d+ (min|h|d) ago/);
   assert.match(clock.textContent, /\d{1,2}:\d{2}/);
-  d.closeBottom(); await tick(2);
+  // Under five minutes the age counts seconds, and the ring drains toward
+  // the next read, which the tick starts once RECENT_EVERY has passed.
+  d.recentCards = [...d.recentCards, { ...d.recentCards[0], number: 77, updatedAt: new Date(Date.now() - 134000).toISOString() }];
+  d.clockNow = Date.now(); await tick(2);
+  assert.match(clock.textContent, /last push 2 min 1[34] s ago/);
+  const ring = host.querySelector('[data-fab-recent-ring]');
+  assert.ok(ring && !ring.classList.contains('invisible'), 'the ring shows on the Recent view');
+  assert.ok(+ring.querySelector('[role=progressbar]').getAttribute('aria-valuenow') > 90, 'nearly full just after a read');
+  assert.match(ring.getAttribute('data-title-tip'), /^Next read of the activity cache in \d min \d+ s$/);
+  const reads = calls.filter(c => c.includes('activity.json')).length;
+  d.recentAt -= d.RECENT_EVERY; d.clockTick(); await tick(4);
+  assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'a due read happens on the tick');
+  d.clockTick(); await tick(2);
+  assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'and only once');
+  d.recentCards = d.recentCards.filter(c => c.number !== 77);
+  d.closeFloor(); await tick(2);
   assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops when it is put away');
 
   // A second open within the minute reads nothing.
-  d.closeBottom(); await tick(2); d.openBottom('recent'); await tick(3);
-  assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
+  d.closeFloor(); await tick(2); d.openFloor('recent'); await tick(3);
+  assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1);
 
   // A tap renders through the showing rules, and marks its card seen, so up
   // next moves on to the newest card still unseen.
@@ -123,33 +144,62 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.equal(d.recentOpened, card(2).key);
   assert.equal(d.recentNext.number, 1, 'with 2 and 9 rendered, 1 is up next');
 
-  // Inside the app, a document opens in the app's own file viewer at the
-  // branch, and a page goes through the address a dropped render link takes.
-  const pushed = [];
+  // INSIDE THE APP NOTHING LEAVES, and each button says so before the tap.
+  // The app answers where a link goes with the resolver a dropped link takes
+  // (kits/link-route.js, wired as app/index.html's linkRoute) and opens it
+  // with openLinkRoute, so the panel stays. One assertion per target kind:
+  // a document or data file, a page, a page declared as an app view, and a
+  // page off the app, which must leave and is drawn dashed with an arrow.
+  new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))();
+  const pushed = [], opened = [];
   const push = window.history.pushState.bind(window.history);
   window.history.pushState = (s, t, href) => { pushed.push(href); };
-  let restored = 0, dropped = '';
+  let restored = 0;
   window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() { restored++; },
-                   dropAddress(link) { dropped = link; return { href: '/app/?app=x', here: true }; } };
+                   linkRoute(text, gesture) { return window.LinkRoute.resolve(text, { loc: window.location, hub: 'mehrlander/web-tools',
+                     appViews: [], estate: [], branches: {}, gesture }); },
+                   async openLinkRoute(r) { opened.push(r); return true; } };
+  const button = (f) => [...host.querySelectorAll('[data-fab-recent-row] button')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
   try {
+    d.recentPlans = {}; await d._recentPlan(); await tick(3);
+    const plan = (n, f) => d.recentPlans[card(n).key + ':' + f];
+    // A document: the app's file view.
+    assert.equal(plan(2, 'docs/new.md').open, 'file');
+    assert.equal(button('docs/new.md').getAttribute('data-fab-stays'), 'yes');
     await d.openRecentFile(card(2), 'docs/new.md');
     assert.match(pushed[0], /\?ref=claude\/new&file=docs\/new\.md$/);
+    // A page: framed in the page area at its branch.
+    assert.equal(plan(2, 'pages/b.html').stays, true);
+    assert.equal(button('pages/b.html').getAttribute('data-fab-stays'), 'yes');
+    assert.equal(button('pages/b.html').querySelector('[data-fab-recent-leaves]').style.display, 'none', 'no arrow on a button that stays');
     await d.openRecentFile(card(2), 'pages/b.html');
-    assert.match(dropped, /toss-render\.html#gh=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
-    assert.equal(pushed[1], '/app/?app=x');
+    assert.match(opened[0].href, /\?app=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
+    // A page a repo declares as an app view (budget-drs's showing block).
+    assert.equal(plan(9, 'cem/x.html').stays, true);
+    await d.openRecentFile(card(9), 'cem/x.html');
+    assert.match(opened[1].href, /\?app=mehrlander\/budget-drs@claude\/mid:app\/view\/app\.html#view=cem$/);
+    // A hub page (the branch page) also opens through the resolver.
+    assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), true);
     d.recentGoPage(d.recentBranchPage(card(2)));
-    assert.match(dropped, /pages\/branch\.html#gh=mehrlander\/web-tools&pr=2$/);
-    assert.equal(restored, 3);
+    assert.match(opened[2].href, /\?app=mehrlander\/web-tools:pages\/branch\.html#gh=mehrlander\/web-tools&pr=2$/);
+    assert.equal(restored, 1, 'only the file view routed through restoreFromUrl');
     assert.equal(went.length, 2, 'none of these taps left the app');
   } finally { delete window.__app; window.history.pushState = push; }
+  // Off the app, a page with no renderer to re-address must leave: dashed,
+  // with the arrow, and a tip naming where it goes.
+  d.recentPlans = {}; await d._recentPlan(); await tick(3);
+  const leaving = button('pages/b.html');
+  assert.equal(leaving.getAttribute('data-fab-stays'), 'no');
+  assert.ok(leaving.classList.contains('border-dashed'));
+  assert.notEqual(leaving.querySelector('[data-fab-recent-leaves]').style.display, 'none');
+  assert.match(leaving.getAttribute('data-title-tip'), /^Leaves for another page/);
+  assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
 
-  // The sidebar's footer carries a button for the tab, which a second tap puts away.
-  d.closeBottom(); d.toggle(); await tick(3);
-  const btn = host.querySelector('[data-fab-footer-recent]');
-  assert.ok(btn, 'the footer has a Recent button');
-  btn.click(); await tick(3);
+  // The header's Recent pill opens the view.
+  d.closeFloor(); await tick(2); d.openFloor('front'); await tick(3);
+  host.querySelector('[data-fab-bottom-recent]').click(); await tick(3);
   assert.equal(d.bottom, 'recent');
-  btn.click(); await tick(3);
+  d.closeFloor(); await tick(2);
   assert.equal(d.bottom, '');
   window.GH = Real;
 });

@@ -221,9 +221,9 @@ test('dropping an app address pushes it and routes there, staging nothing', asyn
 
 test('a repo page opens as its app view, its fragment handed to the page', async () => {
   const { pushed, fire } = linked();
-  await fire('drop', linkEvt(ORIGIN + '/web-tools/pages/turn.html#id=01ab23cd&at=2026-12-02T17:55'));
+  await fire('drop', linkEvt(ORIGIN + '/web-tools/pages/turn.html#id=01ab23cd&turn=3'));
   assert.deepEqual(pushed,
-    ['/web-tools/app/?app=mehrlander/web-tools:pages/turn.html#id=01ab23cd&at=2026-12-02T17:55']);
+    ['/web-tools/app/?app=mehrlander/web-tools:pages/turn.html#id=01ab23cd&turn=3']);
 });
 
 // A render link names a page in its #gh=; the drop opens that page's app
@@ -450,7 +450,8 @@ test('the app contributes the header row and never a copy of the paste', () => {
   const labels = (shell.menu || []).map(m => m.label.toLowerCase());
   assert.equal(labels.some(l => l.includes('paste')), false,
     'the paste is built into the fab; a contributed copy would show twice');
-  assert.deepEqual(labels, ['hide the header']);
+  // The dock's row (app/index.html, DOCKS) follows: one per dockable view.
+  assert.deepEqual(labels, ['hide the header', 'dock']);
 });
 
 test('pasteAnywhere survives as the fab handle, since it is what the scan looks for', async () => {
@@ -578,7 +579,28 @@ test('a framed page hands a link drop to the app unless it keeps the drop', () =
     assert.equal(taken.length, 1, 'a prevented drop, a data-own-drop container and a field keep theirs');
     fire('drop', { dataTransfer: { types: ['Files'] } });
     assert.equal(taken.length, 1, 'files stay the page\'s');
+    // A zone that declares the kinds it takes keeps only those.
+    const zone = (kinds) => ({ tagName: 'DIV', closest: (sel) => (sel === '[data-own-drop]' ? { getAttribute: () => kinds } : null) });
+    fire('drop', { target: zone('files') });
+    assert.equal(taken.length, 2, 'a files-only zone lets a link drop through to the app');
+    fire('drop', { target: zone('files text') });
+    fire('drop', { target: zone('link') });
+    assert.equal(taken.length, 2, 'a zone that takes text or links keeps the link drop');
   } finally { console.info = info; }
+});
+
+// The cue grammar's matcher: data-own-drop kinds against dataTransfer.types.
+test('a zone takes the drags its data-own-drop names', () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  const link = { types: ['text/uri-list', 'text/plain'] }, file = { types: ['Files'] }, text = { types: ['text/plain'] };
+  assert.deepEqual([link, file, text].map(dt => shell.dropTakes('files', dt)), [false, true, false]);
+  assert.deepEqual([link, file, text].map(dt => shell.dropTakes('text', dt)), [true, false, true]);
+  assert.deepEqual([link, file, text].map(dt => shell.dropTakes('link', dt)), [true, false, false]);
+  assert.deepEqual([link, file, text].map(dt => shell.dropTakes('', dt)), [true, true, true], 'a bare attribute takes every drag');
+  const ev = (target, types) => ({ target, dataTransfer: { types } });
+  const field = { tagName: 'TEXTAREA', closest: () => null };
+  assert.equal(shell.dropClaimed(ev(field, ['text/plain'])), true, 'a field takes dragged text');
+  assert.equal(shell.dropClaimed(ev(field, ['Files'])), false, 'a field does not take a file');
 });
 
 // The FAB stays a drop target over a page that keeps its drops: the drag is
