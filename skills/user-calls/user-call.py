@@ -8,6 +8,8 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
     user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call
     user-call.py list [session] [--store D]               open user calls, newest first
     user-call.py held [--store D]                         open documentation calls on docs-held branches, by branch
+    user-call.py brief [session] [--store D]              open user calls in chat blocks: one per inquiry record,
+                                                          then one for calls naming none
     user-call.py edits --old A --new B                    a documentation call's edits, from two copies
     user-call.py edits --base REF FILE                    the same, from FILE against its text at REF
                                                           (of a list, FILE.json: one edit per entry whose
@@ -22,6 +24,9 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
                                                           those trips of that run
     user-call.py review DRAFT --kept [RUN.]N WHY          trip N of the latest run (or of RUN) set aside, and why
     user-call.py review DRAFT --note TEXT                 one line on the latest run: what the session did about it
+    user-call.py closure CALL MATTER [--json] [--store D] what a matter needs to land: the edits it covers, and
+                                                          every edit and code item their needs reach; CALL is a
+                                                          call id or a draft's path
 
 A documentation call's `review` is the peeves critic's runs on its document, in
 order; the contract's Review section states what a run and a trip hold. `review`
@@ -31,6 +36,17 @@ out the changes from it and marks the trips inside an edit still unanswered as
 changed. `add` refuses a call whose edits
 the critic's last run did not read, or with a trip left unanswered, maps each
 run's spans onto the call's edits, and drops the kept texts.
+
+A call's `inquiry_record` names the inquiry record it answers, as
+`<id>` or `<id>#<n>[,<n>...]`. `add` refuses one whose record is not in the
+store repo's tracker/inquiries/ on main, or whose question numbers are not
+numbered items of that record's `## Questions`.
+
+`brief` prints the open calls (of one session, given its short id) as one
+block per inquiry record, then a block for the calls naming none. With a
+session it first prints the session detail caption's ✍️ figure, counted by the
+caption hook's own function (skills/hooks/session-detail-caption.py, waiting);
+the changed documents no call names count only for the session running it.
 
 One open documentation call per document: `add` refuses a documentation call
 when another open documentation call names the same repo and path, on any
@@ -82,6 +98,11 @@ NOTE_KINDS = {"correct", "clarify"}
 TASK_REF = r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:(\S+/)?tracker/tasks/[a-z0-9-]+\.md"
 PR_REF = r"[^/\s]+/[^#\s]+#\d+"
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
+# A call's inquiry_record: an inquiry record's id, with the numbers of the
+# questions the call answers after a #.
+INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
+INQUIRIES = "tracker/inquiries"
+PRIVATE_REPO = "mehrlander/web-tools-private"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 
@@ -187,6 +208,12 @@ def check(c):
                 errs.append(f"edits[{i}].background and .proposal carry no links")
             else:
                 errs += notes(e.get("notes"), f"edits[{i}]")
+        n_edits = len(c.get("edits") or [])
+        for i, e in enumerate(c.get("edits") or []):
+            if isinstance(e, dict) and "needs" in e:
+                errs += needs_errors(e["needs"], f"edits[{i}]", i + 1, n_edits)
+        if "matters" in c:
+            errs += matters_errors(c["matters"], n_edits)
         if c.get("options"):
             errs.append("a documentation call has no options: each edit is answered on its card")
         if "review" in c:
@@ -261,6 +288,8 @@ def check(c):
         errs.append("views must read owner/repo@ref:path.json")
     if c.get("tree") is not None and not re.fullmatch(CHAIN_REF + r"\.json", str(c["tree"])):
         errs.append("tree must read owner/repo@ref:path.json")
+    if c.get("inquiry_record") is not None and not re.fullmatch(INQUIRY_RECORD, str(c["inquiry_record"])):
+        errs.append("inquiry_record must read <record id> or <record id>#<n>[,<n>...]")
     errs += shape(c)
     return errs
 
@@ -481,6 +510,159 @@ def shape(c):
                 if not isinstance(x, str) or not any(re.fullmatch(r, x) for r in (PR_REF, CALL_ID, TASK_REF)):
                     errs.append(f"depends_on {x!r} is a PR (owner/repo#n), a call id or a task path")
     return errs
+
+
+# A code item an edit needs on main: a pull request or a branch, and the path
+# in it the edit describes.
+CODE_REF = r"[^/\s]+/[^#@\s]+(#\d+|@[^:\s]+)"
+
+
+def edit_ref_errors(x, at, n_edits, self_n=None):
+    """An edit named by a need or a matter: {edit} in this call, or {call, edit}
+    in another call."""
+    k = x.get("edit")
+    if not isinstance(k, int) or isinstance(k, bool) or k < 1:
+        return [f"{at}.edit is an edit's number, counting from 1"]
+    if "call" in x:
+        if not re.fullmatch(CALL_ID, str(x["call"])):
+            return [f"{at}.call is another call's id, <session>-<slug>"]
+        return []
+    if k > n_edits:
+        return [f"{at}.edit {k} is past the call's {n_edits} edits"]
+    if k == self_n:
+        return [f"{at} names the edit it sits on"]
+    return []
+
+
+def part_errors(x, at, key="part"):
+    p = x.get(key)
+    if p is not None and not (isinstance(p, str) and 0 < len(p.strip()) <= 120 and "\n" not in p):
+        return [f"{at}.{key} is one line of 120 characters at most: the part of the edit meant"]
+    return []
+
+
+def needs_errors(needs, at, self_n, n_edits):
+    """An edit's `needs`: what it cannot land without. Each entry is another
+    edit ({edit} or {call, edit}, with `part` when only part of that edit is
+    needed) or code ({code, path}), with an optional `for` (the part of this
+    edit that needs it) and `why`."""
+    if not isinstance(needs, list) or not 1 <= len(needs) <= 12:
+        return [f"{at}.needs is a list of 1 to 12 entries"]
+    errs = []
+    for j, x in enumerate(needs):
+        w = f"{at}.needs[{j}]"
+        if not isinstance(x, dict):
+            errs.append(f"{w} is an object"); continue
+        if "code" in x:
+            if not re.fullmatch(CODE_REF, str(x["code"])) or not str(x.get("path") or "").strip():
+                errs.append(f"{w}: code is owner/repo#n or owner/repo@branch, with the path it needs on main")
+            elif "edit" in x or "call" in x or "part" in x:
+                errs.append(f"{w} names code or an edit, not both")
+        else:
+            errs += edit_ref_errors(x, w, n_edits, self_n) + part_errors(x, w)
+        errs += part_errors(x, w, "for")
+        if len(str(x.get("why") or "")) > 100:
+            errs.append(f"{w}.why is one clause, 100 characters at most")
+    return errs
+
+
+def matters_errors(matters, n_edits):
+    """A call's `matters`: what its edits address, each {id, title, covers},
+    covers naming edits whole or by `part`."""
+    if not isinstance(matters, list) or not 1 <= len(matters) <= 20:
+        return ["matters is a list of 1 to 20 entries"]
+    errs, seen = [], set()
+    for j, m in enumerate(matters):
+        w = f"matters[{j}]"
+        if not isinstance(m, dict):
+            errs.append(f"{w} is an object"); continue
+        mid = str(m.get("id") or "")
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", mid):
+            errs.append(f"{w}.id is a lowercase slug")
+        elif mid in seen:
+            errs.append(f"{w}.id {mid!r} is used twice")
+        seen.add(mid)
+        t = m.get("title")
+        if not (isinstance(t, str) and 0 < len(t.strip()) <= 80 and "\n" not in t):
+            errs.append(f"{w}.title is one line of 80 characters at most, in the owner's terms")
+        cov = m.get("covers")
+        if not isinstance(cov, list) or not cov:
+            errs.append(f"{w}.covers names at least one edit"); continue
+        for k, x in enumerate(cov):
+            if not isinstance(x, dict):
+                errs.append(f"{w}.covers[{k}] is an object"); continue
+            errs += edit_ref_errors(x, f"{w}.covers[{k}]", n_edits) + part_errors(x, f"{w}.covers[{k}]")
+    return errs
+
+
+def closure(c, matter_id, other=None):
+    """The edits and code a matter needs to land: the edits it covers, plus
+    every edit and code item their `needs` reach. A need with a `for` is
+    followed only when its edit is taken whole or by that same part; a need
+    with a `part` takes that part of the edit it names, else the whole edit. `other(call_id)` returns another
+    call, or None when it cannot be read. Returns {matter, edits, code,
+    unread}: edits as {call, edit, parts, via}, call None for this call, parts
+    [] for the whole edit."""
+    m = next((m for m in c.get("matters") or [] if m.get("id") == matter_id), None)
+    if m is None:
+        raise ValueError(f"the call has no matter {matter_id!r}; it has "
+                         + (", ".join(x.get("id", "?") for x in c.get("matters") or []) or "none"))
+    calls, got, code, unread = {None: c}, {}, [], []
+
+    def load(cid):
+        if cid not in calls:
+            calls[cid] = other(cid) if other else None
+            if calls[cid] is None:
+                unread.append(cid)
+        return calls[cid]
+
+    queue = [(x.get("call"), x["edit"], x.get("part"), f"matter {matter_id}") for x in m["covers"]]
+    while queue:
+        cid, k, part, via = queue.pop(0)
+        cid = None if cid == c.get("id") else cid
+        key = (cid, k)
+        have = got.get(key)
+        if have is not None:
+            if have["parts"] and (part is None or part not in have["parts"]):
+                have["parts"] = [] if part is None else have["parts"] + [part]
+            else:
+                continue
+        else:
+            got[key] = {"call": cid, "edit": k, "parts": [] if part is None else [part], "via": via}
+        src = load(cid)
+        es = (src or {}).get("edits") or []
+        if not 1 <= k <= len(es):
+            continue
+        whole = not got[key]["parts"]
+        for n in es[k - 1].get("needs") or []:
+            if n.get("for") is not None and not whole and n["for"] not in got[key]["parts"]:
+                continue
+            name = f"edit {k}" if cid is None else f"{cid} edit {k}"
+            if "code" in n:
+                hit = next((x for x in code if x["code"] == n["code"] and x["path"] == n["path"]), None)
+                if hit is None:
+                    code.append({"code": n["code"], "path": n["path"], "via": name})
+                elif name not in hit["via"].split(", "):
+                    hit["via"] += ", " + name
+            else:
+                queue.append((n.get("call", cid), n["edit"], n.get("part"), name))
+    order = sorted(got.values(), key=lambda x: (x["call"] or "", x["edit"]))
+    return {"matter": m, "edits": order, "code": code, "unread": unread}
+
+
+def closure_lines(r):
+    m = r["matter"]
+    out = [f"matter {m['id']}: {m['title']}"]
+    for x in r["edits"]:
+        name = f"edit {x['edit']}" if x["call"] is None else f"{x['call']} edit {x['edit']}"
+        part = "whole" if not x["parts"] else "part: " + "; ".join(x["parts"])
+        out.append(f"  {name} ({part}), from {x['via']}")
+    if r["code"]:
+        out.append("code that must be on main first:")
+        out += [f"  {x['code']} {x['path']}, needed by {x['via']}" for x in r["code"]]
+    for cid in r["unread"]:
+        out.append(f"unread: {cid}, so its edits' needs were not followed")
+    return out
 
 
 def flat(s):
@@ -1468,25 +1650,54 @@ def text_at(path, ref):
 
 
 # What a session writes on an edit, carried onto the same edit worked out again.
-CARRY = ("why", "background", "proposal", "notes")
+CARRY = ("why", "background", "proposal", "notes", "needs")
 
 
 def refresh_edits(draft, found):
     """The draft's edits as `found` (edits(), against the base), each keeping
-    what the session wrote on the edit with the same `from`. Returns the
+    what the session wrote on the edit with the same `from`, or else the same
+    `to` (the base moved under an edit the branch left alone). Returns the
     numbers of the old edits whose writing matched none and was dropped."""
     old = draft.get("edits") or []
-    by_from = {flat(e.get("from")): e for e in found}
-    dropped = []
+    by_from = {flat(e.get("from")): j for j, e in enumerate(found, 1)}
+    by_to = {flat(e.get("to")): j for j, e in enumerate(found, 1)}
+    dropped, moved = [], {}
     for k, e in enumerate(old, 1):
-        hit = by_from.get(flat(e.get("from")))
+        j = by_from.get(flat(e.get("from"))) or by_to.get(flat(e.get("to")))
         carry = {x: e[x] for x in CARRY if x in e}
-        if hit is not None:
-            hit.update(carry)
+        if j is not None:
+            found[j - 1].update(carry)
+            moved[k] = j
         elif carry:
             dropped.append(k)
     draft["edits"] = found
+    renumber(draft, moved)
     return dropped
+
+
+def renumber(draft, moved):
+    """After a regeneration, point each `needs` and `matters` entry naming an
+    edit of this call at that edit's new number, and drop entries whose edit
+    is gone (it landed, or no longer differs from the base). The session then
+    reassesses both, as the documentation skill's selective landing says."""
+    def keep(x):
+        if not isinstance(x, dict) or "call" in x or "code" in x or not isinstance(x.get("edit"), int):
+            return True
+        if x["edit"] not in moved:
+            return False
+        x["edit"] = moved[x["edit"]]
+        return True
+    for e in draft.get("edits") or []:
+        if "needs" in e:
+            e["needs"] = [x for x in e["needs"] if keep(x)]
+            if not e["needs"]:
+                del e["needs"]
+    if "matters" in draft:
+        for m in draft["matters"]:
+            m["covers"] = [x for x in m.get("covers") or [] if keep(x)]
+        draft["matters"] = [m for m in draft["matters"] if m["covers"]]
+        if not draft["matters"]:
+            del draft["matters"]
 
 
 def flag(argv, name):
@@ -1526,6 +1737,64 @@ def same_doc(c, calls, cid):
     return out
 
 
+def record_questions(text):
+    """The numbers of an inquiry record's questions, sorted: the numbered items at the
+    left margin of its `## Questions` section."""
+    m = re.search(r"^## Questions[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return sorted({int(n) for n in re.findall(r"^(\d+)\.\s", m.group(1), re.M)}) if m else []
+
+
+def record_errors(ref, read):
+    """Why a call's inquiry_record does not hold, given read(id) -> the
+    record's text or None; [] when it does."""
+    m = re.fullmatch(INQUIRY_RECORD, str(ref))
+    if not m:
+        return []
+    text = read(m.group(1))
+    if text is None:
+        return [f"inquiry_record {ref!r}: no record {INQUIRIES}/{m.group(1)}.md on main"]
+    asked = [int(n) for n in (m.group(2) or "").split(",") if n]
+    missing = [n for n in asked if n not in record_questions(text)]
+    if missing:
+        return [f"inquiry_record {ref!r}: {m.group(1)} has no question {', '.join(map(str, missing))} under ## Questions"]
+    return []
+
+
+def caption_hook():
+    """skills/hooks/session-detail-caption.py, loaded by path since its name is
+    hyphenated, so brief counts ✍️ with the hook's own functions."""
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "hooks" / "session-detail-caption.py"
+    spec = importlib.util.spec_from_file_location("session_detail_caption", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def brief_lines(calls, titles, page, waiting=None):
+    """The chat blocks for `brief`: the ✍️ figure when given, then one block per
+    inquiry record the open calls name, by id, and last the calls naming none.
+    `titles` maps a record id to its title; `page(id)` is a call's page."""
+    groups = {}
+    for c in sorted(calls, key=lambda c: c.get("created", ""), reverse=True):
+        if c.get("status") != "open":
+            continue
+        m = re.fullmatch(INQUIRY_RECORD, str(c.get("inquiry_record") or ""))
+        groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
+    out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
+    for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
+        head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
+                + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
+        out.append(head)
+        for c, qs in groups[rid]:
+            tail = f" (question{'s' if qs and ',' in qs else ''} {qs})" if qs else ""
+            out.append(f"- [⚖️ {c.get('question', c['id'])}]({page(c['id'])}) `{c.get('kind', 'decision')}`{tail}")
+        out.append("")
+    if not groups:
+        out.append("No open user calls.")
+    return out[:-1] if out and out[-1] == "" else out
+
+
 class Store:
     """The calls folder: `path` inside the checkout `repo`, read and written on origin/main."""
 
@@ -1541,14 +1810,25 @@ class Store:
             while not os.path.isdir(probe):   # the folder may not exist before the first call
                 probe = os.path.dirname(probe)
             top = git(probe, "rev-parse", "--show-toplevel").stdout.decode().strip()
-            return top, os.path.relpath(path, top)
+            rel = os.path.relpath(path, top)
+            if rel in (".", ""):   # the whole checkout is not a store, and reading it all can exhaust memory
+                sys.exit(f"user-call: --store {explicit} is the checkout's root; pass its user-calls folder")
+            return top, rel
         root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-        cands = [root]
-        for base in (root, os.path.dirname(root)):
+        def kids(base):
             try:
-                cands += [os.path.join(base, d) for d in sorted(os.listdir(base))]
+                return [os.path.join(base, d) for d in sorted(os.listdir(base))]
             except OSError:
-                pass
+                return []
+        cands = [root] + kids(root) + kids(os.path.dirname(root))
+        # A linked worktree's siblings may be only other worktrees, so after the
+        # candidates above, also search its main checkout, found from the common
+        # git directory, with that checkout's children and its parent's children.
+        r = git(root, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", check=False)
+        dirs = r.stdout.decode().splitlines() if r.returncode == 0 else []
+        if len(dirs) == 2 and dirs[0] != dirs[1] and os.path.basename(dirs[1]) == ".git":
+            main = os.path.dirname(dirs[1])
+            cands += [main] + kids(main) + kids(os.path.dirname(main))
         for repo in cands:
             r = git(repo, "show", "origin/main:.web-tools.json", check=False)
             try:
@@ -1567,6 +1847,11 @@ class Store:
     def read(self, name):
         """A file in the store on main, or None."""
         r = git(self.repo, "show", f"origin/main:{self.path}/{name}", check=False)
+        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+
+    def record(self, rid):
+        """An inquiry record's text on main, from the store's own repo, or None."""
+        r = git(self.repo, "show", f"origin/main:{INQUIRIES}/{rid}.md", check=False)
         return r.stdout.decode("utf-8") if r.returncode == 0 else None
 
     def call(self, cid):
@@ -1686,8 +1971,13 @@ def note_lines(notes, cid, folder="user-calls"):
 
 
 def main(argv):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", newline="\n")
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "edits", "link", "patch", "review"}:
+    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "review":
@@ -1810,6 +2100,30 @@ def main(argv):
             if r.get("changes") or r.get("reflow"):
                 print("\n".join(change_lines(r, n, nxt)))
         return
+    if cmd == "closure":
+        as_json = "--json" in argv
+        argv = [a for a in argv if a != "--json"]
+        if len(argv) < 4:
+            sys.exit("user-call: closure CALL MATTER, CALL being a call id or a draft's path")
+        store = None
+
+        def other(cid):
+            nonlocal store
+            try:
+                store = store or Store(at_store)
+                return store.call(cid)
+            except (SystemExit, Exception):
+                return None
+        p = Path(argv[2])
+        c = json.loads(p.read_text(encoding="utf-8")) if p.suffix == ".json" and p.exists() else other(argv[2])
+        if c is None:
+            sys.exit(f"user-call: no call {argv[2]} in the store, and no draft at that path")
+        try:
+            r = closure(c, argv[3], other)
+        except ValueError as e:
+            sys.exit(f"user-call: {e}")
+        print(json.dumps(r, indent=2, ensure_ascii=False) if as_json else "\n".join(closure_lines(r)))
+        return
     if cmd == "edits":
         argv, base = flag(argv, "--base")
         if base:
@@ -1878,6 +2192,9 @@ def main(argv):
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"
         store = Store(at_store)
+        errs = record_errors(c.get("inquiry_record"), store.record) if c.get("inquiry_record") else []
+        if errs:
+            sys.exit("user-call: " + "; ".join(errs))
         calls = store.calls()
         other = name_taken(c, calls, cid)
         if other:
@@ -1937,15 +2254,37 @@ def main(argv):
         for c in sorted(calls, key=lambda c: c.get("created", ""), reverse=True):
             if c.get("status") == "open":
                 print(f"{c['id']}: {c['question']}")
+    elif cmd == "brief":
+        short = argv[2] if len(argv) > 2 else ""
+        store = Store(at_store)
+        calls = [json.loads(t) for t in store.calls(short + "-" if short else "").values()]
+        rids = {m.group(1) for c in calls if c.get("status") == "open"
+                for m in [re.fullmatch(INQUIRY_RECORD, str(c.get("inquiry_record") or ""))] if m}
+        titles = {}
+        for rid in rids:
+            front = re.match(r"^---\n(.*?)\n---\n", store.record(rid) or "", re.S)
+            title = re.search(r"^title:\s*(.+)$", front.group(1), re.M) if front else None
+            titles[rid] = title.group(1).strip() if title else ""
+        waiting = None
+        if short:
+            hook = caption_hook()
+            root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+            repos = hook.checkouts(root)
+            # The caption also counts this session's changed documents no call
+            # names; another session's checkouts are not here to read.
+            mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
+            names = hook.changed(repos) if mine else [[] for _ in repos]
+            waiting = hook.waiting(calls, repos, names, short)[0]
+        page = lambda cid: (f"https://mehrlander.github.io/web-tools/pages/user-call.html"
+                            f"#src=mehrlander/web-tools-private:{store.path}/{cid}.json")
+        print("\n".join(brief_lines(calls, titles, page, waiting)))
     elif cmd == "held":
         store = Store(at_store)
         held = {}
         for c in (json.loads(t) for t in store.calls().values()):
-            # A held branch is named for its topic (claude/docs-<topic>) or its
-            # file (claude/docs/<path>); both forms are in use while the
-            # staging inquiry, web-tools-private tracker/inquiries/doc-staging-9v46bw.md,
-            # is open.
-            m = re.match(r"([\w.-]+/[\w.-]+)@([^:]*/docs[-/][^:]+):", str(c.get("file", "")))
+            # A held branch is named for its folder (docs/<folder>) or its
+            # topic (claude/docs-<topic>).
+            m = re.match(r"([\w.-]+/[\w.-]+)@((?:docs/|claude/docs-)[^:]+):", str(c.get("file", "")))
             if c.get("status") == "open" and c.get("kind") == "documentation" and m:
                 held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
         for where in sorted(held):

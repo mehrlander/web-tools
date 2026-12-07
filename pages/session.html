@@ -67,6 +67,26 @@
   Full account in pages/branch.html, where the failure was first measured.
 -->
 <script>
+  // #id=<short id>&user-call=<slug> (or `call`) names a user call, which the
+  // app answers: a documentation call in the Docs view, any other in Calls.
+  // It is sent there before anything loads. Waiting for this page to read the
+  // session and list its calls, to learn the call's kind, was the long way
+  // round (2026-12-07); the Docs view hands a call of another kind on to
+  // Calls itself (waiting.js, focusCall). An address naming the session by
+  // gh= or branch= still goes the long way (session-brief.js, loadCalls),
+  // since only the record knows its short id. A blob frame's address is its
+  // host's, so a toss keeps this page.
+  (() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const h = new URLSearchParams(location.hash.replace(/^#/, '')), q = new URLSearchParams(location.search);
+    const sid = String(h.get('id') || q.get('id') || '').toLowerCase();
+    const want = h.get('user-call') || h.get('call') || q.get('user-call') || q.get('call');
+    if (!/^[0-9a-f]{8}$/.test(sid) || !want) return;
+    const id = want.startsWith(sid + '-') ? want : sid + '-' + want;
+    const to = new URL('../app/', location.href);
+    to.search = new URLSearchParams({ view: 'docs', item: id, session: sid, ...(q.get('use') ? { use: q.get('use') } : {}) }).toString();
+    location.replace(to.href);
+  })();
   window.__depsReady = new Promise(r => { window.__depsDone = r; });
 </script>
 <script type="module">

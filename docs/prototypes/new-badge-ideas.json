@@ -1,0 +1,93 @@
+{
+  "title": "The New badge, placed and opened",
+  "subject": "Questions 2 and 3 of inquiry new-badge-k5o3y2: where a New badge shows in the Web Tools app and what tapping it opens",
+  "made": "2026-12-05",
+  "brief": {
+    "background": "A merged change reaches the owner today only through a session's reply or the FAB's Recent tab; nothing on the changed control says it is new or links to the pull request, inquiry or session behind it. The marks must let the owner see, from any view, that something awaits review and find it in two taps, without reading as a notification storm.",
+    "methodology": "Eight placements were sketched before any was judged, each against the four seed merges (#1812 Rendered, #1804 tab docking, #1760 Recent, #1757 the link resolver), two of which have no element of their own to mark."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "Corner dot everywhere",
+      "kind": "information structure",
+      "commentary": "One small dot on the element and the same dot on each parent; quiet, but a dot alone does not say **new** rather than unread or failing, and the Calls badge already uses a mark on the same row.",
+      "sketch": "<div class=\"flex items-center gap-1 rounded-lg border border-base-300 bg-base-100 p-2 text-base\"><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70\">Activity<span class=\"inline-block size-1.5 rounded-full bg-info align-top\"></span></span><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70\">Lists</span><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70\">Map<span class=\"inline-block size-1.5 rounded-full bg-info align-top\"></span></span></div>"
+    },
+    {
+      "n": 2,
+      "title": "New chip on the element, dot on its parents",
+      "kind": "information structure",
+      "commentary": "The element that changed says **New** in a soft chip, and its parents carry only a dot, so the word appears once, where the change is, and the trail to it costs a few pixels per level.",
+      "sketch": "<div class=\"flex items-center gap-1 rounded-lg border border-base-300 bg-base-100 p-2 text-base\"><span class=\"flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10 text-primary\">Activity<span class=\"inline-block size-1.5 rounded-full bg-info align-top\"></span></span><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70\">Map<span class=\"inline-block size-1.5 rounded-full bg-info align-top\"></span></span></div><div class=\"mt-2 flex gap-1 rounded-lg bg-base-200/60 p-1\"><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70\">Compactions</span><span class=\"flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10 text-primary\">Rendered<span class=\"badge badge-xs badge-info badge-soft\">New</span></span></div>"
+    },
+    {
+      "n": 3,
+      "title": "Underline the new tab",
+      "kind": "metaphor",
+      "commentary": "A thin info-colored rule under a new tab, like a spell-check squiggle; it reads as decoration and gives no tap target for the popover.",
+      "sketch": "<div class=\"flex items-center gap-1 rounded-lg border border-base-300 bg-base-100 p-2 text-base\"><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70 border-b-2 border-info\">Rendered</span></div>"
+    },
+    {
+      "n": 4,
+      "title": "Notification centre only",
+      "kind": "borrowed form",
+      "commentary": "A header bell with a count opens the list, and nothing in the views is marked; one place to look, but the reader cannot see the change where it lives.",
+      "sketch": "<div class=\"flex items-center gap-1 rounded-lg border border-base-300 bg-base-100 p-2 text-base\"><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70\">Activity</span><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70\">Map</span><span class=\"grow\"></span><span class=\"text-info flex items-center gap-1\"><i class=\"ph ph-bell\"></i>5</span></div>"
+    },
+    {
+      "n": 5,
+      "title": "A New section in the sidebar",
+      "kind": "information structure",
+      "commentary": "The sidebar gains a New group listing each item as a link, as it lists pins and recents; it is closed on phones and on app views, so the list hides where the owner reviews most.",
+      "sketch": "<div class=\"w-48 rounded-lg border border-base-300 p-2 text-sm\"><div class=\"text-xs text-base-content/50\">New</div><div>Rendered</div><div>Map › Showing</div><div>Dock</div></div>"
+    },
+    {
+      "n": 6,
+      "title": "Gutter ticks",
+      "kind": "borrowed form",
+      "commentary": "A coloured bar at the left edge of each new row or tab, as an editor marks changed lines; it works on lists but has no edge to sit on in a pill row.",
+      "sketch": "<div class=\"text-sm\"><div class=\"border-l-2 border-info pl-2\">Rendered</div><div class=\"pl-2.5\">Compactions</div></div>"
+    },
+    {
+      "n": 7,
+      "title": "A walkthrough of what is new",
+      "kind": "explanatory mechanism",
+      "commentary": "One look-link walkthrough steps through each new item in place, so review is a guided tour; strong for a batch, but it marks nothing between tours, so it serves best as each item's Look link.",
+      "sketch": "<div class=\"rounded-lg border border-info p-2 text-sm\">Step 2 of 5 · <b>Rendered</b>: each page with the changes that reached it</div>"
+    },
+    {
+      "n": 8,
+      "title": "A New tab in the FAB bottom panel",
+      "kind": "information structure",
+      "commentary": "The list lives beside Recent in the FAB's bottom panel, where estate activity already is; it is one more tap away than the header and does not exist on pages without the FAB's panel open.",
+      "sketch": "<div class=\"flex gap-1 rounded-lg bg-base-200 p-1 text-sm\"><span class=\"flex items-center gap-1 px-2 py-1 rounded-md text-base-content/70\">Recent</span><span class=\"flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10 text-primary\">New<span class=\"badge badge-xs badge-info badge-soft\">New</span></span></div>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      2
+    ],
+    "grafts": [
+      [
+        4,
+        "one list, as a header control that appears only while something is open, so it costs nothing on a reviewed app"
+      ],
+      [
+        7,
+        "each unit's Look link, where one exists, instead of a tour"
+      ],
+      [
+        1,
+        "the dot as the roll-up mark on the header entry and on a Map group tab"
+      ]
+    ],
+    "rationale": "The word New appears once, on the element that changed, in the info color no other header mark uses; parents get a dot, so the trail is findable and quiet. Tapping the chip or the header's sparkle count opens one panel-tip: the pull request guide's sentence first, then the PR, inquiry and session links, then each unit with its Look link and its own Reviewed, with Mark all reviewed on the full list. Items with no element (the dock, the FAB's Recent tab) appear in the list only.",
+    "assumptions": [
+      "Is a soft info chip distinct enough from the Calls count's warning badge on the same header row?",
+      "Does a sparkle count in the header read as “new to review” without a label?",
+      "Will the owner accept list-only placement for changes with no element, or want the FAB and dock marked too?",
+      "Is the guide's one sentence enough context before the links, or does the panel need the Why section's first line?"
+    ]
+  }
+}

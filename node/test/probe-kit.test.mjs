@@ -29,6 +29,7 @@ function boot({ search = '', withCard = true } = {}) {
     html: `<!doctype html><html><body>
       <button id="trigger" data-obs="n1">note</button>
       <div id="pop"><p>a card</p></div>
+      <div id="probe-host"></div>
     </body></html>`,
   });
   window.matchMedia = (q) => ({ matches: !q.includes('hover: none') });
@@ -39,8 +40,12 @@ function boot({ search = '', withCard = true } = {}) {
   try { window.history.replaceState(null, '', '/probe.html' + search); } catch (e) {}
   if (withCard) new window.Function(src('lib/kits/panel-tip.js'))();
   new window.Function(src('lib/kits/probe.js'))();
+  // The kit draws only into a host, which the FAB's Probe tab gives it; this
+  // element stands in for that panel.
+  if (window.Probe.on) window.Probe.host(window.document.getElementById('probe-host'));
   return window;
 }
+const hostOf = (w) => ({ host: w.document.getElementById('probe-host') });
 
 test('silent unless the address asks for it, and a no-op shape when silent', () => {
   const w = boot({ search: '' });
@@ -64,7 +69,7 @@ test('a caller can arm it with no address, and take it off again whole', () => {
   assert.equal(w.Probe.on, false);
   assert.equal(typeof w.Probe.arm, 'function', 'the idle shape must offer the way in');
 
-  w.Probe.arm();
+  w.Probe.arm(hostOf(w));
   assert.equal(w.Probe.on, true);
   assert.ok(w.document.getElementById('wt-probe'), 'armed, it draws');
   assert.equal(typeof w.__panelTipProbe, 'function', 'armed, panel-tip.js has somewhere to report');
@@ -87,7 +92,7 @@ test('a caller can arm it with no address, and take it off again whole', () => {
   assert.equal(api.trace().length, 0);
 
   // And it comes back clean rather than resuming a trace with a hole in it.
-  w.Probe.arm();
+  w.Probe.arm(hostOf(w));
   assert.equal(w.Probe.on, true);
   assert.ok(w.Probe.trace().every((r) => r.tag !== 'after'));
 });
@@ -98,6 +103,10 @@ test('the keyboard has a way off, and the overlay says which key it is', () => {
   // Both matter, because an instrument that can only be removed by reloading
   // loses the trace it was turned on to collect.
   const w = boot({ search: '?probe=1' });
+  // The legend shows in a host wide enough for it, on a device with keys.
+  w.matchMedia = (q) => ({ matches: !/hover: none|coarse/.test(q) });
+  Object.defineProperty(w.document.getElementById('probe-host'), 'clientWidth', { value: 800 });
+  w.Probe.log('t:redraw');
   assert.ok(w.document.getElementById('wt-probe'));
   assert.match(w.document.getElementById('wt-probe').textContent, /X off/,
     'a key nobody can find is not a way out');
@@ -115,7 +124,7 @@ test('a page declares what it knows and the probe adopts it, whichever starts fi
   // belongs to.
   const before = boot({ search: '' });
   before.__probeWatch = { 'note card': () => 'open=no' };
-  before.Probe.arm();
+  before.Probe.arm(hostOf(before));
   assert.match(before.document.getElementById('wt-probe').textContent, /note card/,
     'a declaration made before the probe started is taken up at arm time');
 
@@ -139,7 +148,7 @@ test('a page declares what it knows and the probe adopts it, whichever starts fi
 });
 
 test('it draws when asked, and the overlay is never the pointer target', () => {
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   assert.equal(w.Probe.on, true);
   const box = w.document.getElementById('wt-probe');
   assert.ok(box, 'the overlay should be in the document');
@@ -155,17 +164,9 @@ test('it draws when asked, and the overlay is never the pointer target', () => {
 });
 
 test('the verbs the keys reach are on the api too, since a phone has no keys', () => {
-  // move() and `held` are named on the object rather than living inside the
-  // key handler, because the fab's launcher row is the only way to either one
-  // on a phone, and a second implementation of a corner hop is a second thing
-  // to keep in step.
+  // `held` is named on the object rather than living inside the key handler,
+  // because the FAB's Hold button is the only way to it on a phone.
   const w = boot({ search: '?probe=1' });
-  const corner = () => w.document.getElementById('wt-probe').getAttribute('data-corner');
-  const first = corner();
-  assert.equal(typeof w.Probe.move, 'function');
-  const next = w.Probe.move();
-  assert.notEqual(corner(), first);
-  assert.equal(corner(), next, 'it reports the corner it moved to, for a caller with no DOM');
 
   assert.equal(w.Probe.held, false);
   w.Probe.hold();
@@ -198,30 +199,27 @@ test('a page error lands in the trace, where a capture will carry it', () => {
   assert.equal(lines[0].n, 31);
 });
 
-test('the overlay hops corners rather than being dragged', () => {
-  const w = boot({ search: '?probe=pop' });
-  const box = w.document.getElementById('wt-probe');
-  // It starts away from the left column, where a page's own content usually
-  // is, and the corner is an attribute the stylesheet answers rather than an
-  // inline position, so the four cases stay in one place.
-  assert.equal(box.getAttribute('data-corner'), 'br');
-  const hop = () => w.document.dispatchEvent(
-    new w.KeyboardEvent('keydown', { code: 'KeyM', altKey: true, shiftKey: true, bubbles: true }));
-  hop();
-  assert.equal(box.getAttribute('data-corner'), 'bl');
-  hop(); hop(); hop();
-  assert.equal(box.getAttribute('data-corner'), 'br', 'four hops return it');
-  // Dragging is what a reader would reach for and is exactly what this cannot
-  // offer: a draggable overlay takes the pointer, which is the rule.
-  const css = w.document.getElementById('wt-probe-css').textContent;
-  assert.equal(/pointer-events:\s*(auto|all)/.test(css), false);
+test('only ?probe=on or ?probe=1 arms it, and with no host it draws nothing', () => {
+  // text-lab's ?probe=<id> and toss-top-probe's ?probe=<errand id> are those
+  // pages' own parameters; the instrument is not theirs to arm.
+  for (const v of ['pop', 'p-123', 'off', '']) assert.equal(boot({ search: '?probe=' + v }).Probe.on, false, v);
+  // The corner overlay is gone (2026-12-03): armed with no host, the kit keeps
+  // its trace and draws nothing over the page.
+  const w = boot({ search: '' });
+  w.Probe.arm();
+  assert.equal(w.Probe.on, true);
+  assert.equal(w.document.getElementById('wt-probe'), null, 'nothing over the page');
+  w.Probe.log('t:kept', 'x');
+  w.Probe.host(w.document.getElementById('probe-host'));
+  assert.match(w.document.getElementById('wt-probe').textContent, /t:kept/, 'the next host draws what was kept');
+  assert.equal(/pointer-events:\s*(auto|all)/.test(w.document.getElementById('wt-probe-css').textContent), false);
 });
 
-test('a caller can host the reading in an element of another document, and take it back to the corner', () => {
-  // The FAB's bottom panel lives in the toss shell's document while the probe
+test('a caller can host the reading in an element of another document, and take it down again', () => {
+  // The FAB's floor panel lives in the toss shell's document while the probe
   // runs in the subject frame's realm, so the host is an element of a second
   // same-origin document, and the box and its stylesheet have to go there.
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   const shell = makeWindow({ html: '<!doctype html><html><head></head><body><div id="panel"></div></body></html>' }).window;
   const panel = shell.document.getElementById('panel');
   assert.equal(w.Probe.host(panel), true);
@@ -229,7 +227,6 @@ test('a caller can host the reading in an element of another document, and take 
   const box = panel.querySelector('#wt-probe');
   assert.ok(box, 'the reading is drawn in the host');
   assert.equal(box.hasAttribute('data-host'), true);
-  assert.equal(box.hasAttribute('data-corner'), false, 'a host has no corners');
   assert.ok(shell.document.getElementById('wt-probe-css'), 'and its stylesheet went with it');
   assert.equal(w.document.getElementById('wt-probe'), null, 'nothing is left over the watched page');
   assert.ok(box.querySelector('.wt-p-tail'), 'the trace is one block the host clips from the top');
@@ -241,11 +238,11 @@ test('a caller can host the reading in an element of another document, and take 
   w.Probe.unhost();
   assert.equal(w.Probe.hosted, false);
   assert.equal(panel.querySelector('#wt-probe'), null);
-  assert.equal(w.document.getElementById('wt-probe').getAttribute('data-corner'), 'br', 'back in its corner');
-  // A host that leaves its document sends the reading back on the next draw.
+  assert.equal(w.document.getElementById('wt-probe'), null, 'unhosted, nothing is drawn over the page');
+  // A host that leaves its document takes the reading down on the next draw.
   w.Probe.host(panel); panel.remove(); w.Probe.log('t:two');
   assert.equal(w.Probe.hosted, false);
-  assert.ok(w.document.getElementById('wt-probe'));
+  assert.equal(w.document.getElementById('wt-probe'), null);
   w.Probe.host(shell.document.body);
   w.Probe.stop();
   assert.equal(shell.document.getElementById('wt-probe-css'), null, 'off takes the host\'s stylesheet too');
@@ -296,7 +293,7 @@ test('the kit stays the model: no second stylesheet, no second DOM', () => {
 });
 
 test('a live line is read at draw time, not at registration', () => {
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   let n = 0;
   w.Probe.watch('count', () => 'n=' + n);
   n = 7;
@@ -306,7 +303,7 @@ test('a live line is read at draw time, not at registration', () => {
 });
 
 test('the trace keeps order, deltas and a bounded tail', () => {
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   w.Probe.log('one', 'a');
   w.Probe.log('two', 'b');
   const t = w.Probe.trace();
@@ -319,7 +316,7 @@ test('the trace keeps order, deltas and a bounded tail', () => {
 });
 
 test('panel-tip.js reports every branch it takes, refusals included', () => {
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   const seen = [];
   const chained = w.__panelTipProbe;              // the probe's own listener
   w.__panelTipProbe = (tag, el, d) => { seen.push(tag); chained(tag, el, d); };
@@ -359,7 +356,7 @@ test('panel-tip.js reports every branch it takes, refusals included', () => {
 });
 
 test('the geometry mode is reported as such, so a capture is not misread', () => {
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   const seen = [];
   const chained = w.__panelTipProbe;
   w.__panelTipProbe = (tag, el, d) => { seen.push([tag, d]); chained(tag, el, d); };
@@ -381,7 +378,7 @@ test('the geometry mode is reported as such, so a capture is not misread', () =>
 });
 
 test('a repeat is one line with a count, so a flood cannot fill the tail', () => {
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   w.Probe.log('win:scroll', 'document');
   for (let i = 0; i < 40; i++) w.Probe.log('win:scroll', 'document');
   const t = w.Probe.trace();
@@ -408,7 +405,7 @@ test('panel-tip.js costs nothing and says nothing with no listener attached', ()
 });
 
 test('filing fetches the reporter on the key press, and refuses in words', async () => {
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   // No gh, no reporter: the refusal names which of the two is missing, since
   // "it did not file" is the least useful thing a diagnostic can say.
   let r = await w.Probe.file();
@@ -429,7 +426,7 @@ test('filing fetches the reporter on the key press, and refuses in words', async
 });
 
 test('a filed capture carries what a screenshot cannot, joined by the load id', () => {
-  const w = boot({ search: '?probe=pop' });
+  const w = boot({ search: '?probe=on' });
   w.Probe.watch('obs', () => 'open=true pinned=false');
   w.Probe.log('card:over:arm', 'note card ms=220');
   const s = w.Probe.state();
@@ -443,4 +440,20 @@ test('a filed capture carries what a screenshot cannot, joined by the load id', 
   assert.ok(Array.isArray(s.trace) && s.trace.length, 'the whole trace files, not the drawn tail');
   assert.equal(typeof s.environment.hover, 'boolean');
   assert.ok('under' in s.pointer, 'what the pointer was over is part of the capture');
+});
+
+test('a draw queued before stop() does not bring the overlay back', () => {
+  // The FAB's Probe tab turns the probe off when the reader taps another tab;
+  // that tap is logged first, which queues a draw for the next frame, so the
+  // frame lands after stop() and found no live check before it.
+  const w = boot({ search: '' });
+  const frames = [];
+  w.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+  w.Probe.arm(hostOf(w));
+  frames.splice(0).forEach((f) => f());
+  w.Probe.log('tap', 'queued');
+  assert.ok(frames.length, 'the log queued a draw');
+  w.Probe.stop();
+  frames.splice(0).forEach((f) => f());
+  assert.equal(w.document.getElementById('wt-probe'), null, 'the queued frame draws nothing');
 });

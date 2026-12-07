@@ -13,7 +13,7 @@
 
 export default async function (page) {
   const out = await page.evaluate(async () => {
-    const shell = window.__shell;
+    const shell = window.__app;
     shell.goMap();
     await new Promise(r => setTimeout(r, 300));
     Alpine.store('browser').stage = [];
