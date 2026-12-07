@@ -108,8 +108,8 @@ export default async function (page) {
   await page.waitForTimeout(400);
   const notes = await page.evaluate(() => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
-    const pill = document.querySelector('[data-fab-bottom-tabs] [aria-selected="true"]');
-    return { bottom: d.bottom, view: d.notesView, pill: pill && pill.textContent.trim() };
+    const pill = document.querySelector('[data-fab-floor-tools] [aria-selected="true"]');
+    return { bottom: d.bottom, view: d.notesView, pill: pill && pill.getAttribute('aria-label') };
   });
   console.log('notes tab:', JSON.stringify(notes));
   if (notes.bottom !== 'notes' || notes.view !== 'compose' || !/^Notes/.test(notes.pill || '')) throw new Error('the page aim did not open the Notes tab on its composer: ' + JSON.stringify(notes));
