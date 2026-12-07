@@ -459,7 +459,7 @@ test('add follows an edit whose wording moved to another paragraph to the edit i
   assert.equal(out.review.runs.some((r) => 'text' in r), false);
 });
 
-test('add holds a call on an existing web-tools document to its folder branch, and lets a new document sit on any', () => {
+test('add holds a call on a web-tools document, new or existing, to its folder branch', () => {
   const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
@@ -468,30 +468,22 @@ test('add holds a call on an existing web-tools document to its folder branch, a
   mkdirSync(path.join(dir, 'user-calls'));
   writeFileSync(path.join(dir, 'user-calls', '.keep'), '');
   git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
-  // A web-tools checkout beside it whose origin/main holds docs/forms/x.md.
-  const hub = path.join(tmp, 'web-tools');
-  mkdirSync(path.join(hub, 'docs', 'forms'), { recursive: true });
-  git(hub, 'init', '-q', '-b', 'main');
-  git(hub, 'remote', 'add', 'origin', 'https://github.com/mehrlander/web-tools.git');
-  writeFileSync(path.join(hub, 'docs', 'forms', 'x.md'), 'a\n');
-  git(hub, 'add', '.'); git(hub, 'commit', '-qm', 'init');
-  git(hub, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   const add = (slug, file) => spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(dir, 'user-calls')],
     { env: { ...ENV, CLAUDE_PROJECT_DIR: tmp }, encoding: 'utf8', input: JSON.stringify({ ...CALL({ runs: [PASS] }), slug, file }) });
   const filed = (slug) => git(dir, 'ls-tree', '--name-only', 'origin/main', 'user-calls/').includes(`a710e806-${slug}.json`);
 
-  let r = add('off', 'mehrlander/web-tools@claude/some-work:docs/forms/x.md');
-  assert.equal(r.status, 1, 'an existing document off its folder branch');
-  assert.match(r.stderr, /docs\/forms\/x\.md is on mehrlander\/web-tools's main, so its edits are held on its folder branch, docs\/docs\.forms, not claude\/some-work/);
+  for (const [slug, doc] of [['off', 'x.md'], ['new', 'new.md']]) {
+    const r = add(slug, `mehrlander/web-tools@claude/some-work:docs/forms/${doc}`);
+    assert.equal(r.status, 1, `docs/forms/${doc} off its folder branch`);
+    assert.match(r.stderr, new RegExp(`docs/forms/${doc.replace('.', '\\.')} are held on its folder branch, docs/docs\\.forms, not claude/some-work`));
+  }
   git(dir, 'fetch', '-q');
-  assert.equal(filed('off'), false, 'nothing filed');
+  assert.ok(!['off', 'new'].some(filed), 'nothing filed');
 
-  r = add('home', 'mehrlander/web-tools@docs/docs.forms:docs/forms/x.md');
+  let r = add('home', 'mehrlander/web-tools@docs/docs.forms:docs/forms/x.md');
   assert.equal(r.status, 0, r.stderr);
-  r = add('new', 'mehrlander/web-tools@claude/some-work:docs/forms/new.md');
-  assert.equal(r.status, 0, 'a new document stays on its session\'s branch: ' + r.stderr);
   r = add('elsewhere', 'o/r@claude/some-work:docs/forms/x.md');
   assert.equal(r.status, 0, 'another repo is not held to folder branches: ' + r.stderr);
   git(dir, 'fetch', '-q');
-  assert.ok(['home', 'new', 'elsewhere'].every(filed));
+  assert.ok(['home', 'elsewhere'].every(filed));
 });

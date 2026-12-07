@@ -1781,9 +1781,9 @@ def doc_route():
 
 
 def folder_branch_error(c):
-    """The refusal for a documentation call on an existing web-tools document
-    held on a branch other than its folder's, else ''. A call naming no
-    branch, a list call, another repo's document and a new document pass."""
+    """The refusal for a documentation call on a web-tools document, new or
+    existing, held on a branch other than its folder's, else ''. A call naming
+    no branch, a list call and another repo's document pass."""
     route = doc_route()
     f = route.call_file(c) if c.get("kind") == "documentation" and not is_list(c) else None
     if not f or f[0] != STAGED_REPO:
@@ -1792,14 +1792,7 @@ def folder_branch_error(c):
     home = route.folder_branch(path)
     if ref == home:
         return ""
-    d = checkout_of(repo)
-    if not d:
-        print(f"user-call: no checkout of {repo} in or beside the project root to tell whether {path} "
-              "is on main; its folder branch was not checked", file=sys.stderr)
-        return ""
-    if git(d, "cat-file", "-e", f"origin/main:{path}", check=False).returncode:
-        return ""
-    return (f"{path} is on {repo}'s main, so its edits are held on its folder branch, {home}, not {ref}: "
+    return (f"edits to {repo}'s {path} are held on its folder branch, {home}, not {ref}: "
             f"move them to {home} and file the call with file {repo}@{home}:{path}")
 
 
