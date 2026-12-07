@@ -61,12 +61,13 @@ test('the circles point where their surfaces appear', async () => {
     const at = Object.fromEntries(d.radialItems.map(r => [r.key, r]));
     // The owner trimmed the ring on 2026-12-07: no Sidebar, no Hide.
     assert.equal(Object.keys(at).join(), 'floor,peek,probe,pad', 'four built-in circles');
-    assert.ok(at.floor.dy > 0 && at.floor.dx === 0, 'the floor panel below');
-    assert.ok(at.peek.dx < 0 && at.peek.dy > 0, 'Peek bottom left');
-    assert.ok(at.probe.dx < 0 && at.probe.dy === 0, 'the probe left');
-    assert.ok(at.pad.dx < 0 && at.pad.dy < 0, 'the arrow pad top left');
+    // Owner, 2026-12-07: "focused top and left", so the launcher sits farther
+    // into the corner. Every circle opens up or left, none right or down.
+    for (const r of d.radialItems) assert.ok(r.dx <= 0 && r.dy <= 0, r.key + ' opens up or left');
+    assert.ok(at.floor.dx < 0 && at.floor.dy === 0, 'the floor panel left');
+    assert.ok(at.pad.dy < 0 && at.pad.dx === 0, 'the arrow pad above');
     const degs = d.radialItems.map(r => r.deg);
-    assert.equal(degs.slice(1).map((g, i) => g - degs[i]).join(), '45,45,45', 'evenly spaced');
+    assert.equal(degs.slice(1).map((g, i) => g - degs[i]).join(), '30,30,30', 'evenly spaced');
     for (const r of d.radialItems) assert.ok(item(host, r.key), r.key + ' is drawn');
     // No two circles closer than their 40px size, so none covers another.
     const all = d.radialItems;
@@ -113,9 +114,16 @@ test('at home the ring fits with no slide; dragged against the corner, the launc
     d.x = d.HOME; d.y = d.HOME;
     d.openRadial(); await tick(2);
     fits();
-    assert.ok(d.y < d.HOME && d.x <= d.HOME, 'flush in the corner, it moved up to make room for the circles below');
+    assert.deepEqual([d.x, d.y], [d.HOME, d.HOME], 'flush in the corner, the ring opens into the page and the disc stays');
     d.closeRadial(); await tick(2);
-    assert.deepEqual([d.x, d.y], [d.HOME, d.HOME], 'and slides back where it was');
+    // Against the top-left of the window the circles have no room, so it steps in.
+    const left = -(window.innerWidth - d.HOME - 56), top = -(window.innerHeight - d.HOME - 56);
+    d.x = left; d.y = top;
+    d.openRadial(); await tick(2);
+    fits();
+    assert.ok(d.x > left && d.y > top, 'flush at the top left, it moved in to make room');
+    d.closeRadial(); await tick(2);
+    assert.deepEqual([d.x, d.y], [left, top], 'and slides back where it was');
   } finally { window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
 });
 
@@ -203,14 +211,18 @@ test('entering the bottom zone opens the floor panel at once, short of the edge,
   try {
     d.x = -400; d.y = -300;
     d.onDown(ev('pointerdown', 600, 450));
-    d.onMove(ev('pointermove', 600, 790));
+    // The launcher's home is HOME px off the bottom; the zone is the 16px band
+    // the disc enters past 16px from the edge. 62 was the home these
+    // pointer heights were first measured at.
+    const k = 62 - d.HOME;
+    d.onMove(ev('pointermove', 600, 790 - k));
     assert.equal(d.bopAim, '', 'just outside the zone, nothing');
-    d.onMove(ev('pointermove', 600, 800));
+    d.onMove(ev('pointermove', 600, 800 - k));
     assert.equal(d.bopAim, 'bottom', 'inside the band, short of the edge itself');
     assert.equal(d.bottom, 'new', 'the floor panel opens on entry, with no dwell and no release');
-    d.onMove(ev('pointermove', 600, 900));
+    d.onMove(ev('pointermove', 600, 900 - k));
     assert.equal(d.bottom, 'new', 'pushing on to the edge does not fire again');
-    d.onUp(ev('pointerup', 600, 900)); await wait(5);
+    d.onUp(ev('pointerup', 600, 900 - k)); await wait(5);
     assert.deepEqual([d.x, d.y], [-400, -300], 'the launcher does not stay at the edge');
     assert.equal(d.radial, false, 'and the release is not a tap');
   } finally { d.closeFloor(); host.remove(); }
