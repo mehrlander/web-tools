@@ -41,7 +41,7 @@
     Frame (show it in an iframe) and Fetch (read its bytes, which needs CORS).
   -->
 </head>
-<body class="min-h-dvh bg-base-200 text-base-content" x-data="probe()"
+<body data-own-drop class="min-h-dvh bg-base-200 text-base-content" x-data="probe()"
       @dragover.window.prevent @drop.window.prevent @paste.window="paste($event)">
   <header class="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-100 px-4 py-2">
     <span class="font-semibold">🧲 Drag probe</span>
@@ -76,7 +76,7 @@
         <a class="btn btn-sm" :href="url || W3C" target="_blank" rel="noopener" @click="push({ event: 'open-viewer', url: url || W3C })">I Open in viewer</a>
       </div>
 
-      <div @dragenter.prevent="hover = true" @dragleave="hover = false"
+      <div data-own-drop @dragenter.prevent="hover = true" @dragleave="hover = false"
            @dragover.prevent.stop="over($event)" @drop.prevent.stop="drop($event)"
            :class="hover ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-100'"
            class="flex min-h-40 flex-col items-center justify-center gap-1 rounded-box border-2 border-dashed p-4">
