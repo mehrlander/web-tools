@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-29 by a skill, 42 by a page or component. The remaining 52 are
+29 by a skill, 43 by a page or component. The remaining 53 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -155,6 +155,7 @@ marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/glossary/
 
+- [`README.md`](glossary/README.md) — the estate's one glossary: entry bar, files, importance caveat, and candidate scan
 - [`senses.csv`](glossary/senses.csv) — one row per sense of a glossary term: its domain, its gloss, the document that states it, and whether it is retired
 - [`stats.csv`](glossary/stats.csv) *(measured)* — how the hub's Markdown uses each glossary term: uses, files, spread, markedness and the importance score
 - [`terms.csv`](glossary/terms.csv) — one row per glossary term: whether its plain sense is safe to use, its variant spellings, and the terms to read beside it
@@ -179,4 +180,5 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`program-areas-ideas.json`](prototypes/program-areas-ideas.json) *(record, orphan)* — the idea board for the Program view's Areas tab: eight ways to show every area of a program at once, drawn on the Sessions program's five areas, and the bento of tiles each area declares its panels for
 - [`talk-page-ideas.json`](prototypes/talk-page-ideas.json) *(record, orphan)* — the idea board for a Talk tab on the program view: eight ways to keep a standing conversation beside a program, and threads with a Log tab selected with two grafts
 - [`ui-concepts-ideas.json`](prototypes/ui-concepts-ideas.json) *(record, orphan)* — the idea board for a diagram of the UI concepts: eight ways to draw how Alpine components, kits, units, patterns, parts and slots relate, and the selection
+- [`agent-name-ideas.json`](prototypes/agent-name-ideas.json) *(record, orphan)* — the idea board for the names of the Opus and Fable generalist agents: ten candidates, with Bach and Scheherazade selected
 - [`new-badge-ideas.json`](prototypes/new-badge-ideas.json) *(record, orphan)* — the idea board for the New badge: eight placements for a mark on merged app material, and the chip on the element with a dot on its parents, selected with three grafts
