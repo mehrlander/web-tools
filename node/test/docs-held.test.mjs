@@ -88,6 +88,8 @@ test('by branch, one group per repo@branch, largest first, the sort kept inside,
   await tick();
   assert.equal(data.group, 'none', 'folder taken away leaves the list flat');
   assert.ok(el.querySelector('[data-crumb-none]'), 'a flat list says so on the grouping line');
+  assert.equal(el.querySelector('[data-crumb-label]')?.textContent.trim(), 'Group', 'the line leads with a header label like the filter rows');
+  assert.ok(el.querySelector('[data-crumb-hint]'), 'the add menu names the drag gesture');
   el.querySelector('[data-crumb-add-key="branch"]').click();
   await tick();
   assert.equal(data.group, 'branch');
