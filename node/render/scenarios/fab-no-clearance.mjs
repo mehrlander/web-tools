@@ -21,8 +21,9 @@ export default async function (page) {
     const cs = getComputedStyle(el);
     return { padRight: cs.paddingRight, padBottom: cs.paddingBottom, width: Math.round(el.getBoundingClientRect().width) };
   }, sel);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
+    if (!window.Headlines) await d._selfLoad('kits/headlines.js', () => !!window.Headlines);
     d.loadNews = async () => {}; d.loadCalls = async () => {};
     d.newsError = ''; d.newsLoading = false; d.newsAt = Date.now();
     const lines = ['A Docs view in the header lists every document and marks those with edits waiting for approval.',
