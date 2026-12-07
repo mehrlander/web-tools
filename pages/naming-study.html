@@ -23,7 +23,7 @@
 
   Hover or tap a word for its panel-tip; a click pins it. A tap on empty
   plot says what that position means. The rows under the header filter: a
-  field dims the others, Collides dims words without one, a contrast splits
+  field dims the others, a contrast splits
   the words into its sides (filled and open marks).
 
   The root is h-dvh, not fixed, so the page can be embedded (html-style rule 5).
@@ -271,7 +271,7 @@
   const L10 = n => Math.log10(n + 1);
 
   document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
-    S: null, json: '', md: '', base: null, err: '', view: 'cloud', axis: -1, field: '', coll: false,
+    S: null, json: '', md: '', base: null, err: '', view: 'cloud', axis: -1, field: '',
     hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [],
     views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['source', 'ph-file-md', 'Study'], ['help', 'ph-question', 'Help']],
 
@@ -302,7 +302,7 @@
       addEventListener('popstate', () => { const v = p('view'); if (v && v !== this.view) { popping = true; this.view = v; } });
       addEventListener('keydown', e => {
         if (e.target.closest('input,textarea')) return;
-        if (e.key === 'Escape' && !this.tip) { this.axis = -1; this.field = ''; this.coll = false; }
+        if (e.key === 'Escape' && !this.tip) { this.axis = -1; this.field = ''; }
       });
       if (window.PanelTip) PanelTip.wire(this.$refs.tip, { onClose: () => this.close(), except: ['svg [data-id]'] });
     },
@@ -336,7 +336,6 @@
     get srcUrl() { return this.base ? window.RepoAddress.github.of(this.base) : 'demos/naming-study.md'; },
     get hotC() { return this.hot ? this.wordById(this.hot) : null; },
     get tc() { return this.tip ? this.wordById(this.tip.id) : null; },
-    get nColl() { return this.words.filter(w => w.warn).length; },
     // One word per name: a name listed under two fields is one word carrying both entries.
     mkWords() {
       const m = new Map();
@@ -371,7 +370,7 @@
         ['ph-chart-scatter', 'Scatter', 'Two measures: one across, one down. By default files across and letters down, so free, short words sit top left.'],
         ['ph-text-aa', 'Size', 'In the swarm, larger words are in fewer files. Turn it off to draw every word the same size.']]],
       ['Filters and contrasts', [
-        ['ph-funnel', 'Filter', 'A field pill dims words from other fields. Collides dims words without a collision.'],
+        ['ph-funnel', 'Filter', 'A field pill dims words from other fields.'],
         ['ph-git-fork', 'Contrast', 'The study\'s own contrasts: each names a few words on each side of a distinction it found among the candidates, such as words for acting versus words for a place. The split is this study\'s, for this concept. Words a contrast does not name are "rest" and shrink to faint dots; they are not on either side.']]],
       ['Ways to read it', [
         ['ph-hand-tap', 'Tap a word', 'Its panel: meaning, counts per repository, the collision, and its sides in each contrast.'],
@@ -412,7 +411,7 @@
     },
     clash(w) { const n = new Set(w.names.map(x => x.toLowerCase())); return this.S.collisions.find(x => x.terms.some(t => n.has(t.toLowerCase()))); },
     sideName(n, p) { const k = this.S.contrasts[n]; return k.poles[p]?.short || k.short || k.axis; },
-    dim(w) { return (this.field && !this.inField(w, this.field)) || (this.coll && !w.warn) || this.pole(w) === -1; },
+    dim(w) { return (this.field && !this.inField(w, this.field)) || this.pole(w) === -1; },
 
     relayout() {
       if (!this.S || !this.w || !this.h || this.view === 'source' || this.view === 'help') return;
@@ -759,8 +758,8 @@
   </header>
 
   <div class="border-b border-base-300 bg-base-100" x-show="S && (view === 'cloud' || view === 'plot')">
-    <div data-at="fields" class="[scrollbar-width:none] flex items-center gap-1.5 px-4 py-1.5 overflow-x-auto whitespace-nowrap">
-      <span class="shrink-0 w-[4.75rem] text-xs font-semibold uppercase tracking-wide text-base-content/50">Filter</span>
+    <div data-at="fields" class="[scrollbar-width:none] flex items-center gap-1.5 pr-4 py-1.5 overflow-x-auto whitespace-nowrap">
+      <span class="sticky left-0 z-10 self-stretch flex items-center shrink-0 w-[5.75rem] pl-4 bg-base-100 after:absolute after:left-full after:inset-y-0 after:w-4 after:bg-linear-to-r after:from-base-100 after:to-transparent text-xs font-semibold uppercase tracking-wide text-base-content/50">Filter</span>
       <template x-for="f in S?.fields || []" :key="f.slug">
         <button class="btn btn-sm sm:btn-xs rounded-full gap-1 cursor-pointer transition-shadow" @click="field = field === f.slug ? '' : f.slug" :data-title-tip="f.name"
                 :class="[field === f.slug ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC && inField(hotC, f.slug) ? 'ring-2 ring-primary/60' : '']">
@@ -768,13 +767,9 @@
           <span x-text="fshort(f.name)"></span><span class="tabular-nums opacity-50" x-text="f.candidates.length"></span>
         </button>
       </template>
-      <button class="btn btn-sm sm:btn-xs rounded-full gap-1.5 cursor-pointer" x-show="nColl" @click="coll = !coll" data-title-tip="Collides with a sense in use"
-              :class="[coll ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC?.warn ? 'ring-2 ring-primary/60' : '']">
-        <span :class="coll ? '' : 'text-error'" class="font-semibold">Collides</span><span class="tabular-nums opacity-50" x-text="nColl"></span>
-      </button>
     </div>
-    <div data-at="lens" class="[scrollbar-width:none] flex items-center gap-1.5 px-4 py-1.5 overflow-x-auto whitespace-nowrap border-t border-base-200">
-      <span class="shrink-0 w-[4.75rem] text-xs font-semibold uppercase tracking-wide text-base-content/50">Contrast</span>
+    <div data-at="lens" class="[scrollbar-width:none] flex items-center gap-1.5 pr-4 py-1.5 overflow-x-auto whitespace-nowrap border-t border-base-200">
+      <span class="sticky left-0 z-10 self-stretch flex items-center shrink-0 w-[5.75rem] pl-4 bg-base-100 after:absolute after:left-full after:inset-y-0 after:w-4 after:bg-linear-to-r after:from-base-100 after:to-transparent text-xs font-semibold uppercase tracking-wide text-base-content/50">Contrast</span>
       <template x-for="k in S?.contrasts || []" :key="k.n">
         <button class="btn btn-sm sm:btn-xs rounded-full gap-1 cursor-pointer" @click="axis = axis === k.n ? -1 : k.n" :data-title-tip="k.axis" x-effect="axis === k.n && $el.scrollIntoView({ block: 'nearest', inline: 'center' })"
                 :class="[axis === k.n ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC && hotC.cs.some(c => k.ids.includes(c.id)) ? 'ring-2 ring-primary/60' : '']">
