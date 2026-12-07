@@ -261,6 +261,7 @@
     t = t.split(/,|\s+and\s+/)[0].trim().replace(/^the\s+/i, '').split(/\s+/).slice(0, 2).join(' ');
     return t.replace(/^./, c => c.toUpperCase());
   };
+  const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const INK = '#334155', QUIET = '#94a3b8', AXIS = '#475569';
   const SANS = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
   const FONT = "Georgia, 'Iowan Old Style', ui-serif, serif", NS = 'http://www.w3.org/2000/svg', ERR = '#dc2626';
@@ -281,7 +282,7 @@
         this.json = JSON.stringify(this.S, null, 2);
         this.words = this.mkWords();
         const ax = p('axis'); if (ax != null && this.S.contrasts[+ax]) this.axis = +ax;
-        if (p('plot') === 'scatter') this.layout = 'scatter'; if (['x', 'tag', 'ink'].includes(p('flag'))) this.flag = p('flag'); if (p('size') === '0') this.sized = false;
+        if (p('plot') === 'scatter') this.layout = 'scatter'; if (['x', 'tag', 'ink', 'ramp', 'ramp-n', 'fade', 'fade-n'].includes(p('flag'))) this.flag = p('flag'); if (p('size') === '0') this.sized = false;
         document.title = this.short + ' · naming study';
       } catch (e) { this.err = e.message; }
       let raf = 0;
@@ -339,6 +340,7 @@
     },
     // How many places the clashing sense lives: the paths the Where column names, ∞ where it says the word is everywhere.
     places(w) { const x = this.clash(w); if (!x) return ''; if (/everywhere|thousands/i.test(x.where + x.sense)) return '∞'; return String((x.where.match(/`[^`]+`/g) || []).length || 1); },
+    heat(w) { const n = this.places(w); return n === '∞' ? 1 : Math.min(.9, .25 + .2 * (+n || 1)); },
     wordById(id) { return this.words.find(w => w.id === id); },
     wordOf(cid) { return this.words.find(w => w.cs.some(c => c.id === cid)); },
     inField(w, f) { return w.cs.some(c => c.field === f); },
@@ -590,16 +592,30 @@
         // The collision mark at the word's top right: a small red figure (how many places the
         // clashing sense lives, ∞ for a plain word used everywhere), a ×, a tag, or red ink.
         const [wr, wt2] = wn.children, mk = c.warn ? this.flag : '';
-        const glyph = mk === 'x' ? '×' : mk === 'n' || mk === 'tag' ? this.places(c) : '';
+        const glyph = mk === 'x' ? '×' : ['n', 'tag', 'ramp-n', 'fade-n'].includes(mk) ? this.places(c) : '';
         wn.style.display = glyph ? '' : 'none';
         if (glyph) {
           const f = Math.max(10, Math.round(it.fs * (mk === 'tag' ? .52 : .6))), gw = this.measureW(glyph, f, 700, SANS), half = this.measureW(c.head, it.fs, it.wt, it.ff || FONT) / 2;
-          const cx = half + gw / 2 + (mk === 'tag' ? 5 : 1.5), cy = -it.fs * .42;
+          const cx = half + gw / 2 + (mk === 'tag' ? 4 : .5), cy = -it.fs * (mk === 'tag' ? .42 : .32);
           wt2.textContent = glyph; wt2.setAttribute('x', cx.toFixed(1)); wt2.setAttribute('y', cy.toFixed(1)); wt2.setAttribute('font-size', f); wt2.setAttribute('font-family', SANS);
           wt2.setAttribute('fill', mk === 'tag' ? '#fff' : ERR);
           if (mk === 'tag') { wr.setAttribute('x', (cx - gw / 2 - 3.5).toFixed(1)); wr.setAttribute('y', (cy - f * .62).toFixed(1)); wr.setAttribute('width', (gw + 7).toFixed(1)); wr.setAttribute('height', (f * 1.24).toFixed(1)); wr.setAttribute('fill', ERR); } else wr.setAttribute('width', 0);
         }
         if (mk === 'ink') tx.setAttribute('fill', ERR);
+        // Gradient to red: the more places the clashing sense lives, the redder the word.
+        // ramp colours the whole word; fade runs ink into red across it, the red reaching further.
+        const heat = c.warn ? this.heat(c) : 0;
+        if (heat && mk.startsWith('ramp')) tx.setAttribute('fill', mix(INK, ERR, heat));
+        if (heat && mk.startsWith('fade')) {
+          const id = 'fade-' + this.words.indexOf(c), defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS(NS, 'defs'), svg.firstChild);
+          let gr = defs.querySelector('#' + id);
+          if (!gr) { gr = document.createElementNS(NS, 'linearGradient'); gr.id = id; gr.innerHTML = '<stop/><stop/>'; defs.appendChild(gr); }
+          const [a, b] = gr.children;
+          a.setAttribute('offset', (.1 + (1 - heat) * .55).toFixed(2)); a.setAttribute('stop-color', INK);
+          b.setAttribute('offset', (.6 + (1 - heat) * .4).toFixed(2)); b.setAttribute('stop-color', ERR);
+          tx.setAttribute('fill', `url(#${id})`);
+        }
+        if (heat && mk.endsWith('-n')) wt2.setAttribute('fill', mix(INK, ERR, Math.max(.6, heat)));
         lab.style.opacity = it.hide && hot !== c.id ? 0 : 1;
         g.style.opacity = dim ? (plot ? .22 : .13) : hot && hot !== c.id ? .45 : 1;
         // Leader lines appear once the words have landed.
