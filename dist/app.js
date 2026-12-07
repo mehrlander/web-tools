@@ -369,9 +369,13 @@ class GH {
   // Browser pages keep 200 validators; a headless crawl raises the cap (gh-traffic.mjs).
   static ETAG_CAP = 200;
   // A read pinned to a commit sha never changes, so a validator for it is never worth
-  // sending; status and check reads on a sha do change and stay eligible.
+  // sending. Status, check, and PR reads on a sha still change, and a compare is
+  // immutable only when both sides are commit shas (not a branch name).
   static _immutable(path) {
-    return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path) && !/\/(status|statuses|check-runs|check-suites)\b/.test(path);
+    const compare = /(?:^|\/)compare\/([^/?]+?)\.{2,3}([^?]+)/.exec(path);
+    if (compare) return /^[0-9a-f]{40}$/.test(compare[1]) && /^[0-9a-f]{40}$/.test(compare[2]);
+    return /(^|[/=.])[0-9a-f]{40}(?![0-9a-f])/.test(path)
+      && !/\/(status|statuses|check-runs|check-suites|pulls)\b/.test(path);
   }
   static _parse(t) { return t === '' ? undefined : JSON.parse(t); }
   // Export/import conditional-request validators (ETag + response text) for

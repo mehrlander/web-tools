@@ -427,10 +427,11 @@ test('exportEtags and importEtags round-trip validators across fresh GH state', 
   });
 });
 
-test('a read pinned to a commit sha keeps no ETag; a status read on a sha does', async () => {
+test('a read pinned to a commit sha keeps no ETag; a status, PR, or branch-compare read on a sha does', async () => {
   GH.memoClear();
   const gh = new GH({ token: 'tok', repo: 'o/r' });
   const sha = 'a'.repeat(40);
+  const sha2 = 'b'.repeat(40);
   const seen = [];
   await withFetch(async (url, init) => {
     seen.push([String(url).split('/repos/o/r/')[1], init.headers['If-None-Match'] || null]);
@@ -442,10 +443,13 @@ test('a read pinned to a commit sha keeps no ETag; a status read on a sha does',
   }, async () => {
     for (let i = 0; i < 2; i++) {
       await gh.req(`git/trees/${sha}?recursive=1`, GH.FRESH);
+      await gh.req(`compare/${sha}...${sha2}`, GH.FRESH);
       await gh.req(`compare/main...${sha}`, GH.FRESH);
+      await gh.req(`compare/${sha}...claude/x`, GH.FRESH);
       await gh.req(`commits/${sha}/status`, GH.FRESH);
+      await gh.req(`commits/${sha}/pulls`, GH.FRESH);
     }
   });
-  assert.deepEqual(seen.slice(3).map(([, h]) => h), [null, null, '"e"']);
+  assert.deepEqual(seen.slice(6).map(([, h]) => h), [null, null, '"e"', '"e"', '"e"', '"e"']);
   GH.memoClear();
 });
