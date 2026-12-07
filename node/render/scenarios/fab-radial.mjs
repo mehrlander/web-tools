@@ -126,16 +126,38 @@ export default async function (page) {
   if (!(await state()).radial) throw new Error('a tap did not open the ring');
   // Every circle inside the window and clear of every other, at this width.
   const clash = await page.evaluate(() => {
+    const overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const rs = [...document.querySelectorAll('[data-fab-radial-item]')].map(b => ({ k: b.dataset.fabRadialItem, r: b.getBoundingClientRect() }));
     const out = rs.filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).map(x => x.k + ' outside');
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
       const a = rs[i].r, b = rs[j].r;
       if (Math.hypot(a.x - b.x, a.y - b.y) < a.width - 0.5) out.push(rs[i].k + ' on ' + rs[j].k);
     }
-    return { keys: rs.map(x => x.k), out };
+    const dockEl = document.querySelector('[data-fab-radial-dock]');
+    const dockRect = dockEl ? dockEl.getBoundingClientRect() : null;
+    const links = [...document.querySelectorAll('[data-fab-radial-link]')].map(a => a.dataset.fabRadialLink);
+    if (!dockEl || !dockRect || dockRect.width <= 0 || dockRect.height <= 0) {
+      out.push('radial-dock missing');
+    } else {
+      if (dockRect.left < 0 || dockRect.top < 0 || dockRect.right > innerWidth || dockRect.bottom > innerHeight) {
+        out.push('radial-dock outside');
+      }
+      const discRect = document.querySelector('[data-fab-wrap] > [role=button]')?.getBoundingClientRect();
+      if (discRect && overlap(dockRect, discRect)) out.push('radial-dock on disc');
+      for (const item of rs) {
+        if (overlap(dockRect, item.r)) out.push('radial-dock on ' + item.k);
+      }
+    }
+    return {
+      keys: rs.map(x => x.k),
+      links,
+      dock: dockRect ? { left: Math.round(dockRect.left), top: Math.round(dockRect.top), right: Math.round(dockRect.right), bottom: Math.round(dockRect.bottom), width: Math.round(dockRect.width), height: Math.round(dockRect.height) } : null,
+      out,
+    };
   });
   console.log('ring circles:', JSON.stringify(clash));
   if (!clash.keys.includes('peek')) throw new Error('the ring has no Peek circle');
+  if (clash.links.join() !== 'web-tools,claude,codex,gemini') throw new Error('radial-dock links mismatch: ' + JSON.stringify(clash.links));
   if (clash.out.length) throw new Error('ring circles collide: ' + clash.out.join(', '));
   await shot('ring.png');
 }
