@@ -313,7 +313,8 @@ test('off the default branch the ring circles wear the warning tint, as the laun
     d.viaToss = true; d.ref = 'claude/backup-revenue-wcr'; d.defaultBranch = 'main';
     assert.equal(d.offRef, true);
     d.openRadial(); await tick(2);
-    assert.match(item(host, 'floor').className, /border-warning/, 'off it, the warning tint');
+    assert.match(item(host, 'floor').className, /border-warning\/70/, 'off it, the warning tint');
+    assert.match(item(host, 'floor').className, /bg-\[color-mix\(in_oklab,var\(--color-warning\)_22%/, "filled as the disc is, not white");
     assert.doesNotMatch(item(host, 'floor').className, /border-primary/);
   } finally { d.closeRadial(); host.remove(); }
 });
