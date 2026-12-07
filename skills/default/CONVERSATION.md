@@ -1,6 +1,6 @@
 # Conversation
 
-How a session shapes its replies in chat, from the first line to the closing state.
+Claude, Codex and Gemini sessions should each follow these conventions.
 
 ## Every reply
 
