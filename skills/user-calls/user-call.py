@@ -1810,7 +1810,10 @@ class Store:
             while not os.path.isdir(probe):   # the folder may not exist before the first call
                 probe = os.path.dirname(probe)
             top = git(probe, "rev-parse", "--show-toplevel").stdout.decode().strip()
-            return top, os.path.relpath(path, top)
+            rel = os.path.relpath(path, top)
+            if rel in (".", ""):   # the whole checkout is not a store, and reading it all can exhaust memory
+                sys.exit(f"user-call: --store {explicit} is the checkout's root; pass its user-calls folder")
+            return top, rel
         root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
         def kids(base):
             try:

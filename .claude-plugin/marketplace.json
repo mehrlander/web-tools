@@ -40,7 +40,7 @@
         "./find-session",
         "./tend",
         "./notes",
-        "./claude-errands",
+        "./errands",
         "./programs",
         "./process-improvement",
         "./bake-page",

@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '861e0d1';
-const BUILT = '2026-10-21T03:35:13Z';
+const BUILD = 'd6ffa0d';
+const BUILT = '2026-12-07T00:54:52Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -1989,8 +1989,81 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
                    transition: all .2s; }
     .dot:hover::before { background: ${mix('var(--wt-bc)', 45)}; transform: scale(1.2); }
     .dot.on::before { width: 14px; background: var(--wt-p); }
+
+    /* Compact quick-links dock pinned along the bottom of drawer mode;
+       right padding reserves the corner gutter for the floating FAB button. */
+    .dock {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: .375rem;
+      border-top: 1px solid var(--wt-b300);
+      background: var(--wt-b200);
+      padding: .3rem 5.25rem max(.3rem, env(safe-area-inset-bottom, 0px)) .5rem;
+      box-sizing: border-box;
+    }
+    .panel.fullscreen .dock { display: none !important; }
+    .dock-sep { width: 1px; height: 1.35rem; background: var(--wt-b300); flex: none; }
+    .dock-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: .625rem;
+      background: var(--wt-b100);
+      border: 1px solid var(--wt-b300);
+      min-width: 0;
+    }
+    .dock-link {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 2.5rem;
+      min-height: 2.1rem;
+      padding: .2rem .35rem;
+      border-radius: .45rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--wt-bc);
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color .15s, border-color .15s;
+      box-sizing: border-box;
+      flex: none;
+    }
+    .dock-link:hover, .dock-link:focus-visible { background: var(--wt-b200); outline: none; }
+    .dock-link:focus-visible { border-color: ${mix(P, 55)}; }
+    .dock-link.dock-home {
+      background: var(--wt-b100);
+      border-color: var(--wt-b300);
+      padding: .2rem .42rem;
+    }
+    .dock-link.dock-home:hover { background: ${mix(P, 8)}; border-color: ${mix(P, 35)}; }
+    .dock-link svg { width: 15px; height: 15px; flex: none; display: block; }
+    .dock-link span {
+      font: 600 9.5px/1 ui-sans-serif, -apple-system, system-ui, sans-serif;
+      letter-spacing: .01em;
+      color: ${mix('var(--wt-bc)', 78)};
+      white-space: nowrap;
+    }
+    @media (pointer: coarse) {
+      .dock-link { min-height: 40px; min-width: 42px; }
+    }
+    @media (max-width: 350px) {
+      .dock { padding-left: .375rem; padding-right: 4.9rem; gap: .25rem; }
+      .dock-link { min-width: 2.25rem; padding: .2rem .25rem; }
+    }
   `);
   root.adoptedStyleSheets = [sheet];
+
+  const DOCK_MARK = {
+    webTools: '<svg viewBox="4.5 4.5 23 23" fill="#2563eb" aria-hidden="true"><path d="M10.5 6.474 H14.6 V11.723 A4.5 4.5 0 0 0 14.6 20.277 V25.526 H10.5 L5 16 Z M17.4 6.474 H21.5 L27 16 L21.5 25.526 H17.4 V20.277 A4.5 4.5 0 0 0 17.4 11.723 Z"/></svg>',
+    claude: '<svg viewBox="0 0 24 24" stroke="#d97757" stroke-width="2.2" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12,12 L12.0,1.6 M12,12 L17.62,3.25 M12,12 L21.46,7.68 M12,12 L22.29,13.48 M12,12 L19.86,18.81 M12,12 L14.93,21.98 M12,12 L9.07,21.98 M12,12 L4.14,18.81 M12,12 L1.71,13.48 M12,12 L2.54,7.68 M12,12 L6.38,3.25"/></svg>',
+    codex: '<svg viewBox="0 0 24 24" stroke="#10a37f" stroke-width="2.2" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12,4 A8,8 0 0,1 18.9,16 M18.9,16 A8,8 0 0,1 7.1,16 M7.1,16 A8,8 0 0,1 12,4"/></svg>',
+    gemini: '<svg viewBox="0 0 24 24" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,2 C12,8.5 15.5,12 22,12 C15.5,12 12,15.5 12,22 C12,15.5 8.5,12 2,12 C8.5,12 12,8.5 12,2 Z"/></svg>',
+  };
 
   const svg = d => `<svg viewBox="0 0 256 256" fill="currentColor"><path d="${d}"/></svg>`;
   const ICON = {
@@ -2349,6 +2422,15 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           </div>
         </div>
       </div>
+      <nav class="dock" data-wt-dock aria-label="Favorite links">
+        <a class="dock-link dock-home" href="${app}" target="_blank" rel="noopener noreferrer" aria-label="Web Tools" title="Open Web Tools">${DOCK_MARK.webTools}<span>Tools</span></a>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <div class="dock-group" role="group" aria-label="AI tools">
+          <a class="dock-link" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}<span>Claude</span></a>
+          <a class="dock-link" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}<span>Codex</span></a>
+          <a class="dock-link" href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Gemini (Antigravity)" title="Open Antigravity">${DOCK_MARK.gemini}<span>Gemini</span></a>
+        </div>
+      </nav>
       <div class="foot">
         <div class="foot-inner">
           <button class="act" data-copy hidden>Copy</button>

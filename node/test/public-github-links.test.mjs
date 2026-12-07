@@ -92,7 +92,6 @@ const BASELINE = new Map([
   ['docs/envelopes/workbook-extract.md', 2],
   ['docs/environment/capabilities.md', 1],
   ['docs/environment/container.md', 1],
-  ['docs/environment/testing.md', 1],
   ['docs/locators.md', 1],
   ['docs/manifest.md', 2],
   ['docs/pdf-structure.md', 1],

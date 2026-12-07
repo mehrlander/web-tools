@@ -617,15 +617,17 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <!-- ── New: everything a merged change added, until reviewed ──────────
            Its slot is held whether or not anything awaits review (inquiry
            new-badge-k5o3y2), so the nav beside it keeps one width; it shows
-           while something does. The count is the open rows; the tap opens
-           the panel below with every one of them. -->
-      <button type="button" @click="newShow('', $el)" data-at="new-list"
-              :disabled="!newOpenRows.length" :aria-hidden="newOpenRows.length ? 'false' : 'true'"
+           while something does. The count is the open rows plus the
+           headlines not yet acknowledged (newsWaiting); the tap opens the
+           floor panel's New page while a headline waits, else the panel
+           below with every open row. -->
+      <button type="button" @click="newHeaderTap($el)" data-at="new-list"
+              :disabled="!newCount" :aria-hidden="newCount ? 'false' : 'true'"
               class="shrink-0 flex items-center gap-1 h-9 px-2 rounded-lg cursor-pointer transition-colors"
-              :class="(newOpenRows.length ? '' : 'invisible ') + (newPop && !newPop.unit ? 'bg-info/10 text-primary' : 'text-info hover:text-primary')"
-              :aria-label="newOpenRows.length + ' new, not yet reviewed'" :aria-expanded="newPop && !newPop.unit ? 'true' : 'false'">
+              :class="(newCount ? '' : 'invisible ') + (newPop && !newPop.unit ? 'bg-info/10 text-primary' : 'text-info hover:text-primary')"
+              :aria-label="newCount + ' new, not yet reviewed'" :aria-expanded="newPop && !newPop.unit ? 'true' : 'false'">
         <i class="ph ph-sparkle text-lg leading-none"></i>
-        <span class="text-sm font-medium tabular-nums min-w-[1ch]" x-text="newOpenRows.length"></span>
+        <span class="text-sm font-medium tabular-nums min-w-[1ch]" x-text="newCount"></span>
       </button>
       <div x-data="findPill()" x-effect="view; mapTab; projectTab; listsTab; programTab; waitingTab; docsTab; hereTab; stageTab; resolve()" x-show="has" class="contents">
         <!-- Over a deck the tap opens the deck's find (kits/deck-find.js),
@@ -2623,25 +2625,22 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
   <aside x-show="dockDef" x-cloak data-dock-pane :data-dock="dock"
          class="@container shrink-0 grow-0 basis-[var(--dock-pct)] min-w-0 min-h-0 flex flex-col bg-base-100" :class="dockBeside ? 'min-w-80' : ''"
          :style="{ '--dock-pct': dockPct + '%' }">
-    <div class="shrink-0 flex items-center gap-1.5 px-2 py-1 border-b border-base-300">
+    <!-- THE DOCK'S HEADER: the docked view's name and a close, nothing
+         else. It carried a picker of every dockable view, a caption and a
+         read-again button until 2026-12-06, when the owner asked for it
+         simpler: "Just show the name of the view or tab being shown and then
+         ability to close out of it." Another view docks by a drag onto the
+         dock's zones or from the launcher's ring. The New chip stays while
+         the dock is new to this reader, and goes once seen. -->
+    <div class="shrink-0 flex items-center gap-1.5 px-2 py-0.5 border-b border-base-300" data-dock-head>
       <i class="ph text-base text-base-content/70" :class="dockDef?.icon"></i>
-      <select class="select select-ghost select-sm w-auto min-w-28 pe-8 text-sm font-semibold" data-dock-pick aria-label="The docked view"
-              @change="setDock($event.target.value)">
-        <template x-for="c in dockChoices" :key="c.key">
-          <option :value="c.key" :selected="c.key === dock" x-text="c.title"></option>
-        </template>
-      </select>
+      <span class="min-w-0 truncate text-sm font-semibold" data-dock-label x-text="dockLabel"></span>
       <template x-if="newMark('web-tools:shell/dock') === 'new'"><span data-new-chip @click.stop="newShow('web-tools:shell/dock', $el)" class="badge badge-xs border-0 bg-info/20 text-base-content/75 font-medium cursor-pointer hover:bg-info/40" aria-label="New: what changed">New</span></template>
-      <span x-show="dockDef?.note" class="min-w-0 truncate text-sm text-base-content/60 max-sm:hidden" x-text="dockDef?.note"></span>
-      <button type="button" x-show="!!dockDef?.refresh" @click="dockRefresh()"
-              class="btn btn-ghost btn-xs btn-square ml-auto" data-dock-refresh
-              :data-title-tip="'Read ' + (dockDef?.title || '') + ' again'" aria-label="Read again">
-        <i class="ph ph-arrow-clockwise"></i></button>
-      <button type="button" @click="setDock('')" class="btn btn-ghost btn-xs btn-square" :class="dockDef?.refresh ? '' : 'ml-auto'"
+      <button type="button" @click="setDock('')" class="relative ml-auto grid size-6 shrink-0 place-items-center rounded-full cursor-pointer text-base-content/70 hover:bg-base-200 hover:text-base-content before:absolute before:-inset-2.5 before:content-['']"
               data-dock-close data-title-tip="Close the dock" aria-label="Close the dock">
-        <i class="ph ph-x"></i></button>
+        <i class="ph ph-x text-base"></i></button>
     </div>
-    <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-24"></div>
+    <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-32"></div>
     <div x-show="dockDef?.frame" class="flex-1 min-h-0">
       <template x-if="dockDef?.frame">
         <iframe :src="_dockSrc" @load="dockFrameLoad($el)" data-dock-frame class="w-full h-full border-0 bg-base-100" :title="dockDef?.title"></iframe>
@@ -2772,15 +2771,15 @@ const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // 2026-10-12, when the sentences left the tops of the tabs for one front door.
 const MAP_HOME = 'overview';
 // The Map subviews' own sub-addresses (lib/alpineComponents/map.js,
-// syncCtxAddress, syncSetAddress, syncGrowthAddress and syncPolicyAddress),
-// each key with the tab it belongs to: Context's grouping, sort, question and
-// source, Set's question, Growth's corpus, the Policies tab's entry, and the
-// skill, agent, document and script the Skills, Agents, Docs and Automation
-// tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
+// syncCtxAddress, syncSetAddress, syncGrowthAddress, syncPolicyAddress and
+// syncPeeveAddress), each key with the tab it belongs to: Context's grouping,
+// sort, question and source, Set's question, Growth's corpus, the Policies
+// and Peeves tabs' entries, and the skill, agent, document and script the
+// Skills, Agents, Docs and Automation tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
 // `doc` is the documents inventory's, which is the Docs view's Documents tab
 // (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
-                      growthrepo: 'growth', h: 'policy', form: 'forms', about: 'comments', skill: 'skills', agent: 'agents',
+                      growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', agent: 'agents',
                       doc: 'docs', tool: 'harness' };
 // The Map tabs that mark one item by name, and the address key each uses.
 const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool' };
@@ -3262,6 +3261,34 @@ function app(){ return {
       toast('warning', 'Not saved as reviewed: ' + (e?.message || e), 'alert-error', 6000);
     } finally { this.newBusy = false; }
   },
+  // ── What newly works: the floor panel's New page, opened on its own ─────
+  // While a headline (kits/headlines.js) waits for acknowledgement, the app
+  // opens the FAB's floor panel on its New page once per load. A reload in
+  // the same tab with the same lines waiting does not open it again
+  // (sessionStorage); a new visit, or a new line, does. It leaves a panel
+  // already up alone, and does nothing without a token or in a framed full app.
+  // The FAB's waiting headlines, told by the FAB (its _newsTell) whenever its
+  // list or its acknowledgements change, so the header's one count covers
+  // both kinds of new. A getter reading the FAB's component would miss a FAB
+  // that mounts after the header first paints.
+  newsWaiting: 0,
+  get newCount(){ return this.newOpenRows.length + this.newsWaiting; },
+  newHeaderTap(el){
+    const fab = this._fabData();
+    if (this.newsWaiting && fab) { this.newPop = null; return fab.openFloor('new'); }
+    this.newShow('', el);
+  },
+  NEWS_NOTICED: 'wt.headlines.noticed',
+  async newsNotice(){
+    if (!this.hasToken() || this.fullAppFramed) return;
+    if (!await waitFor(() => this._fabData()?.loadNews, 15000)) return;
+    const fab = this._fabData();
+    await fab.loadNews();
+    const sig = fab.newsOpen.map(h => h.key).sort().join('|');
+    if (!sig) return;
+    try { if (sessionStorage.getItem(this.NEWS_NOTICED) === sig) return; sessionStorage.setItem(this.NEWS_NOTICED, sig); } catch {}
+    if (!fab.bottom) fab.openFloor('new');
+  },
   newSessionHref(id){ return id ? 'https://claude.ai/code/' + id : ''; },
   newInquiryHref(id){ return id ? '?view=inquiries&item=' + encodeURIComponent(id) : ''; },
 
@@ -3388,6 +3415,7 @@ function app(){ return {
     this._inboxToken = this._sidebarToken;
     this.loadWaitingCount();
     this.loadNew();
+    this.newsNotice();
 
     // A ref switch keeps the ?ref deep link honest. It used to fire only in the
     // Files view, where the picker was; the browsed ref is now read by the
@@ -9741,6 +9769,7 @@ function app(){ return {
     if (!src || this._leftFor === src) return;
     this._leftFor = src;
     const href = new URL(src, location.href).href;
+    window.__pageChain?.leaving?.(href, 'replace');
     try { window.top.location.replace(href); } catch (e) { location.replace(href); }
   },
   // Select an estate-level app view; the main area renders it live via
@@ -10261,13 +10290,16 @@ function app(){ return {
     }, this.dockMenuRow];
   },
   // The Dock row: one label and an icon button per orientation, the shape of
-  // the launcher's Panel row (a contributed row's `buttons`, fab.js). Closed,
-  // it docks Front, the default; open, the label closes whatever is docked
+  // a contributed row's `buttons` (fab.js). `place: 'radial'` puts it on the
+  // launcher's tap ring rather than its long-press menu, one circle per
+  // button, since docking is about where things stand. Closed, it docks
+  // what is showing (dockTarget); open, the label closes whatever is docked
   // and the buttons move it. The pressed button is the orientation in force,
   // and a tap on it closes the dock, as a pressed toggle turns off. Beside is
   // left out where the window is too narrow to honour it (dockBeside).
   get dockMenuRow(){
-    const open = !!this.dockDef, t = open ? this.dockDef.title : this.DOCKS.front.title;
+    const target = this.dockTarget;
+    const open = !!this.dockDef, t = open ? this.dockDef.title : this.dockDefOf(target.key, target.query).title;
     const at = (where) => {
       const pressed = open && (where === 'side') === this.dockBeside;
       const place = where === 'side' ? 'beside the view' : 'below the view';
@@ -10276,16 +10308,48 @@ function app(){ return {
         icon: where === 'side' ? 'ph-square-split-horizontal' : 'ph-square-split-vertical',
         pressed,
         title: pressed ? 'Close the ' + t + ' dock' : (open ? 'Move the ' + t + ' dock ' : 'Dock ' + t + ' ') + place,
-        run: () => pressed ? this.setDock('') : this.setDock(open ? this.dock : 'front', where),
+        run: () => pressed ? this.setDock('') : open ? this.setDock(this.dock, where) : this.dockShowing(where),
       };
     };
     return {
+      place: 'radial',
       label: open ? 'Undock' : 'Dock',
       icon: open ? 'ph-x-square' : 'ph-columns',
       title: open ? 'Close the ' + t + ' dock' : 'Dock ' + t + ' beside or below the view',
-      run: () => this.setDock(open ? '' : 'front'),
+      run: () => open ? this.setDock('') : this.dockShowing(),
       buttons: [...(this._dockRoom ? [at('side')] : []), at('below')],
     };
+  },
+
+  // WHAT A DOCK OPENS ON. Until 2026-12-06 the Dock row always docked
+  // Front, and the owner asked for it "not [to] default to Front"; a dock
+  // that repeats the main view is no use either. So: the floor panel's view
+  // while the panel is up on one that can dock (Front, Recent), which then
+  // moves into the dock and the panel goes down; else the view the panel
+  // showed last, if it can dock; else Front. The main view never docks from
+  // here (a drag onto the dock's zones can still dock any view), and neither
+  // sidebar has a view of its own to offer: the app's sidebar is navigation
+  // for the main view, and the launcher's tabs have no body that mounts in
+  // the dock.
+  get dockTarget(){
+    const fab = this._fabData();
+    const now = fab && fab.bottom, last = fab && fab.bottomLast;
+    if (now && this.DOCKS[now]) return { key: now, query: '', floor: true };
+    if (last && this.DOCKS[last]) return { key: last, query: '' };
+    return { key: 'front', query: '' };
+  },
+  dockShowing(at){
+    const t = this.dockTarget;
+    this.setDock(t.key, at, t.query);
+    if (t.floor && this.dock === t.key) this._fabData()?.closeFloor();
+  },
+  // The dock header's one line: the docked view's name, and the tab it is
+  // on where a framed view reports one (dockFrameMoved), as "Map · Reach".
+  get dockLabel(){
+    const d = this.dockDef;
+    if (!d) return '';
+    const tab = this.dockTabLabel;
+    return tab && tab !== d.title ? d.title + ' \u00b7 ' + tab : d.title;
   },
 
   // ── The dock: ?dock=<key> ─────────────────────────────────────────────────
@@ -10303,13 +10367,13 @@ function app(){ return {
   //
   // A DOCKS row is a body mounted into this shell instead of a frame:
   //
-  //   title, icon, note   the dock header's name, glyph and caption
+  //   title, icon         the dock header's name and glyph
   //   mount(host)         builds the body into host; false while not ready
-  //   refresh()           optional: the header's read-again button
   //
   // Front and Recent are the rows. Their bodies are fab.js's FRONT_BODY and
   // RECENT_BODY, bound to the launcher's state, so the launcher's tabs of
-  // the same names read the same rows. The Dock row docks Front. Opening or
+  // the same names read the same rows. The Dock row docks what is showing
+  // (dockTarget). Opening or
   // closing the dock replaces the history entry, as setHeader does, so Back
   // returns to the previous view.
   //
@@ -10336,13 +10400,13 @@ function app(){ return {
   DOCKS: {
     front: {
       title: 'Front', icon: 'ph-newspaper',
-      note: 'calls, summaries, material to render and the standing sessions',
       mount(host){
         const fab = this._fabData();
         if (!fab || typeof fab.frontBody !== 'string') return false;
         const box = document.createElement('div');
-        // pb-24 keeps the last rows clear of the launcher in the corner.
-        box.className = '@container pb-24';
+        // pb-32 keeps the last rows clear of the launcher at its home
+        // (fab.js HOME, 62px in, so its top 118px up).
+        box.className = '@container pb-32';
         box.innerHTML = fab.frontBody;
         Alpine.addScopeToNode(box, fab);
         Alpine.mutateDom(() => host.replaceChildren(box));
@@ -10350,11 +10414,9 @@ function app(){ return {
         fab.loadFront();
         return true;
       },
-      refresh(){ this._fabData()?.loadFront(true); },
     },
     recent: {
-      title: 'Recent', icon: 'ph-clock-counter-clockwise',
-      note: 'the newest pages and documents on open branches',
+      title: 'Renders', icon: 'ph-clock-counter-clockwise',
       mount(host){
         const fab = this._fabData();
         if (!fab || typeof fab.recentBody !== 'string') return false;
@@ -10366,7 +10428,6 @@ function app(){ return {
         fab.loadRecent();
         return true;
       },
-      refresh(){ this._fabData()?.loadRecent(true); },
     },
   },
   get dockDef(){ return this.dockDefOf(this.dock); },
@@ -10397,16 +10458,7 @@ function app(){ return {
     if (r.when && !r.when(Object.fromEntries(new URLSearchParams(query)))) return null;
     const nav = this.estateNav.find(n => n.view === key);
     return { title: nav ? nav.label : key[0].toUpperCase() + key.slice(1),
-             icon: nav ? nav.icon : 'ph-app-window', note: '', frame: true };
-  },
-  // The header picker's list: the DOCKS rows, then the header's views, then
-  // the docked key if it is none of those.
-  get dockChoices(){
-    const keys = [...Object.keys(this.DOCKS), ...this.estateNav.map(n => n.view), this.dock];
-    const tab = this.dockTabLabel;
-    return [...new Set(keys)].map(key => ({ key, def: this.dockDefOf(key) }))
-      .filter(c => c.def).map(c => ({ key: c.key, icon: c.def.icon,
-        title: c.key === this.dock && tab && tab !== c.def.title ? c.def.title + ' \u00b7 ' + tab : c.def.title }));
+             icon: nav ? nav.icon : 'ph-app-window', frame: true };
   },
   // The frame's address: the view, its own keys, the shell off. The iframe
   // reads _dockSrc, a copy taken when the dock is set from outside the frame,
@@ -10456,7 +10508,6 @@ function app(){ return {
       if (['view', 'header', 'sidebar', 'use', 'dock', 'dockpct', 'dockat'].includes(k) || k.startsWith('dock.')) p.delete(k);
     return p.toString();
   },  DOCK_ATS: ['side', 'below'],
-  dockRefresh(){ this.dockDef?.refresh?.call(this); },
   // Builds the docked body once per key. The launcher mounts after the shell;
   // on a first load with ?dock=, the mount retries until the launcher exists.
   async _dockMount(){
@@ -10712,7 +10763,7 @@ function app(){ return {
     this._dockRunReplay(w);
   },
   // The frame moved: its view and keys become the dock's, without reloading
-  // it, and the header picker names the tab now selected in its first strip
+  // it, and the dock header names the tab now selected in its first strip
   // (Map's Overview row, not its second row).
   dockFrameMoved(w){
     if (!this.dockDef?.frame) return;

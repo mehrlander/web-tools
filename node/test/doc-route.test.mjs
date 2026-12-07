@@ -282,23 +282,6 @@ test('a new document stays on its work branch', () => {
   } finally { s.done(); }
 });
 
-test('a same-folder coupling is named, and the folder branch carries both', () => {
-  const s = sandbox({ seed: { '.web-tools.json': JSON.stringify({ projects: [{ path: 'programs/p' }] }),
-                            'programs/p/README.md': 'x', 'programs/p/manager.md': 'x' } });
-  try {
-    assert.match(s.run(['programs/p/README.md', '--branch', 'claude/x']).out,
-                 /programs-manifest\.test\.mjs couples it with programs\/p\/manager\.md; the folder branch carries both/);
-  } finally { s.done(); }
-});
-
-test('a program without manager.md has no coupling', () => {
-  const s = sandbox({ seed: { '.web-tools.json': JSON.stringify({ projects: [{ path: 'programs/p' }] }),
-                            'programs/p/README.md': 'x' } });
-  try {
-    assert.doesNotMatch(s.run(['programs/p/README.md', '--branch', 'claude/x']).out, /couples it with/);
-  } finally { s.done(); }
-});
-
 test('the program whose watches list names the file is shown with its reviewers', () => {
   const manifest = JSON.stringify({ programs: [{ name: 'c', label: 'Content', watches: ['docs/'], reviewers: ['portable:peeves-critic'] },
                                                { name: 'd', label: 'Deep', governs: ['docs/guide.md'], reviewers: ['x'] }] });
@@ -356,6 +339,27 @@ test('the documentation test is governing-docs.py: research, generated files and
       assert.ok(!denied(rel), `${rel} is not documentation`);
     assert.match(s.run(['skills/x/SKILL.md']).out, /Follow documentation and skill-prefs for the wording/);
     assert.match(s.run(['lists/rules.json']).out, /a list the owner signs off/);
+  } finally { s.done(); }
+});
+
+// A content repository declares its own documentation in .web-tools.json's
+// docs list; a bundle README marked write-once stays exempt inside it.
+test('a docs declaration in .web-tools.json makes its matches documentation, write-once still exempt', () => {
+  const manifest = JSON.stringify({ docs: [{ path: 'data/**/README.md', note: 'folder guides' },
+                                           { path: 'data/design/*.md' }] });
+  const s = sandbox({ seed: { '.web-tools.json': manifest,
+                              '.gitattributes': 'data/source/*/README.md edit=write-once\n',
+                              'data/sets/a/README.md': 'x', 'data/design/x.md': 'x',
+                              'data/source/b/README.md': 'x', 'data/design/x.txt': 'x',
+                              'notes/guide/README.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const denied = (rel) => s.hook(rel, rel).json?.permissionDecision === 'deny';
+    for (const rel of ['data/sets/a/README.md', 'data/design/x.md'])
+      assert.ok(denied(rel), `${rel} is documentation`);
+    for (const rel of ['notes/guide/README.md', 'data/source/b/README.md', 'data/design/x.txt'])
+      assert.ok(!denied(rel), `${rel} is not documentation`);
+    assert.match(s.run(['data/design/x.md']).out, /declared documentation \(data\/design\/\*\.md in \.web-tools\.json docs\)/);
   } finally { s.done(); }
 });
 

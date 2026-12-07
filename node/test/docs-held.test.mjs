@@ -76,10 +76,7 @@ test('a call off its folder branch is marked, named in the tip, and flagged', ()
   assert.match(flag('c2').tip, /docs\/docs\.forms.*held on claude\/docs-old-topic/);
   assert.match(flag('c4').tip, /held on claude\/some-feature, pull request #30/, 'its open pull request named');
   assert.equal(flag('c5'), undefined, 'a repo that does not stage by folder is never marked');
-  assert.equal(data.flaggedCount, 2, 'Flagged counts the off-branch calls');
-  data.flagOnly = true;
-  assert.deepEqual(Array.from(data.shown, (r) => r.id).sort(), ['c2', 'c4']);
-  data.flagOnly = false;
+  assert.equal(el.querySelector('[data-docs-controls] .ph-flag'), null, 'flags show on rows, with no Flagged filter');
 });
 
 test('by branch, one group per repo@branch, largest first, the sort kept inside, and the choice remembered', async () => {
@@ -162,9 +159,11 @@ test('the filter rows are drawn from the facet declaration, narrow the list, and
   data.setPick('repo', '');
   el.querySelector('[data-facet-label="repo"]').click();
   await tick();
-  assert.deepEqual(Array.from(data.by), ['folder', 'repo'], 'the filter row\'s label adds its facet');
+  assert.deepEqual(Array.from(data.by), ['folder'], 'a filter row\'s label is its header and takes no tap');
+  assert.equal(el.querySelector('[data-facet-label="repo"]').tagName, 'SPAN');
+  data.setBy(['folder', 'repo']);
+  await tick();
   assert.ok(el.querySelector('[data-docs-head="repo"]'));
-  assert.ok(el.querySelector('[data-facet-label="repo"][data-pill-drag="repo"][data-pill-from="row"]'), 'the label is a drag pill');
   assert.ok(el.querySelector('[data-group-on="repo"][data-pill-from="group"]'), 'a level is a drag pill');
   assert.ok(el.querySelector('[data-group-drop][data-pill-zone="list"]'), 'the list is a drop zone');
   data.dropPill({ key: 'repo', from: 'group', zone: '' });
@@ -230,4 +229,21 @@ test('a row marks its document\'s kind and goes by its bare name, the file name 
   await tick();
   assert.equal(shown('c1'), 'README.md', 'under its folder\'s head, a README goes by its file name');
   assert.equal(shown('c2'), 'kinds', 'a document not named by its folder keeps its name');
+  data.setGroup('top');
+  await tick();
+  assert.equal(shown('c4'), 'x/SKILL.md', 'under a Top folder head, the path below the top folder');
+  assert.equal(shown('c2'), 'forms/kinds');
+  assert.equal(shown('c3'), 'CLAUDE.md', 'a root file keeps its name');
+  assert.equal(row('c4').querySelector('[data-part="title"]').getAttribute('data-title-tip-lead'), 'skills/x/SKILL.md', 'the full path stays in the tip');
+  data.setGroup('repo,top');
+  await tick();
+  assert.equal(shown('c4'), 'x/SKILL.md', 'the innermost head that names a folder decides');
+  data.setGroup('top,folder');
+  await tick();
+  assert.equal(shown('c4'), 'SKILL.md', 'a Folder head states more than a Top folder head');
+  data.setGroup('repo');
+  await tick();
+  assert.equal(shown('c4'), 'x', 'a head that names no folder leaves the bare name');
+  data.setGroup('folder');
+  await tick();
 });
