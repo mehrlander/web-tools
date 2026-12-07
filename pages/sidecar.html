@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="winter" data-no-fab class="[scrollbar-gutter:stable]">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sidecar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🛺</text></svg>">
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+
+<!--
+  sidecar.html — a companion for one Claude Code session, built to sit in a
+  360 to 600 px Chrome split-screen column beside it. Form "Prompt pin", picked
+  on the user call 28cc5a0f-companion-form (2026-12-03) from the lineup in
+  docs/prototypes/session-companion-options.html; inquiry
+  web-tools-private tracker/inquiries/session-companion-k7rm2q.md.
+
+  Read through the viewer's stored token, all from web-tools-private:
+    sessions/activity/<day>/<short>.json (background)  the live turn signal:
+        state, updatedAt, the latest turn's reply. Its `prompt` is the latest
+        turn's, wakes included, so it is not the owner's prompt.
+    sessions/YYYY/MM/<day>-<short>.json (main)  the record head; for a
+        sharded record, its shards are read newest first until the last
+        PROMPTS prompts are found. Shard hashes are not checked: the page
+        only displays text.
+    sessions/topics/YYYY/MM/<day>-<short>.json (background)  Gemini's asks.
+    user-calls/<short>-*.json (main)  open user calls.
+
+  A static page cannot send into a session (claude.ai and the session API
+  refuse cross-origin calls), so speaking to it is copying text for the chat
+  pane beside this one. The page opts out of the FAB (data-no-fab): in a
+  column this narrow the FAB covers the draft box.
+
+    #id=<short>   the session in focus
+    ?use=<ref>    pins the lib chain, as session.html's does
+-->
+<script>
+  window.__depsReady = new Promise(r => { window.__depsDone = r; });
+</script>
+<script type="module">
+  try {
+    const ref = new URLSearchParams(location.search).get('use');
+    if (ref) {
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+    if (!window.ClosingState) await gh.load('kits/closing-state.js');
+  } catch (e) {
+    document.body.textContent = 'This page could not start: ' + (e?.message || e);
+    throw e;
+  } finally { window.__depsDone(); }
+</script>
+<script>
+  const STORE = 'mehrlander/web-tools-private';
+  const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
+  const PROMPTS = 5;        // owner prompts shown: the latest, then earlier ones
+  const SHARDS_MAX = 24;    // shards read back before giving up on more prompts
+  const POLL_MS = 60000;
+  const CALLS_SHOWN = 4;    // open calls listed before the rest fold to a count
+  const OWNER_MOVE = new Set(['choice', 'needs', 'signoff', 'look', 'take', 'attention']);
+
+  function sidecar() {
+    return {
+      short: '', sessions: [], sig: null, prompts: [], asks: [], calls: [],
+      draft: '', busy: false, err: '', noToken: false, now: Date.now(), copied: '',
+      headSha: '', topicsAt: '', CALLS_SHOWN,
+
+      async init() {
+        await window.__depsReady;
+        this.short = new URLSearchParams(location.hash.slice(1)).get('id') || '';
+        window.addEventListener('hashchange', () => {
+          const id = new URLSearchParams(location.hash.slice(1)).get('id') || '';
+          if (id !== this.short) this.pick(id, false);
+        });
+        await this.loadList();
+        if (!this.short && this.sessions[0]) this.short = this.sessions[0].id;
+        await this.pick(this.short, false);
+        setInterval(() => { this.now = Date.now(); this.poll(); }, POLL_MS);
+      },
+
+      token() { return window.TOKEN || window.ghAuth?.resolve?.() || ''; },
+      gh(ref) { return new window.GH({ token: this.token(), repo: STORE, ref }); },
+      async json(path, ref, fresh) {
+        return JSON.parse((await this.gh(ref).get(path, fresh ? window.GH.FRESH : {})).text);
+      },
+      day(offset) { return new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10); },
+
+      // Today's and yesterday's signals, newest first: the picker.
+      async loadList() {
+        this.err = ''; this.noToken = false;
+        if (!this.token()) { this.noToken = true; this.err = 'The session store is private; this browser has no GitHub token saved.'; return; }
+        const seen = new Map();
+        for (const d of [this.day(0), this.day(1)]) {
+          let names = [];
+          try { names = (await this.gh('background').req(`contents/sessions/activity/${d}?ref=background`, window.GH.FRESH)).map(f => f.name); } catch {}
+          await Promise.all(names.filter(n => n.endsWith('.json')).map(async n => {
+            const id = n.slice(0, -5);
+            if (seen.has(id)) return;
+            try { const s = await this.json(`sessions/activity/${d}/${n}`, 'background', true); seen.set(id, s); } catch {}
+          }));
+        }
+        this.sessions = [...seen.values()].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+      },
+
+      async pick(id, push = true) {
+        if (!id) return;
+        this.short = id;
+        if (push) history.replaceState(null, '', '#id=' + id);
+        this.sig = this.sessions.find(s => s.id === id) || null;
+        this.prompts = []; this.asks = []; this.calls = []; this.headSha = ''; this.topicsAt = '';
+        try { this.draft = localStorage.getItem('sidecar-draft-' + id) || ''; } catch { this.draft = ''; }
+        this.busy = true; this.err = '';
+        try {
+          await this.loadSignal();
+          // A pinned session with no signal in the last two days still names
+          // itself in the picker, from an older signal or its id alone.
+          if (!this.sessions.some(s => s.id === id)) this.sessions.unshift(this.sig?.id === id ? this.sig : { id });
+          await Promise.all([this.loadPrompts(), this.loadCalls(), this.loadTopics()]);
+        } catch (e) { this.err = e?.message || String(e); }
+        finally { this.busy = false; }
+      },
+
+      async poll() {
+        if (!this.short || this.busy || document.hidden) return;
+        const before = this.sig?.updatedAt;
+        try {
+          await this.loadSignal();
+          if (this.sig?.updatedAt !== before) await Promise.all([this.loadPrompts(), this.loadCalls()]);
+        } catch {}
+      },
+
+      async loadSignal() {
+        for (const d of [this.day(0), this.day(1), this.day(2)]) {
+          try { this.sig = await this.json(`sessions/activity/${d}/${this.short}.json`, 'background', true); return; } catch {}
+        }
+      },
+
+      // The record's day comes from its file name, found by listing this
+      // month's and last month's records.
+      async recordPath() {
+        if (this._path?.[0] === this.short) return this._path[1];
+        for (const off of [0, 31]) {
+          const [y, m] = this.day(off).split('-');
+          try {
+            const hit = (await this.gh('main').req(`contents/sessions/${y}/${m}?ref=main`)).find(f => f.name.endsWith('-' + this.short + '.json'));
+            if (hit) { this._path = [this.short, hit.path]; return hit.path; }
+          } catch {}
+        }
+        return '';
+      },
+
+      async loadPrompts() {
+        const path = await this.recordPath();
+        if (!path) return;
+        const head = await this.json(path, 'main', true);
+        if (!Array.isArray(head.shards)) { this.prompts = (head.prompts || []).slice(-PROMPTS).reverse(); return; }
+        const got = [];
+        for (const s of head.shards.slice(-SHARDS_MAX).reverse()) {
+          let shard; try { shard = await this.json(s.path, 'main'); } catch { continue; }
+          const rows = (shard.ops?.prompts || []).flatMap(op => op.rows || []);
+          got.unshift(...rows);
+          if (got.length >= PROMPTS) break;
+        }
+        this.prompts = got.slice(-PROMPTS).reverse();
+      },
+
+      async loadCalls() {
+        let list = [];
+        try { list = await this.gh('main').req('contents/user-calls?ref=main', window.GH.FRESH); } catch { return; }
+        const mine = list.filter(f => f.name.startsWith(this.short + '-') && f.name.endsWith('.json'));
+        const calls = [];
+        await Promise.all(mine.map(async f => {
+          try { const c = await this.json('user-calls/' + f.name, 'main', true); if (c.status === 'open') calls.push({ ...c, file: f.name }); } catch {}
+        }));
+        this.calls = calls.sort((a, b) => String(b.created).localeCompare(String(a.created)));
+      },
+
+      // Gemini's asks newer than the owner's latest prompt; older ones were
+      // answered or overtaken.
+      async loadTopics() {
+        const path = await this.recordPath();
+        if (!path) return;
+        try {
+          const t = await this.json(path.replace(/^sessions\//, 'sessions/topics/'), 'background');
+          this.topicsAt = t.analyzed_at || '';
+          const since = this.prompts[0]?.at || '';
+          this.asks = (t.asks || []).filter(a => a.at > since && a.kind === 'choice-needed').slice(-3).reverse();
+        } catch {}
+      },
+
+      // The latest reply's closing state, when it holds a move for the owner.
+      get closing() {
+        const all = window.ClosingState?.closings?.(this.sig?.response || '') || [];
+        return all[all.length - 1] || null;
+      },
+      get ownerMove() { return this.closing && OWNER_MOVE.has(this.closing.key) ? this.closing : null; },
+      get replyText() {
+        const r = String(this.sig?.response || '');
+        return r.split('\n').filter(l => l.trim() && !/^`\d+\/\d+ /.test(l)).slice(0, 3).join(' ').slice(0, 280);
+      },
+      get youCount() { return this.calls.length + this.asks.length + (this.ownerMove ? 1 : 0); },
+
+      label(s) {
+        const r = String(s.response || '').split('\n').find(l => l.trim()) || '';
+        if (!s.updatedAt) return `${s.id} · no recent signal`;
+        return `${s.id} · ${this.ago(s.updatedAt)} · ${r.replace(/[*`#]/g, '').slice(0, 60)}`;
+      },
+      clock(at) { return at ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', '') : ''; },
+      ago(at) {
+        const m = Math.max(0, Math.round((this.now - Date.parse(at)) / 60000));
+        return m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd';
+      },
+      callUrl(c) { return `${PAGES}user-call.html#src=${STORE}:user-calls/${c.file}`; },
+      get sessionUrl() { return `${PAGES}session.html#id=${this.short}`; },
+      get turnUrl() { return this.prompts[0] ? `${PAGES}turn.html#id=${this.short}&at=${this.prompts[0].at}` : this.sessionUrl; },
+
+      saveDraft() { try { localStorage.setItem('sidecar-draft-' + this.short, this.draft); } catch {} },
+      async copy(text, what) {
+        try { await navigator.clipboard.writeText(text); this.copied = what; setTimeout(() => this.copied = '', 1500); } catch {}
+      },
+    };
+  }
+</script>
+</head>
+<body class="[&[x-cloak]]:!hidden bg-base-100 text-base-content" x-data="sidecar()" x-cloak>
+<div class="h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
+
+  <header class="border-b border-base-300 px-3 py-2 flex items-center gap-2">
+    <select class="select select-sm select-ghost min-w-0 grow font-semibold" :value="short" @change="pick($event.target.value)" aria-label="Session in focus">
+      <template x-for="s in sessions" :key="s.id">
+        <option :value="s.id" x-text="label(s)" :selected="s.id === short"></option>
+      </template>
+    </select>
+    <span class="badge badge-sm tabular-nums shrink-0" :class="sig?.state === 'idle' ? 'badge-ghost' : 'badge-success'"
+          x-show="sig" x-text="(sig?.state || '') + ' ' + ago(sig?.updatedAt)"></span>
+    <button class="btn btn-ghost btn-sm cursor-pointer hover:text-primary" @click="loadList().then(() => pick(short, false))" :disabled="busy" aria-label="Read again">
+      <i class="ph ph-arrow-clockwise text-lg" :class="busy && 'animate-spin'"></i>
+    </button>
+  </header>
+
+  <main class="overflow-y-auto p-4 space-y-5">
+    <div x-show="err" class="alert alert-warning text-sm">
+      <span x-text="err"></span>
+      <a x-show="noToken" class="link" href="https://mehrlander.github.io/web-tools/app/?view=here">Save a token</a>
+    </div>
+
+    <!-- The owner's latest prompt, the one that gets lost. -->
+    <section x-show="prompts[0]">
+      <div class="flex items-center gap-2 font-mono text-xs opacity-60">
+        <span x-text="'you · ' + clock(prompts[0]?.at)"></span>
+        <a class="cursor-pointer hover:text-primary" :href="turnUrl" target="_blank" aria-label="Open the turn"><i class="ph ph-arrow-square-out"></i></a>
+        <button class="ml-auto cursor-pointer hover:text-primary" @click="copy(prompts[0]?.text, 'prompt')" aria-label="Copy the prompt">
+          <i class="ph" :class="copied === 'prompt' ? 'ph-check' : 'ph-copy'"></i>
+        </button>
+      </div>
+      <p class="text-xl leading-8 whitespace-pre-wrap break-words max-h-[45dvh] overflow-y-auto" x-text="prompts[0]?.text"></p>
+    </section>
+    <div x-show="busy && !prompts.length" class="flex justify-center py-8"><span class="loading loading-spinner text-primary"></span></div>
+
+    <!-- The latest reply, with its closing state. -->
+    <section x-show="sig?.response" class="border-l-4 pl-3" :style="closing && `border-color:${ClosingState.HUE[closing.key] || 'var(--color-base-300)'}`">
+      <div class="font-mono text-xs opacity-60" x-text="'reply · ' + clock(sig?.updatedAt)"></div>
+      <p x-show="closing" class="font-medium" x-text="closing ? closing.glyph + ' ' + closing.text.replace(/\*\*/g, '') : ''"></p>
+      <p x-show="!closing" class="opacity-80" x-text="replyText"></p>
+    </section>
+
+    <!-- What holds a move for the owner. -->
+    <section x-show="youCount">
+      <div class="flex items-center gap-2 font-semibold"><i class="ph ph-user text-primary"></i>You <span class="badge badge-sm badge-primary tabular-nums" x-text="youCount"></span></div>
+      <ul class="mt-2 space-y-2">
+        <template x-for="c in calls.slice(0, CALLS_SHOWN)" :key="c.file">
+          <li><a class="block p-2 rounded border-l-4 border-primary bg-base-200 hover:bg-base-300 cursor-pointer" :href="callUrl(c)" target="_blank">
+            <span x-text="(c.kind === 'documentation' ? '✍️ ' : '⚖️ ') + c.question"></span>
+            <span class="font-mono text-xs opacity-60" x-text="' ' + clock(c.created)"></span>
+          </a></li>
+        </template>
+        <template x-for="a in asks" :key="a.at">
+          <li class="p-2 rounded border-l-4 border-primary bg-base-200">
+            <span x-text="a.line.replace(/\*\*/g, '').replace(/Recommended:.*$/, '').slice(0, 220)"></span>
+            <span class="font-mono text-xs opacity-60" x-text="' ' + clock(a.at)"></span>
+          </li>
+        </template>
+      </ul>
+      <a x-show="calls.length > CALLS_SHOWN" class="block font-mono text-xs opacity-60 mt-1 cursor-pointer hover:text-primary" :href="sessionUrl" target="_blank" x-text="'+' + (calls.length - CALLS_SHOWN) + ' more open calls'"></a>
+      <div x-show="asks.length && topicsAt" class="font-mono text-xs opacity-60 mt-1" x-text="'asks as Gemini read them ' + ago(topicsAt) + ' ago'"></div>
+    </section>
+
+    <!-- Earlier prompts, newest first. -->
+    <section x-show="prompts.length > 1">
+      <div class="font-mono text-xs opacity-60 mb-1">earlier</div>
+      <ul class="space-y-2">
+        <template x-for="p in prompts.slice(1)" :key="p.at">
+          <li class="flex gap-2 group">
+            <span class="font-mono text-xs opacity-60 w-14 shrink-0 pt-0.5" x-text="clock(p.at)"></span>
+            <span class="line-clamp-2 opacity-80" x-text="p.text"></span>
+            <button class="ml-auto shrink-0 cursor-pointer hover:text-primary opacity-60" @click="copy(p.text, p.at)" aria-label="Copy this prompt">
+              <i class="ph" :class="copied === p.at ? 'ph-check' : 'ph-copy'"></i>
+            </button>
+          </li>
+        </template>
+      </ul>
+    </section>
+  </main>
+
+  <!-- Speaking to the session: a draft kept per session, copied for the chat pane. -->
+  <footer class="border-t border-base-300 p-2 space-y-2">
+    <textarea class="textarea textarea-sm w-full" rows="2" placeholder="Draft for this session" x-model="draft" @input.debounce.400ms="saveDraft()"></textarea>
+    <div class="flex gap-2">
+      <button class="btn btn-sm btn-primary flex-1 cursor-pointer" :disabled="!draft.trim()" @click="copy(draft, 'draft')">
+        <i class="ph" :class="copied === 'draft' ? 'ph-check' : 'ph-copy'"></i>Copy draft
+      </button>
+      <a class="btn btn-sm cursor-pointer" :href="sig?.agent" target="_blank" aria-label="Open the session"><i class="ph ph-chat-circle-text"></i></a>
+      <a class="btn btn-sm cursor-pointer" :href="sessionUrl" target="_blank" aria-label="Session page"><i class="ph ph-notebook"></i></a>
+    </div>
+  </footer>
+</div>
+</body>
+</html>
