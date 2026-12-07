@@ -13,21 +13,24 @@
   three ways from one parsed object.
 
     cloud    every candidate as a word; size is how free it is (the fewer
-             files already use it, the larger), colour its field, a red dot
-             at its shoulder a collision.
-    plot     files in use across (log), letters down: free and short sit top
-             left. A contrast folds the plot into one line per side.
-    source   the Markdown as written, beside the parsed object.
+             files already use it, the larger), colour its field, and a word
+             reddens with the number of places its clashing sense is in use.
+    plot     a swarm (one measure along an axis) or a scatter (two). The
+             measures come from the study: files in use, per repo, letters,
+             collision places, fields. A contrast folds the plot by side.
+    study    the Markdown rendered, as written, or parsed.
+    help     what each mark and control means.
 
-  Hover or tap a word for its panel-tip; a click pins it. The rows under the
-  header filter: a field dims the others, Collides dims words without one, a
-  contrast splits the words into its sides (filled and open marks).
+  Hover or tap a word for its panel-tip; a click pins it. A tap on empty
+  plot says what that position means. The rows under the header filter: a
+  field dims the others, Collides dims words without one, a contrast splits
+  the words into its sides (filled and open marks).
 
   The root is h-dvh, not fixed, so the page can be embedded (html-style rule 5).
   On a phone the smallest word is 14px and the stage scrolls when words need
   the room. Address: #src=owner/repo[@ref]:path (also #gh=), read with the
   stored GitHub token; #gz= a gzipped Markdown study (GzPayload); with none it
-  draws demos/naming-study.md. #view=cloud|plot|source, #axis=N the contrast.
+  draws demos/naming-study.md. #view=cloud|plot|source|help, #axis=N the contrast, #plot=scatter, #x= and #y= the measures.
 -->
 <script>
 (() => {
@@ -269,8 +272,8 @@
 
   document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
     S: null, json: '', md: '', base: null, err: '', view: 'cloud', axis: -1, field: '', coll: false,
-    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, flag: 'n', L: null, words: [],
-    views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['source', 'ph-file-md', 'Source']],
+    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [],
+    views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['source', 'ph-file-md', 'Study'], ['help', 'ph-question', 'Help']],
 
     async init() {
       const p = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
@@ -282,7 +285,7 @@
         this.json = JSON.stringify(this.S, null, 2);
         this.words = this.mkWords();
         const ax = p('axis'); if (ax != null && this.S.contrasts[+ax]) this.axis = +ax;
-        if (p('plot') === 'scatter') this.layout = 'scatter'; if (['x', 'tag', 'ink', 'ramp', 'ramp-n', 'fade', 'fade-n'].includes(p('flag'))) this.flag = p('flag'); if (p('size') === '0') this.sized = false;
+        if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
         document.title = this.short + ' · naming study';
       } catch (e) { this.err = e.message; }
       let raf = 0;
@@ -291,7 +294,9 @@
       measure();
       this.$watch('w', () => this.relayout()); this.$watch('h', () => this.relayout());
       this.$watch('axis', () => { this.close(); this.relayout(); this.hash(); });
-      this.$watch('layout', () => { this.close(); this.relayout(); this.hash(); }); this.$watch('sized', () => { this.close(); this.relayout(); this.hash(); });
+      this.$watch('layout', () => { this.close(); this.relayout(); this.hash(); });
+      this.$watch('xm', () => { this.close(); this.relayout(); this.hash(); }); this.$watch('ym', () => { this.close(); this.relayout(); this.hash(); });
+      this.$watch('view', v => { if (v === 'source') this.renderDoc(); }); this.$watch('sized', () => { this.close(); this.relayout(); this.hash(); });
       let popping = false;
       this.$watch('view', () => { this.close(); this.relayout(); this.hash(!popping); popping = false; });
       addEventListener('popstate', () => { const v = p('view'); if (v && v !== this.view) { popping = true; this.view = v; } });
@@ -320,6 +325,7 @@
       const was = h.get('view');
       h.set('view', this.view); this.axis >= 0 ? h.set('axis', this.axis) : h.delete('axis');
       this.layout === 'scatter' ? h.set('plot', 'scatter') : h.delete('plot'); this.sized ? h.delete('size') : h.set('size', '0');
+      this.xm !== 'files' ? h.set('x', this.xm) : h.delete('x'); this.ym !== 'letters' ? h.set('y', this.ym) : h.delete('y');
       const url = '#' + h.toString().replace(/%2F/g, '/').replace(/%3A/g, ':').replace(/%40/g, '@');
       push && was && was !== this.view ? history.pushState(null, '', url) : history.replaceState(null, '', url);
     },
@@ -341,6 +347,51 @@
     // How many places the clashing sense lives: the paths the Where column names, ∞ where it says the word is everywhere.
     places(w) { const x = this.clash(w); if (!x) return ''; if (/everywhere|thousands/i.test(x.where + x.sense)) return '∞'; return String((x.where.match(/`[^`]+`/g) || []).length || 1); },
     heat(w) { const n = this.places(w); return n === '∞' ? 1 : Math.min(.9, .25 + .2 * (+n || 1)); },
+    // ---------- measures: what a plot axis can carry ----------
+    // Each reads one number per word from the study. log measures are file counts.
+    get measures() {
+      if (!this.S) return [];
+      const ms = [{ k: 'files', label: 'files in use', icon: 'ph-files', log: true, of: w => w.c.count ? w.c.count.total : null, gloss: 'files that already use the word; fewer is freer' }];
+      this.S.countLabels.forEach((l, i) => l && ms.push({ k: 'r' + i, label: 'files in ' + l, icon: 'ph-folder-simple', log: true, of: w => w.c.count?.nums ? w.c.count.nums[i] ?? null : null, gloss: 'files in ' + l + ' that use the word' }));
+      ms.push({ k: 'letters', label: 'letters', icon: 'ph-ruler', of: w => w.head.length, gloss: 'length of the word' },
+        { k: 'places', label: 'collision places', icon: 'ph-warning', of: w => { const n = this.places(w); return n === '' ? 0 : n === '∞' ? this.maxPlaces + 1 : +n; }, gloss: 'places the study lists where another sense of the word is in use; 0 is none' },
+        { k: 'fields', label: 'fields', icon: 'ph-stack', of: w => w.cs.length, gloss: 'how many of the study\'s fields list the word' });
+      return ms;
+    },
+    get maxPlaces() { return Math.max(1, ...this.words.map(w => +this.places(w) || 0)); },
+    measure(k) { return this.measures.find(m => m.k === k); },
+    help: [
+      ['What you are looking at', [
+        ['ph-text-t', 'A word', 'One candidate name the study proposes for the concept. Colour is the field that proposed it; a word several fields propose is drawn once.'],
+        ['ph-files', 'Files in use', 'How many files in the searched repositories already use the word. Fewer files means the name is freer to take on a new meaning. "?" means the study gave no count.'],
+        ['ph-palette', 'Red tint', 'The word collides: the study lists another sense of it already in use. The redder the word, the more places that sense lives; a word in use "everywhere" is fully red.']]],
+      ['The views', [
+        ['ph-cloud', 'Cloud', 'Every word at once. Size is freedom: the fewer files, the larger. Position means nothing.'],
+        ['ph-dots-three-outline', 'Swarm', 'One measure along one axis, files in use by default. Words sit at their value and spread sideways only so they stay readable; the sideways position means nothing.'],
+        ['ph-chart-scatter', 'Scatter', 'Two measures: one across, one down. By default files across and letters down, so free, short words sit top left.'],
+        ['ph-text-aa', 'Size', 'In the swarm, larger words are in fewer files. Turn it off to draw every word the same size.']]],
+      ['Filters and contrasts', [
+        ['ph-funnel', 'Filter', 'A field pill dims words from other fields. Collides dims words without a collision.'],
+        ['ph-git-fork', 'Contrast', 'The study\'s own contrasts: each names a few words on each side of a distinction it found among the candidates, such as words for acting versus words for a place. The split is this study\'s, for this concept. Words a contrast does not name are "rest" and shrink to faint dots; they are not on either side.']]],
+      ['Ways to read it', [
+        ['ph-hand-tap', 'Tap a word', 'Its panel: meaning, counts per repository, the collision, and its sides in each contrast.'],
+        ['ph-crosshair', 'Tap empty space', 'In the plot, what that spot means: the value on each axis, or the contrast side.'],
+        ['ph-sliders-horizontal', 'Choose what to plot', 'The sliders button over the plot picks a measure for each axis: files in use, files per repository, letters, collision places, fields. Drag a measure onto the plot instead to drop it on an axis; dropping on the second axis switches to scatter.']]]
+    ],
+    get MX() { return this.measure(this.xm) || this.measures[0]; },
+    get MY() { return this.measure(this.ym) || this.measure('letters'); },
+    // One measure laid along a0..a1: position, inverse, ticks and a reader's format.
+    scale(M, a0, a1) {
+      const vals = this.words.map(M.of).filter(v => v != null), lo = M.log ? 0 : Math.min(...vals), hi = Math.max(lo + 1, ...vals);
+      const f = v => M.log ? L10(v) / L10(hi) : (v - lo) / (hi - lo), at = v => a0 + f(v) * (a1 - a0);
+      const inv = q => { const t = Math.max(0, Math.min(1, (q - a0) / (a1 - a0))); return M.log ? Math.pow(10, t * L10(hi)) - 1 : lo + t * (hi - lo); };
+      const inf = M.k === 'places' && this.words.some(w => this.places(w) === '∞');
+      const fmt = v => inf && v > hi - .5 ? '∞' : M.log ? (v < 10 ? Math.round(v) : v >= 1000 ? (v / 1000).toFixed(v < 1e4 ? 1 : 0).replace(/\.0$/, '') + 'k' : Math.round(v / 10) * 10) : Math.round(v);
+      let ticks;
+      if (M.log) ticks = [0, 10, 100, 1000, 10000].filter(n => n <= hi * 1.05).map(n => [n, n >= 1000 ? n / 1000 + 'k' : n]);
+      else { const st = Math.max(1, Math.ceil((hi - lo) / 6)); ticks = []; for (let v = lo; v <= hi; v += st) ticks.push([v, fmt(v)]); }
+      return { M, at, inv, fmt, ticks, unk: vals.length < this.words.length, pos: w => { const v = M.of(w); return v == null ? null : at(v); } };
+    },
     wordById(id) { return this.words.find(w => w.id === id); },
     wordOf(cid) { return this.words.find(w => w.cs.some(c => c.id === cid)); },
     inField(w, f) { return w.cs.some(c => c.field === f); },
@@ -364,7 +415,7 @@
     dim(w) { return (this.field && !this.inField(w, this.field)) || (this.coll && !w.warn) || this.pole(w) === -1; },
 
     relayout() {
-      if (!this.S || !this.w || !this.h || this.view === 'source') return;
+      if (!this.S || !this.w || !this.h || this.view === 'source' || this.view === 'help') return;
       this.L = this.view === 'plot' ? this.plot() : this.cloud();
       this.ch = this.L.H;
     },
@@ -397,7 +448,7 @@
           const asp = Math.max(.4, Math.min(2.6, g.rw / g.rh)), top = [];
           for (const c of [...g.members].sort((a, b) => rel(b) - rel(a))) {
             const fs = Math.max(minFs, Math.round(unit * rel(c) * g.scale)), tw = this.measureW(c.head, fs, wt(fs));
-            const ex = c.warn ? fs * .6 : 0, th = fs * .8, pad = Math.max(3, fs * .14);
+            const ex = 0, th = fs * .8, pad = Math.max(3, fs * .14);
             let at = null;
             for (let i = 0; i < 6000 && !at; i++) {
               const t = i * .19, r = 1.4 * t, x = g.cx + asp * r * Math.cos(t), y = g.cy + r * Math.sin(t);
@@ -433,9 +484,9 @@
     swarm() {
       const W = this.w, H = Math.max(this.h, 320), vert = W < 640, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
       const lane = 26, pad = 3;
-      // The value axis: along x on a wide screen, along y on a phone.
-      const m = vert ? { a0: (k ? 40 : 18) + lane, a1: H - 14, c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: k ? 14 : 10, c1: H - 46 };
-      const V = w => w.c.count ? m.a0 + L10(w.c.count.total) / L10(this.maxCount) * (m.a1 - m.a0) : m.a0 - lane / 2 - 2;
+      // The value axis: along x on a wide screen, along y on a phone (below the floating controls).
+      const m = vert ? { a0: (k ? 40 : 50) + lane, a1: H - 14, c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: k ? 14 : 10, c1: H - 46 };
+      const sc = this.scale(this.MX, m.a0, m.a1), V = w => sc.pos(w) ?? m.a0 - lane / 2 - 2;
       const free = w => { const q = this.crowd(w.c); return q == null ? .45 : 1 - q; };
       const fsOf = w => this.sized ? Math.round((vert ? 13 : 15) + (vert ? 9 : 17) * Math.pow(free(w), 1.3)) : vert ? 15 : 17;
       // Bands across the axis: the whole width, or one per side and a thin one for the rest.
@@ -445,7 +496,7 @@
       const placed = [], items = [];
       const order = [...this.words].sort((a, b) => fsOf(b) - fsOf(a) || free(b) - free(a));
       for (const w of order) {
-        const fs = fsOf(w), wt = fs > 20 ? 600 : 500, tw = this.measureW(w.head, fs, wt, SANS) + (w.warn ? fs * .7 : 0), th = fs * .92;
+        const fs = fsOf(w), wt = fs > 20 ? 600 : 500, tw = this.measureW(w.head, fs, wt, SANS), th = fs * .92;
         const v = V(w), [b0, b1] = band(w), rest = k && this.pole(w) === -1;
         if (rest) { const u = (b0 + b1) / 2, d = vert ? { x: u, y: v } : { x: v, y: u }; items.push({ c: w, ...d, fs, tw, wt, ff: SANS, dot: d, hide: true, small: true }); continue; }
         const ext = vert ? tw : th, mid = (b0 + b1) / 2;
@@ -461,19 +512,19 @@
         }
         if (at) placed.push(at.rc);
         const d = vert ? { x: mid, y: v } : { x: v, y: mid };
-        items.push({ c: w, x: at ? at.x - (w.warn ? fs * .35 : 0) : d.x, y: at ? at.y : d.y, fs, tw, wt, ff: SANS, dot: at ? null : d, hide: !at });
+        items.push({ c: w, x: at ? at.x : d.x, y: at ? at.y : d.y, fs, tw, wt, ff: SANS, dot: at ? null : d, hide: !at });
       }
-      // The axis: log ticks with faint guides through the field, and "?" for the uncounted.
-      const tk = [0, 10, 100, 1000, 10000].filter(n => n <= this.maxCount * 1.05), at = n => m.a0 + L10(n) / L10(this.maxCount) * (m.a1 - m.a0);
-      const lbl = n => n >= 1000 ? n / 1000 + 'k' : n;
+      // The axis: ticks with faint guides through the field, and "?" for words the measure does not count.
+      const tk = sc.ticks, at = sc.at, ttl = sc.M.label + ' →';
       let ax = `<g font-family="${SANS}" font-size="15" font-weight="500" fill="${AXIS}">`;
       if (vert) {
-        ax += tk.map(n => `<line x1="${m.c0 - 6}" x2="${m.c1}" y1="${at(n)}" y2="${at(n)}" stroke="${QUIET}" stroke-opacity=".22"/><text x="${m.c0 - 10}" y="${at(n) + 4}" text-anchor="end">${lbl(n)}</text>`).join('');
-        ax += `<text x="${m.c0 - 10}" y="${m.a0 - lane / 2 + 2}" text-anchor="end">?</text>`;
-        ax += `<text x="8" y="${H - 8}" font-size="14" transform="rotate(-90 8 ${H - 8})" dy="5">files in use →</text>`;
+        ax += tk.map(([n, l]) => `<line x1="${m.c0 - 6}" x2="${m.c1}" y1="${at(n)}" y2="${at(n)}" stroke="${QUIET}" stroke-opacity=".22"/><text x="${m.c0 - 10}" y="${at(n) + 5}" text-anchor="end">${l}</text>`).join('');
+        if (sc.unk) ax += `<text x="${m.c0 - 10}" y="${m.a0 - lane / 2 + 3}" text-anchor="end">?</text>`;
+        ax += `<text x="8" y="${H - 8}" font-size="14" transform="rotate(-90 8 ${H - 8})" dy="5">${ttl}</text>`;
       } else {
-        ax += tk.map(n => `<line x1="${at(n)}" x2="${at(n)}" y1="${m.c0}" y2="${m.c1 + 6}" stroke="${QUIET}" stroke-opacity=".22"/><text x="${at(n)}" y="${m.c1 + 24}" text-anchor="middle">${lbl(n)}</text>`).join('');
-        ax += `<text x="${m.a0 - lane / 2 - 2}" y="${m.c1 + 24}" text-anchor="middle">?</text><text x="${m.a1}" y="${m.c1 + 42}" text-anchor="end">files in use →</text>`;
+        ax += tk.map(([n, l]) => `<line x1="${at(n)}" x2="${at(n)}" y1="${m.c0}" y2="${m.c1 + 6}" stroke="${QUIET}" stroke-opacity=".22"/><text x="${at(n)}" y="${m.c1 + 24}" text-anchor="middle">${l}</text>`).join('');
+        if (sc.unk) ax += `<text x="${m.a0 - lane / 2 - 2}" y="${m.c1 + 24}" text-anchor="middle">?</text>`;
+        ax += `<text x="${m.a1}" y="${m.c1 + 42}" text-anchor="end">${ttl}</text>`;
       }
       if (k) for (let i = 1; i <= sides; i++) {
         const u = i < sides ? m.c0 + i * span / sides - 3 : m.c1 - restW - 3;
@@ -481,16 +532,24 @@
       }
       ax += '</g>';
       const poles = k ? k.poles.map((p, i) => vert ? { i, x: m.c0 + (i + .5) * span / sides, y: 8, name: p.short || '' } : { i, x: m.a0 - lane, y: m.c0 + i * span / sides - 2, name: p.short || '', left: true }) : [];
-      return { kind: 'plot', items, poles, axes: ax, H, miss: items.filter(i => i.hide && !i.small).length };
+      // What a spot on the plot means, for a tap on empty space.
+      const probe = (x, y) => {
+        const a = vert ? y : x, u = vert ? x : y, out = [];
+        if (sc.unk && a < m.a0 - 4) out.push(['?', 'not counted', 'the study gives no figure for these words']);
+        else out.push([sc.fmt(sc.inv(a)), sc.M.label, sc.M.gloss]);
+        if (k) { const i = Math.floor((u - m.c0) / (span / sides)); out.push(i >= 0 && i < sides ? [k.poles[i].short || 'side ' + (i + 1), 'side', 'the study puts these words on this side of the contrast'] : ['rest', 'no side', 'the contrast does not name these words']); }
+        else out.push(['', 'across', 'sideways position means nothing; words only move apart to stay readable']);
+        return out;
+      };
+      return { kind: 'plot', items, poles, axes: ax, H, probe, miss: items.filter(i => i.hide && !i.small).length };
     },
     scatter() {
       const W = this.w, narrow = W < 640, fs = 14, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
       const H = Math.max(this.h, 320);
-      const m = { l: narrow ? 30 : 48, r: 12, t: 34, b: 46 }, lane = 26;
+      const m = { l: narrow ? 34 : 48, r: 12, t: narrow ? 72 : 34, b: 46 }, lane = 26;
       const x0 = m.l + lane, x1 = W - m.r, top = m.t, bot = H - m.b;
-      const X = w => w.c.count ? x0 + L10(w.c.count.total) / L10(this.maxCount) * (x1 - x0) : m.l + lane / 2 - 4;
-      const len = w => w.head.length, lmin = Math.min(...this.words.map(len)), lmax = Math.max(...this.words.map(len));
-      const Yl = w => top + (len(w) - lmin) / Math.max(1, lmax - lmin) * (bot - top);
+      const sx = this.scale(this.MX, x0, x1), sy = this.scale(this.MY, top, bot);
+      const X = w => sx.pos(w) ?? m.l + lane / 2 - 4, Yl = w => sy.pos(w) ?? bot;
       // Rows when a contrast is chosen: one per side, and a low row for the rest.
       const rows = k ? k.poles.map((p, i) => top + (i + .5) * (bot - 46 - top) / k.poles.length) : [];
       const restY = bot - 14;
@@ -511,7 +570,7 @@
       // Labels in order of freedom, so the free names get the near places.
       const order = [...pts].sort((a, b) => (a.c.c.count?.total ?? -1) - (b.c.c.count?.total ?? -1));
       for (const p of order) {
-        const w = p.c, wt = 500, tw = this.measureW(w.head, fs, wt, SANS) + (w.warn ? fs * .7 : 0);
+        const w = p.c, wt = 500, tw = this.measureW(w.head, fs, wt, SANS);
         const rest = k && this.pole(w) === -1;
         let at = null;
         if (!rest) {
@@ -527,22 +586,21 @@
           }
         }
         if (at) placed.push(at.rc);
-        items.push({ c: w, x: at ? at.x - (w.warn ? fs * .35 : 0) : p.dx, y: at ? at.y : p.dy, fs, tw, wt, ff: SANS, dot: { x: p.dx, y: p.dy },
+        items.push({ c: w, x: at ? at.x : p.dx, y: at ? at.y : p.dy, fs, tw, wt, ff: SANS, dot: { x: p.dx, y: p.dy },
           hide: !at, lead: at && (at.lead || k) ? at.rc : null });
       }
       // Axes: log ticks across, letters down (or the sides' rows), and the free-and-short corner.
-      const tk = [0, 10, 100, 1000, 10000].filter(n => n <= this.maxCount * 1.05);
-      const lx = n => x0 + L10(n) / L10(this.maxCount) * (x1 - x0);
+      const lx = sx.at;
       const t = (x, y, s, a = 'middle', more = '') => `<text x="${x}" y="${y}" text-anchor="${a}" ${more}>${s}</text>`;
       let ax = `<g font-family="${SANS}" font-size="15" font-weight="500" fill="${AXIS}">`;
       ax += `<line x1="${x0}" x2="${x1}" y1="${bot + 8}" y2="${bot + 8}" stroke="${QUIET}" stroke-opacity=".5"/>`;
-      ax += tk.map(n => `<line x1="${lx(n)}" x2="${lx(n)}" y1="${top - 6}" y2="${bot + 8}" stroke="${QUIET}" stroke-opacity=".18"/>` + t(lx(n), bot + 24, n >= 1000 ? n / 1000 + 'k' : n)).join('');
-      ax += t(m.l + lane / 2 - 4, bot + 24, '?') + t(x1, bot + 42, 'files in use →', 'end');
+      ax += sx.ticks.map(([n, l]) => `<line x1="${lx(n)}" x2="${lx(n)}" y1="${top - 6}" y2="${bot + 8}" stroke="${QUIET}" stroke-opacity=".18"/>` + t(lx(n), bot + 24, l)).join('');
+      if (sx.unk) ax += t(m.l + lane / 2 - 4, bot + 24, '?');
+      ax += t(x1, bot + 42, sx.M.label + ' →', 'end');
       if (!k) {
-        const yl = l => top + (l - lmin) / Math.max(1, lmax - lmin) * (bot - top);
-        ax += `<rect x="${x0 - 6}" y="${top - 14}" width="${lx(10) - x0 + 12}" height="${yl(Math.round((lmin + lmax) / 2)) - top + 14}" rx="10" fill="#059669" fill-opacity=".06"/>`;
-        for (let l = lmin; l <= lmax; l++) if ((l - lmin) % 2 === 0) ax += t(m.l - 10, yl(l) + 4, l, 'end');
-        ax += t(4, top - 16, 'letters ↓', 'start');
+        if (sx.M.k === 'files' && sy.M.k === 'letters') ax += `<rect x="${x0 - 6}" y="${top - 14}" width="${lx(10) - x0 + 12}" height="${(top + bot) / 2 - top + 14}" rx="10" fill="#059669" fill-opacity=".06"/>`;
+        ax += sy.ticks.map(([n, l]) => t(m.l - 10, sy.at(n) + 5, l, 'end')).join('');
+        ax += t(4, top - 16, sy.M.label + ' ↓', 'start');
       } else {
         k.poles.forEach((p, i) => {
           ax += `<line x1="${x0 - 6}" x2="${x1}" y1="${rows[i]}" y2="${rows[i]}" stroke="${INK}" stroke-opacity=".35"/>`;
@@ -551,13 +609,19 @@
       }
       ax += '</g>';
       const poles = k ? k.poles.map((p, i) => ({ i, x: 6, y: rows[i] - 34, name: p.short || '', left: true })) : [];
-      return { kind: 'plot', items, poles, axes: ax, H, miss: items.filter(i => i.hide && !(k && this.pole(i.c) === -1)).length };
+      const probe = (x, y) => {
+        const out = [x < x0 - 4 && sx.unk ? ['?', 'not counted', 'the study gives no figure for these words'] : [sx.fmt(sx.inv(x)), sx.M.label, sx.M.gloss]];
+        if (!k) out.push([sy.fmt(sy.inv(y)), sy.M.label, sy.M.gloss]);
+        else { let i = rows.findIndex(r => Math.abs(r - y) < (bot - top) / k.poles.length / 2); out.push(i >= 0 ? [k.poles[i].short || 'side ' + (i + 1), 'side', 'the study puts these words on this side of the contrast'] : ['rest', 'no side', 'the contrast does not name these words']); }
+        return out;
+      };
+      return { kind: 'plot', items, poles, axes: ax, H, probe, miss: items.filter(i => i.hide && !(k && this.pole(i.c) === -1)).length };
     },
 
     paint() {
       const L = this.L, svg = this.$refs.svg, hot = this.hot, view = this.view;
       const state = L ? L.items.map(it => [it, this.pole(it.c), this.dim(it.c)]) : [];
-      if (!L || !svg || view === 'source') return;
+      if (!L || !svg || view === 'source' || view === 'help') return;
       const moved = this._lastL !== L; this._lastL = L;
       let axes = svg.querySelector('g.axes');
       if (!axes) { axes = document.createElementNS(NS, 'g'); axes.setAttribute('class', 'axes'); svg.prepend(axes); }
@@ -589,33 +653,9 @@
         tx.setAttribute('fill', plot || p === 0 ? INK : open ? '#fff' : hue);
         tx.setAttribute('stroke', open ? INK : 'none'); tx.setAttribute('stroke-width', open ? Math.max(.8, it.fs / 30) : 0);
         tx.setAttribute('paint-order', 'stroke');
-        // The collision mark at the word's top right: a small red figure (how many places the
-        // clashing sense lives, ∞ for a plain word used everywhere), a ×, a tag, or red ink.
-        const [wr, wt2] = wn.children, mk = c.warn ? this.flag : '';
-        const glyph = mk === 'x' ? '×' : ['n', 'tag', 'ramp-n', 'fade-n'].includes(mk) ? this.places(c) : '';
-        wn.style.display = glyph ? '' : 'none';
-        if (glyph) {
-          const f = Math.max(10, Math.round(it.fs * (mk === 'tag' ? .52 : .6))), gw = this.measureW(glyph, f, 700, SANS), half = this.measureW(c.head, it.fs, it.wt, it.ff || FONT) / 2;
-          const cx = half + gw / 2 + (mk === 'tag' ? 4 : .5), cy = -it.fs * (mk === 'tag' ? .42 : .32);
-          wt2.textContent = glyph; wt2.setAttribute('x', cx.toFixed(1)); wt2.setAttribute('y', cy.toFixed(1)); wt2.setAttribute('font-size', f); wt2.setAttribute('font-family', SANS);
-          wt2.setAttribute('fill', mk === 'tag' ? '#fff' : ERR);
-          if (mk === 'tag') { wr.setAttribute('x', (cx - gw / 2 - 3.5).toFixed(1)); wr.setAttribute('y', (cy - f * .62).toFixed(1)); wr.setAttribute('width', (gw + 7).toFixed(1)); wr.setAttribute('height', (f * 1.24).toFixed(1)); wr.setAttribute('fill', ERR); } else wr.setAttribute('width', 0);
-        }
-        if (mk === 'ink') tx.setAttribute('fill', ERR);
-        // Gradient to red: the more places the clashing sense lives, the redder the word.
-        // ramp colours the whole word; fade runs ink into red across it, the red reaching further.
-        const heat = c.warn ? this.heat(c) : 0;
-        if (heat && mk.startsWith('ramp')) tx.setAttribute('fill', mix(INK, ERR, heat));
-        if (heat && mk.startsWith('fade')) {
-          const id = 'fade-' + this.words.indexOf(c), defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS(NS, 'defs'), svg.firstChild);
-          let gr = defs.querySelector('#' + id);
-          if (!gr) { gr = document.createElementNS(NS, 'linearGradient'); gr.id = id; gr.innerHTML = '<stop/><stop/>'; defs.appendChild(gr); }
-          const [a, b] = gr.children;
-          a.setAttribute('offset', (.1 + (1 - heat) * .55).toFixed(2)); a.setAttribute('stop-color', INK);
-          b.setAttribute('offset', (.6 + (1 - heat) * .4).toFixed(2)); b.setAttribute('stop-color', ERR);
-          tx.setAttribute('fill', `url(#${id})`);
-        }
-        if (heat && mk.endsWith('-n')) wt2.setAttribute('fill', mix(INK, ERR, Math.max(.6, heat)));
+        // Collision: the word runs from ink toward red, redder the more places the clashing sense lives.
+        wn.style.display = 'none';
+        if (c.warn && !open) tx.setAttribute('fill', mix(plot || p === 0 ? INK : hue, ERR, this.heat(c)));
         lab.style.opacity = it.hide && hot !== c.id ? 0 : 1;
         g.style.opacity = dim ? (plot ? .22 : .13) : hot && hot !== c.id ? .45 : 1;
         // Leader lines appear once the words have landed.
@@ -631,12 +671,46 @@
     // ---------- the panel-tip ----------
     idAt(e) { return e.target.closest?.('[data-id]')?.getAttribute('data-id') || ''; },
     over(e) { const id = this.idAt(e); if (id && !this.pin && !(this.tip && this.tip.id === id)) this.open(id); },
-    click(e) { const id = this.idAt(e); if (!id) return; if (this.pin === id) return this.close(); this.open(id); this.pin = id; },
+    click(e) {
+      const id = this.idAt(e);
+      if (!id) {
+        if (this.probe || this.tip) return this.close();
+        const r = this.$refs.svg.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        const lines = this.L?.probe ? this.L.probe(x, y) : [['', 'position', 'in the cloud, position means nothing; size is freedom (fewer files), colour is field']];
+        this.probe = { x, y, lines };
+        return;
+      }
+      if (this.pin === id) return this.close(); this.close(); this.open(id); this.pin = id;
+    },
+    get probeStyle() {
+      if (!this.probe) return '';
+      const pw = Math.min(300, this.w - 24), x = this.probe.x, y = this.probe.y - (this.$refs.scroll?.scrollTop || 0);
+      const left = Math.max(12, Math.min(this.w - pw - 12, x - pw / 2));
+      return `left:${left}px;width:${pw}px;` + (y > this.h / 2 ? `bottom:${this.h - y + 16}px` : `top:${y + 16}px`);
+    },
+    // ---------- measures onto the plot: tap a slot's menu, or drag a chip onto the plot ----------
+    put(slot, k) { if (slot === 'y') { this.ym = k; this.layout = 'scatter'; } else this.xm = k; this.view = 'plot'; },
+    grab(e, k) {
+      const d = this.drag = { k, x: e.clientX, y: e.clientY, moved: false, over: '' };
+      const mv = ev => { d.x = ev.clientX; d.y = ev.clientY; if (!d.moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6) { d.moved = true; this.tools = false; }
+        d.over = d.moved ? document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-drop]')?.dataset.drop || '' : ''; this.drag = { ...d }; };
+      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (d.moved && d.over) this.put(d.over, k); else if (!d.moved) this.put('x', k); this.drag = null; };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    },
+    // ---------- the study, rendered ----------
+    async renderDoc() {
+      if (this.docHtml || !this.md) return;
+      try {
+        if (!(window.marked && window.DOMPurify)) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/combine/npm/marked@12.0.2/marked.min.js,npm/dompurify@3.1.6/dist/purify.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('the Markdown renderer did not load')); document.head.appendChild(sc); });
+        const body = this.md.replace(/^---\n[\s\S]*?\n---\n/, '');
+        this.docHtml = DOMPurify.sanitize(marked.parse(body));
+      } catch (e) { this.src = 'md'; }
+    },
     open(id) {
       const it = this.L.items.find(x => x.c.id === id), d = it.dot;
       this.hot = id; this.tip = d ? { id, x: d.x, y: d.y, fs: 14 } : { id, x: it.x, y: it.y, fs: it.fs };
     },
-    close() { this.tip = null; this.pin = ''; this.hot = ''; },
+    close() { this.tip = null; this.pin = ''; this.hot = ''; this.probe = null; },
     // The panel sits in the stage's own coordinates, above or below the word,
     // on whichever side has more room, and no taller than that room.
     get tipStyle() {
@@ -685,8 +759,9 @@
     </nav>
   </header>
 
-  <div class="border-b border-base-300 bg-base-100" x-show="S && view !== 'source'">
+  <div class="border-b border-base-300 bg-base-100" x-show="S && (view === 'cloud' || view === 'plot')">
     <div data-at="fields" class="[scrollbar-width:none] flex items-center gap-1.5 px-4 py-1.5 overflow-x-auto whitespace-nowrap">
+      <span class="shrink-0 w-[4.75rem] text-xs font-semibold uppercase tracking-wide text-base-content/50">Filter</span>
       <template x-for="f in S?.fields || []" :key="f.slug">
         <button class="btn btn-sm sm:btn-xs rounded-full gap-1 cursor-pointer transition-shadow" @click="field = field === f.slug ? '' : f.slug" :data-title-tip="f.name"
                 :class="[field === f.slug ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC && inField(hotC, f.slug) ? 'ring-2 ring-primary/60' : '']">
@@ -694,17 +769,13 @@
           <span x-text="fshort(f.name)"></span><span class="tabular-nums opacity-50" x-text="f.candidates.length"></span>
         </button>
       </template>
-    </div>
-    <div data-at="lens" class="[scrollbar-width:none] flex items-center gap-1.5 px-4 py-1.5 overflow-x-auto whitespace-nowrap border-t border-base-200">
-      <div class="join shrink-0 mr-1" x-show="view === 'plot'" data-at="layout">
-        <button class="btn btn-sm sm:btn-xs join-item cursor-pointer" :class="layout === 'swarm' ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="layout = 'swarm'" data-title-tip="Words at their file counts"><i class="ph ph-text-align-center"></i>Swarm</button>
-        <button class="btn btn-sm sm:btn-xs join-item cursor-pointer" :class="layout === 'scatter' ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="layout = 'scatter'" data-title-tip="Files across, letters down"><i class="ph ph-chart-scatter"></i>Scatter</button>
-        <button class="btn btn-sm sm:btn-xs btn-square join-item cursor-pointer" x-show="layout === 'swarm'" :class="sized ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="sized = !sized" aria-label="Size by freedom" data-title-tip="Size by freedom"><i class="ph ph-text-aa"></i></button>
-      </div>
       <button class="btn btn-sm sm:btn-xs rounded-full gap-1.5 cursor-pointer" x-show="nColl" @click="coll = !coll" data-title-tip="Collides with a sense in use"
               :class="[coll ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC?.warn ? 'ring-2 ring-primary/60' : '']">
         <span :class="coll ? '' : 'text-error'" class="font-semibold">Collides</span><span class="tabular-nums opacity-50" x-text="nColl"></span>
       </button>
+    </div>
+    <div data-at="lens" class="[scrollbar-width:none] flex items-center gap-1.5 px-4 py-1.5 overflow-x-auto whitespace-nowrap border-t border-base-200">
+      <span class="shrink-0 w-[4.75rem] text-xs font-semibold uppercase tracking-wide text-base-content/50">Contrast</span>
       <template x-for="k in S?.contrasts || []" :key="k.n">
         <button class="btn btn-sm sm:btn-xs rounded-full gap-1 cursor-pointer" @click="axis = axis === k.n ? -1 : k.n" :data-title-tip="k.axis" x-effect="axis === k.n && $el.scrollIntoView({ block: 'nearest', inline: 'center' })"
                 :class="[axis === k.n ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC && hotC.cs.some(c => k.ids.includes(c.id)) ? 'ring-2 ring-primary/60' : '']">
@@ -719,10 +790,10 @@
     </div>
   </div>
 
-  <main x-ref="stage" class="relative min-h-0 overflow-hidden">
+  <main x-ref="stage" class="row-start-3 relative min-h-0 overflow-hidden">
     <div x-show="err" class="p-4 text-error" x-text="err"></div>
 
-    <div x-ref="scroll" x-show="view !== 'source'" class="absolute inset-0 overflow-y-auto overflow-x-hidden" @scroll.passive="close()">
+    <div x-ref="scroll" x-show="view === 'cloud' || view === 'plot'" class="absolute inset-0 overflow-y-auto overflow-x-hidden" @scroll.passive="close()">
       <div class="relative" :style="`height:${ch || h}px`">
         <svg data-at="cloud" x-ref="svg" class="absolute inset-0 size-full select-none" :viewBox="`0 0 ${w || 1} ${ch || h || 1}`"
              x-effect="paint()" @mouseover="over($event)" @click="click($event)" role="img" :aria-label="short"></svg>
@@ -734,6 +805,56 @@
         </template>
 
       </div>
+    </div>
+
+    <!-- The plot's controls float over its top right corner. -->
+    <div x-show="view === 'plot' && S" class="absolute top-2 right-2 z-20 flex flex-col items-end gap-1.5" data-at="layout">
+      <div class="join shadow-sm bg-base-100 rounded-field">
+        <button class="btn btn-sm btn-square join-item cursor-pointer" :class="layout === 'swarm' ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="layout = 'swarm'" aria-label="Swarm" data-title-tip="Swarm: one measure along the axis"><i class="ph ph-dots-three-outline text-lg"></i></button>
+        <button class="btn btn-sm btn-square join-item cursor-pointer" :class="layout === 'scatter' ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="layout = 'scatter'" aria-label="Scatter" data-title-tip="Scatter: one measure across, one down"><i class="ph ph-chart-scatter text-lg"></i></button>
+        <button class="btn btn-sm btn-square join-item cursor-pointer" x-show="layout === 'swarm'" :class="sized ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="sized = !sized" aria-label="Size by freedom" data-title-tip="Size: larger words are in fewer files"><i class="ph ph-text-aa text-lg"></i></button>
+        <button class="btn btn-sm btn-square join-item cursor-pointer" :class="tools ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="tools = !tools; close()" aria-label="Measures" data-title-tip="Choose what to plot" data-at="measures"><i class="ph ph-sliders-horizontal text-lg"></i></button>
+      </div>
+      <div x-show="tools" x-transition.opacity.duration.150ms class="w-72 max-w-[calc(100vw-2rem)] bg-base-100 border border-base-300 rounded-box shadow-xl p-3 space-y-3 text-sm">
+        <template x-for="[slot, name] in (layout === 'scatter' ? [['x', 'Across'], ['y', 'Down']] : [['x', 'Along']])" :key="slot">
+          <label class="flex items-center gap-2">
+            <span class="w-14 shrink-0 text-xs font-semibold uppercase tracking-wide text-base-content/50" x-text="name"></span>
+            <select class="select select-sm flex-1 cursor-pointer" :value="slot === 'x' ? xm : ym" @change="put(slot, $event.target.value)">
+              <template x-for="m in measures" :key="m.k"><option :value="m.k" x-text="m.label" :selected="m.k === (slot === 'x' ? xm : ym)"></option></template>
+            </select>
+          </label>
+        </template>
+        <div>
+          <div class="text-xs text-base-content/60 mb-1.5">Or drag one onto the plot</div>
+          <div class="flex flex-wrap gap-1.5">
+            <template x-for="m in measures" :key="m.k">
+              <span class="badge badge-lg gap-1 cursor-grab touch-none select-none" :class="m.k === xm || (layout === 'scatter' && m.k === ym) ? 'badge-neutral' : 'badge-ghost border-base-300'" @pointerdown.prevent="grab($event, m.k)">
+                <i class="ph" :class="m.icon"></i><span x-text="m.label"></span>
+              </span>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- While a measure is dragged: two places to drop it. -->
+    <div x-show="drag?.moved" class="absolute inset-0 z-30 grid grid-rows-2 gap-2 p-2 bg-base-100/90 pointer-events-none">
+      <template x-for="[slot, name, sub] in [['y', 'Down', 'second axis: switches to scatter'], ['x', layout === 'scatter' ? 'Across' : 'Along', 'main axis']]" :key="slot">
+        <div :data-drop="slot" class="pointer-events-auto rounded-box border-2 border-dashed flex flex-col items-center justify-center gap-1 transition-colors" :class="drag?.over === slot ? 'border-primary bg-primary/10' : 'border-base-content/30'">
+          <div class="text-lg font-semibold" x-text="name"></div><div class="text-sm text-base-content/60" x-text="sub"></div>
+        </div>
+      </template>
+    </div>
+    <div x-show="drag?.moved" class="fixed z-40 pointer-events-none badge badge-neutral badge-lg -translate-x-1/2 -translate-y-full" :style="drag ? `left:${drag.x}px;top:${drag.y - 8}px` : ''" x-text="measure(drag?.k)?.label"></div>
+
+    <!-- A tap on empty space: what that position means. -->
+    <div x-show="probe" x-transition.opacity.duration.150ms class="absolute z-10 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm space-y-2" :style="probeStyle" data-at="probe">
+      <div class="flex items-center gap-2"><i class="ph ph-crosshair text-primary"></i><span class="flex-1 text-xs font-semibold uppercase tracking-wide text-base-content/50">At this spot</span><span x-html="closeHTML"></span></div>
+      <template x-for="[v, l, g] in probe?.lines || []">
+        <div>
+          <div><span class="font-semibold tabular-nums text-base" x-text="v"></span> <span class="text-base-content/70" x-text="l"></span></div>
+          <div class="text-xs text-base-content/60" x-text="g"></div>
+        </div>
+      </template>
     </div>
 
     <div x-ref="tip" x-show="tip" x-transition.opacity.duration.150ms class="absolute z-10 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm overflow-y-auto" :style="tipStyle">
@@ -783,15 +904,38 @@
     </div>
 
     <div x-show="view === 'source'" class="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
-      <div class="grid lg:grid-cols-2 gap-4 p-4 min-w-0">
-        <div class="min-w-0">
-          <a class="link link-hover text-primary text-sm inline-flex items-center gap-1" :href="srcUrl" target="_blank" rel="noopener"><i class="ph ph-file-md"></i><span x-text="base ? base.repo + ':' + base.path : 'demos/naming-study.md'"></span><i class="ph ph-arrow-square-out"></i></a>
-          <pre class="mt-2 text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="md"></pre>
+      <div class="max-w-3xl mx-auto p-4 min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <div class="join">
+            <template x-for="[k, ic, l] in [['doc', 'ph-article', 'Study'], ['md', 'ph-file-md', 'Markdown'], ['json', 'ph-brackets-curly', 'Parsed']]" :key="k">
+              <button class="btn btn-sm join-item gap-1 cursor-pointer" :class="src === k ? 'btn-neutral' : 'btn-ghost border border-base-300'" @click="src = k"><i class="ph" :class="ic"></i><span x-text="l"></span></button>
+            </template>
+          </div>
+          <a class="link link-hover text-primary text-sm inline-flex items-center gap-1 min-w-0" :href="srcUrl" target="_blank" rel="noopener"><span class="truncate" x-text="base ? base.repo + ':' + base.path : 'demos/naming-study.md'"></span><i class="ph ph-arrow-square-out shrink-0"></i></a>
         </div>
-        <div class="min-w-0">
-          <div class="text-sm inline-flex items-center gap-1 text-base-content/60"><i class="ph ph-brackets-curly"></i>Parsed</div>
-          <pre class="mt-2 text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="json"></pre>
-        </div>
+        <article x-show="src === 'doc'" x-effect="view === 'source' && md && renderDoc()" x-html="docHtml" class="font-serif leading-relaxed text-base [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-7 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-1.5 [&_p]:my-2.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_code]:font-mono [&_code]:text-sm [&_code]:bg-base-200 [&_code]:rounded [&_code]:px-1 [&_a]:link [&_a]:text-primary [&_table]:block [&_table]:overflow-x-auto [&_table]:my-3 [&_table]:font-sans [&_table]:text-sm [&_th]:text-left [&_th]:border-b-2 [&_th]:border-base-300 [&_th]:px-2 [&_th]:py-1 [&_td]:border-b [&_td]:border-base-200 [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_blockquote]:border-l-4 [&_blockquote]:border-base-300 [&_blockquote]:pl-3 [&_blockquote]:text-base-content/70"></article>
+        <div x-show="src === 'doc' && !docHtml" class="text-base-content/60 text-sm">Rendering…</div>
+        <pre x-show="src === 'md'" class="text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="md"></pre>
+        <pre x-show="src === 'json'" class="text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="json"></pre>
+      </div>
+    </div>
+
+    <!-- Help: what the page plots, one line per mark or control. -->
+    <div x-show="view === 'help'" class="absolute inset-0 overflow-y-auto" data-at="help">
+      <div class="max-w-2xl mx-auto p-4 space-y-5">
+        <template x-for="[head, rows] in help" :key="head">
+          <section>
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-base-content/50 mb-2" x-text="head"></h2>
+            <div class="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-2.5 items-start">
+              <template x-for="[ic, t, d] in rows" :key="t">
+                <div class="contents">
+                  <i class="ph text-xl text-primary justify-self-center" :class="ic"></i>
+                  <div><div class="font-semibold" x-text="t"></div><div class="text-sm text-base-content/70" x-text="d"></div></div>
+                </div>
+              </template>
+            </div>
+          </section>
+        </template>
       </div>
     </div>
   </main>
