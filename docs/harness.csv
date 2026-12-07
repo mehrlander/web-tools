@@ -98,6 +98,7 @@ node/render/scenarios/annotate-triple-tap.mjs,"the buffer scrolled to its newest
 node/render/scenarios/annotate-units-demo.mjs,"the two unit modes, element pick and region drag, driven through real pointer events",node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/app-deck-subject.mjs,"the app's branch deck naming the document a slide is showing, two levels down: a real fab adopting it, and the drilled file deck taking the subject and handing it back",node/render/scenarios,115,driver,,no,no,no
 node/render/scenarios/app-dock-drag.mjs,,node/render/scenarios,53,driver,,no,no,no
+node/render/scenarios/app-dock-head.mjs,,node/render/scenarios,68,driver,,no,no,no
 node/render/scenarios/app-dock-tab-drag.mjs,,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
@@ -183,16 +184,17 @@ node/render/scenarios/estate-skills.mjs,,node/render/scenarios,106,driver,,no,no
 node/render/scenarios/estate-snags.mjs,,node/render/scenarios,115,driver,,no,no,no
 node/render/scenarios/estate-surfaces-embed.mjs,"the Surfaces view rendering a kind:embed item, collapsed",node/render/scenarios,81,driver,,no,no,no
 node/render/scenarios/estate-unfiled.mjs,,node/render/scenarios,99,driver,,no,no,no
-node/render/scenarios/fab-bottom-tabs.mjs,,node/render/scenarios,60,driver,,no,no,no
+node/render/scenarios/fab-bottom-tabs.mjs,,node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/fab-console-cost.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot controls and preview output,node/render/scenarios,93,driver,,no,no,no
 node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scenarios,31,driver,,no,yes,no
+node/render/scenarios/fab-floor-pills.mjs,,node/render/scenarios,71,driver,,no,no,no
 node/render/scenarios/fab-guide.mjs,the fab's Render tab seeded token-free so the guide pane renders,node/render/scenarios,144,driver,,no,no,no
 node/render/scenarios/fab-item-notes.mjs,Checks item and page note targeting with fixture writes plus failed saves and phone keyboard geometry.,node/render/scenarios,101,driver,,no,no,no
 node/render/scenarios/fab-menu.mjs,"The launcher's long-press menu on the app: its three built-in rows, one line each, and the app answering as a stage host so its paste stays in place.",node/render/scenarios,39,driver,,no,no,no
 node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
-node/render/scenarios/fab-radial.mjs,,node/render/scenarios,112,driver,,no,no,no
+node/render/scenarios/fab-radial.mjs,,node/render/scenarios,142,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/fab-take-deck.mjs,the FAB Take browser after moving from deferred HTML to live Capture JSON,node/render/scenarios,51,driver,,no,no,no

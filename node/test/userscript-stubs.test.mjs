@@ -147,6 +147,10 @@ test('launcher body includes the swipe deck and artifact definitions, and no err
   assert.match(text, /data-slide-id="snap"/, 'launcher must provide a dedicated Image slide for viewport snapshots');
   assert.match(text, /const renderViewportCanvas =/, 'launcher must include Canvas 2D DOM/Range viewport painter');
   assert.match(text, /const renderViewportSvg =/, 'launcher must include SVG foreignObject viewport cloner');
+  assert.match(text, /data-wt-dock/, 'launcher drawer must include the bottom quick-links dock');
+  assert.match(text, /https:\/\/claude\.ai\/code/, 'launcher quick-links dock must link Claude Code');
+  assert.match(text, /https:\/\/chatgpt\.com\/codex/, 'launcher quick-links dock must link Codex');
+  assert.match(text, /https:\/\/gemini\.google\.com/, 'launcher quick-links dock must link Gemini');
 });
 
 test('stubs include @version, versioned @require, and auto-update storage loader', () => {

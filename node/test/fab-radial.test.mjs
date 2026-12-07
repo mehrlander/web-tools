@@ -28,9 +28,9 @@ async function mountFab() {
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
   // jsdom lays nothing out, so the disc's box is the one the launcher's
-  // translate puts it at: 56px, 24px in from the bottom-right corner at home.
+  // translate puts it at: 56px, 62px in from the bottom-right corner at home.
   host.querySelector('[data-fab-wrap]').getBoundingClientRect = () => {
-    const left = window.innerWidth - 80 + d.x, top = window.innerHeight - 80 + d.yShown;
+    const left = window.innerWidth - 118 + d.x, top = window.innerHeight - 118 + d.yShown;
     return { left, top, width: 56, height: 56, right: left + 56, bottom: top + 56 };
   };
   return { d, host };
@@ -59,7 +59,8 @@ test('the circles point where their surfaces appear', async () => {
   try {
     d.openRadial(); await tick(2);
     const at = Object.fromEntries(d.radialItems.map(r => [r.key, r]));
-    assert.deepEqual(Object.keys(at), ['sidebar', 'hide', 'floor', 'probe', 'pad'], 'five built-in circles');
+    assert.equal(Object.keys(at).join(), 'sidebar,hide,floor,peek,probe,pad', 'six built-in circles');
+    assert.ok(at.peek.dx < 0 && at.peek.dy > 0, 'Peek bottom left');
     assert.ok(at.sidebar.dx > 0 && at.sidebar.dy === 0, 'the sidebar to the right');
     assert.ok(at.floor.dy > 0 && at.floor.dx === 0, 'the floor panel below');
     assert.ok(at.hide.dx > 0 && at.hide.dy > 0, 'Hide toward the bottom-right corner');
@@ -73,24 +74,48 @@ test('the circles point where their surfaces appear', async () => {
   } finally { d.closeRadial(); host.remove(); }
 });
 
-test('at home the launcher steps in to make room for the ring, and steps back when it closes', async () => {
+test('a page\'s circles, one or two, keep clear of the built-in ones', async () => {
   const { d, host } = await mountFab();
+  const row = (labels) => ({ label: 'Dock', place: 'radial', run() {}, buttons: labels.map(label => ({ label, run() {} })) });
   try {
-    d.openRadial(); await tick(2);
+    for (const labels of [['Dock below'], ['Dock beside', 'Dock below']]) {
+      d.pageMenu = [row(labels)];
+      const all = d.radialItems;
+      assert.equal(all.filter(r => r.row).length, labels.length);
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
+        assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 40,
+          `${labels.length} page circle(s): ${all[i].key} and ${all[j].key} overlap`);
+    }
+  } finally { d.pageMenu = []; host.remove(); }
+});
+
+test('at home the ring fits with no slide; dragged against the corner, the launcher steps in and back', async () => {
+  const { d, host } = await mountFab();
+  const fits = () => {
     const r = host.querySelector('[data-fab-wrap]').getBoundingClientRect();
     const cx = r.left + 28, cy = r.top + 28;
     for (const c of d.radialItems) {
       assert.ok(cx + c.dx + 20 <= window.innerWidth && cx + c.dx - 20 >= 0, c.key + ' fits across');
       assert.ok(cy + c.dy + 20 <= window.innerHeight && cy + c.dy - 20 >= 0, c.key + ' fits down');
     }
-    assert.ok(d.x < 0 && d.y < 0, 'it moved in from the corner');
-    d.closeRadial(); await tick(2);
-    assert.deepEqual([d.x, d.y], [0, 0], 'and slides home again');
-    d.x = -400; d.y = -300;
+  };
+  try {
+    for (const [w, h] of [[390, 844], [1280, 800]]) {
+      window.innerWidth = w; window.innerHeight = h;
+      d.x = 0; d.y = 0;
+      d.openRadial(); await tick(2);
+      assert.deepEqual([d.x, d.y], [0, 0], `at home, ${w}x${h}, the disc does not move`);
+      fits();
+      d.closeRadial(); await tick(2);
+    }
+    window.innerWidth = 1024; window.innerHeight = 768;
+    d.x = d.HOME; d.y = d.HOME;
     d.openRadial(); await tick(2);
-    assert.deepEqual([d.x, d.y], [-400, -300], 'with room all round, it stays put');
-    d.closeRadial();
-  } finally { host.remove(); }
+    fits();
+    assert.ok(d.x < d.HOME && d.y < d.HOME, 'flush in the corner, it moved in to make room');
+    d.closeRadial(); await tick(2);
+    assert.deepEqual([d.x, d.y], [d.HOME, d.HOME], 'and slides back where it was');
+  } finally { window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
 });
 
 test('a drag that begins with the ring up puts it away and keeps its place', async () => {
@@ -116,7 +141,7 @@ test('a circle runs its surface and puts the ring away', async () => {
     d.close(); await tick(2);
     d.openRadial(); await tick(2);
     item(host, 'floor').click(); await tick(2);
-    assert.equal(d.bottom, 'front', 'the floor circle opens the floor panel');
+    assert.equal(d.bottom, 'calls', 'the floor circle opens the floor panel');
     d.openRadial(); await tick(2);
     assert.equal(item(host, 'floor').getAttribute('aria-pressed'), 'true', 'and shows it up');
     item(host, 'floor').click(); await tick(2);
@@ -169,20 +194,20 @@ test('a row the page places on the ring leaves the long-press menu and becomes c
 
 // From x -400, y -300 a press at (600, 450) puts the disc's translate at
 // (clientX - 1000, clientY - 750). The zones start BOP_ZONE short of the
-// drag's limit (24), so at translate 8: clientY 758 for the bottom, clientX
-// 1008 for the right.
+// drag's limit (HOME, 62), so at translate 46: clientY 796 for the bottom,
+// clientX 1046 for the right.
 test('entering the bottom zone opens the floor panel at once, short of the edge, and the release slides back', async () => {
   const { d, host } = await mountFab();
   try {
     d.x = -400; d.y = -300;
     d.onDown(ev('pointerdown', 600, 450));
-    d.onMove(ev('pointermove', 600, 750));
+    d.onMove(ev('pointermove', 600, 790));
     assert.equal(d.bopAim, '', 'just outside the zone, nothing');
-    d.onMove(ev('pointermove', 600, 760));
+    d.onMove(ev('pointermove', 600, 800));
     assert.equal(d.bopAim, 'bottom', 'inside the band, short of the edge itself');
-    assert.equal(d.bottom, 'front', 'the floor panel opens on entry, with no dwell and no release');
+    assert.equal(d.bottom, 'calls', 'the floor panel opens on entry, with no dwell and no release');
     d.onMove(ev('pointermove', 600, 900));
-    assert.equal(d.bottom, 'front', 'pushing on to the edge does not fire again');
+    assert.equal(d.bottom, 'calls', 'pushing on to the edge does not fire again');
     d.onUp(ev('pointerup', 600, 900)); await wait(5);
     assert.deepEqual([d.x, d.y], [-400, -300], 'the launcher does not stay at the edge');
     assert.equal(d.radial, false, 'and the release is not a tap');
@@ -194,18 +219,18 @@ test('entering a zone again while its surface is up puts it away', async () => {
   try {
     d.x = -400; d.y = -300;
     d.onDown(ev('pointerdown', 600, 450));
-    d.onMove(ev('pointermove', 1010, 450));
+    d.onMove(ev('pointermove', 1050, 450));
     assert.equal(d.bopAim, 'right');
     assert.equal(d.open, true, 'the right zone opens the sidebar');
     d.onMove(ev('pointermove', 900, 450));
     assert.equal(d.bopAim, '');
-    d.onMove(ev('pointermove', 1010, 450));
+    d.onMove(ev('pointermove', 1050, 450));
     assert.equal(d.open, false, 'back in the zone, the sidebar closes');
     d.onMove(ev('pointermove', 600, 450));
-    d.onMove(ev('pointermove', 600, 760));
-    assert.equal(d.bottom, 'front');
+    d.onMove(ev('pointermove', 600, 800));
+    assert.equal(d.bottom, 'calls');
     d.onMove(ev('pointermove', 600, 600));
-    d.onMove(ev('pointermove', 600, 760));
+    d.onMove(ev('pointermove', 600, 800));
     assert.equal(d.bottom, '', 'and the bottom zone closes the floor panel the same way');
     d.onMove(ev('pointermove', 600, 450));
     d.onUp(ev('pointerup', 600, 450)); await wait(5);
@@ -216,7 +241,7 @@ test('entering a zone again while its surface is up puts it away', async () => {
 test('a drag that starts inside a zone does not fire it', async () => {
   const { d, host } = await mountFab();
   try {
-    d.x = -400; d.y = 20;
+    d.x = -400; d.y = 50;
     d.onDown(ev('pointerdown', 600, 770));
     assert.equal(d.bopAim, 'bottom', 'the press finds the disc in the zone');
     d.onMove(ev('pointermove', 590, 772));
