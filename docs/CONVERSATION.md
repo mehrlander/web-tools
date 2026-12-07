@@ -9,7 +9,7 @@ How a session shapes its replies in chat, from the first line to the closing sta
   - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
   - the closing state.
 
-* **Closing state.** The reader will usually check the closing state before reading the full reply, and ideally can proceed from it alone. Use one of the following:
+* **Closing state.** The reader will usually check the closing state before reading the full reply, and ideally can proceed from it alone. When the reader must do more than confirm before the work can go on, close on the state for that action (🛵, 👁️‍🗨️, ⌨️ or ⚖️), even when the session could merge. Use one of the following:
   - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only the reader's confirmation. The 🟢 line names the step the session will take next. When the next step is to merge the branch, lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
   - 🟡 **Pending:** Waiting on an action or a dependency, such as a running check or another session's report.
