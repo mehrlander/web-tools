@@ -92,7 +92,7 @@ test('a lead that is its own link still opens a state, and the link stays out of
   }
 });
 
-test('sign-off needed reads in both spellings', () => {
+test('a past sign-off needed close still reads, in both spellings', () => {
   assert.deepEqual(CS.marks('✍️ **Sign-off needed:** the wording above.'), ['signoff']);
   assert.deepEqual(CS.marks('✍ **Sign-off needed:** the wording above.'), ['signoff']);
 });
