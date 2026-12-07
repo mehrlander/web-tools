@@ -538,7 +538,6 @@
         if (sc.unk && a < m.a0 - 4) out.push(['?', 'not counted', 'the study gives no figure for these words']);
         else out.push([sc.fmt(sc.inv(a)), sc.M.label, sc.M.gloss]);
         if (k) { const i = Math.floor((u - m.c0) / (span / sides)); out.push(i >= 0 && i < sides ? [k.poles[i].short || 'side ' + (i + 1), 'side', 'the study puts these words on this side of the contrast'] : ['rest', 'no side', 'the contrast does not name these words']); }
-        else out.push(['', 'across', 'sideways position means nothing; words only move apart to stay readable']);
         return out;
       };
       return { kind: 'plot', items, poles, axes: ax, H, probe, miss: items.filter(i => i.hide && !i.small).length };
@@ -676,7 +675,7 @@
       if (!id) {
         if (this.probe || this.tip) return this.close();
         const r = this.$refs.svg.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        const lines = this.L?.probe ? this.L.probe(x, y) : [['', 'position', 'in the cloud, position means nothing; size is freedom (fewer files), colour is field']];
+        const lines = this.L?.probe ? this.L.probe(x, y) : [['', 'position means nothing here']];
         this.probe = { x, y, lines };
         return;
       }
@@ -684,9 +683,9 @@
     },
     get probeStyle() {
       if (!this.probe) return '';
-      const pw = Math.min(300, this.w - 24), x = this.probe.x, y = this.probe.y - (this.$refs.scroll?.scrollTop || 0);
+      const pw = 150, x = this.probe.x, y = this.probe.y - (this.$refs.scroll?.scrollTop || 0);
       const left = Math.max(12, Math.min(this.w - pw - 12, x - pw / 2));
-      return `left:${left}px;width:${pw}px;` + (y > this.h / 2 ? `bottom:${this.h - y + 16}px` : `top:${y + 16}px`);
+      return `left:${left}px;min-width:${pw}px;` + (y > this.h / 2 ? `bottom:${this.h - y + 16}px` : `top:${y + 16}px`);
     },
     // ---------- measures onto the plot: tap a slot's menu, or drag a chip onto the plot ----------
     put(slot, k) { if (slot === 'y') { this.ym = k; this.layout = 'scatter'; } else this.xm = k; this.view = 'plot'; },
@@ -847,14 +846,12 @@
     <div x-show="drag?.moved" class="fixed z-40 pointer-events-none badge badge-neutral badge-lg -translate-x-1/2 -translate-y-full" :style="drag ? `left:${drag.x}px;top:${drag.y - 8}px` : ''" x-text="measure(drag?.k)?.label"></div>
 
     <!-- A tap on empty space: what that position means. -->
-    <div x-show="probe" x-transition.opacity.duration.150ms class="absolute z-10 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm space-y-2" :style="probeStyle" data-at="probe">
-      <div class="flex items-center gap-2"><i class="ph ph-crosshair text-primary"></i><span class="flex-1 text-xs font-semibold uppercase tracking-wide text-base-content/50">At this spot</span><span x-html="closeHTML"></span></div>
-      <template x-for="[v, l, g] in probe?.lines || []">
-        <div>
-          <div><span class="font-semibold tabular-nums text-base" x-text="v"></span> <span class="text-base-content/70" x-text="l"></span></div>
-          <div class="text-xs text-base-content/60" x-text="g"></div>
+    <div x-show="probe" x-transition.opacity.duration.150ms class="absolute z-10 bg-base-100 border border-base-300 rounded-box shadow-lg px-2.5 py-1.5 text-sm" :style="probeStyle" data-at="probe">
+      <div class="flex items-center gap-2"><i class="ph ph-crosshair text-primary"></i>
+        <div class="flex-1 min-w-0">
+          <template x-for="[v, l] in probe?.lines || []"><div class="whitespace-nowrap"><span class="font-semibold tabular-nums" x-text="v"></span> <span class="text-base-content/70" x-text="l"></span></div></template>
         </div>
-      </template>
+      </div>
     </div>
 
     <div x-ref="tip" x-show="tip" x-transition.opacity.duration.150ms class="absolute z-10 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm overflow-y-auto" :style="tipStyle">
