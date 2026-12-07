@@ -2737,6 +2737,57 @@ function catalogThumbPath(repo, path, query){
   return 'thumbs/' + repo + '/' + String(path).replace(/\.html?$/, '') + (slug ? '@' + slug : '') + '.png';
 }
 
+// A cached shot as a data URL, or '' when the cache holds none. ONE TREE READ
+// AND THE NEW BLOBS ONLY, the user-calls list's pattern (lib/kits/user-calls.js):
+// the registry's thumbs/ tree names every shot and its blob sha in one request,
+// so a tile with no shot costs nothing (it used to cost a 404), and each image
+// is kept in this browser's IndexedDB under its sha and fetched only when the
+// sha is new. Measured 2026-12-07: the two gallery instances read about 155
+// thumbs by path through the contents API on every boot, over half of an
+// arrival's requests, at a time the 5,000-an-hour limit was being hit.
+// The tree is read once a page; storage that cannot open degrades to a fetch.
+const ThumbCache = (() => {
+  let index = null, dbp = null;
+  const DB = 'web-tools-thumbs', STORE = 'png';
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const idb = async (mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction(STORE, mode), out = fn(t.objectStore(STORE));
+      t.oncomplete = () => res(out.result ?? out); t.onerror = t.onabort = () => rej(t.error);
+    });
+  };
+  const reg = () => new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools-private', ref: 'main' });
+  const shas = () => index || (index = reg().req('git/trees/main:thumbs?recursive=1').then(t => {
+    const m = new Map((t?.tree || []).filter(e => e.type === 'blob').map(e => ['thumbs/' + e.path, e.sha]));
+    // Drop images no longer in the tree, so the store holds one tree's worth.
+    const keep = new Set(m.values());
+    idb('readwrite', s => { const k = s.getAllKeys(); k.onsuccess = () => k.result.forEach(x => keep.has(x) || s.delete(x)); return {}; }).catch(() => {});
+    return m;
+  }).catch(e => { index = null; throw e; }));
+  async function src(rel){
+    const sha = (await shas()).get(rel);
+    if (!sha) return '';
+    try { const hit = await idb('readonly', s => s.get(sha)); if (typeof hit === 'string') return hit; } catch {}
+    const b = await reg().req('git/blobs/' + sha);
+    const url = b?.content ? 'data:image/png;base64,' + b.content.replace(/\s/g, '') : '';
+    if (url) idb('readwrite', s => s.put(url, sha)).catch(() => {});
+    return url;
+  }
+  // Run `fn` once `el` is on screen: a gallery behind x-show never intersects,
+  // so a hidden one reads nothing until it is opened.
+  function whenShown(el, fn){
+    if (!el || typeof IntersectionObserver === 'undefined') return fn();
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); fn(); } });
+    io.observe(el);
+  }
+  return { src, whenShown };
+})();
+
 // Project icon files already asked for, so a render that wants one asks once
 // (projectIconSrc). Outside the shell's data because it is bookkeeping no view
 // draws, and a reactive copy would re-run every binding that consulted it.
@@ -5717,12 +5768,9 @@ function app(){ return {
     if (this.projectTab !== 'pages') return;
     const want = this.projectPages.filter(pg => pg.thumb && !(pg.thumb in this.projectPageThumbs));
     if (!want.length || !this.hasToken() || !window.GH) return;
-    const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
     for (const pg of want) {
       this.projectPageThumbs[pg.thumb] = '';
-      reg.req('contents/' + pg.thumb + '?ref=main').then(d => {
-        if (d && d.content) this.projectPageThumbs[pg.thumb] = 'data:image/png;base64,' + d.content.replace(/\s/g, '');
-      }).catch(() => {});
+      ThumbCache.src(pg.thumb).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; }).catch(() => {});
     }
   },
   // ── Board: the tracker board as a navigable surface ───────────────────────
@@ -11109,8 +11157,9 @@ function gallery(){
             view: app ? 'shot' : 'live', source: '', shotMissing: app,
           };
         });
-        await this.loadThumbs(items);
+        // Assigned first, so the thumbs land through the reactive copy.
         this.groups = [{ label: '', top: 'main', items }];
+        this.loadThumbs(this.groups[0].items);
       }
       this.loaded = true;
     },
@@ -11125,18 +11174,14 @@ function gallery(){
     async loadThumbs(items){
       const shell = window.__app;
       if (!shell?.hasToken?.() || !window.GH) return;
-      const reg = new window.GH({ token: window.TOKEN, repo: shell.REGISTRY_REPO, ref: 'main' });
-      await Promise.all(items.map(async it => {
-        const rel = it.shot || catalogThumbPath(it.repo, it.path, it.query);
+      // Read once this gallery is on screen (ThumbCache.whenShown), and through
+      // the shared cache: one tree read, then only the images not yet stored.
+      ThumbCache.whenShown(this.$el, () => Promise.all(items.map(async it => {
         try {
-          const data = await reg.req('contents/' + rel + '?ref=main');
-          if (data && data.content) {
-            it.thumb = 'data:image/png;base64,' + data.content.replace(/\s/g, '');
-            it.view = 'shot';
-            it.shotMissing = false;
-          }
-        } catch { /* 404: no cached shot, keep the live default */ }
-      }));
+          const url = await ThumbCache.src(it.shot || catalogThumbPath(it.repo, it.path, it.query));
+          if (url) { it.thumb = url; it.view = 'shot'; it.shotMissing = false; }
+        } catch { /* unreadable: keep the live default */ }
+      })));
     },
 
     syncUrl(){
