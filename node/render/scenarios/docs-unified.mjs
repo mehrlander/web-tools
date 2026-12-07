@@ -2,7 +2,8 @@
 // user calls. DOCS_MODE picks the state shown:
 //   held  (default) the list as it opens: Held picked, the first call selected
 //   all   Held off: every document, held ones first
-//   doc   an unheld document selected, read only (docs/APP.md)
+//   doc   an unheld document selected, read only (docs/APP.md, or the
+//         path DOCS_DOC names, such as docs/inbound.md for a wide table)
 //   drag  the Repo filter's label (Held's, where no Repo row shows) lifted
 //         and held over the list, mid-gesture
 //
@@ -10,13 +11,14 @@
 //     --out node/.preview/docs-unified-all.png --width 1440 --height 900
 import held from './docs-held-doc.mjs';
 const MODE = process.env.DOCS_MODE || 'held';
+const DOC = process.env.DOCS_DOC || 'docs/APP.md';
 export default async (page) => {
   await held(page);
   if (MODE === 'all' || MODE === 'drag') {
     await page.evaluate(() => window.__app.goDocs(undefined, { picks: { held: 'all' } }));
   }
   if (MODE === 'doc') {
-    await page.evaluate(() => window.__app.goDocs(undefined, { picks: { held: 'all' }, item: 'doc:mehrlander/web-tools:docs/APP.md' }));
+    await page.evaluate((doc) => window.__app.goDocs(undefined, { picks: { held: 'all' }, item: 'doc:mehrlander/web-tools:' + doc }), DOC);
     await page.waitForSelector('[data-held-doc-plain] ~ * [data-held-doc-text] > *, [data-waiting-doc-plain] [data-held-doc-text] > *', { timeout: 30000 }).catch(() => {});
   }
   await page.waitForSelector('[data-docs-row][data-held="no"]', { timeout: 30000 }).catch(() => {});

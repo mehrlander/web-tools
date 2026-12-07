@@ -14,8 +14,8 @@ static class CheckpointChecks
             ["fixture"] = new { path, title = "A useful title", summary = "A published outcome", source_ended = checkpointAt, analyzed_at = recordAt }
         } });
         var companion = JsonSerializer.Serialize(new { short_id = "fixture", source_ended = checkpointAt, turns = new[] {
-            new { turn = 0, headline = "First checkpoint", summary = "First summary", facts = new { edited = new[] { "private/path" }, pushed = new[] { "home branch" }, agents = new[] { "Review" }, prs = new[] { "opened home#72", "opened javascript:bad#1" } } },
-            new { turn = 1, headline = "Latest checkpoint", summary = "Latest summary", facts = new { edited = Array.Empty<string>(), pushed = Array.Empty<string>(), agents = Array.Empty<string>(), prs = new[] { "merged mehrlander/home#72" } } }
+            new { turn = 0, headline = "First checkpoint", summary = "First summary", facts = new { edited = new[] { "private/path" }, pushed = new[] { "home branch" }, agents = new[] { "Review" }, prs = new[] { "opened web-tools#72", "opened javascript:bad#1" } } },
+            new { turn = 1, headline = "Latest checkpoint", summary = "Latest summary", facts = new { edited = Array.Empty<string>(), pushed = Array.Empty<string>(), agents = Array.Empty<string>(), prs = new[] { "merged mehrlander/web-tools#72" } } }
         } });
         var enriched = SessionCheckpoints.Enrich(cloud, rollup, new Dictionary<string, string> { ["fixture"] = companion });
         var item = enriched.Items.Single();
@@ -23,7 +23,7 @@ static class CheckpointChecks
             && item.UpdatedAt == recordAt && item.State == "recorded", "Published checkpoints keep their own time and never become live sessions.");
         check(item.Checkpoint!.Turns.Select(t => t.Turn).SequenceEqual([1,0]) && item.Checkpoint.Turns.Last().Files == 1,
             "The latest exchange summaries and measured action counts are available without raw paths.");
-        check(item.Checkpoint.Links.Single().Url == "https://github.com/mehrlander/home/pull/72",
+        check(item.Checkpoint.Links.Single().Url == "https://github.com/mehrlander/web-tools/pull/72",
             "Checkpoint PR links are normalized, deduplicated and restricted to valid references.");
         check(!JsonSerializer.Serialize(item.Checkpoint).Contains("private/path"), "Checkpoint projections omit edited filesystem paths.");
         check(SessionCheckpoints.Paths(rollup, cloud.Items)["fixture"] == path

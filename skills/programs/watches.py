@@ -74,6 +74,26 @@ def match(pairs, repo, rel):
     return max(hits, key=len) if hits else None
 
 
+# The repository a declaring repository's programs were declared in before.
+# PR #1874 moved the program folders and their declarations from web-tools to
+# web-tools-private; the notes store is append-only, so a note addressed to a
+# charter's old public address still belongs to that charter.
+# lib/alpineComponents/program.js (CHARTER_MOVED_FROM) holds the same alias.
+CHARTER_MOVED_FROM = {"mehrlander/web-tools-private": "mehrlander/web-tools"}
+
+
+def charters(prog, repo):
+    """Every address a note on the program's charter may carry, the current one
+    first: README.md of its folder (`path`) and of each folder `formerly` names,
+    in the declaring repository `repo` and in the one CHARTER_MOVED_FROM gives."""
+    if not isinstance(prog, dict):
+        return []
+    folders = [prog.get("path"), *(prog.get("formerly") or [])]
+    folders = [f.strip("/") for f in folders if isinstance(f, str) and f.strip("/")]
+    repos = [repo, *([CHARTER_MOVED_FROM[repo]] if repo in CHARTER_MOVED_FROM else [])]
+    return [f"{r}:{f}/README.md" for r in repos for f in folders]
+
+
 def slug(root):
     """A checkout's owner/repo from its origin, else its folder's name."""
     try:
@@ -95,18 +115,41 @@ def programs_of(root):
     return [p for p in progs if isinstance(p, dict)] if isinstance(progs, list) else []
 
 
+def _sibling_roots(root):
+    """Candidate parent directories that hold sibling checkouts (flat or canonical `<repo>/main`)."""
+    parent = os.path.dirname(root)
+    parents = [parent]
+    base = os.path.basename(root)
+    pbase = os.path.basename(parent)
+    if base == "main":
+        estate = os.path.dirname(parent)
+        if estate and estate != parent:
+            parents.append(estate)
+    elif pbase == "worktrees":
+        estate = os.path.dirname(os.path.dirname(parent))
+        if estate and estate != parent:
+            parents.append(estate)
+    seen = set()
+    candidates = []
+    for base_dir in parents:
+        try:
+            names = sorted(os.listdir(base_dir))
+        except OSError:
+            continue
+        for name in names:
+            for d in (os.path.join(base_dir, name), os.path.join(base_dir, name, "main")):
+                if d not in seen and os.path.isdir(d):
+                    seen.add(d)
+                    candidates.append((name, d))
+    return candidates
+
+
 def checkouts(root):
     """{slug: path} for `root` and each checkout beside it that declares
     programs; `root` wins its own slug."""
     root = os.path.abspath(root)
     found = {slug(root): root}
-    parent = os.path.dirname(root)
-    try:
-        names = sorted(os.listdir(parent))
-    except OSError:
-        names = []
-    for name in names:
-        d = os.path.join(parent, name)
+    for name, d in _sibling_roots(root):
         if d == root or not os.path.exists(os.path.join(d, ".git")) or not programs_of(d):
             continue
         s = slug(d)
@@ -120,8 +163,17 @@ def sibling(root, repo):
     root = os.path.abspath(root)
     if slug(root) == repo:
         return root
-    d = os.path.join(os.path.dirname(root), repo.split("/")[-1])
-    return d if os.path.isdir(d) and slug(d) == repo else checkouts(root).get(repo)
+    short = repo.split("/")[-1]
+    parent = os.path.dirname(root)
+    for d in (
+        os.path.join(parent, short),
+        os.path.join(parent, short, "main"),
+        os.path.join(os.path.dirname(parent), short, "main"),
+        os.path.join(os.path.dirname(os.path.dirname(parent)), short, "main"),
+    ):
+        if os.path.isdir(d) and slug(d) == repo:
+            return d
+    return checkouts(root).get(repo)
 
 
 def declarations(root):

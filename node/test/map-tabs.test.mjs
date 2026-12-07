@@ -241,28 +241,13 @@ test('Distribution is a searchable delivery crosswalk, not a second artifact inv
     'a row can cross-reference the owning Skills, Docs, or Automation inventory');
 });
 
-test('Docs Inventory carries its own scoped finder', () => {
-  const section = sectionSource('docs');
-  assert.ok(section, 'the Inventory route has a section');
-  assert.match(section, /<input\b[^>]*\bdata-find-input\b[^>]*\bx-model="docQ"/s,
-    'Inventory exposes the same visible search contract as Skills and Distribution');
-  assert.match(section, /@input="docSearchDir = ''"/,
-    'typing starts corpus-wide; choosing a folder is a separate, explicit scope');
-});
-
 test('every tab key the view dispatches on has an entry', () => {
   // x-show="mapTab==='k'" is how each section decides to render, so the set of
   // keys in the markup is the set of tabs that exist, whatever the array claims.
   // A section drawing two addresses names both: mapTab==='a' || mapTab==='b'.
   const shown = new Set([...src.matchAll(/<section x-show="((?:mapTab==='[a-z]+'(?: \|\| )?)+)"/g)]
     .flatMap(m => [...m[1].matchAll(/mapTab==='([a-z]+)'/g)].map(k => k[1])));
-  // A section another view mounts the component pinned to, as the Docs
-  // view's Documents tab mounted map({ only: 'docs' }), has no Map route.
-  const pinned = [...readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8').matchAll(/x-data="map\(\{ only: '([a-z]+)' \}\)"/g)].map(m => m[1]);
-  // The documents inventory lost its last mount on 2026-12-06, when the
-  // Docs view's tabs became one list; its section stays until it is removed.
-  pinned.push('docs');
-  const declared = new Set([...TABS.map(t => t.k), ...Object.keys(SUBVIEW_PARENT), ...pinned]);
+  const declared = new Set([...TABS.map(t => t.k), ...Object.keys(SUBVIEW_PARENT)]);
   for (const [child, parent] of Object.entries(SUBVIEW_PARENT))
     assert.ok(TABS.some(t => t.k === parent), `${child} names missing top-level parent ${parent}`);
   for (const k of shown) assert.ok(declared.has(k), `section "${k}" has no top-level or subview route`);

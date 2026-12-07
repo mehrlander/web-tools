@@ -1383,11 +1383,11 @@ test('a captured path resolves to the owner and the branch the session was on', 
 test('a checkout the session did not name falls back to the default branch', () => {
   // The merged case: the row lists one checkout and the path names another the
   // estate still knows. Reading it at the default beats not linking it.
-  data.entries = [{ repo: 'mehrlander/web-tools' }, { repo: 'mehrlander/home' }];
-  data.activity = { 'mehrlander/home': { defaultBranch: 'main' } };
+  data.entries = [{ repo: 'mehrlander/web-tools' }, { repo: 'example/home' }];
+  data.activity = { 'example/home': { defaultBranch: 'main' } };
   const row = window.RepoSessionsCache.summarize(rec(), 'x');
   assert.equal(data.sessionFileUrl(row, 'home/b.md'),
-    'https://github.com/mehrlander/home/blob/main/b.md');
+    'https://github.com/example/home/blob/main/b.md');
 });
 
 test('an unresolvable checkout yields no link rather than a guessed one', () => {
