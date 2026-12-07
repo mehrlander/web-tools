@@ -112,8 +112,8 @@ test('a ref that is the default branch reaches neither the tracker nor the commi
 });
 
 test('a cross-repo tracker address resolves to the named repository and path', () => {
-  assert.equal(GL.pathUrl('mehrlander/web-tools', 'mehrlander/web-tools-private:tracker/board.md', 'claude/x'),
-    'https://github.com/mehrlander/web-tools-private/blob/HEAD/tracker/board.md');
-  assert.equal(GL.url('mehrlander/web-tools', 'tracker', { tracker: 'mehrlander/web-tools-private:tracker/board.md', ref: 'claude/x' }),
-    'https://github.com/mehrlander/web-tools-private/blob/HEAD/tracker/board.md');
+  assert.equal(GL.pathUrl('mehrlander/web-tools', 'example/private-repo:tracker/board.md', 'claude/x'),
+    'https://github.com/example/private-repo/blob/HEAD/tracker/board.md');
+  assert.equal(GL.url('mehrlander/web-tools', 'tracker', { tracker: 'example/private-repo:tracker/board.md', ref: 'claude/x' }),
+    'https://github.com/example/private-repo/blob/HEAD/tracker/board.md');
 });

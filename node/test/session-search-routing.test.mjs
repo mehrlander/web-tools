@@ -55,12 +55,13 @@ test('a session query survives boot and only rides its session route', () => {
   const { shell } = makeShell({ search: '?view=sessions&session=abc12345&find=cache+invalidation' });
   shell.view = 'sessions';
   let p = shell.deepLinkParams(new URLSearchParams('find=stale'));
-  assert.equal(p.get('session'), 'abc12345');
+  assert.equal(p.get('item'), 'abc12345', 'the open session rides &item=, read from the older &session=');
+  assert.equal(p.has('session'), false);
   assert.equal(p.get('find'), 'cache invalidation');
   shell.view = 'search';
   p = shell.deepLinkParams(p);
   assert.equal(p.has('find'), false);
-  assert.equal(p.has('session'), false);
+  assert.equal(p.has('item'), false);
 });
 
 test('editing a session query replaces history, and a different session clears it', () => {
@@ -81,7 +82,7 @@ test('editing a session query replaces history, and a different session clears i
   assert.equal(shell.sessionFind, '');
   assert.equal(new URLSearchParams(location.search).has('find'), false);
   shell.setSession('');
-  assert.equal(new URLSearchParams(location.search).has('session'), false);
+  assert.equal(new URLSearchParams(location.search).has('item'), false);
 });
 
 test('restoring the Sessions route re-reads the addressed record and query', async () => {
@@ -92,7 +93,7 @@ test('restoring the Sessions route re-reads the addressed record and query', asy
   assert.equal(shell.sessionSpec, 'abc12345');
   assert.equal(shell.sessionFind, 'needle');
   assert.equal(events.at(-1).type, 'web-tools:restore-session');
-  assert.deepEqual(events.at(-1).detail, { id: 'abc12345', find: 'needle', pane: undefined, card: '2' });
+  assert.deepEqual(events.at(-1).detail, { id: 'abc12345', find: 'needle', pane: undefined, at: undefined, card: '2' });
   await shell.routeFromUrl({ view: 'sessions' });
   assert.equal(shell.sessionSpec, '');
   assert.equal(shell.sessionFind, '');
@@ -193,23 +194,28 @@ test('only the active session slide may change the shared query', async () => {
   assert.equal(options[0].start, 0);
   assert.equal(options[1].find, '');
   assert.equal(data._openCard, null, 'initial reading is consumed once');
-  assert.deepEqual(stamps, [[''], ['aaa11111', 'seed']], 'the list entry precedes the reader address');
+  assert.deepEqual(stamps, [[''], ['aaa11111', 'seed', undefined]], 'the list entry precedes the reader address');
   stamps.length = 0;
   options[1].onFind('wrong neighbour');
   assert.equal(stamps.length, 0);
   options[0].onFind('current');
-  assert.deepEqual(stamps.at(-1), ['aaa11111', 'current']);
+  assert.deepEqual(stamps.at(-1), ['aaa11111', 'current', undefined]);
+  // The slide's tab and turn (onPlace) stamp for the active slide alone.
+  options[1].onPlace({ tab: 'turns', at: '2026-12-02T19:07:00Z' });
+  assert.deepEqual(stamps.at(-1), ['aaa11111', 'current', undefined], 'a neighbour does not stamp');
+  options[0].onPlace({ tab: 'turns', at: '2026-12-02T18:59:00Z' });
+  assert.deepEqual(stamps.at(-1), ['aaa11111', 'current', { tab: 'turns', at: '2026-12-02T18:59:00Z' }]);
   const rebuilt = window.document.createElement('div');
   opened.render(0, rebuilt);
   const rebuiltKey = rebuilt.firstChild.getAttribute('x-data').match(/window\.(\w+)/)[1];
   assert.equal(window[rebuiltKey].find, 'current', 'rebuilding cannot replay the original query');
   assert.equal(window[rebuiltKey].start, undefined, 'an addressed card opens only once');
   data.onSessionDeckSlide(1);
-  assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour']);
+  assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour', { tab: 'turns', at: '2026-12-02T19:07:00Z' }], 'each session keeps its own place');
   options[0].onFind('late old slide');
-  assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour']);
+  assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour', { tab: 'turns', at: '2026-12-02T19:07:00Z' }]);
   data.onSessionDeckSlide(0);
-  assert.deepEqual(stamps.at(-1), ['aaa11111', 'late old slide'], 'a debounced edit survives swiping away before it ran');
+  assert.deepEqual(stamps.at(-1), ['aaa11111', 'late old slide', { tab: 'turns', at: '2026-12-02T18:59:00Z' }], 'a debounced edit survives swiping away before it ran');
   data.sessionDeck = { rows: [...rows], i: 1, find: '' };
   options[1].onFind('replaced deck');
   assert.equal(data.sessionDeck.find, '');

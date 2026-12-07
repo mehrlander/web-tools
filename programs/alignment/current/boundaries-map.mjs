@@ -2,8 +2,10 @@
 // The boundaries map: items the text work raises placement questions about,
 // one row each in boundaries.csv beside this file. Two columns are measured:
 //   project  the home project whose folder holds the path (projects/<name>/…)
-//   program  the web-tools program whose `governs` list in .web-tools.json
-//            covers the path, by exact match or folder prefix
+//   program  the program whose `watches` list covers the path, by exact match
+//            or folder prefix, among those web-tools' .web-tools.json declares
+//            and web-tools-private's does when it is checked out beside this
+//            one (RepoAddress.watches reads each list)
 // named_by, proposed and basis are recorded by hand; their entity ids are the
 // ENTITIES below.
 //
@@ -18,6 +20,8 @@ import { readFileSync, writeFileSync, existsSync, statSync, realpathSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, writeCsv } from '../../../node/build/registries-load.mjs';
+import { loadKit } from '../../../node/build/kit-shim.mjs';
+import { privateRoot } from '../../../node/private-root.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hub = path.resolve(here, '../../..');
@@ -36,7 +40,15 @@ export function homeCheckout(hubRoot) {
 }
 
 const checkouts = { 'mehrlander/web-tools': hub, 'mehrlander/home': homeCheckout(hub) };
-const programs = JSON.parse(readFileSync(path.join(hub, '.web-tools.json'), 'utf8')).programs || [];
+const { RepoAddress } = loadKit(hub, 'lib/kits/repo-address.js');
+const declared = (repo, root) => {
+  const file = path.join(root, '.web-tools.json');
+  if (!existsSync(file)) return [];
+  const list = JSON.parse(readFileSync(file, 'utf8')).programs || [];
+  return list.filter(p => p && p.name).map(p => ({ name: p.name, watches: RepoAddress.watches(p, repo) }));
+};
+const programs = [...declared('mehrlander/web-tools', hub),
+  ...declared('mehrlander/web-tools-private', privateRoot || path.resolve(hub, '../web-tools-private'))];
 
 export function projectOf(loc) {
   const m = /^mehrlander\/home:projects\/([^/]+)\//.exec(loc);
@@ -44,16 +56,15 @@ export function projectOf(loc) {
 }
 
 export function programOf(loc, progs = programs) {
-  const [repo, p] = loc.split(/:(.*)/s);
-  if (repo !== 'mehrlander/web-tools') return '';
-  const hit = progs.find(g => (g.governs || []).some(f => f === p || (f.endsWith('/') && p.startsWith(f))));
+  const a = RepoAddress.parse(loc);
+  const hit = a && progs.find(g => RepoAddress.watching(g.watches, a.repo, a.path));
   return hit ? hit.name : '';
 }
 
 const rows = parseCsv(readFileSync(FILE, 'utf8'));
 const problems = [];
 const fresh = rows.map(r => {
-  const want = { ...r, project: projectOf(r.path), program: programOf(r.path) };
+  const want = { ...r, project: projectOf(r.path), program: programs.length ? programOf(r.path) : (r.program || '') };
   for (const c of ['project', 'program']) {
     if ((r[c] || '') !== want[c]) problems.push(`${r.item}: ${c} is "${r[c] || ''}", measured "${want[c]}"`);
   }

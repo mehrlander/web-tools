@@ -40,7 +40,7 @@ from the records, so it belongs in the store, never in a public repo; the
 Lenovo daemon refreshes it there daily (web-tools-private
 sessions/tools/doc_reads.py).
 """
-import argparse, hashlib, json, posixpath, re, shlex, subprocess, sys, threading, time
+import argparse, hashlib, json, os, posixpath, re, shlex, shutil, subprocess, sys, threading, time
 from collections import defaultdict
 from datetime import date
 
@@ -52,17 +52,58 @@ SEGMENT = re.compile(r'&&|\|\||;|\||\n')
 HEREDOC = re.compile(r'''<<-?\s*(['"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(?=\n|$)''', re.S)
 MD = re.compile(r'''[^\s'"`<>|;&(){}=]+\.md\b''')
 
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+_SUBPROCESS_KW = {'creationflags': NO_WINDOW} if os.name == 'nt' and NO_WINDOW else {}
+GIT_RETRIES = 3
+GIT_RETRY_DELAY = 1.0
+
+
+def _find_git_bin():
+    """Prefer mingw64/mingw32 git.exe on Windows to bypass the cmd/git.exe shim."""
+    if os.name == 'nt':
+        candidates = [r'C:\Program Files\Git\mingw64\bin\git.exe']
+        which = shutil.which('git')
+        if which:
+            base = os.path.dirname(os.path.dirname(os.path.realpath(which)))
+            candidates.extend([
+                os.path.join(base, 'mingw64', 'bin', 'git.exe'),
+                os.path.join(base, 'mingw32', 'bin', 'git.exe'),
+            ])
+        for cand in candidates:
+            if os.path.isfile(cand):
+                return cand
+    return 'git'
+
+
+GIT_BIN = _find_git_bin()
+GIT_PREFIX = [GIT_BIN, '--no-optional-locks', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false']
+
+
+def _format_returncode(rc):
+    """Format an exit code, appending 32-bit unsigned hex for negative or NTSTATUS values."""
+    if rc < 0 or rc > 0xFFFF:
+        return f'{rc} (0x{rc & 0xFFFFFFFF:08X})'
+    return str(rc)
+
 
 def git(repo, *args):
-    r = subprocess.run(['git', '-C', repo, *args], capture_output=True)
-    if r.returncode:
-        sys.exit(f"git -C {repo} {' '.join(args)}: {r.stderr.decode()[:400]}")
-    return r.stdout.decode('utf-8', 'replace')
+    """Run a read-only Git command, retrying transient failures and reporting exit codes."""
+    cmd = [*GIT_PREFIX, '-C', repo, *args]
+    for attempt in range(1, GIT_RETRIES + 1):
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, **_SUBPROCESS_KW)
+        if r.returncode == 0:
+            return r.stdout.decode('utf-8', 'replace')
+        if attempt < GIT_RETRIES:
+            time.sleep(GIT_RETRY_DELAY * attempt)
+    err = r.stderr.decode('utf-8', 'replace').strip()
+    detail = err[:400] if err else '(empty stderr)'
+    sys.exit(f"git -C {repo} {' '.join(args)} (rc={_format_returncode(r.returncode)}): {detail}")
 
 
 def shown(repo, ref, path):
     """One file's text at a ref, or None where the ref has no such file."""
-    r = subprocess.run(['git', '-C', repo, 'show', f'{ref}:{path}'], capture_output=True)
+    r = subprocess.run([*GIT_PREFIX, '-C', repo, 'show', f'{ref}:{path}'],
+                       stdin=subprocess.DEVNULL, capture_output=True, **_SUBPROCESS_KW)
     return r.stdout.decode('utf-8', 'replace') if r.returncode == 0 else None
 
 
@@ -317,8 +358,8 @@ def shard_reader(store, ref):
     def read(path):
         nonlocal proc
         if proc is None:
-            proc = subprocess.Popen(['git', '-C', store, 'cat-file', '--batch'],
-                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            proc = subprocess.Popen([*GIT_PREFIX, '-C', store, 'cat-file', '--batch'],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, **_SUBPROCESS_KW)
         proc.stdin.write(f'{ref}:{path}\n'.encode())
         proc.stdin.flush()
         header = proc.stdout.readline()
@@ -334,8 +375,8 @@ def shard_reader(store, ref):
 def records(store, ref):
     paths = [p for p in git(store, 'ls-tree', '-r', '--name-only', ref, 'sessions').split('\n')
              if RECORD.match(p)]
-    proc = subprocess.Popen(['git', '-C', store, 'cat-file', '--batch'],
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    proc = subprocess.Popen([*GIT_PREFIX, '-C', store, 'cat-file', '--batch'],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, **_SUBPROCESS_KW)
 
     # Fed from a thread, as python/doc-growth.py does: the batch outgrows a
     # pipe buffer long before it ends.
@@ -412,4 +453,5 @@ def main():
     print(f'{a.out}: {n} sessions, {first}..{max(days)}')
 
 
-main()
+if __name__ == '__main__':
+    main()

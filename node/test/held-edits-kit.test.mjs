@@ -1,0 +1,102 @@
+// kits/held-edits.js, the browser kit (held-edits.test.mjs holds the hook,
+// skills/hooks/held-edits.py): a document's held edits on its render, as the
+// viewer's Preview and the Docs view's document card (alpineComponents/
+// held-doc.js) draw them. Held here: the options the card relies on (phase 1b
+// of inquiry doc-release-u24wev): `call` draws one call's edits alone, `head:
+// false` leaves out the head line the card replaces with its strip, `always`
+// draws past the reader's switch, and `onChange` hears a chip's decision,
+// which `draft` then reads.
+//
+// md-diff, marked and the call list are stubbed: their own suites hold them.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { makeWindow } from './bootstrap.mjs';
+
+const DOC = 'One.\n\nTwo.\n\nThree.\n';
+const call = (id, edits, branch = 'claude/docs/docs') => ({ id, open: true, kind: 'documentation', question: 'Q ' + id,
+  file: 'me/widget@' + branch + ':docs/x.md', edits });
+const CALLS = [call('c1-a', [{ from: 'One.', to: 'First.' }, { from: 'Three.', to: 'Third.' }]), call('c1-b', [{ from: 'Two.', to: 'Second.' }])];
+
+const { window } = makeWindow();
+window.GH = function () {};
+window.TOKEN = 'tkn';
+window.esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+window.gh = { load: async () => {} };
+window.marked = { parse: (s) => String(s).split('\n\n').map((p) => '<p>' + p + '</p>').join('') };
+window.UserCalls = { list: async () => CALLS, fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+window.CallAnswer = { summary: (d) => d.join(',') };
+window.mdDiff = {
+  blocks: (md) => String(md).split('\n\n').map((text) => ({ text })),
+  render: async (host, a, b) => { host.innerHTML = '<div class="md-diff-change"><span class="md-diff-idx"></span>' + b + '</div>'; },
+};
+window.eval(readFileSync(new URL('../../lib/kits/held-edits.js', import.meta.url), 'utf8'));
+const H = window.HeldEdits;
+const render = () => {
+  const box = window.document.createElement('div');
+  box.innerHTML = window.marked.parse(DOC);
+  window.document.body.append(box);
+  return box;
+};
+const file = { repo: 'me/widget', ref: 'main', path: 'docs/x.md' };
+
+test('every open call on the file draws, under a head line, by default', async () => {
+  const box = render();
+  const r = await H.mark(box, DOC, { file });
+  assert.equal(r.count, 3);
+  assert.ok(box.querySelector('[data-held-edits-head]'), 'the head line counts them');
+  box.remove();
+});
+
+test('`call` draws that call\'s edits alone, and `head: false` leaves the head line to the host', async () => {
+  const box = render();
+  const r = await H.mark(box, DOC, { file, call: 'c1-a', head: false });
+  assert.equal(r.count, 2);
+  assert.deepEqual([...box.querySelectorAll('[data-held-edit]')].map((x) => x.dataset.heldEdit), ['c1-a:0', 'c1-a:1']);
+  assert.equal(box.querySelector('[data-held-edits-head]'), null);
+  box.remove();
+});
+
+test('`always` draws past the reader\'s switch, which still hides them on a reading', async () => {
+  H.setOn(false);
+  const box = render();
+  try {
+    assert.equal((await H.mark(box, DOC, { file, call: 'c1-a', head: false })).count, 0, 'a reading honours the switch');
+    assert.equal((await H.mark(box, DOC, { file, call: 'c1-a', head: false, always: true })).count, 2);
+  } finally { H.setOn(true); box.remove(); }
+});
+
+test('a chip\'s decision reaches `onChange` and the draft, and `forget` drops it', async () => {
+  const heard = [];
+  const box = render();
+  await H.mark(box, DOC, { file, call: 'c1-a', head: false, onChange: (c) => heard.push(c.id) });
+  box.querySelector('[data-held-edit="c1-a:1"] [data-act="discarded"]').click();
+  assert.deepEqual(heard, ['c1-a']);
+  assert.deepEqual([...H.draft(CALLS[0]).decisions], ['open', 'discarded']);
+  H.forget(CALLS[0]);
+  assert.deepEqual([...H.draft(CALLS[0]).decisions], ['open', 'open']);
+  box.remove();
+});
+
+test('the number drops a panel under the edit, with its reasons, and a note kept in the draft', async () => {
+  CALLS[0].edits[0].why = 'Names the file.';
+  const box = render();
+  await H.mark(box, DOC, { file, call: 'c1-a', head: false });
+  const chip = box.querySelector('[data-held-edit="c1-a:0"]');
+  chip.querySelector('[data-act="call"]').click();
+  const panel = box.querySelector('[data-held-edit-panel="c1-a:0"]');
+  assert.ok(panel, 'the panel opens in place, not a new page');
+  assert.match(panel.textContent, /Names the file\./);
+  const ta = panel.querySelector('textarea');
+  ta.value = 'Keep it.';
+  ta.dispatchEvent(new window.Event('input'));
+  assert.equal(H.draft(CALLS[0]).notes[0], 'Keep it.');
+  assert.equal(panel.querySelector('[data-act-deck]'), null, 'the panel offers no full form');
+  assert.doesNotMatch(panel.textContent, /Call page/);
+  chip.querySelector('[data-act="call"]').click();
+  assert.equal(box.querySelector('[data-held-edit-panel]'), null, 'a second tap closes it');
+  H.forget(CALLS[0]);
+  delete CALLS[0].edits[0].why;
+  box.remove();
+});
