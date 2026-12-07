@@ -304,16 +304,16 @@ test('projectGithubUrl points at the folder, at the ref a row tap would browse',
   });
   const p = { path: 'projects/budget-wa' };
   // A repo you are not browsing: no ref to name, so HEAD.
-  assert.equal(shell.projectGithubUrl('mehrlander/home', p),
-    'https://github.com/mehrlander/home/tree/HEAD/projects/budget-wa');
+  assert.equal(shell.projectGithubUrl('example/notes', p),
+    'https://github.com/example/notes/tree/HEAD/projects/budget-wa');
   // The open repo, off its default branch: the browsed ref is stamped.
   browserStore.ref = 'claude/some-branch';
   assert.equal(shell.projectGithubUrl('mehrlander/web-tools', p),
     'https://github.com/mehrlander/web-tools/tree/claude/some-branch/projects/budget-wa');
   // The browsed ref belongs to the open repo only; another repo's row still
   // names no ref.
-  assert.equal(shell.projectGithubUrl('mehrlander/home', p),
-    'https://github.com/mehrlander/home/tree/HEAD/projects/budget-wa');
+  assert.equal(shell.projectGithubUrl('example/notes', p),
+    'https://github.com/example/notes/tree/HEAD/projects/budget-wa');
 });
 
 test('a project deep-links as ?repo&view=project&project=', () => {
@@ -487,7 +487,7 @@ test('the FAB busts out of a project landing embed', () => {
 
 test('projectPages is the workspace slice of the repo catalog, derived not declared', () => {
   const { shell, browserStore } = makeShell({
-    browserStore: { repo: 'mehrlander/home', ref: 'main', defaultRef: 'main' },
+    browserStore: { repo: 'example/notes', ref: 'main', defaultRef: 'main' },
   });
   browserStore.config = {
     projects: ['projects/budget-drs'],
@@ -507,14 +507,14 @@ test('projectPages is the workspace slice of the repo catalog, derived not decla
   // workspace's page and an unclaimed cross-repo page stay out.
   assert.deepEqual(items.map(i => i.label), ['Budget DRS', 'Claimed']);
   assert.equal(items[0].live,
-    '../pages/toss-render.html#gh=mehrlander/home:projects/budget-drs/app/view/app.html');
+    '../pages/toss-render.html#gh=example/notes:projects/budget-drs/app/view/app.html');
   assert.equal(items[0].code,
-    'https://github.com/mehrlander/home/blob/main/projects/budget-drs/app/view/app.html');
+    'https://github.com/example/notes/blob/main/projects/budget-drs/app/view/app.html');
   // Browsing off the default branch, the tiles follow the ref like the rest of
   // the project view.
   browserStore.ref = 'claude/branch';
   assert.equal(shell.projectPages[0].live,
-    '../pages/toss-render.html#gh=mehrlander/home@claude/branch:projects/budget-drs/app/view/app.html');
+    '../pages/toss-render.html#gh=example/notes@claude/branch:projects/budget-drs/app/view/app.html');
 });
 
 test('a route into the project\'s landing is a card that opens the App tab there, and the landing itself is not', () => {

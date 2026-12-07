@@ -374,8 +374,8 @@ test('a task link opens the task file at its ref, drawn as a task and named by i
   const { window: w2 } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
   await startAlpine(w2, ['lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']);
   const L = w2.UserCallForm.linkOf;
-  const t = L({ kind: 'task', ref: 'mehrlander/home:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md' });
-  assert.equal(t.href, 'https://github.com/mehrlander/home/blob/main/projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md');
+  const t = L({ kind: 'task', ref: 'example/notes:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md' });
+  assert.equal(t.href, 'https://github.com/example/notes/blob/main/projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md');
   assert.equal(t.label, 'grid-membership-cv0o2a');
   assert.equal(t.icon, 'ph-list-checks');
   assert.equal(t.kind, 'task');
