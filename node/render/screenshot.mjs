@@ -31,6 +31,9 @@
 // SHOT_LIVE_API=proxy answers the GitHub API reads cdn.mjs has no rule for
 // through the sandbox's agent proxy, which supplies credentials, so a private
 // read works headless (node/render/live-proxy.mjs; reads only, TLS checked).
+// cdn.mjs answers a sibling repository's reads from its checkout beside this
+// one, so a run that needs live web-tools-private data (the Sessions view's
+// store) also sets SHOT_SIBLINGS=none.
 //
 // Output PNG + a render log land under node/.preview/ (gitignored) by default.
 

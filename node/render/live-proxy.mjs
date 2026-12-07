@@ -10,7 +10,8 @@
 // dropped, so a fixture token set in localStorage never reaches GitHub.
 //
 // Reads only: GET, HEAD, and a POST to /graphql whose body is a query, not a
-// mutation. Anything else is answered 403 locally and never leaves the sandbox.
+// mutation. Anything else is answered 409 locally and never leaves the sandbox:
+// not 403, which the app reads as a bad token and answers with its token view.
 
 import { readFileSync, existsSync } from 'node:fs';
 import { EnvHttpProxyAgent } from 'undici';
@@ -37,7 +38,7 @@ export function isLiveRead(method, url, body) {
 // Returns { status, headers, body } for route.fulfill.
 export async function liveFetch(method, url, headers, body) {
   if (!isLiveRead(method, url, body)) {
-    return { status: 403, headers: { 'content-type': 'application/json' },
+    return { status: 409, headers: { 'content-type': 'application/json' },
              body: JSON.stringify({ message: 'Refused by live-proxy.mjs: reads only' }) };
   }
   const h = {};
