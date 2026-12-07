@@ -9,11 +9,11 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
   - the closing state.
 
-* **Closing state.** The reader will usually check the closing state before reading the full reply, and ideally can proceed from it alone. When the reader must do more than confirm before the work can go on, close on the state for that action (🛵, 👁️‍🗨️, ⌨️ or ⚖️), even when the session could merge. Use one of the following:
-  - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only the reader's confirmation. The 🟢 line names the step the session will take next. When the next step is to merge the branch, lead **Ready to merge:** instead.
+* **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
+  - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only confirmation. Name the next step on the 🟢 line. When the next step is to merge, lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
-  - 🟡 **Pending:** Waiting on an action or a dependency, such as a running check or another session's report.
-  - ⚖️ **Choice needed:** Use ⚖️ only for a choice between competing proposals. Give the question, then `Recommended: <answer>, because <reason>.`
+  - 🟡 **Pending:** Waiting on an action or dependency, such as a running check or another session's report.
+  - ⚖️ **Choice needed:** Use ⚖️ only for competing proposals. Give the question, then `Recommended: <answer>, because <reason>.`
   - 🛵 **Needs you:** Gives a task the assistant cannot do from the session.
   - 👁️‍🗨️ **Have a look:** The session shows a page, a draft or a change for the reader's judgment.
   - ⌨️ **Take this:** Gives text, code, or other content intended for use outside the chat.
@@ -33,21 +33,20 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 * **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
 
-* **Session detail caption.** Copy the latest line the [`session-detail-caption`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/session-detail-caption.py) hook supplied, unchanged. Where the hook supplied no line, omit the caption.
+* **Session detail caption.** Copy the latest line the [`session-detail-caption`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/session-detail-caption.py) hook supplied, unchanged; omit the caption when absent.
 
-* **Reference is a link.** Use `[caption](url)` for anything the reader can open, such as a branch, page, pull request, user call or session. Place the link wherever a sentence names it, even if given earlier.
+* **Reference is a link.** Use `[caption](url)` for anything the reader can open, placed wherever a sentence names it:
   - Label touched source `[new]`, unchanged source `[main]`, and changes `[diff]`.
-  - Give a page, document, or data file a render link: 🥏 for a page rendered from the link itself by `toss-render.html`, 🔷 for the deployed page, 📦 for a Claude artifact.
-  - Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`. The four links open the pull request, its branch, its session record and its session. Omit a session link to the present session; the session id is in the head commit's `Claude-Session` trailer. Inside a sentence, omit 🌿 and 💬.
-  - Repeat a pull request as `` `#997` ``. GitHub turns any other `#997`, even in bold or as link text, into an `owner/repo#997` link.
-  - Cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)`, not as a slash command, and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
+  - Give a page, document, or data file a render link: 🥏 for `toss-render.html`, 🔷 for the deployed page, 📦 for a Claude artifact.
+  - Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`. Omit a session link to the present session (the head commit's `Claude-Session` trailer holds it). Inside a sentence, omit 🌿 and 💬. Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
+  - Cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
   - Reserve `file:line` for grep and debugging.
 
 ## A reply that changed files
 
-* **Branch or main.** Make code and documentation changes on a branch with an assistant prefix (`claude/`, `codex/`, `gemini/`, `grok/`). Commit shared coordination state, such as task trackers, personal lists, session logs and crawl caches, directly to `main`, without a branch or pull request.
+* **Branch or main.** Make code and documentation changes on a branch with an assistant prefix (`claude/`, `codex/`, `gemini/`, `grok/`). Commit shared coordination state (task trackers, personal lists, session logs, crawl caches) directly to `main`, without a branch or PR.
 
-* **Branch anchor.** The first reply that changes files begins with `Working branch: [branch-name](url)`. End each commit message with the assistant's commit trailer from [AGENTS.md](https://github.com/mehrlander/web-tools/blob/main/AGENTS.md#assistant-identity-and-attribution).
+* **Branch anchor.** The first reply that changes files begins with `Working branch: [branch-name](url)`. Include the assistant's commit trailer from [AGENTS.md](https://github.com/mehrlander/web-tools/blob/main/AGENTS.md#assistant-identity-and-attribution).
 
 * **Open the branch 🌿.** Use `…/pages/branch.html#gh=owner/repo@branch[&base=ref]`, or `…#gh=owner/repo&pr=<n>` for a PR's head and base. Add `&file=<path>` to open a file or `&pane=files` to open the file list.
 

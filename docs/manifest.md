@@ -52,9 +52,8 @@ every navigation, writing the slug where the open view has one and the five-key
 `appRepo`/`appPath`/`appLabel`/`appIcon` form where it does not. A page without
 a slug therefore cannot hold a short address: the middle form,
 `?app=owner/repo[@ref]:path`, parses and opens, but the first tap inside the app
-replaces it with the five-key form. A slug also takes a ref, in the address
-grammar's `@<ref>` or `@<branch>@<commit>`: `?app=budget-drs@main`. When the open
-view is a slugged page opened at a ref, the stamp writes the slug with that ref.
+replaces it with the five-key form. A slug also accepts `@<ref>` or
+`@<branch>@<commit>` (such as `?app=budget-drs@main`), which `stamp()` keeps.
 
 A deep link INTO a promoted page rides the fragment, not the query. The shell
 owns the query and the subject owns the fragment, so
@@ -303,11 +302,10 @@ token:
   left for Claude. Codex files it with `sessions/tools/agent_errand.py --agent
   claude` in web-tools-private, and the session follows the
   [`errands`](../skills/errands/SKILL.md) skill.
-- **`agent-ticket`** (no venue) is the owner's request for a change, which
-  the Gemini daemon, Claude or Codex may take, as `run.args.open_to` allows.
-  The viewer's Submit ticket files one. How a taker works a ticket and hands
-  one back is in web-tools-private
-  [errands/README.md, "Tickets"](https://github.com/mehrlander/web-tools-private/blob/main/errands/README.md#tickets).
+- **`agent-ticket`** (no venue) is the owner's request for a change, taken by
+  Gemini, Claude, or Codex as `run.args.open_to` allows; the viewer's Submit
+  ticket files one, and `web-tools-private` `errands/README.md` ("Tickets")
+  states the taker rules.
 
 A session can also send an errand as a reception link, with no file in
 `errands/requests`: `npm run -s reception-link -- <fn.js> --note "<what is wanted>"`

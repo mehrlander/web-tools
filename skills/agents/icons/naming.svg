@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="term-explorer agent">
-  <title>term-explorer agent</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="naming agent">
+  <title>naming agent</title>
   <desc>A label tag under a lens, for the agent that weighs candidate names for a concept. Drawn on the project icons' box and rules (home's projects/*/icon.svg): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
   <g fill="#7c3aed">
     <path fill-rule="evenodd" d="M13 3 A9 9 0 1 0 13 21 A9 9 0 1 0 13 3 Z M13 6.5 A5.5 5.5 0 1 1 13 17.5 A5.5 5.5 0 1 1 13 6.5 Z"/>

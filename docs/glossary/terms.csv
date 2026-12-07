@@ -19,6 +19,7 @@ pass,yes,,toss;look link,
 snapshot,qualify,,stream,
 stream,qualify,,registry,
 target,qualify,,registry,
+term-explorer,no,,,"Retired 2026-12-04, renamed naming."
 tile,qualify,,card,
 toss,no,,,
 user call,no,,,

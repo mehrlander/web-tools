@@ -1,6 +1,6 @@
 # The FAB
 
-The FAB is the draggable floating button every page and app view shows ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap on it opens a ring of choices, the FAB sidebar among them. The off-site FAB, a separate program that draws the same button on pages Web Tools does not serve, is described in [`userscripts/README.md`](../userscripts/README.md).
+The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap opens a radial ring of surfaces: Sidebar, Floor panel, Hide, [Peek](../lib/kits/peek.js), Probe, and Arrow pad; pages add items via a `menu` row with `place: 'radial'`, and the app adds Dock (beside on wide windows, below on narrow, opening Renders, the last dockable panel view, or Front). A second tap opens the sidebar; tapping while the sidebar or floor panel is open closes it; dragging to the bottom or right edge zone toggles the floor panel or sidebar, and corner releases hide or raise the arrow pad. The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
 
 ## What the FAB says
 
@@ -8,34 +8,9 @@ The FAB doubles as an indicator. Its colour, the glyph at its centre and two cor
 
 The check for newer commits runs when the view changes and when the tab comes back into view, never on a timer, and only where a token is saved, since the anonymous rate limit is shared by the whole browser.
 
-## The ring and the edge zones
-
-A tap on the FAB opens the ring: small circles round it, each placed toward the surface it opens.
-
-- **Sidebar**, to the right, opens [the FAB sidebar](#the-fab-sidebar).
-- **Floor panel**, below, opens [the floor panel](#the-floor-panel).
-- **Hide**, toward the bottom-right corner, moves the FAB into that corner as a small tab, which a tap brings back.
-- **Peek**, at the bottom left, starts [Peek](../lib/kits/peek.js), which names any element tapped on the page.
-- **Probe**, to the left and a little above, arms the probe described under [the floor panel](#the-floor-panel).
-- **Arrow pad**, at the top left, puts arrow-key chevrons round the FAB.
-
-A circle drawn filled marks a surface already open. A page adds circles through a `menu` row with `place: 'radial'`. The app adds Dock below. On a window 640px or wider it also adds Dock beside.
-
-A Dock circle opens the app's dock, a second view beside or below the main one. The dock shows the floor panel's Renders view while the panel shows it. Otherwise it shows the view the panel showed last, if that view can dock. Failing both, it shows Front, an overview of open calls, summaries, renders and standing sessions. The dock's header holds the docked view's name and a close button.
-
-A second tap on the FAB while the ring is open opens the sidebar. With the sidebar or the floor panel open, a tap closes whichever is open instead of opening the ring. A tap elsewhere or Escape closes the ring. Enter or Space on the focused FAB acts as a tap.
-
-The FAB rests 62px in from the right and bottom edges, where the ring fits on every side. A FAB dragged nearer an edge slides in while the ring is open and back when it closes.
-
-During a drag, a 16px band along the bottom edge and one along the right edge are zones. The FAB entering the bottom zone opens or closes the floor panel without a release. Entering the right zone opens or closes the sidebar the same way. A release inside a zone that fired returns the FAB to where the drag began.
-
-The zones stop 48px short of the corners. A drag released in the bottom-right corner hides the FAB, as Hide does. One released in the bottom-left corner raises the arrow pad.
-
-While the ring is open or a drag is under way, a line along each of the two edges marks its zone.
-
 ## The FAB sidebar
 
-The FAB sidebar sits on the right, with five tabs: About, Render, Inspect, Traffic and Text. Every tab but Text sits under a one-line READOUT strip that shows what this page load cost, how many calls browsing has added and what is left of the rate limit. The strip is also the way to reach the Traffic tab. The sidebar opens on About, which shows what the page in view says about itself through its `about` declaration: what it is and what it reads.
+A tap on the Ring's Sidebar item (or a second tap on the FAB, or a drag to the right edge zone) opens the FAB sidebar on the right, with five tabs (About, Render, Inspect, Traffic, and Text), under a one-line READOUT strip carried on all but Text (what this page load cost, how many calls browsing has added, what is left of the rate limit) which is also the way to reach the Traffic tab. The sidebar opens on About, which shows what the page says through its `about` declaration (what it is and what it reads), its notes, and a Write button that opens the composer in the [floor panel](#the-floor-panel)'s Notes tool.
 
 ## The layer strip
 
@@ -75,25 +50,22 @@ Text reads what the page says, as against Render, Inspect and Traffic, which rep
 
 ## Notes and the annotator
 
-About lists the notes for the page or the selected item. Its Write button, like the long-press menu's Note row Page button, opens the composer in the [floor panel](#the-floor-panel)'s Notes tool. Item / Page chooses the subject named above the field. Each subject keeps its own draft. Save note appends a signed, dated note to the private [notes store](../skills/notes/SKILL.md); a failed save keeps the draft. The notes in About follow that subject, including replies and notes on entries consolidated into it.
+Notes for the page or selected item (and replies) appear in About and in the [floor panel](#the-floor-panel)'s Notes tool, where both the composer and the [`kits/annotate.js`](../lib/kits/annotate.js) annotator dock (switched via Note / Set; without the FAB, the annotator floats). Item / Page chooses the subject, each keeping its own draft, and Save note appends to the private [notes store](../skills/notes/SKILL.md).
 
-Selecting text lights the FAB with a highlighter icon. A tap on the lit FAB opens the Notes tool and focuses the note field with the passage quoted above it. The passage comes from the page's document, including a page framed by [`pages/toss-render.html`](../pages/toss-render.html). It stays highlighted while the note is written. Leaving the tool before saving restores the page's selection and keeps the draft. A successful save keeps the quote as the note's anchor and highlights the passage for the current session.
-
-The annotator ([`kits/annotate.js`](../lib/kits/annotate.js)) collects a working set: several annotations gathered before they are filed. The long-press menu's Element, Section and Region buttons start it. Its card docks in the Notes tool in place of the composer. The tool's Note / Set switch moves between the two. The card can copy or export the set. Its Save notes files annotations that have not already been saved through the composer. On a page that starts the annotator without the FAB, the card floats over the page.
+Selecting text lights the FAB with a highlighter icon. A tap opens the Notes tool with the passage quoted from the page (including a page framed by [`pages/toss-render.html`](../pages/toss-render.html)); saving keeps the highlight for the session, while leaving before save restores the selection and keeps the draft.
 
 ## The FAB menu
 
-A LONG PRESS or right-click on the FAB opens a short menu. Every row is one line with a label and an icon. The release that follows a right-click is ignored.
+A LONG PRESS or right-click on the FAB opens a short menu (a right-click's release does not toggle the sidebar).
 
 - **Credential rows**, only where the token is missing. "Get token" hands the browsing context to Shortcuts through the device's gesture router (`shortcuts://run-shortcut`, an anchor carrying the label `web-token`), and "Paste token" raises a small card with one field, a clipboard button that fills it, and a Save that checks the shape before it writes. The card raises itself on the way back from Shortcuts. It is a field rather than a silent clipboard read because iOS gates `navigator.clipboard.read()` behind a system Paste confirmation; the Shortcuts-bridge comments in `fab.js` give the rest.
 - **"Latest version"** heads the menu while the arrow badge is up and does what a tap on the badge does; the branch rides in its tooltip.
 - **"Test the bridge"** appears in every token state and fires the same kind of link at Log-Repo, which commits what it is handed, so a positive answer lands in the device log. A scheme nothing is registered for fails silently, so every Shortcuts row watches for this document being backgrounded and reports the exact URL it tried when the document stays put.
-- **"Note"** has four icon buttons beside one label, one for each subject a note can have: the page, an element, a section and a region. The Section button shows only on a page whose declared document type has sections, such as a rendered markdown file. [Notes and the annotator](#notes-and-the-annotator) says what each button opens.
-- **"Hide notes"**, shown only while the annotator's card is up, puts that card away and keeps the notes.
-- **"Paste"** puts the clipboard on the Stage, the app's view for files brought in. A page showing the Stage takes the paste in place. Any other page stores it through [`kits/stage-handoff.js`](../lib/kits/stage-handoff.js) and leaves for the app's Stage, which picks it up at boot.
-- **"Home"** leaves for the deployed app at the default branch. Its address is fixed.
+- **"Note"** has four aim buttons (Page opens the Notes tool composer; Element, Section (only when the page declares sections), and Region start the annotator). **"Hide notes"** hides an open annotator card while keeping its notes.
+- **"Paste"** puts the clipboard on the Stage: a page showing the Stage takes it in place, and any other page parks it through [`kits/stage-handoff.js`](../lib/kits/stage-handoff.js) and leaves for the app's Stage, which picks it up at boot.
+- **"Home"** leaves for the deployed app at the default branch: a fixed address, so it reaches the app from a toss, from a ?use= pin, and from a page that was never part of it.
 - **"Walkthrough"** starts one of the page's [look walkthroughs](../skills/look-markers/SKILL.md).
-- **The page's own rows**, contributed through a `menu` list in the page's component, beside its `actions` and `toggles` ([Render: page toggles](#render-page-toggles)). The app contributes a row that hides or shows its header. The rows are read when the menu opens.
+- **The page's own rows**, contributed through a `menu` list beside `actions` and `toggles` (read when the menu opens). The app contributes the HEADER row here.
 
 ## The take menu
 
@@ -101,21 +73,7 @@ A take menu sits under the render tab in every context the FAB sidebar appears i
 
 ## The floor panel
 
-A panel along the bottom of the window leaves the page above it in view. Its dark header bar holds the time, a pill for each of the panel's pages (listed below), a refresh, a gear and a close. The gear opens a row of tools under the bar, as icon buttons: Console (the page's console output), Probe, Notes ([Notes and the annotator](#notes-and-the-annotator)), and [Peek](../lib/kits/peek.js) while it is on. A tool's own buttons sit at the end of that row. Putting the panel away ends Peek.
-
-The panel's pages sit side by side. A sideways swipe on the panel's body moves to the next one, and each page scrolls up and down on its own.
-
-- **New** lists recent headlines of features that started working, read by [`kits/headlines.js`](../lib/kits/headlines.js) from the private registry and grouped by the area of work each belongs to. A headline stays marked until it is acknowledged.
-- **Calls** lists the [user calls](../skills/user-calls/SKILL.md) still open.
-- **Topics** lists the newest topic summaries.
-- **Renders** has a row for each page, document or data file that open pull requests changed, newest push first, in bands by the day of the push: Today, Yesterday, This week and Earlier. A file changed on two branches is one row. A file rendered since its branch's last push is ticked.
-- **Standing** lists the standing sessions, the long-running sessions listed on [`pages/standing.html`](../pages/standing.html).
-
-The Probe tool shows the probe's readout of live conditions and its trace of recent events. Its **Send** button files the capture (the readout and trace as JSON) to the log repo, or hands it to the share sheet where there is no token. Its **Hold** button pauses the trace so it can be read. Leaving the Probe tool takes the probe off unless the trace is held.
-
-`?probe=on` or `?probe=1` in the view's address arms [`kits/probe.js`](../lib/kits/probe.js) and opens the Probe tool when the page loads. On a framed page, the probe runs inside that page, loaded by the page's own `gh.load()` calls.
-
-Dragging the panel's header up or down sets the panel's height. A fling down puts the panel away. A tap on a pill opens its page. The height is kept in this browser's local storage.
+A bottom panel leaves the page above it in view, with five swipeable pages (**New** via [`kits/headlines.js`](../lib/kits/headlines.js), **Calls**, **Topics**, **Renders** sorted Today / Yesterday / This week / Earlier across open PRs, and **Standing** for [`pages/standing.html`](../pages/standing.html)) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
 
 ## Other controls
 
