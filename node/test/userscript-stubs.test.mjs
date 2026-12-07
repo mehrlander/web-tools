@@ -150,7 +150,7 @@ test('launcher body includes the swipe deck and artifact definitions, and no err
   assert.match(text, /data-wt-dock/, 'launcher drawer must include the bottom quick-links dock');
   assert.match(text, /https:\/\/claude\.ai\/code/, 'launcher quick-links dock must link Claude Code');
   assert.match(text, /https:\/\/chatgpt\.com\/codex/, 'launcher quick-links dock must link Codex');
-  assert.match(text, /https:\/\/gemini\.google\.com/, 'launcher quick-links dock must link Gemini');
+  assert.match(text, /https:\/\/antigravity\.google\.com\//, 'launcher quick-links dock must link Antigravity for Gemini');
 });
 
 test('stubs include @version, versioned @require, and auto-update storage loader', () => {
