@@ -5,12 +5,14 @@
 // docs-held-doc.mjs; each landed edit's `to` quotes main as the working tree
 // holds it, so the landed test finds it. The session index, the activity
 // cache and the document index are the web-tools-private checkout's.
-// DOCS_MARKS=panel also opens the sessions panel on the first row that has
-// more than one session.
+// DOCS_MARKS=panel also opens the sessions under the first row that has
+// more than one session. DOCS_ROWS=a|b|c picks the row layout on trial, as
+// the address's &rows= does.
 //
-//   npm run shot -- app/index.html --script node/render/scenarios/docs-held-marks.mjs \
+//   DOCS_ROWS=b npm run shot -- app/index.html --script node/render/scenarios/docs-held-marks.mjs \
 //     --out node/.preview/docs-held-marks.png --width 1400 --height 900
 const PANEL = process.env.DOCS_MARKS === 'panel';
+const ROWS = process.env.DOCS_ROWS || '';
 const WT = 'mehrlander/web-tools';
 const at = (d, h) => `2026-12-0${d}T${String(h).padStart(2, '0')}:00:00+00:00`;
 const runs = (...v) => ({ runs: v.map((verdict, i) => ({ verdict, at: at(5, 10 + i), by: 'peeves-critic' })) });
@@ -81,7 +83,7 @@ export default async (page) => {
     await window.UserCalls.list({ token: window.TOKEN, fresh: true }).catch(() => []);
     await window.__app.loadWaitingCount?.();
   });
-  await page.evaluate((id) => window.__app.goDocs('held', { item: id }), CALLS[0].id);
+  await page.evaluate(([id, rows]) => window.__app.goDocs('held', { item: id, rows }), [CALLS[0].id, ROWS]);
   await page.waitForSelector('[data-waiting-docs] [data-docs-row]', { timeout: 30000 }).catch(() => {});
   await page.waitForSelector('[data-docs-landed]:not([style*="none"])', { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(3000);
@@ -90,11 +92,12 @@ export default async (page) => {
       const b = [...document.querySelectorAll('[data-docs-sessions]')].find((x) => +x.dataset.n > 1 && x.offsetParent);
       b?.click();
     });
-    await page.waitForSelector('[data-docs-sessions-tip]:not([style*="display: none"])', { timeout: 10000 }).catch(() => {});
+    await page.waitForSelector('[data-docs-sessions-tip]', { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(500);
   }
   await page.evaluate(() => console.log('MARKS ' + JSON.stringify({
     rows: document.querySelectorAll('[data-docs-row]').length,
+    look: document.querySelector('[data-docs-held]')?.dataset.rows,
     landed: [...document.querySelectorAll('[data-docs-landed]')].filter((x) => x.offsetParent).map((x) => x.textContent.trim()),
     sessions: [...document.querySelectorAll('[data-docs-sessions]')].filter((x) => x.offsetParent).map((x) => x.dataset.n),
     bars: document.querySelectorAll('[data-docs-size]').length,

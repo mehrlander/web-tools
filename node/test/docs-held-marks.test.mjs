@@ -1,6 +1,7 @@
 // alpineComponents/docs-held.js, a held row's marks (2026-12-07): the size
-// bar on the list's scale with a call's words out and in, the sessions mark
-// and its panel, and the landed count that replaced the Stale hourglass, its
+// bar on the list's scale with a call's words out and in where each edit
+// sits, the sessions mark and the sessions it opens under its row, the three
+// row layouts on trial (&rows=a|b|c), and the landed count that replaced the Stale hourglass, its
 // test run against main's text and kept per browser against the index's blob
 // sha.
 import test from 'node:test';
@@ -114,7 +115,7 @@ test('the sessions mark: each session holding the document, its assistant read, 
   assert.ok(s[0].calls[0].own && s[0].calls[0].id === 'c1', 'the row\'s own call leads');
   const btn = rowEl('c1').querySelector('[data-docs-sessions]');
   assert.equal(btn.dataset.n, '3');
-  assert.equal(btn.querySelectorAll('svg').length, 3, 'one mark per session, stacked');
+  assert.equal(btn.querySelectorAll('svg').length, 3, 'one mark per session, side by side');
   assert.match(btn.textContent, /3/);
   assert.match(btn.getAttribute('data-title-tip'), /^Held by 3 sessions: Claude Code 11111111, ChatGPT 22222222, Unknown assistant 33333333$/);
   assert.equal(row('c4').sessions.length, 1);
@@ -122,12 +123,14 @@ test('the sessions mark: each session holding the document, its assistant read, 
   assert.equal(count.style.display, 'none', 'one session: the mark alone');
 });
 
-test('a tap on the mark drops the sessions panel, each session with its calls; a call in it selects that call', async () => {
+test('a tap on the mark opens the sessions under the row, covering nothing; a call in it selects that call', async () => {
   rowEl('c1').querySelector('[data-docs-sessions]').click();
-  for (let i = 0; i < 20 && !data.sessTip; i++) await tick();
-  await tick();
-  const tip = window.document.querySelector('[data-docs-sessions-tip]');
-  assert.ok(tip && tip.style.display !== 'none', 'the panel shows');
+  for (let i = 0; i < 20 && !rowEl('c1').querySelector('[data-docs-sessions-tip]'); i++) await tick();
+  assert.equal(data.sessOpen, 'c1');
+  const tip = rowEl('c1').querySelector('[data-docs-sessions-tip]');
+  assert.ok(tip, 'the sessions show inside the row, in its flow');
+  assert.equal(window.document.querySelectorAll('[data-docs-sessions-tip]').length, 1, 'under that row alone');
+  assert.equal(rowEl('c1').querySelector('[data-docs-sessions]').getAttribute('aria-expanded'), 'true');
   assert.deepEqual(Array.from(tip.querySelectorAll('[data-docs-session]'), (x) => x.dataset.docsSession), ['11111111', '22222222', '33333333']);
   const k = tip.querySelector('[data-docs-session-call="c2"]');
   assert.match(k.textContent, /codex\/layers-pass/);
@@ -136,8 +139,19 @@ test('a tap on the mark drops the sessions panel, each session with its calls; a
   data.cfg.select = (id) => { picked = id; };
   k.querySelector('button').click();
   assert.equal(picked, 'c2');
-  assert.equal(data.sessTip, null, 'and shuts');
+  assert.equal(data.sessOpen, '', 'and shuts');
   delete data.cfg.select;
+  rowEl('c4').querySelector('[data-docs-sessions]').click();
+  rowEl('c4').querySelector('[data-docs-sessions]').click();
+  assert.equal(data.sessOpen, '', 'a second tap on the mark shuts it');
+});
+
+test('editSpots places each edit main still holds the old text of, by the share of words before it', () => {
+  const S = window.DocsHeld.editSpots;
+  assert.deepEqual(Array.from(S('a b c d e f g h i j', [{ from: 'f g', to: 'f x y' }]), (x) => Array.from(x)), [[0.5, 1, 2]]);
+  assert.deepEqual(Array.from(S('a b c', [{ from: 'q', to: 'r' }, { from: 'a', to: 'a' }])), [], 'not on main, or no change: no place');
+  assert.equal(data.spots.c1.length, 1, 'c1\'s two landed edits have no place; its held one does');
+  assert.ok(data.spots.c1[0][0] > 0.5, 'and it sits past the middle of main\'s text');
 });
 
 test('the size bar: main\'s words on the list\'s scale, a call\'s words out and in at its end', () => {
@@ -150,7 +164,42 @@ test('the size bar: main\'s words on the list\'s scale, a call\'s words out and 
   assert.ok(big.del > 0 && big.add > 0 && Math.abs(big.kept + big.del + big.add - 100) < 0.2, 'kept, out and in fill the document');
   assert.match(big.tip, /^2,000 words on main; this call takes \d+ out and puts \d+ in$/);
   const seg = rowEl('c1').querySelectorAll('[data-docs-size] .bg-error\\/70, [data-docs-size] .bg-success\\/70');
-  assert.equal(seg.length, 2);
+  assert.equal(seg.length, 2, 'out and in, at the one edit that has a place');
+  assert.deepEqual(Array.from(big.segs, (x) => x.add), [false, true]);
+  assert.ok(big.segs[0].l < big.w - big.segs[0].w - big.segs[1].w, 'where the edit sits, not at the bar\'s end');
   assert.equal(window.DocsHeld.compact(15400), '15k');
   assert.equal(rowEl('c1').querySelector('[data-docs-size] > span:last-child').style.display, 'none', 'a held row\'s count is in the tip');
+});
+
+test('the row layouts on trial: each draws every row with the same marks; an unknown one falls back', async () => {
+  const mount = async (v) => {
+    const host = window.document.createElement('div');
+    host.setAttribute('x-data', 'docsHeld(window.cfgRows)');
+    window.cfgRows = { ...window.cfg, rows: () => v };
+    window.document.body.append(host);
+    Alpine.initTree(host);
+    const d = Alpine.$data(host);
+    for (let i = 0; i < 100 && (d.loading || !host.querySelector('[data-docs-row="c1"] [data-docs-size]')); i++) await tick();
+    await tick();
+    return [host, d];
+  };
+  assert.deepEqual(Array.from(window.DocsHeld.LOOKS), ['a', 'b', 'c']);
+  for (const v of ['a', 'b', 'c', 'zz']) {
+    const [host, d] = await mount(v);
+    const look = v === 'zz' ? 'a' : v;
+    assert.equal(d.look, look);
+    const rows = host.querySelectorAll('[data-docs-row]');
+    assert.equal(rows.length, data.shown.length, look + ': every row');
+    for (const r of rows) {
+      assert.equal(r.dataset.rows, look);
+      assert.equal(r.querySelectorAll('[data-docs-size]').length, 1, look + ': one size bar a row');
+      assert.equal(r.querySelectorAll('[data-docs-sessions]').length, 1, look + ': one sessions mark a row');
+      assert.equal(r.querySelectorAll('[data-part="title"]').length, 1);
+    }
+    const c1 = host.querySelector('[data-docs-row="c1"]');
+    assert.equal(c1.querySelector('[data-docs-landed]').textContent.trim(), '2', look + ': the landed count');
+    const marks = c1.querySelectorAll('[data-docs-sessions] svg').length;
+    assert.equal(marks, { a: 3, b: 3, c: 1 }[look], look + ': marks side by side, one per assistant, or the row\'s own in a disc');
+    Alpine.destroyTree(host); host.remove();
+  }
 });

@@ -3107,7 +3107,7 @@ function app(){ return {
   // apart from Calls' so a call picked in one view does not move the other.
   docsSeen: false, docsTab: 'held',
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
-  docsSession: '', docsGroup: '',
+  docsSession: '', docsGroup: '', docsRows: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
   // ('' the default, all, unheld), in (a repo) and watch (a program).
   docsPicks: { held: '', in: '', watch: '' },
@@ -7183,12 +7183,13 @@ function app(){ return {
     // view as `item`, `session` and the Docs list's `group`; Documents is the
     // documents inventory, its marked document as `doc`.
     { key: 'docs',
-      open(u){ this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
+      open(u){ this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '', rows: u.rows || '',
                                          picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } }); },
       stamp(p){
         if (this.docsGroup) p.set('group', this.docsGroup);
         if (this.docsCall) p.set('item', this.docsCall);
         if (this.docsSession) p.set('session', this.docsSession);
+        if (this.docsRows) p.set('rows', this.docsRows);
         for (const k of ['held', 'in', 'watch']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
@@ -7377,7 +7378,7 @@ function app(){ return {
   // each other, so a stamp added without its key fails rather than drifts.
   VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'at', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'group', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
+              'session', 'group', 'rows', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -7449,6 +7450,9 @@ function app(){ return {
              program: p.get('program') || '', area: p.get('area') || '',
              lead: p.get('lead') || '', subject: p.get('subject') || '',
              held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '',
+             // The Docs list's row layout on trial (docs-held.js LAYOUT),
+             // temporary while the owner compares them.
+             rows: p.get('rows') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
              item: p.get('item') || '', itemtab: p.get('itemtab') || '', at: p.get('at') || '', call: p.get('call') || '',
@@ -8225,6 +8229,8 @@ function app(){ return {
       this.docsSession = /^[0-9a-z]{8}$/i.test(opts.session) ? opts.session.toLowerCase() : '';
       document.dispatchEvent(new CustomEvent('web-tools:docs-session', { detail: { session: this.docsSession } }));
     }
+    // Read when the list mounts, so a change takes a reload.
+    if (opts.rows) this.docsRows = /^[abc]$/.test(opts.rows) ? opts.rows : '';
     if (opts.group !== undefined) {
       this.docsGroup = /^[a-z]+(,[a-z]+)?$/.test(opts.group) && opts.group !== 'inquiry' ? opts.group : '';
       document.dispatchEvent(new CustomEvent('web-tools:docs-group', { detail: { group: this.docsGroup } }));
