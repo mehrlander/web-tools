@@ -17,7 +17,8 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
 const Alpine = await startAlpine(window, [
-  'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 async function mountFab() {
@@ -296,5 +297,56 @@ test('the edge glows show only while the ring is up or a drag is under way', asy
     assert.notEqual(glows().style.display, 'none', 'with the ring up, a light cue');
     d.closeRadial(); await tick(2); await wait(200);
     assert.equal(glows().style.display, 'none');
+  } finally { host.remove(); }
+});
+
+test('the radial companion dock opens with the ring, flips opposite the disc, and dismisses on click', async () => {
+  const { d, host } = await mountFab();
+  const dock = () => doc.querySelector('[data-fab-radial-dock]');
+  const link = (k) => dock()?.querySelector(`[data-fab-radial-link="${k}"]`);
+  try {
+    await tick(2);
+    assert.ok(dock(), 'the companion dock mounts via teleport');
+    assert.equal(dock().style.display, 'none', 'at rest, the companion dock stays hidden');
+
+    d.openRadial(); await tick(2); await wait(200);
+    assert.notEqual(dock().style.display, 'none', 'opening the ring shows the companion dock');
+    assert.ok(dock().className.includes('left-3'), 'with the FAB on the right, the dock anchors bottom-left');
+
+    const wt = link('web-tools');
+    assert.equal(wt.getAttribute('href'), d.homeUrl);
+    assert.equal(wt.getAttribute('target'), null, 'Web Tools Home stays in the current tab');
+    assert.ok(wt.querySelector('svg'), 'Web Tools anchor carries its SVG mark');
+
+    for (const [key, href] of [
+      ['claude', 'https://claude.ai/code'],
+      ['codex', 'https://chatgpt.com/codex'],
+      ['gemini', 'https://gemini.google.com'],
+    ]) {
+      const a = link(key);
+      assert.ok(a, `${key} link is rendered`);
+      assert.equal(a.getAttribute('href'), href);
+      assert.equal(a.getAttribute('target'), '_blank', `${key} opens in a new tab`);
+      assert.ok(a.querySelector('svg'), `${key} anchor carries its SVG mark`);
+    }
+    assert.ok(link('claude').innerHTML.includes(window.claudeMark.PATH),
+      'Claude link renders via assistantMark/claudeMark');
+
+    // Dragging the disc past the viewport midpoint flips the companion dock to the right corner.
+    d.x = -Math.round(window.innerWidth * 0.7);
+    await tick(2);
+    assert.equal(d.menuLeft, true);
+    assert.ok(dock().className.includes('right-3'), 'with the FAB on the left, the dock flips bottom-right');
+
+    // Docked walkthrough mode hides the companion dock even if radial were set.
+    d.lookSlot = { left: 20, top: 20 };
+    await tick(2); await wait(200);
+    assert.equal(dock().style.display, 'none', 'docked walkthrough hides the companion dock');
+    d.lookSlot = null;
+    await tick(2); await wait(200);
+
+    link('claude').addEventListener('click', e => e.preventDefault());
+    link('claude').click(); await tick(2);
+    assert.equal(d.radial, false, 'clicking a companion dock link closes the ring');
   } finally { host.remove(); }
 });
