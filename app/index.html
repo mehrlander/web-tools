@@ -3259,6 +3259,23 @@ function app(){ return {
       toast('warning', 'Not saved as reviewed: ' + (e?.message || e), 'alert-error', 6000);
     } finally { this.newBusy = false; }
   },
+  // ── What newly works: the floor panel's New page, opened on its own ─────
+  // While a headline (kits/headlines.js) waits for acknowledgement, the app
+  // opens the FAB's floor panel on its New page once per load. A reload in
+  // the same tab with the same lines waiting does not open it again
+  // (sessionStorage); a new visit, or a new line, does. It leaves a panel
+  // already up alone, and does nothing without a token or in a framed full app.
+  NEWS_NOTICED: 'wt.headlines.noticed',
+  async newsNotice(){
+    if (!this.hasToken() || this.fullAppFramed) return;
+    if (!await waitFor(() => this._fabData()?.loadNews, 15000)) return;
+    const fab = this._fabData();
+    await fab.loadNews();
+    const sig = fab.newsOpen.map(h => h.key).sort().join('|');
+    if (!sig) return;
+    try { if (sessionStorage.getItem(this.NEWS_NOTICED) === sig) return; sessionStorage.setItem(this.NEWS_NOTICED, sig); } catch {}
+    if (!fab.bottom) fab.openFloor('new');
+  },
   newSessionHref(id){ return id ? 'https://claude.ai/code/' + id : ''; },
   newInquiryHref(id){ return id ? '?view=inquiries&item=' + encodeURIComponent(id) : ''; },
 
@@ -3385,6 +3402,7 @@ function app(){ return {
     this._inboxToken = this._sidebarToken;
     this.loadWaitingCount();
     this.loadNew();
+    this.newsNotice();
 
     // A ref switch keeps the ?ref deep link honest. It used to fire only in the
     // Files view, where the picker was; the browsed ref is now read by the
