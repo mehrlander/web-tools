@@ -294,7 +294,7 @@
         this.json = JSON.stringify(this.S, null, 2);
         this.words = this.mkWords();
         const ax = p('axis'); if (ax != null && this.S.contrasts[+ax] && !this.S.contrasts[+ax].verdict) this.axis = +ax;
-        if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
+        if (['scatter', 'rank'].includes(p('plot'))) this.layout = p('plot'); if (this.layout === 'rank' && this.axis < 0) this.layout = 'swarm'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
         document.title = this.short + ' · naming study';
       } catch (e) { this.err = e.message; }
       let raf = 0;
@@ -302,7 +302,7 @@
       new ResizeObserver(measure).observe(this.$refs.stage);
       measure();
       this.$watch('w', () => this.relayout()); this.$watch('h', () => this.relayout());
-      this.$watch('axis', () => { this.close(); this.relayout(); this.hash(); });
+      this.$watch('axis', a => { if (a < 0 && this.layout === 'rank') this.layout = 'swarm'; this.close(); this.relayout(); this.hash(); });
       this.$watch('layout', () => { this.close(); this.relayout(); this.hash(); });
       this.$watch('xm', () => { this.close(); this.relayout(); this.hash(); }); this.$watch('ym', () => { this.close(); this.relayout(); this.hash(); });
       this.$watch('view', v => { if (v === 'source') this.renderDoc(); }); this.$watch('sized', () => { this.close(); this.relayout(); this.hash(); });
@@ -333,7 +333,7 @@
       const h = new URLSearchParams(location.hash.slice(1));
       const was = h.get('view');
       h.set('view', this.view); this.axis >= 0 ? h.set('axis', this.axis) : h.delete('axis');
-      this.layout === 'scatter' ? h.set('plot', 'scatter') : h.delete('plot'); this.sized ? h.delete('size') : h.set('size', '0');
+      this.layout !== 'swarm' ? h.set('plot', this.layout) : h.delete('plot'); this.sized ? h.delete('size') : h.set('size', '0');
       this.xm !== 'files' ? h.set('x', this.xm) : h.delete('x'); this.ym !== 'letters' ? h.set('y', this.ym) : h.delete('y');
       const url = '#' + h.toString().replace(/%2F/g, '/').replace(/%3A/g, ':').replace(/%40/g, '@');
       push && was && was !== this.view ? history.pushState(null, '', url) : history.replaceState(null, '', url);
@@ -377,6 +377,7 @@
         ['ph-cloud', 'Cloud', 'Every word at once. Size is freedom: the fewer files, the larger. Position means nothing.'],
         ['ph-dots-three-outline', 'Swarm', 'One measure along one axis, files in use by default. Words sit at their value and spread sideways only so they stay readable; the sideways position means nothing.'],
         ['ph-chart-scatter', 'Scatter', 'Two measures: one across, one down. By default files across and letters down, so free, short words sit top left.'],
+        ['ph-list-numbers', 'Rank', 'One contrast on its own: the words the study names on each side, in a column per side, ordered by the chosen measure.'],
         ['ph-text-aa', 'Size', 'In the swarm, larger words are in fewer files. Turn it off to draw every word the same size.']]],
       ['Filters and contrasts', [
         ['ph-funnel', 'Filter', 'A field pill dims words from other fields.'],
@@ -492,12 +493,12 @@
     //          on, repeats freedom.
     // scatter  files across, letters down, labels on leader lines.
     // A contrast splits either layout into one band or line per side.
-    plot() { return this.layout === 'scatter' ? this.scatter() : this.swarm(); },
+    plot() { return this.layout === 'scatter' ? this.scatter() : this.layout === 'rank' && this.K ? this.rank() : this.swarm(); },
     swarm() {
       const W = this.w, H = Math.max(this.h, 320), vert = W < 640, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
       const lane = 26, pad = 3;
       // The value axis: along x on a wide screen, along y on a phone (below the floating controls).
-      const m = vert ? { a0: 50 + lane, a1: H - (k ? 40 : 14), c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: k ? 50 : 10, c1: H - 46 };
+      const m = vert ? { a0: 50 + lane, a1: H - (k ? 40 : 14), c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: 58, c1: H - 46 };
       const sc = this.scale(this.MX, m.a0, m.a1), V = w => sc.pos(w) ?? m.a0 - lane / 2 - 2;
       const free = w => { const q = this.crowd(w.c); return q == null ? .45 : 1 - q; };
       const fsOf = w => this.sized ? Math.round((vert ? 13 : 15) + (vert ? 9 : 17) * Math.pow(free(w), 1.3)) : vert ? 15 : 17;
@@ -554,10 +555,46 @@
       };
       return { kind: 'plot', items, poles, axes: ax, H, probe, miss: items.filter(i => i.hide && !i.small).length };
     },
+    // rank     one contrast alone: a column per side, its words in the order of the
+    //          chosen measure, lowest first, with the value at the column's end.
+    rank() {
+      const W = this.w, narrow = W < 640, k = this.K, n = k.poles.length, fs = narrow ? 14 : 15, row = fs * 1.65;
+      const gap = narrow ? 20 : 48, x0 = narrow ? 12 : 18, colW = Math.min(300, (W - x0 * 2 - gap * (n - 1)) / n), top = narrow ? 150 : 124;
+      const sc = this.scale(this.MX, 0, 1), V = w => this.MX.of(w);
+      const cols = k.poles.map(p => [...new Set(p.ids.map(id => this.wordOf(id)).filter(Boolean))]
+        .sort((a, b) => (V(a) ?? Infinity) - (V(b) ?? Infinity) || a.head.localeCompare(b.head)));
+      const at = new Map(); cols.forEach((ws, i) => ws.forEach((w, j) => at.set(w.id, [i, j])));
+      const items = this.words.map(w => {
+        const tw = this.measureW(w.head, fs, 500, SANS), a = at.get(w.id);
+        if (!a) return { c: w, x: -99, y: -99, fs, tw, wt: 500, ff: SANS, dot: null, hide: true, small: true };
+        return { c: w, x: x0 + a[0] * (colW + gap) + tw / 2, y: top + a[1] * row, fs, tw, wt: 500, ff: SANS, dot: null, hide: false };
+      });
+      let ax = `<g font-family="${SANS}" font-size="13" fill="${AXIS}">`;
+      cols.forEach((ws, i) => {
+        const cx = x0 + i * (colW + gap);
+        ax += `<text x="${cx}" y="${top - 30}" font-weight="600" font-size="14">${k.poles[i].short || 'side ' + (i + 1)}</text><text x="${cx + colW}" y="${top - 30}" text-anchor="end" fill="${QUIET}">${this.MX.label}</text>`;
+        ax += `<line x1="${cx}" x2="${cx + colW}" y1="${top - 22}" y2="${top - 22}" stroke="${QUIET}" stroke-opacity=".5"/>`;
+        ws.forEach((w, j) => { const v = V(w); ax += `<text x="${cx + colW}" y="${top + j * row + 5}" text-anchor="end" fill="${QUIET}" font-variant-numeric="tabular-nums">${v == null ? '?' : sc.fmt(v)}</text>`; });
+      });
+      ax += '</g>';
+      const H = Math.max(this.h, top + Math.max(...cols.map(c => c.length)) * row + 16);
+      const probe = x => { const i = Math.floor((x - x0) / (colW + gap)); return i >= 0 && i < n ? [[k.poles[i].short || 'side ' + (i + 1), 'side']] : [['', 'between the sides']]; };
+      return { kind: 'plot', items, poles: [], axes: ax, H, probe, miss: 0 };
+    },
+    // The chart's own title and one line under it, as a printed chart has.
+    get head() {
+      if (!this.S) return null;
+      const k = this.K, cap = t => t.replace(/^./, c => c.toUpperCase());
+      const after = M => (M.gloss.split('; ')[1] || '').replace(/^./, c => c.toUpperCase());
+      if (k) { const [a, b] = this.sides(k); return { t: b ? a + ' or ' + b.replace(/^(A|An|The) /, m => m.toLowerCase()) : a, s: this.view === 'plot' && this.layout === 'rank' ? 'Each side in order, lowest first' : 'The study\'s split; words it does not name fade' }; }
+      if (this.view !== 'plot') return null;
+      if (this.layout === 'scatter') return { t: cap(this.MX.label) + ' against ' + this.MY.label, s: this.MX.k === 'files' && this.MY.k === 'letters' ? 'Top left: free and short' : '' };
+      return { t: cap(this.MX.label), s: after(this.MX) };
+    },
     scatter() {
       const W = this.w, narrow = W < 640, fs = 14, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
       const H = Math.max(this.h, 320);
-      const m = { l: narrow ? 34 : 48, r: 12, t: narrow ? 72 : 34, b: 46 }, lane = 26;
+      const m = { l: narrow ? 34 : 48, r: 12, t: narrow ? 72 : 80, b: 46 }, lane = 26;
       const x0 = m.l + lane, x1 = W - m.r, top = m.t, bot = H - m.b;
       const sx = this.scale(this.MX, x0, x1), sy = this.scale(this.MY, top, bot);
       const X = w => sx.pos(w) ?? m.l + lane / 2 - 4, Yl = w => sy.pos(w) ?? bot;
@@ -814,10 +851,12 @@
       </div>
     </div>
 
-    <!-- What the contrast is, beside the floating controls. -->
-    <div x-show="K && (view === 'plot' || view === 'cloud')" class="absolute top-2 left-2 z-20 max-w-[calc(100%-12rem)] flex items-center gap-1.5 rounded-full border border-base-300 bg-base-100/90 pl-3 pr-1 py-1 text-sm shadow-sm backdrop-blur">
-      <template x-if="K"><span class="min-w-0 truncate"><span class="size-2.5 inline-block rounded-full align-middle" :class="mark(0)"></span> <span x-text="sides(K)[0]"></span> <span class="text-base-content/50">vs</span> <span class="size-2.5 inline-block rounded-full align-middle" :class="mark(1)"></span> <span x-text="sides(K)[1]"></span></span></template>
-      <button class="btn btn-xs btn-circle btn-ghost text-base-content/60 cursor-pointer shrink-0" @click="kinfo = !kinfo" aria-label="What this contrast means"><i class="ph ph-info text-base"></i></button>
+    <!-- The chart's title, top left, beside the floating controls. -->
+    <div x-show="head && (view === 'plot' || view === 'cloud')" class="absolute top-2 left-3 z-20 max-w-[calc(100%-12rem)] rounded-box bg-base-100/85 backdrop-blur px-1.5 py-0.5">
+      <template x-if="head"><div class="min-w-0">
+        <div class="flex items-center gap-1"><span class="text-sm font-semibold leading-tight" x-text="head.t"></span><button x-show="K" class="btn btn-xs btn-circle btn-ghost text-base-content/60 cursor-pointer shrink-0" @click="kinfo = !kinfo" aria-label="What this contrast means"><i class="ph ph-info text-base"></i></button></div>
+        <div class="text-xs text-base-content/60 leading-snug" x-show="head.s" x-text="head.s"></div>
+      </div></template>
     </div>
     <div x-show="kinfo && K" x-transition.opacity.duration.150ms class="absolute top-14 left-2 right-2 sm:right-auto sm:w-[28rem] z-20 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm space-y-1.5">
       <template x-if="K"><div class="space-y-1.5"><div class="font-semibold" x-text="K.axis"></div><template x-for="p in K.poles"><p x-html="md2(p.text)"></p></template></div></template>
@@ -827,11 +866,12 @@
       <div class="flex items-center gap-0.5 rounded-full border border-base-300 bg-base-100/90 p-0.5 shadow-sm backdrop-blur">
         <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" :class="layout === 'swarm' ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="layout = 'swarm'" aria-label="Swarm" data-title-tip="Swarm: one measure along the axis"><i class="ph ph-dots-three-outline text-lg"></i></button>
         <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" :class="layout === 'scatter' ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="layout = 'scatter'" aria-label="Scatter" data-title-tip="Scatter: one measure across, one down"><i class="ph ph-chart-scatter text-lg"></i></button>
+        <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" x-show="lenses.length" :class="layout === 'rank' ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="if (axis < 0) axis = lenses[0].n; layout = 'rank'" aria-label="Rank" data-title-tip="Rank: one contrast's sides, in order"><i class="ph ph-list-numbers text-lg"></i></button>
         <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" x-show="layout === 'swarm'" :class="sized ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="sized = !sized" aria-label="Size by freedom" data-title-tip="Size: larger words are in fewer files"><i class="ph ph-text-aa text-lg"></i></button>
         <button class="btn btn-sm btn-circle btn-ghost cursor-pointer" :class="tools ? 'bg-primary/10 text-primary' : 'text-base-content/60'" @click="tools = !tools; close()" aria-label="Measures" data-title-tip="Choose what to plot" data-at="measures"><i class="ph ph-sliders-horizontal text-lg"></i></button>
       </div>
       <div x-show="tools" x-transition.opacity.duration.150ms class="w-72 max-w-[calc(100vw-2rem)] bg-base-100 border border-base-300 rounded-box shadow-xl p-3 space-y-3 text-sm">
-        <template x-for="[slot, name] in (layout === 'scatter' ? [['x', 'Across'], ['y', 'Down']] : [['x', 'Along']])" :key="slot">
+        <template x-for="[slot, name] in (layout === 'scatter' ? [['x', 'Across'], ['y', 'Down']] : layout === 'rank' ? [['x', 'Order by']] : [['x', 'Along']])" :key="slot">
           <label class="flex items-center gap-2">
             <span class="w-14 shrink-0 text-xs font-semibold uppercase tracking-wide text-base-content/50" x-text="name"></span>
             <select class="select select-sm flex-1 cursor-pointer" :value="slot === 'x' ? xm : ym" @change="put(slot, $event.target.value)">
