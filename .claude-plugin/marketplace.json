@@ -32,7 +32,7 @@
         "./file-retrieval",
         "./scour",
         "./gold-set",
-        "./term-explorer",
+        "./naming",
         "./work-caster",
         "./facets",
         "./apple-shortcuts-actions",
@@ -99,9 +99,12 @@
         "./agents/novice-reader.md",
         "./agents/counterexample-hunter.md",
         "./agents/closer.md",
-        "./agents/term-explorer.md",
+        "./agents/naming.md",
         "./agents/work-caster.md",
-        "./agents/session-finder.md"
+        "./agents/session-finder.md",
+        "./agents/petrarch.md",
+        "./agents/bach.md",
+        "./agents/scheherazade.md"
       ],
       "keywords": [
         "conventions",
