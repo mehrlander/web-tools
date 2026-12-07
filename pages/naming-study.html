@@ -484,7 +484,7 @@
       const W = this.w, H = Math.max(this.h, 320), vert = W < 640, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
       const lane = 26, pad = 3;
       // The value axis: along x on a wide screen, along y on a phone (below the floating controls).
-      const m = vert ? { a0: (k ? 40 : 50) + lane, a1: H - 14, c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: k ? 14 : 10, c1: H - 46 };
+      const m = vert ? { a0: 50 + lane, a1: H - (k ? 40 : 14), c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: k ? 14 : 10, c1: H - 46 };
       const sc = this.scale(this.MX, m.a0, m.a1), V = w => sc.pos(w) ?? m.a0 - lane / 2 - 2;
       const free = w => { const q = this.crowd(w.c); return q == null ? .45 : 1 - q; };
       const fsOf = w => this.sized ? Math.round((vert ? 13 : 15) + (vert ? 9 : 17) * Math.pow(free(w), 1.3)) : vert ? 15 : 17;
@@ -530,12 +530,12 @@
         ax += vert ? `<line x1="${u}" x2="${u}" y1="${m.a0 - lane}" y2="${m.a1}" stroke="${QUIET}" stroke-opacity=".45" stroke-dasharray="2 4"/>` : `<line x1="${m.a0 - lane}" x2="${m.a1}" y1="${u}" y2="${u}" stroke="${QUIET}" stroke-opacity=".45" stroke-dasharray="2 4"/>`;
       }
       ax += '</g>';
-      const poles = k ? k.poles.map((p, i) => vert ? { i, x: m.c0 + (i + .5) * span / sides, y: 8, name: p.short || '' } : { i, x: m.a0 - lane, y: m.c0 + i * span / sides - 2, name: p.short || '', left: true }) : [];
+      const poles = k ? k.poles.map((p, i) => vert ? { i, x: m.c0 + (i + .5) * span / sides, y: H - 30, name: p.short || '' } : { i, x: m.a0 - lane, y: m.c0 + i * span / sides - 2, name: p.short || '', left: true }) : [];
       // What a spot on the plot means, for a tap on empty space.
       const probe = (x, y) => {
         const a = vert ? y : x, u = vert ? x : y, out = [];
         if (sc.unk && a < m.a0 - 4) out.push(['?', 'not counted', 'the study gives no figure for these words']);
-        else out.push([sc.fmt(sc.inv(a)), sc.M.label, sc.M.gloss]);
+        else { const v = sc.fmt(sc.inv(a)); out.push([v, v === 1 ? sc.M.label.replace(/^files/, 'file') : sc.M.label, sc.M.gloss]); }
         if (k) { const i = Math.floor((u - m.c0) / (span / sides)); out.push(i >= 0 && i < sides ? [k.poles[i].short || 'side ' + (i + 1), 'side', 'the study puts these words on this side of the contrast'] : ['rest', 'no side', 'the contrast does not name these words']); }
         return out;
       };
