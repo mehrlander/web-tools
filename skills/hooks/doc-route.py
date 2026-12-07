@@ -20,7 +20,6 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
     reviewers;
   - the branch to edit it on: the staging branch that already holds it, else its
     folder's branch, FOLDER_PREFIX plus the folder with "/" written as ".";
-  - files a test couples it with (COUPLED), where known;
   - the steps in force, each linking the rule that owns it (STEPS).
 
 WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
@@ -38,7 +37,8 @@ and the output says so, so a failed read never widens what can be edited.
 VERDICTS, and the exit status each gives:
   not-doc    0  not documentation
   ok         0  the branch holds PATH, or is PATH's folder branch
-  new        0  PATH is not on the default branch and no other branch holds it
+  new        1  PATH is not on the default branch and no other branch holds it; add
+                it on its folder branch
   unstaged   1  no branch holds PATH; stage it on its folder branch
   main       1  the branch is the default branch, or HEAD is detached
   elsewhere  1  another branch holds PATH
@@ -63,6 +63,9 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import pr_cache  # noqa: E402
 FOLDER_PREFIX = "docs/"
 STAGING_PREFIXES = (FOLDER_PREFIX,)
 STAGING_REFS = tuple("refs/remotes/origin/" + p for p in STAGING_PREFIXES)
@@ -70,12 +73,6 @@ ESCAPE = "Doc-branch-approved"
 FETCH_EVERY = 6 * 3600
 RULES = "https://github.com/mehrlander/web-tools/blob/main/"
 REVIEW = RULES + "skills/documentation/SKILL.md#review"
-
-# Pairs a test in web-tools' npm test requires to change together: (glob, glob,
-# test). A same-folder pair shares a folder branch already. A pair is named only
-# while the other file exists, so a program whose manager.md has been folded into
-# its README.md has no coupling.
-COUPLED = [("programs/*/README.md", "programs/*/manager.md", "node/test/programs-manifest.test.mjs")]
 
 # The steps in force. Each line names the rule that owns it; this script states
 # no rule of its own beyond where to edit. {craft} is the documentation skill,
@@ -101,10 +98,6 @@ def load(name, path):
 def git(root, *args):
     r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
     return r.stdout if r.returncode == 0 else None
-
-
-def glob_rx(g):
-    return re.escape(g).replace(r"\*", "([^/]+)")
 
 
 def folder_branch(rel):
@@ -255,6 +248,10 @@ class Checkout:
         say. Asked once per branch per run."""
         if branch in self._prs:
             return self._prs[branch]
+        cached = pr_cache.get(self.repo, branch) if self.repo else None
+        if cached is not None:
+            self._prs[branch] = cached["open"]
+            return cached["open"]
         owner = self.repo.split("/")[0]
         q = (f"repos/{self.repo}/pulls?state=open&per_page=1&head="
              + urllib.parse.quote(f"{owner}:{branch}", safe=""))
@@ -269,6 +266,8 @@ class Checkout:
                 found = json.loads(r.stdout) if r.returncode == 0 else None
                 if isinstance(found, list):
                     state = bool(found)
+                    num = found[0].get("number") if found and isinstance(found[0], dict) else None
+                    pr_cache.put(self.repo, branch, is_open=state, number=num)
                 else:
                     why = (r.stderr.strip().splitlines() or ["gh api failed"])[-1]
             except (OSError, ValueError, subprocess.TimeoutExpired) as e:
@@ -323,22 +322,6 @@ class Checkout:
         return best[1] if best else None
 
 
-def couplings(rel, root=None):
-    """(other, test) for each COUPLED pair `rel` belongs to whose other file
-    exists under `root` (every pair when `root` is None)."""
-    out = []
-    for a, b, t in COUPLED:
-        for x, y in ((a, b), (b, a)):
-            m = re.fullmatch(glob_rx(x), rel)
-            if m:
-                other = y
-                for g in m.groups():
-                    other = other.replace("*", g, 1)
-                if root is None or os.path.exists(os.path.join(root, other)):
-                    out.append((other, t))
-    return out
-
-
 def route(co, rel, branch=None, staged=False):
     """The route for `rel` in Checkout `co`, on `branch` (default: the checkout's)."""
     rel = rel.replace("\\", "/")
@@ -355,7 +338,7 @@ def route(co, rel, branch=None, staged=False):
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
     r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
-             coupled=couplings(rel, co.root), notes=list(co.notes), blind=list(co.blind))
+             notes=list(co.notes), blind=list(co.blind))
     if branch is None or branch == co.default or branch in ("main", "master"):
         verdict, target = "main", (others[0] if len(others) == 1 else here)
     elif len(others) > 1 or (others and branch in holders):
@@ -365,10 +348,10 @@ def route(co, rel, branch=None, staged=False):
     elif branch in holders or branch == here:
         verdict, target = "ok", branch
     elif not co.on_default(rel):
-        verdict, target = "new", branch
+        verdict, target = "new", here
     else:
         verdict, target = "unstaged", here
-    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "unstaged") else 0)
+    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "unstaged", "new") else 0)
     return r
 
 
@@ -377,12 +360,12 @@ def where_line(r):
     held = ", ".join(sorted(r["holders"]))
     return {
         "ok": f"Edit it here, on {b}.",
-        "new": f"It is new, so it stays on {b}, the branch of the work it belongs to.",
+        "new": f"It is new. Add it on {t}, its folder's branch, rather than on {b}.",
         "unstaged": f"No branch holds it yet. Stage the edit on {t}, its folder's branch, rather than on {b}.",
         "main": f"Do not edit it on {b}. Edit it on {t}.",
         "elsewhere": f"{t} already holds it. Edit it there, not on {b}; edits accumulate on that branch until it merges.",
         "double": f"More than one branch holds it ({held}). Add no edit until the owner names the one to keep.",
-    }[v] + (f" ({REVIEW})" if v in ("unstaged", "main", "elsewhere", "double") else "") + (
+    }[v] + (f" ({REVIEW})" if v in ("unstaged", "new", "main", "elsewhere", "double") else "") + (
         f" Holders may be unseen ({'; '.join(r['blind'])}), so this verdict was reached blind."
         if r.get("blind") else "")
 
@@ -401,10 +384,6 @@ def text(r, me=None):
     lines.append(where_line(r))
     for b, why in sorted(r["holders"].items()):
         lines.append(f"  held on {b}: {', '.join(why)}")
-    for other, t in r["coupled"]:
-        same = os.path.dirname(other) == os.path.dirname(rel)
-        lines.append(f"{t} couples it with {other}" + ("; the folder branch carries both." if same
-                                                         else "; stage both on one branch."))
     craft = "documentation and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "documentation"
     for i, (step, owner) in enumerate(STEPS, 1):
         lines.append(f"{i}. {step.format(craft=craft)} [{RULES}{owner.split(' ')[0]}]"

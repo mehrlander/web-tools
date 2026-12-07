@@ -78,10 +78,14 @@ jobs:
           cd private
           git add progress/
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -qm "progress: digest for $day and week $week"
+          # The identity goes in the checkout's config, not on commit alone:
+          # the rebase below also writes commits when main moved meanwhile.
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "progress: digest for $day and week $week"
           for i in 1 2 3 4; do
             git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            git rebase --abort 2>/dev/null || true
             sleep $((i * 5))
           done
           exit 1

@@ -587,7 +587,7 @@ test('the dropdown navigates in one tap, and the default branch is the way out',
 // button was there, warning-tinted, and did not move.
 
 test('with no deployed twin, the way out is a re-address, not a github.io URL', async () => {
-  const d = await mountFab('data-repo="mehrlander/home" data-path="projects/budget-drs/app/view/app.html"');
+  const d = await mountFab('data-repo="example/notes" data-path="projects/budget-drs/app/view/app.html"');
   d.viaToss = true;
   d.ref = 'claude/thing';
   await tick(1);
@@ -598,7 +598,7 @@ test('with no deployed twin, the way out is a re-address, not a github.io URL', 
   assert.equal(d.subjectPages, null);
   assert.equal(d.liveTwin, true);
   assert.equal(d.canonicalUrl(),
-    'https://mehrlander.github.io/home/projects/budget-drs/app/view/app.html');
+    'https://example.github.io/notes/projects/budget-drs/app/view/app.html');
 
   d.subjectPages = false;
   assert.equal(d.liveTwin, false);

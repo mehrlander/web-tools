@@ -93,7 +93,7 @@ test('on the folder branch, a modified document passes, with a reminder that the
   assert.equal(loose.status, 1, 'a detached HEAD needs the approval on the commit');
 });
 
-test('a NEW documentation file is not refused: it retracts nothing', () => {
+test('a NEW documentation file passes on main and on its folder branch, and is refused elsewhere', () => {
   // The first false positive, on a contract written to spec by the session that
   // had just been asked to write it. There is no prior claim for a go-ahead to
   // have been stretched over, so the trigger is modified-only.
@@ -101,10 +101,15 @@ test('a NEW documentation file is not refused: it retracts nothing', () => {
   assert.equal(out.status, 0, out.err);
   assert.doesNotMatch(out.err, /documentation changed/, 'on main a new document passes silently');
 
-  // On a branch its wording still reaches the owner as a commit, so it gets the reminder.
-  const branch = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'claude/add-thing');
+  // On its folder branch its wording reaches the owner as a commit, so it gets the reminder.
+  const branch = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'docs/docs');
   assert.equal(branch.status, 0, branch.err);
   assert.match(branch.err, /documentation changed: docs\/thing\.md/);
+
+  // On a working branch it is refused: new documents go on their folder branch too.
+  const work = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'claude/add-thing');
+  assert.equal(work.status, 1, work.err);
+  assert.match(work.err, /stage edits on the folder branch for docs\/thing\.md/);
 });
 
 test('a list whose header says "edit": "propose" is held as a document, read from the index', () => {

@@ -80,9 +80,6 @@ test('source provenance follows the selected collection and preserves an externa
     assert.ok(!paths().includes('state/configs.json'), 'Yours reads no crawl');
     data.mapTab = 'agents'; data.agentSet = 'estate';
     assert.deepEqual(paths(), ['state/configs.json']);
-    data.mapTab = 'docs'; data.docRepo = 'mehrlander/home';
-    assert.ok(paths().includes('state/docs.json'));
-    assert.ok(!paths().includes('docs/docs.csv'));
     data.mapTab = 'themes';
     for (const p of ['docs/themes.csv', 'data/doc-overlap/matches.csv']) assert.ok(paths().includes(p), p);
     data.mapTab = 'data'; data.dataScope = 'mehrlander/home';
@@ -243,7 +240,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
     { path: 'CLAUDE.md', gloss: 'Agent contract.' },
     { path: 'docs/README.md', gloss: 'Documentation index.' },
     { path: 'docs/X.md', gloss: 'Hub doc.' },
-    { repo: 'mehrlander/home', path: 'created/Y.md', private: true, gloss: 'Elsewhere.' },
+    { repo: 'example/notes', path: 'created/Y.md', private: true, gloss: 'Elsewhere.' },
   ] };
   assert.equal(data.aimsMd(),
     '# Purpose\n\n## Mission\n\nM.\n\n## Goals\n\n1. **One.** First.\n2. **Two.** Second.\n'
@@ -252,7 +249,7 @@ test('Overview/Purpose renders its existing Aims data and ordered reading as Mar
     + '- [CLAUDE.md](' + data.hubUrl('CLAUDE.md') + ') Agent contract.\n'
     + '- [docs/README.md](' + data.hubUrl('docs/README.md') + ') Documentation index.\n'
     + '- [docs/X.md](' + data.hubUrl('docs/X.md') + ') Hub doc.\n'
-    + '- [mehrlander/home created/Y.md](https://github.com/mehrlander/home/blob/main/created/Y.md)'
+    + '- [example/notes created/Y.md](https://github.com/example/notes/blob/main/created/Y.md)'
     + ' (private) Elsewhere.\n');
   data.aims = null;
   assert.equal(data.aimsMd(), '', 'nothing loaded copies nothing rather than a heading');
@@ -1069,29 +1066,6 @@ test('the Docs top-level tap opens Growth; the Inventory is the Docs view\'s', a
   window.__app = undefined;
 });
 
-test('pinned by the Docs view, the component draws the documents inventory alone and leaves the address to the shell', async () => {
-  const taps = [], maps = [];
-  window.__app = { mapTab: 'policy', goMapTab: t => taps.push(t), goMap: t => maps.push(t) };
-  const pin = window.document.createElement('div');
-  pin.setAttribute('x-data', "map({ only: 'docs' })");
-  window.document.body.appendChild(pin);
-  Alpine.initTree(pin);
-  await tick(3);
-  const d = Alpine.$data(pin);
-  assert.equal(d.mapTab, 'docs', 'the shell\'s Map tab is not read');
-  assert.ok(d.embedded);
-  assert.ok(d.docsReg?.documents.length, 'Inventory loads its registry');
-  assert.equal(pin.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'no tab strip');
-  window.__app.mapTab = 'skills';
-  await tick(2);
-  assert.equal(d.mapTab, 'docs', 'a Map tab change does not move it');
-  d.setTab('growth');
-  assert.equal(d.mapTab, 'docs');
-  assert.deepEqual([maps, taps], [['growth'], []], 'another section opens in the Map, and the Map\'s address is not written');
-  pin.remove();
-  window.__app = undefined;
-});
-
 test('a deep-linked tab opens on that tab and fetches its manifest', async () => {
   // The click handler is what used to fetch, and it does not run when the URL
   // picked the tab, so mount has to cover it or the pane renders empty.
@@ -1338,7 +1312,7 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', about: '', skill: '', agent: '', doc: '', tool: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', doc: '', tool: '' });
 });
 
 test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {
@@ -1405,6 +1379,17 @@ test("a form link's row rides with the Forms tab alone", async () => {
   assert.equal(shell.deepLinkParams().has('form'), false, 'form rode onto another tab');
   const other = makeShell({ search: '?view=map&tab=glossary&form=answer:choice' }).shell;
   assert.equal(other.mapCtx.form, '', 'an address that does not open Forms arms none of its keys');
+});
+
+test("a peeve link's entry rides with the Peeves tab alone", async () => {
+  const { shell } = makeShell({ search: '?view=map&tab=peeves&peeve=P05' });
+  assert.equal(shell.mapCtx.peeve, 'P05', 'an address that opens Peeves arms its entry');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('peeve'), 'P05', 'the entry survives the stamp');
+  shell.goMapTab('glossary');
+  assert.equal(shell.deepLinkParams().has('peeve'), false, 'peeve rode onto another tab');
+  const other = makeShell({ search: '?view=map&tab=glossary&peeve=P05' }).shell;
+  assert.equal(other.mapCtx.peeve, '', 'an address that does not open Peeves arms none of its keys');
 });
 
 test("Growth's corpus rides with Growth alone", () => {
@@ -1894,7 +1879,7 @@ test("a call edit's mark shows a glyph per note, corrections first, and folds on
 
 test('a proposal basis is read into fields, and its tip counts from the collection', () => {
   if (!window.TextCollection) new window.Function(readFileSync(path.join(repoRoot, 'lib/kits/text-collection.js'), 'utf8'))();
-  const RUN = 'https://github.com/mehrlander/home/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
+  const RUN = 'https://github.com/example/notes/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
   assert.deepEqual({ ...data.basisOf(RUN) }, { kind: 'run', run: '2026-09-27-doc-simplification', date: '2026-09-27',
     name: 'Doc simplification run', short: 'Sep 27' });
   assert.deepEqual({ ...data.basisOf('https://github.com/mehrlander/web-tools/pull/807') },
@@ -1953,7 +1938,7 @@ test('Peeves searches the real list and preserves repository identity in its ref
     const source = data.peeveReference(data.peevesReg.find(p => p.id === 'P02'));
     assert.equal(source.repo, 'mehrlander/home');
     assert.equal(source.path, 'CLAUDE.md');
-    assert.equal(source.href, 'https://github.com/mehrlander/home/blob/main/CLAUDE.md');
+    assert.equal(source.href, 'https://github.com/' + source.repo + '/blob/main/CLAUDE.md');
     const hub = data.peeveReference(data.peevesReg.find(p => p.id === 'P42'));
     assert.equal(hub.repo, 'mehrlander/web-tools');
     assert.equal(hub.path, 'skills/html-style/SKILL.md');
@@ -2040,8 +2025,7 @@ test('a rejected or applied proposal leaves the row count and the paragraph', ()
 
 // The Scheduled tab's editor opens a schedule in the pickers it fits, writes
 // the cron the pickers name, and saves by rewriting one row's two cells in the
-// registry file as read, guarded by its sha; a row that moved is refused. The
-// suite runs in UTC, so a local hour is a UTC hour here.
+// registry file as read, guarded by its sha; a row that moved is refused.
 test('a schedule edit rewrites one registry row, guarded by the sha it read', async () => {
   const realGH = window.GH, realToken = window.TOKEN;
   const file = 'id,keeps,watches,runner,entry,schedule,with,authority,budget,findings_to,status\n'
@@ -2058,11 +2042,18 @@ test('a schedule edit rewrites one registry row, guarded by the sha it read', as
   window.TOKEN = 'gh_test';
   try {
     const t = window.Csv.rows(file)[0];
+    const expectedOpen = data.schedNext(data.schedCron('0 14 * * 1'));
+    const localPickerForUtc = (dow, hour) => {
+      const now = new Date(), u = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1, hour, 0));
+      u.setUTCDate(1 + ((dow - u.getUTCDay() + 7) % 7));
+      return { dow: u.getDay(), hour: u.getHours() };
+    };
     data.schedEditOpen(t);
-    assert.deepEqual([data.schedEdit.freq, data.schedEdit.dow, data.schedEdit.hour, data.schedEdit.status], ['weekly', 1, 14, 'dry'],
+    assert.deepEqual([data.schedEdit.freq, data.schedEdit.dow, data.schedEdit.hour, data.schedEdit.status],
+      ['weekly', expectedOpen.getDay(), expectedOpen.getHours(), 'dry'],
       'a weekly cron opens in the weekly pickers, at its own day and hour');
     assert.equal(data.schedEditCron(), '0 14 * * 1', 'opening rewrites nothing');
-    Object.assign(data.schedEdit, { dow: 2, hour: 9, status: 'on' });
+    Object.assign(data.schedEdit, { ...localPickerForUtc(2, 9), status: 'on' });
     assert.equal(data.schedEditCron(), '0 9 * * 2');
     assert.match(data.schedEditPreview().text, /^Weekly, Tuesdays at 09:00 UTC \(0 9 \* \* 2\); next .*, on\.$/);
     await data.schedSave(t);

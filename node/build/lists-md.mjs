@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// docs/house-policies.md and skills/peeves/peeves.md, written from the two
-// lists they are: lists/house-policies.json and lists/peeves.json, files in
+// docs/house-policies.md, written from lists/house-policies.json, a file in
 // the Lists view's shape (lib/kits/lists.js). The Markdown keeps the headings
-// and anchors every citation names, and node/build/policy-skills.mjs and
-// node/build/peeves-csv.mjs go on reading it.
+// and anchors every citation names, and node/build/policy-skills.mjs goes on
+// reading it. The peeves list has no Markdown copy: node/build/peeves-csv.mjs
+// writes skills/peeves/peeves.csv straight from lists/peeves.json.
 //
 // A list's `title` is the H1 and its header `note` the lead paragraph. Each
 // item is one `### ` entry under the `## ` heading its `group` names, in item
-// order. A policy's `note` is its whole body. A peeve's parts are fields: the
-// `note` paragraph, `look_for`, an optional `owner`, and the metadata line.
+// order. A policy's `note` is its whole body.
 //
 // It refuses an item without an id or a title, an id two items claim, and a
 // group that comes back after another group, since the Markdown would split it.
@@ -22,24 +21,9 @@ import { repoRoot } from '../repo-root.mjs';
 
 const banner = (source) => `<!-- Generated from ${source} by node/build/lists-md.mjs; do not hand-edit. -->`;
 
-const META = [['area', 'Area'], ['detector', 'Detector'], ['sessions', 'Sessions'], ['status', 'Status'], ['merged_into', 'Merged into']];
-
-const peeveBody = (it) => {
-  for (const k of ['note', 'look_for', 'area', 'detector', 'sessions', 'status'])
-    if (it[k] === undefined || it[k] === '') throw new Error(`lists/peeves.json: ${it.id} has no ${k}`);
-  return [
-    it.note,
-    `**Look for:** ${it.look_for}`,
-    ...(it.owner ? [`**Owner:** ${it.owner}`] : []),
-    META.filter(([k]) => it[k] !== undefined && it[k] !== '').map(([k, label]) => `**${label}:** ${it[k]}`).join(' · '),
-  ].join('\n\n');
-};
-
 export const LISTS = [
   { source: 'lists/house-policies.json', target: 'docs/house-policies.md',
     heading: (it) => `${it.text} · \`h:${it.id}\``, body: (it) => it.note || '' },
-  { source: 'lists/peeves.json', target: 'skills/peeves/peeves.md',
-    heading: (it) => `${it.text} · \`${it.id}\``, body: peeveBody },
 ];
 
 export function render(list, doc) {
