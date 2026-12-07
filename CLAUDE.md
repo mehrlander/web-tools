@@ -12,7 +12,7 @@
 
 The mechanisms, what each reaches and misses, and the rule for picking one are **not restated here**. They live as data in [`docs/showing-mechanisms.csv`](docs/showing-mechanisms.csv) and render in the app's **Map view, Showing tab**; the frame and the record are in [`docs/showing.md`](docs/showing.md).
 
-**So do not decide it by reading. Run it:** `npm run session-render-links`. It runs [`python/showing.py`](python/showing.py) in each repository checkout it discovers in the workspace whose branch is ahead of main. It prints a render link for each page those branches changed. The 🌿 mark in the session detail caption opens the branches themselves in the app's Branches view. Where no link reaches a change, it prints a `No render link:` line with the reason. For that change, also send a headless screenshot. The script is [`python/session-render-links.py`](python/session-render-links.py).
+**So do not decide it by reading. Run it:** `npm run session-render-links`. It runs [`python/showing.py`](python/showing.py) in each repository checkout it discovers in the workspace whose branch is ahead of main. It prints a render link for each page those branches changed. The 🌿 mark in the [session detail caption](skills/hooks/session-detail-caption.py) opens the branches themselves in the app's Branches view. Where no link reaches a change, it prints a `No render link:` line with the reason. For that change, also send a headless screenshot. The script is [`python/session-render-links.py`](python/session-render-links.py).
 
 ## Per-session refresh: thumbnails
 
