@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "834e49e032c04457e6c9e5f92397d8bd38363bbe",
-    "head_sha": "834e49e032c04457e6c9e5f92397d8bd38363bbe",
+    "checkout_sha": "20aaa187dbbd554a9ed2976932e884fea743ae60",
+    "head_sha": "20aaa187dbbd554a9ed2976932e884fea743ae60",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-07T16:41:16.671Z",
+  "finished_at": "2026-12-07T16:53:01.508Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -1894,7 +1894,8 @@
         "pages/wsl-sync/pension-dash.html",
         "pages/wsl-sync/pension-map.html",
         "pages/wsl-sync/wsl-sync.html",
-        "pages/xlsx-picker.html"
+        "pages/xlsx-picker.html",
+        "userscripts/lib/launcher.js"
       ],
       "directories": [],
       "missing": [],
