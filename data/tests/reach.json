@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "ad16addfd89755cd4dc941779364e67dc713cf8e",
-    "head_sha": "ad16addfd89755cd4dc941779364e67dc713cf8e",
+    "checkout_sha": "aa1dc16096b44a6f035625f44d1572d3cf27530d",
+    "head_sha": "aa1dc16096b44a6f035625f44d1572d3cf27530d",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-07T01:06:53.987Z",
+  "finished_at": "2026-12-07T01:23:30.610Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5450,6 +5450,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -7495,6 +7496,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -13468,6 +13470,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -18771,6 +18774,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -22112,6 +22116,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -24578,6 +24583,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -25750,6 +25756,30 @@
       "opaque": [
         "subprocess:execFileSync",
         "subprocess:spawn"
+      ]
+    },
+    {
+      "path": "node/test/page-chain.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/gh-api.js",
+        "lib/gh-boot.js",
+        "lib/kits/probe.js",
+        "lib/kits/traffic.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/page-chain.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
       ]
     },
     {
@@ -28097,6 +28127,7 @@
         "node/test/one-escape-helper.test.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -30617,6 +30648,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -32540,6 +32572,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -36474,6 +36507,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -39374,6 +39408,7 @@
         "node/test/one-escape-helper.test.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
@@ -41013,6 +41048,7 @@
         "node/test/one-home.mjs",
         "node/test/ops.test.mjs",
         "node/test/outposts.test.mjs",
+        "node/test/page-chain.test.mjs",
         "node/test/page-deps-gate.test.mjs",
         "node/test/page-design-loop.test.mjs",
         "node/test/page-measures.mjs",
