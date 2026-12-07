@@ -2640,7 +2640,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
               data-dock-close data-title-tip="Close the dock" aria-label="Close the dock">
         <i class="ph ph-x text-base"></i></button>
     </div>
-    <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-32"></div>
+    <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2"></div>
     <div x-show="dockDef?.frame" class="flex-1 min-h-0">
       <template x-if="dockDef?.frame">
         <iframe :src="_dockSrc" @load="dockFrameLoad($el)" data-dock-frame class="w-full h-full border-0 bg-base-100" :title="dockDef?.title"></iframe>
@@ -10404,9 +10404,7 @@ function app(){ return {
         const fab = this._fabData();
         if (!fab || typeof fab.frontBody !== 'string') return false;
         const box = document.createElement('div');
-        // pb-32 keeps the last rows clear of the launcher at its home
-        // (fab.js HOME, 62px in, so its top 118px up).
-        box.className = '@container pb-32';
+        box.className = '@container';
         box.innerHTML = fab.frontBody;
         Alpine.addScopeToNode(box, fab);
         Alpine.mutateDom(() => host.replaceChildren(box));
