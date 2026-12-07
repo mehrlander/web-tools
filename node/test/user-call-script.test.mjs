@@ -346,6 +346,13 @@ test('answers prints the notes on the call after its answers, at any repo or ref
   assert.equal(run(dir, ['list']).stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
 });
 
+test('--store given as the checkout root is refused before anything is read', () => {
+  const dir = store();
+  const r = spawnSync('python3', ['-B', SCRIPT, 'list', '--store', dir], { env: ENV, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /checkout's root; pass its user-calls folder/);
+});
+
 test('without --store, the store is the folder a checkout declares as "user-calls"', () => {
   const dir = store({ [`${DOC_ID}.json`]: JSON.stringify({ ...DOC, id: DOC_ID, status: 'open' }) });
   const r = spawnSync('python3', ['-B', SCRIPT, 'list'],
