@@ -215,6 +215,10 @@
           k.poles.push({ text: s, ids }); ids.forEach(id => seen.add(id));
         } else k.rest.push(s);
       }
+      if (labels.length === 2 && k.poles.length === 1) {
+        const j = k.rest.findLastIndex(r => mentions(r, coded).some(id => !seen.has(id)));
+        if (j >= 0) { const ids = mentions(k.rest[j], coded).filter(id => !seen.has(id)); k.poles.push({ text: k.rest[j], ids }); ids.forEach(id => seen.add(id)); k.rest.splice(j, 1); }
+      }
       k.poles.forEach((p, i) => { p.label = labels.length === 2 ? labels[i].replace(/^./, c => c.toUpperCase()).replace(/\.$/, '') : ''; p.short = p.label ? word1(p.label).toLowerCase() : ''; });
       k.short = labels.length === 2 ? '' : word1(k.axis);
       k.ids = [...seen];
@@ -272,7 +276,7 @@
 
   document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
     S: null, json: '', md: '', base: null, err: '', view: 'cloud', axis: -1, field: '',
-    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [],
+    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, cap: 'a', kinfo: false, tools: false, src: 'doc', docHtml: '', L: null, words: [],
     views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['source', 'ph-file-md', 'Study'], ['help', 'ph-question', 'Help']],
 
     async init() {
@@ -285,7 +289,7 @@
         this.json = JSON.stringify(this.S, null, 2);
         this.words = this.mkWords();
         const ax = p('axis'); if (ax != null && this.S.contrasts[+ax]) this.axis = +ax;
-        if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
+        if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false; if (['a', 'b', 'd'].includes(p('cap'))) this.cap = p('cap');
         document.title = this.short + ' · naming study';
       } catch (e) { this.err = e.message; }
       let raf = 0;
@@ -410,6 +414,9 @@
       return xs.map(([n, l]) => [n, l, L10(n) / L10(this.maxCount)]);
     },
     clash(w) { const n = new Set(w.names.map(x => x.toLowerCase())); return this.S.collisions.find(x => x.terms.some(t => n.has(t.toLowerCase()))); },
+    get K() { return this.axis >= 0 ? this.S.contrasts[this.axis] : null; },
+    // The contrast's two sides in the study's own words: "Taken in the estate", "Free".
+    sides(k) { return k.poles.map(p => p.label || p.short); },
     sideName(n, p) { const k = this.S.contrasts[n]; return k.poles[p]?.short || k.short || k.axis; },
     dim(w) { return (this.field && !this.inField(w, this.field)) || this.pole(w) === -1; },
 
@@ -484,7 +491,7 @@
       const W = this.w, H = Math.max(this.h, 320), vert = W < 640, k = this.axis >= 0 ? this.S.contrasts[this.axis] : null;
       const lane = 26, pad = 3;
       // The value axis: along x on a wide screen, along y on a phone (below the floating controls).
-      const m = vert ? { a0: 50 + lane, a1: H - (k ? 40 : 14), c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: k ? 14 : 10, c1: H - 46 };
+      const m = vert ? { a0: 50 + lane, a1: H - (k ? 40 : 14), c0: 46, c1: W - 8 } : { a0: 52 + lane, a1: W - 18, c0: k ? (this.cap === 'a' ? 50 : 14) : 10, c1: H - 46 };
       const sc = this.scale(this.MX, m.a0, m.a1), V = w => sc.pos(w) ?? m.a0 - lane / 2 - 2;
       const free = w => { const q = this.crowd(w.c); return q == null ? .45 : 1 - q; };
       const fsOf = w => this.sized ? Math.round((vert ? 13 : 15) + (vert ? 9 : 17) * Math.pow(free(w), 1.3)) : vert ? 15 : 17;
@@ -530,7 +537,7 @@
         ax += vert ? `<line x1="${u}" x2="${u}" y1="${m.a0 - lane}" y2="${m.a1}" stroke="${QUIET}" stroke-opacity=".45" stroke-dasharray="2 4"/>` : `<line x1="${m.a0 - lane}" x2="${m.a1}" y1="${u}" y2="${u}" stroke="${QUIET}" stroke-opacity=".45" stroke-dasharray="2 4"/>`;
       }
       ax += '</g>';
-      const poles = k ? k.poles.map((p, i) => vert ? { i, x: m.c0 + (i + .5) * span / sides, y: H - 30, name: p.short || '' } : { i, x: m.a0 - lane, y: m.c0 + i * span / sides - 2, name: p.short || '', left: true }) : [];
+      const poles = k ? k.poles.map((p, i) => vert ? { i, x: m.c0 + (i + .5) * span / sides, y: H - 30, name: (this.cap === 'd' ? p.label.toLowerCase() : p.short) || '' } : { i, x: m.a0 - lane, y: m.c0 + i * span / sides - 2, name: p.short || '', left: true }) : [];
       // What a spot on the plot means, for a tap on empty space.
       const probe = (x, y) => {
         const a = vert ? y : x, u = vert ? x : y, out = [];
@@ -708,7 +715,7 @@
       const it = this.L.items.find(x => x.c.id === id), d = it.dot;
       this.hot = id; this.tip = d ? { id, x: d.x, y: d.y, fs: 14 } : { id, x: it.x, y: it.y, fs: it.fs };
     },
-    close() { this.tip = null; this.pin = ''; this.hot = ''; this.probe = null; },
+    close() { this.tip = null; this.pin = ''; this.hot = ''; this.probe = null; this.kinfo = false; },
     // The panel sits in the stage's own coordinates, above or below the word,
     // on whichever side has more room, and no taller than that room.
     get tipStyle() {
@@ -743,7 +750,7 @@
 </script>
 </head>
 <body class="bg-base-100 text-base-content" data-title-tip-look="plain">
-<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
+<div x-data="namingStudy()" x-cloak class="[&[x-cloak]]:hidden h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)]">
 
   <header class="border-b border-base-300 bg-base-100 px-4 py-2 flex items-center gap-3 min-w-0">
     <i class="ph ph-signature text-2xl text-primary shrink-0"></i>
@@ -784,7 +791,11 @@
     </div>
   </div>
 
-  <main x-ref="stage" class="row-start-3 relative min-h-0 overflow-hidden">
+  <div x-show="cap === 'b' && K && (view === 'plot' || view === 'cloud')" class="row-start-3 border-b border-base-300 bg-base-200/50 px-4 py-1.5 text-sm flex items-center gap-2 min-w-0">
+    <template x-if="K"><span class="min-w-0 truncate"><span class="font-semibold" x-text="sides(K)[0]"></span><span class="text-base-content/60"> or </span><span class="font-semibold" x-text="sides(K)[1]"></span><span class="text-base-content/60" x-text="': ' + K.poles.map(p => p.ids.length).join(' and ') + ' words named'"></span></span></template>
+    <button class="btn btn-xs btn-circle btn-ghost text-base-content/60 cursor-pointer shrink-0 ml-auto" @click="kinfo = !kinfo" aria-label="What this contrast means"><i class="ph ph-info text-base"></i></button>
+  </div>
+  <main x-ref="stage" class="row-start-4 relative min-h-0 overflow-hidden">
     <div x-show="err" class="p-4 text-error" x-text="err"></div>
 
     <div x-ref="scroll" x-show="view === 'cloud' || view === 'plot'" class="absolute inset-0 overflow-y-auto overflow-x-hidden" @scroll.passive="close()">
@@ -801,6 +812,14 @@
       </div>
     </div>
 
+    <!-- Option A: what the contrast is, beside the floating controls. -->
+    <div x-show="cap === 'a' && K && (view === 'plot' || view === 'cloud')" class="absolute top-2 left-2 z-20 max-w-[calc(100%-12rem)] flex items-center gap-1.5 rounded-full border border-base-300 bg-base-100/90 pl-3 pr-1 py-1 text-sm shadow-sm backdrop-blur">
+      <template x-if="K"><span class="min-w-0 truncate"><span class="size-2.5 inline-block rounded-full align-middle" :class="mark(0)"></span> <span x-text="sides(K)[0]"></span> <span class="text-base-content/50">vs</span> <span class="size-2.5 inline-block rounded-full align-middle" :class="mark(1)"></span> <span x-text="sides(K)[1]"></span></span></template>
+      <button class="btn btn-xs btn-circle btn-ghost text-base-content/60 cursor-pointer shrink-0" @click="kinfo = !kinfo" aria-label="What this contrast means"><i class="ph ph-info text-base"></i></button>
+    </div>
+    <div x-show="kinfo && K" x-transition.opacity.duration.150ms class="absolute top-14 left-2 right-2 sm:right-auto sm:w-[28rem] z-20 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm space-y-1.5">
+      <template x-if="K"><div class="space-y-1.5"><div class="font-semibold" x-text="K.axis"></div><template x-for="p in K.poles"><p x-html="md2(p.text)"></p></template></div></template>
+    </div>
     <!-- The plot's controls float over its top right corner. -->
     <div x-show="view === 'plot' && S" class="absolute top-2 right-2 z-20 flex flex-col items-end gap-1.5" data-at="layout">
       <div class="flex items-center gap-0.5 rounded-full border border-base-300 bg-base-100/90 p-0.5 shadow-sm backdrop-blur">
