@@ -1,4 +1,4 @@
-// The FAB bottom panel's Recent tab, populated from fixtures, with no token.
+// The FAB floor panel's Recent tab, populated from fixtures, with no token.
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-recent.mjs
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-recent.mjs --width 390 --touch
@@ -9,6 +9,9 @@
 // its push times shifted so the newest is 25 minutes old, and each PR's file
 // list from fixtures/recent-pull-files.json (an empty list for a PR it does not
 // name). The token is a placeholder the routes never check.
+//
+// FLOOR_VIEW=front opens the Front view instead, over the same routes, for a
+// shot of the header with Front selected.
 //
 // RECENT_SEEN=<n,n> marks those PR numbers as already rendered, so the shot
 // shows seen cards and up next moving on. RECENT_TAP=<n> renders card n's first
@@ -47,8 +50,9 @@ export default async (page) => {
     try { localStorage.setItem('ghToken', 'FIXTURE'); } catch (e) {}
     try { localStorage.setItem('wt:recentSeen', JSON.stringify(Object.fromEntries(k.map(x => [x, 1])))); } catch (e) {}
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    d.openBottom('recent');
+    d.openFloor('recent');
   }, seenKeys);
+  if (process.env.FLOOR_VIEW === 'front') await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab("]')).openFloor('front'));
   await page.waitForFunction(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     return d.recentAt || d.recentError;

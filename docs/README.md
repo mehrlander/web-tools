@@ -2,17 +2,11 @@
 
 <!-- GENERATED from docs/docs.csv by node/build/docs-readme.mjs; do not hand-edit. -->
 
-Reference docs that don't belong at the repo root. This index is generated
-from [`docs.csv`](docs.csv), the documentation registry, which also renders
-live in [the Web Tools app's Map → Docs → Inventory](https://mehrlander.github.io/web-tools/app/?view=map&tab=docs).
-A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is
-not edited once on main: a note corrects it; a **measured** doc carries dated
-observations and is corrected by re-probing; everything else is living and
-must stay correct.
+Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
-2 arrive in every session's context, 17 are named by CLAUDE.md,
-27 by a skill, 45 by a page or component. The remaining 51 are
+2 arrive in every session's context, 16 are named by CLAUDE.md,
+29 by a skill, 43 by a page or component. The remaining 52 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -22,7 +16,6 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`MARKETPLACE.md`](MARKETPLACE.md) — the plugin marketplace: how the set is published and subscribed to
 - [`QUALIFIED-WRITING.md`](QUALIFIED-WRITING.md) — the prose rules: qualify noun phrases, introduce before you refer, no em dashes
 - [`README.md`](README.md) — the docs folder's front door: the generated index of this registry
-- [`TRACKER.md`](TRACKER.md) — the opt-in cross-session project tracker: schema, ids, board
 - [`aims-initiatives.csv`](aims-initiatives.csv) — the eight strategic initiatives the estate is pursuing
 - [`aims-goals.csv`](aims-goals.csv) — the five goals the estate's material is held to
 - [`aims-reading.csv`](aims-reading.csv) — the guided reading list Overview/Purpose offers a new reader
@@ -41,6 +34,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`harness-limits.csv`](harness-limits.csv) — every limit observed in an assistant harness environment, with when it was recorded, last checked and retired
 - [`harness-tools.csv`](harness-tools.csv) — every tool each assistant harness offers the model, with the date it arrived and how that date was found
 - [`headless-vendoring.md`](headless-vendoring.md) *(orphan)* — building with CDN libraries and rendering headless where the CDNs are blocked
+- [`hop-addresses.csv`](hop-addresses.csv) *(orphan)* — the address shapes sessions hand the owner, where each should land and how many page loads it should cost
 - [`inbound.md`](inbound.md) *(measured, orphan)* — the inbound map: how work reaches a session, the push-versus-pull split across the estate's channels, and the one channel an outside agent can reach
 - [`ios-haptics.md`](ios-haptics.md) *(orphan)* — whether a web page can fire iPhone haptics on its own gesture: measured, and no
 - [`ios-sheet-drags.md`](ios-sheet-drags.md) — why a drag inside a sheet-presented in-app browser dismisses the sheet, and the two fixes, measured on device

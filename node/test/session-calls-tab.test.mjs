@@ -172,7 +172,7 @@ test('an address asking for Calls on a session with none lands on the overview',
 // a slot every row keeps for a call that no longer waits, its row drawn pale.
 // The row is a link to the call in the Calls view, on its tab, holding the
 // session's calls, in this tab.
-test('a row is one line linking to the call in the Calls view', () => {
+test('a row is one line linking to the call in the Calls or Docs view', () => {
   const rows = [...el('slide').querySelectorAll('[data-call-list] [data-call]')];
   assert.deepEqual(rows.map((r) => r.tagName), ['A', 'A']);
   assert.deepEqual(rows.map((r) => r.getAttribute('href')),
@@ -186,7 +186,7 @@ test('a row is one line linking to the call in the Calls view', () => {
   assert.equal(two.querySelector('[data-call-state]').getAttribute('aria-label'), 'Answered: Take');
   const docs = [...el('docs').querySelectorAll('[data-call-list] [data-call]')];
   assert.deepEqual(docs.map((r) => r.dataset.call), ['d0c5e001-readme', 'd0c5e001-old']);
-  assert.equal(docs[0].getAttribute('href'), '../app/?view=calls&tab=docs&item=d0c5e001-readme&session=d0c5e001');
+  assert.equal(docs[0].getAttribute('href'), '../app/?view=docs&item=d0c5e001-readme&session=d0c5e001');
   assert.match(docs[1].textContent, /^\s*NOTES\.md\s*Edits\s*$/, 'a document is its path');
   assert.equal(docs[1].querySelector('[data-call-state]').getAttribute('aria-label'), 'Closed');
   assert.equal(docs[1].querySelectorAll('.opacity-50').length, 3, 'the glyph, the name and the kind are drawn pale');
@@ -283,14 +283,14 @@ test('a topic past six turns shows its first three and last three, a return to i
   } finally { s.factTip = null; s.topics = keep; }
 });
 
-test("each topic on the Overview counts its calls, and the count opens the Calls view at the topic's first", async () => {
+test("each topic on the Overview counts its calls, and the count opens the Docs view at the topic's first", async () => {
   const pill = (k) => el('topics').querySelector('[data-topic="' + k + '"] [data-topic-calls]');
   assert.equal(pill('alpha').textContent.trim(), '2');
   assert.equal(pill('alpha').dataset.titleTip, '2 calls waiting on you, of 3 filed in this topic');
   assert.equal(pill('beta').dataset.titleTip, '1 call waiting on you, of 1 filed in this topic');
   assert.equal(pill('alpha').tagName, 'A');
-  assert.equal(pill('alpha').getAttribute('href'), '../app/?view=calls&tab=docs&item=a9e0da01-early&session=a9e0da01');
-  assert.equal(pill('beta').getAttribute('href'), '../app/?view=calls&tab=docs&item=a9e0da01-beta&session=a9e0da01');
+  assert.equal(pill('alpha').getAttribute('href'), '../app/?view=docs&item=a9e0da01-early&session=a9e0da01');
+  assert.equal(pill('beta').getAttribute('href'), '../app/?view=docs&item=a9e0da01-beta&session=a9e0da01');
 });
 
 test('a session whose turns cannot be timed keeps the two kinds apart', () => {

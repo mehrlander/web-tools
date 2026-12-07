@@ -1,4 +1,5 @@
-// calls-tabs: the Calls view on a fixed set of user calls written here, so a
+// calls-tabs: the Calls view, or the Docs view's Held tab for CALLS_TAB=docs
+// (its Docs tab until 2026-12-06), on a fixed set of user calls written here, so a
 // shot of any tab shows the same rows on any checkout, with or without
 // web-tools-private beside it. The registry's tree and blobs are answered from
 // CALLS below; GitHub's PR, check and compare reads are answered 404, as in
@@ -6,7 +7,8 @@
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/calls-tabs.mjs \
 //     --out node/.preview/calls-docs.png --width 1400 --height 900
-//   CALLS_TAB=decision | merge | other picks the tab (docs by default);
+//   CALLS_TAB=decision | merge | other picks the Calls tab; docs, the
+//   default, opens the Docs view's Held tab;
 //   CALLS_GROUP=branch groups the Docs list by branch.
 //
 // The documentation calls name a SKILL.md, a folder README, a root CLAUDE.md
@@ -24,10 +26,10 @@ const CALLS = [
     [['Close the sprint.', 'Close the sprint and file the pick as a user call.']]),
   doc('doc-craft', A + 'skills/doc-craft/SKILL.md', 'Name the call that carries a document edit?',
     [['goes to the owner', 'goes to the owner as a user call'], ['Revise on request.', 'Revise on request, then refile.']]),
-  doc('peeves-list', A + 'skills/peeves/peeves.md', 'Add three placeholder words to the look-for list?',
+  doc('peeves-list', A + 'skills/agents/peeves-critic.md', 'Add three placeholder words to the look-for list?',
     [['look for: stuff', 'look for: stuff, thing, whatever, something']]),
   doc('node-readme', B + 'node/README.md', 'Add the peeves leg to the refresh table?',
-    [['| a | b | c |', '| a | b | c |\n| peeves.md | npm run peeves-csv | peeves.csv |']]),
+    [['| a | b | c |', '| a | b | c |\n| peeves.json | npm run peeves-csv | peeves.csv |']]),
   doc('root-claude', B + 'CLAUDE.md', 'Point the showing section at one render-link command?',
     [['Run each mechanism.', 'Run `npm run session-render-links`.']]),
   doc('root-readme', B + 'README.md', 'Say what the pre-build is in one line?', [['The build.', 'The pre-build: lib/ in one file.']]),

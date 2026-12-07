@@ -20,13 +20,11 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
     reviewers;
   - the branch to edit it on: the staging branch that already holds it, else its
     folder's branch, FOLDER_PREFIX plus the folder with "/" written as ".";
-  - files a test couples it with (COUPLED), where known;
   - the steps in force, each linking the rule that owns it (STEPS).
 
 WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
 call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
-staging ref, refs/remotes/origin/docs/* (or the legacy
-refs/remotes/origin/claude/docs/*), changes PATH against the default
+staging ref, refs/remotes/origin/docs/*, changes PATH against the default
 branch and that branch has an open pull request. Both are read from local git
 objects: the store from its checkout's origin/main, the refs from their merge
 base. A missing store, a missing ref, or a ref with no merge base (a shallow
@@ -65,22 +63,12 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER_PREFIX = "docs/"
-# Staging branches lived under claude/docs/ until 2026-12; a branch there still
-# holds what it changes until its pull request closes. Drop LEGACY_PREFIX once
-# no claude/docs/ pull request is open.
-LEGACY_PREFIX = "claude/docs/"
-STAGING_PREFIXES = (FOLDER_PREFIX, LEGACY_PREFIX)
+STAGING_PREFIXES = (FOLDER_PREFIX,)
 STAGING_REFS = tuple("refs/remotes/origin/" + p for p in STAGING_PREFIXES)
 ESCAPE = "Doc-branch-approved"
 FETCH_EVERY = 6 * 3600
 RULES = "https://github.com/mehrlander/web-tools/blob/main/"
 REVIEW = RULES + "skills/documentation/SKILL.md#review"
-
-# Pairs a test in web-tools' npm test requires to change together: (glob, glob,
-# test). A same-folder pair shares a folder branch already. A pair is named only
-# while the other file exists, so a program whose manager.md has been folded into
-# its README.md has no coupling.
-COUPLED = [("programs/*/README.md", "programs/*/manager.md", "node/test/programs-manifest.test.mjs")]
 
 # The steps in force. Each line names the rule that owns it; this script states
 # no rule of its own beyond where to edit. {craft} is the documentation skill,
@@ -106,10 +94,6 @@ def load(name, path):
 def git(root, *args):
     r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
     return r.stdout if r.returncode == 0 else None
-
-
-def glob_rx(g):
-    return re.escape(g).replace(r"\*", "([^/]+)")
 
 
 def folder_branch(rel):
@@ -328,22 +312,6 @@ class Checkout:
         return best[1] if best else None
 
 
-def couplings(rel, root=None):
-    """(other, test) for each COUPLED pair `rel` belongs to whose other file
-    exists under `root` (every pair when `root` is None)."""
-    out = []
-    for a, b, t in COUPLED:
-        for x, y in ((a, b), (b, a)):
-            m = re.fullmatch(glob_rx(x), rel)
-            if m:
-                other = y
-                for g in m.groups():
-                    other = other.replace("*", g, 1)
-                if root is None or os.path.exists(os.path.join(root, other)):
-                    out.append((other, t))
-    return out
-
-
 def route(co, rel, branch=None, staged=False):
     """The route for `rel` in Checkout `co`, on `branch` (default: the checkout's)."""
     rel = rel.replace("\\", "/")
@@ -360,7 +328,7 @@ def route(co, rel, branch=None, staged=False):
     here = folder_branch(rel)
     others = sorted(b for b in holders if b != branch)
     r.update(branch=branch, holders=holders, folder_branch=here, program=co.program(rel),
-             coupled=couplings(rel, co.root), notes=list(co.notes), blind=list(co.blind))
+             notes=list(co.notes), blind=list(co.blind))
     if branch is None or branch == co.default or branch in ("main", "master"):
         verdict, target = "main", (others[0] if len(others) == 1 else here)
     elif len(others) > 1 or (others and branch in holders):
@@ -406,10 +374,6 @@ def text(r, me=None):
     lines.append(where_line(r))
     for b, why in sorted(r["holders"].items()):
         lines.append(f"  held on {b}: {', '.join(why)}")
-    for other, t in r["coupled"]:
-        same = os.path.dirname(other) == os.path.dirname(rel)
-        lines.append(f"{t} couples it with {other}" + ("; the folder branch carries both." if same
-                                                         else "; stage both on one branch."))
     craft = "documentation and skill-prefs" if os.path.basename(rel) == "SKILL.md" else "documentation"
     for i, (step, owner) in enumerate(STEPS, 1):
         lines.append(f"{i}. {step.format(craft=craft)} [{RULES}{owner.split(' ')[0]}]"

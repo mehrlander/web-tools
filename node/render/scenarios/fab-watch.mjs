@@ -1,4 +1,4 @@
-// The FAB bottom panel's Calls, Topics and Front tabs, and the closing-state line on
+// The FAB floor panel's Calls, Topics and Front tabs, and the closing-state line on
 // Recent's cards, populated from fixtures, with no token.
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-watch.mjs
@@ -6,11 +6,9 @@
 //
 // WATCH_TAB is calls (the default), topics, recent or front; front also
 // answers the session index (state/sessions.json) from FIXTURE.sessions.
-// WATCH_DOCK=1 reads Front's sources without opening the bottom panel, for
+// WATCH_DOCK=1 reads Front's sources without opening the floor panel, for
 // a shot of the app at ?dock=front. WATCH_PCT=<n> opens the panel at n% of
-// the window's height, as a drag of its splitter would. WATCH_FOLLOW, a session
-// URL, opens Recent following that session (one with three open PRs in the
-// fixture is https://claude.ai/code/session_01Ug8CX8oDZA5wUvGbpM163L). Every GitHub read the
+// the window's height, as a drag of its header would. Every GitHub read the
 // three tabs make is answered by page.route, so the component's own GH chain
 // runs unmodified: the user-calls tree and its blobs, the background branch's
 // commit list under sessions/topics, one "+N more" commit's file list, and
@@ -24,7 +22,7 @@ const fx = (f) => JSON.parse(readFileSync(new URL('../fixtures/' + f, import.met
 // Synthetic: invented calls and topic companions in the real shapes (web-tools-private user-calls/ and sessions/topics/ format 7). Times are shifted by the scenario so the newest is minutes old.
 const FIXTURE = {
   calls: [
-    {"schema": "user-call/1", "id": "aaaa1111-tab-order", "kind": "decision", "status": "open", "created": "2026-12-04T09:40:00+00:00", "session": "aaaa1111", "question": "Put the Calls tab before Recent in the bottom panel?"},
+    {"schema": "user-call/1", "id": "aaaa1111-tab-order", "kind": "decision", "status": "open", "created": "2026-12-04T09:40:00+00:00", "session": "aaaa1111", "question": "Put the Calls tab before Recent in the floor panel?"},
     {"schema": "user-call/1", "id": "bbbb2222-glossary-row", "kind": "documentation", "status": "open", "created": "2026-12-04T08:05:00+00:00", "session": "bbbb2222", "question": "Apply 2 edits to the user-calls skill?", "file": "mehrlander/web-tools@claude/glossary:skills/user-calls/SKILL.md"},
     {"schema": "user-call/1", "id": "cccc3333-merge-shots", "kind": "merge", "status": "open", "created": "2026-12-03T22:15:00+00:00", "session": "cccc3333", "question": "Merge web-tools#1790, the thumbnail refresh?"},
     {"schema": "user-call/1", "id": "dddd4444-old", "kind": "decision", "status": "closed", "created": "2026-12-04T09:50:00+00:00", "session": "dddd4444", "question": "A closed call that should not list?"},
@@ -54,7 +52,7 @@ const FIXTURE = {
       ["session_DISC", "🏔️ Discovery", ["program-session", "program:discovery"], "2026-11-24T10:00:00Z"]]},
     {"id": "dddd6666", "day": "2026-12-04", "agent": "https://claude.ai/code/session_SESS", "state": "look", "ended": "2026-12-04T09:30:00Z", "branches": ["claude/programs-watches"]},
     {"id": "cccc3333", "day": "2026-12-03", "agent": "https://claude.ai/code/session_TEST", "state": "ready", "ended": "2026-12-03T22:14:00Z", "branches": []},
-    {"id": "bbbb2222", "day": "2026-12-03", "agent": "https://claude.ai/code/session_ALGN", "state": "signoff", "ended": "2026-12-04T08:06:00Z", "branches": ["claude/docs/skills.user-calls"]},
+    {"id": "bbbb2222", "day": "2026-12-03", "agent": "https://claude.ai/code/session_ALGN", "state": "signoff", "ended": "2026-12-04T08:06:00Z", "branches": ["docs/skills.user-calls"]},
     {"id": "aaaa1111", "day": "2026-12-04", "agent": "https://claude.ai/code/session_CONT", "state": "choice", "ended": "2026-12-04T09:41:00Z", "branches": [],
      "spawned": [["session_WORK", "🌱 Content worker: link resolver", [], "2026-12-04T08:00:00Z"]]},
     {"id": "abab9999", "day": "2026-12-04", "agent": "https://claude.ai/code/session_WORK", "state": "ready", "ended": "2026-12-04T09:50:00Z", "branches": ["claude/link-route"]},
@@ -63,7 +61,7 @@ const FIXTURE = {
   companions: {
     "sessions/topics/2026/12/2026-12-04-dddd6666.json": {"format": 7, "day": "2026-12-04", "short_id": "dddd6666", "title": "Sessions standing session", "analyzed_at": "2026-12-04T09:31:00Z", "turn_count": 1, "agenda": [{"topic": "Program watches", "kind": "improve", "turns": [0], "at": "2026-12-04T09:00:00Z", "state": {"glyph": "👁️‍🗨️", "name": "Have a look", "line": "👁️‍🗨️ **Have a look:** The Programs view now reads each program's watches across repositories.", "at": "2026-12-04T09:30:00Z"}, "prs": []}], "topic_status": [], "turns": [{"turn": 0, "at": "2026-12-04T09:00:00Z", "headline": "Watches replace governs", "summary": "", "flags": []}], "prs": {}},
     "sessions/topics/2026/12/2026-12-02-eeee7777.json": {"format": 7, "day": "2026-12-02", "short_id": "eeee7777", "title": "Discovery standing session", "analyzed_at": "2026-12-04T06:01:00Z", "turn_count": 1, "agenda": [{"topic": "Survey corpus", "kind": "improve", "turns": [0], "at": "2026-12-04T05:00:00Z", "state": {"glyph": "🟣", "name": "Merged", "line": "🟣 **Merged:** The survey corpus index landed on main.", "at": "2026-12-04T06:00:00Z"}, "prs": []}], "topic_status": [], "turns": [{"turn": 0, "at": "2026-12-04T05:00:00Z", "headline": "Survey corpus indexed", "summary": "", "flags": []}], "prs": {}},
-    "sessions/topics/2026/12/2026-12-04-aaaa1111.json": {"format": 7, "day": "2026-12-04", "short_id": "aaaa1111", "title": "Bottom panel watch tabs", "analyzed_at": "2026-12-04T09:58:00Z", "turn_count": 3, "agenda": [{"topic": "Bottom panel watch tabs", "kind": "improve", "turns": [0, 2], "at": "2026-12-04T09:00:00Z", "state": {"glyph": "⚖", "name": "Choice needed", "line": "⚖️ **Choice needed:** Put the Calls tab before Recent? Recommended: yes, because calls block work.", "at": "2026-12-04T09:41:00Z"}, "prs": []}], "topic_status": [{"topic": "Bottom panel watch tabs", "status": "open", "waits_on": "owner", "waiting": "the tab-order call"}], "turns": [{"turn": 0, "at": "2026-12-04T09:00:00Z", "headline": "FAB panel: Calls and Topics tabs proposed", "summary": "FAB panel: Calls and Topics tabs proposed", "flags": []}, {"turn": 1, "at": "2026-12-04T09:20:00Z", "headline": "Topics tab draws flagged preferences", "summary": "Topics tab draws flagged preferences", "flags": [{"quote": "Keep the panel light; no polling faster than Recent.", "stance": "like", "about": "a light, lazily loaded panel"}]}, {"turn": 2, "at": "2026-12-04T09:40:00Z", "headline": "Tab order filed as a user call", "summary": "Tab order filed as a user call", "flags": [{"quote": "Stat cards are noise here.", "stance": "dislike", "about": "stat cards in the panel"}]}], "prs": {"web-tools#1757": {"turns": [0], "merged": false, "closed": false, "threads": []}}},
+    "sessions/topics/2026/12/2026-12-04-aaaa1111.json": {"format": 7, "day": "2026-12-04", "short_id": "aaaa1111", "title": "Floor panel watch tabs", "analyzed_at": "2026-12-04T09:58:00Z", "turn_count": 3, "agenda": [{"topic": "Floor panel watch tabs", "kind": "improve", "turns": [0, 2], "at": "2026-12-04T09:00:00Z", "state": {"glyph": "⚖", "name": "Choice needed", "line": "⚖️ **Choice needed:** Put the Calls tab before Recent? Recommended: yes, because calls block work.", "at": "2026-12-04T09:41:00Z"}, "prs": []}], "topic_status": [{"topic": "Floor panel watch tabs", "status": "open", "waits_on": "owner", "waiting": "the tab-order call"}], "turns": [{"turn": 0, "at": "2026-12-04T09:00:00Z", "headline": "FAB panel: Calls and Topics tabs proposed", "summary": "FAB panel: Calls and Topics tabs proposed", "flags": []}, {"turn": 1, "at": "2026-12-04T09:20:00Z", "headline": "Topics tab draws flagged preferences", "summary": "Topics tab draws flagged preferences", "flags": [{"quote": "Keep the panel light; no polling faster than Recent.", "stance": "like", "about": "a light, lazily loaded panel"}]}, {"turn": 2, "at": "2026-12-04T09:40:00Z", "headline": "Tab order filed as a user call", "summary": "Tab order filed as a user call", "flags": [{"quote": "Stat cards are noise here.", "stance": "dislike", "about": "stat cards in the panel"}]}], "prs": {"web-tools#1757": {"turns": [0], "merged": false, "closed": false, "threads": []}}},
     "sessions/topics/2026/12/2026-12-03-bbbb2222.json": {"format": 7, "day": "2026-12-03", "short_id": "bbbb2222", "title": "Glossary rows for panel terms", "analyzed_at": "2026-12-04T09:58:00Z", "turn_count": 2, "agenda": [{"topic": "Glossary rows for panel terms", "kind": "improve", "turns": [0, 1], "at": "2026-12-03T21:00:00Z", "state": {"glyph": "✍", "name": "Sign-off needed", "line": "✍️ **Sign-off needed:** Apply 2 edits to docs/glossary.md?", "at": "2026-12-04T08:06:00Z"}, "prs": []}], "topic_status": [{"topic": "Glossary rows for panel terms", "status": "open", "waits_on": "owner", "waiting": "sign-off on the glossary edits"}], "turns": [{"turn": 0, "at": "2026-12-03T21:00:00Z", "headline": "Glossary: two rows drafted", "summary": "Glossary: two rows drafted", "flags": [{"quote": "Use the standard term, not our shorthand.", "stance": "like", "about": "standard terminology in the glossary"}]}, {"turn": 1, "at": "2026-12-04T08:00:00Z", "headline": "Glossary edits filed for sign-off", "summary": "Glossary edits filed for sign-off", "flags": []}], "prs": {"web-tools#1583": {"turns": [0], "merged": false, "closed": false, "threads": []}}},
     "sessions/topics/2026/12/2026-12-03-cccc3333.json": {"format": 7, "day": "2026-12-03", "short_id": "cccc3333", "title": "Thumbnail refresh", "analyzed_at": "2026-12-04T09:58:00Z", "turn_count": 2, "agenda": [{"topic": "Thumbnail refresh", "kind": "improve", "turns": [0, 1], "at": "2026-12-03T20:00:00Z", "state": {"glyph": "🟢", "name": "Ready to merge", "line": "🟢 **Ready to merge:** web-tools#1790 refreshes 4 thumbnails.", "at": "2026-12-03T22:14:00Z"}, "prs": []}], "topic_status": [{"topic": "Thumbnail refresh", "status": "done"}], "turns": [{"turn": 0, "at": "2026-12-03T20:00:00Z", "headline": "Thumbnails regenerated for changed pages", "summary": "Thumbnails regenerated for changed pages", "flags": []}, {"turn": 1, "at": "2026-12-03T22:10:00Z", "headline": "PR opened and checks green", "summary": "PR opened and checks green", "flags": []}], "prs": {"web-tools#1579": {"turns": [0], "merged": false, "closed": false, "threads": []}}},
   },
@@ -125,13 +123,12 @@ export default async (page) => {
   });
 
   await page.waitForFunction(() => document.querySelector('[x-data^="fab("]') && window.Alpine, null, { timeout: 15000 });
-  await page.evaluate(([t, follow, dock, pct]) => {
+  await page.evaluate(([t, dock, pct]) => {
     try { localStorage.setItem('ghToken', 'FIXTURE'); } catch (e) {}
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    if (follow) d.recentFollow = follow;
-    if (dock) d.loadFront(); else d.openBottom(t);
+    if (dock) d.loadFront(); else d.openFloor(t);
     if (pct) d.bottomPct = pct;
-  }, [tab, process.env.WATCH_FOLLOW || '', !!process.env.WATCH_DOCK, +process.env.WATCH_PCT || 0]);
+  }, [tab, !!process.env.WATCH_DOCK, +process.env.WATCH_PCT || 0]);
   await page.waitForFunction((t) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
     if (t === 'calls') return d.callsAt || d.callsError;

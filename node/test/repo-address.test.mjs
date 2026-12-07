@@ -247,7 +247,7 @@ test('fromPaste declines everything a caller should treat as content', () => {
     'just some prose',
     'a/b:c.md\nd/e:f.md',                       // multi-line is a block of refs
     'mehrlander/home',                          // a repo names no file
-    'https://github.com/mehrlander/home/blob/main/a.md',   // not a toss
+    'https://github.com/example/notes/blob/main/a.md',   // not a toss
     'https://mehrlander.github.io/web-tools/app/?app=budget-drs#data=sub_packages',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gz=H4sIA',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html',

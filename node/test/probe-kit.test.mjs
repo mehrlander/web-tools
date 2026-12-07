@@ -216,7 +216,7 @@ test('only ?probe=on or ?probe=1 arms it, and with no host it draws nothing', ()
 });
 
 test('a caller can host the reading in an element of another document, and take it down again', () => {
-  // The FAB's bottom panel lives in the toss shell's document while the probe
+  // The FAB's floor panel lives in the toss shell's document while the probe
   // runs in the subject frame's realm, so the host is an element of a second
   // same-origin document, and the box and its stylesheet have to go there.
   const w = boot({ search: '?probe=on' });

@@ -299,7 +299,11 @@ test('the two sub-tab encodings, counted', () => {
   // catalog's dimensions as facets.
   // 61 to 62 on 2026-12-04: Walkthroughs (?view=looks) became the Rendered
   // view's Walkthroughs tab, beside its default By page.
-  assert.equal(params, 62, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 62 to 63 on 2026-12-06: the Docs view took Held and Documents, and the
+  // Map gave up its Docs Inventory (?tab=docs), now Documents.
+  // 63 to 61 on 2026-12-06: the Docs view's Held and Documents became one
+  // list, Held a filter in its toolbar.
+  assert.equal(params, 61, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
