@@ -1,7 +1,7 @@
 // alpineComponents/docs-held.js, a held row's marks (2026-12-07): the size
 // bar on the list's scale with a call's words out and in where each edit
-// sits, the sessions mark and the sessions it opens under its row, the three
-// row layouts on trial (&rows=a|b|c), and the landed count that replaced the Stale hourglass, its
+// sits, the sessions mark and the sessions it opens under its row, and the
+// landed count that replaced the Stale hourglass, its
 // test run against main's text and kept per browser against the index's blob
 // sha.
 import test from 'node:test';
@@ -169,38 +169,17 @@ test('the size bar: main\'s words on the list\'s scale, a call\'s words out and 
   assert.equal(rowEl('c1').querySelector('[data-docs-size] > span:last-child').style.display, 'none', 'a held row\'s count is in the tip');
 });
 
-test('the row layouts on trial: each draws every row with the same marks; an unknown one falls back', async () => {
-  const mount = async (v) => {
-    const host = window.document.createElement('div');
-    host.setAttribute('x-data', 'docsHeld(window.cfgRows)');
-    window.cfgRows = { ...window.cfg, rows: () => v };
-    window.document.body.append(host);
-    Alpine.initTree(host);
-    const d = Alpine.$data(host);
-    for (let i = 0; i < 100 && (d.loading || !host.querySelector('[data-docs-row="c1"] [data-docs-size]')); i++) await tick();
-    await tick();
-    return [host, d];
-  };
-  assert.deepEqual(Array.from(window.DocsHeld.LOOKS), ['a', 'b', 'c']);
-  for (const v of ['a', 'b', 'c', 'zz']) {
-    const [host, d] = await mount(v);
-    const look = v === 'zz' ? 'a' : v;
-    assert.equal(d.look, look);
-    const rows = host.querySelectorAll('[data-docs-row]');
-    assert.equal(rows.length, data.shown.length, look + ': every row');
-    for (const r of rows) {
-      assert.equal(r.dataset.rows, look);
-      assert.equal(r.querySelectorAll('[data-docs-size]').length, 1, look + ': one size bar a row');
-      assert.equal(r.querySelectorAll('[data-docs-sessions]').length, 1, look + ': one sessions mark a row');
-      assert.equal(r.querySelectorAll('[data-part="title"]').length, 1);
-      const t = r.querySelector('[data-part="title"]');
-      assert.equal(t.textContent.trim(), t.querySelector('[data-docs-name]').textContent.trim(), look + ': no branch beside the name');
-      assert.equal(r.querySelector('[data-docs-flag="offbranch"], [data-docs-flag="double"]'), null, look + ': no offbranch or double flag');
-    }
-    const c1 = host.querySelector('[data-docs-row="c1"]');
-    assert.equal(c1.querySelector('[data-docs-landed]').textContent.trim(), '2', look + ': the landed count');
-    const marks = c1.querySelectorAll('[data-docs-sessions] svg').length;
-    assert.equal(marks, { a: 3, b: 3, c: 1 }[look], look + ': marks side by side, one per assistant, or the row\'s own in a disc');
-    Alpine.destroyTree(host); host.remove();
+test('every row draws the same marks once: one size bar, one sessions mark, the name alone, the landed count', async () => {
+  const rows = el.querySelectorAll('[data-docs-row]');
+  assert.equal(rows.length, data.shown.length, 'every row');
+  for (const r of rows) {
+    assert.equal(r.querySelectorAll('[data-docs-size]').length, 1, 'one size bar a row');
+    assert.equal(r.querySelectorAll('[data-docs-sessions]').length, 1, 'one sessions mark a row');
+    const t = r.querySelector('[data-part="title"]');
+    assert.equal(t.textContent.trim(), t.querySelector('[data-docs-name]').textContent.trim(), 'no branch beside the name');
+    assert.equal(r.querySelector('[data-docs-flag="offbranch"], [data-docs-flag="double"]'), null, 'no offbranch or double flag');
   }
+  const c1 = el.querySelector('[data-docs-row="c1"]');
+  assert.equal(c1.querySelector('[data-docs-landed]').textContent.trim(), '2', 'the landed count');
+  assert.equal(c1.querySelectorAll('[data-docs-sessions] svg').length, 3, 'one mark per assistant');
 });
