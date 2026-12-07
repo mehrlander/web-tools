@@ -18,7 +18,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -49,7 +50,7 @@ test('the default skill\'s vendored docs match docs/', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'vendor-docs --check failed');
 });
 
-test('docs/house-policies.md and skills/peeves/peeves.md match their lists', () => {
+test('docs/house-policies.md matches its list', () => {
   const r = check(['node/build/lists-md.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'lists-md --check failed');
 });
@@ -59,7 +60,7 @@ test('the h plugin\'s skills match docs/house-policies.md', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'policy-skills --check failed');
 });
 
-test('skills/peeves/peeves.csv matches skills/peeves/peeves.md', () => {
+test('skills/peeves/peeves.csv matches lists/peeves.json', () => {
   const r = check(['node/build/peeves-csv.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'peeves-csv --check failed');
 });
@@ -122,11 +123,51 @@ test('data/comments/web-tools.json matches the comment blocks in the code', () =
 });
 
 
+function trackerFixture() {
+  const root = mkdtempSync(join(os.tmpdir(), 'tracker-board-'));
+  const tasksDir = join(root, 'tracker', 'tasks');
+  mkdirSync(tasksDir, { recursive: true });
+  writeFileSync(join(tasksDir, 'sample-a-111111.md'), `---
+id: sample-a-111111
+title: Sample task A
+status: in-progress
+project: sessions
+opened: 2026-11-01
+session: gemini/sample
+priority: high
+---
+# Sample task A
+
+- 2026-11-01: Opened.
+`);
+  writeFileSync(join(tasksDir, 'sample-b-222222.md'), `---
+id: sample-b-222222
+title: Sample task B
+status: done
+opened: 2026-10-20
+closed: 2026-10-25
+---
+# Sample task B
+
+- 2026-10-25: Done.
+`);
+  return root;
+}
+
 test('the tracker board matches tracker/tasks/', () => {
-  const r = spawnSync('python3',
-    ['skills/tasks/build-board.py', 'tracker/tasks', 'tracker/board.md', '--check'],
-    { cwd: repoRoot, encoding: 'utf8' });
-  assert.equal(r.status, 0, (r.stderr || '').trim() || 'build-board --check failed');
+  const root = trackerFixture();
+  try {
+    const gen = spawnSync('python3',
+      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md'],
+      { cwd: root, encoding: 'utf8' });
+    assert.equal(gen.status, 0, (gen.stderr || '').trim() || 'build-board failed');
+    const r = spawnSync('python3',
+      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md', '--check'],
+      { cwd: root, encoding: 'utf8' });
+    assert.equal(r.status, 0, (r.stderr || '').trim() || 'build-board --check failed');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // Determinism is the property the check above depends on, so assert it directly
@@ -134,16 +175,21 @@ test('the tracker board matches tracker/tasks/', () => {
 // must produce identical bytes. A nondeterministic generator makes this gate
 // test flaky rather than false, which is the harder failure to diagnose.
 test('the board generator is byte-deterministic', () => {
-  const run = () => spawnSync('python3',
-    ['skills/tasks/build-board.py', 'tracker/tasks', 'tracker/board.md'],
-    { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, PYTHONHASHSEED: 'random' } });
-  // Both CSV projections, since the fixed column order and the tag sort are
-  // separate guarantees and either could drift alone.
-  const read = () => ['tracker/board.csv', 'tracker/board-tags.csv']
-    .map(f => readFileSync(join(repoRoot, f), 'utf8')).join('\n\0\n');
-  run(); const first = read();
-  run(); const second = read();
-  assert.equal(second, first, 'build-board.py emitted different bytes for identical input');
+  const root = trackerFixture();
+  try {
+    const run = () => spawnSync('python3',
+      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md'],
+      { cwd: root, encoding: 'utf8', env: { ...process.env, PYTHONHASHSEED: 'random' } });
+    // Both CSV projections, since the fixed column order and the tag sort are
+    // separate guarantees and either could drift alone.
+    const read = () => ['tracker/board.csv', 'tracker/board-tags.csv']
+      .map(f => readFileSync(join(root, f), 'utf8')).join('\n\0\n');
+    run(); const first = read();
+    run(); const second = read();
+    assert.equal(second, first, 'build-board.py emitted different bytes for identical input');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // The plugin carries its own copies of the two conventions docs so that

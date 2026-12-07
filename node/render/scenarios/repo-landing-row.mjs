@@ -29,10 +29,10 @@ const CONFIG = {
 };
 
 export default async (page) => {
-  await page.waitForFunction(() => window.__shell && window.Alpine, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__app && window.Alpine, null, { timeout: 15000 });
 
   const ok = await page.evaluate(async (config) => {
-    const S = window.__shell;
+    const S = window.__app;
     if (!S || !window.Alpine) return 'no shell';
     await S.ensureBrowser('mehrlander/web-tools', '');
     S.goLanding();

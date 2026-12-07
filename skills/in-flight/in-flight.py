@@ -309,7 +309,7 @@ def find_task_dirs(repo):
 
 
 def parse_frontmatter(text):
-    """The TRACKER.md parser contract: a leading --- block of flat key: value
+    """The skills/tasks/SKILL.md parser contract: a leading --- block of flat key: value
     scalars, split on the first colon. Malformed input degrades to fewer keys,
     never to an exception, because task files arrive from channels that never
     ran a YAML validator."""
@@ -338,7 +338,7 @@ TASK_PATH_RE = re.compile(r'(?:^|/)tracker/tasks/[^/]+\.md$')
 def base_task_files(repo, base):
     """Task file paths as the BASE branch has them.
 
-    Tracker state lives on the base branch by design (see TRACKER.md): that is
+    Tracker state lives on the base branch by design (see skills/tasks/SKILL.md): that is
     what makes it the one place every session checks. Reading the working tree
     instead reads whatever the checked-out branch happens to carry, which is
     stale the moment another session commits a task to base, and which reports a
@@ -350,28 +350,61 @@ def base_task_files(repo, base):
     return sorted(p for p in out.split('\n') if p and TASK_PATH_RE.search(p))
 
 
+def sibling_private_repo(repo):
+    """Sibling web-tools-private checkout when scanning web-tools after tracker/ moved."""
+    slug = repo_slug(repo)
+    name = os.path.basename(os.path.abspath(repo))
+    if slug != 'mehrlander/web-tools' and not (name == 'web-tools' or (name.startswith('web-tools-') and not name.startswith('web-tools-private'))):
+        return None
+    parent = os.path.dirname(os.path.abspath(repo))
+    for cand in (
+        os.path.join(parent, 'web-tools-private', 'main'),
+        os.path.join(parent, 'web-tools-private-main'),
+        os.path.join(parent, 'web-tools-private'),
+    ):
+        if is_repo(cand):
+            return cand
+    return None
+
+
 def read_claims(repo, base, worktree=False):
     """Tasks marked in-progress, across every tracker in the repo.
 
     Reads the base branch unless `worktree` is set or the base carries no
     tracker at all (an unadopted repo, or a task dir that only exists on this
     branch), in which case the checked-out files are the only source there is.
+    For web-tools after tracker/ moved to web-tools-private, falls back to a
+    sibling web-tools-private checkout when present.
     """
     claims, total = [], 0
+    task_repo, task_base = repo, base
     source = 'base'
-    files = [] if worktree else base_task_files(repo, base)
+    files = [] if worktree else base_task_files(task_repo, task_base)
     if not files:
-        source = 'worktree'
-        files = [os.path.relpath(os.path.join(d, fn), repo)
-                 for d in find_task_dirs(repo)
-                 for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
+        local_dirs = find_task_dirs(task_repo)
+        if local_dirs:
+            source = 'worktree'
+            files = [os.path.relpath(os.path.join(d, fn), task_repo)
+                     for d in local_dirs
+                     for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
+        else:
+            priv = sibling_private_repo(repo)
+            if priv:
+                task_repo = priv
+                task_base = default_base(priv)
+                files = [] if worktree else base_task_files(task_repo, task_base)
+                if not files:
+                    source = 'worktree'
+                    files = [os.path.relpath(os.path.join(d, fn), task_repo)
+                             for d in find_task_dirs(task_repo)
+                             for fn in sorted(os.listdir(d)) if fn.endswith('.md')]
 
     for path in files:
         if source == 'base':
-            text = git(repo, 'show', f'{base}:{path}')
+            text = git(task_repo, 'show', f'{task_base}:{path}')
         else:
             try:
-                with open(os.path.join(repo, path), encoding='utf-8', errors='replace') as fh:
+                with open(os.path.join(task_repo, path), encoding='utf-8', errors='replace') as fh:
                     text = fh.read(8192)
             except OSError:
                 continue

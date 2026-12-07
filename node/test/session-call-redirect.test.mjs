@@ -79,19 +79,19 @@ test('an address naming a call goes to the Calls view on its tab, at the call, h
   const d = mountAt('id=c0ffee01&user-call=size');
   assert.ok(await until(() => went().length > 0), 'the page leaves');
   assert.equal(d().calls.length, 2);
-  assert.deepEqual(went(), ['../app/?view=calls&tab=decision&call=c0ffee01-size&session=c0ffee01']);
+  assert.deepEqual(went(), ['../app/?view=calls&tab=decision&item=c0ffee01-size&session=c0ffee01']);
 });
 
 test('a documentation call lands on Docs, and the name may be the whole id or the older `call` key', async () => {
   const d = mountAt('id=c0ffee01&call=c0ffee01-readme');
   assert.ok(await until(() => !!d()._leftFor));
-  assert.deepEqual([d()._leftFor], ['../app/?view=calls&tab=docs&call=c0ffee01-readme&session=c0ffee01']);
+  assert.deepEqual([d()._leftFor], ['../app/?view=docs&item=c0ffee01-readme&session=c0ffee01']);
 });
 
 test('a call the store no longer holds still goes to the view, which picks its tab', async () => {
   const d = mountAt('id=c0ffee01&user-call=gone');
   assert.ok(await until(() => !!d()._leftFor));
-  assert.deepEqual([d()._leftFor], ['../app/?view=calls&call=c0ffee01-gone&session=c0ffee01']);
+  assert.deepEqual([d()._leftFor], ['../app/?view=calls&item=c0ffee01-gone&session=c0ffee01']);
 });
 
 test('a lent slide, as the app mounts one, and an address naming no call stay', async () => {

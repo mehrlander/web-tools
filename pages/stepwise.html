@@ -65,7 +65,7 @@
   A comment's `peeve` is an id in web-tools skills/peeves/peeves.csv, read at the
   #gh= ref when the payload is web-tools' own and from main otherwise; its pill
   carries the peeve's name and sentence as a title-tip (kits/title-tip.js) and
-  links to the entry in skills/peeves/peeves.md. The proxy, the owner-proxy
+  links to the entry on the Web Tools Map's Peeves tab. The proxy, the owner-proxy
   agent, reviews beside the critic and usually cites no peeve.
 
   Addresses, as pages/idea-board.html reads them: #gh=owner/repo[@ref]:path
@@ -163,9 +163,10 @@ document.addEventListener('alpine:init', () => {
     return { roster, turns };
   };
   const review = c => (c?.by === 'proxy' ? BY.proxy : BY.critic);
-  // A peeve's heading anchor in skills/peeves/peeves.md, by GitHub's rule
-  // over its "### Name · `P29`" heading.
-  const peeveAnchor = (id, name) => (name + ' · ' + id).toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
+  // A peeve's entry on the Web Tools Map's Peeves tab, at the ref the list
+  // was read at.
+  const peeveHref = (id, ref) => 'https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves&peeve='
+    + encodeURIComponent(id) + (ref && ref !== 'main' ? '&use=' + encodeURIComponent(ref) : '');
   const by = s => BY[s?.by] || BY.session;
   const STAGES = [
     { k: 'request', label: 'Request', icon: 'ph-chat-circle-text' },
@@ -532,7 +533,7 @@ document.addEventListener('alpine:init', () => {
       return { el: card, host };
     },
     // A peeve id as a pill: its name and sentence as a title-tip, and a link
-    // to its entry in skills/peeves/peeves.md.
+    // to its entry on the Map's Peeves tab.
     peevePill(id) {
       const wrap = h('span', 'inline-flex items-center gap-0.5');
       const pill = h('span', 'badge badge-sm badge-outline font-mono', id);
@@ -542,9 +543,9 @@ document.addEventListener('alpine:init', () => {
         pill.dataset.titleTip = p.peeve;
         pill.tabIndex = 0;
         const a = h('a', 'btn btn-ghost btn-xs btn-square');
-        a.href = window.RepoAddress.github.blob('mehrlander/web-tools', this.peeveRef, 'skills/peeves/peeves.md') + '#' + peeveAnchor(id, p.name);
+        a.href = peeveHref(id, this.peeveRef);
         a.target = '_blank'; a.rel = 'noopener';
-        a.setAttribute('aria-label', `${id} ${p.name} in peeves.md`);
+        a.setAttribute('aria-label', `${id} ${p.name} in the Peeves tab`);
         a.append(icon('ph-arrow-square-out'));
         wrap.append(pill, a);
       } else wrap.append(pill);

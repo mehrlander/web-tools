@@ -72,7 +72,7 @@ const { window } = makeWindow({
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
 window.Element.prototype.scrollIntoView = function(){};   // jsdom has none
-window.__shell = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
+window.__app = { REGISTRY_REPO: 'me/registry', hasToken: () => true, crawlProgress: {}, crawlChecking: {} };
 
 const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
@@ -163,7 +163,7 @@ test('the row links the export where it lives, not into the registry', () => {
   // path shown is the path in that repo.
   assert.equal(data.titles.repo, 'mehrlander/chat-histories');
   assert.equal(data.titlesGh(),
-    'https://github.com/mehrlander/chat-histories/blob/main/' + SESSIONS.titlesFrom);
+    'https://github.com/' + data.titles.repo + '/blob/main/' + SESSIONS.titlesFrom);
 });
 
 test('the row sits with Sessions, which is where the hand-off lands', async () => {

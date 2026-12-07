@@ -27,7 +27,7 @@ const { window } = makeWindow({ html: `<!doctype html><html><body><div id="w" x-
 window.TOKEN = 'tkn';
 // jsdom has no CSS.escape; the view uses it to find the selected row.
 window.CSS = globalThis.CSS = { escape: (x) => String(x).replace(/["\\]/g, '\\$&') };
-window.__shell = { waitingCount: 2 };
+window.__app = { waitingCount: 2 };
 // The store's short-id index: a row is [short, at, ask, claude.ai session id].
 const MENU = { recent: [['aaaa1111', '2026-10-06T06:00:00Z', 'ask', 'session_01AAA']], branches: {} };
 // GitHub as the header and the since-filed counts read it. The call's PR is a
@@ -153,7 +153,7 @@ test('the second tap writes Merge beside the call and comments it on the PR', as
   assert.deepEqual({ ...a.pr }, { slug: 'acme/widget', n: '7' });
   assert.match(a.comment, /Answer: \*\*Merge\*\*/, 'the comment wakes the session watching the PR');
   assert.ok(!data.openCalls.some(c => c.id === 's1-merge-7'), 'the call leaves the open list');
-  assert.equal(window.__shell.waitingCount, 1);
+  assert.equal(window.__app.waitingCount, 1);
 });
 
 test('a merge card\'s body holds what ships, what stays loose and the effect, and no material twice', async () => {
@@ -226,18 +226,21 @@ test('an unknown mergeability is read once more, past the cache, while GitHub wo
   assert.equal(data.mergeTip(c), 'Conflicts with main.', 'a decision\'s PR is a material: no promise about what Merge does');
 });
 
-test('the call in view rides in the address, so a reload lands back on it', async () => {
-  const [merge, decision] = CALLS, was = [merge.open, decision.open, data.picked.decision];
+test('the call in view rides in the address, so a reload lands back on it, once the reader has moved', async () => {
+  const [merge, decision] = CALLS, was = [merge.open, decision.open, data.picked.decision, data.moved];
   merge.open = true; decision.open = true;
-  window.__shell.view = 'calls';
-  const call = () => new URL(window.location.href).searchParams.get('call');
-  pick('s1-merge-7'); await until(() => call() === 's1-merge-7');
-  assert.equal(call(), 's1-merge-7');
+  window.__app.view = 'calls';
+  const call = () => new URL(window.location.href).searchParams.get('item');
+  data.moved = false;
+  pick('s1-merge-7'); await tick(40);
+  assert.equal(call(), null, 'a row the view selects on its own leaves the address bare');
+  data.pickRow('s1-merge-7'); await until(() => call() === 's1-merge-7');
+  assert.equal(call(), 's1-merge-7', 'a tap on the row selected already names it');
   pick('s1-close-two'); await until(() => call() === 's1-close-two');
   assert.equal(call(), 's1-close-two', 'it follows the selection');
-  assert.equal(window.__shell.waitingCall, 's1-close-two', 'the shell stamps it on its own navigations too');
-  [merge.open, decision.open, data.picked.decision] = was;
-  delete window.__shell.view;
+  assert.equal(window.__app.waitingCall, 's1-close-two', 'the shell stamps it on its own navigations too');
+  [merge.open, decision.open, data.picked.decision, data.moved] = was;
+  delete window.__app.view;
 });
 
 test('the expander opens the deck takeover on the row in view, the status at the head of each card and the answers at its foot', async () => {
@@ -287,7 +290,7 @@ test('a merge card opens its branch in Activity\'s takeover, from the container 
   pick(merge.id);
   await data.readFacts(merge, true);
   const opened = [];
-  window.__shell.openBranchSpec = (repo, name) => { opened.push(repo + '@' + name); return true; };
+  window.__app.openBranchSpec = (repo, name) => { opened.push(repo + '@' + name); return true; };
   const btn = () => head().querySelector('[data-waiting-branch]');
   await until(() => btn() && btn().style.display !== 'none');
   assert.equal(btn().dataset.titleTip, 'claude/spend', 'the tip names the branch');
@@ -314,14 +317,14 @@ test('a merge whose PR already merged is settled: out of the count, last in the 
   data.tab = 'merge';
   await until(() => el.querySelector('[data-waiting-settled-label]')?.style.display !== 'none');
   assert.deepEqual(data.waitingCalls.map((c) => c.id), ['s1-close-two'], 'only the decision waits');
-  assert.equal(window.__shell.waitingCount, 1, 'the badge counts what waits');
+  assert.equal(window.__app.waitingCount, 1, 'the badge counts what waits');
   assert.deepEqual(Array.from(data.listCalls, (c) => c.id), ['s1-close-two', 's1-merge-7'], 'the settled call sorts last');
   assert.match(data.callLine(merge), /^Claude · merged on GitHub · /);
   assert.equal(data.whoTip(merge), 'Filed by session aaaa1111: "ask"', 'the line names the filing session by its first ask');
   assert.equal(data.whoTip(decision), 'Filed by session bbbb2222', 'a session the index does not hold is named by its id');
   data.facts[merge.id] = { ...data.facts[merge.id], state: 'open' };
   data.syncCount();
-  assert.equal(window.__shell.waitingCount, 2);
+  assert.equal(window.__app.waitingCount, 2);
 });
 
 test('a call says what sort it is: its name in the row, its shape atop the card, and each dependency checked', async () => {
@@ -371,8 +374,8 @@ test('a task link opens the task file at its ref, drawn as a task and named by i
   const { window: w2 } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
   await startAlpine(w2, ['lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']);
   const L = w2.UserCallForm.linkOf;
-  const t = L({ kind: 'task', ref: 'mehrlander/home:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md' });
-  assert.equal(t.href, 'https://github.com/mehrlander/home/blob/main/projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md');
+  const t = L({ kind: 'task', ref: 'example/notes:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md' });
+  assert.equal(t.href, 'https://github.com/example/notes/blob/main/projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md');
   assert.equal(t.label, 'grid-membership-cv0o2a');
   assert.equal(t.icon, 'ph-list-checks');
   assert.equal(t.kind, 'task');
@@ -385,12 +388,12 @@ test('an address naming a call opens Waiting on it, and the address then follows
   const [merge, decision] = CALLS;
   merge.open = true; decision.open = true;
   data.setTab('merge');
-  window.__shell.waitingCall = 's1-close-two';
+  window.__app.waitingCall = 's1-close-two';
   window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-call', { detail: { id: 's1-close-two' } }));
   assert.equal(data.tab, 'decision', 'the Decisions tab, the call\'s kind');
   assert.equal(data.picked.decision, 's1-close-two', 'on that call');
-  await until(() => window.__shell.waitingCall === 's1-close-two');
-  assert.equal(window.__shell.waitingCall, 's1-close-two', 'kept as the call in view, never a stale one');
+  await until(() => window.__app.waitingCall === 's1-close-two');
+  assert.equal(window.__app.waitingCall, 's1-close-two', 'kept as the call in view, never a stale one');
   data.focusCall('no-such-call');
   assert.equal(data.picked.decision, 's1-close-two', 'an unknown id moves nothing');
 });
@@ -503,11 +506,11 @@ test('a session filter keeps one session\'s calls in every tab, under a chip tha
     assert.equal(JSON.stringify(data.tabs.map((t) => [t.key, t.n]).filter(([k]) => k !== 'docs')), '[["decision",1],["merge",0]]');
     assert.equal(chip().querySelector('[data-waiting-session-link]').getAttribute('href'), '../pages/session.html#id=cafe0001');
     assert.ok(!chip().querySelector('[data-waiting-session-link]').target, 'the same tab');
-    window.__shell.waitingSession = 'cafe0001';
+    window.__app.waitingSession = 'cafe0001';
     chip().querySelector('[data-waiting-session-clear]').click();
     await until(() => chip().style.display === 'none');
     assert.equal(data.session, '');
-    assert.equal(window.__shell.waitingSession, '', 'the address drops it too');
+    assert.equal(window.__app.waitingSession, '', 'the address drops it too');
     assert.equal(data.openCalls.length, all);
   } finally { data.calls = keep; data.session = ''; }
 });

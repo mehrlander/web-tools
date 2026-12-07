@@ -81,20 +81,6 @@ pages,title,computed,node/build/pages-index.mjs,value,column,yes,,,value,"the pa
 pages,note,recorded,,counted,column,yes,,,value,"the one-line blurb, written in the NOTES map of node/build/pages-index.mjs and copied here on each run; edit it there"
 pages,thumb,computed,node/build/pages-index.mjs,value,column,yes,,,locator,"the committed screenshot path; refreshed once per session, never by the commit hook"
 pages,code,computed,node/build/pages-index.mjs,value,column,yes,,,locator,the GitHub blob URL for the page source
-tracker-tasks,title,computed,skills/tasks/build-board.py,value,column,yes,,,value,"the task's short imperative, read from its frontmatter"
-tracker-tasks,status,computed,skills/tasks/build-board.py,value,column,yes,backlog;in-progress;blocked;done;dormant,,label,where the task sits. Domain owned by docs/TRACKER.md
-tracker-tasks,opened,computed,skills/tasks/build-board.py,value,column,yes,,,value,the date the task was filed
-tracker-tasks,closed,computed,skills/tasks/build-board.py,none,column,yes,,,value,"the date it was completed; absent while open, which is not a blank to count"
-tracker-tasks,file,computed,skills/tasks/build-board.py,value,column,yes,,,locator,the task file this row is derived from
-tracker-tasks,href,computed,skills/tasks/build-board.py,value,column,yes,,,locator,the blob URL the board and the caption link to
-tracker-tasks,lastActivity,computed,skills/tasks/build-board.py,counted,column,yes,,,value,"the date of the newest progress-log line. Blank on a task filed without one, which the board generator allows and the tasks template does not produce; the blank is the honest reading of 'filed, nothing logged yet' and is worth counting"
-tracker-tasks,logEntries,computed,skills/tasks/build-board.py,value,column,yes,,,label,how many progress-log lines the task carries
-tracker-tasks,session,computed,skills/tasks/build-board.py,none,column,yes,,,value,"the branch that owns the task while it is in progress, or completed it"
-tracker-tasks,project,computed,skills/tasks/build-board.py,none,column,yes,,,label,"the workspace a task belongs to, where the repo scopes them"
-tracker-tasks,size,computed,skills/tasks/build-board.py,none,column,yes,XS;S;M;L;XL;?,,label,"effort calibrated to the session. Domain owned by docs/TRACKER.md; optional by design, and carried on a minority of tasks"
-tracker-tasks,depends-on,computed,skills/tasks/build-board.py,none,column,yes,,tracker-tasks,value,"the task ids this one waits on, comma separated; absent means none. Replaced `track` on 2026-08-23"
-tracker-tasks,awaiting,computed,skills/tasks/build-board.py,none,column,yes,,,value,free text naming what is holding the task; cleared by hand
-tracker-tasks,blockedBy,computed,skills/tasks/build-board.py,none,column,yes,,,value,the task or condition a blocked row names
 routes-modes,form,recorded,,value,column,yes,,,value,"the address shape, e.g. #gz=<base64url of gzipped HTML>"
 routes-modes,carries,recorded,,value,column,yes,inline;reference,,label,whether the payload rides in the URL or is fetched
 routes-modes,trust,recorded,,value,column,yes,trusted;untrusted;n/a,,label,"how the renderer treats what arrives. n/a is the data route, which hands bytes to a viewer rather than executing a page, so the question does not arise"
@@ -131,6 +117,7 @@ showing-mechanisms,reaches,recorded,,none,column,yes,,,value,what it does show
 showing-mechanisms,misses,recorded,,value,column,yes,,,value,what it does not show
 showing-mechanisms,use,recorded,,value,column,yes,,,value,when to pick it
 showing-mechanisms,narrative,recorded,,none,column,yes,,,value,"the full account behind the short cells: how to address it, the conditions it holds under, and what was measured"
+routes-paste,gesture,recorded,,value,column,yes,paste;drop;both,,label,"which gesture the surface takes the thing by: a paste, a drop, or both"
 routes-paste,path,recorded,,none,column,yes,,,locator,"the file that implements the behavior; absent on the form-field row, which names a browser behavior rather than one of ours"
 routes-paste,recognizes,recorded,,value,column,yes,,,value,what the surface reads out of the clipboard and acts on
 routes-paste,becomes,recorded,,value,column,yes,,,value,what a recognized paste turns into there
@@ -181,8 +168,6 @@ manifest-fields,required,recorded,,none,column,yes,yes;no,,label,"whether a memb
 vocabularies,gloss,recorded,,value,column,yes,,,value,"what this one value means, in the terms a reader picking among them needs"
 vocabularies,label,recorded,,counted,column,yes,,,label,"the display name for this value, where it differs from the value itself"
 vocabularies,icon,recorded,,none,column,yes,,,value,the Phosphor icon the app shows beside this value
-tracker-tags,tag,computed,skills/tasks/build-board.py,value,column,yes,,,label,"the frontmatter key. Deliberately undeclared as a domain: the layer is open by design, so a closed set here would be the promotion TRACKER.md says to make in the generator instead"
-tracker-tags,value,computed,skills/tasks/build-board.py,value,column,yes,,,label,the scalar the task file gave that key
 aims-goals,key,recorded,,none,column,yes,,,id,"stable identifier, one word"
 aims-goals,name,recorded,,none,column,yes,,,value,the goal as a title
 aims-goals,gloss,recorded,,none,column,yes,,,value,the goal in one sentence
@@ -436,3 +421,15 @@ harness-limits,retired,recorded,,counted,column,yes,,,value,the date the limit w
 harness-limits,basis,recorded,,counted,column,yes,observed;documented,,label,"how the limit is known: measured in a session, or stated by the platform documentation"
 harness-limits,evidence,recorded,,value,column,yes,,,locator,where the observation is recorded
 harness-limits,prose,recorded,,counted,column,yes,,,locator,"the document that keeps the reasoning, workaround or incident a row cannot hold"
+new-material,merged,recorded,,value,column,yes,,,value,"the date the pull request merged, YYYY-MM-DD, from GitHub"
+new-material,line,recorded,,value,column,yes,,,value,"the pull request guide's ""What this PR does"" sentence, copied at merge; the same on every row of one pull request"
+new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry record in web-tools-private tracker/inquiries/ the change answers; blank where none does
+new-material,look,recorded,,counted,column,yes,,,locator,"a look link to the unit in the app, where one was made; blank otherwise"
+new-material,session,recorded,,value,column,yes,,,label,the Claude Code session id of the pull request's newest Claude-Session trailer
+new-material,confirmed,recorded,,value,column,yes,,,label,the id of the session that kept the row after reading the derived candidates
+hop-addresses,address,recorded,,value,column,yes,,,locator,"a representative address of the shape, relative to the site root: path, query and fragment as handed over, with fixture values that resolve from this checkout and a web-tools-private checkout beside it"
+hop-addresses,provenance,recorded,,value,column,yes,,,value,"what hands the address over: its glyph, the caption or skill that writes it, and whether it is still written or only still lands"
+hop-addresses,redirect,recorded,,value,column,yes,,,label,"when the page leaves its own address: none, never; load, before drawing, from the address alone; data, after reading data the address names; close, only when the reader closes the page's deck"
+hop-addresses,expect_loads,recorded,,value,column,yes,,,value,"the top-level document loads the address should cost, counting the first; the hop script flags a row that costs more"
+hop-addresses,expect_final,recorded,,value,column,yes,,,locator,"where the address should land, relative to the site root; compared on path and query, and on the fragment only when this names one"
+hop-addresses,note,recorded,,counted,column,yes,,,value,"the code that moves the reader, and when it fires; blank where the page never leaves"

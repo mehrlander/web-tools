@@ -1,6 +1,6 @@
 // tracker/assessments/ holds dated tracker-assessment records: authored
 // judgment about the tracker as a whole, anchored to a commit of main
-// (TRACKER.md, "The assessment record"). The tracker-assessment/1 contract is
+// (skills/tasks/SKILL.md, "Assessment"). The tracker-assessment/1 contract is
 // four required keys; every other section is authored and deliberately
 // unchecked, the record-level analogue of an open tag. So this gate holds only
 // the identity convention and the required keys. Nothing here checks that the
@@ -9,21 +9,22 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 
-const dir = path.join(repoRoot, 'tracker', 'assessments');
-const files = existsSync(dir) ? readdirSync(dir).sort() : [];
+const dir = privateDir('tracker/assessments');
+const skip = !dir && privateSkip('tracker/assessments');
+const files = dir ? readdirSync(dir).sort() : [];
 const record = (f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
 
-test('every assessment file is a dated .json, slug-suffixed only if needed', () => {
+test('every assessment file is a dated .json, slug-suffixed only if needed', { skip }, () => {
   for (const f of files)
     assert.match(f, /^\d{4}-\d{2}-\d{2}(-[a-z0-9][a-z0-9-]*)?\.json$/,
       `${f}: assessments are named YYYY-MM-DD[-slug].json`);
 });
 
-test('every assessment carries the tracker-assessment/1 required keys', () => {
+test('every assessment carries the tracker-assessment/1 required keys', { skip }, () => {
   for (const f of files) {
     const a = record(f);
     assert.equal(a.schema, 'tracker-assessment/1', `${f}: schema`);
@@ -39,7 +40,7 @@ test('every assessment carries the tracker-assessment/1 required keys', () => {
 // The filename is the handle and assessedAt is the timestamp; the two carrying
 // different dates would make the directory listing lie about when a judgment
 // was rendered.
-test('the filename date matches assessedAt', () => {
+test('the filename date matches assessedAt', { skip }, () => {
   for (const f of files)
     assert.equal(f.slice(0, 10), record(f).assessedAt.slice(0, 10), f);
 });

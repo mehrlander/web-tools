@@ -1,5 +1,5 @@
 process,target_repo,path_pattern,writer,sync_discipline,gloss
-tracker-state,all,"*/tracker/tasks/*.md, */tracker/board.*, trackers.md",session-web;session-local,immediate push on commit,"cross-session memory and backlog status, written through the tasks skill"
+tracker-state,all,"*/tracker/tasks/*.md, */tracker/board.*, trackers.md",session-web;session-local,immediate push on commit,"cross-session memory and backlog status, written through the tasks skill; web-tools's own tracker and inquiries live in web-tools-private (tracker/tasks/, tracker/inquiries/, tracker/board.*)"
 session-records,web-tools-private,"sessions/YYYY/MM/*.json",session-record,throttled push during session,"preserving ephemeral container transcripts, written by the on-stop hook with git plumbing"
 session-turns,web-tools-private,"sessions/activity/YYYY-MM-DD/*.json",session-activity,conditional push,"bounded Claude cloud prompt and response signals; tool reports at most every thirty seconds"
 personal-lists,web-tools-private,"lists/*.json",app-tap;session-web;session-local,immediate push,real-time personal capture

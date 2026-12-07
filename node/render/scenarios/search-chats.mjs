@@ -28,8 +28,8 @@ const HITS = [
 
 export default async function (page) {
   const ok = await page.evaluate((HITS) => {
-    if (!window.Alpine || !window.__shell || !window.EstateSearch) return 'no shell';
-    window.__shell.hasToken = () => true;
+    if (!window.Alpine || !window.__app || !window.EstateSearch) return 'no shell';
+    window.__app.hasToken = () => true;
     window.TOKEN = 'stub';
     window.chatArchive = window.chatArchive || {};
     window.EstateSearch = {

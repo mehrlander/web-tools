@@ -134,13 +134,13 @@ function fixtureGh({ token = '', failOnce = false, blobs = { [P.passages]: PASSA
   const calls = [];
   let shouldFail = failOnce;
   return {
-    repo: 'mehrlander/home', ref: 'main', calls,
+    repo: 'example/notes', ref: 'main', calls,
     get headers() { return token ? { Authorization: `Bearer ${token}` } : {}; },
     async get(path, options = {}) {
       calls.push({ path, options });
       if (path === P.passages && shouldFail) { shouldFail = false; const e = new Error('Not Found'); e.status = 404; throw e; }
       if (!(path in blobs)) { const e = new Error('Not Found'); e.status = 404; throw e; }
-      return { text: blobs[path], sha: sha(blobs[path]), size: blobs[path].length, url: `https://github.com/mehrlander/home/blob/main/${path}` };
+      return { text: blobs[path], sha: sha(blobs[path]), size: blobs[path].length, url: `https://github.com/example/notes/blob/main/${path}` };
     },
   };
 }
@@ -312,7 +312,7 @@ test('occurrences.json puts each original\'s files on its view, and absent is un
 });
 
 test('bases counts each basis from the rows: a run by its folder, rejections by the staging rule', async () => {
-  const RUN = 'https://github.com/mehrlander/home/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
+  const RUN = 'https://github.com/example/notes/blob/main/projects/text/runs/2026-09-27-doc-simplification/README.md';
   const row = (from, to, path, basis) => JSON.stringify({ from: ID[from], to: ID[to], repo: 'mehrlander/web-tools', path, basis });
   const proposals = [
     row('families', 'bill-section families', 'docs/a.md', RUN),
@@ -340,7 +340,7 @@ test('bases counts each basis from the rows: a run by its folder, rejections by 
   assert.equal(run.notes, 1);
   const pr = all.get(BASIS);
   assert.deepEqual([pr.run, pr.date, pr.proposals], ['', '', 1], 'a pull request basis is no run');
-  assert.equal(T.basisRun('https://github.com/mehrlander/home/blob/main/projects/text/runs/2026-09-27-doc-simplification-reconciliation/README.md').run,
+  assert.equal(T.basisRun('https://github.com/example/notes/blob/main/projects/text/runs/2026-09-27-doc-simplification-reconciliation/README.md').run,
     '2026-09-27-doc-simplification-reconciliation');
   assert.equal(T.basisRun(BASIS), null);
 });

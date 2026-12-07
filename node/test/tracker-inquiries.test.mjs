@@ -1,16 +1,18 @@
-// The inquiry record's contract in docs/TRACKER.md ("Inquiries"), made
+// The inquiry record's contract in skills/inquiries/SKILL.md, made
 // checkable. No generator reads tracker/inquiries/, so nothing else would
 // notice a file whose id drifts from its name, a status outside the set, or a
 // lead that is not a session id.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 
-const dir = path.join(repoRoot, 'tracker', 'inquiries');
-const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
+const dir = privateDir('tracker/inquiries');
+const skip = !dir && privateSkip('tracker/inquiries');
+const files = dir ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
 const STATUS = new Set(['draft', 'open', 'closed', 'dropped']);
 
 const front = (text) => {
@@ -20,7 +22,7 @@ const front = (text) => {
     .map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
 };
 
-test('every inquiry file meets the record contract', () => {
+test('every inquiry file meets the record contract', { skip }, () => {
   const bad = [];
   for (const f of files) {
     const text = readFileSync(path.join(dir, f), 'utf8');
@@ -40,7 +42,7 @@ test('every inquiry file meets the record contract', () => {
   assert.deepEqual(bad, []);
 });
 
-test('an inquiry initiative names a row of docs/aims-initiatives.csv', () => {
+test('an inquiry initiative names a row of docs/aims-initiatives.csv', { skip }, () => {
   const keys = new Set(readFileSync(path.join(repoRoot, 'docs/aims-initiatives.csv'), 'utf8')
     .split('\n').slice(1).map((l) => l.split(',')[0]).filter(Boolean));
   const bad = files.map((f) => [f, front(readFileSync(path.join(dir, f), 'utf8'))?.initiative])
