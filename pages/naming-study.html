@@ -723,7 +723,7 @@
 
   <div class="border-b border-base-300 bg-base-100" x-show="S && (view === 'cloud' || view === 'plot')">
     <div data-at="fields" class="[scrollbar-width:none] flex items-center gap-2.5 pr-4 pt-2.5 pb-1.5 overflow-x-auto whitespace-nowrap">
-      <span class="sticky left-0 z-10 self-stretch flex items-center shrink-0 w-[5.75rem] pl-4 bg-base-100 after:absolute after:left-full after:inset-y-0 after:w-4 after:bg-linear-to-r after:from-base-100 after:to-transparent text-xs font-semibold uppercase tracking-wide text-base-content/50">Filter</span>
+      <span class="sticky left-0 z-20 self-stretch -mt-2.5 -mb-1.5 flex items-center shrink-0 w-[5.75rem] pl-4 bg-base-100 after:absolute after:left-full after:inset-y-0 after:w-4 after:bg-linear-to-r after:from-base-100 after:to-transparent text-xs font-semibold uppercase tracking-wide text-base-content/50">Filter</span>
       <template x-for="f in S?.fields || []" :key="f.slug">
         <button class="relative btn btn-sm sm:btn-xs rounded-full px-2.5 cursor-pointer transition-shadow" @click="field = field === f.slug ? '' : f.slug" :data-title-tip="f.name"
                 :class="[field === f.slug ? 'btn-neutral' : 'btn-ghost border border-base-300', hotC && inField(hotC, f.slug) ? 'ring-2 ring-primary/60' : '']">
