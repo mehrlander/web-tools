@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 16 are named by CLAUDE.md,
-29 by a skill, 43 by a page or component. The remaining 51 are
+29 by a skill, 43 by a page or component. The remaining 52 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -34,6 +34,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`harness-limits.csv`](harness-limits.csv) — every limit observed in an assistant harness environment, with when it was recorded, last checked and retired
 - [`harness-tools.csv`](harness-tools.csv) — every tool each assistant harness offers the model, with the date it arrived and how that date was found
 - [`headless-vendoring.md`](headless-vendoring.md) *(orphan)* — building with CDN libraries and rendering headless where the CDNs are blocked
+- [`hop-addresses.csv`](hop-addresses.csv) *(orphan)* — the address shapes sessions hand the owner, where each should land and how many page loads it should cost
 - [`inbound.md`](inbound.md) *(measured, orphan)* — the inbound map: how work reaches a session, the push-versus-pull split across the estate's channels, and the one channel an outside agent can reach
 - [`ios-haptics.md`](ios-haptics.md) *(orphan)* — whether a web page can fire iPhone haptics on its own gesture: measured, and no
 - [`ios-sheet-drags.md`](ios-sheet-drags.md) — why a drag inside a sheet-presented in-app browser dismisses the sheet, and the two fixes, measured on device

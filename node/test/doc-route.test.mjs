@@ -342,6 +342,27 @@ test('the documentation test is governing-docs.py: research, generated files and
   } finally { s.done(); }
 });
 
+// A content repository declares its own documentation in .web-tools.json's
+// docs list; a bundle README marked write-once stays exempt inside it.
+test('a docs declaration in .web-tools.json makes its matches documentation, write-once still exempt', () => {
+  const manifest = JSON.stringify({ docs: [{ path: 'data/**/README.md', note: 'folder guides' },
+                                           { path: 'data/design/*.md' }] });
+  const s = sandbox({ seed: { '.web-tools.json': manifest,
+                              '.gitattributes': 'data/source/*/README.md edit=write-once\n',
+                              'data/sets/a/README.md': 'x', 'data/design/x.md': 'x',
+                              'data/source/b/README.md': 'x', 'data/design/x.txt': 'x',
+                              'notes/guide/README.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const denied = (rel) => s.hook(rel, rel).json?.permissionDecision === 'deny';
+    for (const rel of ['data/sets/a/README.md', 'data/design/x.md'])
+      assert.ok(denied(rel), `${rel} is documentation`);
+    for (const rel of ['notes/guide/README.md', 'data/source/b/README.md', 'data/design/x.txt'])
+      assert.ok(!denied(rel), `${rel} is not documentation`);
+    assert.match(s.run(['data/design/x.md']).out, /declared documentation \(data\/design\/\*\.md in \.web-tools\.json docs\)/);
+  } finally { s.done(); }
+});
+
 test('commit-consent refuses a document another branch holds, and the escape trailer passes it', () => {
   const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/docs': { [DOC]: 'y' } } });
   try {
