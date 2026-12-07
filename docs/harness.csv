@@ -193,6 +193,7 @@ node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot
 node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scenarios,31,driver,,no,yes,no
 node/render/scenarios/fab-floor-pills.mjs,,node/render/scenarios,71,driver,,no,no,no
 node/render/scenarios/fab-guide.mjs,the fab's Render tab seeded token-free so the guide pane renders,node/render/scenarios,144,driver,,no,no,no
+node/render/scenarios/fab-hosted-offref.mjs,,node/render/scenarios,54,driver,,no,no,no
 node/render/scenarios/fab-item-notes.mjs,Checks item and page note targeting with fixture writes plus failed saves and phone keyboard geometry.,node/render/scenarios,101,driver,,no,no,no
 node/render/scenarios/fab-menu.mjs,"The launcher's long-press menu on the app: its three built-in rows, one line each, and the app answering as a stage host so its paste stays in place.",node/render/scenarios,39,driver,,no,no,no
 node/render/scenarios/fab-news-pills.mjs,,node/render/scenarios,72,driver,,no,no,no

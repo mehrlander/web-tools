@@ -59,13 +59,14 @@ test('the circles point where their surfaces appear', async () => {
   try {
     d.openRadial(); await tick(2);
     const at = Object.fromEntries(d.radialItems.map(r => [r.key, r]));
-    assert.equal(Object.keys(at).join(), 'sidebar,hide,floor,peek,probe,pad', 'six built-in circles');
-    assert.ok(at.peek.dx < 0 && at.peek.dy > 0, 'Peek bottom left');
-    assert.ok(at.sidebar.dx > 0 && at.sidebar.dy === 0, 'the sidebar to the right');
+    // The owner trimmed the ring on 2026-12-07: no Sidebar, no Hide.
+    assert.equal(Object.keys(at).join(), 'floor,peek,probe,pad', 'four built-in circles');
     assert.ok(at.floor.dy > 0 && at.floor.dx === 0, 'the floor panel below');
-    assert.ok(at.hide.dx > 0 && at.hide.dy > 0, 'Hide toward the bottom-right corner');
+    assert.ok(at.peek.dx < 0 && at.peek.dy > 0, 'Peek bottom left');
+    assert.ok(at.probe.dx < 0 && at.probe.dy === 0, 'the probe left');
     assert.ok(at.pad.dx < 0 && at.pad.dy < 0, 'the arrow pad top left');
-    assert.ok(at.probe.dx < 0 && at.probe.dy < 0 && Math.abs(at.probe.dx) > Math.abs(at.probe.dy), 'the probe left and a little above');
+    const degs = d.radialItems.map(r => r.deg);
+    assert.equal(degs.slice(1).map((g, i) => g - degs[i]).join(), '45,45,45', 'evenly spaced');
     for (const r of d.radialItems) assert.ok(item(host, r.key), r.key + ' is drawn');
     // No two circles closer than their 40px size, so none covers another.
     const all = d.radialItems;
@@ -112,7 +113,7 @@ test('at home the ring fits with no slide; dragged against the corner, the launc
     d.x = d.HOME; d.y = d.HOME;
     d.openRadial(); await tick(2);
     fits();
-    assert.ok(d.x < d.HOME && d.y < d.HOME, 'flush in the corner, it moved in to make room');
+    assert.ok(d.y < d.HOME && d.x <= d.HOME, 'flush in the corner, it moved up to make room for the circles below');
     d.closeRadial(); await tick(2);
     assert.deepEqual([d.x, d.y], [d.HOME, d.HOME], 'and slides back where it was');
   } finally { window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
@@ -135,9 +136,10 @@ test('a circle runs its surface and puts the ring away', async () => {
   const { d, host } = await mountFab();
   try {
     d.openRadial(); await tick(2);
-    item(host, 'sidebar').click(); await tick(2);
+    assert.equal(item(host, 'sidebar'), null, 'no Sidebar circle');
+    d.tap(null); await tick(2);
     assert.equal(d.radial, false);
-    assert.equal(d.open, true, 'the sidebar circle opens the sidebar');
+    assert.equal(d.open, true, 'a second tap on the disc opens the sidebar');
     d.close(); await tick(2);
     d.openRadial(); await tick(2);
     item(host, 'floor').click(); await tick(2);
@@ -297,4 +299,44 @@ test('the edge glows show only while the ring is up or a drag is under way', asy
     d.closeRadial(); await tick(2); await wait(200);
     assert.equal(glows().style.display, 'none');
   } finally { host.remove(); }
+});
+
+// Owner, 2026-12-07, on a budget-drs branch hosted in the app: the launcher
+// came up blue and turned yellow only after a double tap, and "the wheel
+// should be yellow also".
+test('off the default branch the ring circles wear the warning tint, as the launcher does', async () => {
+  const { d, host } = await mountFab();
+  try {
+    d.openRadial(); await tick(2);
+    assert.match(item(host, 'floor').className, /border-primary/, 'on the default branch, the primary tint');
+    d.closeRadial(); await tick(2);
+    d.viaToss = true; d.ref = 'claude/backup-revenue-wcr'; d.defaultBranch = 'main';
+    assert.equal(d.offRef, true);
+    d.openRadial(); await tick(2);
+    assert.match(item(host, 'floor').className, /border-warning/, 'off it, the warning tint');
+    assert.doesNotMatch(item(host, 'floor').className, /border-primary/);
+  } finally { d.closeRadial(); host.remove(); }
+});
+
+test('a hosted view announced from a frame, or a frame that loads, is read at once, not on the sidebar\'s opening', async () => {
+  const { d, host } = await mountFab();
+  const frameLayer = { repo: 'mehrlander/budget-drs', ref: 'claude/backup-revenue-wcr', path: 'app/index.html' };
+  const realRead = d.readLayers;
+  try {
+    d.viaToss = false;
+    let reads = 0;
+    d.readLayers = () => { reads++; return [{ repo: d.shellRepo || '', ref: 'main', path: d.shellPath || '', role: 'shell' }, frameLayer]; };
+    window.__tossSubject = null;
+    window.dispatchEvent(new window.CustomEvent('toss-subject')); await tick(2);
+    assert.ok(reads >= 1, 'the announcement read the layers');
+    assert.equal(d.repo, 'mehrlander/budget-drs', 'and pointed the launcher at the hosted view');
+    assert.equal(d.offRef, true, 'whose branch is off its default');
+    assert.equal(d.open, false, 'with the sidebar still shut');
+    const before = reads;
+    const f = window.document.createElement('iframe');
+    window.document.body.append(f);
+    f.dispatchEvent(new window.Event('load')); await tick(2);
+    assert.ok(reads > before, 'an iframe that loads is read too');
+    f.remove();
+  } finally { d.readLayers = realRead; host.remove(); }
 });
