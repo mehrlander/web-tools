@@ -16,7 +16,8 @@
 // rules miss through the agent proxy, so a missing read does not send the app
 // to its token view, which would itself read as drift.
 //
-// Prints DRIFT lines: one per sample, then `DRIFT result: steady` or
+// Prints DRIFT lines: one per sample, then `DRIFT landed: yes|no` when the
+// address names an item, then `DRIFT result: steady` or
 // `DRIFT result: moved` with each change. The process exit code is unchanged,
 // since screenshot.mjs owns it; a caller reads the result line.
 
@@ -66,12 +67,26 @@ export default async (page) => {
     for (const k of ['address', 'view', 'picked', 'selected']) {
       if (rows[i][k] === rows[i - 1][k]) continue;
       const line = `${rows[i].t}ms ${k}: ${JSON.stringify(rows[i - 1][k])} -> ${JSON.stringify(rows[i][k])}`;
-      // The highlighted row's text also changes when its content arrives (a
-      // word count filling in); that is a note, not drift, unless the
-      // selection itself moved in the same sample.
-      (k === 'selected' ? notes : changes).push(line);
+      // A selection filling in (a key going from empty to a value, as other
+      // tabs pick their first row in the background) is loading, not drift:
+      // drift is a value that was set and then changed. The highlighted
+      // row's text also changes when its content arrives (a word count
+      // filling in), so it is a note too.
+      const was = k === 'picked' ? JSON.parse(rows[i - 1][k]) : null, now = k === 'picked' ? JSON.parse(rows[i][k]) : null;
+      const filled = k === 'picked' && Object.keys(now).every((x) => now[x] === was[x] || !was[x]);
+      (k === 'selected' || filled ? notes : changes).push(line);
     }
   }
+  // Steady is not landed: the item the address names (item=, or doc= as the
+  // Docs view keys it) has to be what the app holds selected at the end.
+  const q = new URL(target).searchParams;
+  const want = q.get('item') || (q.get('doc') ? 'doc:' + (q.get('doc').includes(':') ? q.get('doc') : 'mehrlander/web-tools:' + q.get('doc')) : '');
+  // The *Item fields echo the address, so they count only where no
+  // component keeps a `picked` selection (the Inquiries view).
+  const last = JSON.parse(rows.at(-1).picked);
+  const own = Object.keys(last).filter((k) => !/Item$/.test(k));
+  const held = (own.length ? own : Object.keys(last)).map((k) => last[k]);
+  if (want) console.log(`DRIFT landed: ${held.includes(want) ? 'yes' : 'no'} (asked ${want})`);
   console.log(`DRIFT result: ${changes.length ? 'moved' : 'steady'}`);
   for (const c of changes) console.log(`DRIFT change ${c}`);
   for (const n of notes) console.log(`DRIFT note ${n}`);
