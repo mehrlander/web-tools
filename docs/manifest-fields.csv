@@ -131,6 +131,9 @@ research[].path,string,app,,yes,Repository-relative Markdown account; README.md 
 research[].label,string,app,,yes,The inquiry named in the Research view.
 research[].kind,string,app,,yes,probe tests our work; exploration gathers outside information.
 research[].status,string,app,,no,"How the account is kept: living (corrected in place), measured (dated observations, corrected by re-probing) or record (preserves a moment, edit=write-once). Omitted, no status is stated; docs/probes.md, Status."
+docs,array,session-hook,,,"Markdown the repo declares as documentation, beyond a workspace's README.md and docs/; governing-docs.py treats a match as documentation unless .gitattributes marks it write-once, regenerated or tool-written."
+docs[].path,string,session-hook,,yes,"Repository-relative Markdown file or glob, where * stays in one folder and **/ spans any number."
+docs[].note,string,session-hook,,no,Why these files are documentation.
 stores,array,app,,,"Collections of entries this repository holds, other than its CSV registries."
 stores[].path,string,app,,yes,"A repository-relative path, or a glob for a collection kept one file per entry."
 stores[].shape,string,app,,yes,registry or stream.
