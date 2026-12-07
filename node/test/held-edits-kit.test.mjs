@@ -78,3 +78,26 @@ test('a chip\'s decision reaches `onChange` and the draft, and `forget` drops it
   assert.deepEqual([...H.draft(CALLS[0]).decisions], ['open', 'open']);
   box.remove();
 });
+
+test('the number drops a panel under the edit, with its reasons, a note kept in the draft and the host\'s full form', async () => {
+  const decked = [];
+  CALLS[0].edits[0].why = 'Names the file.';
+  const box = render();
+  await H.mark(box, DOC, { file, call: 'c1-a', head: false, deck: (i) => decked.push(i) });
+  const chip = box.querySelector('[data-held-edit="c1-a:0"]');
+  chip.querySelector('[data-act="call"]').click();
+  const panel = box.querySelector('[data-held-edit-panel="c1-a:0"]');
+  assert.ok(panel, 'the panel opens in place, not a new page');
+  assert.match(panel.textContent, /Names the file\./);
+  const ta = panel.querySelector('textarea');
+  ta.value = 'Keep it.';
+  ta.dispatchEvent(new window.Event('input'));
+  assert.equal(H.draft(CALLS[0]).notes[0], 'Keep it.');
+  panel.querySelector('[data-act-deck]').click();
+  assert.deepEqual(decked, [0]);
+  chip.querySelector('[data-act="call"]').click();
+  assert.equal(box.querySelector('[data-held-edit-panel]'), null, 'a second tap closes it');
+  H.forget(CALLS[0]);
+  delete CALLS[0].edits[0].why;
+  box.remove();
+});
