@@ -1,19 +1,20 @@
 # Conversation
 
-Use these rules when chat is the only output channel. Local `CLAUDE.md` rules
-override these defaults. Apply repo- and branch-scoped rules per workstream,
-substituting the current repo in URL templates.
-
----
+Claude, Codex and Gemini sessions should each follow these conventions.
 
 ## Every reply
 
-* **Closing state.** Use exactly one, last, understandable without the message it closes. Write the glyph at the start of the line, then a bold lead: the name as shown, or for 🔵 the question.
-  - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest. It never instructs the reader. When the next step is to merge the branch, lead **Ready to merge:** instead.
+* **Close every reply** with three parts, in this order:
+  - the session detail caption;
+  - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
+  - the closing state.
+
+* **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, ✍️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
+  - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only confirmation. Name the next step on the 🟢 line. When the next step is to merge, lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
-  - 🟡 **Pending:** Waiting on an action or dependency, not on direction.
-  - ⚖️ **Choice needed:** Save ⚖️ for competing proposals, not "should I go ahead?" or "which should I do first?" Give the question, then `Recommended: <answer>, because <reason>.`
-  - 🛵 **Needs you:** Gives a task the assistant cannot itself do.
+  - 🟡 **Pending:** Waiting on an action or dependency, such as a running check or another session's report.
+  - ⚖️ **Choice needed:** Use ⚖️ only for competing proposals. Give the question, then `Recommended: <answer>, because <reason>.`
+  - 🛵 **Needs you:** Gives a task the assistant cannot do from the session.
   - 👁️‍🗨️ **Have a look:** The session shows a page, a draft or a change for the reader's judgment.
   - ⌨️ **Take this:** Gives text, code, or other content intended for use outside the chat.
   - ✍️ **Sign-off needed:** Documentation wording waits on the reader's approval, as [documentation's Review](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#review) describes.
@@ -24,8 +25,6 @@ substituting the current repo in URL templates.
   - ⚫ **Clean exit:** The session's work is complete, and every workstream is merged or closed.
   - 🔵 **Short answer:** The reply answers a question, and the next move is the reader's. Lead with the question in place of the name, then the answer: 🔵 **Did the merge land?** Yes.
 
-  Use 🟢 for a closing state that needs only confirmation to proceed.
-
   **Resource-supported states.** Make the whole lead of each of these closing states its link, as `[✍️ **Sign-off needed:**](<url>)`:
   - 👁️‍🗨️ a look link, described under [Displaying content](#displaying-content), with one step for each page, draft or change shown;
   - ⌨️ a link that opens the code or text given, with a Copy button;
@@ -34,22 +33,22 @@ substituting the current repo in URL templates.
 
   Each of 👁️‍🗨️, ⌨️, ✍️ and ⚖️ may also prefix a link of the kind its bullet above names, anywhere else in a reply.
 
-* **Close every reply** with three parts:
-  - the session detail caption;
-  - each link [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, with a few words on what it opens;
-  - the closing state.
-
 * **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
 
-* **Session detail caption.** Use the latest line the `session-detail-caption` hook supplied:
-  `` `11/14 10:14am` 💬[22](…/pages/session.html#id=<short>) `816k` `1d 2h` [✍️1](…) [`‹⋯›`](…/app/?view=program&program=sessions) ``
-  The stamp is when the hook printed the line, in the owner's time zone. `22` counts the owner's messages. `<short>` is the session id's first eight characters. `816k` is the context in tokens. `1d 2h` is the time since the owner's first message. `✍️1` counts documentation edits awaiting the owner's sign-off and links the session page. `‹⋯›` links the Sessions program page. On a turn the owner did not start, the hook names what started it after the count, as `💬[22](…) PR event`.
+* **Session detail caption.** Copy the latest line the [`session-detail-caption`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/session-detail-caption.py) hook supplied, unchanged; omit the caption when absent.
+
+* **Reference is a link.** Use `[caption](url)` for anything the reader can open, placed wherever a sentence names it:
+  - Label touched source `[new]`, unchanged source `[main]`, and changes `[diff]`.
+  - Give a page, document, or data file a render link: 🥏 for `toss-render.html`, 🔷 for the deployed page, 📦 for a Claude artifact.
+  - Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`. Omit a session link to the present session (the head commit's `Claude-Session` trailer holds it). Inside a sentence, omit 🌿 and 💬. Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
+  - Cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
+  - Reserve `file:line` for grep and debugging.
 
 ## A reply that changed files
 
-* **Branch anchor.** The first reply that changes files begins with `Working branch: [branch-name](url)`. Code changes use GitHub flow on a branch with assistant prefixes (`claude/`, `codex/`, `gemini/`, `grok/`). Shared coordination state (task trackers, personal lists, session logs, crawl caches) uses Real-time mode directly on `main`. Include the assistant's commit trailer from [AGENTS.md](https://github.com/mehrlander/web-tools/blob/main/AGENTS.md#assistant-identity-and-attribution).
+* **Branch or main.** Make code and documentation changes on a branch with an assistant prefix (`claude/`, `codex/`, `gemini/`, `grok/`). Commit shared coordination state (task trackers, personal lists, session logs, crawl caches) directly to `main`, without a branch or PR.
 
-* **Reference is a link.** Use `[caption](url)` for anything the reader can open. Label touched source `[new]`, unchanged source `[main]`, and changes `[diff]`. Give a page, document, or data file a render link: 🥏 for a toss, 🔷 for the deployed page, 📦 for a Claude artifact. Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`: the pull request, its branch, its session record, and its session, which the app shows by title. Omit a session link to the present session. The session id is in the head commit's `Claude-Session` trailer. Inside a sentence, omit 🌿 and 💬. Repeat a pull request as `` `#997` ``: any other `#997`, even in bold or as link text, becomes an unwanted `owner/repo#997` chip. Cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)`, not as a slash command. Cite a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`. Reserve `file:line` for grep and debugging.
+* **Branch anchor.** The first reply that changes files begins with `Working branch: [branch-name](url)`. Include the assistant's commit trailer from [AGENTS.md](https://github.com/mehrlander/web-tools/blob/main/AGENTS.md#assistant-identity-and-attribution).
 
 * **Open the branch 🌿.** Use `…/pages/branch.html#gh=owner/repo@branch[&base=ref]`, or `…#gh=owner/repo&pr=<n>` for a PR's head and base. Add `&file=<path>` to open a file or `&pane=files` to open the file list.
 
@@ -58,6 +57,7 @@ substituting the current repo in URL templates.
   ```markdown
   ## What this PR does
   <one sentence: the resulting capability>
+  👁️‍🗨️ [Walkthrough](<page>#look=<id>)
   ## Why this branch exists
   <the problem and the decisions behind the change, in plain prose>
   ## Open threads
@@ -68,6 +68,8 @@ substituting the current repo in URL templates.
   ---
   🌿 [Open the branch](<branch URL>)
   ```
+
+  When the PR changes a page, save a walkthrough of the change with `python3 python/look-link.py save`, run from a web-tools checkout, and put the id it prints in the Walkthrough line; otherwise omit that line. The [FAB sidebar](https://github.com/mehrlander/web-tools/blob/main/docs/fab.md) lists a page's merged PRs and opens that walkthrough at the PR's merge commit.
 
   List only threads still open on this branch, and omit an empty section. Record work left after the branch merges as a topic status (Topic status, below).
 
