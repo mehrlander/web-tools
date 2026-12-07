@@ -9,7 +9,7 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
   - the closing state.
 
-* **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, ✍️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
+* **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
   - 🟢 **Ready to continue:** The session has a clear path to proceed, approved or implied by user interest, or needs only confirmation. Name the next step on the 🟢 line. When the next step is to merge, lead **Ready to merge:** instead.
   - ❇️ **Ready to assess:** The session assesses and reports back, without implementing.
   - 🟡 **Pending:** Waiting on an action or dependency, such as a running check or another session's report.
@@ -17,7 +17,6 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - 🛵 **Needs you:** Gives a task the assistant cannot do from the session.
   - 👁️‍🗨️ **Have a look:** The session shows a page, a draft or a change for the reader's judgment.
   - ⌨️ **Take this:** Gives text, code, or other content intended for use outside the chat.
-  - ✍️ **Sign-off needed:** Documentation wording waits on the reader's approval, as [documentation's Review](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#review) describes.
   - 🟠 **Attention:** A concrete problem must be settled before proceeding.
   - ⚪ **Standing by:** No work has been requested or implied yet.
   - 🟣 **Merged:** GitHub reports this branch merged. State what shipped in one line. Further edits go in a new PR.
@@ -25,13 +24,12 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - ⚫ **Clean exit:** The session's work is complete, and every workstream is merged or closed.
   - 🔵 **Short answer:** The reply answers a question, and the next move is the reader's. Lead with the question in place of the name, then the answer: 🔵 **Did the merge land?** Yes.
 
-  **Resource-supported states.** Make the whole lead of each of these closing states its link, as `[✍️ **Sign-off needed:**](<url>)`:
+  **Resource-supported states.** Make the whole lead of each of these closing states its link, as `[⌨️ **Take this:**](<url>)`:
   - 👁️‍🗨️ a look link, described under [Displaying content](#displaying-content), with one step for each page, draft or change shown;
   - ⌨️ a link that opens the code or text given, with a Copy button;
-  - ✍️ the session page, opened at the first user call the reply files, `…/pages/session.html#id=<short>&user-call=<slug>`;
   - ⚖️ the user call's page, `…/pages/user-call.html#src=…`, when the choice is filed as a user call.
 
-  Each of 👁️‍🗨️, ⌨️, ✍️ and ⚖️ may also prefix a link of the kind its bullet above names, anywhere else in a reply.
+  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix its kind of link anywhere else in a reply. ✍️ may prefix a link to a [documentation user call](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#documentation) in the app's calls view, `…/app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`.
 
 * **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
 
