@@ -13,7 +13,9 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 
-const win = {};
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const win = { esc: s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]) };
+new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))(win);
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/headlines.js'), 'utf8'))(win);
 const H = win.Headlines;
 
@@ -46,6 +48,7 @@ test('lines flatten with their week and key, group by program in the declared or
   const list = H.flatten([WEEK]);
   assert.equal(list.length, 4);
   assert.equal(list[0].key, 'headline 2026-W49/docs-view');
+  assert.equal(list[0].from + ' ' + list[0].to, '2026-11-30 2026-12-06', 'each line carries its week\'s bounds');
   assert.ok(!/^[\w.-]+\/[\w.-]+#\d+ /.test(list[0].key), 'a key cannot collide with a New badge row\'s "<pr> <unit>"');
   const groups = H.byProgram(list);
   assert.deepEqual(groups.map(g => g.program), ['content', 'sessions', 'zeta']);
@@ -88,7 +91,7 @@ test('each week file in a web-tools-private checkout beside this one is sound', 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/repo-address.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 test('the New page lists the lines by program, the pill counts the open ones, and Acknowledge writes them to the shared store', async () => {
@@ -116,6 +119,7 @@ test('the New page lists the lines by program, the pill counts the open ones, an
     d.openFloor('new'); await tick(3);
     await d.loadNews(true); await tick(3);
     assert.equal(d.newsKind, 'shared', 'with a token, acknowledgements go to the registry');
+    assert.equal(d.newsWeeks, '11/30 to 12/6', 'the head names the week, not the lines\' dates');
     const page = host.querySelector('[data-fab-floor-page="new"]');
     assert.deepEqual([...page.querySelectorAll('[data-fab-news-program]')].map(s => s.dataset.fabNewsProgram), ['content', 'sessions', 'zeta']);
     const rows = [...page.querySelectorAll('[data-fab-news-row]')];
@@ -126,6 +130,8 @@ test('the New page lists the lines by program, the pill counts the open ones, an
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
     assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '3');
+    window.__app = { newsWaiting: 0 }; d._newsTell();
+    assert.equal(window.__app.newsWaiting, 3, 'the FAB tells the app header how many lines wait');
     rows[0].querySelector('[data-fab-news-ack]').click(); await tick(3);
     await new Promise(r => window.setTimeout(r, 10)); await tick(2);
     assert.equal(saved.length, 1);
@@ -137,8 +143,11 @@ test('the New page lists the lines by program, the pill counts the open ones, an
     page.querySelector('[data-fab-news-all]').click(); await tick(3);
     await new Promise(r => window.setTimeout(r, 10)); await tick(2);
     assert.equal(d.newsOpen.length, 0, 'Acknowledge all empties the open set');
-    assert.equal(pill.querySelector('[data-fab-news-count]').style.display, 'none', 'and the count goes');
-  } finally { host.remove(); }
+    assert.equal(window.__app.newsWaiting, 0, 'and the header hears it');
+    const count = pill.querySelector('[data-fab-news-count]');
+    for (let i = 0; i < 20 && count.style.display !== 'none'; i++) { await new Promise(r => window.setTimeout(r, 10)); await tick(1); }
+    assert.equal(count.style.display, 'none', 'and the count goes');
+  } finally { host.remove(); delete window.__app; }
 });
 
 test('without a token the New page says why it is empty', async () => {

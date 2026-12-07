@@ -141,7 +141,7 @@ test('a circle runs its surface and puts the ring away', async () => {
     d.close(); await tick(2);
     d.openRadial(); await tick(2);
     item(host, 'floor').click(); await tick(2);
-    assert.equal(d.bottom, 'calls', 'the floor circle opens the floor panel');
+    assert.equal(d.bottom, 'new', 'the floor circle opens the floor panel');
     d.openRadial(); await tick(2);
     assert.equal(item(host, 'floor').getAttribute('aria-pressed'), 'true', 'and shows it up');
     item(host, 'floor').click(); await tick(2);
@@ -205,9 +205,9 @@ test('entering the bottom zone opens the floor panel at once, short of the edge,
     assert.equal(d.bopAim, '', 'just outside the zone, nothing');
     d.onMove(ev('pointermove', 600, 800));
     assert.equal(d.bopAim, 'bottom', 'inside the band, short of the edge itself');
-    assert.equal(d.bottom, 'calls', 'the floor panel opens on entry, with no dwell and no release');
+    assert.equal(d.bottom, 'new', 'the floor panel opens on entry, with no dwell and no release');
     d.onMove(ev('pointermove', 600, 900));
-    assert.equal(d.bottom, 'calls', 'pushing on to the edge does not fire again');
+    assert.equal(d.bottom, 'new', 'pushing on to the edge does not fire again');
     d.onUp(ev('pointerup', 600, 900)); await wait(5);
     assert.deepEqual([d.x, d.y], [-400, -300], 'the launcher does not stay at the edge');
     assert.equal(d.radial, false, 'and the release is not a tap');
@@ -228,7 +228,7 @@ test('entering a zone again while its surface is up puts it away', async () => {
     assert.equal(d.open, false, 'back in the zone, the sidebar closes');
     d.onMove(ev('pointermove', 600, 450));
     d.onMove(ev('pointermove', 600, 800));
-    assert.equal(d.bottom, 'calls');
+    assert.equal(d.bottom, 'new');
     d.onMove(ev('pointermove', 600, 600));
     d.onMove(ev('pointermove', 600, 800));
     assert.equal(d.bottom, '', 'and the bottom zone closes the floor panel the same way');
