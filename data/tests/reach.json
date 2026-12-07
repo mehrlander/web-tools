@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "ec3eabe6a36809147d7b3ad604fe13c1809822a2",
-    "head_sha": "ec3eabe6a36809147d7b3ad604fe13c1809822a2",
+    "checkout_sha": "3a06ef2c3a22bc477d59d5a5b0e89f7204c84477",
+    "head_sha": "3a06ef2c3a22bc477d59d5a5b0e89f7204c84477",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-07T21:21:52.544Z",
+  "finished_at": "2026-12-07T21:40:13.682Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -18269,6 +18269,7 @@
         "docs/fab.md",
         "docs/favicons",
         "docs/favicons/README.md",
+        "docs/favicons/codex-blossom.png",
         "docs/favicons/fab",
         "docs/favicons/fab/frisbee.svg",
         "docs/favicons/grid.svg",
@@ -21647,6 +21648,7 @@
         "docs/fab.md",
         "docs/favicons",
         "docs/favicons/README.md",
+        "docs/favicons/codex-blossom.png",
         "docs/favicons/fab",
         "docs/favicons/fab/frisbee.svg",
         "docs/favicons/grid.svg",
