@@ -6,11 +6,13 @@ A **user call** is one question a session puts to the owner, answered on its pag
 
 Each call is one JSON file in [web-tools-private](https://github.com/mehrlander/web-tools-private/tree/main/user-calls)'s `user-calls/` folder, named `<session>-<slug>.json`. `<session>` is the session id's first eight characters, and `<slug>` is a short lowercase name for the call.
 
-`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}.
+`user-call.py add` stamps `schema` (`user-call/1`), `id` (`<session>-<slug>`), `status` (`open`), `created` and `updated`. `user-call.py close` sets `status` to `closed` and adds `closed`, {at, answer, note}. A document has one open `documentation` call at a time. `add` refuses another call naming the same repo and path, on any branch, unless `--replaces <id>` names the open call. That call then closes with answer `Replaced` and a note naming the new call.
 
-Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Waiting view](https://mehrlander.github.io/web-tools/app/?view=waiting) lists open calls by it.
+Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says what is at stake in plain words; the Web Tools app's [Calls view](https://mehrlander.github.io/web-tools/app/?view=calls) lists open calls by it.
 
-Any call may also have `pr` and `materials`. A decision has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
+Any call may also have `pr`, `materials` and `inquiry_record`. `inquiry_record` names the [inquiry record](../../skills/inquiries/SKILL.md) the call answers, by its id. A call that answers particular questions of the record adds `#` and their numbers, as in `call-presentation-i0de91#1,4`. `user-call.py add` checks the record and each number against web-tools-private's `tracker/inquiries/`. A decision tree's `inquiry` is a different field.
+
+A `decision` call has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
 
 ## `decision`
 
@@ -96,9 +98,10 @@ Along its bottom, the call's page shows one slide at a time: one for each answer
 
 ## Summary fields
 
-Five optional fields, each the filing session's judgment, let a list of calls be read before one is opened:
+Six optional fields, each the filing session's judgment, let a list of calls be read before one is opened:
 
 - `name`: a short handle naming the thing at stake, such as "Nine Ghost PRs". It is unique among open calls and kept once filed.
+- `addresses`: the problem or need the call answers, in one line of 120 characters at most, such as "The Processes table had fallen out of step with the manager brief."
 - `size`: the work the recommended answer sets off, on the [tracker's scale](../TRACKER.md) (`XS` to `XL`, or `?`). A merge is `XS`.
 - `confidence`: `firm` when the session would act on its recommendation unasked. Use `lean` when another option has a real case. Name that case in `why`.
 - `reversible`: false for an answer that cannot cheaply be undone, such as deleting, publishing or sending.
@@ -126,6 +129,21 @@ A list call's `file` is `owner/repo@ref:lists/x.json`, with `#<id>` for one entr
 - A document the main branch does not hold yet has `"new": true` and no edits. Its page shows the file whole. The answer approves it.
 - A note's `kind` is `correct` (the text as it stands is wrong) or `clarify` (it is right but reads poorly), or is left off.
 - `background` says how the edit came up and `proposal` what it changes, in complete sentences. They may mark a name in **bold** or a file in `code`.
+
+### Needs and matters
+
+Two optional fields let the owner approve one matter of a call ahead of its other edits. The documentation skill's [selective landing](../../skills/documentation/SKILL.md#holding-and-landing) then puts that matter on `main`. A matter is a problem or need that the call's edits address, such as dropping ✍️ from the closing states. The session that files the call writes both fields. The session reassesses both fields each time it recomputes the edits with `user-call.py review --spans`. It recomputes them after a commit to the document's [staging branch](../../skills/documentation/SKILL.md#holding-and-landing). It also recomputes them after `main` gains commits the staging branch lacks.
+
+- An edit's `needs` lists what that edit cannot land without. An entry for another edit is `{edit}` in this call, or `{call, edit}` in another call. An entry for code that must be on `main` first is `{code, path}`. Its `code` is `owner/repo#n` or `owner/repo@branch`. An entry may add `part` (the part of the named edit it needs), `for` (the part of this edit that needs it) and `why` (one clause).
+- The call's `matters` lists its matters, each `{id, title, covers}`. `title` is one line in the owner's terms. `covers` names the edits the matter takes, each `{edit}` or `{call, edit}`, with `part` when the matter takes only part of that edit. A matter that spans documents appears in each document's call under the same `id`.
+
+      "edits": [{"from": "...", "to": "...",
+                 "needs": [{"edit": 5, "for": "adds Reference is a link", "why": "one clause"},
+                           {"code": "owner/repo#1773", "path": "skills/hooks/x.py"}]}],
+      "matters": [{"id": "drop-sign-off", "title": "Drop ✍️ as a closing state",
+                   "covers": [{"edit": 2, "part": "removes the ✍️ line"}, {"edit": 3}]}]
+
+`user-call.py closure <call> <matter>` prints what a matter needs to land. It starts from the edits the matter covers. It adds every edit or code item that their `needs` name, and repeats for each edit it adds. A `part` or `for` is one line of at most 120 characters. `closure` follows a need with `for` when the matter takes that edit whole. `closure` also follows that need when the matter takes the edit by a `part` that matches the `for` exactly.
 
 ## Review
 

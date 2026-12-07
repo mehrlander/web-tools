@@ -1,5 +1,6 @@
-// skills/hooks/invoke-default.sh — the SessionStart directive that
-// fires when the surfacing conventions did not arrive on their own.
+// skills/hooks/invoke-default.sh: the SessionStart directive that fires
+// when the surfacing conventions did not arrive on their own, and the parts
+// that reprint their text after a compaction.
 //
 // The failure this guards is silence in the wrong direction, and it has both
 // halves. A directive that never fires leaves a session working without the
@@ -22,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/invoke-default.sh');
 const SURFACING = readFileSync(path.join(repoRoot, 'docs/CONVERSATION.md'), 'utf8');
@@ -50,7 +51,7 @@ const build = (name, repos) => {
   return root;
 };
 
-const run = (root) => execFileSync('bash', [HOOK], {
+const run = (root, ...args) => execFileSync('bash', [HOOK, ...args], {
   env: { ...process.env, CLAUDE_PROJECT_DIR: root },
   encoding: 'utf8', input: '',
 }).trim();
@@ -135,27 +136,69 @@ test('a dangling import, unreadable JSON, and a missing root all fail soft', () 
   assert.equal(run(path.join(tmp, 'does-not-exist')), '', 'a missing project root says nothing');
 });
 
-test('the plugin registers it as its OWN SessionStart entry, not inside the dispatcher', () => {
-  // The harness output cap applies per hook entry: measured 2026-08-30, the
-  // dispatcher's 28,670 characters were cut while a separate 298-character
-  // SessionStart hook in the same session arrived whole. Folded in, this would
-  // be the first thing truncated on a heavy session, which is the exact failure
-  // that retired the injection channel.
+test('the plugin registers it as its OWN SessionStart entries, not inside the dispatcher', () => {
+  // The harness output cap applies to each hook command's stdout: measured
+  // 2026-08-30, the dispatcher's 28,670 characters were cut while a separate
+  // 298-character SessionStart hook in the same session arrived whole. Folded
+  // in, this would be the first thing truncated on a heavy session, which is
+  // the exact failure that retired the injection channel.
   const hooks = JSON.parse(readFileSync(path.join(repoRoot, 'skills/hooks/hooks.json'), 'utf8'));
   const entries = hooks.hooks.SessionStart;
   const commands = entries.map(e => e.hooks.map(h => h.command).join(' '));
-  const mine = commands.filter(c => c.includes('invoke-default.sh'));
-  assert.equal(mine.length, 1, 'registered exactly once');
   assert.equal(commands.filter(c => c.includes('session-dispatch.sh') && c.includes('invoke-default.sh')).length,
     0, 'it does not share an entry with the dispatcher, so it does not share a budget');
-  assert.match(mine[0], /\$\{CLAUDE_PLUGIN_ROOT\}/, 'addressed through the plugin root, like its siblings');
-  // Compaction drops the conventions from context with nothing on disk changed,
-  // so this hook has to fire again on it; topic-context is the other one, for
-  // the topics a compaction drops the same way.
-  const own = entries.find(e => e.hooks.some(h => h.command.includes('invoke-default.sh')));
-  assert.equal(own.matcher, 'startup|resume|compact', 'fires again after a compaction');
-  const topics = entries.find(e => e.hooks.some(h => h.command.includes('topic-context.py')));
-  for (const e of entries.filter(e => e !== own && e !== topics)) assert.equal(e.matcher, 'startup|resume', 'the other session-start hooks fire on the same two events');
+  const mine = entries.filter(e => e.hooks.some(h => h.command.includes('invoke-default.sh')));
+  for (const e of mine) {
+    assert.equal(e.hooks.length, 1, 'each entry runs one command, so each part has its own cap');
+    assert.match(e.hooks[0].command, /\$\{CLAUDE_PLUGIN_ROOT\}/, 'addressed through the plugin root, like its siblings');
+  }
+  // The directive at startup and resume; after a compaction, which drops the
+  // conventions from context with nothing on disk changed, the text itself, one
+  // entry per part. topic-context and inquiry-pending also fire again on compact.
+  const directive = mine.filter(e => !/--part/.test(e.hooks[0].command));
+  assert.equal(directive.length, 1, 'the directive is registered exactly once');
+  assert.equal(directive[0].matcher, 'startup|resume');
+  const parts = mine.filter(e => /--part/.test(e.hooks[0].command));
+  assert.deepEqual(parts.map(e => e.hooks[0].command.match(/--part (\d+)$/)[1]), ['1', '2', '3'],
+    'one entry per part, numbered from 1, matching PARTS in the script');
+  for (const e of parts) assert.equal(e.matcher, 'compact', 'the parts fire only after a compaction');
+  const again = entries.filter(e => e.hooks.some(h => /topic-context\.py|inquiry-pending\.py/.test(h.command)));
+  for (const e of entries.filter(e => !mine.includes(e) && !again.includes(e))) assert.equal(e.matcher, 'startup|resume', 'the other session-start hooks fire on the same two events');
+});
+
+// After a compaction the parts reprint the three files the default skill
+// loads. Each part must stay under the hooks reference's 10,000-character cap,
+// past which the harness passes a file path and a 2,000-character preview, and
+// the parts together must carry every line of the three files in order.
+const PLUGIN_FILES = ['skills/default/CONVERSATION.md', 'skills/default/QUALIFIED-WRITING.md', 'skills/documentation/SKILL.md'];
+const PARTS = 3;
+
+test('after a compaction the parts carry the whole text, each under the cap', () => {
+  const root = build('parts', { home: { 'CLAUDE.md': 'run /web-tools\n' } });
+  const parts = [];
+  for (let n = 1; n <= PARTS; n++) parts.push(run(root, '--part', String(n)));
+  const printed = parts.filter(Boolean);
+  assert.ok(printed.length >= 1, 'at least one part prints');
+  assert.deepEqual(parts.slice(0, printed.length), printed, 'the parts that print are the first ones, with no gap');
+  for (const [i, p] of printed.entries()) {
+    assert.ok([...p].length < 10000, `part ${i + 1} is ${[...p].length} characters, at or over the 10,000 cap`);
+    assert.match(p, new RegExp(`^The plugin's conventions, part ${i + 1} of ${printed.length}\\b`), 'each part names its place');
+  }
+  const body = printed.join('\n').split('\n').filter(l => !/^(The plugin's conventions, part|===== )/.test(l) && l.trim());
+  const want = PLUGIN_FILES.flatMap(f => readFileSync(path.join(repoRoot, f), 'utf8').split('\n')).filter(l => l.trim());
+  assert.deepEqual(body, want, 'every non-blank line of the three files, in order, and nothing else');
+  assert.doesNotMatch(printed.join('\n'), /Invoke \/portable:default/, 'the text replaces the directive');
+});
+
+test('a delivered checkout silences the parts too', () => {
+  const root = build('parts-imported', { 'web-tools': BOTH });
+  assert.equal(run(root, '--part', '1'), '', 'the conventions came by import, so nothing is reprinted');
+});
+
+test('a part number past the last part prints nothing', () => {
+  const root = build('parts-past', { home: { 'CLAUDE.md': 'run /web-tools\n' } });
+  assert.equal(run(root, '--part', '9'), '');
+  assert.equal(run(root, '--part', 'x'), '', 'and so does a part that is not a number');
 });
 
 test('the directive fits the preview a truncated hook payload leaves', () => {

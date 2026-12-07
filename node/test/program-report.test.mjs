@@ -1,7 +1,7 @@
 // skills/programs/program.py report: the changes section counts the commits to
-// the governed files since a date, a commit once for each governed entry it
+// the watched files since a date, a commit once for each watched entry it
 // touched, a folder entry covering the files under it, and leaves out the
-// commits that touch nothing governed. A governed registry whose every column
+// commits that touch nothing watched. A watched registry whose every column
 // is computed is left out and named, and a shallow checkout whose history
 // starts after the window says so.
 import { test } from 'node:test';
@@ -10,12 +10,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = join(repoRoot, 'skills/programs/program.py');
 const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 
-test('the report counts governed commits per entry and lists the latest', () => {
+test('the report counts watched commits per entry and lists the latest', () => {
   const base = mkdtempSync(join(tmpdir(), 'program-report-'));
   const origin = join(base, 'origin.git'), work = join(base, 'work');
   const git = (...args) => spawnSync('git', args, { cwd: work, env, encoding: 'utf8' });
@@ -36,7 +36,7 @@ test('the report counts governed commits per entry and lists the latest', () => 
       'docs/properties.csv': 'registry,property,mode\ngen,n,computed\nmixed,n,computed\nmixed,why,recorded\n' }, 'declare');
     commit({ 'docs/a.md': '1' }, 'touch a');
     commit({ 'docs/forms/x.md': '1', 'docs/a.md': '2' }, 'touch a and a form');
-    commit({ 'docs/other.md': '1', 'docs/forms-old.md': '1' }, 'touch nothing governed');
+    commit({ 'docs/other.md': '1', 'docs/forms-old.md': '1' }, 'touch nothing watched');
     commit({ 'docs/gen.csv': '1' }, 'regenerate a registry');
     commit({ 'docs/mixed.csv': '1' }, 'edit a registry with a recorded column');
     git('push', '-q', 'origin', 'HEAD:main');
@@ -51,7 +51,7 @@ test('the report counts governed commits per entry and lists the latest', () => 
     assert.match(r.stdout, /\| `docs\/a\.md` \| 2 \|/);
     assert.match(r.stdout, /\| `docs\/forms\/` \| 1 \|/);
     assert.match(r.stdout, /- \w+ \d{4}-\d{2}-\d{2} touch a and a form/);
-    assert.doesNotMatch(r.stdout, /touch nothing governed/);
+    assert.doesNotMatch(r.stdout, /touch nothing watched/);
 
     // One commit touching two files under a folder entry raises its row by one.
     commit({ 'docs/forms/y.md': '1', 'docs/forms/z.md': '1' }, 'touch two forms');
@@ -71,7 +71,7 @@ test('the report counts governed commits per entry and lists the latest', () => 
   }
 });
 
-test('the report renders tabular and flat-object measures and joins open tasks by project, tag, and governed path', () => {
+test('the report renders tabular and flat-object measures and joins open tasks by project, tag, and watched path', () => {
   const base = mkdtempSync(join(tmpdir(), 'program-report-tasks-'));
   const origin = join(base, 'origin.git'), work = join(base, 'work');
   const git = (...args) => spawnSync('git', args, { cwd: work, env, encoding: 'utf8' });
@@ -151,3 +151,52 @@ test('the report renders tabular and flat-object measures and joins open tasks b
   }
 });
 
+
+test('a program declared in one checkout reports the commits to the files it watches in a checkout beside it', () => {
+  // The declaration's `repo` points its unqualified entries at the tools
+  // repository; an owner/repo:path entry names its own; the charter stays in
+  // the declaring repository. Each repository is read from its own checkout.
+  const base = mkdtempSync(join(tmpdir(), 'program-report-pair-'));
+  // The origins name github.com, which the script's fetch may not reach; it
+  // must fail at once rather than ask for a password.
+  const env2 = { ...env, GIT_TERMINAL_PROMPT: '0' };
+  const make = (name, files, msgs) => {
+    const origin = join(base, name + '.git'), work = join(base, name);
+    const git = (...args) => spawnSync('git', args, { cwd: work, env, encoding: 'utf8' });
+    spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    spawnSync('git', ['clone', '-q', origin, work]);
+    git('remote', 'set-url', 'origin', 'https://github.com/acme/' + name + '.git');
+    git('config', 'remote.origin.pushurl', origin);
+    for (const [i, batch] of files.entries()) {
+      for (const [p, text] of Object.entries(batch)) {
+        mkdirSync(join(work, dirname(p)), { recursive: true });
+        writeFileSync(join(work, p), text);
+      }
+      git('add', '-A');
+      git('commit', '-q', '--no-verify', '-m', msgs[i]);
+    }
+    git('push', '-q', 'origin', 'HEAD:main');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    return work;
+  };
+  try {
+    make('tools', [{ 'docs/a.md': '1', 'docs/registries.csv': 'id,path\n', 'docs/properties.csv': 'registry,property,mode\n' },
+                   { 'docs/a.md': '2' }, { 'docs/b.md': '1' }], ['seed tools', 'touch tools a', 'touch tools b']);
+    const priv = make('private', [{ '.web-tools.json': JSON.stringify({ programs: [{ name: 'demo', label: 'Demo', path: 'programs/demo',
+      repo: 'acme/tools', watches: ['docs/a.md', 'acme/private:notes/'] }] }), 'programs/demo/README.md': '# Demo',
+      'docs/registries.csv': 'id,path\n', 'docs/properties.csv': 'registry,property,mode\n' },
+      { 'notes/x.md': '1' }], ['declare', 'touch private notes']);
+    const r = spawnSync('python3', [SCRIPT, 'report', 'demo', '--since', '2000-01-01'], { cwd: join(base, 'tools'), env: env2, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Charter: `acme\/private:programs\/demo\/README\.md` · 2 watched paths/);
+    assert.match(r.stdout, /^3 commits\./m);
+    assert.match(r.stdout, /\| `acme\/tools:docs\/a\.md` \| 2 \|/);
+    assert.match(r.stdout, /\| `notes\/` \| 1 \|/);
+    assert.match(r.stdout, /acme\/tools \w+ \d{4}-\d{2}-\d{2} touch tools a/);
+    assert.doesNotMatch(r.stdout, /touch tools b/);
+    const list = spawnSync('python3', [SCRIPT, 'list'], { cwd: priv, env: env2, encoding: 'utf8' });
+    assert.match(list.stdout, /^demo\tDemo\tprograms\/demo\t2 paths$/m);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});

@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/invoke-session-logging.sh');
 
@@ -119,9 +119,9 @@ test('the plugin registers it as its OWN SessionStart entry, not inside the disp
   assert.equal(commands.filter(c => c.includes('session-dispatch.sh') && c.includes('invoke-session-logging.sh')).length,
     0, 'it does not share an entry with the dispatcher, so it does not share a budget');
   assert.match(mine[0], /\$\{CLAUDE_PLUGIN_ROOT\}/, 'addressed through the plugin root, like its siblings');
-  // invoke-default and topic-context also fire on compact, to give again what
-  // a compaction loses (their own tests hold that matcher).
-  const AGAIN = ['invoke-default.sh', 'topic-context.py'];
+  // invoke-default, topic-context and inquiry-pending also fire on compact, to
+  // give again what a compaction loses (their own tests hold that matcher).
+  const AGAIN = ['invoke-default.sh', 'topic-context.py', 'inquiry-pending.py'];
   for (const e of entries.filter(e => !e.hooks.some(h => AGAIN.some(n => h.command.includes(n)))))
     assert.equal(e.matcher, 'startup|resume', 'every other entry fires on the same two events');
 });

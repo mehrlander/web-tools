@@ -1,7 +1,9 @@
-// fab-bottom.test.mjs — the FAB's bottom panel: a band along the foot of the
-// window that holds the console, opened from the sidebar's Console row, and
-// Peek's readings when the menu's Peek starts it. It takes turns with the
-// sidebar on a phone, and the launcher stands on its top edge.
+// fab-bottom.test.mjs — the FAB's floor panel: a band along the foot of the
+// window that holds the subjects (Calls, Topics, Recent, Standing), the tools
+// (the console, the probe, notes) and Peek's readings when the
+// menu's Peek starts it, opened on Front from the sidebar's one footer
+// button. It takes turns with the sidebar on a phone, its header is the
+// handle that sets its height, and the launcher stands on its top edge.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +12,7 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 async function mountFab() {
@@ -27,28 +29,112 @@ const wide = (on) => {
   return () => { window.matchMedia = mm; };
 };
 
-test('the sidebar\'s Console row opens the console in the bottom panel, and on a phone puts the sidebar away', async () => {
+test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens the panel on its first subject', async () => {
+  for (const isWide of [false, true]) {
+    const restore = wide(isWide);
+    const { d, host } = await mountFab();
+    try {
+      d.toggle(); await tick(3);
+      assert.equal(d.open, true);
+      assert.equal(host.querySelector('[data-fab-footer]'), null, 'the footer is gone');
+      d.close(); await tick(3);
+      d.openRadial(); await tick(3);
+      host.querySelector('[data-fab-radial-item="floor"]').click(); await tick(3);
+      assert.equal(d.radial, false, 'the ring puts itself away');
+      assert.equal(d.bottom, 'new', 'it opens on the first subject, New');
+      assert.equal(d.open, false);
+      const panel = host.querySelector('[data-fab-bottom]');
+      assert.ok(panel && !panel.closest('[data-fab-viewport]'), 'the panel is its own surface, outside the sidebar');
+      assert.match(panel.className, /bottom-0/);
+      assert.equal(panel.getAttribute('aria-label'), 'Floor panel');
+      if (!isWide) {
+        d.toggle(); await tick(3);
+        assert.equal(d.bottom, '', 'opening the sidebar on a phone puts the panel away');
+      }
+    } finally { restore(); host.remove(); }
+  }
+});
+
+test('the bar names the subjects as pills, and the gear opens the tools under it', async () => {
   const { d, host } = await mountFab();
   try {
-    d.toggle(); await tick(3);
-    assert.equal(d.open, true);
-    const row = host.querySelector('[data-fab-console-row]');
-    assert.ok(row, 'the sidebar keeps a Console row');
-    row.click(); await tick(3);
+    d.openFloor('calls'); await tick(3);
+    const head = host.querySelector('[data-fab-bottom-head]');
+    assert.match(head.className, /\bbg-blue-900\b/);
+    assert.match(head.className, /\btext-blue-50\b/);
+    const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Calls,Topics,Renders,Standing', 'the subjects, and nothing else');
+    for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
+    assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
+    assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
+    const tools = host.querySelector('[data-fab-floor-tools]');
+    assert.equal(tools.style.display, 'none', 'the tools are put away');
+    head.querySelector('[data-fab-floor-gear]').click(); await tick(2);
+    await new Promise(r => window.setTimeout(r, 20));
+    assert.notEqual(tools.style.display, 'none', 'the gear brings them out');
+    assert.equal([...tools.querySelectorAll('[role="tab"]')].map(b => b.getAttribute('aria-label')).join(), 'Console,Probe,Notes,Peek');
+    tools.querySelector('[data-fab-bottom-console]').click(); await tick(2);
     assert.equal(d.bottom, 'console');
-    assert.equal(d.consoleOpen, true, 'consoleOpen reads the panel');
-    assert.equal(d.open, false, 'on a phone the sidebar makes way');
-    const panel = host.querySelector('[data-fab-bottom]');
-    assert.ok(panel && !panel.closest('[data-fab-viewport]'), 'the panel is its own surface, outside the sidebar');
-    assert.ok(panel.querySelector('#__fab-console-panel, [x-ref="consoleHost"]'), 'and holds the console');
-    assert.match(panel.className, /bottom-0/);
-    d.toggle(); await tick(3);
-    assert.equal(d.open, true);
-    assert.equal(d.bottom, '', 'opening the sidebar on a phone puts the panel away');
+    assert.equal(tools.querySelector('[data-fab-bottom-console]').getAttribute('aria-selected'), 'true', 'the tool showing is marked');
+    assert.match(head.querySelector('[data-fab-floor-gear]').className, /!bg-blue-50/, 'and so is the gear');
+    d.noteLoaded = true; d.notesList = [{ text: 'a' }, { text: 'b' }]; await tick(2);
+    assert.equal(tools.querySelector('[data-fab-notes-count]').textContent, '2', 'the Notes tool counts the page\'s notes');
+    d.openFloor('topics'); await tick(2);
+    assert.equal(d.floorTools, false, 'a subject puts the tools away');
+    d.openFloor('probe'); d.closeFloor(); await tick(2);
+    d.openFloor('console'); await tick(2);
+    assert.equal(d.floorTools, true, 'a tool opened any way brings its row');
+    d.closeFloor(); await tick(2);
+    d.openPanel(); await tick(2);
+    assert.equal(d.bottom, 'console', 'the ring\'s floor circle reopens the view shown last');
+    d.bottomLast = ''; d.closeFloor(); await tick(2); d.bottomLast = '';
+    d.openPanel(); await tick(2);
+    assert.equal(d.bottom, 'new', 'or the first subject, when none has shown');
+    d.closeFloor(); await tick(2);
+    d.openFloor('front'); await tick(2);
+    assert.equal(d.bottom, 'new', 'Front, a name from before, opens the first subject');
+    d.openFloor('comment'); await tick(2);
+    assert.equal(d.bottom, 'notes', 'and Comment opens Notes');
   } finally { host.remove(); }
 });
 
-test('on a wide screen the panel sits beside an open sidebar', async () => {
+test('the subjects are pages of one sideways snap track, each scrolling on its own, and a settled swipe names its page', async () => {
+  const { d, host } = await mountFab();
+  try {
+    d.openFloor('calls'); await tick(3);
+    const track = host.querySelector('[data-fab-floor-track]');
+    assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
+    assert.match(track.className, /\boverflow-x-auto\b/);
+    const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,calls,topics,recent,standing', 'one page per pill, in the bar\'s order');
+    for (const p of pages) {
+      assert.match(p.className, /\bsnap-start\b/); assert.match(p.className, /\boverflow-y-auto\b/);
+      assert.match(p.className, /\bw-full\b/);
+    }
+    assert.equal(host.querySelector('[data-fab-front]'), null, 'Front\'s stacked scroll is gone');
+    // jsdom lays nothing out and keeps scrollLeft at 0: give the track a
+    // width and a scroll position of its own, and each page a box where that
+    // scroll puts it, as the strip driver (kits/swipe-deck.js) measures.
+    await new Promise(r => window.setTimeout(r, 30));
+    let left = 0;
+    Object.defineProperty(track, 'clientWidth', { value: 390, configurable: true });
+    Object.defineProperty(track, 'scrollLeft', { get: () => left, set: (v) => { left = v; }, configurable: true });
+    track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
+    pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
+    const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
+    left = 3 * 390; await settle();
+    assert.equal(d.bottom, 'recent', 'a swipe that settles on the fourth page names Recent');
+    assert.equal(head(host).querySelector('[data-fab-bottom-recent]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
+    left = 4 * 390 - 40; await settle();
+    assert.equal(d.bottom, 'standing', 'the page nearest the track\'s edge is the one named');
+    d.openFloor('console'); await tick(2);
+    await new Promise(r => window.setTimeout(r, 20));
+    assert.equal(track.style.display, 'none', 'a tool hides the track');
+  } finally { host.remove(); }
+});
+const head = (host) => host.querySelector('[data-fab-bottom-head]');
+
+test('on a wide screen the panel spans the width under an open sidebar, which ends at its top edge', async () => {
   const restore = wide(true);
   const { d, host } = await mountFab();
   try {
@@ -56,27 +142,122 @@ test('on a wide screen the panel sits beside an open sidebar', async () => {
     d.toggleConsole(); await tick(3);
     assert.equal(d.open, true, 'both stay up');
     assert.equal(d.bottom, 'console');
-    assert.match(host.querySelector('[data-fab-bottom]').className, /sm:right-\[22rem\]/, 'stopping at the sidebar\'s edge');
-    assert.equal(d.bottomLift, 0, 'clear of the launcher\'s corner, so the launcher stays put');
+    assert.doesNotMatch(host.querySelector('[data-fab-bottom]').className, /sm:right-/, 'the panel keeps the full width');
+    const drawer = host.querySelector('[data-fab-viewport] > div');
+    assert.match(drawer.className, /sm:bottom-\[var\(--fab-floor\)\]/, 'the sidebar ends at the panel\'s top edge');
+    d.bottomPct = 50; await tick(2);
+    assert.equal(drawer.style.getPropertyValue('--fab-floor'), '50%', 'following the header as it is dragged');
+    assert.equal(d.yShown, 0, 'and the launcher stays put');
     d.toggleConsole(); await tick(2);
     assert.equal(d.bottom, '', 'the row puts it away again');
+    assert.doesNotMatch(drawer.className, /sm:bottom-/, 'and the sidebar runs full height again');
   } finally { restore(); host.remove(); }
 });
 
-test('the launcher stands on the panel\'s top edge, and the fab-open event still reaches the console', async () => {
+test('the launcher keeps its place over the panel, which runs to the edge, and the fab-open event still reaches the console', async () => {
+  // The owner, 2026-12-03: "We don't adjust for the FAB. It sits on top of
+  // whatever else is there." No gutter, whatever the launcher is doing.
   const { d, host } = await mountFab();
   try {
     window.dispatchEvent(new window.CustomEvent('web-tools:open-drawer', { detail: { console: true } })); await tick(3);
     assert.equal(d.bottom, 'console', 'a caller asking for the console gets it');
-    const lift = Math.round(window.innerHeight * 0.38) + 12;
-    assert.equal(d.bottomLift, lift);
-    assert.equal(d.yShown, 24 - lift);
-    d.closeBottom(); await tick(2);
+    assert.equal(d.yShown, 0, 'the panel does not lift the launcher');
+    const cls = () => host.querySelector('[data-fab-bottom]').className;
+    for (const [why, set, reset] of [
+      ['in its corner', () => {}, () => {}],
+      ['hidden from the menu', () => { d.hidden = true; }, () => { d.hidden = false; }],
+      ['dragged to the left', () => { d.x = -400; }, () => { d.x = 0; }],
+      ['docked in a walkthrough', () => { d.lookSlot = { left: 20, top: 600 }; }, () => { d.lookSlot = null; }],
+    ]) {
+      set(); await tick(2);
+      assert.match(cls(), /\bright-0\b/, why + ': the panel runs to the edge');
+      assert.doesNotMatch(cls(), /right-20/, why + ': no gutter');
+      reset(); await tick(2);
+    }
+    // Drawn over the panel: the launcher's layer is above the panel's.
+    const z = (el) => Number((el.className.match(/z-\[(\d+)\]/) || [])[1]);
+    assert.ok(z(host.querySelector('[data-fab-wrap]')) > z(host.querySelector('[data-fab-bottom-viewport]')), 'the launcher sits above the panel');
+    d.closeFloor(); await tick(2);
     assert.equal(d.yShown, 0);
   } finally { host.remove(); }
 });
 
-test('the menu\'s Peek reads into the panel, takes the edge Peek asks for, and putting the panel away ends it', async () => {
+test('the panel opens at its default height for the width, and keeps a height the reader set', async () => {
+  const { d, host } = await mountFab();
+  try {
+    try { window.localStorage.clear(); } catch (e) {}
+    d.openFloor('console'); await tick(3);
+    assert.equal(d.bottomPct, 38, 'a phone keeps 38%');
+    assert.equal(host.querySelector('[data-fab-bottom]').style.height, '38%');
+    d.closeFloor(); await tick(2);
+    let restore = wide(true);
+    d.openFloor('console'); await tick(3);
+    assert.equal(d.bottomPct, 28, 'a wide screen opens lower');
+    d.closeFloor(); await tick(2);
+    window.localStorage.setItem('wt:fab-bottom-height:wide', '50');
+    d.openFloor('console'); await tick(3);
+    assert.equal(d.bottomPct, 50, 'a height kept in this browser wins');
+    restore();
+  } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
+});
+
+// A pointer event jsdom can dispatch: it has no PointerEvent, so a
+// MouseEvent carries the pointer's id and the timestamp is the event's own.
+const pointer = (type, y, x = 100) => {
+  const e = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+  Object.defineProperty(e, 'pointerId', { value: 1 });
+  return e;
+};
+
+test('the header is the handle: a vertical drag sets the height and keeps it, a tap on a pill stays a tap', async () => {
+  const { d, host } = await mountFab();
+  try {
+    try { window.localStorage.clear(); } catch (e) {}
+    d.openFloor('calls'); await tick(3);
+    assert.ok(!host.querySelector('[data-fab-bottom-splitter]'), 'no separate drag-splitter');
+    const head = host.querySelector('[data-fab-bottom-head]');
+    const vp = host.querySelector('[data-fab-bottom-viewport]');
+    vp.getBoundingClientRect = () => ({ top: 0, left: 0, width: 400, height: 1000, right: 400, bottom: 1000 });
+    const recent = head.querySelector('[data-fab-bottom-recent]');
+    // A tap: down and up with no movement switches views.
+    recent.dispatchEvent(pointer('pointerdown', 600)); recent.dispatchEvent(pointer('pointerup', 600));
+    recent.click(); await tick(2);
+    assert.equal(d.bottom, 'recent', 'a tap on a pill switches views');
+    // A sideways move is not a drag.
+    recent.dispatchEvent(pointer('pointerdown', 600, 100)); recent.dispatchEvent(pointer('pointermove', 603, 160));
+    assert.equal(d.floorDragging, false, 'sideways is the pills\' scroll');
+    recent.dispatchEvent(pointer('pointerup', 603, 160));
+    // A drag up by 200px of a 1000px layer adds 20 points.
+    const front = head.querySelector('[data-fab-bottom-calls]');
+    front.dispatchEvent(pointer('pointerdown', 600));
+    front.dispatchEvent(pointer('pointermove', 590));
+    front.dispatchEvent(pointer('pointermove', 400));
+    assert.equal(d.floorDragging, true);
+    assert.equal(Math.round(d.bottomPct), 58);
+    front.dispatchEvent(pointer('pointerup', 400));
+    front.click(); await tick(2);
+    assert.equal(d.bottom, 'recent', 'the click a drag ends with does not switch views');
+    assert.equal(window.localStorage.getItem('wt:fab-bottom-height:narrow'), '58', 'and the height is kept');
+    // Dragged under 15%, the panel goes away and the kept height stands.
+    head.dispatchEvent(pointer('pointerdown', 400));
+    head.dispatchEvent(pointer('pointermove', 950));
+    head.dispatchEvent(pointer('pointerup', 950)); await tick(2);
+    assert.equal(d.bottom, '', 'a drag to the floor puts it away');
+    d.openFloor('calls'); await tick(2);
+    assert.equal(d.bottomPct, 58, 'and it comes back at the kept height');
+    // The grip takes the arrow keys, and draws nothing until keyboard focus.
+    const grip = head.querySelector('[data-fab-floor-grip]');
+    assert.match(grip.className, /(^|\s)opacity-0(\s|$)/, 'no handle shows on the header');
+    assert.match(grip.className, /\bfocus-visible:opacity-100\b/);
+    grip.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    assert.equal(d.bottomPct, 60);
+    // A double-click on the header's ground goes back to the default.
+    head.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+    assert.equal(d.bottomPct, 38);
+  } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
+});
+
+test('the menu\'s Peek reads into the panel, which stays on the bottom edge whatever Peek asks, and putting the panel away ends it', async () => {
   const { d, host } = await mountFab();
   try {
     await d.openPeek(); await tick(3);
@@ -89,18 +270,44 @@ test('the menu\'s Peek reads into the panel, takes the edge Peek asks for, and p
     assert.equal(doc.documentElement.hasAttribute('data-peek-open'), false, 'nor announced one');
     window.Peek.select(doc.body); await tick(1);
     host.querySelector('[data-peek-act="dock"]')?.click(); await tick(2);
-    assert.equal(d.bottomSide, 'top', 'Peek\'s other edge moves the panel');
-    assert.equal(d.bottomLift, 0, 'and the launcher keeps its place');
+    const panel = host.querySelector('[data-fab-bottom]');
+    assert.match(panel.className, /\bbottom-0\b/, 'Peek\'s request for the other edge leaves the panel on the bottom');
+    assert.doesNotMatch(panel.className, /\btop-0\b/);
+    assert.equal(d.yShown, 0, 'and the launcher keeps its place');
     d.toggleConsole(); await tick(2);
     assert.equal(d.bottom, 'console', 'the console shares the panel');
     assert.equal(window.Peek.enabled, true, 'without ending Peek');
     d.toggleConsole(); await tick(2);
     assert.equal(d.bottom, 'peek', 'closing the console goes back to Peek');
-    d.closeBottom(); await tick(2);
+    d.closeFloor(); await tick(2);
     assert.equal(window.Peek.enabled, false, 'putting the panel away ends Peek');
     assert.equal(d.peekHosted, false);
     await d.openPeek(); await tick(3);
     window.Peek.disable(); await tick(2);
     assert.equal(d.bottom, '', 'and Peek ending on its own puts the panel away');
   } finally { if (window.Peek?.enabled) window.Peek.disable(); host.remove(); }
+});
+
+test('the Probe pill shows with no probe armed', async () => {
+  const { d, host } = await mountFab();
+  try {
+    d.openFloor('console'); await tick(3);
+    const tab = host.querySelector('[data-fab-bottom-probe]');
+    assert.ok(tab && tab.style.display !== 'none', 'the Probe pill shows with no probe armed');
+  } finally { host.remove(); }
+});
+
+test('leaving the Probe tab turns the probe off, unless its trace is held', async () => {
+  const { d, host } = await mountFab();
+  let offs = 0;
+  const off = d.probeOff;
+  d.probeOff = function () { offs++; this.probeArmed = false; };
+  try {
+    d.probeArmed = true; d.openFloor('probe'); await tick(2);
+    d.openFloor('console'); await tick(2);
+    assert.equal(offs, 1, 'tabbing away turns it off');
+    d.probeArmed = true; d.probeHeld = true; d.openFloor('probe'); await tick(2);
+    d.closeFloor(); await tick(2);
+    assert.equal(offs, 1, 'a held trace stays on');
+  } finally { d.probeOff = off; d.probeArmed = false; d.probeHeld = false; host.remove(); }
 });

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Full app fixture</title>
+</head>
+<body>
+<!-- A stand-in for a full app (budget-drs is private, so a headless browser
+     here cannot render it): a page with its own header and a route it keeps
+     in its own query, read at boot and written with replaceState, or with
+     pushState for a move to another view (the budget-drs rule).
+     node/test/app-full-app.mjs drives it. -->
+<header id="own-header">Fixture app</header>
+<p>view: <b id="view"></b> tab: <b id="tab"></b></p>
+<button id="go-b" onclick="go('b','t2')">B</button>
+<script>
+  const q = new URLSearchParams(location.search);
+  const show = (v, t) => { document.getElementById('view').textContent = v; document.getElementById('tab').textContent = t; };
+  show(q.get('view') || 'a', q.get('tab') || '');
+  window.__routeWrites = [];
+  function go(v, t, push) {
+    show(v, t);
+    let threw = false;
+    try { history[push ? 'pushState' : 'replaceState'](null, '', '?view=' + v + '&tab=' + t); } catch (e) { threw = true; }
+    window.__routeWrites.push({ threw, href: location.href });
+  }
+</script>
+</body>
+</html>

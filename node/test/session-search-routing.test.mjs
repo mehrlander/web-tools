@@ -5,17 +5,18 @@ import path from 'node:path';
 import { makeWindow, repoRoot } from './bootstrap.mjs';
 import { makeShell } from './shell.mjs';
 
-test('Activity discussion query and filters survive cold links without changing branch-window grammar', async () => {
+test('Activity query and filters survive cold links, including a retired discussion=1, without changing branch-window grammar', async () => {
   const { shell, events } = makeShell({ search: '?view=sessions&aq=needle&discussion=1&ascope=week&arepo=me%2Ftools&astate=open&alaunched=hide&window=12h' });
   shell.goSessions = () => { shell.view = 'sessions'; };
   const parsed = shell.parseUrl();
   assert.equal(parsed.window, 0.5);
   await shell.routeFromUrl(parsed);
   const p = shell.deepLinkParams();
-  for (const [key, value] of Object.entries({ aq: 'needle', discussion: '1', ascope: 'week', arepo: 'me/tools', astate: 'open', alaunched: 'hide' }))
+  for (const [key, value] of Object.entries({ aq: 'needle', ascope: 'week', arepo: 'me/tools', astate: 'open', alaunched: 'hide' }))
     assert.equal(p.get(key), value);
+  assert.equal(p.has('discussion'), false, 'the filter always reaches discussion, so the address no longer says so');
   const seed = events.find(e => e.type === 'web-tools:session-search-seed').detail;
-  assert.deepEqual(seed, { q: 'needle', discussion: true, scope: 'week', repo: 'me/tools', state: 'open', launched: 'hide' });
+  assert.deepEqual(seed, { q: 'needle', scope: 'week', repo: 'me/tools', state: 'open', launched: 'hide' });
   shell.view = 'search';
   const other = shell.deepLinkParams(p);
   for (const key of ['aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched']) assert.equal(other.has(key), false);
@@ -26,7 +27,7 @@ test('Activity filter edits replace one address rather than adding history per k
   shell.view = 'sessions';
   const calls = [];
   for (const op of ['pushState', 'replaceState']) history[op] = () => calls.push(op);
-  shell.setSessionSearch({ q: 'two words', discussion: true, scope: 'day', repo: '', state: '', launched: '' });
+  shell.setSessionSearch({ q: 'two words', scope: 'day', repo: '', state: '', launched: '' });
   assert.deepEqual(calls, ['replaceState']);
   assert.equal(shell.deepLinkParams().has('ascope'), false, 'Day is retained as the default');
   assert.equal(shell.deepLinkParams().has('alaunched'), false, 'every session shown is the default, and silent');
@@ -54,12 +55,13 @@ test('a session query survives boot and only rides its session route', () => {
   const { shell } = makeShell({ search: '?view=sessions&session=abc12345&find=cache+invalidation' });
   shell.view = 'sessions';
   let p = shell.deepLinkParams(new URLSearchParams('find=stale'));
-  assert.equal(p.get('session'), 'abc12345');
+  assert.equal(p.get('item'), 'abc12345', 'the open session rides &item=, read from the older &session=');
+  assert.equal(p.has('session'), false);
   assert.equal(p.get('find'), 'cache invalidation');
   shell.view = 'search';
   p = shell.deepLinkParams(p);
   assert.equal(p.has('find'), false);
-  assert.equal(p.has('session'), false);
+  assert.equal(p.has('item'), false);
 });
 
 test('editing a session query replaces history, and a different session clears it', () => {
@@ -80,7 +82,7 @@ test('editing a session query replaces history, and a different session clears i
   assert.equal(shell.sessionFind, '');
   assert.equal(new URLSearchParams(location.search).has('find'), false);
   shell.setSession('');
-  assert.equal(new URLSearchParams(location.search).has('session'), false);
+  assert.equal(new URLSearchParams(location.search).has('item'), false);
 });
 
 test('restoring the Sessions route re-reads the addressed record and query', async () => {
@@ -91,7 +93,7 @@ test('restoring the Sessions route re-reads the addressed record and query', asy
   assert.equal(shell.sessionSpec, 'abc12345');
   assert.equal(shell.sessionFind, 'needle');
   assert.equal(events.at(-1).type, 'web-tools:restore-session');
-  assert.deepEqual(events.at(-1).detail, { id: 'abc12345', find: 'needle', pane: undefined, card: '2' });
+  assert.deepEqual(events.at(-1).detail, { id: 'abc12345', find: 'needle', pane: undefined, at: undefined, card: '2' });
   await shell.routeFromUrl({ view: 'sessions' });
   assert.equal(shell.sessionSpec, '');
   assert.equal(shell.sessionFind, '');
@@ -164,7 +166,7 @@ test('only the active session slide may change the shared query', async () => {
   const Alpine = { data(_name, fn) { factory = fn; }, initTree() {} };
   const gh = { load: async () => {} };
   window.Alpine = Alpine;
-  window.__shell = { REGISTRY_REPO: 'me/store', setSession: (...args) => stamps.push(args) };
+  window.__app = { REGISTRY_REPO: 'me/store', setSession: (...args) => stamps.push(args) };
   window.swipeDeck = { open(opts) {
     opened = opts;
     return { deck: { onSlide() {} }, setTitle() {}, setSubtitle() {}, setLink() {} };
@@ -192,23 +194,28 @@ test('only the active session slide may change the shared query', async () => {
   assert.equal(options[0].start, 0);
   assert.equal(options[1].find, '');
   assert.equal(data._openCard, null, 'initial reading is consumed once');
-  assert.deepEqual(stamps, [[''], ['aaa11111', 'seed']], 'the list entry precedes the reader address');
+  assert.deepEqual(stamps, [[''], ['aaa11111', 'seed', undefined]], 'the list entry precedes the reader address');
   stamps.length = 0;
   options[1].onFind('wrong neighbour');
   assert.equal(stamps.length, 0);
   options[0].onFind('current');
-  assert.deepEqual(stamps.at(-1), ['aaa11111', 'current']);
+  assert.deepEqual(stamps.at(-1), ['aaa11111', 'current', undefined]);
+  // The slide's tab and turn (onPlace) stamp for the active slide alone.
+  options[1].onPlace({ tab: 'turns', at: '2026-12-02T19:07:00Z' });
+  assert.deepEqual(stamps.at(-1), ['aaa11111', 'current', undefined], 'a neighbour does not stamp');
+  options[0].onPlace({ tab: 'turns', at: '2026-12-02T18:59:00Z' });
+  assert.deepEqual(stamps.at(-1), ['aaa11111', 'current', { tab: 'turns', at: '2026-12-02T18:59:00Z' }]);
   const rebuilt = window.document.createElement('div');
   opened.render(0, rebuilt);
   const rebuiltKey = rebuilt.firstChild.getAttribute('x-data').match(/window\.(\w+)/)[1];
   assert.equal(window[rebuiltKey].find, 'current', 'rebuilding cannot replay the original query');
   assert.equal(window[rebuiltKey].start, undefined, 'an addressed card opens only once');
   data.onSessionDeckSlide(1);
-  assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour']);
+  assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour', { tab: 'turns', at: '2026-12-02T19:07:00Z' }], 'each session keeps its own place');
   options[0].onFind('late old slide');
-  assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour']);
+  assert.deepEqual(stamps.at(-1), ['bbb22222', 'wrong neighbour', { tab: 'turns', at: '2026-12-02T19:07:00Z' }]);
   data.onSessionDeckSlide(0);
-  assert.deepEqual(stamps.at(-1), ['aaa11111', 'late old slide'], 'a debounced edit survives swiping away before it ran');
+  assert.deepEqual(stamps.at(-1), ['aaa11111', 'late old slide', { tab: 'turns', at: '2026-12-02T18:59:00Z' }], 'a debounced edit survives swiping away before it ran');
   data.sessionDeck = { rows: [...rows], i: 1, find: '' };
   options[1].onFind('replaced deck');
   assert.equal(data.sessionDeck.find, '');

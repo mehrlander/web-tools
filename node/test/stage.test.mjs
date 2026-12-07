@@ -170,14 +170,14 @@ test('mounts with no startup warnings or errors', () => {
 test('pickerRoots: open repo, then quick links, then targets, deduped', () => {
   store.repo = 'me/open';
   store.config = { stage: { targets: ['me/dest:pkg', 'me/open:vendor', 'other/lib@dev:src'] } };
-  window.__shell = { estateRepos: [{ repo: 'me/fav' }, { repo: 'me/open' }] };
+  window.__app = { estateRepos: [{ repo: 'me/fav' }, { repo: 'me/open' }] };
   assert.deepEqual(plain_(data.pickerRoots()), [
     { repo: 'me/open', ref: '' },
     { repo: 'me/fav', ref: '' },
     { repo: 'me/dest', ref: '' },
     { repo: 'other/lib', ref: 'dev' },
   ]);
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('pickerRoots without shell or targets is just the open repo', () => {
@@ -195,7 +195,7 @@ test('pickerRoots without shell or targets is just the open repo', () => {
 test('destPills: the repo box, then each project box, deduped and labelled', () => {
   store.repo = 'me/open';
   store.config = { inbox: 'chron/dump', projects: [{ path: 'projects/wps', inbox: 'projects/wps/dump' }] };
-  window.__shell = {
+  window.__app = {
     estateRepos: [{ repo: 'me/fav' }],
     estateConfigs: {
       'me/fav': { inbox: '@drops:incoming', projects: [{ path: 'projects/x' }] },
@@ -213,15 +213,15 @@ test('destPills: the repo box, then each project box, deduped and labelled', () 
     { label: 'wps', kind: 'project', spec: 'me/open:projects/wps/dump', dir: 'projects/wps/dump' },
     { label: 'fav', kind: 'repo', spec: 'me/fav@drops:incoming', dir: 'incoming' },
   ], 'a project that declares no inbox contributes no pill');
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('destPills is empty when nothing is declared, and never guesses a root', () => {
   store.repo = 'me/open';
   store.config = { projects: [{ path: 'projects/wps' }] };
-  window.__shell = { estateRepos: [], estateConfigs: { 'me/open': {} }, repoProjects: () => [] };
+  window.__app = { estateRepos: [], estateConfigs: { 'me/open': {} }, repoProjects: () => [] };
   assert.deepEqual(plain_(data.destPills), []);
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('aim sets the destination and the picker label together', () => {
@@ -510,19 +510,19 @@ test('a comparison arriving while Stage is hidden waits until Stage is shown', a
   const ref = { repo: 'me/a', ref: 'revision', path: 'Forms.psm1', correspondenceText: 'one\n' };
   const local = window.StageIntake.textItem('Forms.psm1', 'one\r\n');
   local.correspondenceFor = data.itemKey(ref);
-  window.__shell = Alpine.reactive({ view: 'search' });
+  window.__app = Alpine.reactive({ view: 'search' });
   store.stage = [ref, local];
   store.stageCompare = { a: data.itemKey(ref), b: data.itemKey(local) };
   await tick(5);
   assert.deepEqual(plain_(store.stageCompare), { a: data.itemKey(ref), b: data.itemKey(local) });
   assert.equal(data.reader, null, 'a hidden Stage does not open a reader behind Files');
-  window.__shell.view = 'stage';
+  window.__app.view = 'stage';
   data.focusFromStore(); // the shell-view watcher does this on the real app mount
   await shown();
   assert.equal(store.stageCompare, null, 'the visible Stage consumes the request');
   assert.ok(data._cmpDeck, 'the comparison is open');
   assert.equal(data.diffStat, 'identical');
-  delete window.__shell;
+  delete window.__app;
   reset();
 });
 
@@ -1824,9 +1824,9 @@ test('loadRecent merges root repos newest-first, tagging each file with its repo
   reset();
   store.repo = 'me/open';
   store.config = null;
-  window.__shell = { estateRepos: [{ repo: 'me/fav' }] };
+  window.__app = { estateRepos: [{ repo: 'me/fav' }] };
   await data.loadRecent(true);
-  delete window.__shell;
+  delete window.__app;
   assert.deepEqual(plain_(data.recent.map(r => [r.repo, r.path])), [
     ['me/open', 'lib/new.js'],
     ['me/fav', 'docs/mid.md'],
@@ -1857,7 +1857,7 @@ test('Browse lists repos, then descends; never a recent file', async () => {
   reset();
   store.repo = 'me/open';
   store.config = null;
-  window.__shell = { estateRepos: [{ repo: 'me/fav' }] };
+  window.__app = { estateRepos: [{ repo: 'me/fav' }] };
   await data.loadRecent(true);
   data.addTab = 'browse';
   data.addScope = null;
@@ -1879,14 +1879,14 @@ test('Browse lists repos, then descends; never a recent file', async () => {
   assert.equal(data.addScope, null, 'the house crumb returns to the roots');
 
   data.trees = {}; data.addTab = 'recent';
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('Recent lists the sweep and nothing else, filtered by its own badges', async () => {
   reset();
   store.repo = 'me/open';
   store.config = null;
-  window.__shell = { estateRepos: [{ repo: 'me/fav' }] };
+  window.__app = { estateRepos: [{ repo: 'me/fav' }] };
   await data.loadRecent(true);
   data.addTab = 'recent';
   data.pillSel = '';
@@ -1903,7 +1903,7 @@ test('Recent lists the sweep and nothing else, filtered by its own badges', asyn
   data.togglePill('me/open');
   assert.equal(data.addRows().length, 3, 'tapping the selected badge returns to all');
 
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('Search matches filename-contains across the trees, basename first', async () => {
@@ -1948,7 +1948,7 @@ test('Browse and Search share one tree cache, so neither refetches the other\'s'
   reset();
   store.repo = 'me/open';
   store.config = null;
-  window.__shell = { estateRepos: [{ repo: 'me/fav' }] };
+  window.__app = { estateRepos: [{ repo: 'me/fav' }] };
   data.trees = {};
 
   // Joined, not deep-equal: the array is built in the jsdom realm, so its
@@ -1962,7 +1962,7 @@ test('Browse and Search share one tree cache, so neither refetches the other\'s'
   assert.equal(data.addUnread().join(','), '');
 
   data.addScope = null; data.trees = {}; data.addTab = 'recent';
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('diffLines marks adds and dels around a trimmed common middle', () => {
@@ -3035,7 +3035,7 @@ test('the reader copies the file it was given, not the text it shows', async () 
 
 test('stage-link mints a #gz= read link the stage decodes, and refuses what will not ride', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'stage-link-'));
-  const cli = new URL('../stage-link.mjs', import.meta.url).pathname;
+  const cli = path.join(repoRoot, 'node', 'stage-link.mjs');
   const run = (...args) => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   try {
     const a = path.join(dir, 'Do-Thing.ps1');
@@ -3674,10 +3674,10 @@ test('askAge is coarse, and says nothing when the record carries no date', () =>
 });
 
 test('errandTaskUrl links the citation, and stays quiet without one', () => {
-  assert.equal(data.errandTaskUrl({ for: 'mehrlander/home:projects/wps/tracker/tasks/x.md' }),
-    'https://github.com/mehrlander/home/blob/HEAD/projects/wps/tracker/tasks/x.md');
-  assert.equal(data.errandTaskUrl({ for: 'mehrlander/home@main:t.md' }),
-    'https://github.com/mehrlander/home/blob/main/t.md');
+  assert.equal(data.errandTaskUrl({ for: 'example/notes:projects/wps/tracker/tasks/x.md' }),
+    'https://github.com/example/notes/blob/HEAD/projects/wps/tracker/tasks/x.md');
+  assert.equal(data.errandTaskUrl({ for: 'example/notes@main:t.md' }),
+    'https://github.com/example/notes/blob/main/t.md');
   assert.equal(data.errandTaskUrl({}), '');
   assert.equal(data.errandTaskUrl({ for: 'nonsense' }), '');
 });
@@ -3720,7 +3720,7 @@ test('loadErrands reads the one folder, and drops what it cannot use', async () 
     results: ['done.json'],
     scripts: { 'me/tools:ps/list.ps1': '# @file ps/list.ps1\n$x = 1' },
   });
-  window.__shell = { REGISTRY_REPO: 'me/registry' };
+  window.__app = { REGISTRY_REPO: 'me/registry' };
   data.srcGh = (repo) => reg.gh(repo);
   await data.loadErrands();
   assert.deepEqual(plain_(data.errands.map(e => e.id)).sort(), ['ask-old', 'plain', 'ps', 'req-tree'],
@@ -3741,12 +3741,12 @@ test('loadErrands reads the one folder, and drops what it cannot use', async () 
   assert.equal(ps.scriptText, '# @file ps/list.ps1\n$x = 1', 'the script bytes are on the card');
   assert.equal(data.pointer, 'javascript:void 0', 'the bookmarklet comes from the one copy in the repo');
   data.srcGh = realSrcGh;
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('a pasted signed result is staged for its errand and graded there', async () => {
   reset();
-  window.__shell = { REGISTRY_REPO: 'me/registry' };
+  window.__app = { REGISTRY_REPO: 'me/registry' };
   const e = { ...window.Errands.normalize({ id: 'ps', note: 'n', dest: 'me/dest:d', run: PS_RUN, expect: { names: ['*.json'] } },
                                          { repo: 'me/registry', res: 'errands/results', name: 'ps.json' }),
               message: '', busy: false, armed: false, outcome: null };
@@ -3764,7 +3764,7 @@ test('a pasted signed result is staged for its errand and graded there', async (
   assert.equal(data.errandGrade(data.errands[1]).level, 'green', 'another errand still sees the untagged file');
   store.stage = [window.StageIntake.textItem('notes.txt', 'unrelated')];
   assert.equal(data.errandGrade(data.errands[0]).level, 'amber', 'without the envelope, the unrelated file misses *.json');
-  delete window.__shell;
+  delete window.__app;
   reset();
 });
 
@@ -3782,7 +3782,7 @@ test('Copy script puts the errand id in, and the committed bytes stay generic', 
 
 test('nothing runs on load: a read waits for Run, then its grade decides the button', async () => {
   const reg = errandRegistry({ requests: { 'r.json': { id: 'r', action: 'fetch', repo: 'me/open', paths: ['a.md', 'b.md'], note: 'read two' } } });
-  window.__shell = { REGISTRY_REPO: 'me/registry' };
+  window.__app = { REGISTRY_REPO: 'me/registry' };
   data.srcGh = (repo) => reg.gh(repo);
   await data.loadErrands();
   const e = data.errands[0];
@@ -3803,13 +3803,13 @@ test('nothing runs on load: a read waits for Run, then its grade decides the but
   assert.equal(reg.saved[0].body.verdict.level, 'green');
   window.GH = realGH;
   data.srcGh = realSrcGh;
-  delete window.__shell;
+  delete window.__app;
 });
 
 test('a plain errand is graded against the bench, and a decline must say why', async () => {
   reset();
   const saved = [];
-  window.__shell = { REGISTRY_REPO: 'me/registry' };
+  window.__app = { REGISTRY_REPO: 'me/registry' };
   data.srcGh = () => ({ async save(path, body, msg) { saved.push({ path, body, msg }); return {}; } });
   const e = { ...window.Errands.normalize({ id: 'h', note: 'scripts', dest: 'me/dest:d', expect: { names: ['*.ps1'] } },
                                          { repo: 'me/registry', res: 'errands/results', name: 'h.json' }),
@@ -3830,7 +3830,7 @@ test('a plain errand is graded against the bench, and a decline must say why', a
   assert.equal(saved[0].body.ok, true, 'a decline is a served request, not a failure');
   assert.deepEqual(plain_(data.errands), []);
   data.srcGh = realSrcGh;
-  delete window.__shell;
+  delete window.__app;
   reset();
 });
 

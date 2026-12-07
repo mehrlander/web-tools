@@ -247,7 +247,7 @@ test('fromPaste declines everything a caller should treat as content', () => {
     'just some prose',
     'a/b:c.md\nd/e:f.md',                       // multi-line is a block of refs
     'mehrlander/home',                          // a repo names no file
-    'https://github.com/mehrlander/home/blob/main/a.md',   // not a toss
+    'https://github.com/example/notes/blob/main/a.md',   // not a toss
     'https://mehrlander.github.io/web-tools/app/?app=budget-drs#data=sub_packages',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gz=H4sIA',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html',
@@ -259,9 +259,14 @@ test('the shell routes a paste through fromPaste rather than its own matcher', (
   // The recognition has one owner. A second copy in the shell is how the two
   // would come to disagree about what an address is, which presents as "the
   // paste opened the wrong thing" and is invisible from either side.
+  // Since 2026-12-03 the shell reads a paste through kits/link-route.js, the
+  // rule list a drop shares, and that kit is where fromPaste is called.
   const shell = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
-  assert.match(shell, /window\.RepoAddress\.fromPaste\(text\)/,
-    'app/index.html no longer routes a pasted address through RepoAddress.fromPaste');
+  const kit = readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8');
+  assert.match(kit, /window\.RepoAddress\?\.fromPaste\(text\)/,
+    'kits/link-route.js no longer reads a pasted address through RepoAddress.fromPaste');
+  assert.match(shell, /this\.openLinkRoute\(this\.linkRoute\(text, 'paste'\)\)/,
+    'pasteRoute no longer reads through the shared link rules');
   assert.match(shell, /if \(await this\.pasteRoute\(cd\)\) return;/,
     'the app paste handler no longer tries a route before staging');
   // A file in the clipboard is content whatever text rides beside it.
@@ -292,3 +297,4 @@ test('github builders encode a ref and a path per segment, and default the ref t
   assert.equal(G.of(RA.parse('o/r@claude/x:a.md')), 'https://github.com/o/r/blob/claude/x/a.md');
   assert.equal(G.of(null), '');
 });
+

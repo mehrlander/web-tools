@@ -26,7 +26,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib', 'alpineComponents', 'map.js'), 'utf8');
@@ -79,9 +79,9 @@ const GROUPS = [
   ['Overview', [['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
   ['Reach', [['reach', 'Routes'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
-  ['Harness', [['harness', 'Automation'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
+  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['showing', 'Showing'], ['fab', 'FAB']]],
-  ['Docs', [['docs', 'Inventory'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'], ['glossary', 'Glossary'], ['comments', 'Comments']]],
+  ['Docs', [['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'], ['glossary', 'Glossary'], ['comments', 'Comments'], ['categories', 'Categories']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
 ];
@@ -116,6 +116,10 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // registries, at the owner's request in session eaf5d33d.
   // 2026-11-08: Forms joins Browser, the estate's forms with the pages that
   // carry each, at the owner's request in session bb564bb3.
+  // 2026-12-02: Categories joins Docs, the documentation catalog's
+  // dimensions as facets, at the owner's request.
+  // 2026-12-06: Inventory leaves Docs for the Docs view's Documents tab
+  // (inquiry doc-release-u24wev, phase 1a), and Docs lands on Growth.
   assert.equal(TABS.length, 8, 'eight top-level tabs, Overview first and Reach second');
   assert.deepEqual(TABS.map(t => t.n), GROUPS.map(([n]) => n), 'the tabs, by label, in strip order');
   assert.deepEqual(SUBVIEW_GROUPS.map(g => [TABS.find(t => t.k === g.parent)?.n, g.options]), GROUPS,
@@ -138,7 +142,7 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   assert.match(src, /<template x-for="t in TABS"/, 'the strip loops over the array');
   assert.match(src, /<template x-for="s in subviews"/, 'the nested strip loops over the current parent subviews');
   assert.match(src, /@click="setTab\(t\.k\)"/,
-    'a top-level stop opens its own route, so Docs opens Inventory');
+    'a top-level stop opens its own route, so Docs opens Growth');
   assert.match(src, /displayTab === t\.k/, 'a selected subview keeps its parent highlighted');
   assert.match(src, /lede: this\.ledeParts\.map\(/, 'the About contract carries the selected description, including its references');
 });
@@ -216,7 +220,9 @@ test('reader labels clarify the stable route keys', () => {
 // time. That keeps the shell's first-visible data-find-input rule deterministic
 // while letting each large inventory use the same `/` interaction.
 const sectionSource = (key) => {
-  const start = src.indexOf(`<section x-show="mapTab==='${key}'">`);
+  // The tag may carry more attributes after x-show (an x-effect that marks a
+  // named item), so the match stops at the attribute.
+  const start = src.indexOf(`<section x-show="mapTab==='${key}'"`);
   if (start < 0) return '';
   const end = src.indexOf('</section>', start);
   return src.slice(start, end < 0 ? undefined : end);
@@ -233,15 +239,6 @@ test('Distribution is a searchable delivery crosswalk, not a second artifact inv
     'each cross-kind row says whether it is a skill, document, directory, or standalone tool');
   assert.match(section, /openSetOwner\(it\)/,
     'a row can cross-reference the owning Skills, Docs, or Automation inventory');
-});
-
-test('Docs Inventory carries its own scoped finder', () => {
-  const section = sectionSource('docs');
-  assert.ok(section, 'the Inventory route has a section');
-  assert.match(section, /<input\b[^>]*\bdata-find-input\b[^>]*\bx-model="docQ"/s,
-    'Inventory exposes the same visible search contract as Skills and Distribution');
-  assert.match(section, /@input="docSearchDir = ''"/,
-    'typing starts corpus-wide; choosing a folder is a separate, explicit scope');
 });
 
 test('every tab key the view dispatches on has an entry', () => {

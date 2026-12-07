@@ -12,7 +12,7 @@ const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
-window.__shell = Alpine.reactive({ mapTab: 'watch', _authState: 'auth', hasToken(){ return true; } });
+window.__app = Alpine.reactive({ mapTab: 'watch', _authState: 'auth', hasToken(){ return true; } });
 window.history.replaceState({}, '', '?view=map&tab=watch');
 window.TOKEN = 'fixture';
 const triggers = `id,machine,path,starts

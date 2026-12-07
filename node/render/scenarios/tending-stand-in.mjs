@@ -36,7 +36,7 @@ export default async (page) => {
         return super.get(p, ...rest);
       }
     };
-    window.__shell.goTending({});
+    window.__app.goTending({});
   }, { REGISTRY, NOTES });
   await page.waitForFunction(() => {
     const el = document.querySelector('[x-data="tending()"]');

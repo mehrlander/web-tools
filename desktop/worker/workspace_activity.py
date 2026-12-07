@@ -33,11 +33,14 @@ QUIET_SECONDS = 60
 CONFIRMATION_FILE = 'owner-confirmed-idle.json'
 MAX_CONFIRMATIONS = 64
 MAX_CONFIRMATION_BYTES = 65_536
+CANONICAL_INTERRUPTION_FILE = 'canonical-interruption-receipt.json'
+MAX_CANONICAL_BYTES = 1_048_576
+MAX_CANONICAL_TTL = 300
 MAX_PROCESS_ROWS = 1024
 MAX_PROCESS_CHARS = 32_768
 MAX_PROCESS_BYTES = 1_048_576
 REASONS = frozenset(('active-session', 'worker-active', 'worker-settling', 'activity-unavailable', 'activity-uncertain',
-                     'activity-process-unavailable', 'activity-provider-unavailable'))
+                     'activity-process-unavailable', 'activity-provider-unavailable', 'gemini-scope-unknown'))
 
 
 class EvidenceError(Exception):
@@ -120,30 +123,37 @@ def _connection(path):
         raise EvidenceError() from None
 
 
-def _rows(path, table, columns, where='1=1', *, target=None):
+def _rows(path, table, columns, where='1=1', *, target=None, exclude_guardians=False):
     try:
         with closing(_connection(path)) as conn:
             known = {row[1] for row in conn.execute('PRAGMA table_info(' + table + ')')}
             if not set(columns).issubset(known):
                 raise EvidenceError()
-            if target is not None:
-                normalized = _path(target)
-                if normalized is None or 'cwd' not in known:
+            if target is not None or exclude_guardians:
+                normalized = _path(target) if target is not None else None
+                if target is not None and (normalized is None or 'cwd' not in known):
+                    raise EvidenceError()
+                if exclude_guardians and not {'source', 'thread_source'}.issubset(known):
                     raise EvidenceError()
                 deadline, examined = time.monotonic() + 2, [0]
 
-                def relevant(value):
+                def relevant(value, source=None, thread_source=None):
                     examined[0] += 1
                     if examined[0] > MAX_CATALOG_SCAN or time.monotonic() > deadline:
                         raise EvidenceError()
+                    if exclude_guardians and _guardian({'source': source, 'thread_source': thread_source}):
+                        return False
+                    if normalized is None:
+                        return True
                     scope = _path(value)
                     # Unknown scopes remain relevant, so malformed metadata
                     # cannot turn a blocked repository into an idle one.
                     return scope is None or _overlap(normalized, scope)
 
-                conn.create_function('workspace_scope', 1, relevant)
+                arguments = 'cwd,source,thread_source' if exclude_guardians else 'cwd'
+                conn.create_function('workspace_scope', 3 if exclude_guardians else 1, relevant)
                 conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
-                where = '(' + where + ') AND workspace_scope(cwd)'
+                where = '(' + where + ') AND workspace_scope(' + arguments + ')'
             rows = conn.execute('SELECT ' + ','.join(columns) + ' FROM ' + table + ' WHERE ' + where + ' LIMIT ?', (MAX_ROWS + 1,)).fetchall()
             if len(rows) > MAX_ROWS:
                 raise EvidenceError()
@@ -205,24 +215,48 @@ def _history(root, identifiers):
                 rows = conn.execute(sql, (*chunk, MAX_ROWS * 2 + 1)).fetchall()
                 if len(rows) > MAX_ROWS * 2:
                     raise EvidenceError()
+                candidates = {}
                 for identifier, status, started, completed, ordinal, end, end_ordinal, turn_id, root_turn in rows:
-                    previous = result.get(identifier)
-                    if status == 'inProgress' or previous is None or previous['status'] != 'inProgress' and ordinal > previous['ordinal']:
-                        result[identifier] = {'status': status, 'started': started, 'completed': completed, 'ordinal': ordinal,
-                                              'end': end, 'endOrdinal': end_ordinal, 'covered': False,
-                                              'nextByte': None, 'nextOrdinal': None, 'turnId': turn_id, 'rootTurnId': root_turn}
+                    if not isinstance(ordinal, int) or isinstance(ordinal, bool) or ordinal < 0:
+                        raise EvidenceError()
+                    candidates.setdefault(identifier, []).append(
+                        {'status': status, 'started': started, 'completed': completed, 'ordinal': ordinal,
+                         'end': end, 'endOrdinal': end_ordinal, 'covered': False,
+                         'nextByte': None, 'nextOrdinal': None, 'turnId': turn_id, 'rootTurnId': root_turn})
+                projections = {}
                 projection = {row[1] for row in conn.execute('PRAGMA table_info(thread_history_projection_state)')}
                 if {'thread_id', 'next_rollout_byte_offset', 'next_rollout_ordinal'}.issubset(projection):
                     rows = conn.execute('SELECT thread_id,next_rollout_byte_offset,next_rollout_ordinal FROM thread_history_projection_state WHERE thread_id IN (' + ','.join('?' for _ in chunk) + ') LIMIT ?', (*chunk, MAX_ROWS + 1)).fetchall()
                     if len(rows) > MAX_ROWS:
                         raise EvidenceError()
                     for identifier, next_byte, next_ordinal in rows:
-                        terminal = result.get(identifier)
-                        values = (next_byte, next_ordinal, terminal['end'], terminal['endOrdinal']) if terminal else ()
-                        if terminal and all(isinstance(value, int) and not isinstance(value, bool) and value >= 0 for value in values):
-                            terminal['covered'] = next_byte >= terminal['end'] and next_ordinal > terminal['endOrdinal']
-                            terminal['nextByte'] = next_byte
-                            terminal['nextOrdinal'] = next_ordinal
+                        if identifier in projections:
+                            raise EvidenceError()
+                        projections[identifier] = (next_byte, next_ordinal)
+                for identifier, turns in candidates.items():
+                    latest_ordinal = max(turn['ordinal'] for turn in turns)
+                    latest = [turn for turn in turns if turn['ordinal'] == latest_ordinal]
+                    if len(latest) != 1:
+                        raise EvidenceError()
+                    selected = latest[0]
+                    next_byte, next_ordinal = projections.get(identifier, (None, None))
+                    values = (next_byte, next_ordinal, selected['end'], selected['endOrdinal'])
+                    if all(isinstance(value, int) and not isinstance(value, bool) and value >= 0 for value in values):
+                        selected['covered'] = (selected['endOrdinal'] >= selected['ordinal']
+                                               and next_byte >= selected['end'] and next_ordinal > selected['endOrdinal'])
+                        selected.update(nextByte=next_byte, nextOrdinal=next_ordinal)
+                    active = [turn for turn in turns if turn['status'] == 'inProgress']
+                    # A later completed turn can supersede an orphaned earlier
+                    # start only when the projection covers its terminal event.
+                    # Missing coverage, inconsistent clocks and tied ordinals
+                    # cannot dismiss unfinished work.
+                    superseded = (selected['covered'] and _terminal(selected, datetime.now(timezone.utc).timestamp())
+                                  and all(turn['ordinal'] < selected['ordinal']
+                                          and _time(turn['started']) is not None
+                                          and _time(turn['started']) <= _time(selected['started']) for turn in active))
+                    if active and not superseded:
+                        selected = max(active, key=lambda turn: turn['ordinal'])
+                    result[identifier] = selected
     except sqlite3.Error:
         raise EvidenceError() from None
     return result
@@ -293,7 +327,8 @@ def _catalog(root, target=None):
         requested.append(modified)
     if {'source', 'thread_source'}.issubset(columns):
         requested.extend(('source', 'thread_source'))
-    rows = _rows(database, 'threads', requested, 'archived=0', target=target)
+    rows = _rows(database, 'threads', requested, 'archived=0', target=target,
+                 exclude_guardians={'source', 'thread_source'}.issubset(columns))
     records = []
     for values in rows:
         row = dict(zip(requested, values))
@@ -303,9 +338,14 @@ def _catalog(root, target=None):
 
 
 def _guardian(row):
-    if row.get('thread_source') == 'guardian_review':
+    if row.get('thread_source') == 'guardian_review' and isinstance(row.get('source'), str):
         try:
-            return json.loads(row.get('source')) == {'subagent': {'other': 'guardian'}}
+            def unique(pairs):
+                value = dict(pairs)
+                if len(value) != len(pairs):
+                    raise ValueError()
+                return value
+            return json.loads(row.get('source'), object_pairs_hook=unique) == {'subagent': {'other': 'guardian'}}
         except (ValueError, TypeError):
             pass
     return False
@@ -429,7 +469,390 @@ def propose_idle_confirmations(thread_ids, profile=None):
     return {'version': 1, 'proposedAt': now.isoformat(), 'entries': sorted(entries, key=lambda row: row['threadId'])}
 
 
-def _codex(profile, target, budget, state=None):
+def _canonical_now():
+    return datetime.now(timezone.utc).timestamp()
+
+
+def _canonical_hash(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'),
+                                     allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def _canonical_invalid(_value):
+    raise EvidenceError()
+
+
+def _canonical_observed(value):
+    if isinstance(value, str):
+        try:
+            if datetime.fromisoformat(value.replace('Z', '+00:00')).tzinfo is None:
+                raise EvidenceError()
+        except ValueError:
+            raise EvidenceError() from None
+    return _time(value)
+
+
+def _canonical_plain(path, *, file=False):
+    path = Path(path)
+    if not path.is_absolute():
+        raise EvidenceError()
+    for item in (path, *path.parents):
+        info = item.lstat()
+        if _reparse(item) or (item == path and file and
+                (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1)):
+            raise EvidenceError()
+        if not (item == path and file) and not stat.S_ISDIR(info.st_mode):
+            raise EvidenceError()
+    return path
+
+
+def _canonical_json(path):
+    path = _canonical_plain(path, file=True)
+    def unique(pairs):
+        value = dict(pairs)
+        if len(value) != len(pairs):
+            raise EvidenceError()
+        return value
+    before = path.stat()
+    if before.st_size > MAX_CANONICAL_BYTES:
+        raise EvidenceError()
+    with path.open('rb') as stream:
+        opened_before = os.fstat(stream.fileno())
+        raw = stream.read(MAX_CANONICAL_BYTES + 1)
+        opened_after = os.fstat(stream.fileno())
+    after = path.stat()
+    identity = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+    full_identity = lambda info: (*identity(info), info.st_ctime_ns)
+    # Windows Python 3.12 path stat keeps creation time in st_ctime, while
+    # fstat exposes change time. Compare ctime only within the same API; retain
+    # full before/after checks for both the opened file and its original path.
+    if (len(raw) > MAX_CANONICAL_BYTES or identity(before) != identity(opened_before)
+            or full_identity(opened_before) != full_identity(opened_after)
+            or full_identity(before) != full_identity(after)):
+        raise EvidenceError()
+    return json.loads(raw.decode('utf-8-sig'), object_pairs_hook=unique,
+                      parse_constant=_canonical_invalid), hashlib.sha256(raw).hexdigest()
+
+
+def _canonical_envelope(path):
+    """Project lifecycle metadata only; raw bytes are hashed, never retained.
+
+    This is a trusted recorder boundary. JSON and its hashes are not proof of
+    tool origin. The caller must supply genuine read_thread tool envelopes.
+    """
+    envelope, digest = _canonical_json(path)
+    if (not isinstance(envelope, dict) or set(envelope) != {'tool', 'arguments', 'result'}
+            or envelope['tool'] != 'mcp__codex_app__read_thread'):
+        raise EvidenceError()
+    args, result = envelope['arguments'], envelope['result']
+    if not isinstance(args, dict) or set(args) != {'threadId', 'turnLimit', 'itemLimit',
+            'maxOutputCharsPerItem', 'includeTurns', 'includeOutputs'}:
+        raise EvidenceError()
+    if (not isinstance(args['threadId'], str) or not 0 < len(args['threadId']) <= 256
+            or any(type(args[name]) is not int or args[name] != expected for name, expected in
+                   (('turnLimit', 1), ('itemLimit', 1), ('maxOutputCharsPerItem', 0)))
+            or args['includeTurns'] is not True or args['includeOutputs'] is not False
+            or not isinstance(result, dict) or result.get('isError') is not False
+            or not isinstance(result.get('content'), list) or len(result['content']) != 1):
+        raise EvidenceError()
+    content = result['content'][0]
+    if not isinstance(content, dict) or content.get('type') != 'text' or not isinstance(content.get('text'), str):
+        raise EvidenceError()
+    # Reuse the duplicate-key/nonfinite checks for the nested tool JSON.
+    body = json.loads(content['text'], object_pairs_hook=_canonical_unique,
+                      parse_constant=_canonical_invalid)
+    if (not isinstance(body, dict) or type(body.get('schemaVersion')) is not int
+            or body['schemaVersion'] != 1 or not isinstance(body.get('thread'), dict)
+            or not isinstance(body.get('page'), dict) or not isinstance(body.get('turns'), list)
+            or len(body['turns']) != 1):
+        raise EvidenceError()
+    thread, page, turn = body['thread'], body['page'], body['turns'][0]
+    if (thread.get('id') != args['threadId'] or thread.get('kind') != 'codex'
+            or thread.get('hostId') != 'local' or thread.get('status') != {'type': 'notLoaded'}
+            or page.get('order') != 'newest_first' or type(page.get('limit')) is not int
+            or page['limit'] != 1 or type(page.get('hasMore')) is not bool
+            or not isinstance(turn, dict) or not {'id', 'status', 'startedAt', 'completedAt', 'error'}.issubset(turn)
+            or not isinstance(turn.get('id'), str)
+            or not 0 < len(turn['id']) <= 256 or turn.get('error') is not None
+            or any(type(thread.get(name)) is not int for name in ('createdAt', 'updatedAt'))
+            or type(turn['startedAt']) is not int
+            or turn['completedAt'] is not None and type(turn['completedAt']) is not int):
+        raise EvidenceError()
+    projected = {'threadId': thread['id'], 'cwd': _path(thread.get('cwd')),
+        'createdAt': _time(thread.get('createdAt')), 'updatedAt': _time(thread.get('updatedAt')),
+        'turnId': turn['id'], 'status': turn.get('status'), 'startedAt': _time(turn.get('startedAt')),
+        'completedAt': _time(turn.get('completedAt'))}
+    if (projected['cwd'] is None or any(projected[name] is None for name in
+            ('createdAt', 'updatedAt', 'startedAt')) or turn.get('completedAt') is not None
+            and projected['completedAt'] is None):
+        raise EvidenceError()
+    return {'path': str(_canonical_plain(path, file=True)), 'sha256': digest, 'metadata': projected}
+
+
+def _canonical_runtime_binding(state, target):
+    """Verify the real installed runtime and this exact activity helper each time."""
+    import workspace_migration_runtime as runtime
+    target, state = _canonical_ordinary_target(target), _canonical_plain(state)
+    witness, _digest = _canonical_json(state / 'workspace-runtime.json')
+    try:
+        binding = runtime._verify_witness(witness, target.parent, state)
+    except runtime.RuntimeBlocked:
+        raise EvidenceError() from None
+    worker = _canonical_plain(witness.get('workerRoot', ''))
+    helper = _canonical_plain(Path(__file__).absolute(), file=True)
+    if _path(helper) != _path(worker / 'workspace_activity.py'):
+        raise EvidenceError()
+    raw = helper.read_bytes()
+    expected = witness.get('files', {}).get('companion/worker/workspace_activity.py')
+    actual = {'sha256': hashlib.sha256(raw).hexdigest(), 'bytes': len(raw)}
+    if expected != actual:
+        raise EvidenceError()
+    return {'root': _path(target.parent), 'state': _path(state), 'target': _path(target),
+            'workerRoot': _path(worker), 'helper': actual, 'runtime': binding}
+
+
+def _canonical_ordinary_target(target):
+    # Initial consumer is an explicit ordinary structural primary only. Keep
+    # this check outside the runtime boundary that offline fixtures replace.
+    target = _canonical_plain(target)
+    git = _canonical_plain(target / '.git')
+    if os.path.lexists(git / 'worktrees') or os.path.lexists(git / 'commondir'):
+        raise EvidenceError()
+    return target
+
+
+def _canonical_history(root, identifiers):
+    """Pin the exact relevant raw rows, including duplicate projection rows."""
+    databases = list(root.glob('thread_history_*.sqlite'))
+    versions = [(int(match.group(1)), path) for path in databases
+                if (match := re.fullmatch(r'thread_history_(\d+)\.sqlite', path.name))]
+    if not versions or len(databases) > 32:
+        raise EvidenceError()
+    database = _safe_file(max(versions)[1], root)
+    result = {}
+    with closing(_connection(database)) as conn:
+        conn.execute('BEGIN')
+        fields = ('status', 'started_at', 'completed_at', 'rollout_ordinal', 'rollout_end_byte_offset',
+                  'rollout_end_ordinal', 'turn_id', 'root_turn_id')
+        for identifier in identifiers:
+            anchor = result[identifiers[0]]['latest']['root_turn_id'] if identifier != identifiers[0] else None
+            turns = conn.execute('SELECT ' + ','.join(fields) + ' FROM thread_turns t WHERE thread_id=? AND '
+                "(status='inProgress' OR rollout_ordinal=(SELECT MAX(rollout_ordinal) FROM thread_turns WHERE thread_id=?) OR turn_id=?) "
+                'ORDER BY rollout_ordinal,status,turn_id LIMIT ?', (identifier, identifier, anchor, MAX_ROWS + 1)).fetchall()
+            projections = conn.execute('SELECT next_rollout_byte_offset,next_rollout_ordinal '
+                'FROM thread_history_projection_state WHERE thread_id=? LIMIT 3', (identifier,)).fetchall()
+            if (not turns or len(turns) > MAX_ROWS or len(projections) != 1
+                    or any(type(value) is not int or value < 0 for value in projections[0])):
+                raise EvidenceError()
+            if any(type(row[3]) is not int or row[3] < 0 for row in turns):
+                raise EvidenceError()
+            latest = [row for row in turns if row[3] == max(item[3] for item in turns)]
+            if len(latest) != 1:
+                raise EvidenceError()
+            result[identifier] = {'database': str(database), 'turns': [list(row) for row in turns],
+                'projection': list(projections[0]), 'latest': dict(zip(fields, latest[0]))}
+    return result
+
+
+def _canonical_pair(profile, target, child, parent, observed):
+    root = _canonical_plain(Path(profile) / '.codex')
+    identifiers = (child['threadId'], parent['threadId'])
+    if identifiers[0] == identifiers[1]:
+        raise EvidenceError()
+    rows = [row for row in _catalog(root, target=target) if row['id'] in identifiers]
+    if len(rows) != 2 or {row['id'] for row in rows} != set(identifiers):
+        raise EvidenceError()
+    catalog = {row['id']: row for row in rows}
+    if (catalog[identifiers[0]].get('thread_source') != 'subagent'
+            or not isinstance(catalog[identifiers[0]].get('source'), str)):
+        raise EvidenceError()
+    try:
+        source = json.loads(catalog[identifiers[0]].get('source', '{}'), object_pairs_hook=_canonical_unique)
+    except (ValueError, TypeError):
+        raise EvidenceError() from None
+    if (not isinstance(source, dict) or set(source) != {'subagent'}
+            or not isinstance(source['subagent'], dict) or set(source['subagent']) != {'thread_spawn'}):
+        raise EvidenceError()
+    spawn = source['subagent']['thread_spawn']
+    if (not isinstance(spawn, dict) or set(spawn) != {'parent_thread_id', 'depth',
+                'agent_path', 'agent_nickname', 'agent_role'} or spawn['parent_thread_id'] != identifiers[1]
+            or type(spawn['depth']) is not int or spawn['depth'] != 1
+            or not isinstance(spawn['agent_path'], str) or re.fullmatch(r'/root/[A-Za-z0-9_-]{1,128}', spawn['agent_path']) is None
+            or not isinstance(spawn['agent_nickname'], str) or not 0 < len(spawn['agent_nickname']) <= 256
+            or spawn['agent_role'] is not None
+            or catalog[identifiers[1]].get('thread_source') != 'user'):
+        raise EvidenceError()
+    histories = _canonical_history(root, identifiers)
+    for metadata in (child, parent):
+        row, history = catalog[metadata['threadId']], histories[metadata['threadId']]
+        latest = history['latest']
+        if (_path(row['cwd']) != metadata['cwd'] or not _scope(target, [row['cwd']])
+                # read_thread exposes updatedAt at whole-second precision.
+                # Keep the unrounded local value in the pair fingerprint.
+                or _time(row['_modified']) is None or math.floor(_time(row['_modified'])) != metadata['updatedAt']
+                or _time(row['_modified']) > observed
+                or latest['turn_id'] != metadata['turnId']
+                or not isinstance(latest['root_turn_id'], str) or not 0 < len(latest['root_turn_id']) <= 256
+                or _time(latest['started_at']) != metadata['startedAt']
+                or not metadata['createdAt'] <= metadata['startedAt'] <= metadata['updatedAt'] <= observed):
+            raise EvidenceError()
+    child_history, parent_history = (histories[key] for key in identifiers)
+    latest_child, latest_parent = child_history['latest'], parent_history['latest']
+    if (child['status'] != 'interrupted' or child['completedAt'] is not None
+            or latest_child['status'] != 'inProgress' or latest_child['completed_at'] is not None
+            or len(child_history['turns']) != 1 or parent['status'] != 'completed'
+            or latest_parent['status'] != 'completed' or parent['completedAt'] is None
+            or _time(latest_parent['completed_at']) != parent['completedAt']
+            or not child['updatedAt'] < parent['startedAt'] <= parent['completedAt'] <= observed - QUIET_SECONDS
+            or latest_parent['root_turn_id'] != parent['turnId']
+            or parent['updatedAt'] > parent['completedAt'] + 1):
+        raise EvidenceError()
+    # A stale parent start can be superseded only by the baseline's existing
+    # projection, ordering and clock rules. Canonical metadata adds no shortcut.
+    baseline_parent = _history(root, [identifiers[1]]).get(identifiers[1])
+    raw_fields = {'status': 'status', 'started': 'started_at', 'completed': 'completed_at',
+        'ordinal': 'rollout_ordinal', 'end': 'rollout_end_byte_offset', 'endOrdinal': 'rollout_end_ordinal',
+        'turnId': 'turn_id', 'rootTurnId': 'root_turn_id'}
+    if (not _terminal(baseline_parent, observed) or not baseline_parent['covered']
+            or baseline_parent['status'] != 'completed' or baseline_parent['turnId'] != parent['turnId']
+            or any(baseline_parent[key] != latest_parent[field] for key, field in raw_fields.items())
+            or [baseline_parent['nextByte'], baseline_parent['nextOrdinal']] != parent_history['projection']):
+        raise EvidenceError()
+    anchor = [row for row in parent_history['turns'] if row[6] == latest_child['root_turn_id']]
+    if (latest_child['root_turn_id'] == child['turnId'] or len(anchor) != 1
+            or anchor[0][7] != latest_child['root_turn_id']
+            or anchor[0][0] not in ('inProgress', 'completed', 'failed', 'interrupted')
+            or _time(anchor[0][1]) is None or _time(anchor[0][1]) > child['startedAt']
+            or anchor[0][3] >= latest_parent['rollout_ordinal']
+            or anchor[0][0] == 'inProgress' and anchor[0][2] is not None
+            or anchor[0][0] != 'inProgress' and (_time(anchor[0][2]) is None
+                or not _time(anchor[0][1]) <= _time(anchor[0][2]) <= parent['startedAt'])):
+        raise EvidenceError()
+    end, end_ordinal = latest_parent['rollout_end_byte_offset'], latest_parent['rollout_end_ordinal']
+    next_byte, next_ordinal = parent_history['projection']
+    if (any(type(value) is not int or value < 0 for value in (end, end_ordinal))
+            or end_ordinal < latest_parent['rollout_ordinal'] or next_byte < end or next_ordinal <= end_ordinal):
+        raise EvidenceError()
+    child_path = _rollout(root, catalog[identifiers[0]]['rollout_path'])
+    if os.path.lexists(child_path):
+        raise EvidenceError()
+    parent_path = _rollout(root, catalog[identifiers[1]]['rollout_path'])
+    parent_rollout = None
+    if os.path.lexists(parent_path):
+        _safe_file(parent_path, root)
+        info = parent_path.stat()
+        if info.st_size != next_byte:
+            raise EvidenceError()
+        parent_rollout = [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+    return {'profile': _path(Path(profile)), 'target': target,
+            'catalog': [catalog[key] for key in identifiers], 'history': histories,
+            'parentRollout': parent_rollout, 'childRollout': _path(child_path),
+            'parentRolloutPath': _path(parent_path)}
+
+
+def _canonical_unique(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise EvidenceError()
+    return value
+
+
+def record_canonical_interruption(profile, target, state, child_envelope, parent_envelope, *,
+                                  observed_at, ttl_seconds=MAX_CANONICAL_TTL):
+    """Explicitly import two genuine tool envelopes into one short-lived receipt.
+
+    No provider database, rollout or status is changed. observed_at is the
+    original tool observation time, never inferred from import time. The
+    metadata-only receipt is a local trusted-recorder attestation, not a JSON
+    signature. No automatic recording or renewal is performed.
+    """
+    observed, now = _canonical_observed(observed_at), _canonical_now()
+    if (type(ttl_seconds) is not int or not 1 <= ttl_seconds <= MAX_CANONICAL_TTL
+            or observed is None or not 0 <= now - observed < ttl_seconds):
+        raise EvidenceError()
+    state, target_path = _canonical_plain(state), _canonical_ordinary_target(target)
+    target = _path(target_path)
+    child, parent = _canonical_envelope(child_envelope), _canonical_envelope(parent_envelope)
+    pair = _canonical_pair(profile, target, child['metadata'], parent['metadata'], observed)
+    binding = _canonical_runtime_binding(state, target_path)
+    record = {'version': 1, 'scope': 'ordinary-primary', 'observedAt': observed,
+        'expiresAt': observed + ttl_seconds, 'ttlSeconds': ttl_seconds,
+        'child': child, 'parent': parent, 'pairFingerprint': _canonical_hash(pair),
+        'binding': binding}
+    # Repeat all external evidence before publishing. No stale receipt is extended.
+    if (_canonical_envelope(child_envelope) != child or _canonical_envelope(parent_envelope) != parent
+            or _canonical_hash(_canonical_pair(profile, target, child['metadata'], parent['metadata'], observed)) != record['pairFingerprint']
+            or _canonical_runtime_binding(state, target_path) != binding
+            or not 0 <= _canonical_now() - observed < ttl_seconds):
+        raise EvidenceError()
+    destination = state / CANONICAL_INTERRUPTION_FILE
+    if os.path.lexists(destination):
+        _canonical_plain(destination, file=True)
+    import tempfile
+    descriptor, temporary = tempfile.mkstemp(prefix='.canonical-interruption-', suffix='.tmp', dir=state)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+            json.dump(record, stream, sort_keys=True, allow_nan=False)
+            stream.write('\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+    return {'path': str(destination), 'observedAt': observed, 'expiresAt': observed + ttl_seconds}
+
+
+def _canonical_receipt(profile, target, state, scope):
+    if scope != 'ordinary-primary' or state is None:
+        return None
+    try:
+        record, _digest = _canonical_json(Path(state) / CANONICAL_INTERRUPTION_FILE)
+        if (not isinstance(record, dict) or set(record) != {'version', 'scope', 'observedAt', 'expiresAt',
+                'ttlSeconds', 'child', 'parent', 'pairFingerprint', 'binding'}
+                or type(record['version']) is not int or record['version'] != 1
+                or record['scope'] != 'ordinary-primary' or type(record['ttlSeconds']) is not int
+                or not 1 <= record['ttlSeconds'] <= MAX_CANONICAL_TTL):
+            raise EvidenceError()
+        observed, now = _time(record['observedAt']), _canonical_now()
+        if (observed is None or not 0 <= now - observed < record['ttlSeconds']
+                or record['expiresAt'] != observed + record['ttlSeconds']):
+            raise EvidenceError()
+        child = _canonical_envelope(record['child']['path'])
+        parent = _canonical_envelope(record['parent']['path'])
+        if (child != record['child'] or parent != record['parent']
+                or _canonical_runtime_binding(state, _canonical_ordinary_target(Path(target))) != record['binding']
+                or _canonical_hash(_canonical_pair(profile, target, child['metadata'], parent['metadata'], observed)) != record['pairFingerprint']):
+            raise EvidenceError()
+        if not 0 <= _canonical_now() - observed < record['ttlSeconds']:
+            raise EvidenceError()
+        return record
+    except (EvidenceError, OSError, ValueError, TypeError, KeyError, AttributeError, ImportError,
+            RecursionError, sqlite3.Error):
+        return None
+
+
+def canonical_interruption_deadline(profile, target, state, *, scope='ordinary-primary'):
+    """Return freshly validated expiry metadata, never a lease or renewal.
+
+    An ordinary mover must separately budget admission before expiresAt and
+    recheck activity at every existing gate. Expiry during a transaction can
+    block that transaction; this helper never extends the evidence lifetime.
+    """
+    record = _canonical_receipt(profile, _path(target), state, scope)
+    remaining = record['expiresAt'] - _canonical_now() if record else 0
+    if remaining <= 0:
+        return None
+    return {'scope': record['scope'], 'observedAt': record['observedAt'],
+            'expiresAt': record['expiresAt'], 'remainingSeconds': remaining,
+            'receiptFingerprint': _canonical_hash(record)}
+
+
+def _canonical_interruptions(profile, target, state, scope):
+    record = _canonical_receipt(profile, target, state, scope)
+    return frozenset((record['child']['metadata']['threadId'],)) if record else frozenset()
+
+
+def _codex(profile, target, budget, state=None, *, canonical_scope=None):
     root = profile / '.codex'
     if not root.exists():
         return None
@@ -448,10 +871,13 @@ def _codex(profile, target, budget, state=None):
             raise EvidenceError()
         relevant_rows.append((identifier, rollout, row['_modified']))
     history = _history(root, [row[0] for row in relevant_rows])
-    if any(row['status'] == 'inProgress' for row in history.values()):
+    interruptions = _canonical_interruptions(profile, target, state, canonical_scope)
+    if any(row['status'] == 'inProgress' and identifier not in interruptions for identifier, row in history.items()):
         return 'active-session'
     confirmations = _confirmed_file(state, datetime.now(timezone.utc).timestamp())
     for identifier, rollout, modified in relevant_rows:
+        if identifier in interruptions:
+            continue
         persisted = history.get(identifier)
         if persisted and persisted['status'] == 'inProgress':
             return 'active-session'
@@ -602,12 +1028,20 @@ def _gemini(profile, target, _budget):
             relevant = _scope(target, scopes) if isinstance(scopes, list) else None
             if relevant is False:
                 continue
-            if relevant is None or busy not in (0, 1, False, True) or killed not in (0, False):
+            at = _time(modified)
+            if (busy not in (0, 1, False, True) or killed not in (0, False)
+                    or at is None or at > now
+                    or status not in ('CASCADE_RUN_STATUS_IDLE', 'CASCADE_RUN_STATUS_RUNNING')):
                 return 'activity-uncertain'
+            # Missing scope cannot exclude an active conversation from any
+            # folder. Explain that protection separately from malformed or
+            # incomplete lifecycle evidence, without inferring an idle state.
+            if relevant is None:
+                return 'gemini-scope-unknown' if status == 'CASCADE_RUN_STATUS_RUNNING' or busy else 'activity-uncertain'
             if status == 'CASCADE_RUN_STATUS_RUNNING' or busy:
                 return 'active-session'
-            # Remaining idle rows are recent or have an unusable timestamp;
-            # only the SQL predicate can establish their durable quiet state.
+            # Remaining valid idle rows are recent; only the SQL predicate
+            # can establish their durable quiet state.
             return 'activity-uncertain'
     return worker_reason
 
@@ -793,7 +1227,7 @@ try {
         return 'activity-process-unavailable'
 
 
-def probe(path, profile=None, *, state=None):
+def probe(path, profile=None, *, state=None, canonical_scope=None):
     """Return a small allow/blocked result, with no captured content or paths."""
     target = _path(path)
     if target is None:
@@ -805,7 +1239,11 @@ def probe(path, profile=None, *, state=None):
         budget = [0]
         for provider in (_codex, _gemini, _claude):
             try:
-                reason = provider(profile, target, budget, state) if provider is _codex else provider(profile, target, budget)
+                if provider is _codex:
+                    reason = (provider(profile, target, budget, state) if canonical_scope is None else
+                              provider(profile, target, budget, state, canonical_scope=canonical_scope))
+                else:
+                    reason = provider(profile, target, budget)
             except (EvidenceError, OSError, ValueError, TypeError, sqlite3.Error):
                 return _result('activity-provider-unavailable')
             if reason:

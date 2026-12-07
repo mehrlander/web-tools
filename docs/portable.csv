@@ -1,38 +1,45 @@
 kind,command,path,title,role,use
 skill,/portable:default,skills/default/SKILL.md,default,,plugin
 skill,/portable:session-logging,skills/session-logging/SKILL.md,session-logging,,plugin
+skill,/portable:find-session,skills/find-session/SKILL.md,find-session,,plugin
 skill,/portable:load-skill,skills/load-skill/SKILL.md,load-skill,,plugin
 skill,/portable:web-tools-app,skills/web-tools-app/SKILL.md,web-tools-app,,plugin
 skill,/portable:tree,skills/tree/SKILL.md,tree,,plugin
 skill,/portable:in-flight,skills/in-flight/SKILL.md,in-flight,,plugin
 skill,/portable:programs,skills/programs/SKILL.md,programs,,plugin
+skill,/portable:process-improvement,skills/process-improvement/SKILL.md,process-improvement,,plugin
 skill,/portable:tasks,skills/tasks/SKILL.md,tasks,,plugin
+skill,/portable:inquiries,skills/inquiries/SKILL.md,inquiries,,plugin
 skill,/portable:repo-review,skills/repo-review/SKILL.md,repo-review,,plugin
 skill,/portable:sandbox-traps,skills/sandbox-traps/SKILL.md,sandbox-traps,,plugin
 skill,/portable:content-registry,skills/content-registry/SKILL.md,content-registry,,plugin
 skill,/portable:concept-index,skills/concept-index/SKILL.md,concept-index,,plugin
 skill,/portable:drop-link,skills/drop-link/SKILL.md,drop-link,,plugin
 skill,/portable:look-markers,skills/look-markers/SKILL.md,look-markers,,plugin
+skill,/portable:docent,skills/docent/SKILL.md,docent,,plugin
 skill,/portable:file-retrieval,skills/file-retrieval/SKILL.md,file-retrieval,,plugin
 skill,/portable:scour,skills/scour/SKILL.md,scour,,plugin
 skill,/portable:wayback,skills/wayback/SKILL.md,wayback,,plugin
 skill,/portable:gold-set,skills/gold-set/SKILL.md,gold-set,,plugin
+skill,/portable:term-explorer,skills/term-explorer/SKILL.md,term-explorer,,plugin
+skill,/portable:work-caster,skills/work-caster/SKILL.md,work-caster,,plugin
 skill,/portable:facets,skills/facets/SKILL.md,facets,,plugin
 skill,/portable:apple-shortcuts-actions,skills/apple-shortcuts-actions/SKILL.md,apple-shortcuts-actions,,plugin
 skill,/portable:tend,skills/tend/SKILL.md,tend,,plugin
 skill,/portable:rundown,skills/rundown/SKILL.md,rundown,,plugin
 skill,/portable:notes,skills/notes/SKILL.md,notes,,plugin
 skill,/portable:user-calls,skills/user-calls/SKILL.md,user-calls,,plugin
-skill,/portable:claude-errands,skills/claude-errands/SKILL.md,claude-errands,,plugin
+skill,/portable:errands,skills/errands/SKILL.md,errands,,plugin
 skill,/portable:bake-page,skills/bake-page/SKILL.md,bake-page,,plugin
 skill,/portable:caveman,skills/caveman/SKILL.md,caveman,,plugin
 skill,/portable:claude-markdown,skills/claude-markdown/SKILL.md,claude-markdown,,plugin
 skill,/portable:design-sprint,skills/design-sprint/SKILL.md,design-sprint,,plugin
 skill,/portable:page-design-loop,skills/page-design-loop/SKILL.md,page-design-loop,,plugin
 skill,/portable:html-style,skills/html-style/SKILL.md,html-style,,plugin
-skill,/portable:doc-craft,skills/doc-craft/SKILL.md,doc-craft,,plugin
+skill,/portable:documentation,skills/documentation/SKILL.md,documentation,,plugin
 skill,/portable:doc-audit,skills/doc-audit/SKILL.md,doc-audit,,plugin
 skill,/portable:exemplars,skills/exemplars/SKILL.md,exemplars,,plugin
+skill,/portable:writing-sprint,skills/writing-sprint/SKILL.md,writing-sprint,,plugin
 skill,/portable:document-visual-mapping,skills/document-visual-mapping/SKILL.md,document-visual-mapping,,plugin
 skill,/portable:excel-com,skills/excel-com/SKILL.md,excel-com,,plugin
 skill,/portable:inspire-excellence,skills/inspire-excellence/SKILL.md,inspire-excellence,,plugin
@@ -67,7 +74,6 @@ skill,/portable:windows-powershell,skills/windows-powershell/SKILL.md,windows-po
 doc,,docs/CONVERSATION.md,Conversation,the canonical conversation rules; a byte-matched copy ships beside the plugin's default skill and is loaded with the writing rules,plugin
 doc,,docs/QUALIFIED-WRITING.md,Qualified writing,the canonical prose rules; a byte-matched copy ships beside the plugin's default skill and is loaded with the conversation rules,plugin
 doc,,docs/machines.md,Machines,"the machine map: the computers agent work can run on, what each reaches, and which programs there run attended",live
-doc,,docs/TRACKER.md,Project tracker,opt-in cross-session tracker: one file per task plus a generated board,adopt
 doc,,docs/CONSTELLATION.md,Constellation architecture,"the portable kernel of the what-goes-where doctrine: commit discipline, visibility forces repo boundaries, conventions pull from a public hub, the repo owns its own scope, documentation has four places. The theory behind the app's Map view",reference
 doc,,docs/source-bundles.md,Source bundles,"the shared way to keep material from outside a repository: a folder per bundle with a frontmatter README, and the two tables python/source-bundles.py writes from them",adopt
 doc,,docs/probes.md,Probes,"what a probe is and how probes are filed: alone, or several in a folder with a probes.csv registry that python/probes.py checks",adopt
@@ -80,6 +86,7 @@ dir,,docs/environment,Web sandbox environment,"dated facts about the Claude Code
 dir,,docs/envelopes,Content envelopes,"the envelope family: the surface contract, chat-results, and the schemas that validate them",on-demand
 agent,,skills/agents/house-style-critic.md,House-style critic,,plugin
 agent,,skills/agents/peeves-critic.md,Peeves critic,,plugin
+agent,,skills/agents/docent-critic.md,Docent critic,,plugin
 agent,,skills/agents/owner-proxy.md,Owner proxy,,plugin
 agent,,skills/agents/conservator.md,Conservator,,plugin
 agent,,skills/agents/radical-editor.md,Radical editor,,plugin
@@ -87,8 +94,12 @@ agent,,skills/agents/source-historian.md,Source historian,,plugin
 agent,,skills/agents/novice-reader.md,Novice reader,,plugin
 agent,,skills/agents/counterexample-hunter.md,Counterexample hunter,,plugin
 agent,,skills/agents/closer.md,Closer,,plugin
+agent,,skills/agents/term-explorer.md,Term explorer,,plugin
+agent,,skills/agents/work-caster.md,Work caster,,plugin
+agent,,skills/agents/session-finder.md,Session finder,,plugin
 dir,,skills,Plugin source,"the portable plugin's source tree: every skill it carries and the hook bundle, also served as static files that load-skill fetches",plugin
 script,,skills/tasks/build-board.py,build-board.py,regenerate a tracker's board.md from task frontmatter; ships inside the plugin,plugin
+script,,skills/inquiries/inquiry_check.py,inquiry_check.py,rank inquiry records related to a question and list where open records disagree with GitHub; ships inside the plugin,plugin
 script,,skills/in-flight/in-flight.py,in-flight.py,classify a branch estate into live / merged / unrelated / undecidable and reconcile tracker claims against it; ships inside the plugin,plugin
 script,,python/sunset-scan.py,sunset-scan.py,,on-demand
 script,,python/unclaimed-code.py,unclaimed-code.py,,on-demand

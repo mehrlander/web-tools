@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const src = readFileSync(path.join(repoRoot, 'lib/kits/traffic.js'), 'utf8');
 const window = {};
@@ -104,7 +104,7 @@ test('boot totals exclude undisclosed rows and report how many they excluded', (
     netRow('https://mehrlander.github.io/web-tools/dist/web-tools.js', 417435, 1460047),
     cachedRow('https://mehrlander.github.io/web-tools/lib/favicon.svg', 400),
     opaqueRow('https://unknown.example/x.js'),
-  ], { name: 'https://mehrlander.github.io/p.html', transferSize: 81941, encodedBodySize: 81941, decodedBodySize: 260000, duration: 300, startTime: 0 });
+  ], { name: 'https://example.github.io/p.html', transferSize: 81941, encodedBodySize: 81941, decodedBodySize: 260000, duration: 300, startTime: 0 });
 
   assert.equal(b.count, 5);
   assert.equal(b.cached, 1);
