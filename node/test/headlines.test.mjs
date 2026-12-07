@@ -198,3 +198,29 @@ test('without a token the New page says why it is empty', async () => {
     assert.match(d.newsError, /Save a GitHub token/);
   } finally { host.remove(); }
 });
+
+test('a row without pills keeps its date on the sentence line, and a row with pills on the pill line', async () => {
+  const host = window.document.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  const d = Alpine.$data(host.firstElementChild);
+  try {
+    d.loadNews = async () => {};
+    const H = (id) => ({ id, program: 'content', date: '2026-12-06', line: 'A line ' + id, prs: [], week: '2026-W49', key: 'headline 2026-W49/' + id });
+    d.newsList = [H('bare'), H('pilled')];
+    d.newsTargets = { 'headline 2026-W49/pilled': [{ id: 'view:map', kind: 'view', label: 'Map', url: '#', title: 'Map' }] };
+    d.openFloor('new');
+    await tick(3); await new Promise(r => setTimeout(r, 30));
+    const rows = [...host.querySelectorAll('[data-fab-news-row]')];
+    const seen = (el, row) => { for (let e = el; e && e !== row; e = e.parentElement) if (e.style.display === 'none') return false; return true; };
+    const shownDate = (row) => [...row.querySelectorAll('[data-fab-news-date]')].filter(el => seen(el, row));
+    const [bare, pilled] = rows;
+    assert.equal(shownDate(bare).length, 1);
+    assert.equal(shownDate(bare)[0].parentElement, bare.firstElementChild, 'beside the sentence, not on a line of its own');
+    assert.equal(bare.children[1].style.display, 'none', 'no empty pill line');
+    assert.equal(shownDate(pilled).length, 1);
+    assert.ok(shownDate(pilled)[0].parentElement.querySelector('[data-fab-news-pill]'), 'on the pill line');
+  } finally { host.remove(); }
+});
