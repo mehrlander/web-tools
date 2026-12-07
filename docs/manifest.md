@@ -152,10 +152,7 @@ registry's `consumer` column says which tool reads each field.
 
 ## Research declarations
 
-`research` is an optional array of retained research accounts. Each entry has a
-repository-relative Markdown `path`, a short `label`, and `kind` set to `probe`,
-`exploration` or [`case-study`](case-studies.md). An optional `lifecycle` gives the account's current step in the lifecycle that [probes.md](probes.md#lifecycle) defines. The label names the inquiry; the account holds the findings
-and links to its materials. A package's `README.md` represents its folder.
+`research` is an optional array of retained research accounts; [`manifest-fields.csv`](manifest-fields.csv) lists its fields and kinds, and [probes.md](probes.md#lifecycle) defines `lifecycle`. A package's `README.md` represents its folder.
 An individual Markdown report represents itself. Do not declare research under
 `docs/`. Existing research elsewhere can be declared without renaming it.
 
