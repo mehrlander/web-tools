@@ -63,6 +63,9 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import pr_cache  # noqa: E402
 FOLDER_PREFIX = "docs/"
 STAGING_PREFIXES = (FOLDER_PREFIX,)
 STAGING_REFS = tuple("refs/remotes/origin/" + p for p in STAGING_PREFIXES)
@@ -245,6 +248,10 @@ class Checkout:
         say. Asked once per branch per run."""
         if branch in self._prs:
             return self._prs[branch]
+        cached = pr_cache.get(self.repo, branch) if self.repo else None
+        if cached is not None:
+            self._prs[branch] = cached["open"]
+            return cached["open"]
         owner = self.repo.split("/")[0]
         q = (f"repos/{self.repo}/pulls?state=open&per_page=1&head="
              + urllib.parse.quote(f"{owner}:{branch}", safe=""))
@@ -259,6 +266,8 @@ class Checkout:
                 found = json.loads(r.stdout) if r.returncode == 0 else None
                 if isinstance(found, list):
                     state = bool(found)
+                    num = found[0].get("number") if found and isinstance(found[0], dict) else None
+                    pr_cache.put(self.repo, branch, is_open=state, number=num)
                 else:
                     why = (r.stderr.strip().splitlines() or ["gh api failed"])[-1]
             except (OSError, ValueError, subprocess.TimeoutExpired) as e:

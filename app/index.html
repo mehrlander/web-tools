@@ -8514,7 +8514,14 @@ function app(){ return {
   // bfcache restore (`pageshow` with `persisted`) brings the page back with no
   // boot at all, so it consults the rule as well.
   wireRevisit(){
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.ensureFresh('return'); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        clearTimeout(this._freshTimer);
+        window.__jobDisarm?.('fresh');
+        return;
+      }
+      this.ensureFresh('return');
+    });
     window.addEventListener('pageshow', (e) => { if (e.persisted) this.ensureFresh('return'); });
     const tick = setInterval(() => { this.clock = Date.now(); }, 60 * 1000);
     tick?.unref?.();
