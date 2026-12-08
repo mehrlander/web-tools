@@ -202,6 +202,7 @@ var assets = new Dictionary<string, (string File, string Type)> {
     ["/model-viewer.js"] = ("model-viewer.js", "text/javascript; charset=utf-8"),
     ["/vendor/three.module.js"] = ("vendor/three.module.js", "text/javascript; charset=utf-8"),
     ["/vendor/three.core.js"] = ("vendor/three.core.js", "text/javascript; charset=utf-8"),
+    ["/vendor/three.LICENSE.txt"] = ("vendor/three.LICENSE.txt", "text/plain; charset=utf-8"),
     ["/sw.js"] = ("sw.js", "text/javascript; charset=utf-8"),
     ["/reading.js"] = ("reading.js", "text/javascript; charset=utf-8"),
     ["/now-shared.js"] = ("now-shared.js", "text/javascript; charset=utf-8"),

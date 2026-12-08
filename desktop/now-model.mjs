@@ -2,7 +2,7 @@
 // Publish a data-only scene package for Now's local Models view.
 import {createHash} from 'node:crypto';
 import {lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rmdir, unlink} from 'node:fs/promises';
-import {isAbsolute, join, relative, resolve, sep} from 'node:path';
+import {isAbsolute, join, parse, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {dataDirectory, phoneAddress} from './now-file.mjs';
 
@@ -42,10 +42,16 @@ export function sanitizeScene(input){
 }
 
 async function regularDirectory(path,create=false){
-  let info;try{info=await lstat(path);}catch(error){if(error.code!=='ENOENT'||!create)throw error;await mkdir(path);info=await lstat(path);}
-  if(info.isSymbolicLink()||!info.isDirectory())throw new Error('Model folders must be regular directories.');
-  const actual=await realpath(path);if(actual.toLowerCase()!==resolve(path).toLowerCase())throw new Error('Model folders cannot use redirected paths.');
-  return actual;
+  const requested=resolve(path),root=parse(requested).root;
+  const components=requested.slice(root.length).split(sep).filter(Boolean),paths=[root];
+  for(const component of components)paths.push(join(paths.at(-1),component));
+  for(const current of paths){
+    let info;try{info=await lstat(current);}catch(error){if(error.code!=='ENOENT'||!create||current!==requested)throw error;await mkdir(current);info=await lstat(current);}
+    if(info.isSymbolicLink()||!info.isDirectory())throw new Error('Model folder paths cannot contain symbolic links or junctions.');
+  }
+  // realpath also expands legitimate Windows 8.3 names. Check link metadata
+  // rather than treating every spelling change as a redirected directory.
+  return realpath(requested);
 }
 async function safePackage(path){
   await regularDirectory(path);
@@ -73,11 +79,11 @@ async function readSource(source){
 export async function publishModel(source,{id,name,description,state=dataDirectory()}={}){
   if(!validModelId(id))throw new Error('Give a lowercase model ID using letters, numbers and hyphens (at most 64 characters).');
   text(name,120);if(description!=null)text(description,512);
-  await regularDirectory(resolve(state));
+  state=await regularDirectory(resolve(state));
   const settings=JSON.parse(await readFile(join(state,'companion-access.json'),'utf8')),url=phoneAddress(settings.PhoneUrl);
   const {scene,metrics}=sanitizeScene(await readSource(resolve(source))),bytes=Buffer.from(JSON.stringify(scene)+'\n');
   if(bytes.length>maximumSceneBytes)throw new Error('The sanitized model exceeds 8 MiB.');
-  const outputs=await regularDirectory(join(resolve(state),'outputs'),true),models=await regularDirectory(join(outputs,'models'),true);
+  const outputs=await regularDirectory(join(state,'outputs'),true),models=await regularDirectory(join(outputs,'models'),true);
   const target=join(models,id),stage=await mkdtemp(join(models,'.publish-'));
   let backup=null,published=false;
   try{
