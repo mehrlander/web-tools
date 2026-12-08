@@ -45,8 +45,8 @@ After 🌿, 📄3 counts the HTML pages this session put on main, which 🌿 sto
 counting once a branch merges: pages a commit carrying the session's
 Claude-Session trailer added or changed, read from each checkout's origin/main
 with `git log --grep` and still there (landed(), below). It links the app's
-floor panel on Renders narrowed to the session's pages,
-`app/?floor=recent&floor.session=<id>&floor.only=pages`, the id being the
+floor panel on its Pages list narrowed to the session's work,
+`app/?floor=new&floor.session=<id>`, the id being the
 claude.ai one (CLAUDE_CODE_REMOTE_SESSION_ID); with no such id there is no 📄.
 A prompt also fetches origin/main in the background, at most every ten
 minutes, so a merge made on GitHub reaches a later count. A
@@ -168,8 +168,8 @@ OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
 CALLS = "https://mehrlander.github.io/web-tools/app/?view=docs"
-# The 📄 link: the floor panel's Renders list, narrowed to this session's pages.
-FLOOR = "https://mehrlander.github.io/web-tools/app/?floor=recent&floor.session={id}&floor.only=pages"
+# The 📄 link: the floor panel's Pages list, narrowed to this session's work.
+FLOOR = "https://mehrlander.github.io/web-tools/app/?floor=new&floor.session={id}"
 # How far back a session's landed commits are looked for, and how often the
 # checkouts' origin/main is fetched for them in the background.
 LANDED_SINCE = "30.days.ago"
@@ -814,7 +814,7 @@ def fetch_main(repos, state, now):
 
 def pages_mark(repos, environ):
     """The 📄N mark: N pages this session put on main, linking the floor
-    panel's Renders list narrowed to the session's pages; or ""."""
+    panel's Pages list narrowed to the session's work; or ""."""
     cloud = cloud_id(environ)
     count = len(landed(repos, cloud))
     return f"[📄{count}]({FLOOR.format(id=cloud)})" if count else ""

@@ -468,11 +468,11 @@ test('🌿 counts the branches ahead of main, links their deck, and leaves out o
 });
 
 // The 📄 mark: pages this session put on main, linking the floor panel's
-// Renders list narrowed to the session's pages.
+// Pages list narrowed to the session's work.
 const CLOUD = '01FloorTestSession0001';
-const PAGES_MARK = (n) => `[📄${n}](https://mehrlander.github.io/web-tools/app/?floor=recent&floor.session=${CLOUD}&floor.only=pages)`;
+const PAGES_MARK = (n) => `[📄${n}](https://mehrlander.github.io/web-tools/app/?floor=new&floor.session=${CLOUD})`;
 
-test('📄 counts the pages this session\'s commits put on main and are still there, and links Renders narrowed to them', () => {
+test('📄 counts the pages this session\'s commits put on main and are still there, and links the Pages list narrowed to the session', () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];

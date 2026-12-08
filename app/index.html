@@ -2848,14 +2848,14 @@ const sessionTabOf = p => p.get('view') === 'sessions' ? p.get('tab') || p.get('
 // `call`), still read on arrival so the links already out there land.
 const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view') === 'looks' ? 'rendered' : p.get('view');
 const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p.get(legacy) || '';
-// The floor panel's address (?floor=, &floor.session=, &floor.only=; the app's
-// readFloorParams says what each means). A filter with no view names Renders.
-const FLOOR_ALIAS = { renders: 'recent', front: 'new' };
+// The floor panel's address (?floor=, &floor.session=; the app's
+// readFloorParams says what each means). A filter with no view names New,
+// the panel's Pages list.
+const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new' };
 const floorSpecOf = (q) => {
   const raw = (q.get('floor') || '').trim(), session = (q.get('floor.session') || '').trim();
-  const only = (q.get('floor.only') || '').trim() === 'pages' ? 'pages' : '';
-  const tab = FLOOR_ALIAS[raw] || raw || (session || only ? 'recent' : '');
-  return { tab, session: tab ? session : '', only: tab ? only : '' };
+  const tab = FLOOR_ALIAS[raw] || raw || (session ? 'new' : '');
+  return { tab, session: tab ? session : '' };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
@@ -10631,18 +10631,19 @@ function app(){ return {
   // not a view, so it has no VIEWS row; like ?dock= it is a reading key that
   // rides beside whatever view the address names:
   //
-  //   floor=<view>          the panel up on that view: new, calls, topics,
-  //                         recent (Renders; `renders` reads the same), standing
-  //   floor.session=<id>    Renders narrowed to one claude.ai session's work,
-  //                         open or merged, by its cloud id (the id after
-  //                         session_ in a commit's Claude-Session trailer)
-  //   floor.only=pages      Renders narrowed to HTML pages
+  //   floor=<view>          the panel up on that view, one of its subjects
+  //                         (fab.js FLOOR_SUBJECTS): new (the Pages list;
+  //                         `front`, `pages`, `recent` and `renders` read the
+  //                         same), branches, calls, topics, standing
+  //   floor.session=<id>    the Pages list narrowed to one claude.ai session's
+  //                         work, open or merged, by its cloud id (the id
+  //                         after session_ in a commit's Claude-Session trailer)
   //
-  // A filter key alone opens Renders. Opening, moving or putting the panel
+  // A filter key alone opens New. Opening, moving or putting the panel
   // away, or changing the filter, replaces the history entry, as the dock
   // does (_dockStamp), so Back returns to the previous view. An address
   // WITHOUT these keys leaves the panel as it is rather than closing it: a
-  // tap in Renders opens its target with a pushed address of its own, and
+  // tap on a page opens its target with a pushed address of its own, and
   // the owner's rule is that the panel stays put through that. A tool view
   // (console, probe, notes, peek) is not addressed: it holds what this
   // window is doing, which a link cannot carry.
@@ -10651,7 +10652,6 @@ function app(){ return {
   // stamps from it, and the launcher mounts after the first stamp.
   floorSpec: floorSpecOf(new URLSearchParams(location.search)),
   _floorPending: false,
-  FLOOR_ADDRESSED: ['new', 'calls', 'topics', 'recent', 'standing'],
   async readFloorParams(q){
     const spec = floorSpecOf(q);
     if (!spec.tab || framedWindow()) return;
@@ -10668,10 +10668,10 @@ function app(){ return {
     if (this._floorPending || framedWindow()) return;
     const fab = this._fabData();
     if (!fab) return;
-    const tab = this.FLOOR_ADDRESSED.includes(fab.bottom) ? fab.bottom : '';
-    const next = { tab, session: tab ? fab.recentSession || '' : '', only: tab ? fab.recentOnly || '' : '' };
+    const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.bottom : '';
+    const next = { tab, session: tab ? fab.pagesSession || '' : '' };
     const was = this.floorSpec;
-    if (was.tab === next.tab && was.session === next.session && was.only === next.only) return;
+    if (was.tab === next.tab && was.session === next.session) return;
     this.floorSpec = next;
     try {
       const u = new URL(location.href);
@@ -10683,7 +10683,6 @@ function app(){ return {
     const f = this.floorSpec || {};
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
-    if (f.tab && f.only) p.set('floor.only', f.only); else p.delete('floor.only');
     return p;
   },
 
