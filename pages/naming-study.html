@@ -244,7 +244,19 @@
       .replace(/(^|[^*\w])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
   }
 
-  window.NamingStudy = { parseStudy, inline, strip };
+  // A word bank: the bullets '- **Cluster:** word, word, …' under a heading that names a word bank.
+  function parseBank(md) {
+    const out = []; let on = false;
+    for (const l of String(md).replace(/\r/g, '').split('\n')) {
+      const h = l.match(/^#{1,4}\s+(.*)$/);
+      if (h) { on = /word bank/i.test(h[1]); continue; }
+      const m = on && l.match(/^\s*[-*]\s+\*\*(.+?):?\*\*:?\s*(.+)$/);
+      if (m) out.push({ name: m[1].replace(/:$/, '').trim(), words: [...new Set(m[2].split(/,\s*/).map(w => strip(w).replace(/[.;]$/, '').trim()).filter(Boolean))] });
+    }
+    return out;
+  }
+
+  window.NamingStudy = { parseStudy, parseBank, inline, strip };
 
   // ---------- the field palette: one hue, one icon and one short name per field ----------
   const HUES = ['#059669', '#7c3aed', '#0284c7', '#65a30d', '#4f46e5', '#b45309', '#0f766e', '#9333ea', '#4d7c0f', '#475569'];
@@ -274,8 +286,8 @@
 
   document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
     S: null, json: '', md: '', base: null, err: '', view: 'cloud', field: '',
-    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [],
-    views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['source', 'ph-file-md', 'Study'], ['help', 'ph-question', 'Help']],
+    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [], bank: [], bankSrc: null,
+    views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['bank', 'ph-list-bullets', 'Word bank'], ['source', 'ph-file-md', 'Study'], ['help', 'ph-question', 'Help']],
 
     async init() {
       const p = k => new URLSearchParams(location.hash.slice(1)).get(k) || new URLSearchParams(location.search).get(k);
@@ -286,6 +298,8 @@
         this.S = parseStudy(this.md);
         this.json = JSON.stringify(this.S, null, 2);
         this.words = this.mkWords();
+        this.bank = parseBank(this.md);
+        if (p('bank')) { const b = window.RepoAddress.parse(p('bank')); if (b) { this.bankSrc = b; this.bank = parseBank(await this.read(b, p('bank'))); } }
         if (p('plot') === 'scatter') this.layout = 'scatter'; if (this.measure(p('x'))) this.xm = p('x'); if (this.measure(p('y'))) this.ym = p('y'); if (p('size') === '0') this.sized = false;
         document.title = this.short + ' · naming study';
       } catch (e) { this.err = e.message; }
@@ -312,14 +326,21 @@
         const a = window.RepoAddress.parse(spec);
         if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);
         this.base = a;
-        const token = window.TOKEN || window.ghAuth?.resolve() || '';
-        try { return (await new GH({ token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text; }
-        catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${e.message}`); }
+        return this.read(a, spec);
       }
       const r = await fetch('demos/naming-study.md');
       if (!r.ok) throw new Error('No study. Address one with #src=owner/repo@ref:path or #gz=…');
       return r.text();
     },
+    async read(a, spec) {
+      const token = window.TOKEN || window.ghAuth?.resolve() || '';
+      try { return (await new GH({ token, repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text; }
+      catch (e) { throw new Error(`Could not read ${spec}${token ? '' : ' without a stored GitHub token'}: ${e.message}`); }
+    },
+    // The bank's words that the study also lists, by lowercase name, to the study's word.
+    get studied() { return new Map(this.words.map(w => [w.id, w])); },
+    sw(w) { return this.studied.get(w.toLowerCase()); },
+    get bankCount() { return new Set(this.bank.flatMap(c => c.words.map(w => w.toLowerCase()))).size; },
     hash(push) {
       const h = new URLSearchParams(location.hash.slice(1));
       const was = h.get('view');
@@ -368,6 +389,7 @@
         ['ph-cloud', 'Cloud', 'Every word at once. Size is freedom: the fewer files, the larger. Position means nothing.'],
         ['ph-dots-three-outline', 'Swarm', 'One measure along one axis, files in use by default. Words sit at their value and spread sideways only so they stay readable; the sideways position means nothing.'],
         ['ph-chart-scatter', 'Scatter', 'Two measures: one across, one down. By default files across and letters down, so free, short words sit top left.'],
+        ['ph-list-bullets', 'Word bank', 'A wide list of plain words in clusters, unchecked. Bold words are also candidates in the study, in their field\'s colour. The bank comes from the study, or from another file named with #bank=.'],
         ['ph-text-aa', 'Size', 'In the swarm, larger words are in fewer files. Turn it off to draw every word the same size.']]],
       ['Filters', [
         ['ph-funnel', 'Filter', 'A field pill dims words from other fields.']]],
@@ -410,7 +432,7 @@
     dim(w) { return !!this.field && !this.inField(w, this.field); },
 
     relayout() {
-      if (!this.S || !this.w || !this.h || this.view === 'source' || this.view === 'help') return;
+      if (!this.S || !this.w || !this.h || this.view === 'source' || this.view === 'help' || this.view === 'bank') return;
       this.L = this.view === 'plot' ? this.plot() : this.cloud();
       this.ch = this.L.H;
     },
@@ -587,7 +609,7 @@
     paint() {
       const L = this.L, svg = this.$refs.svg, hot = this.hot, view = this.view;
       const state = L ? L.items.map(it => [it, this.dim(it.c)]) : [];
-      if (!L || !svg || view === 'source' || view === 'help') return;
+      if (!L || !svg || view === 'source' || view === 'help' || view === 'bank') return;
       const moved = this._lastL !== L; this._lastL = L;
       let axes = svg.querySelector('g.axes');
       if (!axes) { axes = document.createElementNS(NS, 'g'); axes.setAttribute('class', 'axes'); svg.prepend(axes); }
@@ -852,6 +874,28 @@
         <div x-show="src === 'doc' && !docHtml" class="text-base-content/60 text-sm">Rendering…</div>
         <pre x-show="src === 'md'" class="text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="md"></pre>
         <pre x-show="src === 'json'" class="text-sm whitespace-pre-wrap break-words bg-base-200 rounded-box p-3" x-text="json"></pre>
+      </div>
+    </div>
+
+    <!-- Word bank: clusters of plain words; a word the study also lists carries its field's colour. -->
+    <div x-show="view === 'bank'" class="absolute inset-0 overflow-y-auto" data-at="bank">
+      <div class="p-4 space-y-5 max-w-3xl">
+        <div x-show="!bank.length" class="text-base-content/60 text-sm">This study has no word bank. Address one with <code class="font-mono">#bank=owner/repo@ref:path</code>.</div>
+        <div x-show="bank.length" class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-base-content/60">
+          <span class="tabular-nums" x-text="`${bankCount} words in ${bank.length} clusters`"></span>
+          <span class="inline-flex items-center gap-1"><span class="font-semibold text-base-content">bold</span> also in the study</span>
+          <a x-show="bankSrc" class="link link-hover text-primary inline-flex items-center gap-1 min-w-0" :href="bankSrc && window.RepoAddress.github.of(bankSrc)" target="_blank" rel="noopener"><span class="truncate" x-text="bankSrc && bankSrc.path.split('/').pop()"></span><i class="ph ph-arrow-square-out shrink-0"></i></a>
+        </div>
+        <template x-for="c in bank" :key="c.name">
+          <section>
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-base-content/50 mb-1.5"><span x-text="c.name"></span> <span class="tabular-nums font-normal" x-text="c.words.length"></span></h2>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 font-serif text-lg leading-snug">
+              <template x-for="w in c.words" :key="w">
+                <span :class="sw(w) ? 'font-semibold' : 'text-base-content/80'" :style="sw(w) ? `color:${hue(sw(w).c.field)}` : ''" :data-title-tip="sw(w) ? 'In the study under ' + fshort(fieldOf(sw(w).c).name) : null" x-text="w"></span>
+              </template>
+            </div>
+          </section>
+        </template>
       </div>
     </div>
 
