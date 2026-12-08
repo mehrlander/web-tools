@@ -147,17 +147,41 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   // only while the panel is up.
   const clock = host.querySelector('[data-fab-panel-clock]');
   assert.ok(host.querySelector('[data-fab-clock-tick]'), 'the clock ticks while the panel is up');
-  assert.match(clock.textContent, /last push \d+ (min|h|d) ago/);
+  // The age is compact (the owner, 2026-12-08): 42m, 3h, 2d.
+  assert.match(clock.querySelector('[data-fab-push-age]').textContent.trim(), /^\d+(m|h|d)$/);
   assert.match(clock.textContent, /\d{1,2}:\d{2}/);
   // Under five minutes the age counts seconds, and the ring drains toward
   // the next read, which the tick starts once RECENT_EVERY has passed.
   d.recentCards = [...d.recentCards, { ...d.recentCards[0], number: 77, updatedAt: new Date(Date.now() - 134000).toISOString() }];
   d.clockNow = Date.now(); await tick(2);
-  assert.match(clock.textContent, /last push 2 min 1[34] s ago/);
+  assert.match(clock.querySelector('[data-fab-push-age]').textContent.trim(), /^2m 1[34]s$/);
   const ring = host.querySelector('[data-fab-recent-ring]');
   assert.ok(ring && !ring.classList.contains('invisible'), 'the ring shows on the Recent view');
   assert.ok(+ring.querySelector('[role=progressbar]').getAttribute('aria-valuenow') > 90, 'nearly full just after a read');
   assert.match(ring.getAttribute('data-title-tip'), /^Next read of the activity cache in \d min \d+ s$/);
+  // The seconds dot turns a tenth of a turn a tick, forward only, so the ring
+  // visibly moves while the drain does not.
+  const dot = ring.querySelector('[data-fab-recent-seconds]');
+  d._clockFrom = d.clockNow - 3000; await tick(2);
+  assert.match(dot.getAttribute('style'), /rotate\(108deg\)/);
+  d._clockFrom = d.clockNow - 13000; await tick(2);
+  assert.match(dot.getAttribute('style'), /rotate\(468deg\)/, 'past a full turn it keeps going forward');
+  // A tap on the age pins a panel-tip on the newest push, from the cards
+  // already read: its title, number, repository, branch, summary, age and a
+  // link to its branch page.
+  d.recentCards = d.recentCards.map(c => c.number === 77 ? { ...c, summary: 'Ships the thing.' } : c);
+  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/panel-tip.js'), 'utf8'))(window, window.document);
+  const age = clock.querySelector('[data-fab-push-age]');
+  age.click(); await tick(4);
+  const tip = window.document.querySelector('[data-fab-push-tip]');
+  assert.ok(tip && tip.style.display !== 'none', 'the panel-tip opens');
+  assert.equal(tip.querySelector('[data-part="pr"]').textContent.trim(), d.recentCards.find(c => c.number === 77).repo + '#77');
+  assert.equal(tip.querySelector('[data-part="summary"]').textContent, 'Ships the thing.');
+  assert.match(tip.querySelector('[data-part="ago"]').textContent, /^Pushed 2 min 1[34] s ago$/);
+  assert.match(tip.querySelector('[data-part="open"]').getAttribute('href'), /pages\/branch\.html#gh=.+&pr=77$/);
+  assert.ok(tip.querySelector('[data-wt-panel-tip-close]'), 'pinned, it carries the ✕');
+  age.click(); await tick(2);
+  assert.equal(d.pushTip, null, 'a second tap puts it away');
   const reads = calls.filter(c => c.includes('activity.json')).length;
   d.recentAt -= d.RECENT_EVERY; d.clockTick(); await tick(4);
   assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'a due read happens on the tick');

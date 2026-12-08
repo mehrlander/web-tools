@@ -219,7 +219,8 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     assert.match(rows[1].querySelector('[data-fab-page-state]').textContent, /12\/6/, 'a row on main shows its merge date');
     const line = rows[1].querySelector('[data-fab-page-headline]');
     assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline rides under the page');
-    assert.match(line.className, /\btruncate\b/); assert.match(line.className, /text-base-content\/50/);
+    assert.match(line.className, /\btruncate\b/); assert.match(line.className, /text-base-content\/70/, 'secondary, yet readable (the owner, 2026-12-08)');
+    assert.match(rows[0].querySelector('[data-fab-page-walk]').className, /\bph-footprints\b/, 'a walkthrough is marked as the launcher\'s walk badge marks one');
     assert.equal(rows[3].querySelector('[data-fab-page-headline]').textContent, 'X.', 'a guide line wins over a citing headline');
     assert.equal(page.querySelectorAll('[data-fab-news-row], [data-fab-news-program]').length, 0, 'no headline is a row any more');
     const pill = host.querySelector('[data-fab-bottom-new]');
