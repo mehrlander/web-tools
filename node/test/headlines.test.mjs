@@ -143,6 +143,8 @@ const fakeGH = (state) => {
     async get(p) {
       if (p === 'progress/headlines/2026-W49.json') return { text: JSON.stringify(WEEK) };
       if (p === 'reviews/new-material.json') return { text: JSON.stringify({ reviewed: state.stored }) };
+      // The Docs view's list for web-tools: docs/fab.md is a listed document.
+      if (p === 'docs/docs.csv') return { text: 'path,words\ndocs/fab.md,900\n' };
       throw Object.assign(new Error('no'), { status: 404 });
     }
     async save(p, body, msg) { state.saved.push({ p, msg, o: this.o }); state.stored = { ...body.reviewed }; }
@@ -443,15 +445,18 @@ test('a Markdown row opens in the Docs view: a held document at its call on any 
     assert.match(pushed.at(-1), /\?view=docs&item=doc:mehrlander\/web-tools:docs\/APP\.md$/);
     d.recentPlans = { 'main:mehrlander/web-tools:docs/fab.md': held };
     assert.match(d.pageWhere(row), /^Opens in the Docs view's held reader/);
-    // The fallback is counted over the rows on main: an open branch's
-    // unheld row goes to the file view by rule.
-    const targets = d._mergedTargets('mehrlander/web-tools', ['notes/scratch.md', 'docs/APP.md', 'data/b.csv', 'docs/docs.csv'], { routes: [] }, window.RecentRenders);
-    assert.deepEqual([...targets.map(t => t.kind + ':' + t.path)], ['doc:notes/scratch.md', 'doc:docs/APP.md'],
-      'a merged PR\'s Markdown makes rows; a data file the Docs list lacks, and a generated file, do not');
+    // A merged PR's documents make rows only where the Docs view lists them:
+    // unlisted Markdown (a record) stays out, as do unlisted data and
+    // generated files.
+    idx.listed.add('mehrlander/web-tools:docs/showing-mechanisms.csv');
+    const targets = d._mergedTargets('mehrlander/web-tools', ['notes/scratch.md', 'docs/APP.md', 'data/b.csv', 'docs/docs.csv', 'docs/showing-mechanisms.csv'], { routes: [] }, window.RecentRenders);
+    assert.deepEqual([...targets.map(t => t.kind + ':' + t.path)], ['doc:docs/APP.md', 'doc:docs/showing-mechanisms.csv'],
+      'a listed document makes a row, Markdown or not; unlisted Markdown, unlisted data and generated files do not');
     d.mergedChanges = [{ pr: 'mehrlander/web-tools#5', repo: 'mehrlander/web-tools', number: 5, at: '2026-12-07T10:00:00Z', walk: '', targets }];
     d._recentRepos = { 'mehrlander/web-tools': { openPRs: [{ number: 9, head: 'claude/x', updatedAt: '2026-12-07T11:00:00Z', pages: [] }] } };
     d._recentFiles = { 'mehrlander/web-tools#9@2026-12-07T11:00:00Z': ['docs/fab.md', 'notes/other.md'] };
-    assert.equal(d.docsFallback, 1, 'notes/scratch.md on main is the one row the Docs list lacks');
+    assert.ok(d.pageRows.some(r => r.path === 'notes/other.md' && r.state === 'open'), 'an open PR\'s unlisted Markdown still makes a row');
+    assert.equal(d.docsFallback, 0, 'no row on main lacks a listing');
     assert.equal(d.pageRows.filter(r => r.path === 'docs/APP.md').length, 1);
   } finally { host.remove(); delete window.__app; delete window.UserCalls; window.history.pushState = push; }
 });
