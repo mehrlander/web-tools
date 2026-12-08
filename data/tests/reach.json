@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "c29ff305561750ede655664d0dde2f2e2c1add6f",
-    "head_sha": "c29ff305561750ede655664d0dde2f2e2c1add6f",
+    "checkout_sha": "848ae77b234dc522a6e0c8be8d936999bbcbb9ec",
+    "head_sha": "848ae77b234dc522a6e0c8be8d936999bbcbb9ec",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-08T22:29:55.118Z",
+  "finished_at": "2026-12-08T22:39:20.376Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -5530,6 +5530,7 @@
         "node/test/list-filter.test.mjs",
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -7620,6 +7621,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -14356,6 +14358,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -17135,6 +17138,21 @@
           "parent": "node_modules/jsdom/lib/jsdom/utils.js"
         }
       ]
+    },
+    {
+      "path": "node/test/look-dock-floor.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/alpineComponents/fab.js",
+        "lib/kits/look.js",
+        "node/repo-root.mjs",
+        "node/test/look-dock-floor.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": []
     },
     {
       "path": "node/test/look-link.test.mjs",
@@ -19941,6 +19959,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -23354,6 +23373,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -25885,6 +25905,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -29516,6 +29537,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -32093,6 +32115,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -34077,6 +34100,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -38069,6 +38093,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -41021,6 +41046,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
@@ -42703,6 +42729,7 @@
         "node/test/lists-kit.test.mjs",
         "node/test/local-merge-refresh.test.mjs",
         "node/test/local-work.test.mjs",
+        "node/test/look-dock-floor.test.mjs",
         "node/test/look-link.test.mjs",
         "node/test/look-navigate.test.mjs",
         "node/test/look-source.test.mjs",
