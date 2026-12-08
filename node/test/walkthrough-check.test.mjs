@@ -36,6 +36,8 @@ test('renderables: pages/*.html and routed views count; documents, data, generat
   assert.deepEqual(ids(['pages/sub/x.html']), [], 'only top-level pages/*.html');
   assert.deepEqual(ids([manifest.shell]), [], 'the shell touches every route and so names none');
   assert.deepEqual(ids(['lib/alpineComponents/estate.js']), [], 'a file many routes share is near them, not on them');
+  assert.deepEqual(ids(['docs/kits.csv', 'docs/docs.csv', 'docs/components.csv', 'data/csv-census.csv', 'data/comments/web-tools.json']), [],
+    'files the commit hook restamps reach no view, though the route table names them');
 });
 
 test('guideWalk: a #look= Walkthrough inside the guide markers, placed directly under the heading', () => {
