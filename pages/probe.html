@@ -211,8 +211,8 @@
       get dir(){ return this.addr ? this.addr.path.replace(/[^/]*$/, '') : ''; },
       get date(){ return (this.addr?.path.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || ''; },
       get parts(){ return this.addr ? window.ResearchParts.group(this.addr.path, this.files) : []; },
-      get repoHref(){ return this.addr ? 'https://github.com/' + this.addr.repo + '/tree/' + this.addr.ref + '/' + this.dir : ''; },
-      get blobHref(){ return this.addr ? 'https://github.com/' + this.addr.repo + '/blob/' + this.addr.ref + '/' + this.addr.path : ''; },
+      get repoHref(){ return this.addr ? window.RepoAddress.github.tree(this.addr.repo, this.addr.ref, this.dir.replace(/\/$/, '')) : ''; },
+      get blobHref(){ return this.addr ? window.RepoAddress.github.blob(this.addr.repo, this.addr.ref, this.addr.path) : ''; },
 
       token(){ try { return window.TOKEN || window.ghAuth?.resolve?.() || ''; } catch { return window.TOKEN || ''; } },
 
