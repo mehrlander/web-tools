@@ -1,6 +1,6 @@
 // The launcher's home, the dock's header and the floor panel's bar, as a
 // reader meets them: a tap at home opens the ring with no slide (fab.js,
-// HOME), the ring's Dock circle docks the floor panel's view or Front and
+// HOME), the long-press menu's Dock row docks the floor panel's view or Front and
 // never the main view (app/index.html, dockTarget), the header names it and
 // offers a close and nothing else, and the floor panel's dark bar is the
 // thinner one of 2026-12-06.
@@ -9,8 +9,9 @@
 //     --width 390 --height 844 --touch --script node/render/scenarios/app-dock-head.mjs
 //
 // The harness's own shot is the floor panel up over the docked pair.
-// FAB_DOCK_SHOTS also saves ring-home.png (the ring opened at home) and
-// dock.png (the dock just opened from the ring). The script throws where the
+// FAB_DOCK_SHOTS also saves ring-home.png (the ring opened at home), menu.png
+// (the long-press menu with its Dock row) and dock.png (the dock just opened
+// from that row; the ring lost its Dock circles on 2026-12-07). The script throws where the
 // disc slides at home or sits in a bop zone, where the dock repeats the main
 // view or still carries a picker, or where the bar is taller than 26px.
 
@@ -27,7 +28,7 @@ export default async function (page) {
   const home = await fab();
   if (home.right < 16 + 1 || home.bottom < 16 + 1) throw new Error('the disc at home sits in a bop zone: ' + JSON.stringify(home));
   await disc.click();
-  await page.waitForSelector('[data-fab-radial-item="page:Dock below"]', { state: 'visible', timeout: 5000 });
+  await page.waitForSelector('[data-fab-radial-item="floor"]', { state: 'visible', timeout: 5000 });
   await page.waitForTimeout(400);
   const opened = await fab();
   const ring = await page.evaluate(() => [...document.querySelectorAll('[data-fab-radial-item]')].map(b => b.getBoundingClientRect())
@@ -36,7 +37,19 @@ export default async function (page) {
   if (opened.x !== home.x || opened.y !== home.y) throw new Error('the disc slid at home: ' + JSON.stringify({ home, opened }));
   if (!ring) throw new Error('a ring circle leaves the window at home');
   await shot('ring-home.png');
-  await page.click('[data-fab-radial-item="page:Dock below"]');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  // A long press on the disc raises the menu, where the Dock row now lives.
+  const box = await disc.boundingBox();
+  const hold = await page.evaluate(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).LONG_PRESS);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(hold + 150);
+  await page.mouse.up();
+  await page.waitForSelector('button[aria-label="Dock below"]', { state: 'visible', timeout: 5000 });
+  if (await page.locator('[data-fab-radial-item^="page:Dock"]').count()) throw new Error('a Dock circle is still on the ring');
+  await shot('menu.png');
+  await page.click('button[aria-label="Dock below"]');
   await page.waitForSelector('[data-dock-pane] [data-dock-label]', { state: 'visible', timeout: 8000 });
   await page.waitForTimeout(1200);
   const head = await page.evaluate(() => {
@@ -48,7 +61,7 @@ export default async function (page) {
   });
   console.log('dock head:', JSON.stringify(head));
   if (head.picker) throw new Error('the dock header still carries a picker');
-  if (head.dock === head.view) throw new Error('the ring docked the main view, ' + head.view);
+  if (head.dock === head.view) throw new Error('the Dock row docked the main view, ' + head.view);
   if (!head.label) throw new Error('the dock header names nothing');
   await shot('dock.png');
   await page.evaluate(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).openFloor('front'));

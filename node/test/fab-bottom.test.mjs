@@ -55,6 +55,21 @@ test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens 
   }
 });
 
+test('the New pill carries no New-badge review chip, only its count of waiting headlines', async () => {
+  // Every unit marked new, as the app's newMark would answer while
+  // data/new-material.csv's #1760 row (web-tools:fab/recent) waits for review.
+  window.__app = { newMark: () => 'new', newShow() {}, newsWaiting: 0 };
+  const { d, host } = await mountFab();
+  try {
+    d.openFloor('calls'); await tick(3);
+    const pill = host.querySelector('[data-fab-bottom-new]');
+    assert.ok(pill);
+    assert.equal(pill.querySelector('[data-new-chip]'), null, 'no New chip on the New pill');
+    assert.doesNotMatch(pill.innerHTML, /fab\/recent/, 'nothing on the pill reads the review store');
+    assert.ok(pill.querySelector('[data-fab-news-count]'), 'the waiting-headlines count stays');
+  } finally { host.remove(); delete window.__app; }
+});
+
 test('the bar names the subjects as pills, and the gear opens the tools under it', async () => {
   const { d, host } = await mountFab();
   try {
@@ -63,7 +78,7 @@ test('the bar names the subjects as pills, and the gear opens the tools under it
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Calls,Topics,Recent,Standing', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Calls,Topics,Standing', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -95,6 +110,10 @@ test('the bar names the subjects as pills, and the gear opens the tools under it
     assert.equal(d.bottom, 'new', 'Front, a name from before, opens the first subject');
     d.openFloor('comment'); await tick(2);
     assert.equal(d.bottom, 'notes', 'and Comment opens Notes');
+    d.openFloor('recent'); await tick(2);
+    assert.equal(d.bottom, 'new', 'Recent, the Renders page merged into New, opens New');
+    d.openFloor('renders'); await tick(2);
+    assert.equal(d.bottom, 'new');
   } finally { host.remove(); }
 });
 
@@ -106,7 +125,9 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,calls,topics,recent,standing', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,calls,topics,standing', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
+    for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
       assert.match(p.className, /\bsnap-start\b/); assert.match(p.className, /\boverflow-y-auto\b/);
       assert.match(p.className, /\bw-full\b/);
@@ -122,10 +143,10 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
     pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
     const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
-    left = 3 * 390; await settle();
-    assert.equal(d.bottom, 'recent', 'a swipe that settles on the fourth page names Recent');
-    assert.equal(head(host).querySelector('[data-fab-bottom-recent]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
-    left = 4 * 390 - 40; await settle();
+    left = 2 * 390; await settle();
+    assert.equal(d.bottom, 'topics', 'a swipe that settles on the third page names Topics');
+    assert.equal(head(host).querySelector('[data-fab-bottom-topics]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
+    left = 3 * 390 - 40; await settle();
     assert.equal(d.bottom, 'standing', 'the page nearest the track\'s edge is the one named');
     d.openFloor('console'); await tick(2);
     await new Promise(r => window.setTimeout(r, 20));
@@ -218,15 +239,15 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     const head = host.querySelector('[data-fab-bottom-head]');
     const vp = host.querySelector('[data-fab-bottom-viewport]');
     vp.getBoundingClientRect = () => ({ top: 0, left: 0, width: 400, height: 1000, right: 400, bottom: 1000 });
-    const recent = head.querySelector('[data-fab-bottom-recent]');
+    const topics = head.querySelector('[data-fab-bottom-topics]');
     // A tap: down and up with no movement switches views.
-    recent.dispatchEvent(pointer('pointerdown', 600)); recent.dispatchEvent(pointer('pointerup', 600));
-    recent.click(); await tick(2);
-    assert.equal(d.bottom, 'recent', 'a tap on a pill switches views');
+    topics.dispatchEvent(pointer('pointerdown', 600)); topics.dispatchEvent(pointer('pointerup', 600));
+    topics.click(); await tick(2);
+    assert.equal(d.bottom, 'topics', 'a tap on a pill switches views');
     // A sideways move is not a drag.
-    recent.dispatchEvent(pointer('pointerdown', 600, 100)); recent.dispatchEvent(pointer('pointermove', 603, 160));
+    topics.dispatchEvent(pointer('pointerdown', 600, 100)); topics.dispatchEvent(pointer('pointermove', 603, 160));
     assert.equal(d.floorDragging, false, 'sideways is the pills\' scroll');
-    recent.dispatchEvent(pointer('pointerup', 603, 160));
+    topics.dispatchEvent(pointer('pointerup', 603, 160));
     // A drag up by 200px of a 1000px layer adds 20 points.
     const front = head.querySelector('[data-fab-bottom-calls]');
     front.dispatchEvent(pointer('pointerdown', 600));
@@ -236,7 +257,7 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.equal(Math.round(d.bottomPct), 58);
     front.dispatchEvent(pointer('pointerup', 400));
     front.click(); await tick(2);
-    assert.equal(d.bottom, 'recent', 'the click a drag ends with does not switch views');
+    assert.equal(d.bottom, 'topics', 'the click a drag ends with does not switch views');
     assert.equal(window.localStorage.getItem('wt:fab-bottom-height:narrow'), '58', 'and the height is kept');
     // Dragged under 15%, the panel goes away and the kept height stands.
     head.dispatchEvent(pointer('pointerdown', 400));

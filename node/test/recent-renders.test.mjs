@@ -1,7 +1,9 @@
-// kits/recent-renders.js and the FAB floor panel's Recent tab (inquiry
-// fab-sidebar-state-y2oe6d, question 10): rows from the activity cache's open
-// PRs, newest push first, pages before documents before data, generated files
-// left out; and a tap that hands the file to the showing rules.
+// kits/recent-renders.js and the open half of the FAB floor panel's New page
+// (inquiry fab-sidebar-state-y2oe6d, question 10, and PAGES_BODY in
+// lib/alpineComponents/fab.js since 2026-12-08): rows from the activity
+// cache's open PRs, newest push first, pages before documents before data,
+// generated files left out; pages() merging them with merged PRs' pages, one
+// row per page; and a tap that hands the file to the showing rules.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,7 +57,34 @@ test('every file docs/commit-rules.csv says the hook writes is a generated file 
   assert.ok(!R.GENERATED.test('docs/showing-mechanisms.csv'), 'a hand-kept registry still lists');
 });
 
-test('the Recent tab reads the cache on opening, and a tap opens the showing rule\'s target', async () => {
+test('pages() keeps one row per page under its newest change, a walkthrough for a change with no page, and counts the rest', () => {
+  const body = (walk) => '[//]: # (guide)\n\n## What this PR does\nX.\n' + (walk ? '👁️‍🗨️ [Walkthrough](' + walk + ')\n' : '') + '[//]: # (/guide)\n';
+  const open = {
+    'mehrlander/web-tools': { openPRs: [
+      { number: 5, head: 'claude/a', updatedAt: '2026-12-07T10:00:00Z', pages: ['pages/b.html'] },
+      { number: 6, head: 'claude/b', updatedAt: '2026-12-07T09:00:00Z', pages: [], body: body('https://mehrlander.github.io/web-tools/app/?view=map#look=m1') },
+      { number: 7, head: 'claude/c', updatedAt: '2026-12-07T08:00:00Z', pages: [], body: body('') },
+    ] },
+  };
+  const merged = [
+    { repo: 'mehrlander/web-tools', number: 3, at: '2026-12-05T10:00:00Z', line: 'Older.', hkey: 'headline W/old',
+      targets: [{ kind: 'page', id: 'page:pages/b.html', repo: 'mehrlander/web-tools', path: 'pages/b.html', label: 'Index' },
+                { kind: 'view', id: 'view:docs', label: 'Docs', url: 'u' }] },
+    { repo: 'mehrlander/web-tools', number: 4, at: '2026-12-08T10:00:00Z', targets: [], walk: '' },
+  ];
+  const { rows, left } = R.pages(open, { merged });
+  assert.deepEqual(rows.map(r => r.id + '@' + r.state + (r.number)),
+    ['mehrlander/web-tools:pages/b.html@open5', 'walk:mehrlander/web-tools#6@open6', 'view:docs@main3'],
+    'the page the open #5 changed after #3 merged is one row, the open one');
+  assert.equal(rows[1].url, 'https://mehrlander.github.io/web-tools/app/?view=map#look=m1');
+  assert.equal(rows[2].headline, 'Older.');
+  assert.equal(left, 2, '#7 (open) and #4 (merged) have neither a page nor a walkthrough');
+  assert.equal(R.walkthrough('no guide 👁️‍🗨️ [Walkthrough](pages/x.html#look=a1)'), 'pages/x.html#look=a1', 'without markers the whole body is read');
+  assert.equal(R.walkthrough(body('')), '');
+  assert.equal(R.walkthrough('[Walkthrough](pages/x.html)'), '', 'a link with no look id is no walkthrough');
+});
+
+test('the New page reads the cache on opening, and a tap opens the showing rule\'s target', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
   window.localStorage.setItem('ghToken', 'test-token');
   window.RecentRenders = R;
@@ -76,7 +105,7 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
   const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
-    'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+    'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   const host = window.document.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
@@ -85,8 +114,8 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
   d.openFloor('recent');
-  await until(() => d.recentAt, 'the Recent tab read the cache');
-  assert.equal(d.bottom, 'recent');
+  await until(() => d.recentAt, 'the New page read the cache');
+  assert.equal(d.bottom, 'new', 'Recent, the Renders page\'s name, opens New');
   // One card per PR, newest push first; the fake lists docs/new.md for every PR.
   assert.deepEqual(d.recentCards.map(c => c.number + ':' + c.files.join(',')),
     ['2:pages/b.html,docs/new.md', '9:cem/x.html,docs/new.md', '1:docs/new.md']);
@@ -94,9 +123,19 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
   assert.equal(calls.filter(c => c.includes('/files')).length, 3, 'one file list per PR, newest few only');
   await tick(3);
-  assert.equal(host.querySelectorAll('[data-fab-recent-up-next]').length, 1);
-  assert.equal(host.querySelectorAll('[data-fab-recent-card]').length, 2);
-  assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-recent]').textContent), 'no session id on screen');
+  // On screen, a row per page and no pull request card: no strip.
+  const rows = d.pageBands.flatMap(b => b.rows);
+  assert.equal(new Set(rows.map(r => r.id)).size, rows.length, 'a file changed on two branches is one row');
+  assert.equal(rows.map(r => r.at).join(), [...rows.map(r => r.at)].sort().reverse().join(), 'newest change first');
+  assert.equal(host.querySelectorAll('[data-fab-page-row]').length, rows.length);
+  assert.equal(host.querySelectorAll('[data-fab-recent-card], [data-fab-recent-strip], [data-fab-recent-up-next]').length, 0);
+  assert.ok(host.querySelector('[data-fab-pages-band] h3'), 'the rows sit under a band heading');
+  assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-pages]').textContent), 'no session id on screen');
+  const pr2 = [...host.querySelectorAll('[data-fab-page-row][data-state="open"] [data-fab-page-state]')].map(e => e.textContent.trim());
+  assert.ok(pr2.includes('#2') && pr2.includes('budget-drs#9'), 'an open row names its pull request: ' + pr2.join());
+  const pills = [...host.querySelectorAll('[data-fab-page-row] [data-fab-page-pill]')].map(e => e.textContent.trim());
+  assert.ok(pills.includes('budget-drs · cem/x.html'), 'another repo\'s file says its repo and path: ' + pills.join());
+  assert.ok(pills.includes('docs/new.md') && pills.includes('pages/b.html'), 'a file of this repo says its path: ' + pills.join());
 
   // The panel header's clock: the time, and the newest push's age, ticking
   // only while the panel is up.
@@ -154,7 +193,7 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
                    linkRoute(text, gesture) { return window.LinkRoute.resolve(text, { loc: window.location, hub: 'mehrlander/web-tools',
                      appViews: [], estate: [], branches: {}, gesture }); },
                    async openLinkRoute(r) { opened.push(r); return true; } };
-  const button = (f) => [...host.querySelectorAll('[data-fab-recent-render]')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
+  const button = (f) => [...host.querySelectorAll('[data-fab-page-row] button')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
   try {
     d.recentPlans = {}; await d._recentPlan(); await tick(3);
     const plan = (n, f) => d.recentPlans[card(n).key + ':' + f];
@@ -190,10 +229,11 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.match(leaving.getAttribute('data-title-tip'), /^Leaves for another page/);
   assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
 
-  // The header's Recent pill opens the view.
-  d.closeFloor(); await tick(2); d.openFloor('front'); await tick(3);
-  host.querySelector('[data-fab-bottom-recent]').click(); await tick(3);
-  assert.equal(d.bottom, 'recent');
+  // The header's New pill opens the view; Renders has none of its own.
+  d.closeFloor(); await tick(2); d.openFloor('calls'); await tick(3);
+  assert.equal(host.querySelector('[data-fab-bottom-recent]'), null);
+  host.querySelector('[data-fab-bottom-new]').click(); await tick(3);
+  assert.equal(d.bottom, 'new');
   d.closeFloor(); await tick(2);
   assert.equal(d.bottom, '');
   window.GH = Real;

@@ -31,7 +31,7 @@ export default async function (page) {
   await page.waitForTimeout(800);
   const bar = await state();
   console.log('bar:', JSON.stringify(bar));
-  if (bar.pills.join() !== 'Calls,Topics,Recent,Standing') throw new Error('the bar holds ' + bar.pills.join());
+  if (bar.pills.join() !== 'New,Calls,Topics,Standing') throw new Error('the bar holds ' + bar.pills.join());
   await shot('bar.png');
 
   await page.click('[data-fab-floor-gear]');
@@ -58,7 +58,7 @@ export default async function (page) {
   }
   const mid = await state();
   console.log('swipe, finger down:', JSON.stringify(mid));
-  if (!(mid.left > 0 && mid.left < mid.width)) throw new Error('the track did not follow the finger: ' + JSON.stringify(mid));
+  if (!(mid.left % mid.width > 1 && mid.width - (mid.left % mid.width) > 1)) throw new Error('the track did not follow the finger: ' + JSON.stringify(mid));
   await shot('swipe-mid.png');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(900);

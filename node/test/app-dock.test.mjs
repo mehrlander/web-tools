@@ -198,10 +198,10 @@ test('an app view docks in a frame when ?view= alone opens it', () => {
 test('a dock opens on the floor panel\'s view, else the one it showed last, else Front, and never on the main view', () => {
   const { shell } = makeShell();
   let closed = 0;
-  const fab = { bottom: 'recent', bottomLast: 'recent', closeFloor() { closed++; this.bottom = ''; } };
+  const fab = { bottom: 'new', bottomLast: 'new', closeFloor() { closed++; this.bottom = ''; } };
   shell._fabData = () => fab;
   shell.view = 'map';
-  assert.equal(shell.dockTarget.key, 'recent', 'the floor panel up on Recent leads');
+  assert.equal(shell.dockTarget.key, 'recent', 'the floor panel up on New leads, docked as Recent (DOCK_OF_FLOOR)');
   shell.dockShowing('below');
   assert.equal(shell.dock, 'recent');
   assert.equal(shell.dockAt, 'below');
