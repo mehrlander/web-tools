@@ -209,6 +209,7 @@ node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,
 node/render/scenarios/fab-pages-list.mjs,,node/render/scenarios,133,driver,,no,no,no
 node/render/scenarios/fab-pages-session.mjs,,node/render/scenarios,96,driver,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
+node/render/scenarios/fab-questions-page.mjs,,node/render/scenarios,28,driver,,no,no,no
 node/render/scenarios/fab-radial.mjs,,node/render/scenarios,142,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
