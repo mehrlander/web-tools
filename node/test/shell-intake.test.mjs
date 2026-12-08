@@ -520,8 +520,9 @@ test('the app contributes the header row and never a copy of the paste', () => {
   const labels = (shell.menu || []).map(m => m.label.toLowerCase());
   assert.equal(labels.some(l => l.includes('paste')), false,
     'the paste is built into the fab; a contributed copy would show twice');
-  // The dock's row (app/index.html, DOCKS) follows: one per dockable view.
-  assert.deepEqual(labels, ['hide the header', 'dock']);
+  // The header row alone: the Dock row left the menu on 2026-12-08 (a view
+  // docks by a drag onto the dock's zones, or by its ?dock= address).
+  assert.deepEqual(labels, ['hide the header']);
 });
 
 test('pasteAnywhere survives as the fab handle, since it is what the scan looks for', async () => {
