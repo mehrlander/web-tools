@@ -24,7 +24,7 @@ const ITEMS = [
     hit('pr', 'https://github.com/mehrlander/web-tools/pull/1900', 'A pull request'),
     hit('file', 'https://github.com/mehrlander/web-tools/blob/main/docs/fab.md'),
     hit('branch', 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/x'),
-    hit('inquiry', 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/a.md', 'An inquiry'),
+    hit('inquiry', 'https://github.com/mehrlander/web-tools/blob/main/docs/inquiry.md', 'An inquiry'),
     hit('chat', 'https://claude.ai/chat/1', 'A chat'),
     hit('commit', 'https://github.com/mehrlander/web-tools/commit/0123456789abcdef'),
   ] },
