@@ -87,6 +87,12 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     const tools = host.querySelector('[data-fab-floor-footer]');
     assert.equal(tools.parentElement, host.querySelector('[data-fab-bottom]'), 'the footer is the panel\'s own row');
     assert.equal(tools.parentElement.lastElementChild, tools, 'at its bottom');
+    // The owner, 2026-12-08: the footer is shorter than the header's old
+    // 24px and light; only the header stays dark, as the divider.
+    assert.match(tools.className, /\bbg-base-200\b/, 'the footer is light');
+    assert.match(tools.className, /\bborder-t\b/, 'with a rule above it');
+    assert.doesNotMatch(tools.className, /\bbg-blue-\d/, 'and not dark');
+    assert.match(tools.className, /(^|\s)h-5(\s|$)/, 'and 20px tall');
     assert.notEqual(tools.style.display, 'none', 'and shows with a subject open');
     assert.equal([...tools.querySelectorAll('[role="tab"]')].map(b => b.getAttribute('aria-label')).join(), 'Console,Probe,Notes,Peek');
     const peek = tools.querySelector('[data-fab-bottom-peek]');
