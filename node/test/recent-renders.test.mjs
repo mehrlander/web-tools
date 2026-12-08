@@ -230,7 +230,9 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   const leaving = button('pages/b.html');
   assert.equal(leaving.getAttribute('data-fab-stays'), 'no');
   assert.ok(leaving.classList.contains('border-dashed'));
-  assert.notEqual(leaving.querySelector('[data-fab-recent-leaves]').style.display, 'none');
+  // x-show clears the arrow's display a tick after the attributes update, so
+  // wait for it rather than read it at once (this was intermittent).
+  await until(() => leaving.querySelector('[data-fab-recent-leaves]').style.display !== 'none', 'the arrow shows on a button that leaves');
   assert.match(leaving.getAttribute('data-title-tip'), /^Leaves for another page/);
   assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
 
