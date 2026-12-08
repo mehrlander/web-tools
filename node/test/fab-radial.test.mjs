@@ -59,18 +59,23 @@ test('the circles point where their surfaces appear', async () => {
   try {
     d.openRadial(); await tick(2);
     const at = Object.fromEntries(d.radialItems.map(r => [r.key, r]));
-    assert.equal(Object.keys(at).join(), 'sidebar,hide,floor,peek,probe,pad', 'six built-in circles');
-    assert.ok(at.peek.dx < 0 && at.peek.dy > 0, 'Peek bottom left');
-    assert.ok(at.sidebar.dx > 0 && at.sidebar.dy === 0, 'the sidebar to the right');
-    assert.ok(at.floor.dy > 0 && at.floor.dx === 0, 'the floor panel below');
-    assert.ok(at.hide.dx > 0 && at.hide.dy > 0, 'Hide toward the bottom-right corner');
-    assert.ok(at.pad.dx < 0 && at.pad.dy < 0, 'the arrow pad top left');
-    assert.ok(at.probe.dx < 0 && at.probe.dy < 0 && Math.abs(at.probe.dx) > Math.abs(at.probe.dy), 'the probe left and a little above');
+    // The owner trimmed the ring on 2026-12-07: no Sidebar, no Hide.
+    assert.equal(Object.keys(at).join(), 'floor,peek,probe,pad', 'four built-in circles');
+    // Owner, 2026-12-07: "focused top and left", then smaller circles, closer
+    // and spread wider. No circle reaches past the disc's right or bottom: the
+    // floor panel's sits flush with the disc's bottom (28 = 13 + a circle's
+    // half 15), the pad's flush with its right.
+    const half = d.RADIAL_HALF;
+    for (const r of d.radialItems) assert.ok(r.dx + half <= 28 && r.dy + half <= 28, r.key + ' stays within the disc\'s right and bottom');
+    assert.ok(at.floor.dx < 0 && at.floor.dy + half === 28, 'the floor panel left, flush with the disc\'s bottom');
+    assert.ok(at.pad.dy < 0 && at.pad.dx + half === 28, 'the arrow pad above, flush with the disc\'s right');
+    const degs = d.radialItems.map(r => r.deg), steps = degs.slice(1).map((g, i) => g - degs[i]);
+    assert.ok(steps.every(s => Math.abs(s - steps[0]) < 1e-9), 'evenly spaced');
     for (const r of d.radialItems) assert.ok(item(host, r.key), r.key + ' is drawn');
-    // No two circles closer than their 40px size, so none covers another.
+    // No two circles closer than their 30px size, so none covers another.
     const all = d.radialItems;
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
-      assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 40, `${all[i].key} and ${all[j].key} overlap`);
+      assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 2 * half, `${all[i].key} and ${all[j].key} overlap`);
   } finally { d.closeRadial(); host.remove(); }
 });
 
@@ -83,7 +88,7 @@ test('a page\'s circles, one or two, keep clear of the built-in ones', async () 
       const all = d.radialItems;
       assert.equal(all.filter(r => r.row).length, labels.length);
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
-        assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 40,
+        assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 2 * d.RADIAL_HALF,
           `${labels.length} page circle(s): ${all[i].key} and ${all[j].key} overlap`);
     }
   } finally { d.pageMenu = []; host.remove(); }
@@ -95,8 +100,8 @@ test('at home the ring fits with no slide; dragged against the corner, the launc
     const r = host.querySelector('[data-fab-wrap]').getBoundingClientRect();
     const cx = r.left + 28, cy = r.top + 28;
     for (const c of d.radialItems) {
-      assert.ok(cx + c.dx + 20 <= window.innerWidth && cx + c.dx - 20 >= 0, c.key + ' fits across');
-      assert.ok(cy + c.dy + 20 <= window.innerHeight && cy + c.dy - 20 >= 0, c.key + ' fits down');
+      assert.ok(cx + c.dx + d.RADIAL_HALF <= window.innerWidth && cx + c.dx - d.RADIAL_HALF >= 0, c.key + ' fits across');
+      assert.ok(cy + c.dy + d.RADIAL_HALF <= window.innerHeight && cy + c.dy - d.RADIAL_HALF >= 0, c.key + ' fits down');
     }
   };
   try {
@@ -112,9 +117,16 @@ test('at home the ring fits with no slide; dragged against the corner, the launc
     d.x = d.HOME; d.y = d.HOME;
     d.openRadial(); await tick(2);
     fits();
-    assert.ok(d.x < d.HOME && d.y < d.HOME, 'flush in the corner, it moved in to make room');
+    assert.deepEqual([d.x, d.y], [d.HOME, d.HOME], 'flush in the corner, the ring opens into the page and the disc stays');
     d.closeRadial(); await tick(2);
-    assert.deepEqual([d.x, d.y], [d.HOME, d.HOME], 'and slides back where it was');
+    // Against the top-left of the window the circles have no room, so it steps in.
+    const left = -(window.innerWidth - d.HOME - 56), top = -(window.innerHeight - d.HOME - 56);
+    d.x = left; d.y = top;
+    d.openRadial(); await tick(2);
+    fits();
+    assert.ok(d.x > left && d.y > top, 'flush at the top left, it moved in to make room');
+    d.closeRadial(); await tick(2);
+    assert.deepEqual([d.x, d.y], [left, top], 'and slides back where it was');
   } finally { window.innerWidth = 1024; window.innerHeight = 768; host.remove(); }
 });
 
@@ -135,9 +147,10 @@ test('a circle runs its surface and puts the ring away', async () => {
   const { d, host } = await mountFab();
   try {
     d.openRadial(); await tick(2);
-    item(host, 'sidebar').click(); await tick(2);
+    assert.equal(item(host, 'sidebar'), null, 'no Sidebar circle');
+    d.tap(null); await tick(2);
     assert.equal(d.radial, false);
-    assert.equal(d.open, true, 'the sidebar circle opens the sidebar');
+    assert.equal(d.open, true, 'a second tap on the disc opens the sidebar');
     d.close(); await tick(2);
     d.openRadial(); await tick(2);
     item(host, 'floor').click(); await tick(2);
@@ -201,14 +214,18 @@ test('entering the bottom zone opens the floor panel at once, short of the edge,
   try {
     d.x = -400; d.y = -300;
     d.onDown(ev('pointerdown', 600, 450));
-    d.onMove(ev('pointermove', 600, 790));
+    // The launcher's home is HOME px off the bottom; the zone is the 16px band
+    // the disc enters past 16px from the edge. 62 was the home these
+    // pointer heights were first measured at.
+    const k = 62 - d.HOME;
+    d.onMove(ev('pointermove', 600, 790 - k));
     assert.equal(d.bopAim, '', 'just outside the zone, nothing');
-    d.onMove(ev('pointermove', 600, 800));
+    d.onMove(ev('pointermove', 600, 800 - k));
     assert.equal(d.bopAim, 'bottom', 'inside the band, short of the edge itself');
     assert.equal(d.bottom, 'new', 'the floor panel opens on entry, with no dwell and no release');
-    d.onMove(ev('pointermove', 600, 900));
+    d.onMove(ev('pointermove', 600, 900 - k));
     assert.equal(d.bottom, 'new', 'pushing on to the edge does not fire again');
-    d.onUp(ev('pointerup', 600, 900)); await wait(5);
+    d.onUp(ev('pointerup', 600, 900 - k)); await wait(5);
     assert.deepEqual([d.x, d.y], [-400, -300], 'the launcher does not stay at the edge');
     assert.equal(d.radial, false, 'and the release is not a tap');
   } finally { d.closeFloor(); host.remove(); }
@@ -297,4 +314,45 @@ test('the edge glows show only while the ring is up or a drag is under way', asy
     d.closeRadial(); await tick(2); await wait(200);
     assert.equal(glows().style.display, 'none');
   } finally { host.remove(); }
+});
+
+// Owner, 2026-12-07, on a budget-drs branch hosted in the app: the launcher
+// came up blue and turned yellow only after a double tap, and "the wheel
+// should be yellow also".
+test('off the default branch the ring circles wear the warning tint, as the launcher does', async () => {
+  const { d, host } = await mountFab();
+  try {
+    d.openRadial(); await tick(2);
+    assert.match(item(host, 'floor').className, /border-primary/, 'on the default branch, the primary tint');
+    d.closeRadial(); await tick(2);
+    d.viaToss = true; d.ref = 'claude/backup-revenue-wcr'; d.defaultBranch = 'main';
+    assert.equal(d.offRef, true);
+    d.openRadial(); await tick(2);
+    assert.match(item(host, 'floor').className, /border-warning\/70/, 'off it, the warning tint');
+    assert.match(item(host, 'floor').className, /bg-\[color-mix\(in_oklab,var\(--color-warning\)_22%/, "filled as the disc is, not white");
+    assert.doesNotMatch(item(host, 'floor').className, /border-primary/);
+  } finally { d.closeRadial(); host.remove(); }
+});
+
+test('a hosted view announced from a frame, or a frame that loads, is read at once, not on the sidebar\'s opening', async () => {
+  const { d, host } = await mountFab();
+  const frameLayer = { repo: 'mehrlander/budget-drs', ref: 'claude/backup-revenue-wcr', path: 'app/index.html' };
+  const realRead = d.readLayers;
+  try {
+    d.viaToss = false;
+    let reads = 0;
+    d.readLayers = () => { reads++; return [{ repo: d.shellRepo || '', ref: 'main', path: d.shellPath || '', role: 'shell' }, frameLayer]; };
+    window.__tossSubject = null;
+    window.dispatchEvent(new window.CustomEvent('toss-subject')); await tick(2);
+    assert.ok(reads >= 1, 'the announcement read the layers');
+    assert.equal(d.repo, 'mehrlander/budget-drs', 'and pointed the launcher at the hosted view');
+    assert.equal(d.offRef, true, 'whose branch is off its default');
+    assert.equal(d.open, false, 'with the sidebar still shut');
+    const before = reads;
+    const f = window.document.createElement('iframe');
+    window.document.body.append(f);
+    f.dispatchEvent(new window.Event('load')); await tick(2);
+    assert.ok(reads > before, 'an iframe that loads is read too');
+    f.remove();
+  } finally { d.readLayers = realRead; host.remove(); }
 });
