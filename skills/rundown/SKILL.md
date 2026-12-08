@@ -36,7 +36,7 @@ Cite each pull request in the form CONVERSATION.md gives, in prose too. Times ar
 | Assistant | Point | Point the session to something relevant |
 | Assistant | Probe | Ask the session to investigate a question or uncertainty |
 | Assistant | Clarify | Ask the session to explain itself more clearly |
-| Assistant | Reorient | Ask the session to explain the purpose, where things stand, and what remains for an unfamiliar reader |
+| Assistant | Summarize | Ask the session for a SPUR (summary of position for an unfamiliar reader): its purpose, where things stand, and what remains |
 | Owner | Decide | Resolve a choice |
 | Owner | Approve | Authorize a prepared action |
 | Owner | Guide | Give direction or clarify what the owner wants |

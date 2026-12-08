@@ -39,6 +39,7 @@ the link-dense text twin of the visual index above.
 | `inspection` | Inspection | [view](https://mehrlander.github.io/web-tools/pages/inspection.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html) |
 | `launcher` | Popup Launcher · setup | [view](https://mehrlander.github.io/web-tools/pages/launcher.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html) |
 | `links` | Links | [view](https://mehrlander.github.io/web-tools/pages/links.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/links.html) |
+| `naming-study` | Naming study | [view](https://mehrlander.github.io/web-tools/pages/naming-study.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/naming-study.html) |
 | `passage-reader` | Passage reader | [view](https://mehrlander.github.io/web-tools/pages/passage-reader.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/passage-reader.html) |
 | `pdf-inspect` | PDF Inspect | [view](https://mehrlander.github.io/web-tools/pages/pdf-inspect.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pdf-inspect.html) |
 | `peek` | Peek — DOM under a selection | [view](https://mehrlander.github.io/web-tools/pages/peek.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/peek.html) |
@@ -57,6 +58,7 @@ the link-dense text twin of the visual index above.
 | `shortcut-run` | Run Shortcut | [view](https://mehrlander.github.io/web-tools/pages/shortcut-run.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-run.html) |
 | `shortcuts` | Workflows | [view](https://mehrlander.github.io/web-tools/pages/shortcuts.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/shortcuts.html) |
 | `shorter` | Shorter | [view](https://mehrlander.github.io/web-tools/pages/shorter.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/shorter.html) |
+| `sidecar` | Sidecar | [view](https://mehrlander.github.io/web-tools/pages/sidecar.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/sidecar.html) |
 | `skill-lab` | Skill Lab | [view](https://mehrlander.github.io/web-tools/pages/skill-lab.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/skill-lab.html) |
 | `standing` | Standing sessions | [view](https://mehrlander.github.io/web-tools/pages/standing.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/standing.html) |
 | `stepwise` | Stepwise | [view](https://mehrlander.github.io/web-tools/pages/stepwise.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/stepwise.html) |
@@ -179,6 +181,7 @@ the link-dense text twin of the visual index above.
 | `base64-render-engine` | Base64 Render Engine | [view](https://mehrlander.github.io/web-tools/pages/scratch/base64-render-engine.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/base64-render-engine.html) |
 | `define-test` | x-define — isolated test | [view](https://mehrlander.github.io/web-tools/pages/scratch/define-test.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/define-test.html) |
 | `demo-spacex` | SpaceX Viewer Demo | [view](https://mehrlander.github.io/web-tools/pages/scratch/demo-spacex.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/demo-spacex.html) |
+| `drag-probe` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe.html) |
 | `fab-sidebar-test` | FAB sidebar test | [view](https://mehrlander.github.io/web-tools/pages/scratch/fab-sidebar-test.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/fab-sidebar-test.html) |
 | `haptics-probe` | Haptics probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/haptics-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/haptics-probe.html) |
 | `review-proto` | Review · styling prototype | [view](https://mehrlander.github.io/web-tools/pages/scratch/review-proto.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/review-proto.html) |

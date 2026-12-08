@@ -247,7 +247,7 @@ test('fromPaste declines everything a caller should treat as content', () => {
     'just some prose',
     'a/b:c.md\nd/e:f.md',                       // multi-line is a block of refs
     'mehrlander/home',                          // a repo names no file
-    'https://github.com/mehrlander/home/blob/main/a.md',   // not a toss
+    'https://github.com/example/notes/blob/main/a.md',   // not a toss
     'https://mehrlander.github.io/web-tools/app/?app=budget-drs#data=sub_packages',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html#gz=H4sIA',
     'https://mehrlander.github.io/web-tools/pages/toss-render.html',
@@ -298,11 +298,3 @@ test('github builders encode a ref and a path per segment, and default the ref t
   assert.equal(G.of(null), '');
 });
 
-test('label names a SKILL.md by its skill and a README.md by its folder, any other file by its name', () => {
-  assert.equal(RA.label('skills/user-calls/SKILL.md'), 'user-calls skill');
-  assert.equal(RA.label('node/README.md'), 'node README');
-  assert.equal(RA.label('skills/design-sprint/SKILL.md'), 'design-sprint skill');
-  assert.equal(RA.label('README.md'), 'README.md', 'the root file keeps its name');
-  assert.equal(RA.label('docs/CONVERSATION.md'), 'CONVERSATION.md');
-  assert.equal(RA.label(''), '');
-});

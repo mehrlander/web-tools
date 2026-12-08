@@ -251,10 +251,11 @@ const DECLARED = [
   // 15 to 16 on 2026-12-01: Harness's Tools, which finds tools and limits by name or text.
   // 16 to 17 on 2026-12-02: Comments' document lookup, the one Map tab whose
   // box was unmarked, so Ctrl+F there fell through to the browser's find.
-  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Docs Inventory, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names and Comments searches", 17],
+  ['lib/alpineComponents/map.js', "the Map's Overview, Icons, Projects, Research, Distribution, Policy, Glossary, Tables, Attributes, Skills, Tools, Agents, Peeves, Public, Names and Comments searches", 16],
   ['lib/alpineComponents/config.js', "the Config view's key filter", 1],
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
   ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
+  ['lib/alpineComponents/tasks.js', "the Tasks pane's task filter", 1],
   // 2026-12-02: the Sessions program's session search. Only that program's
   // page draws it, and a program page is one view, so it is never laid out
   // beside another view's box.

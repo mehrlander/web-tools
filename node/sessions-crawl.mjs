@@ -25,6 +25,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { installTrafficMeter } from './gh-traffic.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
@@ -346,8 +347,16 @@ async function main() {
   else console.log((dryRun ? 'Dry run, would write: ' : outDir ? 'Wrote: ' : 'Committed: ') + written.join(', '));
 }
 
+const meter = installTrafficMeter({
+  caller: gitArg ? 'sessions-crawl:git' : 'sessions-crawl',
+  GH,
+  etagCachePath: process.env.GH_ETAG_CACHE || '',
+  tallyOutPath: process.env.GH_TALLY_OUT || '',
+});
+
 try {
   await main();
 } finally {
+  meter.finish();
   await gitBatch?.close();
 }

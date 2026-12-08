@@ -1,4 +1,4 @@
-// The inquiry record's contract in docs/TRACKER.md ("Inquiries"), made
+// The inquiry record's contract in skills/inquiries/SKILL.md, made
 // checkable. No generator reads tracker/inquiries/, so nothing else would
 // notice a file whose id drifts from its name, a status outside the set, or a
 // lead that is not a session id.

@@ -14,8 +14,9 @@ Qualified writing is clear and precise. No em dashes outside quotations: use col
    *Not:* This exacerbated the problem. *But:* The delayed handoff increased the reporting errors.
 2. **Terms.** Use standard terms for a general audience. Do not adopt shorthand lingo on seeing it used, but address it and question it.
    *Not:* The log keeps two properties. *But:* /incidents.csv has two columns.
-3. **Flow.** Extend from what has been established. Develop the current point, or clearly name the earlier point you are resuming.
+3. **Flow.** Extend from what has been established. Develop the current point, or clearly name the earlier point you are resuming. Give a list context: before a list, say in one line what the list is and what it covers (for a recommendation, name the formats, files, and views it changes).
    *Not:* The solution is to increase funding. *But:* Since the $2M budget gap cannot be closed by contract renegotiation, we turn to increased funding.
+   *Not:* We recommend renaming `status`, adding a filter, and updating the script. *But:* This recommendation changes `/incidents.csv`, the report page, and the import script: rename `status`, add a filter to the page, and update the script.
 
 ## Qualifiers
 

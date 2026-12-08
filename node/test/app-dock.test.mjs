@@ -1,8 +1,8 @@
 // The app's dock (app/index.html, DOCKS): a second view beside the primary
 // one, addressed by ?dock=<key> so a link reproduces the pair. Executed through
 // the shell harness, which has no DOM for the dock's body: these checks cover
-// the address, the orientation, the menu row and the drop zones' reading of
-// a drop. A headless screenshot of the app with
+// the address (?dock.<key>= included), the orientation, no Dock row in the menu, the
+// drop zones' reading of a drop, and the frame's moves. A headless screenshot of the app with
 // ?dock=recent (npm run shot) is the check on layout.
 
 import test from 'node:test';
@@ -47,37 +47,26 @@ test('setDock calls history.replaceState and never pushState', () => {
   assert.doesNotMatch(calls[1][1], /dock=/);
 });
 
-test('the long-press Dock row docks Recent, offers beside and below, and closes from its label or the pressed button', () => {
+test('the launcher\'s long-press menu carries no Dock row: a dock opens by its address or a drag, and closes from its header', () => {
   const { shell } = makeShell();
-  shell._dockRoom = true;
-  const row = () => shell.menu.find(m => m.label === 'Dock' || m.label === 'Undock');
-  const btn = (label) => row().buttons.find(b => b.label === label);
-  assert.equal(shell.menu.filter(m => /Dock/i.test(m.label)).length, 1, 'one Dock row');
-  assert.deepEqual(row().buttons.map(b => b.label).join(','), 'Dock beside,Dock below');
-  row().run();
-  assert.equal(shell.dock, 'recent', 'the label docks Recent');
-  assert.equal(shell.dockAt, '', 'by the width rule');
-  assert.equal(row().label, 'Undock');
-  row().run();
-  assert.equal(shell.dock, '');
-  btn('Dock below').run();
-  assert.equal(shell.dock, 'recent');
+  assert.equal(shell.menu.filter(m => /dock/i.test(m.label)).length, 0, 'no Dock row in the menu');
+  assert.equal(shell.dockMenuRow, undefined);
+  assert.equal(shell.dockShowing, undefined);
+  shell.readDockParams(new URLSearchParams('dock=front&dockat=below'));
+  assert.equal(shell.dock, 'front', 'Front docks by its address');
   assert.equal(shell.dockAt, 'below');
-  assert.equal(btn('Dock below').pressed, true);
-  assert.equal(btn('Dock beside').pressed, false);
-  btn('Dock beside').run();
-  assert.equal(shell.dockAt, 'side', 'the other button moves the open dock');
-  assert.equal(shell.dock, 'recent');
-  btn('Dock beside').run();
-  assert.equal(shell.dock, '', 'the pressed button closes the dock');
+  shell.setDock('');
+  shell.readDockParams(new URLSearchParams('dock=recent'));
+  assert.equal(shell.dock, 'recent', 'and the New page by ?dock=recent');
+  shell.setDock('');
+  assert.equal(shell.dock, '', 'the header\'s close is setDock(\'\')');
   assert.equal(shell.dockAt, '', 'and closing clears the orientation');
 });
 
-test('under sm the Dock row offers below only, and a dock addressed beside shows below', () => {
+test('under sm a dock addressed beside shows below', () => {
   const { shell } = makeShell();
   shell._dockRoom = false;
   shell._dockWide = false;
-  assert.equal(shell.dockMenuRow.buttons.map(b => b.label).join(','), 'Dock below');
   shell.setDock('recent', 'side');
   assert.equal(shell.dockAt, 'side', 'the address keeps the choice');
   assert.equal(shell.dockBeside, false, 'the layout shows it below');
@@ -119,30 +108,66 @@ test('?dockat= round-trips through dockParams and readDockParams', () => {
 // A DataTransfer as a drop hands it over: types, and data readable by type.
 const dropOf = (data) => ({ types: Object.keys(data), getData: (t) => data[t] || '' });
 
-test('a dock zone takes the page\'s own tab, and an app link naming only a dockable view', () => {
+test('a dock zone takes a header tab bare, and an app link with the keys it carries', () => {
   const { shell } = makeShell();
-  assert.equal(shell.dropDockKey(dropOf({ [shell.VIEW_DRAG]: 'map', 'text/uri-list': 'https://localhost/app/?view=map' })), 'map');
-  assert.equal(shell.dropDockKey(dropOf({ 'text/uri-list': 'https://localhost/app/index.html?view=lists' })), 'lists');
-  assert.equal(shell.dropDockKey(dropOf({ 'text/uri-list': 'https://localhost/app/?view=lists&header=0' })), 'lists',
-    'the keys a docked frame sets itself are allowed');
-  for (const href of ['https://localhost/app/?view=project', 'https://localhost/app/?view=lists&repo=a/b',
-                      'https://localhost/app/?view=lists#x=1', 'https://elsewhere.example/app/?view=lists',
-                      'https://localhost/pages/branch.html'])
-    assert.equal(shell.dropDockKey(dropOf({ 'text/uri-list': href })), '', href + ' does not dock');
+  const keyOf = (data) => shell.dropDock(dropOf(data));
+  assert.deepEqual({ ...keyOf({ [shell.VIEW_DRAG]: 'map', 'text/uri-list': 'https://localhost/app/?view=map&tab=reach' }) },
+    { key: 'map', query: '' }, 'a header tab docks its view bare');
+  assert.deepEqual({ ...keyOf({ 'text/uri-list': 'https://localhost/app/index.html?view=lists' }) }, { key: 'lists', query: '' });
+  assert.deepEqual({ ...keyOf({ 'text/uri-list': 'https://localhost/app/?view=map&tab=reach&header=0' }) },
+    { key: 'map', query: 'tab=reach' }, 'the view\'s keys ride along; the shell\'s reading keys do not');
+  assert.equal(keyOf({ 'text/uri-list': 'https://localhost/app/?view=program&program=surfacing&tab=files' })?.query,
+    'program=surfacing&tab=files', 'a view whose `when` the keys meet docks');
+  for (const href of ['https://localhost/app/?view=program', 'https://localhost/app/?view=lists#x=1',
+                      'https://elsewhere.example/app/?view=lists', 'https://localhost/pages/branch.html'])
+    assert.equal(keyOf({ 'text/uri-list': href }), null, href + ' does not dock');
 });
 
-test('a drop a zone cannot dock is left for the window\'s drop', () => {
+test('a tab of a view\'s own strip docks the view as it stands and carries the tab to replay', () => {
   const { shell } = makeShell();
-  let prevented = false;
-  const e = { dataTransfer: dropOf({ 'text/uri-list': 'https://elsewhere.example/' }), preventDefault: () => { prevented = true; } };
-  shell.dockZoneDrop(e, 'side');
-  assert.equal(prevented, false, 'unprevented, so wireAppDrop opens or stages it');
-  assert.equal(shell.dock, '');
-  e.dataTransfer = dropOf({ 'text/uri-list': 'https://localhost/app/?view=map' });
-  shell.dockZoneDrop(e, 'below');
-  assert.equal(prevented, true);
+  shell._tabDrag = { key: 'map', query: 'tab=overview', replay: { strip: 0, label: 'Reach' } };
+  const d = shell.dropDock(dropOf({ [shell.VIEW_DRAG]: 'map' }));
+  assert.equal(d.key, 'map');
+  assert.equal(d.replay.label, 'Reach');
+  shell.dockZoneDrop({ dataTransfer: dropOf({ [shell.VIEW_DRAG]: 'map' }), preventDefault(){} }, 'side');
   assert.equal(shell.dock, 'map');
-  assert.equal(shell.dockAt, 'below');
+  assert.equal(shell.dockQuery, 'tab=overview');
+  assert.deepEqual({ ...shell._dockReplay }, { strip: 0, label: 'Reach' }, 'held for the frame\'s load');
+});
+
+test('?dock.<key>= carries the docked view\'s keys into the frame and back out of the address', () => {
+  const { shell } = makeShell();
+  shell.readDockParams(new URLSearchParams('dock=map&dock.tab=reach&dockat=side'));
+  assert.equal(shell.dock, 'map');
+  assert.equal(shell.dockQuery, 'tab=reach');
+  assert.match(shell._dockSrc, /\?view=map&tab=reach&header=0&sidebar=0$/);
+  const p = shell.deepLinkParams(new URLSearchParams('dock.list=old'));
+  assert.equal(p.get('dock.tab'), 'reach');
+  assert.equal(p.has('dock.list'), false, 'a stale dock key is cleared');
+  shell.readDockParams(new URLSearchParams('dock=program'));
+  assert.equal(shell.dock, '', 'Program without its key does not dock');
+  shell.readDockParams(new URLSearchParams('dock=program&dock.program=surfacing'));
+  assert.equal(shell.dock, 'program');
+  shell.readDockParams(new URLSearchParams('dock=recent&dock.tab=x'));
+  assert.equal(shell.dockQuery, '', 'a DOCKS row carries no keys');
+  assert.equal(shell.deepLinkParams(new URLSearchParams()).has('dock.tab'), false);
+});
+
+test('the frame\'s own moves re-address the dock without reloading it, and the header names the tab', () => {
+  const { shell } = makeShell();
+  shell.setDock('map', 'side', 'tab=overview');
+  const src = shell._dockSrc;
+  shell.dockFrameMoved({ location: { search: '?view=map&tab=reach&header=0&sidebar=0' }, document: { querySelectorAll: () => [] } });
+  assert.equal(shell.dockQuery, 'tab=reach');
+  assert.equal(shell._dockSrc, src, 'the iframe\'s src is untouched');
+  assert.equal(shell.deepLinkParams(new URLSearchParams()).get('dock.tab'), 'reach');
+  shell.dockFrameMoved({ location: { search: '?view=app&app=x' } });
+  assert.equal(shell.dock, 'map', 'a move to a view that cannot dock is not followed');
+  shell.dockTabLabel = 'Reach';
+  assert.equal(shell.dockLabel, 'Map \u00b7 Reach');
+  shell.setDock('lists');
+  assert.equal(shell.dockQuery, '', 'a new key opens bare');
+  assert.equal(shell.dockTabLabel, '');
 });
 
 test('an app view docks in a frame when ?view= alone opens it', () => {
@@ -154,7 +179,6 @@ test('an app view docks in a frame when ?view= alone opens it', () => {
   shell.setDock('map');
   assert.equal(shell.dock, 'map');
   assert.match(shell.dockFrameSrc, /\?view=map&header=0&sidebar=0$/);
-  assert.ok(shell.dockChoices.some(c => c.key === 'recent') && shell.dockChoices.some(c => c.key === 'map'));
-  assert.equal(shell.dockMenuRow.label, 'Undock');
-  assert.equal(shell.dockMenuRow.title, 'Close the Map dock');
+  assert.equal(shell.dockLabel, 'Map', 'the header names the docked view, and nothing else');
 });
+

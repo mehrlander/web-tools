@@ -15,15 +15,15 @@ THE THREE TRIGGERS, all narrow on purpose.
 
   a new file under tracker/tasks/    -> Task-named-by-user, or Approved
   a MODIFIED documentation file, on main -> Doc-change-approved, or Approved
-  a document another branch holds    -> Doc-branch-approved
+  a document off its holding branch  -> Doc-branch-approved
 
-On any other branch a modified or new document passes with doc-route.py's
-guidance: its wording reaches the owner as a commit, and their approval comes
-before the merge rather than before the commit. The exception is a document
-that doc-route.py says a different branch already holds (an open documentation
-call names it there, or a staging ref changes it and its branch has an open pull
-request): edits to it accumulate on that branch, so
-a commit elsewhere is refused unless it quotes the owner. A detached HEAD counts
+On the branch doc-route.py names for it, a modified or new document passes with
+doc-route.py's guidance: its wording reaches the owner as a commit, and their
+approval comes before the merge rather than before the commit. That branch is
+the one that already holds the document (an open documentation call names it
+there, or a staging ref changes it and its branch has an open pull request),
+else its folder's docs/ branch. A commit of it on any other branch is refused
+unless it quotes the owner. A detached HEAD counts
 as main, since it can be pushed straight there.
 
 A commit that returns a document to the default branch's copy (its staged
@@ -221,7 +221,7 @@ file and put it to the user instead. Ask plainly and quote whatever they answer;
 never tell them what words to use.
 
 When you share the task link in discussion, use the task marker
-(docs/TRACKER.md, under the board: `🎫 [title](tasks/<file>.md)`)."""
+(skills/tasks/SKILL.md, under the board: `🎫 [title](tasks/<file>.md)`)."""
 
 DOC_PROMPT = """Commit rejected: {what}.
 
@@ -237,9 +237,9 @@ Approved), one per documentation file it changes:
 
 
 def routes(root, paths):
-    """doc-route.py's text for each path, and the paths it says are on the
-    wrong branch. A router that cannot load or fails says nothing and blocks
-    nothing."""
+    """doc-route.py's text for each path, and (path, reason) pairs it says are
+    on the wrong branch. A router that cannot load or fails says nothing and
+    blocks nothing."""
     try:
         dr = router()
         co = dr.Checkout(root)
@@ -247,7 +247,7 @@ def routes(root, paths):
     except Exception:
         return "", []
     text = "\n\n".join(dr.text(r) for r in found if r["verdict"] != "not-doc")
-    return text, [r["path"] for r in found if r["verdict"] in ("elsewhere", "double")]
+    return text, [(r["path"], r["verdict"]) for r in found if r["verdict"] in ("elsewhere", "double", "unstaged", "new")]
 
 
 def main(argv):
@@ -298,9 +298,13 @@ def main(argv):
 
     route, misplaced = routes(root, docs + new_docs)
     escaped = {t.rsplit("->", 1)[-1].strip() for t in trailers(msg, "Doc-branch-approved") if "->" in t}
-    misplaced = [p for p in misplaced if p not in escaped]
+    misplaced = [(p, v) for p, v in misplaced if p not in escaped]
     if misplaced:
-        what = "another branch holds " + ", ".join(misplaced[:3])
+        held = [p for p, v in misplaced if v not in ("unstaged", "new")]
+        if held:
+            what = "another branch holds " + ", ".join(held[:3])
+        else:
+            what = "stage edits on the folder branch for " + ", ".join(p for p, _ in misplaced[:3])
         print(DOC_PROMPT.format(what=what, route=route), file=sys.stderr)
         return 1
 

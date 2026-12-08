@@ -133,7 +133,13 @@ test('the second key rides along, for the views that carry one', () => {
     ['sessions', (s) => { s.sessionSpec = '2bf8fcae'; }, 'item', '2bf8fcae', (r) => r.sessionSpec],
     ['sessions', (s) => { s.sessionSpec = '2bf8fcae'; s.sessionPlace = { tab: 'turns', at: '2026-12-02T18:59:00Z' }; }, 'itemtab', 'turns', (r) => r.sessionPlace.tab],
     ['sessions', (s) => { s.sessionSpec = '2bf8fcae'; s.sessionPlace = { tab: 'turns', at: '2026-12-02T18:59:00Z' }; }, 'at', '2026-12-02T18:59:00Z', (r) => r.sessionPlace.at],
-    ['calls', (s) => { s.waitingGroup = 'branch'; }, 'group', 'branch'],
+    ['calls', (s) => { s.waitingGroup = 'inquiry'; }, 'group', 'inquiry'],
+    ['docs', (s) => { s.docsCall = 'd0c5e001-readme'; }, 'item', 'd0c5e001-readme', (r) => r.docsCall],
+    ['docs', (s) => { s.docsGroup = 'branch'; }, 'group', 'branch'],
+    ['docs', (s) => { s.docsPicks = { held: 'all', in: '', watch: '' }; }, 'held', 'all'],
+    ['docs', (s) => { s.docsPicks = { held: '', in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
+    ['docs', (s) => { s.docsPicks = { held: 'unheld', in: '', watch: 'content' }; }, 'watch', 'content'],
+    ['docs', (s) => { s.docsCall = 'doc:mehrlander/web-tools:docs/APP.md'; }, 'item', 'doc:mehrlander/web-tools:docs/APP.md', (r) => r.docsCall],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
   ];
@@ -609,6 +615,54 @@ test('an address with a view\'s older record key lands on the record and leaves 
   }
 });
 
+// Documentation left Calls and the Map for the Docs view on 2026-12-06
+// (inquiry doc-release-u24wev, phase 1a). An address that asked for it there
+// lands in the Docs view with its other keys; a bare Calls address opens
+// Decisions; and a documentation call named without a tab opens in Docs.
+// The Docs view's Held and Documents tabs became one list the same day: an
+// address naming Documents (or the Map's documents) opens every document,
+// &held=all, with its marked document selected as doc:owner/repo:path.
+test('the old documentation addresses land in the Docs view, keeping their keys', async () => {
+  const cases = [
+    ['?view=calls&tab=docs&item=d0c5e001-readme&session=d0c5e001', 'held', { docsCall: 'd0c5e001-readme', docsSession: 'd0c5e001' }],
+    ['?view=calls&tab=docs&group=branch,folder', 'held', { docsGroup: 'branch,folder' }],
+    ['?view=calls&group=folder', 'held', { docsGroup: 'folder' }],
+    ['?view=waiting&tab=docs', 'held', {}],
+    ['?view=map&tab=docs&doc=docs/APP.md', 'documents', { docsCall: 'doc:mehrlander/web-tools:docs/APP.md' }],
+    ['?view=docs&tab=documents', 'documents', {}],
+  ];
+  for (const [search, tab, fields] of cases) {
+    const { shell: s } = makeShell({ search });
+    s.syncUrl = () => {};
+    const url = s.parseUrl();
+    assert.deepEqual([url.view, url.tab], ['docs', tab], search);
+    await s.routeFromUrl(url);
+    assert.equal(s.view, 'docs', search + ' opens the Docs view');
+    assert.equal(s.docsPicks.held, tab === 'documents' ? 'all' : '', search + ' picks Held, or every document for Documents');
+    for (const [k, v] of Object.entries(fields)) assert.equal(s[k], v, search + ' keeps ' + k);
+    const p = s.deepLinkParams(new URLSearchParams());
+    assert.equal(p.get('view'), 'docs', search + ' leaves as the Docs view');
+    assert.equal(p.has('tab'), false, search + ' leaves without a tab');
+    if (tab === 'documents') assert.equal(p.get('held'), 'all', 'every document rides along as &held=all');
+    if (fields.docsCall) assert.equal(p.get('item'), fields.docsCall, 'the marked document rides along as the item');
+  }
+  for (const search of ['?view=calls', '?view=calls&group=inquiry', '?view=calls&tab=merge']) {
+    const { shell: s } = makeShell({ search });
+    s.syncUrl = () => {};
+    await s.routeFromUrl(s.parseUrl());
+    assert.equal(s.view, 'calls', search + ' stays in Calls');
+  }
+  const { shell: s } = makeShell({ search: '?view=calls' });
+  s.syncUrl = () => {};
+  await s.routeFromUrl(s.parseUrl());
+  assert.equal(s.waitingTab, 'decision', 'a bare Calls address opens Decisions');
+  s.userCallIndex = { 'd0c5e001-readme': { id: 'd0c5e001-readme', kind: 'documentation' } };
+  s.goWaiting('d0c5e001-readme');
+  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', '', 'd0c5e001-readme'], 'a documentation call opens in Docs');
+  s.goMapItem('docs', 'docs/loader.md');
+  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', 'all', 'doc:mehrlander/web-tools:docs/loader.md'], 'a document\'s entry opens it among every document');
+});
+
 test('a session\'s tab rides &itemtab= (read from &pane=) and its turn &at=, on Turns alone', () => {
   const T = '2026-12-02T18:59:00Z';
   const stamp = (search) => {
@@ -639,4 +693,25 @@ test('on the Sessions Repos tab, &item= stays the repo and an open session keeps
   const p = s.deepLinkParams(new URLSearchParams(search));
   assert.equal(p.get('item'), 'home');
   assert.equal(p.get('session'), '2bf8fcae');
+});
+
+// The guard on that convention (record-addresses-j78nq4, question 5): no
+// VIEWS row stamps a record under a key of its own. `detail`, `call` and
+// `pane` are read on arrival only. `session` is stamped in two places alone:
+// the Calls view's session filter, which names no open record, and a session
+// open over the Sessions Repos tab, where `item` is the tab's repo.
+test('no view stamps its open record under a key of its own', () => {
+  const RETIRED = ['detail', 'call', 'pane'];
+  // Calls and Docs filter their list to a session's calls by &session=.
+  const SESSION_OK = new Set(['calls', 'docs', 'sessions']);
+  for (const row of shell.VIEWS) {
+    const src = String(row.stamp || '');
+    const keys = [...src.matchAll(/p\.set\(\s*(?:'([^']+)'|[^,]*\?\s*'([^']+)'\s*:\s*'([^']+)')/g)]
+      .flatMap((m) => [m[1], m[2], m[3]]).filter(Boolean);
+    for (const k of RETIRED) assert.ok(!keys.includes(k), `${row.key} stamps &${k}=; an open record rides &item=`);
+    if (keys.includes('session')) assert.ok(SESSION_OK.has(row.key), `${row.key} stamps &session=; an open session rides &item=`);
+  }
+  // The pattern reads the conditional stamp, so the guard sees the Repos-tab case.
+  const sessions = shell.VIEWS.find((r) => r.key === 'sessions');
+  assert.match(String(sessions.stamp), /'session' : 'item'/);
 });

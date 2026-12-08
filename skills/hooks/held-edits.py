@@ -10,8 +10,8 @@ editing it sees the wording that waits on the owner's sign-off.
                                         branch holds edits to the document
 
 A HELD EDIT is an edit to a document that sits on a branch, normally a
-claude/docs/<folder> staging branch, while an open documentation user call
-asks the owner to approve its wording (skills/doc-craft/SKILL.md, Review). The
+docs/<folder> staging branch, while an open documentation user call
+asks the owner to approve its wording (skills/documentation/SKILL.md, Review). The
 calls are the source: each names the document on its branch as `file`,
 owner/repo@branch:path. They are read as doc-route.py beside this file reads
 them, from the user-call store checkout's origin/main, with no network read. A

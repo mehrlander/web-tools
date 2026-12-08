@@ -23,6 +23,7 @@ main,,inquiry,Inquiry,inquiry.html,thumbs/mehrlander/web-tools/pages/inquiry.png
 main,,inspection,Inspection,inspection.html,thumbs/mehrlander/web-tools/pages/inspection.png,https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html,
 main,,launcher,Popup Launcher · setup,launcher.html,thumbs/mehrlander/web-tools/pages/launcher.png,https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html,"Popup launcher setup — paste a token, copy out the bookmarklet."
 main,,links,Links,links.html,thumbs/mehrlander/web-tools/pages/links.png,https://github.com/mehrlander/web-tools/blob/main/pages/links.html,"home's bookmarks board: a pinned rail, areas of links, and an area's markdown dossier, all editable in place."
+main,,naming-study,Naming study,naming-study.html,thumbs/mehrlander/web-tools/pages/naming-study.png,https://github.com/mehrlander/web-tools/blob/main/pages/naming-study.html,
 main,,passage-reader,Passage reader,passage-reader.html,thumbs/mehrlander/web-tools/pages/passage-reader.png,https://github.com/mehrlander/web-tools/blob/main/pages/passage-reader.html,
 main,,pdf-inspect,PDF Inspect,pdf-inspect.html,thumbs/mehrlander/web-tools/pages/pdf-inspect.png,https://github.com/mehrlander/web-tools/blob/main/pages/pdf-inspect.html,
 main,,peek,Peek — DOM under a selection,peek.html,thumbs/mehrlander/web-tools/pages/peek.png,https://github.com/mehrlander/web-tools/blob/main/pages/peek.html,
@@ -41,6 +42,7 @@ main,,shortcut-log,Shortcut Log,shortcut-log.html,thumbs/mehrlander/web-tools/pa
 main,,shortcut-run,Run Shortcut,shortcut-run.html,thumbs/mehrlander/web-tools/pages/shortcut-run.png,https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-run.html,
 main,,shortcuts,Workflows,shortcuts.html,thumbs/mehrlander/web-tools/pages/shortcuts.png,https://github.com/mehrlander/web-tools/blob/main/pages/shortcuts.html,
 main,,shorter,Shorter,shorter.html,thumbs/mehrlander/web-tools/pages/shorter.png,https://github.com/mehrlander/web-tools/blob/main/pages/shorter.html,"Adjudicate a shorter draft against your text: word-diff, accept-by-default edits, per-span rewrite with an optional in-browser LLM."
+main,,sidecar,Sidecar,sidecar.html,thumbs/mehrlander/web-tools/pages/sidecar.png,https://github.com/mehrlander/web-tools/blob/main/pages/sidecar.html,
 main,,skill-lab,Skill Lab,skill-lab.html,thumbs/mehrlander/web-tools/pages/skill-lab.png,https://github.com/mehrlander/web-tools/blob/main/pages/skill-lab.html,
 main,,standing,Standing sessions,standing.html,thumbs/mehrlander/web-tools/pages/standing.png,https://github.com/mehrlander/web-tools/blob/main/pages/standing.html,
 main,,stepwise,Stepwise,stepwise.html,thumbs/mehrlander/web-tools/pages/stepwise.png,https://github.com/mehrlander/web-tools/blob/main/pages/stepwise.html,
@@ -113,6 +115,7 @@ news,pages/news/,news,news,news/news.html,thumbs/mehrlander/web-tools/pages/news
 scratch,pages/scratch/,base64-render-engine,Base64 Render Engine,scratch/base64-render-engine.html,thumbs/mehrlander/web-tools/pages/scratch/base64-render-engine.png,https://github.com/mehrlander/web-tools/blob/main/pages/scratch/base64-render-engine.html,
 scratch,pages/scratch/,define-test,x-define — isolated test,scratch/define-test.html,thumbs/mehrlander/web-tools/pages/scratch/define-test.png,https://github.com/mehrlander/web-tools/blob/main/pages/scratch/define-test.html,
 scratch,pages/scratch/,demo-spacex,SpaceX Viewer Demo,scratch/demo-spacex.html,thumbs/mehrlander/web-tools/pages/scratch/demo-spacex.png,https://github.com/mehrlander/web-tools/blob/main/pages/scratch/demo-spacex.html,
+scratch,pages/scratch/,drag-probe,Drag probe,scratch/drag-probe.html,thumbs/mehrlander/web-tools/pages/scratch/drag-probe.png,https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe.html,
 scratch,pages/scratch/,fab-sidebar-test,FAB sidebar test,scratch/fab-sidebar-test.html,thumbs/mehrlander/web-tools/pages/scratch/fab-sidebar-test.png,https://github.com/mehrlander/web-tools/blob/main/pages/scratch/fab-sidebar-test.html,
 scratch,pages/scratch/,haptics-probe,Haptics probe,scratch/haptics-probe.html,thumbs/mehrlander/web-tools/pages/scratch/haptics-probe.png,https://github.com/mehrlander/web-tools/blob/main/pages/scratch/haptics-probe.html,
 scratch,pages/scratch/,review-proto,Review · styling prototype,scratch/review-proto.html,thumbs/mehrlander/web-tools/pages/scratch/review-proto.png,https://github.com/mehrlander/web-tools/blob/main/pages/scratch/review-proto.html,
