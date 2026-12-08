@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -148,6 +148,11 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
     pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
     const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
+    // Opening Calls asked the strip to jump to its page, and the strip
+    // retries until the track has a width (kits/swipe-deck.js, jump). Wait
+    // for that jump to land, or on a slow runner it lands mid-swipe and
+    // scrolls the track back to Calls.
+    await until(() => left === 2 * 390, 'the opening jump to Calls');
     left = 3 * 390; await settle();
     assert.equal(d.bottom, 'topics', 'a swipe that settles on the fourth page names Topics');
     assert.equal(head(host).querySelector('[data-fab-bottom-topics]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
