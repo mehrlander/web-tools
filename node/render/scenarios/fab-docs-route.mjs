@@ -1,20 +1,21 @@
-// A Markdown row on the floor panel's New page opens in the Docs view
-// (lib/alpineComponents/fab.js, _planOf and _docsItemOf), not the file view:
-// ?view=docs&item=<call id> for a document a documentation user call holds,
-// ?view=docs&item=doc:owner/repo:path for any other the Docs view lists.
+// The floor panel's Calls page: the open user calls, and under them the
+// documentation calls released in the last 14 days (lib/alpineComponents/
+// fab.js, releasedCalls). A documentation call opens its document (callGo):
+// an open call in the Docs view's held reader (?view=docs&item=<call id>), a
+// released call in the Docs view on main (?view=docs&item=doc:owner/repo:path)
+// where the Docs view lists the document, else the file view at main.
 //
 //   FAB_DOCS_SHOTS=<dir> npm run shot -- app/index.html --width 390 --height 844 \
 //     --touch --script node/render/scenarios/fab-docs-route.mjs
 //
-// The harness has no token, so this sets the Docs view's list as the panel
-// would read it (_docsIdx), one open pull request on docs/docs that changes
-// docs/fab.md (held by a call) and docs/APP.md (listed, not held), and one
-// merged pull request that changed docs/CONVERSATION.md (listed). The open
-// branch's unheld docs/APP.md must plan the file view at its branch. It taps
-// the merged docs/CONVERSATION.md row and checks that the app routed to the
-// Docs view, read only, in place, with no reload, the panel still up, and
-// that Back returned. HELD=1 taps the held docs/fab.md row instead.
-// FAB_DOCS_SHOTS saves list.png and docs.png.
+// The harness has no token, so this sets the calls as kits/user-calls.js
+// returns them (one open documentation call, one decision, two released
+// documentation calls, and one replaced, which must not list) and the Docs
+// view's list as the panel reads it (_docsIdx). It taps the released
+// docs/APP.md call and checks that the app routed to the Docs view in place,
+// with no reload, the panel still up on Calls, and that Back returned.
+// HELD=1 taps the open call instead. FAB_DOCS_SHOTS saves calls.png and
+// docs.png.
 
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -26,57 +27,71 @@ export default async function (page) {
     const el = document.querySelector('[x-data*="fab()"]');
     return el && el._x_dataStack && window.Alpine && window.__app;
   }, null, { timeout: 30000 });
-  // The branch's kit, over whatever copy the page's build carries.
-  await page.addScriptTag({ content: readFileSync(path.join(repoRoot, 'lib/kits/recent-renders.js'), 'utf8') });
+  // The branch's kits, over whatever copies the page's build carries.
+  for (const k of ['lib/kits/recent-renders.js', 'lib/kits/watch-feed.js'])
+    await page.addScriptTag({ content: readFileSync(path.join(repoRoot, k), 'utf8') });
   const dir = process.env.FAB_DOCS_SHOTS || '';
   const held = process.env.HELD === '1';
   const out = await page.evaluate(async () => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
     window.__noReload = 1;
-    const at = new Date(Date.now() - 600000).toISOString();
-    d.loadRecent = async () => {}; d.loadNews = async () => {}; d.loadCalls = async () => {};
-    d.loadTopics = async () => {}; d.loadStanding = async () => {}; d._labelsFill = async () => {};
+    // No token in the harness: a private read the Docs view makes would send
+    // the app to its sign-in page (routeAuthFail), which a reader with a token
+    // never meets. Held here so the shot shows the Docs view.
+    window.__app.routeAuthFail = () => {};
+    const ago = (h) => new Date(Date.now() - h * 3600000).toISOString();
+    d.loadRecent = async () => {}; d.loadNews = async () => {}; d.loadCalls = async () => {}; d.loadPages = async () => {};
+    d.loadTopics = async () => {}; d.loadStanding = async () => {};
     d._docsRouteLoad = async () => d._docsIdx;
-    d.recentError = ''; d.recentAt = Date.now(); d.mergedAt = Date.now();
-    d.mergedChanges = [{ pr: 'mehrlander/web-tools#1900', repo: 'mehrlander/web-tools', number: 1900, walk: '',
-      at: new Date(Date.now() - 3 * 3600000).toISOString(),
-      targets: [{ id: 'doc:mehrlander/web-tools:docs/CONVERSATION.md', kind: 'doc', repo: 'mehrlander/web-tools', path: 'docs/CONVERSATION.md' }] }];
-    d._recentRepos = { 'mehrlander/web-tools': { openPRs: [{ number: 1930, head: 'docs/docs', title: 'Docs held: docs',
-      updatedAt: at, sessions: [], pages: [] }] } };
-    d._recentFiles = { ['mehrlander/web-tools#1930@' + at]: ['docs/fab.md', 'docs/APP.md'] };
+    const calls = [
+      { id: '8263d4f0-fab-new-page-search', kind: 'documentation', open: true, created: ago(2), session: '8263d4f0',
+        question: 'Describe New as one list of pages, merged PRs found by search?', file: 'mehrlander/web-tools@docs/docs:docs/fab.md' },
+      { id: 'a1b2c3d4-tracker-verdict', kind: 'decision', open: true, created: ago(30), session: 'a1b2c3d4',
+        question: 'Keep the tracker board as one file per lane?', file: '' },
+      { id: '52f9a2a1-app-record-keys', kind: 'documentation', open: false, created: ago(80), session: '52f9a2a1',
+        question: 'Name where older record links live?', file: 'mehrlander/web-tools@docs/docs:docs/APP.md',
+        closed: { at: ago(20), answer: 'Applied' } },
+      { id: '39b6c9ca-discovery-readme', kind: 'documentation', open: false, created: ago(200), session: '39b6c9ca',
+        question: 'Move the discovery README with programs/?', file: 'mehrlander/web-tools-private@claude/docs/programs:programs/discovery/README.md',
+        closed: { at: ago(60), answer: 'Landed' } },
+      { id: 'ffff0000-old-wording', kind: 'documentation', open: false, created: ago(90), session: 'ffff0000',
+        question: 'Replaced wording?', file: 'mehrlander/web-tools@docs/docs:docs/fab.md', closed: { at: ago(10), answer: 'Replaced' } },
+    ];
+    d.callsError = ''; d.callsLoading = false; d.callsAt = Date.now();
+    d.callRows = window.WatchFeed.openCalls(calls);
+    d.callsAll = calls;
     d._docsIdx = { held: new Map([['mehrlander/web-tools:docs/fab.md', '8263d4f0-fab-new-page-search']]),
-                   listed: new Set(['mehrlander/web-tools:docs/fab.md', 'mehrlander/web-tools:docs/APP.md', 'mehrlander/web-tools:docs/CONVERSATION.md']) };
+                   listed: new Set(['mehrlander/web-tools:docs/fab.md', 'mehrlander/web-tools:docs/APP.md']) };
     d._docsIdxAt = Date.now();
-    d.recentPlans = {}; d._recentBuild(); await d._recentPlan();
-    d.openFloor('new');
+    d.openFloor('calls');
     await new Promise(r => setTimeout(r, 900));
-    const plans = {};
-    for (const r of d.pageRows) plans[r.state + ':' + r.path] = (await d._planOf({ key: r.key, repo: r.repo, branch: r.branch, path: r.path })).open;
-    return { plans };
+    const el = document.querySelector('[data-fab-floor-page="calls"]');
+    return { sections: [...el.querySelectorAll('[data-fab-call-section]')].map(s => s.dataset.fabCallSection + ':' + s.querySelectorAll('[data-fab-call-row]').length),
+             released: d.releasedCalls.map(r => r.id), sideways: el.scrollWidth - el.clientWidth };
   });
-  console.log('docs route plans:', JSON.stringify(out));
-  const want = { 'open:docs/fab.md': 'docs', 'open:docs/APP.md': 'file', 'main:docs/CONVERSATION.md': 'docs' };
-  for (const [k, v] of Object.entries(want)) if (out.plans[k] !== v) throw new Error(k + ' plans ' + out.plans[k] + ', not ' + v);
-  if (dir) await page.screenshot({ path: path.join(dir, 'list.png') });
+  console.log('calls:', JSON.stringify(out));
+  if (out.sections.join() !== 'open:2,released:2') throw new Error('Calls sections: ' + out.sections.join());
+  if (out.released.includes('ffff0000-old-wording')) throw new Error('a replaced call lists as released');
+  if (out.sideways > 1) throw new Error('the Calls page scrolls sideways by ' + out.sideways + 'px');
+  if (dir) await page.screenshot({ path: path.join(dir, 'calls.png') });
   const before = await page.evaluate(() => location.search);
-  const tap = held ? 'docs/fab.md' : 'docs/CONVERSATION.md';
-  await page.locator('[data-fab-floor-page="new"] [data-fab-page-pill]', { hasText: new RegExp('^\\s*' + tap.replace('.', '\\.') + '\\s*$') }).click();
+  const tap = held ? '[data-fab-call-section="open"] [data-fab-call-row] a:not([aria-label="Session"])' : '[data-fab-call-section="released"] [data-fab-call-row] a:not([aria-label="Session"])';
+  await page.locator(tap).first().click();
   await page.waitForTimeout(2500);
   const after = await page.evaluate(() => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
-    return { search: decodeURIComponent(location.search), kept: window.__noReload === 1, bottom: d.bottom, view: window.__app.view,
-             files: !!document.querySelector('[data-view="files"]:not([hidden])') };
+    return { search: decodeURIComponent(location.search), kept: window.__noReload === 1, bottom: d.bottom, view: window.__app.view };
   });
-  console.log('docs route tap:', JSON.stringify(after));
-  const item = held ? '8263d4f0-fab-new-page-search' : 'doc:mehrlander/web-tools:docs/CONVERSATION.md';
+  console.log('calls tap:', JSON.stringify(after));
+  const item = held ? '8263d4f0-fab-new-page-search' : 'doc:mehrlander/web-tools:docs/APP.md';
   if (after.view !== 'docs' || !after.search.includes('item=' + item)) throw new Error('the tap did not open the Docs view at ' + item + ': ' + JSON.stringify(after));
   if (!after.kept) throw new Error('the tap reloaded the app');
-  if (after.bottom !== 'new') throw new Error('the floor panel left its page: ' + after.bottom);
+  if (after.bottom !== 'calls') throw new Error('the floor panel left Calls: ' + after.bottom);
   if (dir) await page.screenshot({ path: path.join(dir, 'docs.png') });
   await page.goBack();
   await page.waitForTimeout(1200);
   const back = await page.evaluate(() => ({ search: location.search, kept: window.__noReload === 1, view: window.__app.view }));
-  console.log('docs route back:', JSON.stringify(back));
+  console.log('calls back:', JSON.stringify(back));
   if (back.search !== before) throw new Error('Back did not return: ' + back.search + ' (was ' + before + ')');
   if (!back.kept) throw new Error('Back reloaded the app');
 }
