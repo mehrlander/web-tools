@@ -11,8 +11,12 @@
 // that restoreFromUrl lands on the view the address names, that history grows
 // by one entry, that Back returns, and that a repo page opens as its app view.
 //
+// A link is taken where a target is lit: the FAB and its drop wheel. So each
+// drop here lands on the launcher, or on a wheel segment, after a dragenter
+// over the page announces the drag; a drop on the page itself is a miss.
+//
 // Exits nonzero on any failure. Not part of `npm test` (needs a browser).
-// --shot <png> also saves the cue raised by a synthetic link dragenter.
+// --shot <png> also saves the bands and the FAB's hint mid-drag.
 
 import http from 'node:http';
 import path from 'node:path';
@@ -57,12 +61,31 @@ const shotAt = process.argv.indexOf('--shot');
 const shotPath = shotAt > 0 ? process.argv[shotAt + 1] : '';
 
 // Fire a drag event on the body with a DataTransfer holding one link.
-const drag = (type, url) => page.evaluate(([type, url]) => {
+// `on`: 'page' (the body), 'fab' (the launcher) or a wheel segment's key.
+// A drop on the FAB is preceded by a dragover on the page and a dragenter on
+// the launcher, with a pause for the FAB to light and open its wheel, as a
+// pointer's travel gives it.
+const drag = async (type, url, on = 'fab') => {
+  if (type === 'drop' && on !== 'page') { await lead(url); await page.waitForTimeout(150); }
+  return fireAt(type, url, on);
+};
+const lead = (url) => page.evaluate((url) => {
+  const dt = new DataTransfer();
+  dt.setData('text/uri-list', url);
+  const fire = (el, t) => el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }));
+  fire(document.body, 'dragover');
+  setTimeout(() => fire(document.querySelector('[data-fab-wrap] > [role=button]'), 'dragenter'), 60);
+}, url);
+const fireAt = (type, url, on) => page.evaluate(([type, url, on]) => {
   const dt = new DataTransfer();
   dt.setData('text/uri-list', url);
   dt.setData('text/plain', url);
-  document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
-}, [type, url]);
+  const fire = (el, t) => { const e = new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }); el.dispatchEvent(e); return e; };
+  const launcher = document.querySelector('[data-fab-wrap] > [role=button]');
+  const el = on === 'page' ? document.body : on === 'fab' ? launcher
+    : document.querySelector(`[data-fab-drop-wheel] [data-fab-drop="${on}"]`);
+  return fire(el, type).defaultPrevented;
+}, [type, url, on]);
 const depth = (f) => { let n = 0; for (let p = f.parentFrame(); p; p = p.parentFrame()) n++; return n; };
 const now = () => page.evaluate(() => ({ view: window.__app.view, len: history.length,
   path: location.pathname + location.search + location.hash,
@@ -73,14 +96,26 @@ try {
   await page.waitForFunction(() => window.__app && window.__app._booted, { timeout: 30000 });
   await page.waitForTimeout(800);
 
-  console.log('the cue, mid-drag:');
-  await drag('dragenter', '');
+  console.log('mid-drag, the bands and the FAB, nothing page-wide:');
+  await drag('dragenter', '', 'page');
+  await drag('dragover', '', 'page');
   await page.waitForTimeout(200);
-  const cue = await page.evaluate(() => ({ head: window.__app.dragHeadline, note: window.__app._dragNote }));
-  ok('the headline offers both outcomes', cue.head === 'Drop to open or stage', JSON.stringify(cue));
-  ok('the note says which link does which', /opens here; any other link stages/.test(cue.note), JSON.stringify(cue));
+  const cue = await page.evaluate(() => ({ bands: [...document.querySelectorAll('[data-dock-zone]')].map(z => z.getAttribute('data-dock-zone')),
+    fab: document.querySelector('[data-link-drop]')?.getAttribute('data-link-drop') || '',
+    hint: !!document.querySelector('[data-fab-drop-hint]')?.checkVisibility?.(),
+    pageCue: !!document.querySelector('[data-app-drop-cue]') }));
+  ok('both dock bands show', cue.bands.join() === 'side,below', JSON.stringify(cue));
+  ok('the FAB lights and its hint shows', cue.fab === 'lit' && cue.hint, JSON.stringify(cue));
+  ok('no whole-page cue', !cue.pageCue);
   if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
-  await drag('dragleave', '');
+
+  console.log('a link dropped on the page, off every target:');
+  const missedBefore = await now();
+  const missPrevented = await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'page');
+  await page.waitForTimeout(600);
+  let miss = await now();
+  ok('the drop is prevented, so the tab stays', missPrevented === true);
+  ok('nothing opens or stages', miss.view === 'map' && miss.len === missedBefore.len && miss.staged === 0, JSON.stringify(miss));
 
   console.log('an app address:');
   const before = await now();
@@ -118,11 +153,17 @@ try {
       document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
       return over.defaultPrevented;
     }, `${origin}/web-tools/app/?view=sessions`);
-    ok('the frame accepts the link drag', kept === true);
-    await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
+    ok('the frame accepts the link drag, so the frame does not navigate', kept === true);
+    await page.waitForTimeout(800);
     s = await now();
-    ok('the app opens the address the link names', s.view === 'sessions', JSON.stringify(s));
+    ok('a drop on the framed page is a miss: the app stays on the page', s.view === 'app', JSON.stringify(s));
   }
+
+  console.log('the wheel\'s Stage, on a Web Tools link:');
+  await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'stage');
+  await page.waitForTimeout(1500);
+  s = await now();
+  ok('it lands on the Stage rather than opening', s.view === 'stage' && /view=stage/.test(s.path), JSON.stringify(s));
 
   console.log('a render link:');
   // A toss-render link opens the page its #gh= names, not the renderer.
