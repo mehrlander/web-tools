@@ -90,6 +90,12 @@ test('getBillNumber falls back from BillNumber to digits in BillId', () => {
   assert.equal(wslCore.getBillNumber({ BillId: 'SHB 1234' }), '1234');
 });
 
+test('getBillNumber takes the last digit run, past a substitute prefix', () => {
+  assert.equal(wslCore.getBillNumber({ BillId: 'E2SHB 1990' }), '1990');
+  assert.equal(wslCore.getBillNumber({ BillId: '2SSB 5085' }), '5085');
+  assert.equal(wslCore.getBillNumber({ BillId: 'ESSB 5000' }), '5000');
+});
+
 test('groupWithCompanions links a bill to its companion by c.BillId', () => {
   const groups = wslCore.groupWithCompanions([
     { BillNumber: '1000', 'c.BillId': 'SB 5000' },
@@ -192,6 +198,20 @@ test('parseRcwXml classifies the cited RCWs into the snapshot row shape', () => 
   assert.equal(row.isPension, '1');
 });
 
+test('parseRcwXml keeps chapter cites as text, so trailing zeros survive', () => {
+  const xml = `<?xml version="1.0"?>
+  <ArrayOfRcwCiteAffected xmlns="http://WSLWebServices.leg.wa.gov/">
+    <RcwCiteAffected><RcwCite>41.40</RcwCite></RcwCiteAffected>
+    <RcwCiteAffected><RcwCite>41.50</RcwCite></RcwCiteAffected>
+    <RcwCiteAffected><RcwCite>2.10</RcwCite></RcwCiteAffected>
+  </ArrayOfRcwCiteAffected>`;
+  const row = parsers.parseRcwXml(xml, 'HB 1292');
+  assert.equal(row.Rcws, '41.40|41.50|2.10');
+  assert.equal(row.PensionRcws, '2.10|41.40|41.50');
+  assert.equal(row.PensionLabels, 'DRS|JRS|PERS');
+  assert.equal(row.isPension, '1');
+});
+
 test('parseRcwXml with no cites reports "none" and not-pension', () => {
   const row = parsers.parseRcwXml('<ArrayOfRcwCiteAffected/>', 'HB 2000');
   assert.equal(row.Rcws, 'none');
@@ -208,11 +228,21 @@ test('parseHistoryXml maps status changes onto flat rows', () => {
       <Status>Intro</Status>
       <AmendmentsExist>false</AmendmentsExist>
     </LegislativeStatus>
+    <LegislativeStatus>
+      <BillId>HB 1000</BillId>
+      <ActionDate>2025-02-03T00:00:00</ActionDate>
+      <HistoryLine>Passed to Rules.</HistoryLine>
+      <Status>HRules</Status>
+      <AmendmentsExist>true</AmendmentsExist>
+    </LegislativeStatus>
   </ArrayOfLegislativeStatus>`;
   const rows = parsers.parseHistoryXml(xml, '1000');
   assert.deepEqual(rows, [{
     BillNumber: '1000', BillId: 'HB 1000', ActionDate: '1/14/2025',
     HistoryLine: 'First reading.', Status: 'Intro', AmendmentsExist: '0',
+  }, {
+    BillNumber: '1000', BillId: 'HB 1000', ActionDate: '2/3/2025',
+    HistoryLine: 'Passed to Rules.', Status: 'HRules', AmendmentsExist: '1',
   }]);
 });
 
@@ -242,6 +272,6 @@ test('parseActionsXml flattens committee actions and recommendations', () => {
   assert.equal(a.Committee, 'APP');
   assert.equal(a.CommitteeLong, 'Appropriations');
   assert.equal(a['r.MajorityCode'], 'DP');
-  assert.equal(a['r.MajoritySigned'], 20);
+  assert.equal(a['r.MajoritySigned'], '20');   // tag text, never coerced
   assert.equal(a.ReferredTo, null);
 });
