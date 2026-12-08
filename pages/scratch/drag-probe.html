@@ -39,6 +39,12 @@
 
     The URL row then tests the two ways a page can use a dropped address:
     Frame (show it in an iframe) and Fetch (read its bytes, which needs CORS).
+
+    J  loads this page in an iframe below, same-origin or sandboxed (an opaque,
+       cross-origin frame). Drag a source out of the frame onto this page's drop
+       zone, or from this page into the frame's. The frame posts its log here.
+    K  reads the clipboard with clipboard.read() and logs every format, the only
+       way a page sees a "web " custom format such as F′ wrote.
   -->
 </head>
 <body data-own-drop class="min-h-dvh bg-base-200 text-base-content" x-data="probe()"
@@ -46,6 +52,7 @@
   <header class="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-100 px-4 py-2">
     <span class="font-semibold">🧲 Drag probe</span>
     <span class="badge badge-primary font-mono" x-text="'window ' + win"></span>
+    <span x-show="framed" class="badge badge-secondary">in a frame</span>
     <span class="font-mono text-xs opacity-60" x-text="location.origin"></span>
   </header>
 
@@ -74,6 +81,7 @@
         <a class="btn btn-sm" :href="blobUrl" download="probe.pdf" @click="push({ event: 'download', name: 'probe.pdf' })">G Download</a>
         <button class="btn btn-sm" @click="copyBase64()">H Copy as base64</button>
         <a class="btn btn-sm" :href="url || W3C" target="_blank" rel="noopener" @click="push({ event: 'open-viewer', url: url || W3C })">I Open in viewer</a>
+        <button class="btn btn-sm" @click="readClipboard()">K Read clipboard</button>
       </div>
 
       <div data-own-drop @dragenter.prevent="hover = true" @dragleave="hover = false"
@@ -83,6 +91,20 @@
         <span class="text-lg">Drop zone</span>
         <span class="font-mono text-xs opacity-60" x-text="overTypes.length ? overTypes.join(' · ') : 'types appear here mid-drag'"></span>
       </div>
+
+      <div x-show="!framed" class="flex flex-wrap items-center gap-2">
+        <span class="font-mono font-bold">J</span>
+        <button class="btn btn-sm" :class="probeFrame === 'same' && 'btn-active'" @click="openFrame('same')">Frame this page</button>
+        <button class="btn btn-sm" :class="probeFrame === 'sandboxed' && 'btn-active'" @click="openFrame('sandboxed')">Frame it sandboxed</button>
+        <button class="btn btn-sm btn-ghost" x-show="probeFrame" @click="probeFrame = ''">Close frame</button>
+      </div>
+      <template x-if="probeFrame === 'same'">
+        <iframe :src="selfUrl" allow="clipboard-read; clipboard-write" class="h-[36rem] w-full rounded-box border-2 border-secondary bg-base-100"></iframe>
+      </template>
+      <template x-if="probeFrame === 'sandboxed'">
+        <iframe :src="selfUrl" sandbox="allow-scripts allow-downloads allow-popups" allow="clipboard-read; clipboard-write"
+                class="h-[36rem] w-full rounded-box border-2 border-secondary bg-base-100"></iframe>
+      </template>
 
       <div class="flex flex-wrap items-center gap-2">
         <input x-model="url" class="input input-sm min-w-0 flex-1 font-mono" placeholder="URL">
@@ -95,7 +117,7 @@
               class="h-[32rem] w-full rounded-box border border-base-300 bg-base-100"></iframe>
     </section>
 
-    <section class="flex min-w-0 flex-col gap-2">
+    <section x-show="!framed" class="flex min-w-0 flex-col gap-2">
       <div class="flex items-center gap-2">
         <span class="font-semibold">Log</span>
         <span class="badge badge-ghost tabular-nums" x-text="log.length"></span>
@@ -144,8 +166,41 @@
           { id: 'E', label: 'DownloadURL → https + uri-list' }
         ],
         log: [], overTypes: [], hover: false, url: '', frameSrc: '', lastFile: null, copied: false,
+        framed: window !== top, probeFrame: '', selfUrl: location.pathname + '?framed',
 
-        push(r) { this.log.push({ at: new Date().toISOString().slice(11, 23), win: this.win, ...r }); },
+        init() {
+          // The framed copy posts its entries here, so one log holds both sides.
+          if (!this.framed) addEventListener('message', e => {
+            if (e.data?.probe) this.log.push({ ...e.data.probe, where: 'frame', origin: e.origin });
+          });
+        },
+
+        push(r) {
+          const entry = { at: new Date().toISOString().slice(11, 23), win: this.win, ...r };
+          this.log.push(entry);
+          if (this.framed) parent.postMessage({ probe: JSON.parse(JSON.stringify(entry)) }, '*');
+        },
+
+        openFrame(kind) {
+          this.probeFrame = '';
+          this.$nextTick(() => { this.probeFrame = kind; });
+          this.push({ event: 'open-frame', kind });
+        },
+
+        async readClipboard() {
+          const r = { event: 'read-clipboard', items: [] };
+          try {
+            for (const item of await navigator.clipboard.read()) {
+              for (const type of item.types) {
+                const blob = await item.getType(type);
+                const head = await blob.slice(0, 8).text();
+                r.items.push({ type, size: blob.size, head });
+                if (head.startsWith('%PDF')) this.lastFile = new File([blob], 'clipboard.pdf', { type: 'application/pdf' });
+              }
+            }
+          } catch (x) { r.error = `${x.name}: ${x.message}`; }
+          this.push(r);
+        },
 
         start(e, s) {
           const dt = e.dataTransfer, r = { event: 'dragstart', source: s.id, errors: [] };
