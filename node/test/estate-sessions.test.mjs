@@ -1902,7 +1902,7 @@ function seedLaunched() {
 const shownMarks = () => [...window.document.querySelectorAll('[data-session-launched-mark]')]
   .filter(el => el.style.display !== 'none');
 
-test('a launched session is labelled in the List, and every session shows by default', async () => {
+test('a launched session is labelled in the Cards layout, and every session shows by default', async () => {
   seedLaunched();
   await Alpine.nextTick();
   assert.equal(data.sessionNodes.length, 5, 'none is left out by default');
