@@ -34,7 +34,7 @@
     download bubble lands as a real file.
   -->
 </head>
-<body class="min-h-dvh bg-base-200 text-base-content" x-data="probe()"
+<body data-own-drop class="min-h-dvh bg-base-200 text-base-content" x-data="probe()"
       @dragover.window.prevent @drop.window.prevent>
 
   <!-- ?frame and ?source: the compact bench another origin or window shows -->
@@ -47,7 +47,7 @@
       <div class="flex gap-2">
         <a :href="RAW" @click.prevent @dragstart="start($event)"
            class="flex w-24 shrink-0 cursor-grab flex-col items-center justify-center gap-1 rounded-box border border-base-300 bg-base-100 p-3 text-2xl hover:border-primary">📄<span class="text-sm font-semibold">PDF</span></a>
-        <div x-show="mode === 'frame'" @dragenter.prevent="hover = true" @dragleave="hover = false"
+        <div data-own-drop x-show="mode === 'frame'" @dragenter.prevent="hover = true" @dragleave="hover = false"
              @dragover.prevent.stop="$event.dataTransfer.dropEffect = 'copy'" @drop.prevent.stop="frameDrop($event)"
              :class="hover ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-100'"
              class="flex flex-1 items-center justify-center rounded-box border-2 border-dashed p-3 text-sm">Frame's drop zone</div>
@@ -101,7 +101,7 @@
           <div class="flex gap-3">
             <a :href="RAW" @click.prevent @dragstart="start($event)"
                class="flex w-24 shrink-0 cursor-grab flex-col items-center justify-center gap-1 rounded-box border border-base-300 bg-base-100 p-3 text-2xl hover:border-primary">📄<span class="text-sm font-semibold">PDF</span></a>
-            <div @dragenter.prevent="hover = true" @dragleave="hover = false"
+            <div data-own-drop @dragenter.prevent="hover = true" @dragleave="hover = false"
                  @dragover.prevent.stop="$event.dataTransfer.dropEffect = 'copy'" @drop.prevent.stop="mainDrop($event)"
                  :class="hover ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-100'"
                  class="flex min-h-28 flex-1 items-center justify-center rounded-box border-2 border-dashed p-3">Drop zone</div>
