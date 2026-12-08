@@ -378,7 +378,7 @@
           // The card ends in its grading footer, so the slide and its inner
           // wrapper are columns the card can fill to the lower edge, as the
           // Lists view's snag cards are (estate.js listDetail).
-          slidePad: 'flex flex-col px-3.5 pt-2 max-sm:pb-[calc(var(--fab-bottom,1.5rem)+3rem)]', innerClass: 'flex w-full flex-1 flex-col',
+          slidePad: 'flex flex-col px-3.5 pt-2 pb-3', innerClass: 'flex w-full flex-1 flex-col',
           ids: () => model.order(this.by), sel: () => this.sel,
           name: id => this.name(id),
           body: id => this.card(id),
