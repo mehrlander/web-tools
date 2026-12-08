@@ -176,6 +176,20 @@ test('a drop anywhere else stages, routes, and opens the one file', async () => 
   assert.ok(calls.some(c => c.kind === 'focus'));
 });
 
+// A file let go over the launcher (anything inside [data-fab-wrap]) stages
+// onto the floor panel's Stage page (fab.js, showStaged) and the view stays.
+test('a drop on the FAB stages onto the floor panel\'s Stage page and stays on the view', async () => {
+  const { shell, calls, fire } = wired({ view: 'map' });
+  const shown = [];
+  shell._fabData = () => ({ showStaged: (added) => shown.push(added) });
+  const onFab = { tagName: 'DIV', closest: (sel) => (sel === '[data-fab-wrap]' ? {} : null) };
+  await fire('drop', dragEvt(['Files'], onFab));
+  assert.ok(calls.some(c => c.kind === 'takeDrop'));
+  assert.deepEqual(shown, [[{ name: 'one.md' }]], 'the Stage page opens on what landed');
+  assert.equal(shell.view, 'map', 'no route to the Stage view');
+  assert.ok(!calls.some(c => c.kind === 'focus'), 'no request left for the bench to open later');
+});
+
 // ---- a dropped link to a Web Tools address navigates instead of staging ----
 // tracker/inquiries/app-link-drop-jur75f.md. The drag exposes only the types,
 // so the cue can say a link is coming but not which; the drop reads the URL.
@@ -229,11 +243,15 @@ test('a link dropped off the FAB is a missed drop: prevented, nothing opens or s
   }
 });
 
-test('the wheel\'s Stage stages even a Web Tools link', async () => {
-  const { calls, fire, pushed } = linked();
+test('the wheel\'s Stage stages even a Web Tools link, onto the floor panel\'s Stage page', async () => {
+  const { shell, calls, fire, pushed } = linked();
+  const shown = [];
+  shell._fabData = () => ({ showStaged: (added) => shown.push(added) });
   await fire('drop', linkEvt(ORIGIN + '/web-tools/app/?view=sessions', 'stage'));
   assert.deepEqual(pushed, [], 'no route');
   assert.ok(calls.some(c => c.kind === 'takeDrop'));
+  assert.equal(shown.length, 1, 'the Stage page opens');
+  assert.equal(shell.view, 'map', 'the view stays');
 });
 
 // The wheel's New tab segment was retired on 2026-12-08 (the owner: only

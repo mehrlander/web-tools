@@ -55,11 +55,10 @@ test('a dragenter with no link drag in flight leaves the launcher alone', async 
 
 // The drop ears (the owner, 2026-12-08, after the two-segment wheel): over the
 // launcher a link drag raises two round icon buttons, Stage and Open here, with
-// no backing disc and no text label, each marked data-fab-drop for the app's
+// no backing disc and a one-word label under each icon, each marked data-fab-drop for the app's
 // drop (app/index.html, fabDropChoice) and lit while the pointer is over it.
-// The disc itself is 'info', the reception card. A hint says where to drop
-// while the ears are down, and stands down while a page zone takes the drag
-// (quiet).
+// The disc itself is 'info', the reception card. No text hint stands beside
+// the launcher (the owner, 2026-12-08).
 //
 // x-show defers each show and hide to an animation frame, which jsdom runs as
 // a timer, so on a loaded machine (a CI shard) a count of zero-delay ticks
@@ -79,26 +78,20 @@ test('the launcher raises two drop ears that light under the pointer', async () 
   try {
     assert.equal(host.querySelector('[data-fab-wrap]').getAttribute('data-drop-reach'), '108', 'the wrapper declares the ears\' reach for the dock bands');
     announce(true);
-    await until(() => launcher().getAttribute('data-fab-drop') === 'info' && shown(hint()));
+    await until(() => launcher().getAttribute('data-fab-drop') === 'info');
     assert.equal(launcher().getAttribute('data-fab-drop'), 'info', 'the disc opens the reception card');
-    assert.ok(shown(hint()), 'the hint shows while the ears are down');
-    assert.equal(hint().textContent.trim(), 'Drop on the button');
+    assert.equal(hint(), null, 'no text hint beside the launcher');
     assert.ok(!shown(ear('stage')), 'the ears stay down until the pointer reaches the launcher');
-    announce(true, true);
-    await until(() => !shown(hint()));
-    assert.ok(!shown(hint()), 'the hint stands down over a page zone that takes the drag');
-    announce(true, false);
-    await until(() => shown(hint()));
     launcher().dispatchEvent(new window.Event('dragenter', { bubbles: true, cancelable: true }));
-    await until(() => ['open', 'stage'].every(k => shown(ear(k))) && !shown(hint()));
+    await until(() => ['open', 'stage'].every(k => shown(ear(k))));
     assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'two ears');
-    assert.deepEqual(['stage', 'open'].map(k => ear(k).textContent.trim()), ['', ''], 'no text labels');
+    assert.deepEqual(['stage', 'open'].map(k => ear(k).querySelector('[data-fab-drop-label]').textContent.trim()), ['Stage', 'Open'], 'one-word labels');
     assert.deepEqual(['stage', 'open'].map(k => !!ear(k).getAttribute('aria-label') && ear(k).getAttribute('title') === ear(k).getAttribute('aria-label')), [true, true], 'each named by title and aria-label');
     assert.ok(ear('stage').querySelector('i.ph-tray-arrow-down') && ear('open').querySelector('i.ph-arrow-square-in'));
     const back = host.querySelector('[data-fab-drop-wheel] > [data-fab-drop=""]');
     assert.doesNotMatch(back.className, /bg-/, 'the hit area behind the ears has no backing');
     assert.equal(ear('tab'), null, 'no New tab ear');
-    assert.ok(!shown(hint()), 'the hint gives way to the ears');
+    assert.equal(hint(), null, 'still no hint once the ears are up');
     assert.equal(host.querySelectorAll('[data-fab-drop-wheel] [data-fab-drop].bg-info').length, 0, 'over the disc no ear is lit');
     ear('stage').dispatchEvent(new window.Event('dragover', { bubbles: true, cancelable: true }));
     await until(() => /bg-info/.test(ear('stage').className));
@@ -244,7 +237,7 @@ test('a framed page answers the launcher by postMessage and receives the drop', 
 // The reception card (question 1 (B), 2 (A), 3 (A)): a drop on the disc opens
 // it in the floor panel with what the address says, and its buttons act as
 // the ears would; putting it away returns the panel to what it showed.
-test('a drop on the disc opens the reception card in the floor panel', async () => {
+test('a drop on the disc opens the reception card on the floor panel\'s Stage page', async () => {
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
   doc.body.appendChild(host);
@@ -259,7 +252,8 @@ test('a drop on the disc opens the reception card in the floor panel', async () 
     c.receiveDrop({ uri: 'https://github.com/mehrlander/web-tools/pull/12', text: '',
       reading: { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12', opens: '/web-tools/app/?app=x' } });
     await until(() => !!card());
-    assert.equal(c.bottom, 'drop');
+    assert.equal(c.bottom, 'stage');
+    assert.ok(card().closest('[data-fab-floor-page="stage"]'), 'the card leads the Stage page');
     assert.equal(card().querySelector('[data-fab-drop-kind]').textContent, 'pull request');
     assert.equal(card().querySelector('[data-fab-drop-uri]').textContent, 'https://github.com/mehrlander/web-tools/pull/12');
     const rows = [...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent);
@@ -269,15 +263,16 @@ test('a drop on the disc opens the reception card in the floor panel', async () 
     await until(() => taken.length === 1);
     assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);
     assert.equal(c.dropCard, null);
-    assert.equal(c.bottom, '', 'the panel, shut before the card, shuts again');
+    assert.equal(c.bottom, 'stage', 'the panel stays on the Stage page');
     c.openFloor('calls');
     await until(() => c.bottomLast === 'calls');
     c.receiveDrop({ uri: 'https://example.com/a' });
     await until(() => !!card());
     assert.deepEqual([...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent), ['Open here'], 'an unplaced link opens nothing: it stages');
     card().querySelector('[data-fab-drop-close]').click();
-    await until(() => c.bottom === 'calls');
-    assert.equal(c.bottomLast, 'calls', 'the card is never the view the panel reopens on');
+    await until(() => !card());
+    assert.equal(c.bottom, 'stage', 'putting the card away leaves the Stage page showing');
+    assert.equal(taken.length, 1, 'and stages nothing');
   } finally { delete window.__app; host.remove(); }
 });
 
