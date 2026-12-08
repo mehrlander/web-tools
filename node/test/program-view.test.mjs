@@ -1208,8 +1208,8 @@ test('a declared figure is a tab, and its rows become a flow with owners, tones 
     { id: 'a', label: 'A', script: 'o/r:tools/a.py', trigger: 'by hand', engine: 'none', owner: 'sessions', confirmed: 'no' },
     { id: 'b', label: 'B', script: 'o/r:tools/b.py', engine: 'gemini', owner: 'discovery', confirmed: 'yes' },
     { id: '', label: 'no id' }],
-    [{ from: 'a', to: 'b', via: 'records', confirmed: 'no' }, { from: 'b', to: '' }], { sessions: 'Sessions' });
+    [{ from: 'a', to: 'b', via: 'records', confirmed: 'no' }, { from: 'b', to: '' }], { sessions: 'Sessions', discovery: 'Discovery' }, 'sessions');
   assert.deepEqual(f.nodes.map(n => [n.key, n.sub, n.tone, n.lines.join('|')]),
-    [['a', 'a.py', 'ghost', 'by hand|Owner: Sessions'], ['b', 'b.py', 'primary', 'Owner: discovery']]);
-  assert.equal(JSON.stringify(f.edges), JSON.stringify([{ from: 'a', to: 'b', dashed: true, tip: 'records' }]));
+    [['a', 'a.py', 'ghost', 'by hand'], ['b', 'b.py', 'primary', 'Owner: Discovery']], 'the owner is named only where it is another program');
+  assert.equal(JSON.stringify(f.edges), JSON.stringify([{ from: 'a', to: 'b', dashed: true }]));
 });
