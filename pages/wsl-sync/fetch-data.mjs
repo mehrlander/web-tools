@@ -46,8 +46,9 @@ const opt = (name, dflt) => {
     return i >= 0 ? args[i + 1] : dflt;
 };
 // Blank or absent takes the open biennium by the calendar (wsl-core's
-// currentBiennium), which is what the monthly scheduled run relies on.
-const BIENNIUM = opt('biennium', '') || core.currentBiennium();
+// openBiennium: the next biennium from December 1 of an even year, when
+// prefiling opens), which is what the monthly scheduled run relies on.
+const BIENNIUM = opt('biennium', '') || core.openBiennium();
 // The legislation endpoint is date-based, not biennium-scoped; default the
 // lower bound to the biennium's own start year so a past-year fetch reaches
 // back far enough (and no further than needed).
