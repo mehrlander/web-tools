@@ -11,9 +11,11 @@
 // that restoreFromUrl lands on the view the address names, that history grows
 // by one entry, that Back returns, and that a repo page opens as its app view.
 //
-// A link is taken where a target is lit: the FAB and its drop wheel. So each
-// drop here lands on the launcher, or on a wheel segment, after a dragenter
-// over the page announces the drag; a drop on the page itself is a miss.
+// A link is taken where a target is lit: the FAB's disc and its drop ears.
+// Each drop here lands on an ear (Open here unless named), after a dragenter
+// over the page announces the drag and one on the launcher raises the ears;
+// a drop on the disc opens the reception card, and one on the page itself is
+// a miss.
 //
 // Exits nonzero on any failure. Not part of `npm test` (needs a browser).
 // --shot <png> also saves the bands and the FAB's hint mid-drag.
@@ -61,11 +63,11 @@ const shotAt = process.argv.indexOf('--shot');
 const shotPath = shotAt > 0 ? process.argv[shotAt + 1] : '';
 
 // Fire a drag event on the body with a DataTransfer holding one link.
-// `on`: 'page' (the body), 'fab' (the launcher) or a wheel segment's key.
+// `on`: 'page' (the body), 'fab' (the launcher's disc) or an ear's key.
 // A drop on the FAB is preceded by a dragover on the page and a dragenter on
-// the launcher, with a pause for the FAB to light and open its wheel, as a
+// the launcher, with a pause for the FAB to light and raise its ears, as a
 // pointer's travel gives it.
-const drag = async (type, url, on = 'fab') => {
+const drag = async (type, url, on = 'open') => {
   if (type === 'drop' && on !== 'page') { await lead(url); await page.waitForTimeout(150); }
   return fireAt(type, url, on);
 };
@@ -114,20 +116,37 @@ try {
   const missPrevented = await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'page');
   await page.waitForTimeout(600);
   let miss = await now();
+  let s;
   ok('the drop is prevented, so the tab stays', missPrevented === true);
   ok('nothing opens or stages', miss.view === 'map' && miss.len === missedBefore.len && miss.staged === 0, JSON.stringify(miss));
 
-  console.log('an app address:');
+  console.log('an app address, on the Open here ear:');
   const before = await now();
   await drag('drop', `${origin}/web-tools/app/?view=sessions`);
   await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
-  let s = await now();
+  s = await now();
   ok('the view changes to the one the link names', s.view === 'sessions', JSON.stringify(s));
   ok('history grows by one entry', s.len === before.len + 1, `${before.len} -> ${s.len}`);
   await page.goBack();
   await page.waitForFunction(() => window.__app.view === 'map', { timeout: 10000 }).catch(() => {});
   s = await now();
   ok('Back returns to where the drop happened', s.view === 'map', JSON.stringify(s));
+
+  console.log('a link dropped on the disc:');
+  const discBefore = await now();
+  await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'fab');
+  await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop]'), { timeout: 10000 }).catch(() => {});
+  const disc = await page.evaluate(() => ({ kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
+    bottom: Alpine.$data(document.querySelector('[x-data="fab()"]')).bottom }));
+  s = await now();
+  ok('the reception card opens in the floor panel, naming the kind', disc.bottom === 'drop' && disc.kind === 'app address', JSON.stringify(disc));
+  ok('nothing opens or stages until the card says so', s.view === 'map' && s.len === discBefore.len && s.staged === 0, JSON.stringify(s));
+  await page.evaluate(() => document.querySelector('[data-fab-drop-do="open"]').click());
+  await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
+  s = await now();
+  ok('its Open here opens the address', s.view === 'sessions', JSON.stringify(s));
+  await page.goBack();
+  await page.waitForFunction(() => window.__app.view === 'map', { timeout: 10000 }).catch(() => {});
 
   console.log('a repo page:');
   await drag('drop', `${origin}/web-tools/pages/turn.html#id=01abcdef&turn=3`);
@@ -159,7 +178,7 @@ try {
     ok('a drop on the framed page is a miss: the app stays on the page', s.view === 'app', JSON.stringify(s));
   }
 
-  console.log('the wheel\'s Stage, on a Web Tools link:');
+  console.log('the Stage ear, on a Web Tools link:');
   await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'stage');
   await page.waitForTimeout(1500);
   s = await now();
