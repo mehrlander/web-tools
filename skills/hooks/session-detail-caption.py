@@ -38,7 +38,8 @@ this file (the test warn-governing-docs.sh applies). After ✍️,
 🌿2 counts the session's branches and links the app's Branches view as a swipe
 deck on them; the count, the deck and the merged-branch rule are
 python/session-render-links.py's branch_mark(), loaded from the repository
-this plugin is a folder of, which asks git and never GitHub (its docstring, THE
+this plugin is a folder of or, in the installed plugin, which has no python/
+folder, from a session checkout that holds it; it asks git and never GitHub (its docstring, THE
 MERGED CACHE). Where that script is absent or fails, the mark is left off.
 After 🌿, 📄3 counts the HTML pages this session put on main, which 🌿 stops
 counting once a branch merges: pages a commit carrying the session's
@@ -819,14 +820,28 @@ def pages_mark(repos, environ):
     return f"[📄{count}]({FLOOR.format(id=cloud)})" if count else ""
 
 
+def render_links_script(root):
+    """session-render-links.py: beside this file when it runs from a web-tools
+    checkout (skills/hooks/ -> python/), else in one of the session's
+    checkouts, since the installed plugin is a copy of skills/ alone and has
+    no python/ folder beside it. None where neither holds it."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir)
+    for base in [here, *checkouts(root)]:
+        script = os.path.normpath(os.path.join(base, "python", "session-render-links.py"))
+        if os.path.isfile(script):
+            return script
+    return None
+
+
 def branch_mark(root):
     """The 🌿N mark, from session-render-links.py's branch_mark(), or "" on
-    any failure or where that script is not beside this plugin."""
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir,
-                          "python", "session-render-links.py")
+    any failure or where render_links_script() finds no copy of that script."""
+    script = render_links_script(root)
+    if not script:
+        return ""
     try:
         import importlib.util
-        spec = importlib.util.spec_from_file_location("_session_render_links", os.path.normpath(script))
+        spec = importlib.util.spec_from_file_location("_session_render_links", script)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module.branch_mark(root)

@@ -31,7 +31,7 @@ export default async function (page) {
   await page.waitForTimeout(800);
   const bar = await state();
   console.log('bar:', JSON.stringify(bar));
-  if (bar.pills.join() !== 'New,Calls,Topics,Renders,Standing') throw new Error('the bar holds ' + bar.pills.join());
+  if (bar.pills.join() !== 'New,Calls,Topics,Standing') throw new Error('the bar holds ' + bar.pills.join());
   await shot('bar.png');
 
   await page.click('[data-fab-floor-gear]');
