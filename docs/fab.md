@@ -1,6 +1,6 @@
 # The FAB
 
-The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap opens a radial ring of surfaces: Sidebar, Floor panel, Hide, [Peek](../lib/kits/peek.js), Probe, and Arrow pad; pages add items via a `menu` row with `place: 'radial'`, and the app adds Dock (beside on wide windows, below on narrow, opening Renders, the last dockable panel view, or Front). A second tap opens the sidebar; tapping while the sidebar or floor panel is open closes it; dragging to the bottom or right edge zone toggles the floor panel or sidebar, and corner releases hide or raise the arrow pad. The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
+The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap opens a radial ring of surfaces: Sidebar, Floor panel, Hide, [Peek](../lib/kits/peek.js), Probe, and Arrow pad; pages add items via a `menu` row with `place: 'radial'`. The app adds Dock, which shows New, the last dockable panel view, or Front beside the current view on wide windows and below it on narrow ones. A second tap opens the sidebar; tapping while the sidebar or floor panel is open closes it; dragging to the bottom or right edge zone toggles the floor panel or sidebar, and corner releases hide or raise the arrow pad. The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
 
 ## What the FAB says
 
@@ -73,7 +73,9 @@ A take menu sits under the render tab in every context the FAB sidebar appears i
 
 ## The floor panel
 
-A bottom panel leaves the page above it in view, with five swipeable pages (**New** via [`kits/headlines.js`](../lib/kits/headlines.js), **Calls**, **Topics**, **Renders** sorted Today / Yesterday / This week / Earlier across open PRs, and **Standing** for [`pages/standing.html`](../pages/standing.html)) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
+A bottom panel leaves the page above it in view, with four swipeable pages (**New**, **Calls**, **Topics**, and **Standing** for [`pages/standing.html`](../pages/standing.html)) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
+
+**New** lists one row for each page that an open PR or a recently merged PR changed. The rows run newest first, under Today / Yesterday / This week / Earlier. Recently merged means merged in the last 14 days. New finds those PRs with GitHub's search. Headlines, the one-sentence summaries of merged work that [`kits/headlines.js`](../lib/kits/headlines.js) reads, appear only as a line under a page their PR changed.
 
 ## Other controls
 
