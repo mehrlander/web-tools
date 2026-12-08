@@ -690,3 +690,35 @@ test('a link drag over a page that keeps its drops still lights the FAB', () => 
   shell.endLinkDrag();
   assert.deepEqual(winEvents.map(e => e.detail.active), [true, false]);
 });
+
+// A framed page that navigates to the app's own address (pages/session.html
+// forwards `#id=…&user-call=…` to the Docs view from its first script) would
+// load the app inside the app. The app routes there itself instead, pushing
+// history, and drops the app view with its frame and tab. A frame the app
+// pointed at itself on purpose, the dock's, is left alone.
+test('a framed page that navigates to the app hands the address to the app', () => {
+  const { shell, history, location } = makeShell({ browserStore: { repo: '' } });
+  Object.assign(location, { origin: 'https://localhost', href: 'https://localhost/web-tools/app/?view=app', pathname: '/web-tools/app/', search: '?view=app' });
+  const pushed = [], routed = [];
+  history.pushState = (_s, _t, href) => pushed.push(href);
+  shell.restoreFromUrl = () => { routed.push(pushed.at(-1)); };
+  shell.appView = { key: 'mehrlander/web-tools:pages/session.html', path: 'pages/session.html' };
+  const frame = (src, attrs = {}) => ({ getAttribute: (k) => (k === 'src' ? src : null), hasAttribute: (k) => !!attrs[k],
+    ownerDocument: { baseURI: 'https://localhost/web-tools/app/' } });
+  const at = (href) => ({ location: { href }, stop(){ this.stopped = true; } });
+  const info = console.info; console.info = () => {};
+  try {
+    assert.equal(shell.frameReachedApp(frame('../pages/toss-render.html'), at('https://localhost/web-tools/pages/session.html#id=99670af5')), false, 'a page is a page');
+    assert.equal(shell.frameReachedApp(frame('../pages/toss-render.html'), at('https://example.com/web-tools/app/?view=docs')), false, 'another origin is not this app');
+    assert.equal(shell.frameReachedApp(frame('/web-tools/app/?view=recent'), at('https://localhost/web-tools/app/?view=recent')), false, 'a frame pointed at the app on purpose');
+    assert.equal(shell.frameReachedApp(frame('', { 'data-dock-frame': true }), at('https://localhost/web-tools/app/?view=recent')), false, 'the dock');
+    assert.deepEqual(pushed, []);
+    const w = at('https://localhost/web-tools/app/?view=docs&item=99670af5-walkthrough&session=99670af5');
+    assert.equal(shell.frameReachedApp(frame('blob:https://localhost/x'), w), true);
+    assert.deepEqual(pushed, ['/web-tools/app/?view=docs&item=99670af5-walkthrough&session=99670af5'], 'one history entry, the app\'s');
+    assert.deepEqual(routed, pushed, 'routed through the one dispatch');
+    assert.equal(shell.appView, null, 'the app view goes, its frame and tab with it');
+    assert.equal(w.stopped, true, 'the nested app stops loading');
+    assert.equal(shell.frameReachedApp(frame('x.html'), at('https://localhost/web-tools/app/index.html?view=map')), true, 'index.html is the app too');
+  } finally { console.info = info; }
+});

@@ -9151,6 +9151,7 @@ function app(){ return {
       f.__appDropTake = () => {
         try {
           const w = f.contentWindow, d = w?.document;
+          if (w && this.frameReachedApp(f, w)) return;
           if (!w || !d || w.__appDropDoc === d) return;
           w.__appDropOff?.();
           w.__appDropDoc = d;
@@ -9161,6 +9162,41 @@ function app(){ return {
       f.addEventListener('load', f.__appDropTake);
     }
     f.__appDropTake();
+  },
+  // A FRAMED PAGE THAT NAVIGATES TO THE APP ITSELF. A page the app frames
+  // (the app view, a here-view, a takeover, or a page nested in one) may
+  // forward to an app address from its own script: pages/session.html sends
+  // `#id=…&user-call=…` to the Docs view with location.replace. Inside a
+  // frame that loaded the whole app inside the app, with a second header and
+  // a tab for the page left in the first (the owner, 2026-12-08). So when a
+  // wired frame's document turns out to be this app's address (same origin,
+  // the app's directory or its index.html), the app routes there itself,
+  // pushing history as a dropped link does, and drops the app view, which
+  // takes the frame and its tab with it. A frame the app pointed at itself
+  // on purpose (the dock's, or any whose src is the app) is left alone.
+  // lib/kits/link-route.js reads the same forwards for a dropped or pasted
+  // link (PAGE_FORWARDS), so those never load the page at all.
+  appPathIs(p){
+    const dir = location.pathname.replace(/index\.html$/, '');
+    return p === dir || p === dir + 'index.html';
+  },
+  frameReachedApp(f, w){
+    let at;
+    try { at = new URL(w.location.href); } catch (e) { return false; }
+    if (at.origin !== location.origin || !this.appPathIs(at.pathname)) return false;
+    if (f.hasAttribute?.('data-dock-frame')) return false;
+    try {
+      const src = f.getAttribute?.('src');
+      const s = src && new URL(src, f.ownerDocument?.baseURI || location.href);
+      if (s && s.origin === location.origin && this.appPathIs(s.pathname)) return false;
+    } catch (e) {}
+    try { w.stop?.(); } catch (e) {}
+    const href = at.pathname + at.search + at.hash;
+    console.info('[web-tools] a framed page navigated to the app; routing there:', href);
+    this.appView = null;
+    history.pushState(null, '', href);
+    this.restoreFromUrl();
+    return true;
   },
   // Returns a function that removes the listeners it added.
   wireFrameDrop(w){
