@@ -100,7 +100,7 @@ const ASKED = [
   { id: 'f-ask', text: 'Acronyms session', cue: 'The **acronyms** session', created_at: ago(30), session: '5b1e176c', backfill: true, found: 'landed',
     ask: 'I recently had a session looking at acronyms. Can you find it?', asked: { title: 'Branch-Tracking Toss Render Links' },
     hits: [hit('session', 'https://mehrlander.github.io/web-tools/pages/session.html#id=71b7ac2a', 'Acronym session'),
-           hit('pr', 'https://github.com/mehrlander/home/pull/823', 'Blog'), hit('pr', 'https://github.com/mehrlander/home/pull/824', 'Blog 2')] },
+           hit('pr', 'https://github.com/mehrlander/web-tools/pull/823', 'Blog'), hit('pr', 'https://github.com/mehrlander/web-tools/pull/824', 'Blog 2')] },
   { id: 'f-live', text: 'CEM forum', created_at: ago(10), session: 'a5dce315', found: 'open', ask: 'Find the CEM forum session.',
     asked: { title: 'Search improvements', standing: 'Search' }, hits: [hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map')] },
 ];
