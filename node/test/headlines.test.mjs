@@ -225,9 +225,8 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
     assert.equal(host.querySelector('[data-fab-bottom-recent]'), null, 'Renders has no pill of its own');
-    assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '2', 'only the lines a row shows count');
-    window.__app = { newsWaiting: 0 }; d._newsTell();
-    assert.equal(window.__app.newsWaiting, 2, 'the FAB tells the app header how many lines wait');
+    assert.equal(pill.querySelector('[data-fab-news-count]'), null, 'the pill counts no headlines');
+    assert.equal(d.newsOpen, undefined, 'and nothing keeps that count');
     rows[1].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await tick(3);
     await new Promise(r => window.setTimeout(r, 10)); await tick(2);
     assert.equal(state.saved.length, 1);
@@ -235,11 +234,7 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     assert.equal(state.saved[0].o.repo, 'mehrlander/web-tools-private');
     assert.ok(state.stored['headline 2026-W49/docs-view'], 'the line is in the store');
     assert.ok(state.stored['headline 2026-W49/dock'], 'and the earlier acknowledgement is kept');
-    assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '1');
-    await d.newsAck(d.newsOpen); await tick(3);
-    await new Promise(r => window.setTimeout(r, 10)); await tick(2);
-    assert.equal(d.newsOpen.length, 0, 'acknowledging the rest empties the open set');
-    assert.equal(window.__app.newsWaiting, 0, 'and the header hears it');
+    assert.ok(d.newsReviewed['headline 2026-W49/docs-view'], 'the acknowledgement shows at once');
     // A second read within MERGED_TTL takes each repo's answer from this
     // browser, not from search's own rate limit.
     d.mergedAt = 0; await d.loadPages(true);
@@ -462,6 +457,14 @@ test('a documentation call on Calls opens its document: a held one at its call o
     assert.match(pushed.at(-1), /\?view=docs&item=8263d4f0-fab-new-page-search$/);
     assert.equal(restored, 1);
     assert.equal(d.bottom, 'calls', 'the panel stays up on Calls');
+    // On the page, the released calls group by repo, each group closed.
+    await tick(3);
+    assert.deepEqual([...d.releasedGroups.map(g => g.label + ':' + g.rows.length)], ['web-tools-private:1', 'web-tools:1'], 'newest release first among the groups');
+    const groups = [...host.querySelectorAll('[data-fab-call-section="released"] details[data-fab-released-repo]')];
+    assert.equal(groups.length, 2);
+    assert.ok(groups.every(g => !g.open), 'each group is closed until tapped');
+    assert.equal(groups[0].querySelector('summary').textContent.replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' '), 'web-tools-private 1');
+    assert.equal(groups[1].querySelectorAll('[data-fab-call-row]').length, 1);
     await d.callGo(d.releasedCalls[1]);
     assert.match(pushed.at(-1), /\?view=docs&item=doc:mehrlander\/web-tools:docs\/APP\.md$/, 'a released call opens its document on main, read only');
     await d.callGo(d.releasedCalls[0]);
