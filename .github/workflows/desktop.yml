@@ -59,6 +59,13 @@ jobs:
           node desktop/Checks/offline-checks.mjs
       - name: Check repository update details on the phone
         run: node desktop/Checks/repositories-ui-checks.mjs
+      - name: Check local model publishing, lifecycle and API boundaries
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node desktop/Checks/now-model-checks.mjs
+          node desktop/Checks/now-model-ui-checks.mjs
+          node desktop/Checks/models-api-checks.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

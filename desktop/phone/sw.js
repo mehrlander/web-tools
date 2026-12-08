@@ -1,8 +1,8 @@
 'use strict';
 // Cache the interface only. Private API responses never enter Cache Storage.
 // Last observations remain in this browser's existing local storage.
-const version = 'web-tools-now-shell-unified-v26.28-local-models';
-const assets = ['/', '/phone.js', '/phone-ui.css', '/phone-usage.js', '/phone-usage.css', '/computer.js', '/devices.js', '/views.js', '/repositories.js', '/local-files.js', '/models.js', '/model-browser.js', '/model-browser.css', '/model-viewer.js', '/vendor/three.module.js', '/vendor/three.core.js', '/reading.js', '/errands-view.js', '/now-shared.js', '/usage-view.js', '/recent-usage.js', '/phone-info.js', '/icon.svg', '/apple-touch-icon.png', '/manifest.webmanifest', '/vendor/tailwind.js', '/vendor/swipe-deck.js', '/vendor/marked.js', '/vendor/purify.js', '/vendor/assistant-mark.js', '/vendor/claude-mark.js', '/vendor/title-tip.js', '/vendor/panel-tip.js'];
+const version = 'web-tools-now-shell-unified-v26.28-model-utilities';
+const assets = ['/', '/phone.js', '/phone-ui.css', '/phone-usage.js', '/phone-usage.css', '/computer.js', '/devices.js', '/views.js', '/repositories.js', '/local-files.js', '/models.js', '/model-browser.js', '/model-viewer.js', '/vendor/three.module.js', '/vendor/three.core.js', '/reading.js', '/errands-view.js', '/now-shared.js', '/usage-view.js', '/recent-usage.js', '/phone-info.js', '/icon.svg', '/apple-touch-icon.png', '/manifest.webmanifest', '/vendor/tailwind.js', '/vendor/swipe-deck.js', '/vendor/marked.js', '/vendor/purify.js', '/vendor/assistant-mark.js', '/vendor/claude-mark.js', '/vendor/title-tip.js', '/vendor/panel-tip.js'];
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(version);
   await Promise.all(assets.map(async path => {

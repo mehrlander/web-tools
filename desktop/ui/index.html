@@ -11,7 +11,6 @@
   <script src="vendor/title-tip.js" defer></script>
   <script src="now-shared.js" defer></script>
   <script src="usage-view.js" defer></script>
-  <link rel="stylesheet" href="model-browser.css">
   <script src="models.js" defer></script>
   <script src="lenovo.js" defer></script>
 </head>
@@ -46,6 +45,6 @@
       </aside>
     </div>
   </main>
-  <main id="native-models" class="now-native-models" hidden><header><button type="button" data-native-now>‹ Now</button><h1>Models</h1></header><div id="native-model-browser" class="min-h-0 min-w-0"></div></main>
+  <main id="native-models" class="now-native-models grid h-dvh min-h-0 grid-rows-[auto_minmax(0,1fr)] [&[hidden]]:hidden" hidden><header class="flex items-center gap-3 border-b border-stone-300 bg-stone-50 px-4 py-2.5"><button type="button" data-native-now class="cursor-pointer rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm text-emerald-800">‹ Now</button><h1 class="m-0 text-lg font-semibold">Models</h1></header><div id="native-model-browser" class="min-h-0 min-w-0"></div></main>
 </body>
 </html>
