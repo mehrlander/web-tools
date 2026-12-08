@@ -133,6 +133,9 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-pages]').textContent), 'no session id on screen');
   const pr2 = [...host.querySelectorAll('[data-fab-page-row][data-state="open"] [data-fab-page-state]')].map(e => e.textContent.trim());
   assert.ok(pr2.includes('#2') && pr2.includes('budget-drs#9'), 'an open row names its pull request: ' + pr2.join());
+  const pills = [...host.querySelectorAll('[data-fab-page-row] [data-fab-page-pill]')].map(e => e.textContent.trim());
+  assert.ok(pills.includes('budget-drs · cem/x.html'), 'another repo\'s file says its repo and path: ' + pills.join());
+  assert.ok(pills.includes('docs/new.md') && pills.includes('pages/b.html'), 'a file of this repo says its path: ' + pills.join());
 
   // The panel header's clock: the time, and the newest push's age, ticking
   // only while the panel is up.

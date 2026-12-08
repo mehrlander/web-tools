@@ -12,9 +12,9 @@
 //
 // The harness has no token, so the page would read nothing: this sets sample
 // open pull requests (the activity cache's openPRs shape) and merged changes
-// (the shape _mergedLoad builds) spread over today, yesterday, this week and
-// earlier, with one page changed on a branch and on main, a view, another
-// repo's page with its tone, and a walkthrough. Then it taps the Map view's
+// (the shape _mergedLoad builds from the search) spread over today, yesterday, this week and
+// earlier, with one page changed on a branch and on main, a view, a page no
+// headline cites, another repo's page with its tone, and a walkthrough. Then it taps the Map view's
 // row and checks that the app routed to it without a reload, the panel stayed
 // up on its page, and Back returned. FAB_PAGES_SHOTS saves list.png and
 // tapped.png. The script throws where a band is missing, a page repeats, the
@@ -59,20 +59,26 @@ export default async function (page) {
       ['mehrlander/web-tools#1931@' + d._recentRepos['mehrlander/web-tools'].openPRs[0].updatedAt]: ['pages/standing.html', 'docs/fab.md'],
     };
     d.repoTones = { 'mehrlander/budget-drs': 'emerald' };
-    const day = (h) => new Date(Date.now() - h * 3600000).toISOString().slice(0, 10);
+    d.newsList = [
+      { key: 'headline W/map', date: '2026-12-07', line: 'The Map view names the program each document answers to.', prs: ['mehrlander/web-tools#1918'] },
+      { key: 'headline W/docs', date: '2026-12-04', line: 'A Docs view in the header lists every document and marks those with edits waiting for approval.', prs: ['mehrlander/web-tools#1860'] },
+      { key: 'headline W/digest', date: '2026-12-03', line: 'A progress digest by `day`.', prs: ['mehrlander/web-tools-private#262'] },
+    ];
+    d.repoTitles = { 'mehrlander/budget-drs': { 'app/view/app.html': 'Budget DRS' } };
+    d.mergedAt = Date.now();
     d.mergedChanges = [
-      { pr: 'mehrlander/web-tools#1918', repo: 'mehrlander/web-tools', number: 1918, date: day(sinceMidnight + 3), walk: '',
-        line: 'The Map view names the program each document answers to.', hkey: 'headline W/map',
+      { pr: 'mehrlander/web-tools#1918', repo: 'mehrlander/web-tools', number: 1918, at: ago(sinceMidnight + 3), walk: '',
         targets: [{ id: 'view:map', kind: 'view', label: 'Map', url: 'https://mehrlander.github.io/web-tools/app/?view=map', title: 'The Map view of the app' }] },
-      { pr: 'mehrlander/web-tools#1860', repo: 'mehrlander/web-tools', number: 1860, date: day(sinceMidnight + 80), walk: '',
-        line: 'A Docs view in the header lists every document and marks those with edits waiting for approval.', hkey: 'headline W/docs',
+      { pr: 'mehrlander/web-tools#1922', repo: 'mehrlander/web-tools', number: 1922, at: ago(sinceMidnight + 30), walk: '',
+        targets: [{ id: 'page:pages/index.html', kind: 'page', repo: 'mehrlander/web-tools', path: 'pages/index.html', title: 'pages/index.html' }] },
+      { pr: 'mehrlander/web-tools#1860', repo: 'mehrlander/web-tools', number: 1860, at: ago(sinceMidnight + 80), walk: '',
         targets: [{ id: 'view:docs', kind: 'view', label: 'Docs', url: 'https://mehrlander.github.io/web-tools/app/?view=docs', title: 'The Docs view of the app' },
-                  { id: 'page:pages/branch.html', kind: 'page', label: 'Branch', repo: 'mehrlander/web-tools', path: 'pages/branch.html', title: 'pages/branch.html' }] },
-      { pr: 'mehrlander/budget-drs#48', repo: 'mehrlander/budget-drs', number: 48, date: day(sinceMidnight + 24 * 9), walk: '', line: '', hkey: '',
-        targets: [{ id: 'app:mehrlander/budget-drs:app/view/app.html', kind: 'app', label: 'Budget DRS', repo: 'mehrlander/budget-drs', path: 'app/view/app.html', tone: 'emerald', title: 'budget-drs' }] },
-      { pr: 'mehrlander/web-tools-private#262', repo: 'mehrlander/web-tools-private', number: 262, date: day(sinceMidnight + 24 * 4),
-        walk: 'https://mehrlander.github.io/web-tools/pages/branch.html#look=digest1', line: 'A progress digest by day.', hkey: 'headline W/digest', targets: [] },
-      { pr: 'mehrlander/web-tools#1750', repo: 'mehrlander/web-tools', number: 1750, date: day(sinceMidnight + 24 * 5), walk: '', line: '', hkey: '', targets: [] },
+                  { id: 'page:pages/branch.html', kind: 'page', repo: 'mehrlander/web-tools', path: 'pages/branch.html', title: 'pages/branch.html' }] },
+      { pr: 'mehrlander/budget-drs#48', repo: 'mehrlander/budget-drs', number: 48, at: ago(sinceMidnight + 24 * 9), walk: '',
+        targets: [{ id: 'app:mehrlander/budget-drs:app/view/app.html', kind: 'app', repo: 'mehrlander/budget-drs', path: 'app/view/app.html', title: 'budget-drs' }] },
+      { pr: 'mehrlander/web-tools-private#262', repo: 'mehrlander/web-tools-private', number: 262, at: ago(sinceMidnight + 24 * 4),
+        walk: 'https://mehrlander.github.io/web-tools/pages/branch.html#look=digest1', targets: [] },
+      { pr: 'mehrlander/web-tools#1750', repo: 'mehrlander/web-tools', number: 1750, at: ago(sinceMidnight + 24 * 5), walk: '', targets: [] },
     ];
     d.recentPlans = {}; d._recentPlan().catch(() => {});
     d.openFloor('new');
