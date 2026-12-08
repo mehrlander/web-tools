@@ -14,7 +14,7 @@ path,role,layer,lines,invocation,callers,emits,named,tested
 .github/workflows/refresh-derived.yml,runs the commit hook's repair pass on main after each push and commits what moved,.github/workflows,79,ci:push+workflow_dispatch,,yes,yes,no
 .github/workflows/scheduled-tasks.yml,"the scheduled-tasks workflow: fires hourly and starts each task in web-tools-private's scheduled-tasks registry whose schedule has fired, running the statute check itself and dispatching the other workflows",.github/workflows,89,ci:schedule+workflow_dispatch,,no,yes,yes
 .github/workflows/test.yml,"runs npm test, and holds each changed file to its edit policy, on pull requests and pushes; reports, never commits",.github/workflows,269,ci:pull_request+push+workflow_dispatch,,no,yes,yes
-.github/workflows/walkthrough.yml,,.github/workflows,51,ci:pull_request,,no,no,yes
+.github/workflows/walkthrough.yml,reports whether a pull request that changes a page or app view carries a Walkthrough line in its guide; never fails it,.github/workflows,51,ci:pull_request,,no,no,yes
 .github/workflows/wsl-fetch.yml,"the monthly WSL snapshot errand, started by the scheduled-tasks workflow",.github/workflows,82,ci:workflow_dispatch,,yes,yes,yes
 node/activity-crawl.mjs,"refresh the estate activity cache (state/activity.json in web-tools-private) without a browser, so a merge to main updates the Activity view instead of the cache waiting for whoever opens the app next. A second CALLER of the app's own crawl (lib/kits/activity-crawl.js), not a second crawler. Refuses to run where GraphQL is unavailable, which is every Claude session: two of the crawl's reads are GraphQL and their failure mode is a pass that looks successful and writes a wrong entry",node,357,npm:activity-refresh,.github/workflows/activity-cache.yml,no,no,yes
 node/build/bake.mjs,emit dist/<page>.html: the page's chain inlined into a standalone file,node/build,52,npm:bake,,yes,yes,no
@@ -355,7 +355,7 @@ node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node
 node/testing/summary.mjs,,node/testing,78,imported,.github/workflows/test.yml;node/test/;node/testing/publish.mjs,no,no,yes
 node/ui-units-surfaces.mjs,,node,13,imported,node/test/;node/ui-units.mjs,no,no,yes
 node/ui-units.mjs,"write data/ui-units/units.csv and signals.csv: every unit the Web Tools and budget-drs apps show, with its ring and its files' kit signals, as dated snapshots split by visibility between data/ui-units/ here and home's data/ui-units/",node,478,npm:ui-units,node/test/,yes,yes,yes
-node/walkthrough-check.mjs,,node,131,imported,.github/workflows/walkthrough.yml;node/test/,no,no,yes
+node/walkthrough-check.mjs,"the Walkthrough-line verdict for a pull request: the renderables its files reach, read through kits/recent-renders.js targets(), and whether its guide has a #look= Walkthrough line; prints a notice and a job summary and exits 0",node,131,imported,.github/workflows/walkthrough.yml;node/test/,no,no,yes
 node/workspace-paths.mjs,resolves canonical and legacy repository checkouts for public Node helpers,node,50,imported,node/build/shot-store.mjs;node/doc-index-seed.mjs;node/private-root.mjs;node/render/scenarios/local-work.mjs;node/render/scenarios/map-categories.mjs;node/render/scenarios/rendered.mjs;node/test/,no,no,yes
 node/xlsx-picker-sweep.mjs,,node,104,argv,,yes,yes,yes
 python/annotate/anchors.py,,python/annotate,344,imported,node/build/commit-rules.mjs,no,yes,yes
