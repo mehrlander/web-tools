@@ -135,7 +135,7 @@ export default async function (page) {
     return { keys: rs.map(x => x.k), out };
   });
   console.log('ring circles:', JSON.stringify(clash));
-  if (!clash.keys.includes('peek')) throw new Error('the ring has no Peek circle');
+  if (clash.keys.slice(0, 4).join() !== 'floor,paste,note,pad') throw new Error('the ring\'s circles: ' + clash.keys.join());
   if (clash.out.length) throw new Error('ring circles collide: ' + clash.out.join(', '));
   await shot('ring.png');
 }

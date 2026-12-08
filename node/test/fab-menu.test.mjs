@@ -652,7 +652,7 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   d.fabMenu = false;
 });
 
-test('the launcher menu has no Look row: the Note row\'s page aim opens the composer, and the probe, Paste and Note are on the tap ring', () => {
+test('the launcher menu has no Look row: the Note row\'s page aim opens the composer, Paste and Note are on the tap ring, and the probe is on the floor footer', () => {
   // The row and the methods are two files apart in review and one tap apart in
   // use: a renamed method leaves a button that looks right and does nothing.
   const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
@@ -664,9 +664,10 @@ test('the launcher menu has no Look row: the Note row\'s page aim opens the comp
   assert.match(src, /click: "peekHosted \? \(bottom = 'peek'\) : openPeek\(\)"/, 'Peek moved to the floor panel\'s footer, where it starts Peek');
   assert.doesNotMatch(src, /fabMenu = false; openProbe\(\)/, 'the probe left the long press');
   assert.doesNotMatch(src, /fabMenu = false; openPanel\(\)/, 'and so did the floor panel');
-  assert.match(src, /run: \(\) => this\.openProbe\(\)/, 'the ring\'s probe circle arms it');
+  assert.match(src, /key: 'probe',[^\n]*click: 'openProbe\(\)'[^\n]*data-fab-bottom-probe/, 'the floor footer\'s Probe button arms it');
   const ring = src.slice(src.indexOf('_radialBuiltin() {'), src.indexOf('get menuRows()'));
-  assert.doesNotMatch(ring, /key: 'floor'|key: 'peek'/, 'the floor panel and Peek left the ring');
+  assert.doesNotMatch(ring, /key: 'probe'|key: 'peek'/, 'the probe and Peek are not on the ring');
+  assert.match(ring, /key: 'floor'[\s\S]*run: \(\) => this\.bottom \? this\.closeFloor\(\) : this\.openPanel\(\)/, 'the ring\'s floor circle toggles the panel');
   assert.doesNotMatch(src, /x-text="probeOn|:class="probeOn/,
     'bound to the live cross-realm read, the pressed state renders once and then lies');
 });
