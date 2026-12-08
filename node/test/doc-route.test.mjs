@@ -1,0 +1,442 @@
+// skills/hooks/doc-route.py: where a documentation file is edited, asked by the
+// PreToolUse hook before the first edit, by commit-consent.py at a commit, and
+// by CI on a pull request. Each case is a throwaway origin, a clone of it, and
+// where a case needs one a user-call store beside the clone, since the router
+// reads only local git objects: staging refs from refs/remotes/origin, open
+// calls from the store's origin/main. The one network read, whether a staging
+// branch has an open pull request, goes to a fake `gh` first on PATH that
+// answers from `prs` (a staged branch not named there has an open one).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, delimiter } from 'node:path';
+import { repoRoot } from '../repo-root.mjs';
+
+const ROUTER = join(repoRoot, 'skills/hooks/doc-route.py');
+const GATE = join(repoRoot, 'skills/hooks/commit-consent.py');
+const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't',
+              GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
+
+function git(cwd, ...args) {
+  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: ENV });
+  if (r.status) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
+  return r.stdout;
+}
+function put(root, files) {
+  for (const [p, body] of Object.entries(files)) {
+    mkdirSync(join(root, dirname(p)), { recursive: true });
+    writeFileSync(join(root, p), body);
+  }
+}
+
+// The fake gh: `gh api repos/o/r/pulls?...head=o%3A<branch>` prints one open
+// pull request, none, or fails, by PRS[branch]: 'open' (the default), 'closed',
+// 'merged', 'none' or 'error'. The API's state=open filter makes the middle
+// three the same empty list.
+const FAKE_GH = `#!/usr/bin/env python3
+import json, os, sys, urllib.parse
+q = urllib.parse.parse_qs(sys.argv[2].split("?", 1)[1])
+branch = q["head"][0].split(":", 1)[1]
+state = json.load(open(os.environ["FAKE_GH_PRS"])).get(branch, "open")
+if state == "error":
+    sys.exit("gh: HTTP 502")
+print(json.dumps([{"number": 1, "state": "open"}] if state == "open" else []))
+`;
+
+/** A sandbox: o/r.git as origin with `seed` on main, cloned to `work`; each
+ *  entry of `staged` is a branch pushed with its files; `calls` go into a
+ *  store beside the clone; `prs` sets each staged branch's pull request state
+ *  for the fake gh. */
+function sandbox({ seed = {}, staged = {}, calls = [], prs = {} } = {}) {
+  const box = mkdtempSync(join(tmpdir(), 'doc-route-'));
+  mkdirSync(join(box, 'bin'));
+  writeFileSync(join(box, 'bin', 'gh'), FAKE_GH);
+  chmodSync(join(box, 'bin', 'gh'), 0o755);
+  writeFileSync(join(box, 'prs.json'), JSON.stringify(prs));
+  const origin = join(box, 'o', 'r.git');
+  const work = join(box, 'work');
+  mkdirSync(origin, { recursive: true });
+  git(origin, 'init', '-q', '--bare', '-b', 'main');
+  git(box, 'clone', '-q', origin, work);
+  git(work, 'checkout', '-q', '-b', 'main');
+  put(work, { 'README.md': 'x\n', ...seed });
+  git(work, 'add', '-A');
+  git(work, 'commit', '-qm', 'seed');
+  git(work, 'push', '-q', 'origin', 'main');
+  for (const [branch, files] of Object.entries(staged)) {
+    git(work, 'checkout', '-q', '-b', branch, 'main');
+    put(work, files);
+    git(work, 'add', '-A');
+    git(work, 'commit', '-qm', branch);
+    git(work, 'push', '-q', 'origin', branch);
+  }
+  git(work, 'checkout', '-q', 'main');
+  git(work, 'fetch', '-q', 'origin');
+  if (calls.length) {
+    const sorigin = join(box, 's', 'store.git');
+    const store = join(box, 'store');
+    mkdirSync(sorigin, { recursive: true });
+    git(sorigin, 'init', '-q', '--bare', '-b', 'main');
+    git(box, 'clone', '-q', sorigin, store);
+    git(store, 'checkout', '-q', '-b', 'main');
+    put(store, { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls' }) });
+    for (const c of calls) put(store, { [`user-calls/${c.id}.json`]: JSON.stringify(c) });
+    git(store, 'add', '-A');
+    git(store, 'commit', '-qm', 'calls');
+    git(store, 'push', '-q', 'origin', 'main');
+    git(store, 'fetch', '-q', 'origin');
+  }
+  const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box, FAKE_GH_PRS: join(box, 'prs.json'),
+                PATH: `${join(box, 'bin')}${delimiter}${process.env.PATH}` };
+  const run = (args, input) => {
+    const r = spawnSync('python3', [ROUTER, ...args], { cwd: work, encoding: 'utf8', env, input });
+    return { status: r.status, out: r.stdout, err: r.stderr };
+  };
+  const hook = (rel, session = 's1') => {
+    const r = run(['--hook'], JSON.stringify({ session_id: session, tool_input: { file_path: join(work, rel) } }));
+    return { ...r, json: r.out.trim() ? JSON.parse(r.out).hookSpecificOutput : null };
+  };
+  const commit = (files, msg) => {
+    put(work, files);
+    git(work, 'add', '-A');
+    writeFileSync(join(box, 'MSG'), msg);
+    const r = spawnSync('python3', [GATE, join(box, 'MSG')], { cwd: work, encoding: 'utf8', env });
+    return { status: r.status, err: r.stderr };
+  };
+  return { box, work, run, hook, commit, git: (...a) => git(work, ...a),
+           done: () => rmSync(box, { recursive: true, force: true }) };
+}
+
+const DOC = 'docs/guide.md';
+const call = (branch, path = DOC) => ({ id: 'abcd1234-guide', kind: 'documentation', status: 'open',
+                                        question: 'Reword the guide?', file: `o/r@${branch}:${path}` });
+
+test('a file that is not documentation routes nowhere and exits 0', () => {
+  const s = sandbox({ seed: { 'src/a.js': 'x' } });
+  try {
+    const r = s.run(['src/a.js']);
+    assert.equal(r.status, 0);
+    assert.match(r.out, /is not documentation/);
+  } finally { s.done(); }
+});
+
+test('a document no branch holds gets its folder branch, flattened so refs cannot nest, and refuses non-folder branches', () => {
+  const s = sandbox({ seed: { [DOC]: 'x', '.claude/agents/seat.md': 'x', 'CLAUDE.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const r = s.run([DOC]);
+    assert.equal(r.status, 1, 'unstaged edit on non-folder branch refuses');
+    assert.match(r.out, /No branch holds it yet\. Stage the edit on docs\/docs, its folder's branch/);
+    assert.equal(s.run([DOC, '--branch', 'docs/docs']).status, 0, 'folder branch passes');
+    assert.equal(s.run(['docs\\guide.md']).status, 1, 'backslash paths normalize to forward slashes before checking main');
+    assert.match(s.run(['.claude/agents/seat.md']).out, /docs\/claude\.agents/);
+    assert.match(s.run(['CLAUDE.md']).out, /docs\/root/);
+    assert.match(r.out, /1\. Edit it only with the owner's specific permission/);
+    assert.match(r.out, /Follow documentation for the wording/);
+  } finally { s.done(); }
+});
+
+test('a new document goes on its folder branch, not the working branch', () => {
+  const s = sandbox({ seed: { 'README.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    put(s.work, { 'docs/fresh.md': 'new\n' });
+    const r = s.run(['docs/fresh.md']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /It is new\. Add it on docs\/docs, its folder's branch, rather than on claude\/work/);
+    assert.equal(s.run(['docs/fresh.md', '--branch', 'docs/docs']).status, 0, 'its folder branch passes');
+  } finally { s.done(); }
+});
+
+test('on main the route names the branch to use and exits 1', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' } });
+  try {
+    const r = s.run([DOC]);
+    assert.equal(r.status, 1);
+    assert.match(r.out, /Do not edit it on main\. Edit it on docs\/docs\./);
+  } finally { s.done(); }
+});
+
+test('a staging ref that changes the document holds it: right there, wrong elsewhere, ignoring hyphenated branches', () => {
+  const s = sandbox({ seed: { [DOC]: 'x', 'docs/other.md': 'x' }, staged: { 'docs/docs': { [DOC]: 'y' }, 'claude/docs-hyphen': { 'docs/other.md': 'y' } } });
+  try {
+    const there = s.run([DOC, '--branch', 'docs/docs']);
+    assert.equal(there.status, 0, there.out);
+    assert.match(there.out, /Edit it here, on docs\/docs/);
+    const away = s.run([DOC, '--branch', 'claude/other']);
+    assert.equal(away.status, 1);
+    assert.match(away.out, /docs\/docs already holds it\. Edit it there, not on claude\/other/);
+    assert.match(away.out, /Doc-branch-approved: "<the owner's words>" -> docs\/guide\.md/);
+    const hyphen = s.run(['docs/other.md', '--branch', 'docs/docs']);
+    assert.equal(hyphen.status, 0, 'claude/docs-hyphen does not match STAGING_REFS with trailing slash');
+    assert.doesNotMatch(hyphen.out, /claude\/docs-hyphen/);
+  } finally { s.done(); }
+});
+
+test('a claude/docs/ branch, the retired prefix, holds nothing', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs/docs': { [DOC]: 'y' } } });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/docs/docs']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /No branch holds it yet\. Stage the edit on docs\/docs/);
+  } finally { s.done(); }
+});
+
+test('a staging branch stacked on the checked branch does not hold that branch\'s own edits', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' } });
+  try {
+    git(s.work, 'checkout', '-q', '-b', 'claude/work', 'main');
+    put(s.work, { [DOC]: 'w' });
+    git(s.work, 'commit', '-qam', 'work');
+    git(s.work, 'push', '-q', 'origin', 'claude/work');
+    git(s.work, 'checkout', '-q', '-b', 'docs/stacked');
+    put(s.work, { 'docs/other.md': 'o' });
+    git(s.work, 'add', '-A');
+    git(s.work, 'commit', '-qm', 'stacked');
+    git(s.work, 'push', '-q', 'origin', 'docs/stacked');
+    git(s.work, 'checkout', '-q', 'claude/work');
+    git(s.work, 'fetch', '-q', 'origin');
+    const r = s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work', '--branch', 'claude/work']);
+    assert.equal(r.status, 1, 'unstaged doc edit on non-folder branch refuses');
+    assert.doesNotMatch(r.out, /docs\/stacked already holds it/);
+    git(s.work, 'checkout', '-q', 'docs/stacked');
+    put(s.work, { [DOC]: 's' });
+    git(s.work, 'commit', '-qam', 'stacked edits the doc');
+    git(s.work, 'push', '-q', 'origin', 'docs/stacked');
+    git(s.work, 'checkout', '-q', 'claude/work');
+    git(s.work, 'fetch', '-q', 'origin');
+    const held = s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']);
+    assert.equal(held.status, 1, 'an edit of its own makes the stacked branch a holder');
+    assert.match(held.out, /docs\/stacked already holds it/);
+  } finally { s.done(); }
+});
+
+test('a staging branch holds the document only while it has an open pull request', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' },
+                      staged: { 'docs/open': { [DOC]: 'o' }, 'docs/closed': { [DOC]: 'c' },
+                                'docs/merged': { [DOC]: 'm' }, 'docs/none': { [DOC]: 'n' } },
+                      prs: { 'docs/closed': 'closed', 'docs/merged': 'merged', 'docs/none': 'none' } });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/other']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /docs\/open already holds it/);
+    assert.match(r.out, /held on docs\/open: staging ref, open pull request/);
+    assert.doesNotMatch(r.out, /docs\/closed|docs\/merged|docs\/none/, 'closed, merged and no-PR branches hold nothing');
+    assert.equal(s.run([DOC, '--branch', 'docs/open']).status, 0);
+  } finally { s.done(); }
+});
+
+test('a pull request state that cannot be read keeps the branch holding, and says so', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' },
+                      staged: { 'docs/a': { [DOC]: 'a' }, 'docs/b': { [DOC]: 'b' } },
+                      prs: { 'docs/b': 'error' } });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/other']);
+    assert.equal(r.status, 1);
+    assert.match(r.out, /More than one branch holds it \(docs\/a, docs\/b\)/);
+    assert.match(r.out, /held on docs\/b: staging ref, pull request state unread/);
+    assert.match(r.out, /The pull request state of docs\/b could not be read \(gh: HTTP 502\)/);
+  } finally { s.done(); }
+});
+
+test('a verdict reached without the store or a staging ref says so on its own line', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/docs': { [DOC]: 'y' } } });
+  try {
+    const noStore = s.run([DOC, '--branch', 'docs/docs']);
+    assert.match(noStore.out, /Holders may be unseen \(open user calls were not read\), so this verdict was reached blind\./);
+    // A shallow clone: the staging ref's merge base is a graft point, so its diff is not read.
+    const shallow = join(s.box, 'shallow');
+    git(s.box, 'clone', '-q', '--depth', '1', `file://${join(s.box, 'o', 'r.git')}`, shallow);
+    git(shallow, 'fetch', '-q', '--depth', '1', 'origin', '+refs/heads/docs/docs:refs/remotes/origin/docs/docs');
+    git(shallow, 'checkout', '-q', '-b', 'claude/work');
+    const r = spawnSync('python3', [ROUTER, DOC], { cwd: shallow, encoding: 'utf8',
+      env: { ...ENV, CLAUDE_PROJECT_DIR: shallow, FAKE_GH_PRS: join(s.box, 'prs.json'), PATH: `${join(s.box, 'bin')};${process.env.PATH}` } });
+    assert.equal(r.status, 1, 'unstaged on wrong branch refuses even when blind');
+    assert.match(r.stdout, /No branch holds it yet\..* Holders may be unseen \(open user calls were not read; 1 staging ref\(s\) have no merge base here\)/);
+  } finally { s.done(); }
+});
+
+test('a verdict with the store read and every ref read says nothing about blindness', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, calls: [call('claude/feature', 'docs/other.md')] });
+  try {
+    assert.doesNotMatch(s.run([DOC, '--branch', 'claude/x']).out, /unseen/);
+  } finally { s.done(); }
+});
+
+test('an open documentation call holds the document on the branch its file names', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, calls: [call('claude/feature')] });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/elsewhere']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /held on claude\/feature: user call abcd1234-guide/);
+    assert.equal(s.run([DOC, '--branch', 'claude/feature']).status, 0);
+  } finally { s.done(); }
+});
+
+test('two holders are flagged on every branch, theirs included', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/a': { [DOC]: 'a' }, 'docs/b': { [DOC]: 'b' } } });
+  try {
+    const r = s.run([DOC, '--branch', 'docs/a']);
+    assert.equal(r.status, 1);
+    assert.match(r.out, /More than one branch holds it \(docs\/a, docs\/b\)/);
+  } finally { s.done(); }
+});
+
+test('the program whose watches list names the file is shown with its reviewers', () => {
+  const manifest = JSON.stringify({ programs: [{ name: 'c', label: 'Content', watches: ['docs/'], reviewers: ['portable:peeves-critic'] },
+                                               { name: 'd', label: 'Deep', governs: ['docs/guide.md'], reviewers: ['x'] }] });
+  const s = sandbox({ seed: { '.web-tools.json': manifest, [DOC]: 'x', 'docs/b.md': 'x' } });
+  try {
+    assert.match(s.run([DOC]).out, /Watched by the Deep program; reviewers: x\./, 'the longest match wins, `governs` read as the alias');
+    assert.match(s.run(['docs/b.md']).out, /Watched by the Content program; reviewers: portable:peeves-critic\./);
+  } finally { s.done(); }
+});
+
+test('the hook holds back the first edit of a document once, with the route, then lets it through', () => {
+  const s = sandbox({ seed: { [DOC]: 'x', 'src/a.js': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'docs/docs');
+    const first = s.hook(DOC);
+    assert.equal(first.status, 0);
+    assert.equal(first.json.permissionDecision, 'deny');
+    assert.match(first.json.permissionDecisionReason, /^Not a refusal: doc-route held this edit once/);
+    assert.match(first.json.permissionDecisionReason, /docs\/guide\.md is documentation/);
+    assert.equal(s.hook(DOC).json, null, 'the retry passes silently on a right branch');
+    assert.equal(s.hook(DOC, 's2').json.permissionDecision, 'deny', 'another session hears it');
+    assert.equal(s.hook('src/a.js').json, null, 'not documentation');
+  } finally { s.done(); }
+});
+
+test('after the first edit, a wrong branch still adds the route as context', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/docs': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    s.hook(DOC);
+    const again = s.hook(DOC);
+    assert.equal(again.json.permissionDecision, undefined);
+    assert.match(again.json.additionalContext, /docs\/docs already holds it/);
+  } finally { s.done(); }
+});
+
+// What warn-governing-docs.sh used to classify after the edit is now asked of
+// governing-docs.py before it, so its cases are asserted here, through the hook.
+test('the documentation test is governing-docs.py: research, generated files and free folders are silent', () => {
+  const manifest = JSON.stringify({ research: [{ path: 'docs/lab/findings.md' }, { path: 'docs/probes/README.md' }],
+                                    projects: [{ path: 'projects/wps' }] });
+  const s = sandbox({ seed: { '.web-tools.json': manifest, '.gitattributes': 'docs/index.md edit=regenerated\n',
+                              'docs/lab/findings.md': 'x', 'docs/probes/run.md': 'x', 'docs/probes2/run.md': 'x',
+                              'docs/index.md': 'x', 'docs/made.md': '<!-- generated by build.mjs -->\nx',
+                              'projects/wps/README.md': 'x', 'projects/other/README.md': 'x', 'chron/day.md': 'x',
+                              'lists/rules.json': JSON.stringify({ edit: 'propose', items: [] }),
+                              'lists/jot.json': JSON.stringify({ items: [] }), 'skills/x/SKILL.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const denied = (rel) => s.hook(rel, rel).json?.permissionDecision === 'deny';
+    for (const rel of ['docs/probes2/run.md', 'projects/wps/README.md', 'lists/rules.json', 'skills/x/SKILL.md'])
+      assert.ok(denied(rel), `${rel} is documentation`);
+    for (const rel of ['docs/lab/findings.md', 'docs/probes/run.md', 'docs/index.md', 'docs/made.md',
+                       'projects/other/README.md', 'chron/day.md', 'lists/jot.json'])
+      assert.ok(!denied(rel), `${rel} is not documentation`);
+    assert.match(s.run(['skills/x/SKILL.md']).out, /Follow documentation and skill-prefs for the wording/);
+    assert.match(s.run(['lists/rules.json']).out, /a list the owner signs off/);
+  } finally { s.done(); }
+});
+
+// A content repository declares its own documentation in .web-tools.json's
+// docs list; a bundle README marked write-once stays exempt inside it.
+test('a docs declaration in .web-tools.json makes its matches documentation, write-once still exempt', () => {
+  const manifest = JSON.stringify({ docs: [{ path: 'data/**/README.md', note: 'folder guides' },
+                                           { path: 'data/design/*.md' }] });
+  const s = sandbox({ seed: { '.web-tools.json': manifest,
+                              '.gitattributes': 'data/source/*/README.md edit=write-once\n',
+                              'data/sets/a/README.md': 'x', 'data/design/x.md': 'x',
+                              'data/source/b/README.md': 'x', 'data/design/x.txt': 'x',
+                              'notes/guide/README.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const denied = (rel) => s.hook(rel, rel).json?.permissionDecision === 'deny';
+    for (const rel of ['data/sets/a/README.md', 'data/design/x.md'])
+      assert.ok(denied(rel), `${rel} is documentation`);
+    for (const rel of ['notes/guide/README.md', 'data/source/b/README.md', 'data/design/x.txt'])
+      assert.ok(!denied(rel), `${rel} is not documentation`);
+    assert.match(s.run(['data/design/x.md']).out, /declared documentation \(data\/design\/\*\.md in \.web-tools\.json docs\)/);
+  } finally { s.done(); }
+});
+
+test('commit-consent refuses a document another branch holds, and the escape trailer passes it', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/docs': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const no = s.commit({ [DOC]: 'z' }, 'Reword the guide\n');
+    assert.equal(no.status, 1);
+    assert.match(no.err, /Commit rejected: another branch holds docs\/guide\.md/);
+    assert.match(no.err, /docs\/docs already holds it/);
+    const yes = s.commit({}, 'Reword the guide\n\nDoc-branch-approved: "fold it in here" -> docs/guide.md\n');
+    assert.equal(yes.status, 0, yes.err);
+    assert.match(yes.err, /Offer this commit's edits to the owner now/);
+  } finally { s.done(); }
+});
+
+test('commit-consent passes a commit that returns a held document to main, and still refuses a real edit', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/docs': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const first = s.commit({ [DOC]: 'z' }, 'Reword\n\nDoc-branch-approved: "keep it here" -> docs/guide.md\n');
+    assert.equal(first.status, 0, first.err);
+    s.git('commit', '-qm', 'Reword\n\nDoc-branch-approved: "keep it here" -> docs/guide.md');
+    const back = s.commit({ [DOC]: 'x' }, 'Return the guide to main\n');
+    assert.equal(back.status, 0, back.err);
+    assert.match(back.err, /Note: returns docs\/guide\.md to origin\/main's copy; this branch stops holding it\./);
+    assert.doesNotMatch(back.err, /Commit rejected/);
+    const edit = s.commit({ [DOC]: 'w' }, 'Reword again\n');
+    assert.equal(edit.status, 1, 'a real edit on a branch that does not hold the document');
+    assert.match(edit.err, /Commit rejected: another branch holds docs\/guide\.md/);
+  } finally { s.done(); }
+});
+
+test('commit-consent passes deleting a document main does not have', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/docs': { 'docs/extra.md': 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work', 'origin/docs/docs');
+    s.git('rm', '-q', 'docs/extra.md');
+    const r = s.commit({}, 'Drop the extra page\n');
+    assert.equal(r.status, 0, r.err);
+    assert.match(r.err, /Note: returns docs\/extra\.md to origin\/main's copy/);
+  } finally { s.done(); }
+});
+
+test('CI fails a pull request whose document another branch holds, unless a commit carries the escape', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/docs': { [DOC]: 'y' } } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    put(s.work, { [DOC]: 'z' });
+    s.git('commit', '-qam', 'Reword');
+    const fail = s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']);
+    assert.equal(fail.status, 1, fail.out);
+    assert.match(fail.out, /::error file=docs\/guide\.md::docs\/docs already holds it/);
+    assert.match(fail.out, /::notice file=docs\/guide\.md::No approval trailer/);
+    assert.match(fail.out, /Holders may be unseen \(open user calls are not read in CI\)/, 'CI names the unread store as by design');
+    assert.doesNotMatch(fail.out, /No user-call store checkout was found/);
+    s.git('commit', '-q', '--allow-empty', '-m', 'Note\n\nDoc-branch-approved: "fold it in" -> docs/guide.md');
+    assert.equal(s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']).status, 0);
+    const own = s.run(['--ci', 'main', 'origin/docs/docs', '--branch', 'docs/docs']);
+    assert.equal(own.status, 0, own.out);
+  } finally { s.done(); }
+});
+
+test('a push to main reports a document changed outside a pull request without approval, and fails nothing', () => {
+  const s = sandbox({ seed: { [DOC]: 'x', 'docs/b.md': 'x' } });
+  try {
+    const before = s.git('rev-parse', 'HEAD').trim();
+    put(s.work, { [DOC]: 'y' });
+    s.git('commit', '-qam', 'Reword the guide');
+    put(s.work, { 'docs/b.md': 'y' });
+    s.git('commit', '-qam', 'Reword b\n\nDoc-change-approved: "yes" -> docs/b.md');
+    const r = s.run(['--pushed', before, 'HEAD']);
+    assert.equal(r.status, 0);
+    assert.match(r.out, /::warning file=docs\/guide\.md::/);
+    assert.doesNotMatch(r.out, /docs\/b\.md/);
+  } finally { s.done(); }
+});

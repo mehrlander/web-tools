@@ -14,6 +14,7 @@ import lenovo_inventory as inventory
 import local_activity
 import local_session_collect as collector
 import local_session_store as store
+import local_session_codec as codec
 import local_sessions
 import repositories
 
@@ -80,7 +81,8 @@ class PriorRecords:
         if len(objects) != 1:
             raise ValueError('Session identity has multiple existing archive paths')
         oid, path = objects[0]
-        value = json.loads(self.git(self.repository, 'cat-file', 'blob', oid))
+        value = codec.decode(self.git(self.repository, 'cat-file', 'blob', oid),
+                             load_chunk=lambda descriptor: self.git(self.repository, 'cat-file', 'blob', descriptor['blob']))
         if not isinstance(value, dict) or local_sessions.record_path(value) != path:
             raise ValueError('Existing archive path does not match its record identity')
         if value.get('short') != short or store.identity(value) != key:
@@ -88,18 +90,21 @@ class PriorRecords:
         return path, value
 
 
-def prepare(records, repository, revision, output, coverage=None, prior=None, retain=True, on_record=None):
+def prepare(records, repository, revision, output, coverage=None, prior=None, retain=True, on_record=None, load_chunk=None):
     if prior is None:
         prior = PriorRecords(repository, revision) if repository else {}
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     report = {'format': 'local-backfill/1', 'source_revision': revision,
               'coverage': coverage or {}, 'records': 0, 'new': 0,
-              'changed': 0, 'unchanged': 0, 'bytes': 0,
+              'changed': 0, 'unchanged': 0, 'bytes': 0, 'decoded_bytes': 0, 'packed_records': 0,
+              'record_bytes': 0, 'evidence_bytes': 0, 'chunk_files': 0, 'chunk_references': 0,
+              'byte_basis': 'root JSON plus distinct evidence sidecars',
               'providers': {}, 'kinds': {}, 'gaps': {}, 'omissions': {}}
     kinds, providers, gaps, omissions = Counter(), Counter(), Counter(), Counter()
-    prepared, paths, joins = [], {}, {}
+    prepared, paths, joins, assets_written = [], {}, {}, set()
     for path, candidate in records:
+        candidate = codec.decode(candidate, load_chunk=load_chunk)
         if path != local_sessions.record_path(candidate):
             raise ValueError('Candidate path does not match its session identity')
         key = store.identity(candidate)
@@ -109,7 +114,7 @@ def prepare(records, repository, revision, output, coverage=None, prior=None, re
         previous = prior.read(candidate) if isinstance(prior, PriorRecords) else prior.get(store.identity(candidate))
         if previous:
             path, old = previous
-            candidate = store.merge(old, candidate)
+            candidate = store.merge(old, candidate, load_chunk=load_chunk)
             store.recalculate(candidate)
             report['unchanged' if candidate == old else 'changed'] += 1
         else:
@@ -120,14 +125,28 @@ def prepare(records, repository, revision, output, coverage=None, prior=None, re
         if path in paths:
             raise ValueError('Multiple candidates name the same archive path')
         paths[path] = key
-        target = (output / path).resolve()
-        if not target.is_relative_to(output):
-            raise ValueError('Candidate path leaves the output directory')
-        target.parent.mkdir(parents=True, exist_ok=True)
-        body = store.encode(candidate)
-        target.write_bytes(body)
+        bundle, storage = codec.archive_with_info(path, candidate)
+        for filename, body in bundle.items():
+            target = (output / filename).resolve()
+            if not target.is_relative_to(output):
+                raise ValueError('Candidate path leaves the output directory')
+            if filename != path and filename in assets_written:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(body)
+            if filename == path:
+                report['record_bytes'] += len(body)
+            else:
+                assets_written.add(filename)
+                report['evidence_bytes'] += len(body)
+                report['chunk_files'] += 1
+            report['bytes'] += len(body)
         report['records'] += 1
-        report['bytes'] += len(body)
+        # bytes continues to count bytes written, while decoded_bytes makes the
+        # uncompressed canonical size visible without changing that meaning.
+        report['decoded_bytes'] += storage['decoded_bytes']
+        report['packed_records'] += int(storage['packed'])
+        report['chunk_references'] += storage['chunk_references']
         providers[candidate['assistant']] += 1
         kinds[candidate['kind']] += 1
         capture = candidate.get('capture') or {}
@@ -149,6 +168,7 @@ def main():
     parser.add_argument('--root', type=Path, required=True, help='GitHub checkout estate')
     parser.add_argument('--profile', type=Path, default=Path.home())
     parser.add_argument('--store', type=Path, help='Existing captured-session checkout; read through Git objects')
+    parser.add_argument('--state', type=Path, help='Companion state directory; required when publishing')
     parser.add_argument('--revision', default='origin/main', help='Prior record revision, frozen once at startup')
     parser.add_argument('--out', type=Path, required=True, help='Private candidate directory outside the provider stores')
     parser.add_argument('--provider', choices=('all', 'codex', 'gemini'), default='all')
@@ -158,8 +178,18 @@ def main():
     args = parser.parse_args()
     if args.publish and not args.store:
         parser.error('--publish requires --store')
+    if args.publish and not args.state:
+        parser.error('--publish requires --state')
     if args.limit is not None and args.limit < 1:
         parser.error('--limit must be positive')
+    if args.publish:
+        from workspace_writer import mutation_lease
+        with mutation_lease(args.root, args.state, args.store) as (lease, _context):
+            return _run(args, lease=lease)
+    return _run(args)
+
+
+def _run(args, *, lease=None):
     output = args.out.resolve()
     for folder in (args.profile / '.codex', args.profile / '.gemini'):
         if output == folder.resolve() or output.is_relative_to(folder.resolve()):
@@ -176,7 +206,8 @@ def main():
         published = 0
         for batch in store.pending(args.out / 'publication'):
             local_activity.publish(args.store, {p: store.encode(r) for p, r, _ in batch},
-                                   'main', 'Backfill local session evidence')
+                                   'main', 'Backfill local session evidence', root=args.root,
+                                   state=args.state, dispatch=lease.dispatch, lease=lease)
             store.acknowledge(args.out / 'publication', batch)
             published += len(batch)
         report['published'] = published

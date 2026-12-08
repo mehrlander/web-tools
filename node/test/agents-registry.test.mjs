@@ -17,8 +17,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { loadKit } from '../build/kit-shim.mjs';
+import { privateRoot, privateSkip } from '../private-root.mjs';
+
+const { RepoAddress } = loadKit(repoRoot, 'lib/kits/repo-address.js');
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'agents.csv'), 'utf8'));
 const AGENTS_DIR = 'skills/agents';
@@ -113,5 +117,37 @@ test('an inline reader still appears where its row says it does', () => {
       `${r.id}: tools and preloads are frontmatter fields, and an inline reader has no frontmatter`);
     assert.equal((r.team || '') + (r.icon || '') + (r.memory || ''), '',
       `${r.id}: an inline reader belongs to its skill, so it takes no team, icon or memory`);
+  }
+});
+
+// An agent belongs to a program: the one whose `watches` covers its
+// definition file in the hub, wherever the program is declared (web-tools or
+// web-tools-private; RepoAddress.watches reads each list). Nothing records it
+// twice, so the Agents tab and the program-files hook read one answer; this
+// holds every definition to one. Where the hub declares no programs and no
+// private checkout sits beside it, there is nothing to read, and it skips.
+test('every definition file is watched by a program', (t) => {
+  const HUB = 'mehrlander/web-tools';
+  const declared = (repo, root) => {
+    const f = root && path.join(root, '.web-tools.json');
+    if (!f || !existsSync(f)) return [];
+    return (JSON.parse(readFileSync(f, 'utf8')).programs || []).map(p => RepoAddress.watches(p, repo));
+  };
+  const lists = [...declared(HUB, repoRoot), ...declared('mehrlander/web-tools-private', privateRoot)];
+  if (!lists.length && !privateRoot) { t.skip(privateSkip('.web-tools.json')); return; }
+  for (const r of rows.filter(r => r.kind === 'definition')) {
+    assert.ok(lists.some(w => RepoAddress.watching(w, HUB, r.path)),
+      `${r.id}: no program watches ${r.path}; add it to one program's watches`);
+  }
+});
+
+// A skill written as one agent's method takes that agent's name, and the agent
+// preloads it, so the pairing is read off the name rather than a field.
+test('a skill named for an agent is preloaded by that agent', () => {
+  for (const r of rows.filter(r => r.kind === 'definition')) {
+    const name = r.id.split(':')[1];
+    if (!existsSync(path.join(repoRoot, 'skills', name, 'SKILL.md'))) continue;
+    assert.ok((r.preloads || '').split(';').includes(`${NAMESPACE}:${name}`),
+      `${r.id}: skills/${name}/ shares its name, so the agent preloads ${NAMESPACE}:${name}`);
   }
 });

@@ -1,7 +1,7 @@
 <!-- Generated from lists/house-policies.json by node/build/lists-md.mjs; do not hand-edit. -->
-# House policies
+# Policies
 
-Each policy states a single preference as something to do; a thing to avoid goes in the [peeves list](https://github.com/mehrlander/web-tools/blob/main/skills/peeves/peeves.md). A policy that applies only to a private repo goes in that repo's CLAUDE.md.
+Each policy states a single preference as something to do; a thing to avoid goes in the [peeves list](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves). A policy that applies only to a private repo goes in that repo's CLAUDE.md.
 
 ## Writing
 
@@ -27,7 +27,7 @@ In a document that future sessions read to decide what to do, include content on
 - Include a reason only where it clarifies intent, and keep it minimal.
 - Before adding to such a document, check whether code derives the fact, a test enforces it, or another document owns it, and link instead.
 
-**Backed by:** [doc-craft](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md); [web-tools CLAUDE.md](https://github.com/mehrlander/web-tools/blob/main/CLAUDE.md#where-the-rest-of-the-system-lives), the check before adding to a doc.
+**Backed by:** [documentation](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md); [web-tools CLAUDE.md](https://github.com/mehrlander/web-tools/blob/main/CLAUDE.md#where-the-rest-of-the-system-lives), the check before adding to a doc.
 
 ### Stay current · `h:current`
 
@@ -37,7 +37,7 @@ Living text says what is true now; history goes to the records built to hold it.
 - When a living sentence is wrong, fix the sentence; add no "formerly" or "corrected" note and no dated update line.
 - History belongs in commit messages, a task's progress log and dated or write-once records.
 
-**Backed by:** [doc-craft](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#general-principles), "State current reality".
+**Backed by:** [documentation](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#general-principles), "State current reality".
 
 ## Handover
 
@@ -103,13 +103,13 @@ Careful use of closing state markers helps involve the owner efficiently, and es
 
 Common cases that are found to benefit from owner attention are set up with a form to elicit the call efficiently.
 
-**Backed by:** [tend](https://github.com/mehrlander/web-tools/blob/main/skills/tend/SKILL.md#principles), especially "Prepare the calls"; [Conversation](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md#every-reply), closing states; [doc-craft](https://github.com/mehrlander/web-tools/blob/main/skills/doc-craft/SKILL.md#review), documentation review and approval.
+**Backed by:** [tend](https://github.com/mehrlander/web-tools/blob/main/skills/tend/SKILL.md#principles), especially "Prepare the calls"; [Conversation](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md#every-reply), closing states; [documentation](https://github.com/mehrlander/web-tools/blob/main/skills/documentation/SKILL.md#review), documentation review and approval.
 
 ### Align on sight · `h:align`
 
 Misalignment of terminology or logic creates friction: obscuring what has been discovered, what exists, and what should come next. It creates redundancy and technical debt. Align early and often. Notice a conflict and propose a fix. Do not set it aside simply because the costs are hidden.
 
-**Backed by:** the peeves [P38, Unfinished work](https://github.com/mehrlander/web-tools/blob/main/skills/peeves/peeves.md#unfinished-work--p38), [P65, Compatibility clutter](https://github.com/mehrlander/web-tools/blob/main/skills/peeves/peeves.md#compatibility-clutter--p65) and [P12, One name per thing](https://github.com/mehrlander/web-tools/blob/main/skills/peeves/peeves.md#one-name-per-thing--p12).
+**Backed by:** the peeves [P38, Unfinished work](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves&peeve=P38), [P65, Compatibility clutter](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves&peeve=P65) and [P12, One name per thing](https://mehrlander.github.io/web-tools/app/?view=map&tab=peeves&peeve=P12).
 
 ## Code placement
 

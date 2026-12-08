@@ -1,4 +1,4 @@
-// The Sessions pane's Table tab, seeded so the token-gated pane renders and
+// The Sessions tab's Table layout, seeded so the token-gated pane renders and
 // the columns take realistic widths.
 //
 //   node node/render/screenshot.mjs app/index.html --query view=sessions \
@@ -132,14 +132,14 @@ export default async (page) => {
 
   await page.evaluate(() => {
     window.TOKEN = 'FAKE';
-    window.__shell.estateSeen = true;
+    window.__app.estateSeen = true;
   });
   await page.waitForTimeout(600);
   await page.evaluate(({ seed, grain, cols, late }) => {
     const el = document.querySelector('[x-data="estate()"]');
     const d = window.Alpine.$data(el);
     d.authed = true; d.loading = false;
-    window.__shell.estateRepos = seed.estateRepos || [];
+    window.__app.estateRepos = seed.estateRepos || [];
     if (!late) {
       d.sessionRows_ = seed.rows;
       d.activity = seed.activity;

@@ -21,6 +21,7 @@ import lenovo_inventory as inventory
 import local_sessions
 import local_session_store as session_store
 import local_session_collect as session_collect
+import local_session_codec as session_codec
 import repositories
 
 TARGET = 'state/local-work.json'
@@ -154,7 +155,9 @@ def replace_files(repository, base, files):
     """Rewrite only named leaves, preserving all other tree entries."""
     changes = {}
     for path, body in files.items():
-        if not re.fullmatch(r'(?:state/local-work\.json|sessions/\d{4}/\d{2}/\d{4}-\d{2}-\d{2}-[0-9a-f]+\.json)', path):
+        if session_codec.is_chunk_path(path):
+            session_codec.validate_chunk_file(path, body)
+        elif not re.fullmatch(r'(?:state/local-work\.json|sessions/\d{4}/\d{2}/\d{4}-\d{2}-\d{2}-[0-9a-f]+\.json)', path):
             raise ValueError('Unapproved capture destination')
         branch = changes
         parts = path.split('/')
@@ -185,6 +188,8 @@ def replace_files(repository, base, files):
                 existing[key] = b'040000 tree ' + sha.encode() + b'\t' + key
             else:
                 if old and not old.startswith(b'100644 blob '): raise ValueError('Capture destination is not a file')
+                if old and session_codec.is_chunk_path(value) and old.split(b'\t')[0].split()[2].decode() != blobs[value]:
+                    raise ValueError('Existing evidence sidecar identity differs')
                 existing[key] = b'100644 blob ' + blobs[value].encode() + b'\t' + key
         return inventory.text(repository, 'mktree', '-z', data=b'\0'.join(existing.values()) + b'\0')
     return rewrite(base, changes)
@@ -227,32 +232,50 @@ def publish_snapshot(gh, body, subject):
     raise inventory.InventoryError('Snapshot publication unavailable; no working files changed')
 
 
-def publish(repository, files, branch, subject):
+def _publish(repository, files, branch, subject):
     if branch not in ('main', 'background') or not inventory.approved_origin(repository):
         raise ValueError('Private capture destination unavailable')
-    gh = shutil.which('gh')
-    if branch == 'background' and set(files) == {TARGET} and gh:
-        return publish_snapshot(gh, files[TARGET], subject)
     for attempt in range(4):
         inventory.git(repository, 'fetch', '--quiet', '--no-tags', '--no-prune', '--no-prune-tags', '--no-recurse-submodules', '--no-auto-maintenance',
                       '--no-write-fetch-head', '--refmap=', 'origin', f'+refs/heads/{branch}:refs/remotes/origin/{branch}')
         base = inventory.text(repository, 'rev-parse', f'refs/remotes/origin/{branch}')
         candidates = []
+        def load_chunk(descriptor):
+            if descriptor['path'] in files:
+                return files[descriptor['path']]
+            return inventory.git(repository, 'cat-file', 'blob', descriptor['blob'])
         for path, body in files.items():
-            if path.startswith('sessions/'):
-                value = json.loads(body)
+            if session_codec.is_chunk_path(path):
+                session_codec.validate_chunk_file(path, body)
+            elif path.startswith('sessions/'):
+                value = session_codec.decode(body, load_chunk=load_chunk)
                 if value.get('format') == local_sessions.FORMAT:
                     if path != local_sessions.record_path(value):
                         raise ValueError('Candidate path does not match its session identity')
                     candidates.append((path, value))
         additions = dict(files)
+        if TARGET in additions:
+            try:
+                previous = inventory.git(repository, 'cat-file', 'blob', f'{base}:{TARGET}')
+            except inventory.InventoryError:
+                previous = None
+            if previous is not None:
+                if previous == additions[TARGET]:
+                    return 'unchanged'
+                try:
+                    before = datetime.fromisoformat(json.loads(previous)['observedAt'])
+                    candidate = datetime.fromisoformat(json.loads(additions[TARGET])['observedAt'])
+                    if before > candidate:
+                        return 'superseded'
+                except (ValueError, KeyError, TypeError):
+                    pass
         if candidates:
             # Re-read the fetched tip on every retry, so a concurrent collector
             # cannot erase evidence published since this pass began.
             for path, _ in candidates:
                 additions.pop(path)
-            additions.update({path: session_store.encode(record) for path, record in
-                              session_store.reconcile(repository, base, candidates, inventory.git)})
+            for path, record in session_store.reconcile(repository, base, candidates, inventory.git):
+                additions.update(session_codec.archive_files(path, record))
         tree = replace_files(repository, base, additions)
         if tree == inventory.text(repository, 'rev-parse', base + '^{tree}'): return 'unchanged'
         commit = inventory.text(repository, 'commit-tree', tree, '-p', base,
@@ -265,7 +288,18 @@ def publish(repository, files, branch, subject):
     raise inventory.InventoryError('Publication unavailable; no working files changed')
 
 
-def run(root, state, profile, push=False, legacy=True, limit=32):
+def publish(repository, files, branch, subject, *, root=None, state=None, dispatch=None, lease=None):
+    from workspace_writer import mutation_lease, WriterBlocked
+    if root is None or state is None:
+        raise inventory.InventoryError('Workspace writer state unavailable')
+    try:
+        with mutation_lease(root, state, repository, dispatch=dispatch, lease=lease):
+            return _publish(repository, files, branch, subject)
+    except WriterBlocked as error:
+        raise inventory.InventoryError(error.reason) from None
+
+
+def _run(root, state, profile, push=False, legacy=True, limit=32, *, dispatch=None):
     snapshot, _ = build(root, state, profile, legacy, limit, durable=True)
     encode = session_store.encode
     # Persist locally before any network operation, so a failed publish can retry.
@@ -275,18 +309,32 @@ def run(root, state, profile, push=False, legacy=True, limit=32):
     temporary.replace(state / 'local-work.json')
     result = {'checkouts': len(snapshot['checkouts']), 'sessions': len(snapshot['sessions']), 'observedAt': snapshot['observedAt']}
     if push:
-        repository = root / 'web-tools-private'
+        from workspace_layout import resolve_repository
+        repository = resolve_repository(root, 'web-tools-private')
+        if repository is None:
+            raise inventory.InventoryError('Private capture destination unavailable')
         # Conversations go to the captured store's main, consumed by Sessions.
         # Observation metadata stays with the existing background inventory.
         published = 0
         for batch in session_store.pending(state):
-            outcome = publish(repository, {p: encode(r) for p, r, _ in batch}, 'main', 'Capture local conversations')
+            outcome = publish(repository, {p: encode(r) for p, r, _ in batch}, 'main', 'Capture local conversations',
+                              root=root, state=state, dispatch=dispatch)
             if outcome in ('published', 'unchanged'):
                 session_store.acknowledge(state, batch)
                 published += len(batch)
         result['records'] = published
-        result['snapshot'] = publish(repository, {TARGET: encode(snapshot)}, 'background', 'Observe local work')
+        result['snapshot'] = publish(repository, {TARGET: encode(snapshot)}, 'background', 'Observe local work',
+                                     root=root, state=state, dispatch=dispatch)
     return result
+
+
+def run(root, state, profile, push=False, legacy=True, limit=32):
+    from workspace_writer import dispatch_lease, WriterBlocked
+    try:
+        with dispatch_lease(root, state) as dispatch:
+            return _run(root, state, profile, push, legacy, limit, dispatch=dispatch)
+    except WriterBlocked as error:
+        raise inventory.InventoryError(error.reason) from None
 
 
 def main():

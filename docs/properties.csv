@@ -58,6 +58,7 @@ kits,lines,computed,node/build/kits-index.mjs,value,column,yes,,,value,file leng
 kits,boot,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,gh-boot.js loads it on every chain-boot page: a fact about what a page pays to start
 kits,demo,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,lib/kits/demos/<name>.html exists
 kits,users,computed,node/build/kits-index.mjs,value,column,yes,,,value,"how many other files under lib/, pages/ and app/ name the kit by its load path; zero is the warning state"
+kits,used_by,computed,node/build/kits-index.mjs,counted,column,yes,,,value,"the files counted in users, `;`-joined: the pages and components that load the kit, which lib/kits/page-reach.js reads to place a kit's change"
 kits,tested,computed,node/build/kits-index.mjs,value,column,yes,yes;no,,label,a file under node/test/ names it
 content,creation_mode,recorded,,none,column,yes,supplied;mechanical;human-authored;model-authored;hybrid-authored;mixed,,label,what the artifact IS epistemically; the portable content skill owns the convention
 content,analysis_use,recorded,,none,column,yes,concept-vocabulary;prose-review;semantic-search;source-corpus;exclude,,label,"what the artifact is good for downstream. The domain is closed and is owned by the content skill, not here; content-domains.test.mjs holds this copy to it"
@@ -80,20 +81,6 @@ pages,title,computed,node/build/pages-index.mjs,value,column,yes,,,value,"the pa
 pages,note,recorded,,counted,column,yes,,,value,"the one-line blurb, written in the NOTES map of node/build/pages-index.mjs and copied here on each run; edit it there"
 pages,thumb,computed,node/build/pages-index.mjs,value,column,yes,,,locator,"the committed screenshot path; refreshed once per session, never by the commit hook"
 pages,code,computed,node/build/pages-index.mjs,value,column,yes,,,locator,the GitHub blob URL for the page source
-tracker-tasks,title,computed,skills/tasks/build-board.py,value,column,yes,,,value,"the task's short imperative, read from its frontmatter"
-tracker-tasks,status,computed,skills/tasks/build-board.py,value,column,yes,backlog;in-progress;blocked;done;dormant,,label,where the task sits. Domain owned by docs/TRACKER.md
-tracker-tasks,opened,computed,skills/tasks/build-board.py,value,column,yes,,,value,the date the task was filed
-tracker-tasks,closed,computed,skills/tasks/build-board.py,none,column,yes,,,value,"the date it was completed; absent while open, which is not a blank to count"
-tracker-tasks,file,computed,skills/tasks/build-board.py,value,column,yes,,,locator,the task file this row is derived from
-tracker-tasks,href,computed,skills/tasks/build-board.py,value,column,yes,,,locator,the blob URL the board and the caption link to
-tracker-tasks,lastActivity,computed,skills/tasks/build-board.py,counted,column,yes,,,value,"the date of the newest progress-log line. Blank on a task filed without one, which the board generator allows and the tasks template does not produce; the blank is the honest reading of 'filed, nothing logged yet' and is worth counting"
-tracker-tasks,logEntries,computed,skills/tasks/build-board.py,value,column,yes,,,label,how many progress-log lines the task carries
-tracker-tasks,session,computed,skills/tasks/build-board.py,none,column,yes,,,value,"the branch that owns the task while it is in progress, or completed it"
-tracker-tasks,project,computed,skills/tasks/build-board.py,none,column,yes,,,label,"the workspace a task belongs to, where the repo scopes them"
-tracker-tasks,size,computed,skills/tasks/build-board.py,none,column,yes,XS;S;M;L;XL;?,,label,"effort calibrated to the session. Domain owned by docs/TRACKER.md; optional by design, and carried on a minority of tasks"
-tracker-tasks,depends-on,computed,skills/tasks/build-board.py,none,column,yes,,tracker-tasks,value,"the task ids this one waits on, comma separated; absent means none. Replaced `track` on 2026-08-23"
-tracker-tasks,awaiting,computed,skills/tasks/build-board.py,none,column,yes,,,value,free text naming what is holding the task; cleared by hand
-tracker-tasks,blockedBy,computed,skills/tasks/build-board.py,none,column,yes,,,value,the task or condition a blocked row names
 routes-modes,form,recorded,,value,column,yes,,,value,"the address shape, e.g. #gz=<base64url of gzipped HTML>"
 routes-modes,carries,recorded,,value,column,yes,inline;reference,,label,whether the payload rides in the URL or is fetched
 routes-modes,trust,recorded,,value,column,yes,trusted;untrusted;n/a,,label,"how the renderer treats what arrives. n/a is the data route, which hands bytes to a viewer rather than executing a page, so the question does not arise"
@@ -130,6 +117,7 @@ showing-mechanisms,reaches,recorded,,none,column,yes,,,value,what it does show
 showing-mechanisms,misses,recorded,,value,column,yes,,,value,what it does not show
 showing-mechanisms,use,recorded,,value,column,yes,,,value,when to pick it
 showing-mechanisms,narrative,recorded,,none,column,yes,,,value,"the full account behind the short cells: how to address it, the conditions it holds under, and what was measured"
+routes-paste,gesture,recorded,,value,column,yes,paste;drop;both,,label,"which gesture the surface takes the thing by: a paste, a drop, or both"
 routes-paste,path,recorded,,none,column,yes,,,locator,"the file that implements the behavior; absent on the form-field row, which names a browser behavior rather than one of ours"
 routes-paste,recognizes,recorded,,value,column,yes,,,value,what the surface reads out of the clipboard and acts on
 routes-paste,becomes,recorded,,value,column,yes,,,value,what a recognized paste turns into there
@@ -180,8 +168,6 @@ manifest-fields,required,recorded,,none,column,yes,yes;no,,label,"whether a memb
 vocabularies,gloss,recorded,,value,column,yes,,,value,"what this one value means, in the terms a reader picking among them needs"
 vocabularies,label,recorded,,counted,column,yes,,,label,"the display name for this value, where it differs from the value itself"
 vocabularies,icon,recorded,,none,column,yes,,,value,the Phosphor icon the app shows beside this value
-tracker-tags,tag,computed,skills/tasks/build-board.py,value,column,yes,,,label,"the frontmatter key. Deliberately undeclared as a domain: the layer is open by design, so a closed set here would be the promotion TRACKER.md says to make in the generator instead"
-tracker-tags,value,computed,skills/tasks/build-board.py,value,column,yes,,,label,the scalar the task file gave that key
 aims-goals,key,recorded,,none,column,yes,,,id,"stable identifier, one word"
 aims-goals,name,recorded,,none,column,yes,,,value,the goal as a title
 aims-goals,gloss,recorded,,none,column,yes,,,value,the goal in one sentence
@@ -349,7 +335,7 @@ agents,team,recorded,,counted,column,yes,critic;panel;helper,,label,"which group
 agents,icon,recorded,,counted,column,yes,,,locator,"the definition's SVG icon, drawn in the project-icon system (one colour, solid ink, no strokes); blank on an inline reader"
 agents,path,recorded,,value,column,yes,,,locator,"the file that defines the agent: the definition file for a definition, the skill or prompt file holding the role for an inline reader"
 agents,anchor,recorded,,counted,column,yes,,,value,"for an inline reader, a verbatim phrase from its file that introduces the role; the gate requires the file to still contain it. Blank on a definition, whose file is the agent"
-agents,model,recorded,,counted,column,yes,haiku;sonnet;opus;inherit,,label,"the model the agent runs on, where its source names one. A COPY of the frontmatter on a definition, held to it by the gate; blank where an inline role names only a relative tier"
+agents,model,recorded,,counted,column,yes,haiku;sonnet;opus;inherit;claude-fable-5-2,,label,"the model the agent runs on, where its source names one. A COPY of the frontmatter on a definition, held to it by the gate; blank where an inline role names only a relative tier"
 agents,tools,recorded,,none,column,no,,,value,"the tools a definition is limited to, semicolon-separated, a COPY of its frontmatter held by the gate; blank on an inline reader, which runs with the tools of the agent type it is spawned as"
 agents,preloads,recorded,,none,column,no,,,value,"the skills a definition preloads at startup through its `skills` frontmatter, a COPY held by the gate; this is the agent's backing documentation"
 agents,memory,recorded,,none,column,yes,user;project;local,,label,"a definition's persistent memory scope, a COPY of its `memory` frontmatter: project keeps the memory folder in the repository, where it is reviewed and committed like any file; blank where the agent keeps none"
@@ -419,3 +405,38 @@ boundaries,program,recorded,,counted,column,yes,content;discovery;sessions;align
 boundaries,named_by,recorded,,counted,list,no,text;skill-lab;strategic-writing;local-models;content;discovery;sessions;alignment,,label,each project or program that names the item without holding it
 boundaries,proposed,recorded,,counted,column,yes,text;skill-lab;strategic-writing;local-models;content;discovery;sessions;alignment,,label,the project or program a pending proposal would move the item to
 boundaries,basis,recorded,,counted,column,yes,,,value,where each naming or proposal is stated
+harness-tools,family,recorded,,value,column,yes,built-in;mcp;connector;skill;extension,,label,"where the tool comes from: built into the harness, an MCP server, a connector or app, a skill, or an extension such as a plugin"
+harness-tools,summary,recorded,,counted,column,yes,,,value,"what the tool does, in one line; blank for a tool only our session records name"
+harness-tools,version,recorded,,counted,column,yes,,,value,"for Claude Code, the release whose changelog line dates the row"
+harness-tools,arrived,recorded,,counted,column,yes,,,value,"the date the tool arrived, by the basis given; blank where no source gives one"
+harness-tools,basis,recorded,,counted,column,yes,changelog;changelog-mention;release-notes;repo-history;first-use;docs-only,,label,how the arrival date was found
+harness-tools,evidence,recorded,,counted,column,yes,,,locator,"a link that shows the arrival date: a changelog, a release, a documentation page or a session record"
+harness-tools,first_use,recorded,,counted,column,yes,,,value,the date of the earliest session record in web-tools-private sessions/ whose tools field counts a call to the tool
+harness-tools,first_use_session,recorded,,counted,column,yes,,,value,"that record's short id, which opens pages/session.html#id=<short>"
+harness-limits,subject,recorded,,value,column,yes,,,value,"the tool or layer the limit constrains: a tool name, the proxy, the GitHub proxy, the container or the harness"
+harness-limits,summary,recorded,,value,column,yes,,,value,"what the limit is, with its measured value"
+harness-limits,arrived,recorded,,counted,column,yes,,,value,the date the limit was first recorded
+harness-limits,checked,recorded,,counted,column,yes,,,value,"the date the limit was last observed to hold, or, once retired, last probed"
+harness-limits,retired,recorded,,counted,column,yes,,,value,the date the limit was first observed not to hold; a retired limit keeps its row
+harness-limits,basis,recorded,,counted,column,yes,observed;documented,,label,"how the limit is known: measured in a session, or stated by the platform documentation"
+harness-limits,evidence,recorded,,value,column,yes,,,locator,where the observation is recorded
+harness-limits,prose,recorded,,counted,column,yes,,,locator,"the document that keeps the reasoning, workaround or incident a row cannot hold"
+new-material,merged,recorded,,value,column,yes,,,value,"the date the pull request merged, YYYY-MM-DD, from GitHub"
+new-material,line,recorded,,value,column,yes,,,value,"the pull request guide's ""What this PR does"" sentence, copied at merge; the same on every row of one pull request"
+new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry record in web-tools-private tracker/inquiries/ the change answers; blank where none does
+new-material,look,recorded,,counted,column,yes,,,locator,"a look link to the unit in the app, where one was made; blank otherwise"
+new-material,session,recorded,,value,column,yes,,,label,the Claude Code session id of the pull request's newest Claude-Session trailer
+new-material,confirmed,recorded,,value,column,yes,,,label,the id of the session that kept the row after reading the derived candidates
+hop-addresses,address,recorded,,value,column,yes,,,locator,"a representative address of the shape, relative to the site root: path, query and fragment as handed over, with fixture values that resolve from this checkout and a web-tools-private checkout beside it"
+hop-addresses,provenance,recorded,,value,column,yes,,,value,"what hands the address over: its glyph, the caption or skill that writes it, and whether it is still written or only still lands"
+hop-addresses,redirect,recorded,,value,column,yes,,,label,"when the page leaves its own address: none, never; load, before drawing, from the address alone; data, after reading data the address names; close, only when the reader closes the page's deck"
+hop-addresses,expect_loads,recorded,,value,column,yes,,,value,"the top-level document loads the address should cost, counting the first; the hop script flags a row that costs more"
+hop-addresses,expect_final,recorded,,value,column,yes,,,locator,"where the address should land, relative to the site root; compared on path and query, and on the fragment only when this names one"
+hop-addresses,note,recorded,,counted,column,yes,,,value,"the code that moves the reader, and when it fires; blank where the page never leaves"
+figures,file,recorded,,value,column,yes,,,locator,the file whose code builds the figure
+figures,function,recorded,,value,column,yes,,,value,"the function, getter or template helper in that file that returns or paints the figure"
+figures,view,recorded,,value,column,yes,,,value,"the app address where the figure shows, e.g. ?view=map&tab=growth"
+figures,gloss,recorded,,value,column,yes,,,value,"what the figure's marks stand for, one sentence"
+figures,source,recorded,,value,column,yes,,,value,"what the figure reads: registry or cache paths, semicolon-separated, or literal for constants in the code"
+figures,layout,recorded,,value,column,yes,,,label,"the figure's arrangement, such as scatter, bars, tree, layered, swimlane or overlay-edges; open while the inventory grows"
+figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or hover on a mark navigates, selects or highlights a linked element; no where marks only carry a tooltip or nothing"

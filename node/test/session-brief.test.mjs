@@ -88,6 +88,7 @@ const { window, problems } = makeWindow({
     <div id="lent" x-data="sessionBrief(window.__lent)"></div>
     <div id="cold" x-data="sessionBrief(window.__cold)"></div>
     <div id="stem" x-data="sessionBrief(window.__stem)"></div>
+    <div id="prefix" x-data="sessionBrief(window.__prefix)"></div>
     <div id="unread" x-data="sessionBrief(window.__unread)"></div>
   </body></html>`,
 });
@@ -120,6 +121,9 @@ window.__cold = { id: 'b8fae678', repo: STORE };
 // store's directory listing shows and therefore what a hand-built link tends to
 // carry. Both forms have to land on one record.
 window.__stem = { id: '2026-08-05-b8fae678', repo: STORE };
+// The first characters of the short id, as a link carrying the first eight
+// of a sixteen-character Codex id does: one record starts with them.
+window.__prefix = { id: 'b8fae6', repo: STORE };
 // A row whose record cannot be read. It is the state every slide passes through
 // on its way to loaded, and it is also a real end state: the store is private,
 // so a reader whose token cannot reach it still gets everything the cache knew.
@@ -295,6 +299,12 @@ test('the dated stem resolves to the same record as the bare id', () => {
   // called the id a filename stem while refusing one (2026-09-05).
   assert.equal(stem().path, PATH);
   assert.equal(stem().err, '', 'the stem form is not an error state');
+});
+
+test('a prefix of the short id resolves when one record starts with it', () => {
+  const d = Alpine.$data(window.document.getElementById('prefix'));
+  assert.equal(d.path, PATH);
+  assert.equal(d.err, '');
 });
 
 test('the record is read once, however many mounts ask for it', () => {
@@ -956,9 +966,9 @@ test('marks come from the app\'s estate list, else from each manifest at the pag
   // page each repository's .web-tools.json is read once, without naming a ref,
   // so a preview link's refs= decides which branch's manifest draws.
   const d = lent();
-  const was = { record: d.record, marks: d.marks, shell: window.__shell };
+  const was = { record: d.record, marks: d.marks, shell: window.__app };
   try {
-    window.__shell = { estateRepos: [{ repo: 'me/home', icon: 'ph-house', tone: 'orange' }] };
+    window.__app = { estateRepos: [{ repo: 'me/home', icon: 'ph-house', tone: 'orange' }] };
     window.__manifests = { 'me/mark-cold': { icon: 'ph-lightning', tone: 'yellow', weight: 'fill' } };
     d.record = { ...d.rec, repos: [], attached: ['home', 'mark-cold', 'mark-none'] };
     d.marks = {};
@@ -971,7 +981,7 @@ test('marks come from the app\'s estate list, else from each manifest at the pag
     assert.ok(gets().includes('get:me/mark-cold:.web-tools.json (selection)'), 'read at the selection, not pinned to main');
     assert.equal(d.marks['mark-none'], '', 'a manifest that cannot be read declares nothing');
   } finally {
-    d.record = was.record; d.marks = was.marks; window.__shell = was.shell; delete window.__manifests;
+    d.record = was.record; d.marks = was.marks; window.__app = was.shell; delete window.__manifests;
   }
 });
 
@@ -1275,4 +1285,78 @@ test('the tools panel lists every tool, its failures, and the subagents by task'
   d.record = { ...d.record, calls: d.record.calls.slice(0, 2) };
   assert.equal(d.toolTally.rows[0].failed, 0);
   assert.match(d.toolTally.note, /Which tools failed is not in this record/);
+});
+
+test('a supplied packed record is hydrated before the tools and raw views read it', async () => {
+  const previous = window.SessionEvidence;
+  let decoded = 0;
+  window.SessionEvidence = { async decode(input) {
+    decoded++;
+    assert.ok(input.evidence_encoding);
+    const full = { ...input, calls: [{ name: 'Read', ok: true, arg: 'source.py', body: 'Exact source evidence' }] };
+    delete full.evidence_encoding;
+    return full;
+  } };
+  const { calls, ...plain } = record;
+  window.__packedMount = { record: { ...plain, short: 'packed-reader', calls_total: 1, failures: 0,
+    tools: { Read: 1 }, evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'] } } };
+  const el = window.document.createElement('div');
+  el.setAttribute('x-data', 'sessionBrief(window.__packedMount)');
+  window.document.body.append(el);
+  Alpine.initTree(el);
+  try {
+    await tick(5);
+    const data = Alpine.$data(el);
+    assert.equal(decoded, 1);
+    assert.equal(data.err, '');
+    assert.equal(data.record.calls[0].body, 'Exact source evidence');
+    assert.equal('evidence_encoding' in data.record, false);
+    assert.equal(data.toolTally.rows[0].n, 1);
+    assert.ok(data.rawJson.includes('Exact source evidence'));
+  } finally {
+    window.SessionEvidence = previous;
+    el.remove();
+    delete window.__packedMount;
+  }
+});
+
+test('warming a packed neighbour defers evidence inflation until that session opens', async () => {
+  const previousCodec = window.SessionEvidence;
+  const previousPatch = window.__recordPatch;
+  let decoded = 0;
+  window.SessionEvidence = { async decode(input) {
+    decoded++;
+    const full = { ...input, calls: [{ name: 'Read', ok: true, body: 'Verified neighbouring evidence' }] };
+    delete full.evidence_encoding;
+    return full;
+  } };
+  window.__recordPatch = { evidence_encoding: { format: 'local-evidence-gzip/1', fields: ['calls'] } };
+  window.__warmPackedMount = { repo: 'me/warm-packed', record: { ...record, short: 'warmer' }, warm: [{ path: PATH }] };
+  const first = window.document.createElement('div');
+  first.setAttribute('x-data', 'sessionBrief(window.__warmPackedMount)');
+  window.document.body.append(first);
+  Alpine.initTree(first);
+  let opened;
+  try {
+    await tick(6);
+    assert.equal(decoded, 0);
+    const reads = () => log.filter(value => value === 'get:me/warm-packed:' + PATH).length;
+    assert.equal(reads(), 1);
+    window.__openPackedMount = { repo: 'me/warm-packed', path: PATH };
+    opened = window.document.createElement('div');
+    opened.setAttribute('x-data', 'sessionBrief(window.__openPackedMount)');
+    window.document.body.append(opened);
+    Alpine.initTree(opened);
+    await tick(6);
+    assert.equal(decoded, 1);
+    assert.equal(reads(), 1, 'opening uses the intact warmed archive without another fetch');
+    assert.equal(Alpine.$data(opened).record.calls[0].body, 'Verified neighbouring evidence');
+  } finally {
+    window.SessionEvidence = previousCodec;
+    window.__recordPatch = previousPatch;
+    first.remove();
+    opened?.remove();
+    delete window.__warmPackedMount;
+    delete window.__openPackedMount;
+  }
 });

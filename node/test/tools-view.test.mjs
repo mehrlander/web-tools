@@ -47,7 +47,7 @@ window.GH = class {
     return { text: manifest };
   }
   async req() {
-    if (this.opts.repo === 'mehrlander/budget') {
+    if (this.opts.repo === 'example/budget') {
       return { tree: [
         { type: 'blob', path: 'app/view/app.html' },
         { type: 'blob', path: 'old/scratch.html' },
@@ -60,22 +60,22 @@ window.GH = class {
 };
 
 // The shell's config cache, as loadEstateSidebar leaves it.
-window.__shell = {
+window.__app = {
   appViewsReady: Promise.resolve(),
-  REGISTRY_REPO: 'mehrlander/registry',
+  REGISTRY_REPO: 'example/registry',
   DEFAULT_REPO: 'mehrlander/web-tools',
   estateConfigs: {
-    'mehrlander/registry': { hidden: ['mehrlander/secret'] },
+    'example/registry': { hidden: ['example/secret'] },
     'mehrlander/web-tools': { pages: [{ path: 'pages/doc-growth.html', title: 'Growth', icon: 'ph-chart-line' }] },
-    'mehrlander/budget': { icon: 'ph-scales', group: 'data', pages: [
+    'example/budget': { icon: 'ph-scales', group: 'data', pages: [
       { path: 'app/view/app.html', title: 'Budget', query: 'route=home', order: 1 },
       { path: 'app/view/app.html', title: 'Spend', query: '?route=spend', order: 2 },
       { path: 'standalone.html', title: 'Standalone', note: 'Its own shell.', fullApp: true, order: 3 },
-      { path: 'mehrlander/budget@dev:x.html', title: 'Dev', order: 4 },
+      { path: 'example/budget@dev:x.html', title: 'Dev', order: 4 },
     ] },
-    'mehrlander/secret': { pages: [{ path: 'hidden.html', title: 'Hidden' }] },
+    'example/secret': { pages: [{ path: 'hidden.html', title: 'Hidden' }] },
   },
-  estateRepos: [{ repo: 'mehrlander/budget', icon: 'ph-scales', group: 'data', order: 3 }],
+  estateRepos: [{ repo: 'example/budget', icon: 'ph-scales', group: 'data', order: 3 }],
   resolveHidden(c) { return new Set((c && c.hidden) || []); },
   appViewAddress(v) { return 'frame:' + v.repo + (v.ref ? '@' + v.ref : '') + ':' + v.path + (v.query ? '?' + v.query : ''); },
 };
@@ -125,19 +125,19 @@ test('the utilities join the hub group, take the gallery identity, and defer to 
 
 test('a row previews where the shell would frame it; a full app at its own address', () => {
   const spend = byTitle('Spend');
-  assert.equal(spend.previewUrl, 'frame:mehrlander/budget:app/view/app.html?route=spend');
-  assert.equal(spend.appHref, '?app=mehrlander/budget:app/view/app.html');
+  assert.equal(spend.previewUrl, 'frame:example/budget:app/view/app.html?route=spend');
+  assert.equal(spend.appHref, '?app=example/budget:app/view/app.html');
   const own = byTitle('Standalone');
-  assert.equal(own.previewUrl, 'https://mehrlander.github.io/budget/standalone.html');
+  assert.equal(own.previewUrl, 'https://example.github.io/budget/standalone.html');
   assert.equal(own.appHref, own.ownUrl);
-  assert.equal(own.sourceUrl, 'https://github.com/mehrlander/budget/blob/main/standalone.html');
+  assert.equal(own.sourceUrl, 'https://github.com/example/budget/blob/main/standalone.html');
 });
 
 test('a page pinned to a ref keeps the ref in its preview and its app link; with no shell address it falls back to the toss page', () => {
   const dev = byTitle('Dev');
-  assert.equal(dev.previewUrl, 'frame:mehrlander/budget@dev:x.html');
-  assert.equal(dev.appHref, '?app=mehrlander/budget@dev:x.html');
-  const shell = window.__shell, fn = shell.appViewAddress;
+  assert.equal(dev.previewUrl, 'frame:example/budget@dev:x.html');
+  assert.equal(dev.appHref, '?app=example/budget@dev:x.html');
+  const shell = window.__app, fn = shell.appViewAddress;
   delete shell.appViewAddress;
   try { assert.equal(data.previewUrl('o/r', 'dev', 'p.html', ''), '../pages/toss-render.html#gh=o/r@dev:p.html'); }
   finally { shell.appViewAddress = fn; }
@@ -146,8 +146,8 @@ test('a page pinned to a ref keeps the ref in its preview and its app link; with
 test('groups follow the sidebar order; the filter and the selection move together', () => {
   // No group sorts before 'data'; within a group, order, then the name.
   assert.deepEqual([...data.groups.map(g => g.repo)],
-    ['mehrlander/web-tools', 'other/repo', 'mehrlander/budget']);
-  data.pageRepo = 'mehrlander/budget';
+    ['mehrlander/web-tools', 'other/repo', 'example/budget']);
+  data.pageRepo = 'example/budget';
   assert.deepEqual([...data.flat.map(r => r.title)], ['Budget', 'Spend', 'Standalone', 'Dev']);
   data.sel = byTitle('Budget').key;
   data.step(1);
@@ -162,9 +162,9 @@ test('groups follow the sidebar order; the filter and the selection move togethe
 
 test('the scan lists undeclared pages and skips folders that are not pages', async () => {
   await data.scanUndeclared();
-  assert.deepEqual({ ...data.undeclared }, { 'mehrlander/budget': ['old/scratch.html'] });
+  assert.deepEqual({ ...data.undeclared }, { 'example/budget': ['old/scratch.html'] });
   assert.equal(data.undeclaredTotal, 1);
-  const g = data.groups.find(x => x.repo === 'mehrlander/budget');
+  const g = data.groups.find(x => x.repo === 'example/budget');
   assert.equal(g.declared, 4);
   assert.equal(g.rows.at(-1).undeclared, true);
 });

@@ -2,15 +2,26 @@ using System.Text.Json;
 using WebTools.Desktop;
 
 if (CommandChecks.RunFixture(args)) return;
+if (await GitIsolationChecks.RunFixture(args)) return;
+
+// Production clears these overrides at startup too. Tool hosts may inject them
+// after the launching shell has cleared its own environment.
+GitIsolation.ClearInheritedEnvironment();
 
 var passed = 0;
 void Check(bool condition, string message) {
     if (!condition) throw new Exception(message);
     Console.WriteLine("PASS " + message); passed++;
 }
+if (args.Contains("--git-isolation-only")) {
+    await GitIsolationChecks.Run(Check);
+    Console.WriteLine($"{passed} focused Git environment checks passed.");
+    return;
+}
 if (args.Contains("--sync-health-only")) {
     await SyncHealthChecks.Run(Check);
     await CommandChecks.Run(Check);
+    await GitIsolationChecks.Run(Check);
     WorkerProcessChecks.Run(Check);
     Console.WriteLine($"{passed} focused health, command and process checks passed.");
     return;
@@ -93,12 +104,14 @@ Directory.CreateDirectory(fixture);
 var remote = Path.Combine(fixture, "remote.git");
 var seed = Path.Combine(fixture, "seed");
 var checkout = Path.Combine(fixture, "checkout");
-async Task Git(string directory, params string[] arguments) => await Commands.Text("git", arguments, directory);
+string[] FixtureGitArguments(string[] arguments) => ["-c", "maintenance.auto=false", "-c", "gc.auto=0", .. arguments];
+async Task Git(string directory, params string[] arguments) => await Commands.Text("git", FixtureGitArguments(arguments), directory);
 async Task CommitFixture() {
     await Git(seed, "add", ".");
     await Git(seed, "commit", "-m", "Update desktop fixture\n\nCo-Authored-By: Codex <codex@openai.com>");
     await Git(seed, "push", "--quiet", "origin", "background");
 }
+Exception? fixtureFailure = null;
 try {
     await Git(fixture, "init", "--bare", "--initial-branch=background", remote);
     await Git(fixture, "init", "--initial-branch=background", seed);
@@ -143,7 +156,8 @@ try {
     var statusBefore = await Commands.Text("git", ["status", "--porcelain"], checkout);
     var headBefore = await Commands.Text("git", ["rev-parse", "HEAD"], checkout);
     var healthClock = DateTimeOffset.UtcNow;
-    var reader = new ErrandReader(checkout, () => healthClock);
+    var reader = new ErrandReader(checkout, () => healthClock,
+        (arguments, input, timeout) => Commands.Run("git", FixtureGitArguments(arguments), checkout, input, timeout));
     var live = await reader.Read(seen, force: true);
     Check(live.Connected && live.Errands.Count == 4, "A real Git object read joins all supported assistant records and skips unknown methods.");
     Check(live.Errands.Single(j => j.Id == "codex-1") is { Provider: "Codex", State: "queued" }
@@ -288,16 +302,26 @@ try {
     var missing = await new ErrandReader(Path.Combine(fixture, "missing-checkout")).Read(seen);
     Check(!missing.Connected && missing.Errands.Count == 0 && missing.Notice?.Contains("not found") == true,
         "Missing local configuration is explicit rather than an empty success.");
+} catch (Exception error) {
+    fixtureFailure = error;
+    if (error is CommandFailureException command)
+        Console.Error.WriteLine($"Fixture command failed: {command.Kind}, exit {command.ExitCode}, elapsed {command.ElapsedMilliseconds}ms.");
+    throw;
 } finally {
     var fixtureRoot = Path.GetFullPath(fixture);
     if (Directory.GetParent(fixtureRoot)?.FullName == Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()))) {
-        foreach (var file in Directory.EnumerateFiles(fixtureRoot, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-        Directory.Delete(fixtureRoot, recursive: true);
+        try {
+            foreach (var file in Directory.EnumerateFiles(fixtureRoot, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+            Directory.Delete(fixtureRoot, recursive: true);
+        } catch (Exception cleanup) when (fixtureFailure is not null && cleanup is IOException or UnauthorizedAccessException) {
+            Console.Error.WriteLine($"Fixture cleanup also failed; retained temporary fixture: {fixtureRoot}");
+        }
     }
 }
 SessionChecks.Run(Check);
 WorkerProcessChecks.Run(Check);
 await CommandChecks.Run(Check);
+await GitIsolationChecks.Run(Check);
 await SyncHealthChecks.Run(Check);
 PhoneChecks.Run(Check);
 ContextLinkChecks.Run(Check);

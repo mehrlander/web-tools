@@ -572,8 +572,20 @@ test('fill hands the bounding to the host, and nothing bounds twice', async () =
   const cls = (id) => window.document.getElementById(id)
     .querySelector('iframe').className;
   assert.match(cls('page'), /h-\[60vh\]/, 'unfilled, the frame takes a slice of the viewport');
-  assert.match(cls('filled'), /h-full/, 'filled, it takes the panel');
-  assert.doesNotMatch(cls('filled'), /60vh/);
+  // Filled, it takes the host scroller's visible height, measured: the card
+  // under a scroller has no height for `h-full` to resolve against, and the
+  // frame sat at its 20rem floor, an app laid out in 320px.
+  assert.doesNotMatch(cls('filled'), /60vh|h-full/, 'filled, no class sets its height');
+  {
+    const win = window, f = win.document.getElementById('filled').querySelector('iframe');
+    let host = f.parentElement;
+    host.style.overflowY = 'auto';
+    Object.defineProperty(host, 'clientHeight', { configurable: true, get: () => 749 });
+    const RO = win.ResizeObserver;
+    win.ResizeObserver = class { constructor(cb){ this.cb = cb; } observe(){ this.cb(); } disconnect(){} };
+    try { hostFrame.fitFrame(f); } finally { win.ResizeObserver = RO; }
+    assert.equal(f.style.height, '749px', 'filled, it takes the scroller\'s visible height');
+  }
   hostFrame.setTab(hostFrame.panes[0].id);
   ownFrame.setTab(ownFrame.panes[0].id);
   await tick(2);

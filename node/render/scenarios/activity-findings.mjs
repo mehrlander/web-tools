@@ -23,7 +23,7 @@ export default async (page, ctx) => {
 
   // The same opening as activity-pr-state.mjs: a fake token and the mount
   // flag, with the view already chosen by the query.
-  await page.evaluate(() => { window.TOKEN = 'FAKE'; window.__shell.estateSeen = true; });
+  await page.evaluate(() => { window.TOKEN = 'FAKE'; window.__app.estateSeen = true; });
   await page.waitForTimeout(600);
   const inject = () => page.evaluate(({ notes, repos, rows, scope }) => {
     const d = window.Alpine.$data(document.querySelector('[x-data="estate()"]'));
