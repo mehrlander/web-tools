@@ -87,7 +87,9 @@ test('the launcher raises two drop ears that light under the pointer', async () 
     await until(() => ['open', 'stage'].every(k => shown(ear(k))));
     assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'two ears');
     assert.deepEqual(['stage', 'open'].map(k => ear(k).querySelector('[data-fab-drop-label]').textContent.trim()), ['Stage', 'Open'], 'one-word labels');
-    assert.deepEqual(['stage', 'open'].map(k => !!ear(k).getAttribute('aria-label') && ear(k).getAttribute('title') === ear(k).getAttribute('aria-label')), [true, true], 'each named by title and aria-label');
+    // Named by aria-label and its visible label; no native title (html-style
+    // rule 10), which a drag in flight never shows anyway.
+    assert.deepEqual(['stage', 'open'].map(k => !!ear(k).getAttribute('aria-label') && ear(k).getAttribute('title') === null), [true, true], 'each named by aria-label, with no native title');
     assert.ok(ear('stage').querySelector('i.ph-tray-arrow-down') && ear('open').querySelector('i.ph-arrow-square-in'));
     const back = host.querySelector('[data-fab-drop-wheel] > [data-fab-drop=""]');
     assert.doesNotMatch(back.className, /bg-/, 'the hit area behind the ears has no backing');

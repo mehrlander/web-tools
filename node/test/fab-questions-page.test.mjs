@@ -53,7 +53,8 @@ test('the Questions page draws the newest questions, linking each to its turn', 
     const link = rows[0].querySelector('[data-fab-question-link]');
     assert.equal(link.getAttribute('href'), TURN, 'the question links to its turn');
     assert.match(link.textContent, /Did a repo move\?/);
-    assert.equal(link.querySelector('span').getAttribute('title'), 'Did a repo move? Is that the problem?', 'the whole text on hover');
+    assert.equal(link.querySelector('span').dataset.titleTip, 'Did a repo move? Is that the problem?', 'the whole text in a title-tip, not a native title (html-style rule 10)');
+    assert.equal(link.querySelector('span').getAttribute('title'), null);
     const hits = [...rows[0].querySelectorAll('[data-fab-question-hit]')];
     assert.deepEqual(hits.map(h => h.dataset.kind), ['session'], 'the turn hit is the row link, not a row of its own');
     assert.match(hits[0].textContent, /Search standing session/);

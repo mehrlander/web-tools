@@ -90,3 +90,93 @@ test('without a token the Finds page says so and reads nothing', async () => {
     assert.match(host.querySelector('[data-fab-finds]').textContent, /Save a GitHub token to read the finds: they are in a private repository\./);
   } finally { host.remove(); }
 });
+
+// A row's provenance (the owner, 2026-12-08: "show where it came from ...
+// icon flare that would go on the item"): the kind of each hit, where the
+// answer stands, live or backfilled, and a 💬 to the session it was asked
+// in. The quote mark opens a panel-tip with the owner's own words, and no
+// part of the page carries a native title.
+const ASKED = [
+  { id: 'f-ask', text: 'Acronyms session', cue: 'The **acronyms** session', created_at: ago(30), session: '5b1e176c', backfill: true, found: 'landed',
+    ask: 'I recently had a session looking at acronyms. Can you find it?', asked: { title: 'Branch-Tracking Toss Render Links' },
+    hits: [hit('session', 'https://mehrlander.github.io/web-tools/pages/session.html#id=71b7ac2a', 'Acronym session'),
+           hit('pr', 'https://github.com/mehrlander/web-tools/pull/823', 'Blog'), hit('pr', 'https://github.com/mehrlander/web-tools/pull/824', 'Blog 2')] },
+  { id: 'f-live', text: 'CEM forum', created_at: ago(10), session: 'a5dce315', found: 'open', ask: 'Find the CEM forum session.',
+    asked: { title: 'Search improvements', standing: 'Search' }, hits: [hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map')] },
+];
+const read = async (d, items) => {
+  d._savedToken = () => 'token';
+  window.GH = window.GH || function GH(o) { Object.assign(this, o); };
+  d._age = () => '5m';
+  window.Lists.read = async () => ({ header: {}, items });
+  d.openFloor('finds');
+  await tick(3); await new Promise(r => setTimeout(r, 30));
+};
+
+test('a Finds row shows its provenance as flair, and its panel-tip the owner\'s own words', async () => {
+  const { host, d } = await mount();
+  try {
+    await read(d, ASKED);
+    const rows = [...host.querySelectorAll('[data-fab-find]')];
+    const [live, back] = rows;
+    assert.equal(back.dataset.fabFind, 'f-ask');
+    assert.deepEqual([...back.querySelectorAll('[data-fab-find-kind]')].map(k => k.dataset.fabFindKind + ':' + k.dataset.titleTip),
+      ['session:1 session', 'pr:2 PRs'], 'one mark per kind of hit, with a count');
+    assert.equal(back.querySelector('[data-fab-find-found]').dataset.found, 'landed');
+    assert.equal(back.querySelector('[data-fab-find-origin]').dataset.origin, 'backfill');
+    assert.equal(live.querySelector('[data-fab-find-origin]').style.display, 'none', 'a live find, the usual case, wears no mark');
+    const s = back.querySelector('[data-fab-find-session]');
+    assert.equal(s.textContent, '💬');
+    assert.match(s.getAttribute('href'), /pages\/session\.html#id=5b1e176c$/, 'the session it was asked in');
+    assert.equal(s.dataset.titleTip, 'Asked in Branch-Tracking Toss Render Links');
+    assert.equal(live.querySelector('[data-fab-find-session]').dataset.titleTip, 'Asked in Search standing session: Search improvements');
+    assert.equal(host.querySelectorAll('[data-fab-floor-page="finds"] [title]').length, 0, 'no native title on the page');
+
+    window.PanelTip = window.PanelTip || { closeHTML: () => '<button data-wt-panel-tip-close>✕</button>', wire: () => ({ detach() {} }) };
+    back.querySelector('[data-fab-find-ask]').click();
+    await tick(3); await new Promise(r => setTimeout(r, 10)); await tick(2);
+    assert.equal(d.findTip && d.findTip.id, 'f-ask');
+    assert.equal(d.findTip.pinned, true, 'a tap pins it');
+    const tip = window.document.querySelector('[data-fab-find-tip]');
+    assert.notEqual(tip.style.display, 'none');
+    assert.equal(tip.querySelector('[data-part="ask"]').textContent, '“I recently had a session looking at acronyms. Can you find it?”', 'the owner\'s words, verbatim');
+    assert.match(tip.querySelector('[data-part="asked-in"]').textContent, /Asked in Branch-Tracking Toss Render Links/);
+    assert.match(tip.querySelector('[data-part="origin"]').textContent, /Backfilled/);
+    assert.equal(tip.querySelectorAll('[data-part="hits"] a').length, 3, 'every hit');
+    back.querySelector('[data-fab-find-ask]').click(); await tick(2);
+    assert.equal(d.findTip, null, 'a second tap closes it');
+  } finally { host.remove(); }
+});
+
+// The owner's rule (2026-12-08): a floor link keeps the reader in the app.
+// In the app, a link the app's resolver places opens through its router; a
+// link it does not place opens in a new tab; a modified click is the
+// browser's.
+test('a floor link opens in the app where the app has a place for it', async () => {
+  const { host, d } = await mount();
+  const was = window.__app, wasOpen = window.open;
+  const opened = [], routed = [];
+  window.open = (u) => { opened.push(u); };
+  window.__app = {
+    linkRoute: (u) => /github\.com\/mehrlander\/[^/]+\/pull\//.test(u) ? { kind: 'app', href: '/app/?app=x#pr', here: true }
+      : /mehrlander\.github\.io/.test(u) ? { kind: 'app', href: '/app/?x', here: true } : null,
+    openLinkRoute: (r) => { routed.push(r.href); },
+  };
+  try {
+    await read(d, ASKED);
+    const back = host.querySelector('[data-fab-find="f-ask"]');
+    const pr = back.querySelector('[data-fab-find-hit][data-kind="pr"]');
+    assert.equal(pr.getAttribute('target'), null, 'no target=_blank');
+    assert.equal(pr.dataset.fabStays, 'yes');
+    pr.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    assert.deepEqual(routed, ['/app/?app=x#pr'], 'a pull request opens its branch page in the app');
+    back.querySelector('[data-fab-find-session]').dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    assert.equal(routed.length, 2, 'the session page opens in the app');
+    d.floorLink(null, 'https://example.com/x');
+    assert.deepEqual(opened, ['https://example.com/x'], 'a link the app does not place opens in a new tab');
+    const ev = new window.MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true });
+    pr.dispatchEvent(ev);
+    assert.equal(routed.length, 2, 'a modified click is left to the browser');
+    assert.equal(ev.defaultPrevented, false);
+  } finally { window.__app = was; window.open = wasOpen; host.remove(); }
+});
