@@ -189,7 +189,7 @@ node/render/scenarios/estate-surfaces-embed.mjs,"the Surfaces view rendering a k
 node/render/scenarios/estate-unfiled.mjs,,node/render/scenarios,99,driver,,no,no,no
 node/render/scenarios/fab-bottom-tabs.mjs,,node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/fab-console-cost.mjs,,node/render/scenarios,70,driver,,no,no,no
-node/render/scenarios/fab-docs-route.mjs,,node/render/scenarios,74,driver,,no,no,no
+node/render/scenarios/fab-docs-route.mjs,,node/render/scenarios,83,driver,,no,no,no
 node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot controls and preview output,node/render/scenarios,93,driver,,no,no,no
 node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scenarios,31,driver,,no,yes,no
 node/render/scenarios/fab-floor-pills.mjs,,node/render/scenarios,71,driver,,no,no,no

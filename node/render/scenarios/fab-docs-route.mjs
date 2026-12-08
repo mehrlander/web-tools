@@ -7,10 +7,12 @@
 //     --touch --script node/render/scenarios/fab-docs-route.mjs
 //
 // The harness has no token, so this sets the Docs view's list as the panel
-// would read it (_docsIdx) and one open pull request on docs/docs that
-// changes docs/fab.md and docs/APP.md, the first held by a call and the
-// second listed only. It taps the docs/APP.md row and checks that the app
-// routed to the Docs view in place, with no reload, the panel still up, and
+// would read it (_docsIdx), one open pull request on docs/docs that changes
+// docs/fab.md (held by a call) and docs/APP.md (listed, not held), and one
+// merged pull request that changed docs/CONVERSATION.md (listed). The open
+// branch's unheld docs/APP.md must plan the file view at its branch. It taps
+// the merged docs/CONVERSATION.md row and checks that the app routed to the
+// Docs view, read only, in place, with no reload, the panel still up, and
 // that Back returned. HELD=1 taps the held docs/fab.md row instead.
 // FAB_DOCS_SHOTS saves list.png and docs.png.
 
@@ -35,23 +37,30 @@ export default async function (page) {
     d.loadRecent = async () => {}; d.loadNews = async () => {}; d.loadCalls = async () => {};
     d.loadTopics = async () => {}; d.loadStanding = async () => {}; d._labelsFill = async () => {};
     d._docsRouteLoad = async () => d._docsIdx;
-    d.recentError = ''; d.recentAt = Date.now(); d.mergedAt = Date.now(); d.mergedChanges = [];
+    d.recentError = ''; d.recentAt = Date.now(); d.mergedAt = Date.now();
+    d.mergedChanges = [{ pr: 'mehrlander/web-tools#1900', repo: 'mehrlander/web-tools', number: 1900, walk: '',
+      at: new Date(Date.now() - 3 * 3600000).toISOString(),
+      targets: [{ id: 'doc:mehrlander/web-tools:docs/CONVERSATION.md', kind: 'doc', repo: 'mehrlander/web-tools', path: 'docs/CONVERSATION.md' }] }];
     d._recentRepos = { 'mehrlander/web-tools': { openPRs: [{ number: 1930, head: 'docs/docs', title: 'Docs held: docs',
       updatedAt: at, sessions: [], pages: [] }] } };
     d._recentFiles = { ['mehrlander/web-tools#1930@' + at]: ['docs/fab.md', 'docs/APP.md'] };
     d._docsIdx = { held: new Map([['mehrlander/web-tools:docs/fab.md', '8263d4f0-fab-new-page-search']]),
-                   listed: new Set(['mehrlander/web-tools:docs/fab.md', 'mehrlander/web-tools:docs/APP.md']) };
+                   listed: new Set(['mehrlander/web-tools:docs/fab.md', 'mehrlander/web-tools:docs/APP.md', 'mehrlander/web-tools:docs/CONVERSATION.md']) };
     d._docsIdxAt = Date.now();
     d.recentPlans = {}; d._recentBuild(); await d._recentPlan();
     d.openFloor('new');
     await new Promise(r => setTimeout(r, 900));
-    return { rows: d.pageRows.map(r => r.path + ':' + (d.recentPlans[r.key] || {}).open) };
+    const plans = {};
+    for (const r of d.pageRows) plans[r.state + ':' + r.path] = (await d._planOf({ key: r.key, repo: r.repo, branch: r.branch, path: r.path })).open;
+    return { plans };
   });
-  console.log('docs route rows:', JSON.stringify(out));
+  console.log('docs route plans:', JSON.stringify(out));
+  const want = { 'open:docs/fab.md': 'docs', 'open:docs/APP.md': 'file', 'main:docs/CONVERSATION.md': 'docs' };
+  for (const [k, v] of Object.entries(want)) if (out.plans[k] !== v) throw new Error(k + ' plans ' + out.plans[k] + ', not ' + v);
   if (dir) await page.screenshot({ path: path.join(dir, 'list.png') });
   const before = await page.evaluate(() => location.search);
-  const want = held ? 'docs/fab.md' : 'docs/APP.md';
-  await page.locator('[data-fab-floor-page="new"] [data-fab-page-pill]', { hasText: new RegExp('^\\s*' + want.replace('.', '\\.') + '\\s*$') }).click();
+  const tap = held ? 'docs/fab.md' : 'docs/CONVERSATION.md';
+  await page.locator('[data-fab-floor-page="new"] [data-fab-page-pill]', { hasText: new RegExp('^\\s*' + tap.replace('.', '\\.') + '\\s*$') }).click();
   await page.waitForTimeout(2500);
   const after = await page.evaluate(() => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
@@ -59,7 +68,7 @@ export default async function (page) {
              files: !!document.querySelector('[data-view="files"]:not([hidden])') };
   });
   console.log('docs route tap:', JSON.stringify(after));
-  const item = held ? '8263d4f0-fab-new-page-search' : 'doc:mehrlander/web-tools:docs/APP.md';
+  const item = held ? '8263d4f0-fab-new-page-search' : 'doc:mehrlander/web-tools:docs/CONVERSATION.md';
   if (after.view !== 'docs' || !after.search.includes('item=' + item)) throw new Error('the tap did not open the Docs view at ' + item + ': ' + JSON.stringify(after));
   if (!after.kept) throw new Error('the tap reloaded the app');
   if (after.bottom !== 'new') throw new Error('the floor panel left its page: ' + after.bottom);

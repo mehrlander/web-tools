@@ -99,9 +99,10 @@ const Alpine = await startAlpine(window, [
 ]);
 
 // What GitHub's search finds merged in each repo, and what each changed.
-// #1860 reaches the Docs view and the Branch page; #1779 the Branch page too,
-// but earlier; #1900, which no headline cites, the Standing page; the
-// registry's #262 no page, with a Walkthrough in its guide; #1743 and #1
+// #1860 reaches the Docs view, the Branch page and the document docs/fab.md;
+// #1779 the Branch page too, but earlier; #1900, which no headline cites, the
+// Standing page; the registry's #262 no page and no document (a data file the
+// Docs view does not list), with a Walkthrough in its guide; #1743 and #1
 // neither, so they are left out.
 const guide = (walk) => '[//]: # (guide)\n\n## What this PR does\nX.\n👁️‍🗨️ [Walkthrough](' + walk + ')\n[//]: # (/guide)\n';
 const SEARCH = {
@@ -121,7 +122,7 @@ const FILES = {
   'mehrlander/web-tools#1860': ['lib/alpineComponents/docs-view.js', 'pages/branch.html', 'docs/fab.md', 'dist/app.js'],
   'mehrlander/web-tools#1779': ['pages/branch.html'],
   'mehrlander/web-tools#1743': ['python/progress-digest.py'],
-  'mehrlander/web-tools-private#262': ['progress/README.md'],
+  'mehrlander/web-tools-private#262': ['progress/daily.json'],
   'mehrlander/web-tools#1': [],
 };
 // A fake GH that answers the registry's headlines and reviews and the
@@ -194,11 +195,13 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     const page = host.querySelector('[data-fab-floor-page="new"]');
     const rows = [...page.querySelectorAll('[data-fab-page-row]')];
     assert.deepEqual([...d.pageRows.map(r => r.id)],
-      ['mehrlander/web-tools:pages/standing.html', 'view:docs', 'mehrlander/web-tools:pages/branch.html', 'walk:mehrlander/web-tools-private#262'],
-      'a merged pull request no headline cites still makes a row; a page two changed is one row, under the newer; a change with no page and a walkthrough is one row');
-    assert.equal(rows.length, 4);
+      ['mehrlander/web-tools:pages/standing.html', 'view:docs', 'mehrlander/web-tools:pages/branch.html', 'mehrlander/web-tools:docs/fab.md', 'walk:mehrlander/web-tools-private#262'],
+      'a merged pull request no headline cites still makes a row; a page two changed is one row, under the newer; a merged document is a row; a change with no page and a walkthrough is one row');
+    assert.equal(rows.length, 5);
+    assert.equal(d.pageRows[3].kind, 'doc', 'a merged Markdown file is a document row');
+    assert.ok(!d.pageRows.some(r => r.path === 'dist/app.js'), 'a generated file is not');
     assert.equal(d.pagesLeft, 2, 'the two changes with neither a page nor a walkthrough are counted, not shown');
-    assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main', 'main']);
+    assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main', 'main', 'main']);
     assert.equal(d.pageRows[0].at, '2026-12-07T09:00:00Z', 'a merged row\'s time is the search\'s merged_at');
     assert.equal(rows[0].querySelector('[data-fab-page-pill]').textContent.trim(), 'pages/standing.html', 'a page with no declared title says its path');
     assert.equal(rows[0].querySelector('[data-fab-page-headline]').style.display, 'none', 'no headline cites #1900, so it has no line');
@@ -208,7 +211,7 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     const line = rows[1].querySelector('[data-fab-page-headline]');
     assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline rides under the page');
     assert.match(line.className, /\btruncate\b/); assert.match(line.className, /text-base-content\/50/);
-    assert.equal(rows[3].querySelector('[data-fab-page-headline]').textContent, 'A progress digest by day.', 'code ticks drop from the muted line');
+    assert.equal(rows[4].querySelector('[data-fab-page-headline]').textContent, 'A progress digest by day.', 'code ticks drop from the muted line');
     assert.equal(page.querySelectorAll('[data-fab-news-row], [data-fab-news-program]').length, 0, 'no headline is a row any more');
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
@@ -305,7 +308,7 @@ test('the merged rows come from the search alone: with no headline at all, every
     stubMerged(d);
     d.loadNews = async () => { d.newsList = []; d.newsAt = Date.now(); };
     await d.loadPages(true);
-    assert.equal(d.pageRows.length, 4);
+    assert.equal(d.pageRows.length, 5);
     assert.ok(d.pageRows.every(r => !r.headline), 'no line without a headline');
   } finally { host.remove(); }
 });
@@ -385,7 +388,7 @@ test('without a token the New page says why it is empty', async () => {
 });
 
 // ── A Markdown row opens in the Docs view ─────────────────────────────────
-test('a Markdown row opens in the Docs view: a held document at its call, any other listed one read only, and only an unlisted one in the file view', async () => {
+test('a Markdown row opens in the Docs view: a held document at its call on any branch, any other listed one read only on main; an unheld one on an open branch, or one the list lacks, in the file view', async () => {
   const { host, d } = await mount();
   const pushed = [];
   const push = window.history.pushState.bind(window.history);
@@ -424,6 +427,9 @@ test('a Markdown row opens in the Docs view: a held document at its call, any ot
     assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed call or another kind does not hold it');
     assert.equal(listed.where, 'the Docs view, read only');
     assert.equal((await plan('mehrlander/budget-drs', 'docs/plan.md')).item, 'doc:mehrlander/budget-drs:docs/plan.md', 'another repo by the document index');
+    const branch = await plan('mehrlander/web-tools', 'docs/APP.md', 'claude/x');
+    assert.equal(branch.open, 'file', 'an unheld document on an open branch shows the branch\'s change, in the file view');
+    assert.equal(branch.where, "the app's file view at claude/x");
     assert.equal((await plan('mehrlander/web-tools', 'notes/scratch.md')).open, 'file', 'a document the list lacks falls to the file view');
     assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file', 'a data file is not a document');
     // The tap routes in place, the panel staying, and the tip says where.
@@ -437,10 +443,15 @@ test('a Markdown row opens in the Docs view: a held document at its call, any ot
     assert.match(pushed.at(-1), /\?view=docs&item=doc:mehrlander\/web-tools:docs\/APP\.md$/);
     d.recentPlans = { 'main:mehrlander/web-tools:docs/fab.md': held };
     assert.match(d.pageWhere(row), /^Opens in the Docs view's held reader/);
-    // The fallback is counted over the rows shown.
-    d.mergedChanges = [{ pr: 'mehrlander/web-tools#5', repo: 'mehrlander/web-tools', number: 5, at: '2026-12-07T10:00:00Z', walk: '', targets: [] }];
+    // The fallback is counted over the rows on main: an open branch's
+    // unheld row goes to the file view by rule.
+    const targets = d._mergedTargets('mehrlander/web-tools', ['notes/scratch.md', 'docs/APP.md', 'data/b.csv', 'docs/docs.csv'], { routes: [] }, window.RecentRenders);
+    assert.deepEqual([...targets.map(t => t.kind + ':' + t.path)], ['doc:notes/scratch.md', 'doc:docs/APP.md'],
+      'a merged PR\'s Markdown makes rows; a data file the Docs list lacks, and a generated file, do not');
+    d.mergedChanges = [{ pr: 'mehrlander/web-tools#5', repo: 'mehrlander/web-tools', number: 5, at: '2026-12-07T10:00:00Z', walk: '', targets }];
     d._recentRepos = { 'mehrlander/web-tools': { openPRs: [{ number: 9, head: 'claude/x', updatedAt: '2026-12-07T11:00:00Z', pages: [] }] } };
-    d._recentFiles = { 'mehrlander/web-tools#9@2026-12-07T11:00:00Z': ['docs/fab.md', 'notes/scratch.md'] };
-    assert.equal(d.docsFallback, 1, 'one Markdown row the Docs list lacks');
+    d._recentFiles = { 'mehrlander/web-tools#9@2026-12-07T11:00:00Z': ['docs/fab.md', 'notes/other.md'] };
+    assert.equal(d.docsFallback, 1, 'notes/scratch.md on main is the one row the Docs list lacks');
+    assert.equal(d.pageRows.filter(r => r.path === 'docs/APP.md').length, 1);
   } finally { host.remove(); delete window.__app; delete window.UserCalls; window.history.pushState = push; }
 });
