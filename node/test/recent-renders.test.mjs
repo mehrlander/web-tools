@@ -155,6 +155,11 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   d.recentCards = [...d.recentCards, { ...d.recentCards[0], number: 77, updatedAt: new Date(Date.now() - 134000).toISOString() }];
   d.clockNow = Date.now(); await tick(2);
   assert.match(clock.querySelector('[data-fab-push-age]').textContent.trim(), /^2m 1[34]s$/);
+  // A hover tip says what the age is and that a tap opens more (the owner,
+  // 2026-12-08: the icon and age alone did not say).
+  const latest = d.recentCards.find(c => c.number === 77);
+  assert.match(clock.querySelector('[data-fab-push-age]').getAttribute('data-title-tip'),
+    new RegExp('^Newest push, 2 min 1[34] s ago: ' + latest.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\. Tap for details\\.$'));
   const ring = host.querySelector('[data-fab-recent-ring]');
   assert.ok(ring && !ring.classList.contains('invisible'), 'the ring shows on the Recent view');
   assert.ok(+ring.querySelector('[role=progressbar]').getAttribute('aria-valuenow') > 90, 'nearly full just after a read');
