@@ -60,17 +60,15 @@ test('a page’s mark pad tucks the launcher into its corner, and a tap brings i
   } finally { host.remove(); }
 });
 
-test('the ring\'s Hide tucks the launcher into the corner on any page, until the handle brings it back', async () => {
+test('hiding tucks the launcher into the corner on any page, until the handle brings it back; the ring has no Hide (owner, 2026-12-07)', async () => {
   const { d, host } = await mountFab();
   const pad = shown => window.dispatchEvent(new window.CustomEvent('mark-pad', { detail: { shown } }));
   try {
     d.openRadial(); await tick(2);
-    const row = host.querySelector('[data-fab-radial-item="hide"]');
-    assert.ok(row, 'the ring offers Hide');
-    assert.equal(row.getAttribute('aria-label'), 'Hide in the corner', 'a circle named for what it does');
-    row.click(); await tick(2);
-    assert.equal(d.radial, false, 'the circle puts the ring away');
-    assert.equal(d.tuckNow, true, 'and tucks the launcher with no pad on the page');
+    assert.equal(host.querySelector('[data-fab-radial-item="hide"]'), null, 'the ring offers no Hide');
+    d.closeRadial(); await tick(2);
+    d.hide(); await tick(2);   // what a drag into the corner runs
+    assert.equal(d.tuckNow, true, 'hiding tucks the launcher with no pad on the page');
     pad(true); pad(false); await tick(2);
     assert.equal(d.tuckNow, true, 'a pad coming and going leaves it hidden');
     host.querySelector('[data-fab-tab]').click(); await tick(2);

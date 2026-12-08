@@ -33,6 +33,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { installTrafficMeter } from './gh-traffic.mjs';
 import { repoRoot as root } from './repo-root.mjs';
 
 const REGISTRY = 'mehrlander/web-tools-private';
@@ -82,6 +83,14 @@ for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/kits/csv.js',
   new Function('window', readFileSync(path.join(root, file), 'utf8'))(win);
 }
 const { ActivityCrawl: C, BranchStatus: B, RepoActivityCache: A, RepoConfigCache: CC, RepoChecks, CrawlRuns, FileIndex: FI, DocIndex: DI, ContentIndex: CI } = win;
+
+const meter = installTrafficMeter({
+  caller: 'activity-crawl',
+  GH,
+  etagCachePath: process.env.GH_ETAG_CACHE || '',
+  tallyOutPath: process.env.GH_TALLY_OUT || '',
+});
+process.once('exit', () => meter.finish());
 
 // ── The preflight the header explains ───────────────────────────────────────
 {

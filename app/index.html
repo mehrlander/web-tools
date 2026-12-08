@@ -2737,6 +2737,57 @@ function catalogThumbPath(repo, path, query){
   return 'thumbs/' + repo + '/' + String(path).replace(/\.html?$/, '') + (slug ? '@' + slug : '') + '.png';
 }
 
+// A cached shot as a data URL, or '' when the cache holds none. ONE TREE READ
+// AND THE NEW BLOBS ONLY, the user-calls list's pattern (lib/kits/user-calls.js):
+// the registry's thumbs/ tree names every shot and its blob sha in one request,
+// so a tile with no shot costs nothing (it used to cost a 404), and each image
+// is kept in this browser's IndexedDB under its sha and fetched only when the
+// sha is new. Measured 2026-12-07: the two gallery instances read about 155
+// thumbs by path through the contents API on every boot, over half of an
+// arrival's requests, at a time the 5,000-an-hour limit was being hit.
+// The tree is read once a page; storage that cannot open degrades to a fetch.
+const ThumbCache = (() => {
+  let index = null, dbp = null;
+  const DB = 'web-tools-thumbs', STORE = 'png';
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const idb = async (mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction(STORE, mode), out = fn(t.objectStore(STORE));
+      t.oncomplete = () => res(out.result ?? out); t.onerror = t.onabort = () => rej(t.error);
+    });
+  };
+  const reg = () => new window.GH({ token: window.TOKEN, repo: 'mehrlander/web-tools-private', ref: 'main' });
+  const shas = () => index || (index = reg().req('git/trees/main:thumbs?recursive=1').then(t => {
+    const m = new Map((t?.tree || []).filter(e => e.type === 'blob').map(e => ['thumbs/' + e.path, e.sha]));
+    // Drop images no longer in the tree, so the store holds one tree's worth.
+    const keep = new Set(m.values());
+    idb('readwrite', s => { const k = s.getAllKeys(); k.onsuccess = () => k.result.forEach(x => keep.has(x) || s.delete(x)); return {}; }).catch(() => {});
+    return m;
+  }).catch(e => { index = null; throw e; }));
+  async function src(rel){
+    const sha = (await shas()).get(rel);
+    if (!sha) return '';
+    try { const hit = await idb('readonly', s => s.get(sha)); if (typeof hit === 'string') return hit; } catch {}
+    const b = await reg().req('git/blobs/' + sha);
+    const url = b?.content ? 'data:image/png;base64,' + b.content.replace(/\s/g, '') : '';
+    if (url) idb('readwrite', s => s.put(url, sha)).catch(() => {});
+    return url;
+  }
+  // Run `fn` once `el` is on screen: a gallery behind x-show never intersects,
+  // so a hidden one reads nothing until it is opened.
+  function whenShown(el, fn){
+    if (!el || typeof IntersectionObserver === 'undefined') return fn();
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); fn(); } });
+    io.observe(el);
+  }
+  return { src, whenShown };
+})();
+
 // Project icon files already asked for, so a render that wants one asks once
 // (projectIconSrc). Outside the shell's data because it is bookkeeping no view
 // draws, and a reactive copy would re-run every binding that consulted it.
@@ -3262,8 +3313,9 @@ function app(){ return {
     } finally { this.newBusy = false; }
   },
   // ── What newly works: the floor panel's New page, opened on its own ─────
-  // While a headline (kits/headlines.js) waits for acknowledgement, the app
-  // opens the FAB's floor panel on its New page once per load. A reload in
+  // While a headline (kits/headlines.js) on a row of the FAB's New page
+  // waits for acknowledgement, the app opens the floor panel on that page
+  // once per load. A reload in
   // the same tab with the same lines waiting does not open it again
   // (sessionStorage); a new visit, or a new line, does. It leaves a panel
   // already up alone, and does nothing without a token or in a framed full app.
@@ -3283,7 +3335,8 @@ function app(){ return {
     if (!this.hasToken() || this.fullAppFramed) return;
     if (!await waitFor(() => this._fabData()?.loadNews, 15000)) return;
     const fab = this._fabData();
-    await fab.loadNews();
+    if (typeof fab.loadPages === 'function') await fab.loadPages(); else await fab.loadNews();
+    if (fab._mergedP) await fab._mergedP;
     const sig = fab.newsOpen.map(h => h.key).sort().join('|');
     if (!sig) return;
     try { if (sessionStorage.getItem(this.NEWS_NOTICED) === sig) return; sessionStorage.setItem(this.NEWS_NOTICED, sig); } catch {}
@@ -4681,22 +4734,13 @@ function app(){ return {
   // repo (the registry itself, which is the store) and because a published
   // record is addressed by a blob sha, so a pass re-reads only what moved.
   //
-  // Cost, measured against the store as of 2026-08-05: one trees call, then one
-  // blob read per stale record. Cold that is ~40 reads; warm it is the day's
-  // handful plus the live session's own record, which is republished on every
-  // Stop and so is always stale by design.
-  //
-  // Throttled shorter than the activity crawl and longer than nothing, since
-  // sessions accrue while you are not looking. See lib/kits/repo-sessions-cache.js
-  // and web-tools-private/sessions/README.md.
-  //
-  // 15 MINUTES, down from 3 hours. This crawl never had the activity crawl's
-  // problem: it is incremental by blob sha, so a pass over a store where
-  // nothing moved is ONE tree read and no blob reads at all. The old 3 hours
-  // was set to sit beneath a 12-hour sibling rather than to ration anything
-  // here, and with the sibling at 30 minutes it had no reason left to be long.
-  // Records land continuously (the live session's own record rewrites on every
-  // Stop), so this is the cache that most rewards being asked often.
+  // The browser runs this crawl only on Refresh. The Gemini daemon and the
+  // Actions job keep the cache current (node/sessions-crawl.mjs, reading blobs
+  // from a local clone), and an arrival reads what they committed: see
+  // refreshSessionsCache. The cost that ended the arrival crawl, measured on
+  // 2026-12-07: a store of 2,271 records and 820 shard files (851 MB), where a
+  // moving sharded record is reread whole, and standing sessions keep several
+  // such records moving at all times.
   SESSIONS_FETCH_POOL: 6,        // record blobs read at once
   SESSIONS_MAX_FETCH: 120,       // records read per crawl; the rest wait for the next
   _sessionsCheckKey: 'wt:sessionsCacheCheckedAt',
@@ -4715,11 +4759,22 @@ function app(){ return {
     // the same cache race each other into a 409 on the registry branch. A
     // second call joins the crawl in flight instead.
     if (this._sessionsCrawl) return this._sessionsCrawl;
+    // An arrival never crawls. The Gemini daemon and the Actions job rebuild
+    // state/sessions.json from a local clone every 15 to 30 minutes, so a
+    // browser crawl only repeats their work, and with standing sessions
+    // rewriting their records the listing moves on nearly every arrival: each
+    // pass reread every shard of the moving records, hundreds of megabytes,
+    // enough to crash Safari on a phone. Unforced, the answer is the cache as
+    // committed, which the caller confirms with one directory listing. Refresh
+    // still forces a crawl, because a tap has to mean go and look.
+    //
+    // Stamped, because that confirmation is this pass's check: unstamped, the
+    // freshness rule would read every arrival as a check that never ran and
+    // come due again at once. A failed confirmation still reports as failed,
+    // since noteCheck also requires the result to carry no error.
     if (!force){
-      try {
-        const last = +localStorage.getItem(this._sessionsCheckKey) || 0;
-        if (Date.now() - last < this.CRAWL_FLOOR_MS) return { skipped: true };
-      } catch {}
+      try { localStorage.setItem(this._sessionsCheckKey, String(Date.now())); } catch {}
+      return { skipped: true, reason: 'the daemon keeps this cache; an arrival reads it' };
     }
     this._sessionsCrawl = this._crawlSessions(force);
     try { return await this._sessionsCrawl; } finally { this._sessionsCrawl = null; }
@@ -5715,12 +5770,9 @@ function app(){ return {
     if (this.projectTab !== 'pages') return;
     const want = this.projectPages.filter(pg => pg.thumb && !(pg.thumb in this.projectPageThumbs));
     if (!want.length || !this.hasToken() || !window.GH) return;
-    const reg = new window.GH({ token: window.TOKEN, repo: this.REGISTRY_REPO, ref: 'main' });
     for (const pg of want) {
       this.projectPageThumbs[pg.thumb] = '';
-      reg.req('contents/' + pg.thumb + '?ref=main').then(d => {
-        if (d && d.content) this.projectPageThumbs[pg.thumb] = 'data:image/png;base64,' + d.content.replace(/\s/g, '');
-      }).catch(() => {});
+      ThumbCache.src(pg.thumb).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; }).catch(() => {});
     }
   },
   // ── Board: the tracker board as a navigable surface ───────────────────────
@@ -8514,7 +8566,14 @@ function app(){ return {
   // bfcache restore (`pageshow` with `persisted`) brings the page back with no
   // boot at all, so it consults the rule as well.
   wireRevisit(){
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.ensureFresh('return'); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        clearTimeout(this._freshTimer);
+        window.__jobDisarm?.('fresh');
+        return;
+      }
+      this.ensureFresh('return');
+    });
     window.addEventListener('pageshow', (e) => { if (e.persisted) this.ensureFresh('return'); });
     const tick = setInterval(() => { this.clock = Date.now(); }, 60 * 1000);
     tick?.unref?.();
@@ -10290,9 +10349,8 @@ function app(){ return {
     }, this.dockMenuRow];
   },
   // The Dock row: one label and an icon button per orientation, the shape of
-  // a contributed row's `buttons` (fab.js). `place: 'radial'` puts it on the
-  // launcher's tap ring rather than its long-press menu, one circle per
-  // button, since docking is about where things stand. Closed, it docks
+  // a contributed row's `buttons` (fab.js), in the launcher's long-press
+  // menu (the owner took it off the tap ring on 2026-12-07). Closed, it docks
   // what is showing (dockTarget); open, the label closes whatever is docked
   // and the buttons move it. The pressed button is the orientation in force,
   // and a tap on it closes the dock, as a pressed toggle turns off. Beside is
@@ -10312,7 +10370,6 @@ function app(){ return {
       };
     };
     return {
-      place: 'radial',
       label: open ? 'Undock' : 'Dock',
       icon: open ? 'ph-x-square' : 'ph-columns',
       title: open ? 'Close the ' + t + ' dock' : 'Dock ' + t + ' beside or below the view',
@@ -10331,9 +10388,11 @@ function app(){ return {
   // sidebar has a view of its own to offer: the app's sidebar is navigation
   // for the main view, and the launcher's tabs have no body that mounts in
   // the dock.
+  DOCK_OF_FLOOR: { new: 'recent' },
   get dockTarget(){
     const fab = this._fabData();
-    const now = fab && fab.bottom, last = fab && fab.bottomLast;
+    const as = (k) => this.DOCK_OF_FLOOR[k] || k;
+    const now = fab && as(fab.bottom), last = fab && as(fab.bottomLast);
     if (now && this.DOCKS[now]) return { key: now, query: '', floor: true };
     if (last && this.DOCKS[last]) return { key: last, query: '' };
     return { key: 'front', query: '' };
@@ -10371,8 +10430,9 @@ function app(){ return {
   //   mount(host)         builds the body into host; false while not ready
   //
   // Front and Recent are the rows. Their bodies are fab.js's FRONT_BODY and
-  // RECENT_BODY, bound to the launcher's state, so the launcher's tabs of
-  // the same names read the same rows. The Dock row docks what is showing
+  // PAGES_BODY, bound to the launcher's state, so the launcher's Front
+  // sections and its New page read the same rows. The floor panel's New
+  // page docks as Recent (DOCK_OF_FLOOR). The Dock row docks what is showing
   // (dockTarget). Opening or
   // closing the dock replaces the history entry, as setHeader does, so Back
   // returns to the previous view.
@@ -10413,17 +10473,21 @@ function app(){ return {
         return true;
       },
     },
+    // The FAB's New page, one row per page (fab.js PAGES_BODY). Its key
+    // stays `recent`, the Renders page's, so a ?dock=recent address made
+    // before the two pages merged still opens it.
     recent: {
-      title: 'Renders', icon: 'ph-clock-counter-clockwise',
+      title: 'New', icon: 'ph-sparkle',
       mount(host){
         const fab = this._fabData();
-        if (!fab || typeof fab.recentBody !== 'string') return false;
+        if (!fab || typeof fab.pagesBody !== 'string') return false;
         const box = document.createElement('div');
-        box.innerHTML = fab.recentBody;
+        box.className = '@container';
+        box.innerHTML = fab.pagesBody;
         Alpine.addScopeToNode(box, fab);
         Alpine.mutateDom(() => host.replaceChildren(box));
         Alpine.initTree(box);
-        fab.loadRecent();
+        fab.loadPages();
         return true;
       },
     },
@@ -11105,8 +11169,9 @@ function gallery(){
             view: app ? 'shot' : 'live', source: '', shotMissing: app,
           };
         });
-        await this.loadThumbs(items);
+        // Assigned first, so the thumbs land through the reactive copy.
         this.groups = [{ label: '', top: 'main', items }];
+        this.loadThumbs(this.groups[0].items);
       }
       this.loaded = true;
     },
@@ -11121,18 +11186,14 @@ function gallery(){
     async loadThumbs(items){
       const shell = window.__app;
       if (!shell?.hasToken?.() || !window.GH) return;
-      const reg = new window.GH({ token: window.TOKEN, repo: shell.REGISTRY_REPO, ref: 'main' });
-      await Promise.all(items.map(async it => {
-        const rel = it.shot || catalogThumbPath(it.repo, it.path, it.query);
+      // Read once this gallery is on screen (ThumbCache.whenShown), and through
+      // the shared cache: one tree read, then only the images not yet stored.
+      ThumbCache.whenShown(this.$el, () => Promise.all(items.map(async it => {
         try {
-          const data = await reg.req('contents/' + rel + '?ref=main');
-          if (data && data.content) {
-            it.thumb = 'data:image/png;base64,' + data.content.replace(/\s/g, '');
-            it.view = 'shot';
-            it.shotMissing = false;
-          }
-        } catch { /* 404: no cached shot, keep the live default */ }
-      }));
+          const url = await ThumbCache.src(it.shot || catalogThumbPath(it.repo, it.path, it.query));
+          if (url) { it.thumb = url; it.view = 'shot'; it.shotMissing = false; }
+        } catch { /* unreadable: keep the live default */ }
+      })));
     },
 
     syncUrl(){
