@@ -180,6 +180,7 @@ the link-dense text twin of the visual index above.
 | `base64-render-engine` | Base64 Render Engine | [view](https://mehrlander.github.io/web-tools/pages/scratch/base64-render-engine.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/base64-render-engine.html) |
 | `define-test` | x-define — isolated test | [view](https://mehrlander.github.io/web-tools/pages/scratch/define-test.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/define-test.html) |
 | `demo-spacex` | SpaceX Viewer Demo | [view](https://mehrlander.github.io/web-tools/pages/scratch/demo-spacex.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/demo-spacex.html) |
+| `drag-probe` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe.html) |
 | `fab-sidebar-test` | FAB sidebar test | [view](https://mehrlander.github.io/web-tools/pages/scratch/fab-sidebar-test.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/fab-sidebar-test.html) |
 | `haptics-probe` | Haptics probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/haptics-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/haptics-probe.html) |
 | `review-proto` | Review · styling prototype | [view](https://mehrlander.github.io/web-tools/pages/scratch/review-proto.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/review-proto.html) |

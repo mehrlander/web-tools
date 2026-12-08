@@ -96,6 +96,15 @@ jobs:
         with:
           node-version: '22'
 
+      # Persist ETag validators across workflow runs so unchanged GETs return
+      # 304 Not Modified without spending the hourly REST allowance.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gh-etags.json
+          key: activity-cache-etags-${{ github.run_id }}
+          restore-keys: |
+            activity-cache-etags-
+
       # No install step, deliberately: the runner uses node's own fetch and the
       # repo's own lib/, so there is nothing to resolve and nothing that can
       # resolve differently than it did yesterday.
@@ -111,6 +120,7 @@ jobs:
           # first cut and two is the shape to land on.
           GH_TOKEN: ${{ secrets.ESTATE_CRAWL_TOKEN }}
           GH_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          GH_ETAG_CACHE: ${{ runner.temp }}/gh-etags.json
           # Untrusted input reaches the script through the environment and is
           # validated there, never interpolated into this shell.
           DISPATCH_REPO: ${{ github.event.client_payload.repo }}
@@ -145,6 +155,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.ESTATE_CRAWL_TOKEN }}
           GH_WRITE_TOKEN: ${{ secrets.REGISTRY_WRITE_TOKEN }}
+          GH_ETAG_CACHE: ${{ runner.temp }}/gh-etags.json
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ -z "$GH_WRITE_TOKEN$GH_TOKEN" ]; then

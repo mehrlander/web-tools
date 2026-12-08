@@ -6,8 +6,9 @@
 // critic as line ranges, the changes between runs worked out from the texts
 // the critic read with a rewrap counted apart as reflow, a quote held to the
 // text it quotes, each change linked to the trips it answers, and `add`
-// refusing a call whose wording the last run never read or a finding no one
-// answered, and mapping each run's edits onto the call's.
+// refusing a call whose wording the last run never read, a finding no one
+// answered, or an existing web-tools document held off its folder branch, and
+// mapping each run's edits onto the call's.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -456,4 +457,33 @@ test('add follows an edit whose wording moved to another paragraph to the edit i
   assert.deepEqual(out.review.runs.map((r) => r.edits), [[{ lines: [1, 1], edit: 1 }], [{ lines: [1, 1], edit: 1 }], [{ lines: [5, 5], edit: 1 }]],
     'the base blocks the early spans replace are not the edit\'s, but their text became it');
   assert.equal(out.review.runs.some((r) => 'text' in r), false);
+});
+
+test('add holds a call on a web-tools document, new or existing, to its folder branch', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'review-store-'));
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+  git(tmp, 'clone', '-q', 'origin.git', 'store');
+  const dir = path.join(tmp, 'store');
+  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
+  mkdirSync(path.join(dir, 'user-calls'));
+  writeFileSync(path.join(dir, 'user-calls', '.keep'), '');
+  git(dir, 'add', '.'); git(dir, 'commit', '-qm', 'init'); git(dir, 'push', '-q', 'origin', 'main');
+  const add = (slug, file) => spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(dir, 'user-calls')],
+    { env: { ...ENV, CLAUDE_PROJECT_DIR: tmp }, encoding: 'utf8', input: JSON.stringify({ ...CALL({ runs: [PASS] }), slug, file }) });
+  const filed = (slug) => git(dir, 'ls-tree', '--name-only', 'origin/main', 'user-calls/').includes(`a710e806-${slug}.json`);
+
+  for (const [slug, doc] of [['off', 'x.md'], ['new', 'new.md']]) {
+    const r = add(slug, `mehrlander/web-tools@claude/some-work:docs/forms/${doc}`);
+    assert.equal(r.status, 1, `docs/forms/${doc} off its folder branch`);
+    assert.match(r.stderr, new RegExp(`docs/forms/${doc.replace('.', '\\.')} are held on its folder branch, docs/docs\\.forms, not claude/some-work`));
+  }
+  git(dir, 'fetch', '-q');
+  assert.ok(!['off', 'new'].some(filed), 'nothing filed');
+
+  let r = add('home', 'mehrlander/web-tools@docs/docs.forms:docs/forms/x.md');
+  assert.equal(r.status, 0, r.stderr);
+  r = add('elsewhere', 'o/r@claude/some-work:docs/forms/x.md');
+  assert.equal(r.status, 0, 'another repo is not held to folder branches: ' + r.stderr);
+  git(dir, 'fetch', '-q');
+  assert.ok(['home', 'elsewhere'].every(filed));
 });

@@ -2640,7 +2640,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
               data-dock-close data-title-tip="Close the dock" aria-label="Close the dock">
         <i class="ph ph-x text-base"></i></button>
     </div>
-    <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-32"></div>
+    <div x-show="!dockDef?.frame" data-dock-body class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2"></div>
     <div x-show="dockDef?.frame" class="flex-1 min-h-0">
       <template x-if="dockDef?.frame">
         <iframe :src="_dockSrc" @load="dockFrameLoad($el)" data-dock-frame class="w-full h-full border-0 bg-base-100" :title="dockDef?.title"></iframe>
@@ -3262,8 +3262,9 @@ function app(){ return {
     } finally { this.newBusy = false; }
   },
   // ── What newly works: the floor panel's New page, opened on its own ─────
-  // While a headline (kits/headlines.js) waits for acknowledgement, the app
-  // opens the FAB's floor panel on its New page once per load. A reload in
+  // While a headline (kits/headlines.js) on a row of the FAB's New page
+  // waits for acknowledgement, the app opens the floor panel on that page
+  // once per load. A reload in
   // the same tab with the same lines waiting does not open it again
   // (sessionStorage); a new visit, or a new line, does. It leaves a panel
   // already up alone, and does nothing without a token or in a framed full app.
@@ -3283,7 +3284,8 @@ function app(){ return {
     if (!this.hasToken() || this.fullAppFramed) return;
     if (!await waitFor(() => this._fabData()?.loadNews, 15000)) return;
     const fab = this._fabData();
-    await fab.loadNews();
+    if (typeof fab.loadPages === 'function') await fab.loadPages(); else await fab.loadNews();
+    if (fab._mergedP) await fab._mergedP;
     const sig = fab.newsOpen.map(h => h.key).sort().join('|');
     if (!sig) return;
     try { if (sessionStorage.getItem(this.NEWS_NOTICED) === sig) return; sessionStorage.setItem(this.NEWS_NOTICED, sig); } catch {}
@@ -8514,7 +8516,14 @@ function app(){ return {
   // bfcache restore (`pageshow` with `persisted`) brings the page back with no
   // boot at all, so it consults the rule as well.
   wireRevisit(){
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.ensureFresh('return'); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        clearTimeout(this._freshTimer);
+        window.__jobDisarm?.('fresh');
+        return;
+      }
+      this.ensureFresh('return');
+    });
     window.addEventListener('pageshow', (e) => { if (e.persisted) this.ensureFresh('return'); });
     const tick = setInterval(() => { this.clock = Date.now(); }, 60 * 1000);
     tick?.unref?.();
@@ -10290,9 +10299,8 @@ function app(){ return {
     }, this.dockMenuRow];
   },
   // The Dock row: one label and an icon button per orientation, the shape of
-  // a contributed row's `buttons` (fab.js). `place: 'radial'` puts it on the
-  // launcher's tap ring rather than its long-press menu, one circle per
-  // button, since docking is about where things stand. Closed, it docks
+  // a contributed row's `buttons` (fab.js), in the launcher's long-press
+  // menu (the owner took it off the tap ring on 2026-12-07). Closed, it docks
   // what is showing (dockTarget); open, the label closes whatever is docked
   // and the buttons move it. The pressed button is the orientation in force,
   // and a tap on it closes the dock, as a pressed toggle turns off. Beside is
@@ -10312,7 +10320,6 @@ function app(){ return {
       };
     };
     return {
-      place: 'radial',
       label: open ? 'Undock' : 'Dock',
       icon: open ? 'ph-x-square' : 'ph-columns',
       title: open ? 'Close the ' + t + ' dock' : 'Dock ' + t + ' beside or below the view',
@@ -10331,9 +10338,11 @@ function app(){ return {
   // sidebar has a view of its own to offer: the app's sidebar is navigation
   // for the main view, and the launcher's tabs have no body that mounts in
   // the dock.
+  DOCK_OF_FLOOR: { new: 'recent' },
   get dockTarget(){
     const fab = this._fabData();
-    const now = fab && fab.bottom, last = fab && fab.bottomLast;
+    const as = (k) => this.DOCK_OF_FLOOR[k] || k;
+    const now = fab && as(fab.bottom), last = fab && as(fab.bottomLast);
     if (now && this.DOCKS[now]) return { key: now, query: '', floor: true };
     if (last && this.DOCKS[last]) return { key: last, query: '' };
     return { key: 'front', query: '' };
@@ -10371,8 +10380,9 @@ function app(){ return {
   //   mount(host)         builds the body into host; false while not ready
   //
   // Front and Recent are the rows. Their bodies are fab.js's FRONT_BODY and
-  // RECENT_BODY, bound to the launcher's state, so the launcher's tabs of
-  // the same names read the same rows. The Dock row docks what is showing
+  // PAGES_BODY, bound to the launcher's state, so the launcher's Front
+  // sections and its New page read the same rows. The floor panel's New
+  // page docks as Recent (DOCK_OF_FLOOR). The Dock row docks what is showing
   // (dockTarget). Opening or
   // closing the dock replaces the history entry, as setHeader does, so Back
   // returns to the previous view.
@@ -10404,9 +10414,7 @@ function app(){ return {
         const fab = this._fabData();
         if (!fab || typeof fab.frontBody !== 'string') return false;
         const box = document.createElement('div');
-        // pb-32 keeps the last rows clear of the launcher at its home
-        // (fab.js HOME, 62px in, so its top 118px up).
-        box.className = '@container pb-32';
+        box.className = '@container';
         box.innerHTML = fab.frontBody;
         Alpine.addScopeToNode(box, fab);
         Alpine.mutateDom(() => host.replaceChildren(box));
@@ -10415,17 +10423,21 @@ function app(){ return {
         return true;
       },
     },
+    // The FAB's New page, one row per page (fab.js PAGES_BODY). Its key
+    // stays `recent`, the Renders page's, so a ?dock=recent address made
+    // before the two pages merged still opens it.
     recent: {
-      title: 'Renders', icon: 'ph-clock-counter-clockwise',
+      title: 'New', icon: 'ph-sparkle',
       mount(host){
         const fab = this._fabData();
-        if (!fab || typeof fab.recentBody !== 'string') return false;
+        if (!fab || typeof fab.pagesBody !== 'string') return false;
         const box = document.createElement('div');
-        box.innerHTML = fab.recentBody;
+        box.className = '@container';
+        box.innerHTML = fab.pagesBody;
         Alpine.addScopeToNode(box, fab);
         Alpine.mutateDom(() => host.replaceChildren(box));
         Alpine.initTree(box);
-        fab.loadRecent();
+        fab.loadPages();
         return true;
       },
     },
