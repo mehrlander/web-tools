@@ -176,6 +176,7 @@ node/render/scenarios/diff-tool-roots.mjs,the browse panel's root list over a st
 node/render/scenarios/diff-tool-sources.mjs,the Sources tab with the normalization strip open and two prose drafts loaded,node/render/scenarios,25,driver,,no,no,no
 node/render/scenarios/docs-held-doc.mjs,,node/render/scenarios,61,driver,node/render/scenarios/docs-unified.mjs,no,no,no
 node/render/scenarios/docs-unified.mjs,,node/render/scenarios,51,driver,,no,no,no
+node/render/scenarios/drag-wheel.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/entities-stub.mjs,"pages/entities.html against the committed index, token-free",node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/estate-card-demo.mjs,screenshot driver: render the estate's Repos grid with seeded entries,node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/estate-crawl-progress.mjs,"Branches or Sessions mid-crawl: the pane seeded, then the shell's progress slot written by hand",node/render/scenarios,61,driver,,no,no,no
