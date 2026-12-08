@@ -5,8 +5,8 @@
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
-2 arrive in every session's context, 17 are named by CLAUDE.md,
-29 by a skill, 43 by a page or component. The remaining 53 are
+2 arrive in every session's context, 18 are named by CLAUDE.md,
+28 by a skill, 44 by a page or component. The remaining 53 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -30,6 +30,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`doc-growth.md`](doc-growth.md) *(orphan)* — the doc-growth chart: what it plots, how to generate its data file for a repo, and what makes the chart misleading
 - [`docs.csv`](docs.csv) — the documentation registry: what each file under docs/ is, on four axes
 - [`estate-span.md`](estate-span.md) *(measured)* — what the hub knows about the rest of the estate: the outbound/inbound asymmetry, the three shapes a governed area takes, and the 2026-08-20 measurement behind the span column
+- [`figures.csv`](figures.csv) — the app's figures: each diagram and chart the Web Tools app draws, the code that builds it and what it reads
 - [`harness.csv`](harness.csv) — the harness registry: every script under node/, python/ and the platform folders (.githooks/, .github/workflows/, .claude/, skills/hooks/), its role, and how it is invoked
 - [`harness-limits.csv`](harness-limits.csv) — every limit observed in an assistant harness environment, with when it was recorded, last checked and retired
 - [`harness-tools.csv`](harness-tools.csv) — every tool each assistant harness offers the model, with the date it arrived and how that date was found

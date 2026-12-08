@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="call-buster agent">
+  <title>call-buster agent</title>
+  <desc>A stack of three cards with the top one ticked off, for the agent that finds which queued questions evidence already answers. Drawn on the project icons' box and rules (home's projects/*/icon.svg): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#475569">
+    <rect x="3" y="24" width="20" height="3.5" rx="0.8"/>
+    <rect x="3" y="18" width="20" height="3.5" rx="0.8"/>
+    <g transform="rotate(-45 23 10)">
+      <rect x="17" y="10" width="3.5" height="7" rx="0.8" transform="translate(0 -3.5)"/>
+      <rect x="17" y="13.5" width="14" height="3.5" rx="0.8" transform="translate(0 -3.5)"/>
+    </g>
+  </g>
+</svg>

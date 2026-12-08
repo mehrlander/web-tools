@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, appendFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, appendFileSync, renameSync, rmSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -69,9 +69,9 @@ function scratch({ archive = true } = {}) {
   // test that runs twice over different entries gives each run its own session.
   // A run passes no prompt unless it gives one, so that it neither counts an
   // owner's message nor names what started a turn.
-  const run = (entries, payload = {}, env = {}) => {
+  const run = (entries, payload = {}, env = {}, hook = HOOK) => {
     if (entries) writeFileSync(transcript, entries.join('\n') + '\n');
-    return execFileSync('python3', [HOOK], {
+    return execFileSync('python3', [hook], {
       input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', transcript_path: transcript,
         session_id: SESSION, cwd: root, ...payload }),
       env: { ...ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '', SESSION_RENDER_LINKS_NO_GH: '1',
@@ -464,6 +464,26 @@ test('🌿 counts the branches ahead of main, links their deck, and leaves out o
     assert.equal(deck(4), DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell'), 'a commit since the merge brings it back');
     writeFileSync(cache, '{not json');
     assert.equal(deck(5), DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell'), 'an unreadable cache counts every branch');
+  } finally { s.done(); }
+});
+
+// The installed plugin is a copy of skills/ alone, so python/ is not beside
+// the hook there; the mark comes from a session checkout that holds the script.
+test('🌿 in the installed plugin layout reads session-render-links.py from a checkout', () => {
+  const s = scratch();
+  try {
+    const plugin = path.join(s.dir, 'plugin', 'hooks');
+    cpSync(path.dirname(HOOK), plugin, { recursive: true });
+    const hook = path.join(plugin, path.basename(HOOK));
+    const entries = [typed('one'), reply(50_000)];
+    const deck = (i) => caption(s.run(entries, { session_id: 'plugin-' + i }, {}, hook)).match(/\[🌿\d+\]\([^)]*\)/)?.[0];
+    const app = checkout(s.root, 'app');
+    app.commit('work', 1);
+    assert.equal(deck(0), undefined, 'no checkout holds the script: no mark');
+    mkdirSync(path.join(app.repo, 'python'), { recursive: true });
+    for (const f of ['session-render-links.py', 'web_tools_workspace_paths.py'])
+      cpSync(path.join(repoRoot, 'python', f), path.join(app.repo, 'python', f));
+    assert.equal(deck(1), DECK('acme/app@claude/work'), 'a checkout holds it: the mark');
   } finally { s.done(); }
 });
 

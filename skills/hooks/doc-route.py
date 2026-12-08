@@ -37,7 +37,8 @@ and the output says so, so a failed read never widens what can be edited.
 VERDICTS, and the exit status each gives:
   not-doc    0  not documentation
   ok         0  the branch holds PATH, or is PATH's folder branch
-  new        0  PATH is not on the default branch and no other branch holds it
+  new        1  PATH is not on the default branch and no other branch holds it; add
+                it on its folder branch
   unstaged   1  no branch holds PATH; stage it on its folder branch
   main       1  the branch is the default branch, or HEAD is detached
   elsewhere  1  another branch holds PATH
@@ -62,6 +63,9 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import pr_cache  # noqa: E402
 FOLDER_PREFIX = "docs/"
 STAGING_PREFIXES = (FOLDER_PREFIX,)
 STAGING_REFS = tuple("refs/remotes/origin/" + p for p in STAGING_PREFIXES)
@@ -244,6 +248,10 @@ class Checkout:
         say. Asked once per branch per run."""
         if branch in self._prs:
             return self._prs[branch]
+        cached = pr_cache.get(self.repo, branch) if self.repo else None
+        if cached is not None:
+            self._prs[branch] = cached["open"]
+            return cached["open"]
         owner = self.repo.split("/")[0]
         q = (f"repos/{self.repo}/pulls?state=open&per_page=1&head="
              + urllib.parse.quote(f"{owner}:{branch}", safe=""))
@@ -258,6 +266,8 @@ class Checkout:
                 found = json.loads(r.stdout) if r.returncode == 0 else None
                 if isinstance(found, list):
                     state = bool(found)
+                    num = found[0].get("number") if found and isinstance(found[0], dict) else None
+                    pr_cache.put(self.repo, branch, is_open=state, number=num)
                 else:
                     why = (r.stderr.strip().splitlines() or ["gh api failed"])[-1]
             except (OSError, ValueError, subprocess.TimeoutExpired) as e:
@@ -338,10 +348,10 @@ def route(co, rel, branch=None, staged=False):
     elif branch in holders or branch == here:
         verdict, target = "ok", branch
     elif not co.on_default(rel):
-        verdict, target = "new", branch
+        verdict, target = "new", here
     else:
         verdict, target = "unstaged", here
-    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "unstaged") else 0)
+    r.update(verdict=verdict, target=target, exit=1 if verdict in ("main", "elsewhere", "double", "unstaged", "new") else 0)
     return r
 
 
@@ -350,12 +360,12 @@ def where_line(r):
     held = ", ".join(sorted(r["holders"]))
     return {
         "ok": f"Edit it here, on {b}.",
-        "new": f"It is new, so it stays on {b}, the branch of the work it belongs to.",
+        "new": f"It is new. Add it on {t}, its folder's branch, rather than on {b}.",
         "unstaged": f"No branch holds it yet. Stage the edit on {t}, its folder's branch, rather than on {b}.",
         "main": f"Do not edit it on {b}. Edit it on {t}.",
         "elsewhere": f"{t} already holds it. Edit it there, not on {b}; edits accumulate on that branch until it merges.",
         "double": f"More than one branch holds it ({held}). Add no edit until the owner names the one to keep.",
-    }[v] + (f" ({REVIEW})" if v in ("unstaged", "main", "elsewhere", "double") else "") + (
+    }[v] + (f" ({REVIEW})" if v in ("unstaged", "new", "main", "elsewhere", "double") else "") + (
         f" Holders may be unseen ({'; '.join(r['blind'])}), so this verdict was reached blind."
         if r.get("blind") else "")
 

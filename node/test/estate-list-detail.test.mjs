@@ -534,8 +534,8 @@ test('a reply is written from the card, under the note it answers', async () => 
   await until(() => card.querySelector('form input'), 'the reply form under the note');
   assert.equal(doc.activeElement, card.querySelector('form input'), 'a form the reader opened takes focus');
   await until(() => SCROLLED.at(-1) === card.querySelector('form'), 'the form to be brought into view');
-  assert.match(card.querySelector('form').className, /max-sm:scroll-mb-\[calc\(var\(--fab-bottom,1\.5rem\)\+4rem\)\]/,
-    'clear of the floating panel button, which sits where a form at the end of the card opens');
+  assert.doesNotMatch(card.querySelector('form').className, /fab-bottom/,
+    "no margin kept for the floating panel button (the owner's rule, 2026-12-07: the launcher may cover a page, which keeps no room for it)");
   type(card.querySelector('form input'), 'agreed');
   card.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await until(() => JSON.parse(FILES[NOTES].trim().split('\n').at(-1)).text === 'agreed', 'the reply to be saved');
@@ -581,9 +581,8 @@ test('a reply being typed survives the card moving, and its form stays open', as
 
 // What the phone layout rests on, as far as markup can say it; the pixels are
 // measured headless. Without these a card's links wrap to three rows, its
-// icon controls are 24 to 32px targets at a third of the text's tone, and the
-// floating panel button covers a card's last lines.
-test('a card keeps its links to one row, its icon controls thumb-sized on touch, and room under its end', async () => {
+// icon controls are 24 to 32px targets at a third of the text's tone.
+test('a card keeps its links to one row, its icon controls thumb-sized on touch, and no room for the launcher', async () => {
   await open('note', 'n4');
   const card = cardOf('note', 'n4');
   const links = card.querySelector('[data-part="links"]');
@@ -591,7 +590,7 @@ test('a card keeps its links to one row, its icon controls thumb-sized on touch,
   assert.match(links.firstElementChild.className, /flex-nowrap.*overflow-x-auto/, 'a single row, scrolled sideways');
   assert.equal(links.firstElementChild.querySelectorAll('a').length, 2);
   assert.equal(links.lastElementChild.getAttribute('aria-label'), 'Show only the notes about this');
-  assert.match(card.className, /max-sm:pb-\[calc\(var\(--fab-bottom,1\.5rem\)\+4rem\)\]/, "the note dock's own clearance of the button");
+  assert.doesNotMatch(card.className, /fab-bottom/, "no padding kept for the launcher (the owner's rule, 2026-12-07: the launcher may cover a page, which keeps no room for it)");
 
   await open('snag', 'a-count-off-by-one');
   const snag = cardOf('snag', 'a-count-off-by-one');
@@ -676,11 +675,9 @@ test("the head row's door opens the cards full screen at the card in view, and c
   await shown('snag', 'a-third-thing');
 });
 
-// The floating panel button paints above everything at the bottom right,
-// where the takeover's footer puts its next arrow. Without this the arrow is
-// under the button on a phone, and the band left for the button shows the
-// foot of the card under the takeover.
-test('the takeover stops short of the floating panel button while it is open, and gives the room back', async () => {
+// The takeover reaches the window's foot whether or not the floating panel
+// button is mounted (the owner's rule, 2026-12-07: the launcher may cover a page, which keeps no room for it), and a page's own --deck-bottom is left as it was.
+test('the takeover keeps no room for the floating panel button, and leaves the page its own bottom edge', async () => {
   const frame = doc.documentElement.style, room = () => frame.getPropertyValue('--deck-bottom');
   await open('snag', 'a-door-left-open');
   await door('snag', 1);
@@ -694,20 +691,20 @@ test('the takeover stops short of the floating panel button while it is open, an
   mount.innerHTML = '<div x-data="fab()"></div>';
   doc.body.append(mount);
   await door('snag', 1);
-  assert.equal(room(), 'calc(var(--fab-bottom, 1.5rem) + 4rem)', "the band the button's own note dock leaves");
+  assert.equal(room(), '', 'a button on the page, still nothing reserved');
   await until(() => snagRoot().className.includes('[:root:not([data-deck-pane=dock])_&]:invisible'),
     'the list and strip under it to go out of sight, unless the takeover is docked beside them');
   click(overlay().querySelector('[aria-label="Close"]'));
   await closed();
-  assert.equal(room(), '', 'given back on close');
+  assert.equal(room(), '', 'nothing on close either');
   await until(() => !snagRoot().className.includes('invisible'), 'the list and strip back in sight');
 
   frame.setProperty('--deck-bottom', '12px');
   await door('snag', 1);
-  assert.equal(room(), 'calc(var(--fab-bottom, 1.5rem) + 4rem)');
+  assert.equal(room(), '12px', "the page's own bottom edge, untouched while the takeover is open");
   await go('note');
   await closed();
-  assert.equal(room(), '12px', "a takeover let go by a change of tab puts back what the page had");
+  assert.equal(room(), '12px', 'and after a change of tab lets it go');
   frame.removeProperty('--deck-bottom');
   mount.remove();
   await go('snag');
