@@ -125,4 +125,13 @@ test('Recently landed narrows the merged search to PRs whose files include the p
   assert.equal(items.length, 2);
   assert.match(items[1].textContent, /Moves the ring/, 'the guide line stands for the title');
   assert.ok(items[1].querySelector('a[href*="look=abc"]'), 'a walkthrough link where the guide names one');
+
+  // A busy page: the newest FLOOR_LANDED show, the rest behind one line.
+  d.mergedChanges = Array.from({ length: 9 }, (_, i) => ({ pr: 'o/r#' + (20 + i), repo: 'o/r', number: 20 + i, at: iso(i), title: 'T' + i, walk: '', paths: ['app/index.html'] }));
+  await tick(3);
+  assert.equal(host.querySelectorAll('[data-fab-floor-landed]').length, d.FLOOR_LANDED);
+  const all = host.querySelector('[data-fab-floor-landed-more]');
+  assert.match(all.textContent, /Show all 9/);
+  all.click(); await tick(3);
+  assert.equal(host.querySelectorAll('[data-fab-floor-landed]').length, 9);
 });
