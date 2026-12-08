@@ -2814,13 +2814,14 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // was first published at, so an old ?tab= link still lands where it pointed.
 // The Docs group lands on Growth: its Inventory, once ?tab=docs, is the Docs
 // view's Documents tab since 2026-12-06, and parseUrl sends the old address there.
-const MAP_TABS = ['overview', 'reach', 'research', 'harness', 'model', 'growth', 'data', 'watch'];
-const MAP_SUBVIEWS = ['aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'policy', 'themes', 'glossary', 'comments', 'categories', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'growth', 'data', 'watch'];
+const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'policy', 'themes', 'glossary', 'comments', 'categories', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
-// the Overview, every address with its sentence. Reach held it until
-// 2026-10-12, when the sentences left the tops of the tabs for one front door.
-const MAP_HOME = 'overview';
+// the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
+// Reach held it until 2026-10-12, then Contents, every address with its
+// sentence, until Structure took the front of the Overview.
+const MAP_HOME = 'structure';
 // The Map subviews' own sub-addresses (lib/alpineComponents/map.js,
 // syncCtxAddress, syncSetAddress, syncGrowthAddress, syncPolicyAddress and
 // syncPeeveAddress), each key with the tab it belongs to: Context's grouping,

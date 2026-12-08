@@ -76,7 +76,7 @@ const MAP_ROUTES = [...routeKeys('MAP_TABS'), ...routeKeys('MAP_SUBVIEWS')];
 // Data on 2026-10-29, and Programs moved from Harness to Overview on
 // 2026-11-01.
 const GROUPS = [
-  ['Overview', [['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
+  ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
   ['Reach', [['reach', 'Routes'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
@@ -122,6 +122,8 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // (inquiry doc-release-u24wev, phase 1a), and Docs lands on Growth.
   // 2026-12-08: Figures joins Browser, every diagram and chart the app
   // draws (docs/figures.csv), for inquiry diagram-kit-o08dnw.
+  // 2026-12-08: Structure leads Overview, the app as an org chart, for
+  // inquiry app-structure-089kht; the tab and a bare ?view=map land on it.
   assert.equal(TABS.length, 8, 'eight top-level tabs, Overview first and Reach second');
   assert.deepEqual(TABS.map(t => t.n), GROUPS.map(([n]) => n), 'the tabs, by label, in strip order');
   assert.deepEqual(SUBVIEW_GROUPS.map(g => [TABS.find(t => t.k === g.parent)?.n, g.options]), GROUPS,
