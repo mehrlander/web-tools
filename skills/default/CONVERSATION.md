@@ -80,7 +80,7 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   🌿 [Open the branch](<branch URL>)
   ```
 
-  When the PR changes a page, save a walkthrough of the change with `python3 python/look-link.py save`, run from a web-tools checkout, and put the id it prints in the Walkthrough line; otherwise omit that line. The [FAB sidebar](https://github.com/mehrlander/web-tools/blob/main/docs/fab.md) lists a page's merged PRs and opens that walkthrough at the PR's merge commit.
+  When the PR changes a page, save a walkthrough of the change with `python3 python/look-link.py save`, run from a web-tools checkout, and put the id it prints in the Walkthrough line; otherwise omit that line. Merge a PR that changes a page or an app view only when its guide carries the Walkthrough line. The [Walkthrough line](https://github.com/mehrlander/web-tools/blob/main/.github/workflows/walkthrough.yml) check reports a missing line on the PR as a notice and does not fail. The [FAB sidebar](https://github.com/mehrlander/web-tools/blob/main/docs/fab.md) lists a page's merged PRs and opens that walkthrough at the PR's merge commit.
 
   List only threads still open on this branch, and omit an empty section. Record work left after the branch merges as a topic status (Topic status, below).
 
