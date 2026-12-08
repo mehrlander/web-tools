@@ -227,11 +227,19 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline rides under the page');
     assert.match(line.className, /\btruncate\b/); assert.match(line.className, /text-base-content\/70/, 'secondary, yet readable (the owner, 2026-12-08)');
     assert.match(rows[0].querySelector('[data-fab-page-walk]').className, /\bph-footprints\b/, 'a walkthrough is marked as the launcher\'s walk badge marks one');
-    assert.equal(rows[3].querySelector('[data-fab-page-headline]').textContent, 'X.', 'a guide line wins over a citing headline');
-    // A walkthrough row says how many steps it has and which kinds of place
+    // A walkthrough row (the owner, 2026-12-08: "too much in blue link
+    // form") is marked by 👁️‍🗨️, with no pill and no word "Walkthrough":
+    // its pull request's guide line as plain text, a guide line winning over
+    // a citing headline, then how many steps it has and which kinds of place
     // they land on, read once from the registry; its pull request moves to
     // the title-tip.
-    assert.equal(rows[3].querySelector('[data-fab-page-pill]').textContent.trim(), 'Walkthrough · 5 steps');
+    assert.equal(rows[3].querySelector('[data-fab-page-pill]').style.display, 'none', 'no pill');
+    assert.equal(rows[3].querySelector('[data-fab-walk-mark]').textContent, '👁️‍🗨️');
+    const walkTitle = rows[3].querySelector('[data-fab-walk-title]');
+    assert.equal(walkTitle.textContent, 'X.', 'a guide line wins over a citing headline');
+    assert.doesNotMatch(walkTitle.className, /text-primary|bg-primary/, 'plain text, not a link pill');
+    assert.ok(![...rows[3].querySelectorAll('*')].some(el => el.style.display !== 'none' && el.children.length === 0 && /Walkthrough/.test(el.textContent)), 'no word "Walkthrough"');
+    assert.equal(rows[3].querySelector('[data-fab-walk-steps]').textContent, '5 steps');
     assert.deepEqual([...rows[3].querySelectorAll('[data-fab-walk-kind]')].map(k => k.dataset.fabWalkKind + k.textContent.trim()),
       ['page2', 'view1', 'doc1', 'note1'], 'kinds in a fixed order, each with its count');
     assert.match(rows[3].querySelector('[data-fab-walk-kind="doc"] i').className, /\bph-file-text\b/);
