@@ -390,3 +390,62 @@ test('a hosted view announced from a frame, or a frame that loads, is read at on
     f.remove();
   } finally { d.readLayers = realRead; host.remove(); }
 });
+
+// THE RING RECEDES FOR A LINK DRAG (the owner, 2026-12-08 20:50Z): the
+// circles fold in when a drag sends the launcher to the centre, so only the
+// drop ears show, and come back once the drag ends and the launcher is home,
+// unless the drop opened something. fab.js, _radialRecede and _radialReturn.
+test('a link drag folds the open ring in, and the ring comes back when the drag ends', async () => {
+  const { d, host } = await mountFab();
+  const drag = (active) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active } }));
+  try {
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2);
+    assert.equal(d.linkDrop, true);
+    assert.equal(d.radial, false, 'the ring recedes as the drag starts');
+    assert.equal(d.radialBloom, false, 'by its own close');
+    drag(false); await tick(2);
+    assert.equal(d.radial, false, 'not back while the launcher is still gliding home');
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, true, 'back once the launcher is home');
+    d.closeRadial(); await tick(2);
+    // No ring before the drag, no ring after it.
+    drag(true); await tick(2); drag(false);
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'a ring that was not out does not appear');
+  } finally { d.closeRadial(); host.remove(); }
+});
+
+test('a drop that opens something keeps the ring away', async () => {
+  const { d, host } = await mountFab();
+  const drag = (active) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active } }));
+  try {
+    // A drop on one of the launcher's targets: the app takes the link there.
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2);
+    d.dropAim = 'open';
+    drag(false);
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'a drop on the launcher\'s Open ear keeps the ring away');
+    // The reception card.
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2); drag(false);
+    d.receiveDrop({ uri: 'https://example.com/', text: '' });
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'the reception card is up, so the ring stays away');
+    d.dropCardClose(); d.closeFloor(); await tick(2);
+    // A surface the drop opened.
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2); drag(false);
+    d.openFloor('new');
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'the floor panel opened, so the ring stays away');
+    d.closeFloor(); await tick(2);
+    // The reader opened the ring again during the glide: one ring, theirs.
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2); drag(false);
+    d.openRadial(); d.closeRadial(); await tick(2);
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'the reader closed it, so it stays closed');
+  } finally { d.dropCard = null; d.closeRadial(); host.remove(); }
+});
