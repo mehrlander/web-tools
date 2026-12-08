@@ -2862,9 +2862,8 @@ const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress
 // names it so, and opens Talk.
 const programTabOf = tab => tab === 'notes' ? 'talk' : tab;
 // A figure a program declares (programs[].figures) is a tab of its own, keyed
-// by the figure's key, so any key of that shape is taken here and program.js
-// (tabOf) falls back to the first tab when the program has no such figure.
-const programTabOk = tab => PROGRAM_TABS.includes(tab) || /^[a-z][a-z0-9-]*$/.test(String(tab || ''));
+// by the figure's key; program.js knows the keys it has read (Programs.figureTab).
+const programTabOk = tab => PROGRAM_TABS.includes(tab) || !!window.Programs?.figureTab?.(tab);
 const mapCtxOf = get => Object.fromEntries(Object.keys(MAP_CTX_TAB).map(k => [k, get(k) || '']));
 // The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,
 // ping, note) or a created list's file name without .json, which is the
