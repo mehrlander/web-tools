@@ -89,6 +89,10 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     page.querySelector('[data-fab-stage-do="clear"]').click();
     await until(() => !host.querySelectorAll('[data-fab-staged]').length);
     assert.equal(Alpine.store('browser').stage.length, 0);
+    // The rows leave in the effect that empties the set, but x-show reveals
+    // the empty note an animation frame later (a jsdom timer), so the poll
+    // above can return between the two. Wait for the note, then assert it.
+    await until(() => page.querySelector('[data-fab-stage-empty]').style.display !== 'none', 'the empty-stage note');
     assert.notEqual(page.querySelector('[data-fab-stage-empty]').style.display, 'none', 'an empty stage says how to fill it');
   } finally {
     delete window.StageIntake; delete window.StageLink; delete window.__app;
