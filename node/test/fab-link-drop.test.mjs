@@ -237,7 +237,7 @@ test('a framed page answers the launcher by postMessage and receives the drop', 
 // The reception card (question 1 (B), 2 (A), 3 (A)): a drop on the disc opens
 // it in the floor panel with what the address says, and its buttons act as
 // the ears would; putting it away returns the panel to what it showed.
-test('a drop on the disc opens the reception card in the floor panel', async () => {
+test('a drop on the disc opens the reception card on the floor panel\'s Stage page', async () => {
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
   doc.body.appendChild(host);
@@ -252,7 +252,8 @@ test('a drop on the disc opens the reception card in the floor panel', async () 
     c.receiveDrop({ uri: 'https://github.com/mehrlander/web-tools/pull/12', text: '',
       reading: { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12', opens: '/web-tools/app/?app=x' } });
     await until(() => !!card());
-    assert.equal(c.bottom, 'drop');
+    assert.equal(c.bottom, 'stage');
+    assert.ok(card().closest('[data-fab-floor-page="stage"]'), 'the card leads the Stage page');
     assert.equal(card().querySelector('[data-fab-drop-kind]').textContent, 'pull request');
     assert.equal(card().querySelector('[data-fab-drop-uri]').textContent, 'https://github.com/mehrlander/web-tools/pull/12');
     const rows = [...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent);
@@ -262,15 +263,16 @@ test('a drop on the disc opens the reception card in the floor panel', async () 
     await until(() => taken.length === 1);
     assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);
     assert.equal(c.dropCard, null);
-    assert.equal(c.bottom, '', 'the panel, shut before the card, shuts again');
+    assert.equal(c.bottom, 'stage', 'the panel stays on the Stage page');
     c.openFloor('calls');
     await until(() => c.bottomLast === 'calls');
     c.receiveDrop({ uri: 'https://example.com/a' });
     await until(() => !!card());
     assert.deepEqual([...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent), ['Open here'], 'an unplaced link opens nothing: it stages');
     card().querySelector('[data-fab-drop-close]').click();
-    await until(() => c.bottom === 'calls');
-    assert.equal(c.bottomLast, 'calls', 'the card is never the view the panel reopens on');
+    await until(() => !card());
+    assert.equal(c.bottom, 'stage', 'putting the card away leaves the Stage page showing');
+    assert.equal(taken.length, 1, 'and stages nothing');
   } finally { delete window.__app; host.remove(); }
 });
 
