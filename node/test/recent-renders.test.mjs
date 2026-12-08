@@ -298,6 +298,8 @@ test('walkShape counts a walkthrough\'s steps by the kind of place each lands on
 test('walkRef reads a stored walkthrough\'s id or a carried one\'s steps from its link', () => {
   assert.deepEqual(R.walkRef('https://mehrlander.github.io/web-tools/app/?view=repos#look=261208-abc123'), { page: 'app/?view=repos', id: '261208-abc123' });
   assert.equal(R.walkPath('261208-abc123'), 'looks/2026/12/261208-abc123.json');
+  // gh-api.js owns base64 (base64-one-owner.test.mjs); a stand-in decodes here.
+  win.GH = { decode: v => Buffer.from(v, 'base64url').toString('utf8') };
   const enc = Buffer.from(JSON.stringify([{ at: 'a' }, { say: 'b' }])).toString('base64url');
   const ref = R.walkRef('pages/x.html#steps=' + enc);
   assert.equal(ref.page, 'pages/x.html');
