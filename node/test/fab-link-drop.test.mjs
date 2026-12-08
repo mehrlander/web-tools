@@ -81,7 +81,8 @@ test('the launcher raises two drop ears that light under the pointer', async () 
     await until(() => launcher().getAttribute('data-fab-drop') === 'info');
     assert.equal(launcher().getAttribute('data-fab-drop'), 'info', 'the disc opens the reception card');
     assert.equal(hint(), null, 'no text hint beside the launcher');
-    assert.ok(!shown(ear('stage')), 'the ears stay down until the pointer reaches the launcher');
+    assert.equal(launcher().getAttribute('title'), null, 'and no tooltip text on the launcher');
+    assert.ok(!shown(ear('stage')), 'a launcher that stays home keeps the ears down until the pointer reaches it');
     launcher().dispatchEvent(new window.Event('dragenter', { bubbles: true, cancelable: true }));
     await until(() => ['open', 'stage'].every(k => shown(ear(k))));
     assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'two ears');
@@ -237,7 +238,7 @@ test('a framed page answers the launcher by postMessage and receives the drop', 
 // The reception card (question 1 (B), 2 (A), 3 (A)): a drop on the disc opens
 // it in the floor panel with what the address says, and its buttons act as
 // the ears would; putting it away returns the panel to what it showed.
-test('a drop on the disc opens the reception card in the floor panel', async () => {
+test('a drop on the disc opens the reception card on the floor panel\'s Stage page', async () => {
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
   doc.body.appendChild(host);
@@ -252,7 +253,8 @@ test('a drop on the disc opens the reception card in the floor panel', async () 
     c.receiveDrop({ uri: 'https://github.com/mehrlander/web-tools/pull/12', text: '',
       reading: { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12', opens: '/web-tools/app/?app=x' } });
     await until(() => !!card());
-    assert.equal(c.bottom, 'drop');
+    assert.equal(c.bottom, 'stage');
+    assert.ok(card().closest('[data-fab-floor-page="stage"]'), 'the card leads the Stage page');
     assert.equal(card().querySelector('[data-fab-drop-kind]').textContent, 'pull request');
     assert.equal(card().querySelector('[data-fab-drop-uri]').textContent, 'https://github.com/mehrlander/web-tools/pull/12');
     const rows = [...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent);
@@ -262,15 +264,16 @@ test('a drop on the disc opens the reception card in the floor panel', async () 
     await until(() => taken.length === 1);
     assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);
     assert.equal(c.dropCard, null);
-    assert.equal(c.bottom, '', 'the panel, shut before the card, shuts again');
+    assert.equal(c.bottom, 'stage', 'the panel stays on the Stage page');
     c.openFloor('calls');
     await until(() => c.bottomLast === 'calls');
     c.receiveDrop({ uri: 'https://example.com/a' });
     await until(() => !!card());
     assert.deepEqual([...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent), ['Open here'], 'an unplaced link opens nothing: it stages');
     card().querySelector('[data-fab-drop-close]').click();
-    await until(() => c.bottom === 'calls');
-    assert.equal(c.bottomLast, 'calls', 'the card is never the view the panel reopens on');
+    await until(() => !card());
+    assert.equal(c.bottom, 'stage', 'putting the card away leaves the Stage page showing');
+    assert.equal(taken.length, 1, 'and stages nothing');
   } finally { delete window.__app; host.remove(); }
 });
 
@@ -296,6 +299,10 @@ test('a link drag carries the launcher to the centre and back', async () => {
     announce(true);
     await until(() => shift() !== rest);
     assert.equal(shift(), `translate(${c.x + W / 2 - (W - 52)}px,${c.yShown + H / 2 - (H - 52)}px)`, 'centred on the viewport');
+    const ear = (k) => host.querySelector(`[data-fab-drop-wheel] [data-fab-drop="${k}"]`);
+    const shown = (el) => !!el && el.style.display !== 'none';
+    await until(() => ['stage', 'open'].every(k => shown(ear(k))));
+    assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'centred, the ears are up before the pointer reaches the launcher');
     assert.match(wrap.className, /transition-transform/);
     assert.match(wrap.className, /motion-reduce:transition-none/, 'reduced motion jumps');
     c.readDropDir();
@@ -303,6 +310,8 @@ test('a link drag carries the launcher to the centre and back', async () => {
     announce(true, true);
     await until(() => shift() === rest);
     assert.equal(shift(), rest, 'a page zone that takes the drag sends it home');
+    await until(() => !shown(ear('stage')));
+    assert.ok(!shown(ear('stage')), 'and lowers the ears');
     announce(true, false);
     await until(() => shift() !== rest);
     announce(false);

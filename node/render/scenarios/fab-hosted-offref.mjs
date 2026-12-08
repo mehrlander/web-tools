@@ -48,6 +48,6 @@ export default async function (page) {
   const ring = await page.evaluate(() => [...document.querySelectorAll('[data-fab-radial-item]')]
     .map(b => b.dataset.fabRadialItem + ':' + (/border-warning/.test(b.className) ? 'warning' : 'primary')));
   console.log('ring:', ring.join(' '));
-  if (ring.join() !== 'floor:warning,peek:warning,probe:warning,pad:warning') throw new Error('the ring: ' + ring.join());
+  if (ring.join() !== 'floor:warning,paste:warning,note:warning,pad:warning') throw new Error('the ring: ' + ring.join());
   await shot('ring.png');
 }

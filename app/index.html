@@ -9133,10 +9133,12 @@ function app(){ return {
       if (this.dragIsLink(e.dataTransfer)) {
         const how = this.fabDropChoice(e.target);
         if (!how) { this.missedLinkDrop(); return; }
-        await this.takeAppDrop(e.dataTransfer, how);
+        await this.takeAppDrop(e.dataTransfer, how, { floor: true });
         return;
       }
-      await this.takeAppDrop(e.dataTransfer);
+      // A file or dragged text let go over the launcher stages onto the
+      // floor panel's Stage page rather than leaving for the Stage view.
+      await this.takeAppDrop(e.dataTransfer, 'open', { floor: !!e.target?.closest?.('[data-fab-wrap]') });
     });
     this.wireFrames();
   },
@@ -9150,8 +9152,10 @@ function app(){ return {
   // same route 'open' would take), and the card's buttons come back here
   // through takeDropped. 'page:<id>' hands the link to the page that
   // declared that button (fab.js, deliverDrop). Both read the drop before
-  // any await, since a DataTransfer empties once its event ends.
-  async takeAppDrop(dt, how = 'open'){
+  // any await, since a DataTransfer empties once its event ends. `floor`,
+  // set for a drop on the FAB, lands what stages on the floor panel's Stage
+  // page (fab.js, showStaged) and leaves the view where it is.
+  async takeAppDrop(dt, how = 'open', { floor = false } = {}){
     if (how === 'info' || how.startsWith('page:')) {
       const drop = this.dropRead(dt), fab = this._fabData();
       if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) this.missedLinkDrop(); return; }
@@ -9173,6 +9177,8 @@ function app(){ return {
     }
     const added = await window.StageIntake.takeDrop(dt);
     if (!added.length) return;
+    const fab = floor ? this._fabData() : null;
+    if (fab?.showStaged) { fab.showStaged(added); return; }
     this.goStage();
     // One file opens on itself, since seeing it is the reason to drop it. A
     // batch lands and stays listed: a modal over a set nobody has seen listed
@@ -9399,11 +9405,12 @@ function app(){ return {
     return { uri, text: text || uri };
   },
   // The reception card's Open here and Stage (fab.js, dropCardDo): the drop
-  // it holds, read at release, taken as a drop on that ear would have been.
+  // it holds, read at release, taken as a drop on that ear would have been,
+  // so what stages lands on the floor panel's Stage page.
   async takeDropped({ uri = '', text = '' } = {}, how = 'open'){
     const dt = { types: ['text/uri-list', 'text/plain'], files: [], items: [],
       getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
-    await this.takeAppDrop(dt, how === 'stage' ? 'stage' : 'open');
+    await this.takeAppDrop(dt, how === 'stage' ? 'stage' : 'open', { floor: true });
   },
   // Open a route the way look:route opens a walkthrough's next stop: push the
   // entry, so Back returns to where the link was handed over, then route
