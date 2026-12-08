@@ -9358,6 +9358,11 @@ function app(){ return {
       if (!r.here) { location.assign(r.href); return true; }
       history.pushState(null, '', r.href);
       await this.restoreFromUrl();
+      // A walkthrough the link carries starts, even when its keys are the
+      // ones a finished run left in the address, which the kit's own watch on
+      // the address takes as no change (lib/kits/look.js, follow). Before the
+      // kit has loaded there is no Look; gh-boot loads it for the push above.
+      window.Look?.arrive?.();
       return true;
     }
     if (r.kind === 'address') return this.openAddress(r.addr);
