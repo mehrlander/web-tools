@@ -41,4 +41,11 @@ test('the FAB lifts the dock in every same-origin document while the floor panel
   assert.match(body, /removeProperty\('--look-dock-floor'\)/, 'the lift is cleared when the panel closes');
   assert.match(fab, /\$watch\('bottom', \(now, was\) => \{[^}]*this\._liftDocks\(!!now\)/, 'opening or closing the panel runs it');
   assert.match(fab, /cancelAnimationFrame\(this\._floorLiftRaf\)/);
+  // An open panel with no dock anywhere schedules no frames: an endless loop
+  // kept the jsdom suite's fab-menu test from exiting (2026-12-08). A
+  // walkthrough opening announces itself, and the loop starts again.
+  assert.match(body, /if \(open \? seen\.size > 0 : --tail > 0\) this\._floorLiftRaf = requestAnimationFrame\(tick\)/,
+    'the loop stops when no document holds a dock');
+  assert.match(fab, /addEventListener\('look:start', this\._lookStartListener\)/, 'a walkthrough opening restarts it');
+  assert.match(look, /w\.dispatchEvent\(new w\.CustomEvent\('look:start'\)\)/, 'the kit announces a walkthrough up the frame chain');
 });
