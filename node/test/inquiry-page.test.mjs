@@ -168,9 +168,10 @@ test('the Inquiries view links each row and card to the page', () => {
   assert.match(view, /this\.pageLink\(r, true\)/, 'the card');
 });
 
-test('the takeover, a call\'s record material and the timeline reach the page', () => {
+test('a strip card, a call\'s record material and the timeline reach the page', () => {
   const view = src('lib/alpineComponents/inquiries.js');
-  assert.match(view, /render: \(i, el\) => this\.fillPage\(ids\[i\], el\)/, 'a takeover slide is the inquiry page');
+  assert.match(view, /slot\.__inquiryOpts = \{ \.\.\.this\.briefOpts\(r\), titled: true \}/, 'a strip card is the inquiry page');
+  assert.doesNotMatch(view, /swipeDeck\.open\(/, 'the strip has no takeover');
   assert.match(view, /x-data', 'inquiryBrief\(\$el\.__inquiryOpts\)'/);
   const call = src('lib/alpineComponents/user-call-form.js');
   assert.match(call, /tracker\\\/inquiries\\\/\(\[\\w-\]\+-\[0-9a-z\]\{6\}\)\\\.md\$/, 'an inquiry record material opens its page');
