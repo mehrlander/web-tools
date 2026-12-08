@@ -88,7 +88,13 @@ await tick(3);
 // Values made in the page's realm compare by shape, not by prototype.
 const plain = x => JSON.parse(JSON.stringify(x));
 const same = (a, b, m) => assert.deepEqual(plain(a), plain(b), m);
-const search = async q => { data.sfQ = q; await data.sfRun(true); await tick(3); };
+// Alpine's x-show hides on the next animation frame when the document is
+// visible, and jsdom's pretendToBeVisual runs frames on a 60 Hz wall clock, so
+// tick counts alone race it: an answer that lands inside one frame still shows
+// the tab body. settle() waits for the frame Alpine queued, then its promise.
+const frame = () => new Promise(r => window.requestAnimationFrame(() => r()));
+const settle = async () => { await tick(3); await frame(); await tick(); };
+const search = async q => { data.sfQ = q; await data.sfRun(true); await settle(); };
 
 test('queryKind tells an id, a link, a page address and a sha from words', () => {
   const K = q => window.Programs.queryKind(q);
@@ -184,7 +190,7 @@ test('an id, a link or a sha names its session; a sha also reads the commit acro
 test('a tab tapped over the answer clears the box and shows the tab', async () => {
   await search('release');
   el.querySelector('[data-program-tab="changes"]').click();
-  for (let i = 0; i < 30 && shown(el.querySelector('[data-program-search-results]')); i++) await tick();
+  await settle();
   assert.equal(data.sfQ, '');
   assert.equal(window.__app.programTab, 'changes');
   assert.ok(shown(el.querySelector('[data-program-body]')));
@@ -194,10 +200,10 @@ test('a tab tapped over the answer clears the box and shows the tab', async () =
 test('clearing the box returns the tab, and a stale answer is dropped', async () => {
   data.sfQ = 'first'; const a = data.sfRun(true);
   data.sfQ = 'second'; const b = data.sfRun(true);
-  await Promise.all([a, b]); await tick(3);
+  await Promise.all([a, b]); await settle();
   assert.equal(data.sf.q, 'second');
   data.sfClear();
-  for (let i = 0; i < 30 && shown(el.querySelector('[data-program-search-results]')); i++) await tick();
+  await settle();
   assert.equal(shown(el.querySelector('[data-program-search-results]')), false);
   assert.ok(shown(el.querySelector('[data-program-body]')));
   same(problems, []);
