@@ -55,6 +55,21 @@ test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens 
   }
 });
 
+test('the New pill carries no New-badge review chip, only its count of waiting headlines', async () => {
+  // Every unit marked new, as the app's newMark would answer while
+  // data/new-material.csv's #1760 row (web-tools:fab/recent) waits for review.
+  window.__app = { newMark: () => 'new', newShow() {}, newsWaiting: 0 };
+  const { d, host } = await mountFab();
+  try {
+    d.openFloor('calls'); await tick(3);
+    const pill = host.querySelector('[data-fab-bottom-new]');
+    assert.ok(pill);
+    assert.equal(pill.querySelector('[data-new-chip]'), null, 'no New chip on the New pill');
+    assert.doesNotMatch(pill.innerHTML, /fab\/recent/, 'nothing on the pill reads the review store');
+    assert.ok(pill.querySelector('[data-fab-news-count]'), 'the waiting-headlines count stays');
+  } finally { host.remove(); delete window.__app; }
+});
+
 test('the bar names the subjects as pills, and the gear opens the tools under it', async () => {
   const { d, host } = await mountFab();
   try {
