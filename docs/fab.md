@@ -1,6 +1,6 @@
 # The FAB
 
-The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap opens a radial ring of surfaces: Sidebar, Floor panel, Hide, [Peek](../lib/kits/peek.js), Probe, and Arrow pad; pages add items via a `menu` row with `place: 'radial'`. The app adds Dock, which shows New, the last dockable panel view, or Front beside the current view on wide windows and below it on narrow ones. A second tap opens the sidebar; tapping while the sidebar or floor panel is open closes it; dragging to the bottom or right edge zone toggles the floor panel or sidebar, and corner releases hide or raise the arrow pad. The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
+The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap opens a radial ring of surfaces: Sidebar, Floor panel, Hide, [Peek](../lib/kits/peek.js), Probe, and Arrow pad; pages add items via a `menu` row with `place: 'radial'`. A second tap opens the sidebar; tapping while the sidebar or floor panel is open closes it; dragging to the bottom or right edge zone toggles the floor panel or sidebar, and corner releases hide or raise the arrow pad. The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
 
 ## What the FAB says
 
