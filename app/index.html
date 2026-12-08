@@ -2526,11 +2526,35 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          selected one, a held Markdown document with its edits and Approve,
          any other read only. Held is a filter in the list's toolbar, on by
          default while anything is held, in place of the Held and Documents
-         tabs (owner, 2026-12-06). It does not scroll, as Calls does not. -->
-    <div x-show="view==='docs'" data-pane="docs" class="h-full overflow-hidden">
+         tabs (owner, 2026-12-06). It does not scroll, as Calls does not.
+         Above it, one row of small pills: Documents, the list, and the
+         sections that were the Map's Docs group until 2026-12-08 (inquiry
+         doc-release-u24wev, phase 3), each drawn by the Map component pinned
+         to them, map({ host: 'docs' }), in a pane that scrolls. -->
+    <div x-show="view==='docs'" data-pane="docs" class="h-full flex flex-col overflow-hidden">
       <template x-if="docsSeen">
-        <div class="h-full px-4 pt-3 pb-3 lg:p-6" data-docs-held>
+        <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
+          <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
+               role="tablist" aria-label="Docs sections" data-docs-sections data-slot="frame:tabs">
+            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
+              <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
+                      class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
+                      :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
+                <i class="ph text-base" :class="s.i"></i><span x-text="s.n"></span></button>
+            </template>
+          </div>
+        </div>
+      </template>
+      <template x-if="docsSeen">
+        <div x-show="!docsTab" class="flex-1 min-h-0 px-4 pt-2 pb-3 lg:px-6 lg:pb-6" data-docs-held>
           <div x-data="waiting({ mode: 'docs' })" class="h-full"></div>
+        </div>
+      </template>
+      <template x-if="docsSectionSeen">
+        <div x-show="docsTab" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
+          <div class="mx-auto px-4 lg:px-6 pt-2 pb-8 !max-w-none">
+            <div x-data="map({ host: 'docs' })"></div>
+          </div>
         </div>
       </template>
     </div>
@@ -2795,10 +2819,11 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // ?tab= param before the component mounts. A tab shares its key with the
 // subview it lands on; every other address is a subview and keeps the key it
 // was first published at, so an old ?tab= link still lands where it pointed.
-// The Docs group lands on Growth: its Inventory, once ?tab=docs, is the Docs
-// view's Documents tab since 2026-12-06, and parseUrl sends the old address there.
-const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'growth', 'data', 'watch'];
-const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'policy', 'themes', 'glossary', 'comments', 'categories', 'registries', 'relations', 'attributes', 'public', 'names'];
+// The Map's Docs group left for the Docs view on 2026-12-08 (DOCS_SECTIONS),
+// as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
+// Map address for any of them to the Docs view.
+const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
+const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -2821,6 +2846,12 @@ const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool' };
 // The Docs view's tabs until its one list (2026-12-06), each now read as a
 // Held pick: held keeps the default, documents shows every document.
 const DOCS_TABS = ['held', 'documents'];
+// The Docs view's sections beside its list: the Map's Docs group until
+// 2026-12-08 (inquiry doc-release-u24wev, phase 3), each a section of the Map
+// component mounted in the Docs view (map({ host: 'docs' })) under its Map
+// key, so &tab= and the sub-addresses in MAP_CTX_TAB (growthrepo, h, about)
+// read as they did. The list is the view's home and has no section key.
+const DOCS_SECTIONS = ['growth', 'policy', 'themes', 'glossary', 'comments', 'categories'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
 const CALLS_TABS = ['decision', 'merge', 'other'];
@@ -3146,12 +3177,13 @@ function app(){ return {
   waitingTab: '', // the Calls view's tab: decision (the default), merge or other
   waitingSession: '', // the Calls view's session filter: a short session id, or none
   waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry); '' is the kind tabs
-  // The Docs view (?view=docs): its tab (DOCS_TABS), each tab mounted on its
-  // first visit and kept, and the Held tab's own call, session filter and
+  // The Docs view (?view=docs): its section (DOCS_SECTIONS, '' for the list),
+  // the sections' Map component mounted on the first visit to one and kept
+  // (docsSectionSeen), and the list's own call, session filter and
   // grouping (the Docs list's, in kits/list-facets.js's form: folder,
   // branch,folder, none; '' leaves it to the browser's last choice). Kept
   // apart from Calls' so a call picked in one view does not move the other.
-  docsSeen: false, docsTab: 'held',
+  docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS,
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
@@ -7203,11 +7235,25 @@ function app(){ return {
     // Docs: documentation in two tabs (`tab`, DOCS_TABS). Held, the default,
     // is the documentation calls with the selected one's form, its call in
     // view as `item`, `session` and the Docs list's `group`; Documents is the
-    // documents inventory, its marked document as `doc`.
+    // documents inventory, its marked document as `doc`. A section from the
+    // Map's old Docs group (DOCS_SECTIONS) is `tab` with its own sub-address
+    // keys (MAP_CTX_TAB), and stamps nothing of the list's.
     { key: 'docs',
-      open(u){ this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
-                                         picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } }); },
+      open(u){
+        if (DOCS_SECTIONS.includes(u.tab)) {
+          for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
+          return this.goDocs(u.tab);
+        }
+        this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
+                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } });
+      },
       stamp(p){
+        if (DOCS_SECTIONS.includes(this.docsTab)) {
+          p.set('tab', this.docsTab);
+          for (const [k, tab] of Object.entries(MAP_CTX_TAB))
+            if (tab === this.docsTab && this.mapCtx[k]) p.set(k, this.mapCtx[k]);
+          return;
+        }
         if (this.docsGroup) p.set('group', this.docsGroup);
         if (this.docsCall) p.set('item', this.docsCall);
         if (this.docsSession) p.set('session', this.docsSession);
@@ -7441,6 +7487,11 @@ function app(){ return {
       if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'docs'); p.set('tab', 'held'); }
     }
     if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
+    // The Map's Docs group (Growth, Policy, Themes, Glossary, Comments,
+    // Categories) left for the Docs view on 2026-12-08, keeping its keys: the
+    // same &tab= and the sub-addresses MAP_CTX_TAB gives each (growthrepo, h,
+    // about). The group's tab, Docs, was ?view=map&tab=growth.
+    if (p.get('view') === 'map' && DOCS_SECTIONS.includes(p.get('tab'))) p.set('view', 'docs');
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
              // A row to land on in the file: ?col=<header>&row=<value>. Every
@@ -8120,6 +8171,8 @@ function app(){ return {
   // authoritative, so an absent one means the default. Anything unrecognized
   // falls back rather than leaving every section hidden.
   goMap(tab){
+    // A section that left for the Docs view (DOCS_SECTIONS) opens there.
+    if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
     if (tab !== undefined) this.mapTab = MAP_ROUTES.includes(tab) ? tab : MAP_HOME;
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
   },
@@ -8129,7 +8182,7 @@ function app(){ return {
   // address once at its init; a first mount reads the stamped address.
   goPolicy(id){
     this.mapCtx = { ...this.mapCtx, h: id || '' };
-    this.goMap('policy');
+    this.goDocs('policy');
     document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
   },
   // One skill, agent, document or script on its Map tab
@@ -8148,6 +8201,7 @@ function app(){ return {
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
   goMapTab(tab){
+    if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
     if (!MAP_ROUTES.includes(tab) || tab === this.mapTab) return;
     this.mapTab = tab; this.syncUrl();
   },
@@ -8230,7 +8284,17 @@ function app(){ return {
   // the Documents tab's key, a hub path or owner/repo:path, selects that
   // document. opts.session (a short session id, '' for none) and opts.group
   // (the Docs list's grouping) as goWaiting takes them.
+  //
+  // A tab in DOCS_SECTIONS opens that section instead of the list (the Map's
+  // Docs group, moved 2026-12-08), and any other tab given opens the list;
+  // no tab, as the nav's call, keeps the section or list in view.
   goDocs(tab, opts = {}){
+    if (DOCS_SECTIONS.includes(tab)) {
+      this.docsTab = tab; this.docsSectionSeen = true;
+      this.docsSeen = true; this.view = 'docs'; this.syncUrl();
+      return;
+    }
+    if (tab !== undefined) this.docsTab = '';
     const picks = { ...this.docsPicks };
     if (tab === 'documents') picks.held = 'all';
     else if (tab === 'held') picks.held = '';
