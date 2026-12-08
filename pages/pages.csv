@@ -37,6 +37,7 @@ main,,reception,Reception,reception.html,thumbs/mehrlander/web-tools/pages/recep
 main,,repo-atlas,Repo Atlas,repo-atlas.html,thumbs/mehrlander/web-tools/pages/repo-atlas.png,https://github.com/mehrlander/web-tools/blob/main/pages/repo-atlas.html,"Zoomable treemap map of any GitHub repo — files as tiles, sized by bytes or count."
 main,,review,Review,review.html,thumbs/mehrlander/web-tools/pages/review.png,https://github.com/mehrlander/web-tools/blob/main/pages/review.html,"A branch changeset or file, reviewed: CM6 diffs vs a base, links, patch dumps — the 🔍 target."
 main,,session,Session,session.html,thumbs/mehrlander/web-tools/pages/session.png,https://github.com/mehrlander/web-tools/blob/main/pages/session.html,
+main,,session-survey,Session survey,session-survey.html,thumbs/mehrlander/web-tools/pages/session-survey.png,https://github.com/mehrlander/web-tools/blob/main/pages/session-survey.html,
 main,,shortcut-edit,Shortcut Edit,shortcut-edit.html,thumbs/mehrlander/web-tools/pages/shortcut-edit.png,https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-edit.html,
 main,,shortcut-errand,Shortcut errand,shortcut-errand.html,thumbs/mehrlander/web-tools/pages/shortcut-errand.png,https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-errand.html,
 main,,shortcut-log,Shortcut Log,shortcut-log.html,thumbs/mehrlander/web-tools/pages/shortcut-log.png,https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-log.html,
