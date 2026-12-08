@@ -2,8 +2,8 @@
 // take the reader without a release.
 //
 // A tap opens the RING: small circles round the disc, each pointing where its
-// surface appears: Paste and Note to the left, the probe and the arrow pad
-// above (the owner's slots of 2026-12-08). A second tap opens the sidebar, and a tap closes an open sidebar or
+// surface appears: from the bottom end, the floor panel, Paste, Note and the
+// arrow pad at the top end (the owner, 2026-12-08 20:42Z). A second tap opens the sidebar, and a tap closes an open sidebar or
 // floor panel. A drag that enters the bottom zone toggles the floor panel and
 // one that enters the right zone toggles the sidebar, at the moment of entry;
 // a release inside a zone that fired slides the launcher back. The corners
@@ -59,15 +59,17 @@ test('the circles point where their surfaces appear', async () => {
     d.openRadial(); await tick(2);
     const at = Object.fromEntries(d.radialItems.map(r => [r.key, r]));
     // The owner trimmed the ring on 2026-12-07 (no Sidebar, no Hide) and on
-    // 2026-12-08 traded the floor panel and Peek for Paste and Note.
-    assert.equal(Object.keys(at).join(), 'paste,note,probe,pad', 'four built-in circles');
+    // 2026-12-08 20:42Z set its four: floor panel at the bottom, Paste and
+    // Note in the centre, the arrow pad at the top; the probe left it.
+    assert.equal(Object.keys(at).join(), 'floor,paste,note,pad', 'four built-in circles');
     // Owner, 2026-12-07: "focused top and left", then smaller circles, closer
     // and spread wider. No circle reaches past the disc's right or bottom: the
-    // first circle (Paste) sits flush with the disc's bottom (28 = 13 + a circle's
+    // first circle (the floor panel) sits flush with the disc's bottom (28 = 13 + a circle's
     // half 15), the pad's flush with its right.
     const half = d.RADIAL_HALF;
     for (const r of d.radialItems) assert.ok(r.dx + half <= 28 && r.dy + half <= 28, r.key + ' stays within the disc\'s right and bottom');
-    assert.ok(at.paste.dx < 0 && at.paste.dy + half === 28, 'Paste left, flush with the disc\'s bottom');
+    assert.ok(at.floor.dx < 0 && at.floor.dy + half === 28, 'the floor panel left, flush with the disc\'s bottom');
+    assert.ok(at.paste.deg < at.note.deg && at.note.deg < at.pad.deg, 'Paste, then Note, then the pad, up the arc');
     assert.ok(at.pad.dy < 0 && at.pad.dx + half === 28, 'the arrow pad above, flush with the disc\'s right');
     const degs = d.radialItems.map(r => r.deg), steps = degs.slice(1).map((g, i) => g - degs[i]);
     assert.ok(steps.every(s => Math.abs(s - steps[0]) < 1e-9), 'evenly spaced');
@@ -153,8 +155,33 @@ test('a circle runs its surface and puts the ring away', async () => {
     assert.equal(d.open, true, 'a second tap on the disc opens the sidebar');
     d.close(); await tick(2);
     d.openRadial(); await tick(2);
-    assert.equal(item(host, 'floor'), null, 'no floor panel circle: a drag to the bottom edge opens the panel');
-    assert.equal(item(host, 'peek'), null, 'and no Peek circle: the panel\'s footer offers it');
+    assert.equal(item(host, 'peek'), null, 'no Peek circle: the panel\'s footer offers it');
+    assert.equal(item(host, 'probe'), null, 'and no probe circle: the footer offers that too');
+    // The probe's way in is the footer's Probe button now, so press that one.
+    d.openFloor('new'); await tick(2);
+    let probed = 0; const wasProbe = d.openProbe; d.openProbe = () => { probed++; };
+    host.querySelector('[data-fab-bottom-probe]').click(); await tick(2);
+    d.openProbe = wasProbe;
+    assert.equal(probed, 1, 'the footer\'s Probe button arms the probe');
+    d.closeFloor(); d.closeRadial(); await tick(2);
+    d.openRadial(); await tick(2);
+    // The floor panel's circle opens the panel on the view shown last, New
+    // when none has shown, and puts an open panel away.
+    d.bottomLast = '';
+    item(host, 'floor').click(); await tick(2);
+    assert.equal(d.radial, false, 'the floor circle puts the ring away');
+    assert.equal(d.bottom, 'new', 'and opens the panel on New when no view has shown');
+    d.openRadial(); await tick(2);
+    assert.equal(item(host, 'floor').getAttribute('aria-pressed'), 'true', 'pressed while the panel is up');
+    item(host, 'floor').click(); await tick(2);
+    assert.equal(d.bottom, '', 'pressed again, it puts the panel away');
+    d.openFloor('calls'); await tick(2); d.closeFloor(); await tick(2);
+    d.openRadial(); await tick(2);
+    assert.equal(item(host, 'floor').getAttribute('aria-pressed'), 'false');
+    item(host, 'floor').click(); await tick(2);
+    assert.equal(d.bottom, 'calls', 'and opens on the view shown last');
+    d.closeFloor(); await tick(2);
+    d.openRadial(); await tick(2);
     item(host, 'note').click(); await tick(2);
     assert.equal(d.radial, false, 'a circle puts the ring away');
     assert.equal(d.bottom, 'notes', 'the Note circle opens the page note');
@@ -362,4 +389,63 @@ test('a hosted view announced from a frame, or a frame that loads, is read at on
     assert.ok(reads > before, 'an iframe that loads is read too');
     f.remove();
   } finally { d.readLayers = realRead; host.remove(); }
+});
+
+// THE RING RECEDES FOR A LINK DRAG (the owner, 2026-12-08 20:50Z): the
+// circles fold in when a drag sends the launcher to the centre, so only the
+// drop ears show, and come back once the drag ends and the launcher is home,
+// unless the drop opened something. fab.js, _radialRecede and _radialReturn.
+test('a link drag folds the open ring in, and the ring comes back when the drag ends', async () => {
+  const { d, host } = await mountFab();
+  const drag = (active) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active } }));
+  try {
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2);
+    assert.equal(d.linkDrop, true);
+    assert.equal(d.radial, false, 'the ring recedes as the drag starts');
+    assert.equal(d.radialBloom, false, 'by its own close');
+    drag(false); await tick(2);
+    assert.equal(d.radial, false, 'not back while the launcher is still gliding home');
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, true, 'back once the launcher is home');
+    d.closeRadial(); await tick(2);
+    // No ring before the drag, no ring after it.
+    drag(true); await tick(2); drag(false);
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'a ring that was not out does not appear');
+  } finally { d.closeRadial(); host.remove(); }
+});
+
+test('a drop that opens something keeps the ring away', async () => {
+  const { d, host } = await mountFab();
+  const drag = (active) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active } }));
+  try {
+    // A drop on one of the launcher's targets: the app takes the link there.
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2);
+    d.dropAim = 'open';
+    drag(false);
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'a drop on the launcher\'s Open ear keeps the ring away');
+    // The reception card.
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2); drag(false);
+    d.receiveDrop({ uri: 'https://example.com/', text: '' });
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'the reception card is up, so the ring stays away');
+    d.dropCardClose(); d.closeFloor(); await tick(2);
+    // A surface the drop opened.
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2); drag(false);
+    d.openFloor('new');
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'the floor panel opened, so the ring stays away');
+    d.closeFloor(); await tick(2);
+    // The reader opened the ring again during the glide: one ring, theirs.
+    d.openRadial(); await tick(2);
+    drag(true); await tick(2); drag(false);
+    d.openRadial(); d.closeRadial(); await tick(2);
+    await wait(d.RADIAL_RETURN_MS + 60); await tick(2);
+    assert.equal(d.radial, false, 'the reader closed it, so it stays closed');
+  } finally { d.dropCard = null; d.closeRadial(); host.remove(); }
 });
