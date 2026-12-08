@@ -236,18 +236,16 @@ test('the wheel\'s Stage stages even a Web Tools link', async () => {
   assert.ok(calls.some(c => c.kind === 'takeDrop'));
 });
 
-test('the wheel\'s New tab opens the link in a new tab, and says so when the browser blocks it', async () => {
-  const { shell, calls, fire, pushed, win, toasts } = linked();
-  const opened = [];
-  win.open = (u, t) => { opened.push([u, t]); return {}; };
-  await fire('drop', linkEvt(ORIGIN + '/web-tools/app/?view=sessions', 'tab'));
-  assert.deepEqual(opened, [[ORIGIN + '/web-tools/app/?view=sessions', '_blank']]);
+// The wheel's New tab segment was retired on 2026-12-08 (the owner: only
+// Stage and Open are needed), so a 'tab' choice is no target and its drop a miss.
+test('a retired New tab choice is no target, and its drop is a miss', async () => {
+  const { shell, calls, fire, pushed, toasts } = linked();
+  assert.equal(shell.fabDropChoice(fabAt('tab')), null);
+  assert.equal(shell.fabDropChoice(fabAt('bogus')), null, 'an unknown choice is no target');
+  await fire('drop', linkEvt('https://example.com/a', 'tab'));
   assert.deepEqual(pushed, []);
   assert.equal(calls.length, 0);
-  win.open = () => null;
-  await fire('drop', linkEvt('https://example.com/a', 'tab'));
-  assert.match(toasts.at(-1)?.msg || '', /blocked the new tab: https:\/\/example\.com\/a/);
-  assert.equal(shell.fabDropChoice(fabAt('bogus')), null, 'an unknown choice is no target');
+  assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
 });
 
 // The bands: beside down the right edge, below along the bottom, each 15%

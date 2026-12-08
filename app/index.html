@@ -9081,9 +9081,7 @@ function app(){ return {
   // link (fabDropChoice). 'open', the default, is the link rules: a Web Tools
   // address opens here (tracker/inquiries/app-link-drop-jur75f.md), anything
   // else stages. 'stage' skips the rules, so even a Web Tools link stages.
-  // 'tab' opens the link in a new browser tab.
   async takeAppDrop(dt, how = 'open'){
-    if (how === 'tab') { this.openDroppedInTab(dt); return; }
     const route = how === 'stage' ? null : this.droppedRoute(dt);
     if (route) { await this.openLinkRoute(route); return; }
     if (how !== 'stage') {
@@ -9284,28 +9282,16 @@ function app(){ return {
     window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
   // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher itself and each
-  // segment of its drop wheel carry `data-fab-drop` ('open', 'stage', 'tab');
+  // segment of its drop wheel carry `data-fab-drop` ('open', 'stage');
   // the wheel's backdrop carries it empty, a miss. Null off the FAB.
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
     const how = el?.getAttribute?.('data-fab-drop') || '';
-    return ['open', 'stage', 'tab'].includes(how) ? how : null;
+    return ['open', 'stage'].includes(how) ? how : null;
   },
   missedLinkDrop(){
     notify('Drop a link on the button to open or stage it', 'alert-info', 'arrow-square-in');
   },
-  // A NEW TAB FROM A DROP. A drop is not a user activation in the HTML
-  // spec's list (keydown, pointerdown, pointerup and touchend are), so a
-  // browser may block the window; the toast then hands over the link.
-  openDroppedInTab(dt){
-    const url = String(dt?.getData?.('text/uri-list') || '').split(/\r?\n/).map(l => l.trim()).find(l => l && !l.startsWith('#'))
-      || String(dt?.getData?.('text/plain') || '').trim();
-    if (!/^https?:\/\//i.test(url)) { this.missedLinkDrop(); return; }
-    const w = window.open(url, '_blank');
-    if (w) { try { w.opener = null; } catch (e) {} return; }
-    notify('The browser blocked the new tab: ' + url, 'alert-warning', 'warning');
-  },
-
   // A dragged link announces itself by type (text/uri-list), but its URL is
   // unreadable until release: a drag in flight exposes `types` and nothing
   // else, so a target can say a link is coming but not which.
