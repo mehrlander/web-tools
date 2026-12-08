@@ -1025,44 +1025,68 @@ test('a tab tap renders, loads, and hands the tab to the shell', async () => {
   const d2 = Alpine.$data(el2);
   assert.equal(d2.mapTab, 'distribution', 'the shell says distribution, so Distribution renders');
 
-  d2.setTab('growth');
+  d2.setTab('model');
   await tick(2);
-  assert.equal(d2.mapTab, 'growth');
-  assert.equal(d2.displayTab, 'growth');
-  assert.equal(JSON.stringify(d2.subviews.map(s => s.k)), JSON.stringify(['growth', 'policy', 'themes', 'glossary', 'comments', 'categories']),
-    'Docs exposes Growth first, then Policy, Themes, Glossary, Comments and Categories; Registries moved to Data on 2026-10-23, and Inventory to the Docs view on 2026-12-06');
-  assert.deepEqual([...taps], ['growth'], 'the shell is told, so the URL gets stamped');
-  assert.ok(d2.growthSeen, 'the tab started its own reads');
+  assert.equal(d2.mapTab, 'model');
+  assert.equal(d2.displayTab, 'model');
+  assert.equal(d2.subviews[0]?.k, 'model', 'Browser lands on Model, its first subview');
+  assert.deepEqual([...taps], ['model'], 'the shell is told, so the URL gets stamped');
 
-  d2.setTab('growth');
-  assert.deepEqual([...taps], ['growth'], 're-tapping the open tab is not a navigation');
+  d2.setTab('model');
+  assert.deepEqual([...taps], ['model'], 're-tapping the open tab is not a navigation');
 
   d2.setTab('docs');
-  assert.equal(d2.mapTab, 'growth', 'the documents inventory is not a Map tab');
+  assert.equal(d2.mapTab, 'model', 'the documents inventory is not a Map tab');
   assert.deepEqual([...docs], ['documents'], 'it opens the Docs view on Documents');
+
+  // The Map's Docs group left for the Docs view on 2026-12-08.
+  d2.setTab('growth');
+  assert.equal(d2.mapTab, 'model', 'Growth is not a Map tab');
+  assert.deepEqual([...docs], ['documents', 'growth'], 'it opens the Docs view on Growth');
+  assert.deepEqual([...taps], ['model'], 'the Map\'s address is not touched');
   window.__app = undefined;
 });
 
-test('the Docs top-level tap opens Growth; the Inventory is the Docs view\'s', async () => {
-  const taps = [];
-  window.__app = { mapTab: 'distribution', goMapTab: t => taps.push(t) };
+// The Map's Docs group (Growth, Policy, Themes, Glossary, Comments and
+// Categories) left for the Docs view on 2026-12-08 (inquiry
+// doc-release-u24wev, phase 3): the Map's strip no longer offers it, and the
+// Docs view mounts the same component as map({ host: 'docs' }), pinned to
+// those sections and following the shell's docsTab.
+test('Docs is no longer a Map stop; map({ host: \'docs\' }) draws its sections in the Docs view', async () => {
+  window.__app = { mapTab: 'distribution', goMapTab: () => {} };
   const el2b = window.document.createElement('div');
   el2b.setAttribute('x-data', 'map()');
   window.document.body.appendChild(el2b);
   Alpine.initTree(el2b);
   await tick(2);
-  const topStrip = el2b.querySelector('[role="tablist"]');
-  const docsButton = [...topStrip.querySelectorAll('button[role="tab"]')]
-    .find(b => b.textContent.trim() === 'Docs');
-  assert.ok(docsButton, 'Docs is still a top-level stop');
-  docsButton.click();
-  await tick(3);
-  const d2b = Alpine.$data(el2b);
-  assert.equal(d2b.mapTab, 'growth');
-  assert.equal(d2b.displayTab, 'growth');
-  assert.equal(d2b.docsReg, null, 'the Inventory\'s registry is not read');
-  assert.equal(d2b.aims, null, 'Purpose is not fetched until the reader chooses it');
-  assert.deepEqual(taps, ['growth']);
+  const labels = [...el2b.querySelector('[role="tablist"]').querySelectorAll('button[role="tab"]')].map(b => b.textContent.trim());
+  assert.ok(!labels.includes('Docs'), 'Docs is not a top-level stop: ' + labels);
+  el2b.remove();
+
+  const docs = [], maps = [];
+  // Reactive, as the shell is, so the component's watch on docsTab fires.
+  window.__app = Alpine.reactive({ mapTab: 'tests', docsTab: 'glossary', goMapTab: () => {}, goDocs: t => docs.push(t), goMap: t => maps.push(t) });
+  const el2c = window.document.createElement('div');
+  el2c.setAttribute('x-data', "map({ host: 'docs' })");
+  window.document.body.appendChild(el2c);
+  Alpine.initTree(el2c);
+  await tick(2);
+  const d2c = Alpine.$data(el2c);
+  assert.equal(d2c.host, 'docs');
+  assert.equal(d2c.mapTab, 'glossary', 'the section is the shell\'s docsTab, not its mapTab');
+  assert.equal(el2c.querySelector('[data-map-sticky="nav"]').style.display, 'none', 'the Map\'s strip is hidden');
+  d2c.setTab('policy');
+  assert.deepEqual(docs, ['policy'], 'a section tap goes through the Docs view\'s address');
+  d2c.setTab('kits');
+  assert.deepEqual(maps, ['kits'], 'any other tab opens in the Map');
+  assert.equal(d2c.mapTab, 'policy', 'the section tapped renders here; a Map tab does not');
+  window.__app.docsTab = 'comments';
+  await tick(2);
+  assert.equal(d2c.mapTab, 'comments', 'Back and Forward move the section with the shell');
+  window.__app.docsTab = '';
+  await tick(2);
+  assert.equal(d2c.mapTab, 'comments', 'the list, docsTab \'\', leaves the section as it was');
+  el2c.remove();
   window.__app = undefined;
 });
 
@@ -1223,51 +1247,59 @@ test('the shell stamps ?tab= for every tab but the default', () => {
   assert.doesNotMatch(stamped.at(-1), /tab=/, 'the default stays out of the URL');
   assert.match(stamped.at(-1), /view=map/);
 
-  shell.goMapTab('glossary');
-  assert.match(stamped.at(-1), /view=map&tab=glossary|tab=glossary/);
+  shell.goMapTab('kits');
+  assert.match(stamped.at(-1), /view=map&tab=kits|tab=kits/);
 
   shell.goMapTab('docs');
-  assert.equal(shell.mapTab, 'glossary', 'the documents inventory is the Docs view\'s, not a Map tab');
+  assert.equal(shell.mapTab, 'kits', 'the documents inventory is the Docs view\'s, not a Map tab');
 
   shell.goMapTab('bogus');
-  assert.equal(shell.mapTab, 'glossary', 'a tab tap naming an unknown tab is refused');
+  assert.equal(shell.mapTab, 'kits', 'a tab tap naming an unknown tab is refused');
   assert.doesNotMatch(stamped.at(-1), /tab=bogus/);
 
   // The nav button calls goMap() with nothing and must KEEP the open tab;
   // only a route call (which always passes url.tab) is authoritative.
   shell.goMap();
-  assert.equal(shell.mapTab, 'glossary', 'returning to Map does not reset the tab');
+  assert.equal(shell.mapTab, 'kits', 'returning to Map does not reset the tab');
   shell.goMap('');
   assert.equal(shell.mapTab, 'structure', 'an absent param means the default');
 
   shell.goMap('bogus');
   assert.equal(shell.mapTab, 'structure', 'an unknown tab falls back rather than hiding every section');
 
+  // A tab of the Map's old Docs group is the Docs view's since 2026-12-08.
+  shell.goMapTab('glossary');
+  assert.equal(shell.mapTab, 'structure', 'Glossary is not a Map tab');
+  assert.equal(shell.view, 'docs');
+  assert.match(stamped.at(-1), /view=docs&tab=glossary/);
+  shell.goMap();
+
   // Leaving the view drops the key rather than stranding it on the next URL.
-  shell.mapTab = 'glossary';
+  shell.mapTab = 'kits';
   shell.view = 'landing';
   shell.syncUrl();
   assert.doesNotMatch(stamped.at(-1), /tab=/);
 });
 
 test('the shell reads the tab back off a deep link, on both boot paths', () => {
-  const { shell } = makeShell({ search: '?view=map&tab=glossary' });
+  const { shell } = makeShell({ search: '?view=map&tab=kits' });
   const url = shell.parseUrl();
   assert.equal(url.view, 'map');
-  assert.equal(url.tab, 'glossary');
+  assert.equal(url.tab, 'kits');
   // Boot and popstate share one dispatch through the VIEWS table, so routing
   // the tab is the map row's job rather than a line copied into two chains.
   // That the two paths cannot disagree is shell-routing.test.mjs's beat.
   shell.routeFor('map').open.call(shell, url);
-  assert.equal(shell.mapTab, 'glossary', 'the map row does not route the tab off the URL');
+  assert.equal(shell.mapTab, 'kits', 'the map row does not route the tab off the URL');
 
   // The documents inventory, ?tab=docs until 2026-12-06, is the Docs view's
   // Documents tab, and the old address lands there with its document.
   const old = makeShell({ search: '?view=map&tab=docs&doc=docs/APP.md' }).shell.parseUrl();
   assert.deepEqual([old.view, old.tab, old.doc], ['docs', 'documents', 'docs/APP.md']);
 
+  // The former Growth tab is the Docs view's since 2026-12-08.
   shell.goMap('growth');
-  assert.equal(shell.mapTab, 'growth', 'the former Growth tab remains a valid deep link');
+  assert.deepEqual([shell.view, shell.docsTab], ['docs', 'growth'], 'the former Growth tab opens in the Docs view');
   shell.goMap('aims');
   assert.equal(shell.mapTab, 'aims', 'the former Aims tab remains a valid deep link');
   shell.goMap('tests');
