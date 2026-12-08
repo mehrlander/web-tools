@@ -17,8 +17,10 @@
     other window's drop zone, and drop a file from the desktop or Chrome's
     downloads panel. Copy the log and hand it back.
 
-      A  a link to a PDF on a host that allows framing but (likely) sends no CORS header
-      B  a link to a PDF on a host that sends CORS but forbids framing
+      A  a link to a PDF on a host that sends no CORS header and limits framing to its
+         own sites (CSP frame-ancestors), so this page can neither read nor frame it
+      B  a link to a PDF on a host that sends CORS but forbids framing (X-Frame-Options
+         deny); Fetch reads it, and Frame file shows the fetched copy from a blob: URL
       C  a File built in script, added with dataTransfer.items.add at dragstart.
          THE QUESTION: does the other window receive it in dataTransfer.files?
       D  Chrome's DownloadURL type pointing at a blob: URL of that same File
@@ -283,6 +285,7 @@
             const buf = await res.arrayBuffer();
             Object.assign(r, { status: res.status, type: res.headers.get('content-type'), bytes: buf.byteLength,
               head: new TextDecoder().decode(buf.slice(0, 8)) });
+            if (r.head.startsWith('%PDF')) this.lastFile = new File([buf], this.url.split('/').pop() || 'fetched.pdf', { type: 'application/pdf' });
           } catch (x) { r.error = `${x.name}: ${x.message}`; }
           this.push(r);
         },
