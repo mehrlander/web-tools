@@ -78,7 +78,7 @@ test('the bar names the subjects as pills, and the gear opens the tools under it
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Calls,Topics,Standing,This page', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Branches,Calls,Topics,Standing', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -125,7 +125,7 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,calls,topics,standing,page', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,branches,calls,topics,standing', 'one page per pill, in the bar\'s order');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -143,11 +143,11 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
     pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
     const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
-    left = 2 * 390; await settle();
-    assert.equal(d.bottom, 'topics', 'a swipe that settles on the third page names Topics');
+    left = 3 * 390; await settle();
+    assert.equal(d.bottom, 'topics', 'a swipe that settles on the fourth page names Topics');
     assert.equal(head(host).querySelector('[data-fab-bottom-topics]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
     left = 4 * 390 - 40; await settle();
-    assert.equal(d.bottom, 'page', 'the page nearest the track\'s edge is the one named');
+    assert.equal(d.bottom, 'standing', 'the page nearest the track\'s edge is the one named');
     d.openFloor('console'); await tick(2);
     await new Promise(r => window.setTimeout(r, 20));
     assert.equal(track.style.display, 'none', 'a tool hides the track');

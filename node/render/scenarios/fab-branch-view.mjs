@@ -9,7 +9,7 @@
 // STATE=commits  the commit row's list open
 // STATE=pinned   the view pinned at a commit, ↓2 behind the line's latest
 // STATE=nopr     a branch with no PR: the standing report under BRANCH VIEW
-// STATE=floor    the floor panel's This page subject
+// STATE=floor    the floor panel's Branches subject
 
 const BRANCHES = [
   { name: 'claude/fab-branch-view', date: '2026-12-08T03:40:00Z', ago: '20m',
@@ -21,6 +21,10 @@ const BRANCHES = [
   { name: 'main', date: '2026-12-07T23:00:00Z', ago: '5h', subject: 'Merge pull request #1902', status: 'baseline' },
   { name: 'claude/old-page-tweak', date: '2026-12-02T16:00:00Z', ago: '6d',
     subject: 'Tighten the header', status: 'differs' },
+  { name: 'claude/closed-attempt', date: '2026-11-28T09:00:00Z', ago: '10d',
+    subject: 'An approach the owner set aside', status: 'differs' },
+  { name: 'claude/landed-already', date: '2026-11-30T09:00:00Z', ago: '8d',
+    subject: 'Squash-merged earlier', status: 'differs' },
   { name: 'claude/unrelated', date: '2026-12-07T10:00:00Z', ago: '18h', subject: 'Other work', status: 'same' },
 ];
 
@@ -44,7 +48,7 @@ export default async (page) => {
     null, { timeout: 15000 });
 
   if (STATE === 'floor') {
-    await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab"]')).openFloor('page'));
+    await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab"]')).openFloor('branches'));
     await page.waitForTimeout(1200);
   }
 
@@ -71,7 +75,15 @@ export default async (page) => {
     d.pageBranchesLoaded = true;
     d.pageBranchesLoading = false;
     d.branchNote = '';
-    if (state === 'floor') return;
+    if (state === 'floor') {
+      // The activity cache's entry: the crawl's verdicts and its any-state PR index.
+      d.floorAct = { scan: { branches: [
+        { name: 'claude/old-page-tweak', group: 'stranded' }, { name: 'claude/closed-attempt', group: 'stranded' },
+        { name: 'claude/landed-already', group: 'landed' } ] },
+        branchPRs: [{ head: 'claude/closed-attempt', number: 1840, state: 'closed', title: 'Try the header as a sheet' }] };
+      d.floorActFor = d.repo;
+      return;
+    }
     const line = state === 'nopr' ? 'claude/old-page-tweak' : 'claude/fab-branch-view';
     d.subjectBranch = state === 'pinned' ? line : '';
     d.ref = state === 'pinned' ? '15cfa454e1d2' : line;
