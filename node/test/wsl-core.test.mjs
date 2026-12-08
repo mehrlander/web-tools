@@ -29,7 +29,42 @@ test('URLS build absolute by default, relative on request', () => {
     .startsWith('https://wslwebservices.leg.wa.gov/LegislationService.asmx'));
   assert.ok(wslCore.URLS.sponsors('2025-26', { relative: true })
     .startsWith('/SponsorService.asmx'));
-  assert.ok(wslCore.URLS.rcwFor(1234).includes('biennium=2025-26&billId=1234'));
+  assert.ok(wslCore.URLS.rcwFor(1234).includes(`biennium=${wslCore.openBiennium()}&billId=1234`));
+});
+
+// ---- the biennium date rule (parity with wa-bills wsl-api/fetch-data.mjs) ----
+
+test('openBiennium/closingBiennium: the next biennium opens December 1 of an even year (UTC)', () => {
+  const cases = [
+    // [UTC instant, open, closing]
+    ['2025-01-01T12:00:00Z', '2025-26', null],
+    ['2026-06-15T12:00:00Z', '2025-26', null],
+    ['2026-11-30T12:00:00Z', '2025-26', null],
+    ['2026-11-30T23:59:59Z', '2025-26', null],
+    ['2026-12-01T00:00:00Z', '2027-28', '2025-26'],
+    ['2026-12-01T12:00:00Z', '2027-28', '2025-26'],
+    ['2026-12-31T23:59:59Z', '2027-28', '2025-26'],
+    ['2027-01-01T00:00:00Z', '2027-28', null],
+    ['2027-01-15T12:00:00Z', '2027-28', null],
+    ['2027-12-15T12:00:00Z', '2027-28', null],
+    ['2028-11-30T12:00:00Z', '2027-28', null],
+    ['2028-12-01T12:00:00Z', '2029-30', '2027-28'],
+    ['1998-12-07T12:00:00Z', '1999-00', '1997-98'],
+    ['2099-06-01T12:00:00Z', '2099-00', null],
+  ];
+  for (const [at, open, closing] of cases) {
+    const d = new Date(at);
+    assert.equal(wslCore.openBiennium(d), open, `open at ${at}`);
+    assert.equal(wslCore.closingBiennium(d), closing, `closing at ${at}`);
+    assert.equal(wslCore.currentBiennium(d), open, `currentBiennium aliases openBiennium at ${at}`);
+  }
+});
+
+test('per-bill URL defaults follow the open biennium and its own two years', () => {
+  const b = wslCore.openBiennium();
+  const y = +b.slice(0, 4);
+  assert.ok(wslCore.URLS.actionsFor(1000).includes(`biennium=${b}&billNumber=1000`));
+  assert.ok(wslCore.URLS.historyFor(1000).endsWith(`biennium=${b}&billNumber=1000&beginDate=1/1/${y}&endDate=12/31/${y + 1}`));
 });
 
 test('consolidate merges records sharing a primary key, pipe-joining conflicts', () => {
@@ -53,6 +88,12 @@ test('findArray digs out the first array anywhere in a parsed tree', () => {
 test('getBillNumber falls back from BillNumber to digits in BillId', () => {
   assert.equal(wslCore.getBillNumber({ BillNumber: '1000' }), '1000');
   assert.equal(wslCore.getBillNumber({ BillId: 'SHB 1234' }), '1234');
+});
+
+test('getBillNumber takes the last digit run, past a substitute prefix', () => {
+  assert.equal(wslCore.getBillNumber({ BillId: 'E2SHB 1990' }), '1990');
+  assert.equal(wslCore.getBillNumber({ BillId: '2SSB 5085' }), '5085');
+  assert.equal(wslCore.getBillNumber({ BillId: 'ESSB 5000' }), '5000');
 });
 
 test('groupWithCompanions links a bill to its companion by c.BillId', () => {
@@ -157,6 +198,20 @@ test('parseRcwXml classifies the cited RCWs into the snapshot row shape', () => 
   assert.equal(row.isPension, '1');
 });
 
+test('parseRcwXml keeps chapter cites as text, so trailing zeros survive', () => {
+  const xml = `<?xml version="1.0"?>
+  <ArrayOfRcwCiteAffected xmlns="http://WSLWebServices.leg.wa.gov/">
+    <RcwCiteAffected><RcwCite>41.40</RcwCite></RcwCiteAffected>
+    <RcwCiteAffected><RcwCite>41.50</RcwCite></RcwCiteAffected>
+    <RcwCiteAffected><RcwCite>2.10</RcwCite></RcwCiteAffected>
+  </ArrayOfRcwCiteAffected>`;
+  const row = parsers.parseRcwXml(xml, 'HB 1292');
+  assert.equal(row.Rcws, '41.40|41.50|2.10');
+  assert.equal(row.PensionRcws, '2.10|41.40|41.50');
+  assert.equal(row.PensionLabels, 'DRS|JRS|PERS');
+  assert.equal(row.isPension, '1');
+});
+
 test('parseRcwXml with no cites reports "none" and not-pension', () => {
   const row = parsers.parseRcwXml('<ArrayOfRcwCiteAffected/>', 'HB 2000');
   assert.equal(row.Rcws, 'none');
@@ -173,11 +228,21 @@ test('parseHistoryXml maps status changes onto flat rows', () => {
       <Status>Intro</Status>
       <AmendmentsExist>false</AmendmentsExist>
     </LegislativeStatus>
+    <LegislativeStatus>
+      <BillId>HB 1000</BillId>
+      <ActionDate>2025-02-03T00:00:00</ActionDate>
+      <HistoryLine>Passed to Rules.</HistoryLine>
+      <Status>HRules</Status>
+      <AmendmentsExist>true</AmendmentsExist>
+    </LegislativeStatus>
   </ArrayOfLegislativeStatus>`;
   const rows = parsers.parseHistoryXml(xml, '1000');
   assert.deepEqual(rows, [{
     BillNumber: '1000', BillId: 'HB 1000', ActionDate: '1/14/2025',
     HistoryLine: 'First reading.', Status: 'Intro', AmendmentsExist: '0',
+  }, {
+    BillNumber: '1000', BillId: 'HB 1000', ActionDate: '2/3/2025',
+    HistoryLine: 'Passed to Rules.', Status: 'HRules', AmendmentsExist: '1',
   }]);
 });
 
@@ -207,6 +272,6 @@ test('parseActionsXml flattens committee actions and recommendations', () => {
   assert.equal(a.Committee, 'APP');
   assert.equal(a.CommitteeLong, 'Appropriations');
   assert.equal(a['r.MajorityCode'], 'DP');
-  assert.equal(a['r.MajoritySigned'], 20);
+  assert.equal(a['r.MajoritySigned'], '20');   // tag text, never coerced
   assert.equal(a.ReferredTo, null);
 });
