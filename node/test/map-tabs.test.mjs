@@ -80,7 +80,7 @@ const GROUPS = [
   ['Reach', [['reach', 'Routes'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
-  ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['showing', 'Showing'], ['fab', 'FAB']]],
+  ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['figures', 'Figures'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['showing', 'Showing'], ['fab', 'FAB']]],
   ['Docs', [['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'], ['glossary', 'Glossary'], ['comments', 'Comments'], ['categories', 'Categories']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
@@ -120,6 +120,8 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // dimensions as facets, at the owner's request.
   // 2026-12-06: Inventory leaves Docs for the Docs view's Documents tab
   // (inquiry doc-release-u24wev, phase 1a), and Docs lands on Growth.
+  // 2026-12-08: Figures joins Browser, every diagram and chart the app
+  // draws (docs/figures.csv), for inquiry diagram-kit-o08dnw.
   assert.equal(TABS.length, 8, 'eight top-level tabs, Overview first and Reach second');
   assert.deepEqual(TABS.map(t => t.n), GROUPS.map(([n]) => n), 'the tabs, by label, in strip order');
   assert.deepEqual(SUBVIEW_GROUPS.map(g => [TABS.find(t => t.k === g.parent)?.n, g.options]), GROUPS,
