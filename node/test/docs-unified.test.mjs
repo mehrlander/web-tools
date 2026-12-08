@@ -65,7 +65,9 @@ test('All shows every document a page at a time, unheld rows by name and word co
   const row = el.querySelector('[data-docs-row="doc:mehrlander/web-tools:docs/APP.md"]');
   assert.ok(row, 'an unheld row is drawn');
   assert.equal(row.dataset.held, 'no');
-  assert.match(row.textContent, /1694 words/);
+  const size = row.querySelector('[data-docs-size]');
+  assert.equal(size.getAttribute('data-title-tip'), '1,694 words on main', 'the word count in the size bar\'s tip');
+  assert.match(size.textContent, /1\.7k/, 'and beside it, in a few characters');
   el.querySelector('[data-docs-more]').click();
   await tick();
   assert.equal(data.visible.length, 253);

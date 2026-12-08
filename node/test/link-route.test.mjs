@@ -80,7 +80,7 @@ const CASES = [
     { rule: 'repo-page', kind: 'session-short', id: '56f0064f', report: false, fallback: app(hub('pages/session.html', 'id=56F0064F')) },
     {}, 'a session page naming a record opens its deck, else frames'],
   [ORIGIN + '/web-tools/pages/session.html#id=56f0064f&user-call=x',
-    { rule: 'repo-page', ...app(hub('pages/session.html', 'id=56f0064f&user-call=x')) }, {}, 'more than a record frames the page'],
+    { rule: 'repo-page', ...app(APP + '?view=docs&item=56f0064f-x&session=56f0064f') }, {}, 'a user call opens where the page forwards it, the Docs view'],
   // toss-link
   [TOSS + '#gh=mehrlander/budget-drs@claude/sharp-faraday-vldker@6167b67b:app/view/app.html?view=revenue&tab=fund-882',
     { rule: 'toss-link', ...app(APP + '?app=mehrlander/budget-drs@claude/sharp-faraday-vldker@6167b67b:app/view/app.html#view=revenue&tab=fund-882') }],
@@ -127,6 +127,16 @@ const CASES = [
   ['web-tools@claude/my-test-branch', { rule: 'branch', kind: 'branch', repo: 'web-tools', name: 'claude/my-test-branch' }, {}, 'the shell places a short repo'],
   ['claude/quick-patch-1234', { rule: 'branch', kind: 'branch', repo: '', name: 'claude/quick-patch-1234' }],
   // short-id
+  // a page that forwards into the app (PAGE_FORWARDS) opens where it would send
+  // the reader, so the app never frames a page that loads the app
+  [ORIGIN + APP + '?view=app&appRepo=mehrlander/web-tools&appPath=pages/session.html&appLabel=session.html&appIcon=ph-app-window#id=99670af5&user-call=walkthrough',
+    { rule: 'app-address', ...app(APP + '?view=docs&item=99670af5-walkthrough&session=99670af5') }, {}, 'the app framing a session page that names a user call'],
+  [ORIGIN + APP + '?app=mehrlander/web-tools:pages/session.html#id=99670AF5&call=99670af5-walkthrough',
+    { rule: 'app-address', ...app(APP + '?view=docs&item=99670af5-walkthrough&session=99670af5') }, {}, 'the ?app= spelling, a prefixed call'],
+  [ORIGIN + '/web-tools/pages/session.html#id=99670af5&user-call=walkthrough',
+    { rule: 'repo-page', ...app(APP + '?view=docs&item=99670af5-walkthrough&session=99670af5') }, {}, 'the session page itself'],
+  [ORIGIN + APP + '?view=app&appRepo=acme/tools&appPath=pages/session.html#id=99670af5&user-call=walkthrough',
+    { rule: 'app-address', ...app(APP + '?view=app&appRepo=acme/tools&appPath=pages/session.html#id=99670af5&user-call=walkthrough') }, {}, 'another repo\'s page is framed'],
   ['9F4D4F00', { rule: 'short-id', kind: 'session-short', id: '9f4d4f00', report: false }],
   // null: stage it
   ['', null], ['just some text', null], ['claude/branch\nother/line', null],
@@ -202,4 +212,31 @@ test('docs/routes-paste.csv has one row per rule, in the kit\'s order, with its 
 
 test('every row of docs/routes-paste.csv names its gesture', () => {
   for (const r of rows) assert.match(r.gesture || '', /^(paste|drop|both)$/, r.surface);
+});
+
+// describe: what the reception card shows for a dropped link (the FAB's disc,
+// tracker/inquiries/drop-reception-ty6mwn.md, question 2 (A)). It reads the
+// route resolve() gave, so the card says where Open here goes, and fetches
+// nothing.
+test('describe reads a link\'s kind, repository, ref and path from the address alone', () => {
+  const ctx = { loc, appViews, branches, gesture: 'drop' };
+  const d = (text) => { const r = LR.describe(text, LR.resolve(text, ctx), ctx); return JSON.parse(JSON.stringify(r)); };
+  const D = (kind, o = {}) => ({ kind, repo: '', ref: '', path: '', pr: '', opens: 'the Stage', ...o });
+  assert.deepEqual(d('https://github.com/mehrlander/web-tools/pull/12'),
+    D('pull request', { repo: 'mehrlander/web-tools', pr: '12', opens: hub('pages/branch.html', 'gh=mehrlander/web-tools&pr=12') }));
+  assert.deepEqual(d('https://github.com/someone/else/pull/3'), D('pull request', { repo: 'someone/else', pr: '3' }), 'outside the estate: read, and staged');
+  assert.deepEqual(d('https://github.com/mehrlander/web-tools/blob/feat/docs/APP.md'),
+    D('repository file', { repo: 'mehrlander/web-tools', ref: 'feat', path: 'docs/APP.md', opens: 'mehrlander/web-tools@feat:docs/APP.md in Repos, or its app view' }));
+  assert.deepEqual(d('https://github.com/mehrlander/web-tools/blob/main/docs/registries.md'),
+    D('repository file', { repo: 'mehrlander/web-tools', path: 'docs/registries.md', opens: APP + '?view=docs&tab=documents&doc=docs/registries.md' }));
+  assert.deepEqual(d('https://github.com/mehrlander/web-tools/tree/main/lib'),
+    D('repository', { repo: 'mehrlander/web-tools', path: 'lib', opens: APP + '?repo=mehrlander/web-tools&view=files&path=lib' }));
+  assert.deepEqual(d(ORIGIN + '/web-tools/pages/look.html?x=1'),
+    D('page', { repo: 'mehrlander/web-tools', path: 'pages/look.html', opens: hub('pages/look.html', 'x=1') }));
+  assert.deepEqual(d(ORIGIN + APP + '?view=sessions'), D('app address', { opens: APP + '?view=sessions' }));
+  assert.deepEqual(d('https://claude.ai/code/session_01ABCdef'), D('session', { opens: 'its deck in Sessions (session_01ABCdef)' }));
+  assert.deepEqual(d('mehrlander/web-tools@claude/x-1'),
+    D('branch', { repo: 'mehrlander/web-tools', ref: 'claude/x-1', opens: 'the branch deck (mehrlander/web-tools@claude/x-1)' }));
+  assert.deepEqual(d('https://example.com/a'), D('other'));
+  assert.deepEqual(d(''), D('other'));
 });

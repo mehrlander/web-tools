@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -29,7 +29,7 @@ const wide = (on) => {
   return () => { window.matchMedia = mm; };
 };
 
-test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens the panel on its first subject', async () => {
+test('the sidebar has no floor panel footer; opening the panel lands on its first subject', async () => {
   for (const isWide of [false, true]) {
     const restore = wide(isWide);
     const { d, host } = await mountFab();
@@ -38,9 +38,7 @@ test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens 
       assert.equal(d.open, true);
       assert.equal(host.querySelector('[data-fab-footer]'), null, 'the footer is gone');
       d.close(); await tick(3);
-      d.openRadial(); await tick(3);
-      host.querySelector('[data-fab-radial-item="floor"]').click(); await tick(3);
-      assert.equal(d.radial, false, 'the ring puts itself away');
+      d.openPanel(); await tick(3);
       assert.equal(d.bottom, 'new', 'it opens on the first subject, New');
       assert.equal(d.open, false);
       const panel = host.querySelector('[data-fab-bottom]');
@@ -55,10 +53,10 @@ test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens 
   }
 });
 
-test('the New pill carries no New-badge review chip, only its count of waiting headlines', async () => {
+test('the New pill carries no New-badge review chip and no count of waiting headlines', async () => {
   // Every unit marked new, as the app's newMark would answer while
   // data/new-material.csv's #1760 row (web-tools:fab/recent) waits for review.
-  window.__app = { newMark: () => 'new', newShow() {}, newsWaiting: 0 };
+  window.__app = { newMark: () => 'new', newShow() {} };
   const { d, host } = await mountFab();
   try {
     d.openFloor('calls'); await tick(3);
@@ -66,11 +64,12 @@ test('the New pill carries no New-badge review chip, only its count of waiting h
     assert.ok(pill);
     assert.equal(pill.querySelector('[data-new-chip]'), null, 'no New chip on the New pill');
     assert.doesNotMatch(pill.innerHTML, /fab\/recent/, 'nothing on the pill reads the review store');
-    assert.ok(pill.querySelector('[data-fab-news-count]'), 'the waiting-headlines count stays');
+    assert.equal(pill.querySelector('[data-fab-news-count]'), null, 'no waiting-headlines count, until walkthroughs exist (the owner, 2026-12-08)');
+    assert.equal(pill.querySelector('span').textContent.trim(), 'New');
   } finally { host.remove(); delete window.__app; }
 });
 
-test('the bar names the subjects as pills, and the gear opens the tools under it', async () => {
+test('the bar names the subjects as pills, and the footer carries the tools, Peek always among them', async () => {
   const { d, host } = await mountFab();
   try {
     d.openFloor('calls'); await tick(3);
@@ -78,30 +77,36 @@ test('the bar names the subjects as pills, and the gear opens the tools under it
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Branches,Calls,Topics,Standing', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Branches,Calls,Topics,Standing,Finds', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
-    const tools = host.querySelector('[data-fab-floor-tools]');
-    assert.equal(tools.style.display, 'none', 'the tools are put away');
-    head.querySelector('[data-fab-floor-gear]').click(); await tick(2);
-    await new Promise(r => window.setTimeout(r, 20));
-    assert.notEqual(tools.style.display, 'none', 'the gear brings them out');
+    // The owner, 2026-12-08: a footer replaced the gear and its subheader.
+    assert.equal(head.querySelector('[data-fab-floor-gear]'), null, 'no gear on the bar');
+    assert.equal(host.querySelector('[data-fab-floor-tools]'), null, 'and no subheader');
+    const tools = host.querySelector('[data-fab-floor-footer]');
+    assert.equal(tools.parentElement, host.querySelector('[data-fab-bottom]'), 'the footer is the panel\'s own row');
+    assert.equal(tools.parentElement.lastElementChild, tools, 'at its bottom');
+    assert.notEqual(tools.style.display, 'none', 'and shows with a subject open');
     assert.equal([...tools.querySelectorAll('[role="tab"]')].map(b => b.getAttribute('aria-label')).join(), 'Console,Probe,Notes,Peek');
+    const peek = tools.querySelector('[data-fab-bottom-peek]');
+    assert.equal(d.peekHosted, false);
+    assert.notEqual(peek.style.display, 'none', 'Peek is offered before it has ever run');
+    let peeked = 0; const was = d.openPeek; d.openPeek = () => { peeked++; };
+    peek.click(); await tick(2);
+    d.openPeek = was;
+    assert.equal(peeked, 1, 'and its button starts Peek');
     tools.querySelector('[data-fab-bottom-console]').click(); await tick(2);
     assert.equal(d.bottom, 'console');
     assert.equal(tools.querySelector('[data-fab-bottom-console]').getAttribute('aria-selected'), 'true', 'the tool showing is marked');
-    assert.match(head.querySelector('[data-fab-floor-gear]').className, /!bg-blue-50/, 'and so is the gear');
     d.noteLoaded = true; d.notesList = [{ text: 'a' }, { text: 'b' }]; await tick(2);
     assert.equal(tools.querySelector('[data-fab-notes-count]').textContent, '2', 'the Notes tool counts the page\'s notes');
     d.openFloor('topics'); await tick(2);
-    assert.equal(d.floorTools, false, 'a subject puts the tools away');
-    d.openFloor('probe'); d.closeFloor(); await tick(2);
+    assert.notEqual(tools.style.display, 'none', 'a subject keeps the footer');
     d.openFloor('console'); await tick(2);
-    assert.equal(d.floorTools, true, 'a tool opened any way brings its row');
     d.closeFloor(); await tick(2);
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'console', 'the ring\'s floor circle reopens the view shown last');
+    assert.equal(d.bottom, 'console', 'a drag into the bottom zone reopens the view shown last');
     d.bottomLast = ''; d.closeFloor(); await tick(2); d.bottomLast = '';
     d.openPanel(); await tick(2);
     assert.equal(d.bottom, 'new', 'or the first subject, when none has shown');
@@ -125,7 +130,7 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,branches,calls,topics,standing', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,branches,calls,topics,standing,finds', 'one page per pill, in the bar\'s order');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -143,6 +148,11 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
     pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
     const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
+    // Opening Calls asked the strip to jump to its page, and the strip
+    // retries until the track has a width (kits/swipe-deck.js, jump). Wait
+    // for that jump to land, or on a slow runner it lands mid-swipe and
+    // scrolls the track back to Calls.
+    await until(() => left === 2 * 390, 'the opening jump to Calls');
     left = 3 * 390; await settle();
     assert.equal(d.bottom, 'topics', 'a swipe that settles on the fourth page names Topics');
     assert.equal(head(host).querySelector('[data-fab-bottom-topics]').getAttribute('aria-selected'), 'true', 'and its pill is marked');

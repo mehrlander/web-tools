@@ -2,9 +2,8 @@
 // take the reader without a release.
 //
 // A tap opens the RING: small circles round the disc, each pointing where its
-// surface appears (the sidebar right, the floor panel below, the arrow pad top
-// left, the probe left and a little above, Hide toward the bottom-right
-// corner). A second tap opens the sidebar, and a tap closes an open sidebar or
+// surface appears: Paste and Note to the left, the probe and the arrow pad
+// above (the owner's slots of 2026-12-08). A second tap opens the sidebar, and a tap closes an open sidebar or
 // floor panel. A drag that enters the bottom zone toggles the floor panel and
 // one that enters the right zone toggles the sidebar, at the moment of entry;
 // a release inside a zone that fired slides the launcher back. The corners
@@ -59,15 +58,16 @@ test('the circles point where their surfaces appear', async () => {
   try {
     d.openRadial(); await tick(2);
     const at = Object.fromEntries(d.radialItems.map(r => [r.key, r]));
-    // The owner trimmed the ring on 2026-12-07: no Sidebar, no Hide.
-    assert.equal(Object.keys(at).join(), 'floor,peek,probe,pad', 'four built-in circles');
+    // The owner trimmed the ring on 2026-12-07 (no Sidebar, no Hide) and on
+    // 2026-12-08 traded the floor panel and Peek for Paste and Note.
+    assert.equal(Object.keys(at).join(), 'paste,note,probe,pad', 'four built-in circles');
     // Owner, 2026-12-07: "focused top and left", then smaller circles, closer
     // and spread wider. No circle reaches past the disc's right or bottom: the
-    // floor panel's sits flush with the disc's bottom (28 = 13 + a circle's
+    // first circle (Paste) sits flush with the disc's bottom (28 = 13 + a circle's
     // half 15), the pad's flush with its right.
     const half = d.RADIAL_HALF;
     for (const r of d.radialItems) assert.ok(r.dx + half <= 28 && r.dy + half <= 28, r.key + ' stays within the disc\'s right and bottom');
-    assert.ok(at.floor.dx < 0 && at.floor.dy + half === 28, 'the floor panel left, flush with the disc\'s bottom');
+    assert.ok(at.paste.dx < 0 && at.paste.dy + half === 28, 'Paste left, flush with the disc\'s bottom');
     assert.ok(at.pad.dy < 0 && at.pad.dx + half === 28, 'the arrow pad above, flush with the disc\'s right');
     const degs = d.radialItems.map(r => r.deg), steps = degs.slice(1).map((g, i) => g - degs[i]);
     assert.ok(steps.every(s => Math.abs(s - steps[0]) < 1e-9), 'evenly spaced');
@@ -153,12 +153,19 @@ test('a circle runs its surface and puts the ring away', async () => {
     assert.equal(d.open, true, 'a second tap on the disc opens the sidebar');
     d.close(); await tick(2);
     d.openRadial(); await tick(2);
-    item(host, 'floor').click(); await tick(2);
-    assert.equal(d.bottom, 'new', 'the floor circle opens the floor panel');
+    assert.equal(item(host, 'floor'), null, 'no floor panel circle: a drag to the bottom edge opens the panel');
+    assert.equal(item(host, 'peek'), null, 'and no Peek circle: the panel\'s footer offers it');
+    item(host, 'note').click(); await tick(2);
+    assert.equal(d.radial, false, 'a circle puts the ring away');
+    assert.equal(d.bottom, 'notes', 'the Note circle opens the page note');
     d.openRadial(); await tick(2);
-    assert.equal(item(host, 'floor').getAttribute('aria-pressed'), 'true', 'and shows it up');
-    item(host, 'floor').click(); await tick(2);
-    assert.equal(d.bottom, '', 'pressed again, it puts the panel away');
+    assert.equal(item(host, 'note').getAttribute('aria-pressed'), 'true', 'and shows it up');
+    d.closeRadial(); d.closeFloor(); await tick(2);
+    let pasted = 0; const was = d.pasteToStage; d.pasteToStage = () => { pasted++; };
+    d.openRadial(); await tick(2);
+    item(host, 'paste').click(); await tick(2);
+    d.pasteToStage = was;
+    assert.equal(pasted, 1, 'the Paste circle puts the clipboard on the Stage');
   } finally { host.remove(); }
 });
 
@@ -323,14 +330,14 @@ test('off the default branch the ring circles wear the warning tint, as the laun
   const { d, host } = await mountFab();
   try {
     d.openRadial(); await tick(2);
-    assert.match(item(host, 'floor').className, /border-primary/, 'on the default branch, the primary tint');
+    assert.match(item(host, 'paste').className, /border-primary/, 'on the default branch, the primary tint');
     d.closeRadial(); await tick(2);
     d.viaToss = true; d.ref = 'claude/backup-revenue-wcr'; d.defaultBranch = 'main';
     assert.equal(d.offRef, true);
     d.openRadial(); await tick(2);
-    assert.match(item(host, 'floor').className, /border-warning\/70/, 'off it, the warning tint');
-    assert.match(item(host, 'floor').className, /bg-\[color-mix\(in_oklab,var\(--color-warning\)_22%/, "filled as the disc is, not white");
-    assert.doesNotMatch(item(host, 'floor').className, /border-primary/);
+    assert.match(item(host, 'paste').className, /border-warning\/70/, 'off it, the warning tint');
+    assert.match(item(host, 'paste').className, /bg-\[color-mix\(in_oklab,var\(--color-warning\)_22%/, "filled as the disc is, not white");
+    assert.doesNotMatch(item(host, 'paste').className, /border-primary/);
   } finally { d.closeRadial(); host.remove(); }
 });
 
