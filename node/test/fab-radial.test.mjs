@@ -61,18 +61,21 @@ test('the circles point where their surfaces appear', async () => {
     const at = Object.fromEntries(d.radialItems.map(r => [r.key, r]));
     // The owner trimmed the ring on 2026-12-07: no Sidebar, no Hide.
     assert.equal(Object.keys(at).join(), 'floor,peek,probe,pad', 'four built-in circles');
-    // Owner, 2026-12-07: "focused top and left", so the launcher sits farther
-    // into the corner. Every circle opens up or left, none right or down.
-    for (const r of d.radialItems) assert.ok(r.dx <= 0 && r.dy <= 0, r.key + ' opens up or left');
-    assert.ok(at.floor.dx < 0 && at.floor.dy === 0, 'the floor panel left');
-    assert.ok(at.pad.dy < 0 && at.pad.dx === 0, 'the arrow pad above');
-    const degs = d.radialItems.map(r => r.deg);
-    assert.equal(degs.slice(1).map((g, i) => g - degs[i]).join(), '30,30,30', 'evenly spaced');
+    // Owner, 2026-12-07: "focused top and left", then smaller circles, closer
+    // and spread wider. No circle reaches past the disc's right or bottom: the
+    // floor panel's sits flush with the disc's bottom (28 = 13 + a circle's
+    // half 15), the pad's flush with its right.
+    const half = d.RADIAL_HALF;
+    for (const r of d.radialItems) assert.ok(r.dx + half <= 28 && r.dy + half <= 28, r.key + ' stays within the disc\'s right and bottom');
+    assert.ok(at.floor.dx < 0 && at.floor.dy + half === 28, 'the floor panel left, flush with the disc\'s bottom');
+    assert.ok(at.pad.dy < 0 && at.pad.dx + half === 28, 'the arrow pad above, flush with the disc\'s right');
+    const degs = d.radialItems.map(r => r.deg), steps = degs.slice(1).map((g, i) => g - degs[i]);
+    assert.ok(steps.every(s => Math.abs(s - steps[0]) < 1e-9), 'evenly spaced');
     for (const r of d.radialItems) assert.ok(item(host, r.key), r.key + ' is drawn');
-    // No two circles closer than their 40px size, so none covers another.
+    // No two circles closer than their 30px size, so none covers another.
     const all = d.radialItems;
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
-      assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 40, `${all[i].key} and ${all[j].key} overlap`);
+      assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 2 * half, `${all[i].key} and ${all[j].key} overlap`);
   } finally { d.closeRadial(); host.remove(); }
 });
 
@@ -85,7 +88,7 @@ test('a page\'s circles, one or two, keep clear of the built-in ones', async () 
       const all = d.radialItems;
       assert.equal(all.filter(r => r.row).length, labels.length);
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
-        assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 40,
+        assert.ok(Math.hypot(all[i].dx - all[j].dx, all[i].dy - all[j].dy) >= 2 * d.RADIAL_HALF,
           `${labels.length} page circle(s): ${all[i].key} and ${all[j].key} overlap`);
     }
   } finally { d.pageMenu = []; host.remove(); }
@@ -97,8 +100,8 @@ test('at home the ring fits with no slide; dragged against the corner, the launc
     const r = host.querySelector('[data-fab-wrap]').getBoundingClientRect();
     const cx = r.left + 28, cy = r.top + 28;
     for (const c of d.radialItems) {
-      assert.ok(cx + c.dx + 20 <= window.innerWidth && cx + c.dx - 20 >= 0, c.key + ' fits across');
-      assert.ok(cy + c.dy + 20 <= window.innerHeight && cy + c.dy - 20 >= 0, c.key + ' fits down');
+      assert.ok(cx + c.dx + d.RADIAL_HALF <= window.innerWidth && cx + c.dx - d.RADIAL_HALF >= 0, c.key + ' fits across');
+      assert.ok(cy + c.dy + d.RADIAL_HALF <= window.innerHeight && cy + c.dy - d.RADIAL_HALF >= 0, c.key + ' fits down');
     }
   };
   try {
