@@ -663,6 +663,70 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
   assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', 'all', 'doc:mehrlander/web-tools:docs/loader.md'], 'a document\'s entry opens it among every document');
 });
 
+// The Map's Docs group (Growth, Policy, Themes, Glossary, Comments and
+// Categories) left for the Docs view on 2026-12-08 (inquiry
+// doc-release-u24wev, phase 3). Each old Map address, with the sub-address
+// its tab keeps (growthrepo, h, about), lands on the same section in the Docs
+// view and leaves as ?view=docs&tab=<section> with that key.
+test('the Map\'s old Docs addresses land on the same section in the Docs view, keeping their keys', async () => {
+  const cases = [
+    ['?view=map&tab=growth', 'growth', {}],
+    ['?view=map&tab=growth&growthrepo=mehrlander/home', 'growth', { growthrepo: 'mehrlander/home' }],
+    ['?view=map&tab=policy', 'policy', {}],
+    ['?view=map&tab=policy&h=show', 'policy', { h: 'show' }],
+    ['?view=map&tab=themes', 'themes', {}],
+    ['?view=map&tab=glossary', 'glossary', {}],
+    ['?view=map&tab=comments&about=loader', 'comments', { about: 'loader' }],
+    ['?view=map&tab=categories', 'categories', {}],
+    ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
+  ];
+  for (const [search, tab, keys] of cases) {
+    const { shell: s } = makeShell({ search });
+    s.syncUrl = () => {};
+    const url = s.parseUrl();
+    assert.deepEqual([url.view, url.tab], ['docs', tab], search + ' parses as the Docs view');
+    await s.routeFromUrl(url);
+    assert.deepEqual([s.view, s.docsTab, s.docsSectionSeen], ['docs', tab, true], search + ' opens the section');
+    for (const [k, v] of Object.entries(keys)) assert.equal(s.mapCtx[k], v, search + ' keeps &' + k + '=');
+    const p = s.deepLinkParams(new URLSearchParams());
+    assert.equal(p.get('view'), 'docs', search + ' leaves as the Docs view');
+    assert.equal(p.get('tab'), tab, search + ' leaves naming its section');
+    for (const [k, v] of Object.entries(keys)) assert.equal(p.get(k), v, search + ' leaves with &' + k + '=');
+    for (const k of ['held', 'item', 'group', 'session']) assert.equal(p.has(k), false, search + ' stamps nothing of the list\'s (&' + k + '=)');
+    // The address it leaves with opens the same place.
+    const { shell: again } = makeShell({ search: '?' + p });
+    again.syncUrl = () => {};
+    await again.routeFromUrl(again.parseUrl());
+    assert.deepEqual([again.view, again.docsTab], ['docs', tab], '?' + p + ' reopens the section');
+  }
+
+  // A section's key rides with that section alone.
+  const { shell: s } = makeShell({ search: '?view=map&tab=policy&h=show' });
+  s.syncUrl = () => {};
+  await s.routeFromUrl(s.parseUrl());
+  s.goDocs('growth');
+  assert.equal(s.deepLinkParams(new URLSearchParams()).has('h'), false, '&h= does not ride onto Growth');
+  // The list, Documents, is the view's home: no section, the list's keys.
+  s.goDocs('list');
+  assert.equal(s.docsTab, '');
+  assert.equal(s.deepLinkParams(new URLSearchParams()).has('tab'), false, 'the list names no section');
+  // The nav's call keeps whichever is in view.
+  s.goDocs('themes'); s.goDocs();
+  assert.equal(s.docsTab, 'themes', 'the Docs entry keeps the section in view');
+  // In-app callers that named the Map land in the Docs view too.
+  s.goMap('categories');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'categories'], 'goMap of a moved tab opens it in the Docs view');
+  s.goMapTab('comments');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'comments'], 'goMapTab of a moved tab opens it in the Docs view');
+  s.goPolicy('bold');
+  assert.deepEqual([s.view, s.docsTab, s.mapCtx.h], ['docs', 'policy', 'bold'], 'a house policy citation opens on its card in the Docs view');
+  // Map addresses that did not move stay in the Map.
+  for (const search of ['?view=map&tab=peeves&peeve=x', '?view=map&tab=skills', '?view=map&tab=forms', '?view=map']) {
+    const { shell: m } = makeShell({ search });
+    assert.equal(m.parseUrl().view, 'map', search + ' stays in the Map');
+  }
+});
+
 test('a session\'s tab rides &itemtab= (read from &pane=) and its turn &at=, on Turns alone', () => {
   const T = '2026-12-02T18:59:00Z';
   const stamp = (search) => {
