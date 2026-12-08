@@ -1,5 +1,5 @@
-// Drive the FAB's floor panel through the ways into it: Peek and the probe
-// from circles on the tap's ring, and the Notes tab from the long-press Note
+// Drive the FAB's floor panel through the ways into it: the ring's floor
+// panel circle, then Peek and the probe from the panel's footer, and the Notes tab from the long-press Note
 // row's page aim. FAB_SHOT picks where it stops: ring, peek, probe, all (Peek,
 // then Probe) or notes (default; 'comment', its name before 2026-12-06, still
 // works). Every probe or notes run checks that the panel runs to the window's
@@ -31,23 +31,28 @@ export default async (page) => {
   const disc = page.locator('[data-fab-wrap] [role="button"]').first();
   const ring = async () => {
     await disc.click();
-    await page.waitForSelector('[data-fab-radial-item="peek"]', { state: 'visible', timeout: 5000 });
+    await page.waitForSelector('[data-fab-radial-item="floor"]', { state: 'visible', timeout: 5000 });
     await page.waitForTimeout(400);
+  };
+  // The panel's footer holds Peek and the probe; the ring's floor circle opens it.
+  // The panel slides up, so its footer takes taps only once it has risen.
+  const footer = async (sel) => {
+    const up = await page.evaluate(() => !!Alpine.$data(document.querySelector('[x-data*="fab()"]')).bottom);
+    if (!up) { await ring(); await page.click('[data-fab-radial-item="floor"]'); await page.waitForTimeout(1200); }
+    await tap(sel);
   };
   const tap = async (sel) => { await page.click(sel); await page.waitForTimeout(600); };
   if (stop === 'ring') { await ring(); return; }
   if (stop === 'peek') {
-    await ring();
-    await tap('[data-fab-radial-item="peek"]');
+    await footer('[data-fab-bottom-peek]');
     const box = await page.locator('h1, h2, main').first().boundingBox();
     if (box) await page.mouse.click(box.x + 20, box.y + 10);
     await page.waitForTimeout(500);
     return;
   }
   if (stop === 'probe' || stop === 'all') {
-    if (stop === 'all') { await ring(); await tap('[data-fab-radial-item="peek"]'); }
-    await ring();
-    await tap('[data-fab-radial-item="probe"]');
+    if (stop === 'all') await footer('[data-fab-bottom-peek]');
+    await footer('[data-fab-bottom-probe]');
     await page.waitForSelector('[data-fab-probe-host] #wt-probe', { timeout: 8000 });
     await page.mouse.move(200, 200); await page.mouse.move(260, 240);
     await page.waitForTimeout(400);
