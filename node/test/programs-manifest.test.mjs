@@ -22,7 +22,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { privateRoot } from '../private-root.mjs';
+import { privateRoot, privateSkip } from '../private-root.mjs';
+import { findRepositoryCheckout } from '../workspace-paths.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 
@@ -50,14 +51,19 @@ function declarations() {
 function checkoutOf(repo) {
   if (repo === 'mehrlander/web-tools') return repoRoot;
   if (repo === 'mehrlander/web-tools-private') return privateRoot;
-  const d = path.join(repoRoot, '..', repo.split('/').pop());
-  return existsSync(d) ? d : '';
+  const name = repo.split('/').pop();
+  return findRepositoryCheckout(repoRoot, name) || '';
 }
 
 const agents = new Set(parseCsv(readFileSync(path.join(repoRoot, 'docs', 'agents.csv'), 'utf8')).map(r => r.id));
 
-test('the hub declares at least one program', () => {
-  assert.ok(declarations().some(d => d.repo === 'mehrlander/web-tools'));
+test('at least one program is declared across the estate', (t) => {
+  const found = declarations();
+  if (!found.length && !privateRoot) {
+    t.skip(privateSkip('.web-tools.json'));
+    return;
+  }
+  assert.ok(found.length > 0);
 });
 
 test('every program names itself, an icon and a folder whose README.md is its charter', () => {
@@ -163,13 +169,8 @@ test('every declared area names a charter row, an icon the font carries, and pan
         if (!pn.registry || !/\.csv$/.test(pn.registry)) { gaps.push(`${id}: ${a.name} reads ${pn.registry}, which is not a CSV on disk`); continue; }
         let targetRoot = root;
         if (pn.repo && pn.repo !== repo) {
-          const parent = path.dirname(repoRoot);
-          const rName = pn.repo.split('/').pop();
-          const cands = pn.repo === 'mehrlander/web-tools-private'
-            ? [privateRoot].filter(Boolean)
-            : [path.join(parent, rName, 'main'), path.join(parent, `${rName}-main`), path.join(parent, rName)];
-          targetRoot = cands.find((d) => existsSync(path.join(d, pn.registry))) || '';
-          if (!targetRoot) { unread.push(`${id}: ${pn.repo}:${pn.registry}`); continue; }
+          targetRoot = checkoutOf(pn.repo);
+          if (!targetRoot || !existsSync(path.join(targetRoot, pn.registry))) { unread.push(`${id}: ${pn.repo}:${pn.registry}`); continue; }
         }
         const file = path.join(targetRoot, pn.registry);
         if (!existsSync(file)) { gaps.push(`${id}: ${a.name} reads ${pn.registry}, which is not a CSV on disk`); continue; }
@@ -220,19 +221,9 @@ function relativeLinks(md) {
   return targets;
 }
 
-// A charter's processes take one of two shapes. Where manager.md exists, its
-// `## ` headings match the Processes rows and the table links it. Where it does
-// not, the steps sit in the README itself, one `### ` subsection per row under
-// `## Processes`.
-// Moved tracker/ links in two docs currently held on open docs/*
-// branches; remove once those branches repoint them to web-tools-private.
-const HELD_MOVED_TRACKER_LINKS = new Set([
-  'mehrlander/web-tools:programs/sessions/manager.md -> ../../tracker/board.csv',
-  'mehrlander/web-tools:programs/testing/README.md -> ../../tracker/tasks/test-selection-by-reach-p2xtc5.md',
-  'mehrlander/web-tools:programs/alignment/README.md -> ../../docs/TRACKER.md',
-]);
-
-test('each charter Processes table matches its steps, in manager.md or under ## Processes, and relative links in charters and manager briefs resolve', () => {
+// A charter's processes sit in the README itself, one `### ` subsection per
+// row of the table under `## Processes`.
+test('each charter Processes table matches its ### steps, and relative links in charters resolve', () => {
   const gaps = [];
   for (const { repo, root, e } of declarations()) {
     if (e?.status === 'proposed' || typeof e?.path !== 'string') continue;
@@ -241,36 +232,17 @@ test('each charter Processes table matches its steps, in manager.md or under ## 
     if (!existsSync(charterPath)) continue;
     const charter = readFileSync(charterPath, 'utf8');
     for (const rel of relativeLinks(charter)) {
-      if (HELD_MOVED_TRACKER_LINKS.has(`${repo}:${e.path}/README.md -> ${rel}`)) continue;
       if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/README.md links missing ${rel}`);
     }
     const procSection = outsideFences(charter).match(/^## Processes\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
-    const managerPath = path.join(dir, 'manager.md');
-    const hasManager = existsSync(managerPath);
-    const manager = hasManager ? readFileSync(managerPath, 'utf8') : '';
-    if (hasManager) {
-      for (const rel of relativeLinks(manager)) {
-        if (HELD_MOVED_TRACKER_LINKS.has(`${repo}:${e.path}/manager.md -> ${rel}`)) continue;
-        if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/manager.md links missing ${rel}`);
-      }
-    }
-    if (!procSection) {
-      if (hasManager) gaps.push(`${repo}:${e.path}/README.md has manager.md without a ## Processes section`);
-      continue;
-    }
-    if (hasManager && !procSection[1].includes('(manager.md)')) {
-      gaps.push(`${repo}:${e.path}/README.md ## Processes does not link manager.md`);
-    }
+    if (!procSection) continue;
     const table = procSection[1].split(/^### /m)[0];
     const rows = [...table.matchAll(/^\| ([^|\n]+?) \|/gm)]
       .map(m => m[1].trim())
       .filter(cell => cell !== 'Process' && !/^-+$/.test(cell));
-    const where = hasManager ? 'manager.md ## headings' : 'README.md ### headings under ## Processes';
-    const headings = hasManager
-      ? [...outsideFences(manager).matchAll(/^## (.+)$/gm)].map(m => m[1].trim())
-      : [...procSection[1].matchAll(/^### (.+)$/gm)].map(m => m[1].trim());
+    const headings = [...procSection[1].matchAll(/^### (.+)$/gm)].map(m => m[1].trim());
     if (JSON.stringify(rows) !== JSON.stringify(headings)) {
-      gaps.push(`${repo}:${e.path} Processes rows ${JSON.stringify(rows)} != ${where} ${JSON.stringify(headings)}`);
+      gaps.push(`${repo}:${e.path} Processes rows ${JSON.stringify(rows)} != README.md ### headings under ## Processes ${JSON.stringify(headings)}`);
     }
   }
   assert.deepEqual(gaps, []);

@@ -54,6 +54,13 @@ branch, unless --replaces names that call. The new call then carries every
 pending edit to the file, and the old one closes as Replaced, with a note
 naming the new one, in the same commit.
 
+A documentation call on an existing web-tools document is held on that
+document's folder branch, the one skills/hooks/doc-route.py names: `add`
+refuses one whose file names another branch, and names the folder branch.
+Existing means on origin/main in a checkout of web-tools in or beside the
+project root; a new document stays on its session's branch, so its call may
+name any.
+
 A documentation call may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
 entry in `item`, with `from` and `to` the entry's {text, note} before and after.
@@ -102,6 +109,9 @@ CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
 INQUIRIES = "tracker/inquiries"
+PRIVATE_REPO = "mehrlander/web-tools-private"
+# The repo whose documents are held on folder branches (doc-route.py's).
+STAGED_REPO = "mehrlander/web-tools"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 
@@ -1759,6 +1769,33 @@ def record_errors(ref, read):
     return []
 
 
+def doc_route():
+    """skills/hooks/doc-route.py, loaded by path like caption_hook, so add
+    names a document's folder branch with the hook's own folder_branch."""
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "hooks" / "doc-route.py"
+    spec = importlib.util.spec_from_file_location("doc_route", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def folder_branch_error(c):
+    """The refusal for a documentation call on a web-tools document, new or
+    existing, held on a branch other than its folder's, else ''. A call naming
+    no branch, a list call and another repo's document pass."""
+    route = doc_route()
+    f = route.call_file(c) if c.get("kind") == "documentation" and not is_list(c) else None
+    if not f or f[0] != STAGED_REPO:
+        return ""
+    repo, ref, path = f
+    home = route.folder_branch(path)
+    if ref == home:
+        return ""
+    return (f"edits to {repo}'s {path} are held on its folder branch, {home}, not {ref}: "
+            f"move them to {home} and file the call with file {repo}@{home}:{path}")
+
+
 def caption_hook():
     """skills/hooks/session-detail-caption.py, loaded by path since its name is
     hyphenated, so brief counts ✍️ with the hook's own functions."""
@@ -1782,7 +1819,7 @@ def brief_lines(calls, titles, page, waiting=None):
         groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
     out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
     for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
-        head = (f"**[{rid}](https://github.com/mehrlander/web-tools-private/blob/main/{INQUIRIES}/{rid}.md)**"
+        head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
                 + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
         out.append(head)
         for c, qs in groups[rid]:
@@ -1809,7 +1846,10 @@ class Store:
             while not os.path.isdir(probe):   # the folder may not exist before the first call
                 probe = os.path.dirname(probe)
             top = git(probe, "rev-parse", "--show-toplevel").stdout.decode().strip()
-            return top, os.path.relpath(path, top)
+            rel = os.path.relpath(path, top)
+            if rel in (".", ""):   # the whole checkout is not a store, and reading it all can exhaust memory
+                sys.exit(f"user-call: --store {explicit} is the checkout's root; pass its user-calls folder")
+            return top, rel
         root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
         def kids(base):
             try:
@@ -1967,6 +2007,11 @@ def note_lines(notes, cid, folder="user-calls"):
 
 
 def main(argv):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", newline="\n")
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
     if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
         sys.exit(__doc__)
@@ -2179,6 +2224,8 @@ def main(argv):
             repo, ref, path, _ = list_target(c)
             items = list_at(repo, c.get("base") or ref, path)
             errs = [items] if isinstance(items, str) else entry_base_errors(c, items)
+        if not errs:
+            errs = [e for e in [folder_branch_error(c)] if e]
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"

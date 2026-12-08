@@ -9,9 +9,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from './repo-root.mjs';
+import { findRepositoryCheckout } from './workspace-paths.mjs';
 
-export const privateRoot = [process.env.WEB_TOOLS_PRIVATE_DIR, path.join(path.dirname(repoRoot), 'web-tools-private')]
-  .filter(Boolean).find((d) => existsSync(d)) || '';
+export const privateRoot = 'WEB_TOOLS_PRIVATE_DIR' in process.env
+  ? (process.env.WEB_TOOLS_PRIVATE_DIR && existsSync(process.env.WEB_TOOLS_PRIVATE_DIR) ? process.env.WEB_TOOLS_PRIVATE_DIR : '')
+  : (findRepositoryCheckout(repoRoot, 'web-tools-private') || '');
 
 // The directory `rel` names inside the private checkout, or '' when either is absent.
 export const privateDir = (rel) => (privateRoot && existsSync(path.join(privateRoot, rel)) ? path.join(privateRoot, rel) : '');

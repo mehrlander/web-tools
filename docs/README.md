@@ -5,8 +5,8 @@
 Reference docs that don't belong at the repo root. This index is generated from [`docs.csv`](docs.csv), the documentation registry, which also renders live in [the Web Tools app's Docs view](https://mehrlander.github.io/web-tools/app/?view=docs&held=all&in=mehrlander/web-tools). A **record** (`edit=write-once` in `.gitattributes`) preserves a moment and is not edited once on main: a note corrects it; a **measured** doc carries dated observations and is corrected by re-probing; everything else is living and must stay correct.
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
-2 arrive in every session's context, 16 are named by CLAUDE.md,
-28 by a skill, 44 by a page or component. The remaining 51 are
+2 arrive in every session's context, 18 are named by CLAUDE.md,
+28 by a skill, 43 by a page or component. The remaining 53 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -34,6 +34,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`harness-limits.csv`](harness-limits.csv) — every limit observed in an assistant harness environment, with when it was recorded, last checked and retired
 - [`harness-tools.csv`](harness-tools.csv) — every tool each assistant harness offers the model, with the date it arrived and how that date was found
 - [`headless-vendoring.md`](headless-vendoring.md) *(orphan)* — building with CDN libraries and rendering headless where the CDNs are blocked
+- [`hop-addresses.csv`](hop-addresses.csv) *(orphan)* — the address shapes sessions hand the owner, where each should land and how many page loads it should cost
 - [`inbound.md`](inbound.md) *(measured, orphan)* — the inbound map: how work reaches a session, the push-versus-pull split across the estate's channels, and the one channel an outside agent can reach
 - [`ios-haptics.md`](ios-haptics.md) *(orphan)* — whether a web page can fire iPhone haptics on its own gesture: measured, and no
 - [`ios-sheet-drags.md`](ios-sheet-drags.md) — why a drag inside a sheet-presented in-app browser dismisses the sheet, and the two fixes, measured on device
@@ -154,6 +155,7 @@ marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/glossary/
 
+- [`README.md`](glossary/README.md) — the estate's one glossary: entry bar, files, importance caveat, and candidate scan
 - [`senses.csv`](glossary/senses.csv) — one row per sense of a glossary term: its domain, its gloss, the document that states it, and whether it is retired
 - [`stats.csv`](glossary/stats.csv) *(measured)* — how the hub's Markdown uses each glossary term: uses, files, spread, markedness and the importance score
 - [`terms.csv`](glossary/terms.csv) — one row per glossary term: whether its plain sense is safe to use, its variant spellings, and the terms to read beside it
@@ -178,4 +180,5 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`program-areas-ideas.json`](prototypes/program-areas-ideas.json) *(record, orphan)* — the idea board for the Program view's Areas tab: eight ways to show every area of a program at once, drawn on the Sessions program's five areas, and the bento of tiles each area declares its panels for
 - [`talk-page-ideas.json`](prototypes/talk-page-ideas.json) *(record, orphan)* — the idea board for a Talk tab on the program view: eight ways to keep a standing conversation beside a program, and threads with a Log tab selected with two grafts
 - [`ui-concepts-ideas.json`](prototypes/ui-concepts-ideas.json) *(record, orphan)* — the idea board for a diagram of the UI concepts: eight ways to draw how Alpine components, kits, units, patterns, parts and slots relate, and the selection
+- [`agent-name-ideas.json`](prototypes/agent-name-ideas.json) *(record, orphan)* — the idea board for the names of the Opus and Fable generalist agents: ten candidates, with Bach and Scheherazade selected
 - [`new-badge-ideas.json`](prototypes/new-badge-ideas.json) *(record, orphan)* — the idea board for the New badge: eight placements for a mark on merged app material, and the chip on the element with a dot on its parents, selected with three grafts

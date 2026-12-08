@@ -85,4 +85,12 @@ test('a pill drop groups by a dropped label and ungroups a level dropped away, a
   assert.deepEqual(L.tag(keys, { key: 'status', from: 'group', zone: '' }, label), { text: 'ungroup', away: true });
   assert.equal(L.tag(keys, { key: 'program', from: 'row', zone: '' }, label), null);
   assert.match(L.groupRow({ slot: 'data-x' }), /data-pill-zone="group"[\s\S]*data-pill-from="group"/);
+  assert.deepEqual(L.drop(keys, { key: 'program', from: 'add', zone: 'list' }), ['status', 'program'], 'a Group row facet not in force, dragged into the list, groups');
+  assert.equal(L.drop(keys, { key: 'program', from: 'add', zone: '' }), keys, 'and dropped elsewhere changes nothing');
+  assert.deepEqual(L.tag(keys, { key: 'program', from: 'add', zone: 'list' }, label), { text: 'group by program', away: false });
+  const off = L.groupRow().match(/<button[^>]*data-group-off[\s\S]*?<\/button>/)[0];
+  assert.match(off, /:data-pill-drag="k" data-pill-from="add" :data-pill-scope="dragScope"/, 'an off pill drags');
+  assert.match(off, /select-none/, 'and lifts on a long press rather than selecting its text');
+  assert.doesNotMatch(off, /ph-plus/, 'without a plus');
+  assert.match(L.groupRow().match(/<button[^>]*data-group-on[\s\S]*?<\/button>/)[0], /ph-x/, 'an on pill keeps its x');
 });

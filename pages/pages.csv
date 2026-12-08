@@ -42,6 +42,7 @@ main,,shortcut-log,Shortcut Log,shortcut-log.html,thumbs/mehrlander/web-tools/pa
 main,,shortcut-run,Run Shortcut,shortcut-run.html,thumbs/mehrlander/web-tools/pages/shortcut-run.png,https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-run.html,
 main,,shortcuts,Workflows,shortcuts.html,thumbs/mehrlander/web-tools/pages/shortcuts.png,https://github.com/mehrlander/web-tools/blob/main/pages/shortcuts.html,
 main,,shorter,Shorter,shorter.html,thumbs/mehrlander/web-tools/pages/shorter.png,https://github.com/mehrlander/web-tools/blob/main/pages/shorter.html,"Adjudicate a shorter draft against your text: word-diff, accept-by-default edits, per-span rewrite with an optional in-browser LLM."
+main,,sidecar,Sidecar,sidecar.html,thumbs/mehrlander/web-tools/pages/sidecar.png,https://github.com/mehrlander/web-tools/blob/main/pages/sidecar.html,
 main,,skill-lab,Skill Lab,skill-lab.html,thumbs/mehrlander/web-tools/pages/skill-lab.png,https://github.com/mehrlander/web-tools/blob/main/pages/skill-lab.html,
 main,,standing,Standing sessions,standing.html,thumbs/mehrlander/web-tools/pages/standing.png,https://github.com/mehrlander/web-tools/blob/main/pages/standing.html,
 main,,stepwise,Stepwise,stepwise.html,thumbs/mehrlander/web-tools/pages/stepwise.png,https://github.com/mehrlander/web-tools/blob/main/pages/stepwise.html,

@@ -335,7 +335,7 @@ agents,team,recorded,,counted,column,yes,critic;panel;helper,,label,"which group
 agents,icon,recorded,,counted,column,yes,,,locator,"the definition's SVG icon, drawn in the project-icon system (one colour, solid ink, no strokes); blank on an inline reader"
 agents,path,recorded,,value,column,yes,,,locator,"the file that defines the agent: the definition file for a definition, the skill or prompt file holding the role for an inline reader"
 agents,anchor,recorded,,counted,column,yes,,,value,"for an inline reader, a verbatim phrase from its file that introduces the role; the gate requires the file to still contain it. Blank on a definition, whose file is the agent"
-agents,model,recorded,,counted,column,yes,haiku;sonnet;opus;inherit,,label,"the model the agent runs on, where its source names one. A COPY of the frontmatter on a definition, held to it by the gate; blank where an inline role names only a relative tier"
+agents,model,recorded,,counted,column,yes,haiku;sonnet;opus;inherit;claude-fable-5-2,,label,"the model the agent runs on, where its source names one. A COPY of the frontmatter on a definition, held to it by the gate; blank where an inline role names only a relative tier"
 agents,tools,recorded,,none,column,no,,,value,"the tools a definition is limited to, semicolon-separated, a COPY of its frontmatter held by the gate; blank on an inline reader, which runs with the tools of the agent type it is spawned as"
 agents,preloads,recorded,,none,column,no,,,value,"the skills a definition preloads at startup through its `skills` frontmatter, a COPY held by the gate; this is the agent's backing documentation"
 agents,memory,recorded,,none,column,yes,user;project;local,,label,"a definition's persistent memory scope, a COPY of its `memory` frontmatter: project keeps the memory folder in the repository, where it is reviewed and committed like any file; blank where the agent keeps none"
@@ -427,3 +427,9 @@ new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry 
 new-material,look,recorded,,counted,column,yes,,,locator,"a look link to the unit in the app, where one was made; blank otherwise"
 new-material,session,recorded,,value,column,yes,,,label,the Claude Code session id of the pull request's newest Claude-Session trailer
 new-material,confirmed,recorded,,value,column,yes,,,label,the id of the session that kept the row after reading the derived candidates
+hop-addresses,address,recorded,,value,column,yes,,,locator,"a representative address of the shape, relative to the site root: path, query and fragment as handed over, with fixture values that resolve from this checkout and a web-tools-private checkout beside it"
+hop-addresses,provenance,recorded,,value,column,yes,,,value,"what hands the address over: its glyph, the caption or skill that writes it, and whether it is still written or only still lands"
+hop-addresses,redirect,recorded,,value,column,yes,,,label,"when the page leaves its own address: none, never; load, before drawing, from the address alone; data, after reading data the address names; close, only when the reader closes the page's deck"
+hop-addresses,expect_loads,recorded,,value,column,yes,,,value,"the top-level document loads the address should cost, counting the first; the hop script flags a row that costs more"
+hop-addresses,expect_final,recorded,,value,column,yes,,,locator,"where the address should land, relative to the site root; compared on path and query, and on the fragment only when this names one"
+hop-addresses,note,recorded,,counted,column,yes,,,value,"the code that moves the reader, and when it fires; blank where the page never leaves"

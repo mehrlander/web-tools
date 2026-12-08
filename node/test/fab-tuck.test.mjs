@@ -60,16 +60,16 @@ test('a page’s mark pad tucks the launcher into its corner, and a tap brings i
   } finally { host.remove(); }
 });
 
-test('the menu\'s Hide tucks the launcher into the corner on any page, until the handle brings it back', async () => {
+test('the ring\'s Hide tucks the launcher into the corner on any page, until the handle brings it back', async () => {
   const { d, host } = await mountFab();
   const pad = shown => window.dispatchEvent(new window.CustomEvent('mark-pad', { detail: { shown } }));
   try {
-    d.fabMenu = true; await tick(2);
-    const row = host.querySelector('[data-fab-hide]');
-    assert.ok(row, 'the menu offers Hide');
-    assert.equal(row.getAttribute('aria-label'), 'Hide', 'an icon button on the Place row, named for what it does');
+    d.openRadial(); await tick(2);
+    const row = host.querySelector('[data-fab-radial-item="hide"]');
+    assert.ok(row, 'the ring offers Hide');
+    assert.equal(row.getAttribute('aria-label'), 'Hide in the corner', 'a circle named for what it does');
     row.click(); await tick(2);
-    assert.equal(d.fabMenu, false, 'the row closes the menu');
+    assert.equal(d.radial, false, 'the circle puts the ring away');
     assert.equal(d.tuckNow, true, 'and tucks the launcher with no pad on the page');
     pad(true); pad(false); await tick(2);
     assert.equal(d.tuckNow, true, 'a pad coming and going leaves it hidden');
@@ -108,9 +108,13 @@ test('a drag into the corner tucks the launcher, and the handle brings it back t
     assert.equal(d.tuckAim, false, 'out in the open, nothing is aimed');
     d.onMove(ev('pointermove', 800, 500));
     assert.equal(d.tuckAim, false, 'against one edge is not the corner');
+    // That edge is the right bop zone, which opens the sidebar on entry
+    // (fab-radial.test.mjs); put it away so the release below is read alone.
+    assert.equal(d.open, true, 'the sweep passed through the right zone');
+    d.close(); await tick(2);
     d.onMove(ev('pointermove', 800, 800));
     assert.equal(d.tuckAim, true, 'against both edges, the corner is aimed');
-    assert.deepEqual([d.x, d.y], [24, 24], 'and the disc is flush in it');
+    assert.deepEqual([d.x, d.y], [d.HOME, d.HOME], 'and the disc is flush in it');
     d.onUp(ev('pointerup', 800, 800)); await tick(2);
     assert.equal(d.tuckNow, true, 'the release tucks it');
     assert.equal(d.hidden, true, 'the same tuck as Hide, so a pad coming and going leaves it');
@@ -125,15 +129,15 @@ test('a drag pulled back out of the corner, or cancelled in it, does not tuck', 
   const { d, host } = await mountFab();
   try {
     d.onDown(ev('pointerdown', 900, 700));
-    d.onMove(ev('pointermove', 960, 760));
+    d.onMove(ev('pointermove', 1000, 800));
     assert.equal(d.tuckAim, true);
     d.onMove(ev('pointermove', 880, 690));
     assert.equal(d.tuckAim, false, 'pulled back out, the aim is off');
     d.onUp(ev('pointerup', 880, 690)); await tick(2);
     assert.equal(d.tuckNow, false);
     d.onDown(ev('pointerdown', 900, 700));
-    d.onMove(ev('pointermove', 960, 760));
-    d.onUp(ev('pointercancel', 960, 760)); await tick(2);
+    d.onMove(ev('pointermove', 1000, 800));
+    d.onUp(ev('pointercancel', 1000, 800)); await tick(2);
     assert.equal(d.tuckNow, false, 'a gesture the system took over is not a release');
     assert.equal(d.tuckAim, false);
   } finally { host.remove(); }
@@ -178,8 +182,8 @@ test('Hide or a drag into the corner tucks the launcher with the drawer open, an
   try {
     d.open = true; await tick(2);
     d.onDown(ev('pointerdown', 900, 700));
-    d.onMove(ev('pointermove', 960, 760));
-    d.onUp(ev('pointerup', 960, 760)); await tick(2);
+    d.onMove(ev('pointermove', 1000, 800));
+    d.onUp(ev('pointerup', 1000, 800)); await tick(2);
     assert.equal(d.tuckNow, true, 'the drag tucks it over the open drawer');
     assert.equal(d.open, true, 'and the drawer stays open');
     host.querySelector('[data-fab-tab]').click(); await tick(2);

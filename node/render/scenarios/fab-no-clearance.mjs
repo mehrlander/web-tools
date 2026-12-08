@@ -1,0 +1,57 @@
+// The floor panel's New and Calls pages, and the docked view's body, filled
+// past the window, so a reader can see whether any of them leaves a band for
+// the launcher. The owner's rule (2026-12-07): the launcher may cover a page,
+// and a page keeps no room for it.
+//
+//   FAB_CLEAR_SHOTS=<dir> npm run shot -- app/index.html --width 1900 --height 1000 \
+//     --script node/render/scenarios/fab-no-clearance.mjs
+//
+// FAB_CLEAR_SHOTS saves new.png, calls.png and dock.png. The script logs each
+// page's right and bottom padding and the gap between its widest row and its
+// right edge.
+
+import path from 'node:path';
+
+export default async function (page) {
+  await page.waitForSelector('[x-data*="fab()"]', { state: 'attached', timeout: 20000 });
+  const dir = process.env.FAB_CLEAR_SHOTS || '';
+  const shot = async (name) => { if (dir) await page.screenshot({ path: path.join(dir, name) }); };
+  const pad = (sel) => page.evaluate((sel) => {
+    const el = document.querySelector(sel); if (!el) return null;
+    const cs = getComputedStyle(el);
+    return { padRight: cs.paddingRight, padBottom: cs.paddingBottom, width: Math.round(el.getBoundingClientRect().width) };
+  }, sel);
+  await page.evaluate(async () => {
+    const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
+    if (!window.Headlines) await d._selfLoad('kits/headlines.js', () => !!window.Headlines);
+    d.loadNews = async () => {}; d.loadCalls = async () => {};
+    d.newsError = ''; d.newsLoading = false; d.newsAt = Date.now();
+    const lines = ['A Docs view in the header lists every document and marks those with edits waiting for approval.',
+      'A panel along the bottom of the window shows Calls, Topics, Renders and Standing, and you swipe between them.',
+      'The budget app opens a CEM view of each decision package.'];
+    d.newsList = Array.from({ length: 14 }, (_, i) => ({ id: 'h' + i, program: ['content', 'domain', 'sessions'][i % 3], date: '2026-12-0' + (1 + i % 6),
+      line: lines[i % 3], prs: [], week: '2026-W49', from: '2026-11-30', to: '2026-12-06', key: 'headline 2026-W49/h' + i }));
+    d.newsTargets = {};
+    d.callsError = ''; d.callsLoading = false; d.callsAt = Date.now();
+    d.callRows = Array.from({ length: 16 }, (_, i) => ({ id: 'c' + i, kind: i % 2 ? 'documentation' : 'decision', created: '2026-12-0' + (1 + i % 6) + 'T12:00:00Z',
+      question: 'Should the floor panel keep row ' + (i + 1) + ' the way it reads now, or shorten its wording to one line?', file: '', session: '' }));
+    d.openFloor('new');
+  });
+  await page.waitForTimeout(900);
+  console.log('new:', JSON.stringify(await pad('[data-fab-floor-page="new"]')));
+  await shot('new.png');
+  await page.evaluate(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).openFloor('calls'));
+  await page.waitForTimeout(900);
+  console.log('calls:', JSON.stringify(await pad('[data-fab-floor-page="calls"]')));
+  await shot('calls.png');
+  await page.evaluate(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).closeFloor?.());
+  await page.waitForTimeout(400);
+  const disc = page.locator('[data-fab-wrap] > [role=button]');
+  await disc.click();
+  await page.waitForSelector('[data-fab-radial-item="page:Dock below"]', { state: 'visible', timeout: 5000 });
+  await page.click('[data-fab-radial-item="page:Dock below"]');
+  await page.waitForSelector('[data-dock-pane] [data-dock-label]', { state: 'visible', timeout: 8000 });
+  await page.waitForTimeout(900);
+  console.log('dock body:', JSON.stringify(await pad('[data-dock-body]')));
+  await shot('dock.png');
+}
