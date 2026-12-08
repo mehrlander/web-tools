@@ -602,11 +602,9 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <!-- ── New: everything a merged change added, until reviewed ──────────
            Its slot is held whether or not anything awaits review (inquiry
            new-badge-k5o3y2), so the nav beside it keeps one width; it shows
-           while something does. The count is the open rows plus the
-           headlines not yet acknowledged (newsWaiting); the tap opens the
-           floor panel's New page while a headline waits, else the panel
-           below with every open row. -->
-      <button type="button" @click="newHeaderTap($el)" data-at="new-list"
+           while something does. The count is the open rows; the tap opens the
+           panel below with every open row. -->
+      <button type="button" @click="newShow('', $el)" data-at="new-list"
               :disabled="!newCount" :aria-hidden="newCount ? 'false' : 'true'"
               class="shrink-0 flex items-center gap-1 h-9 px-2 rounded-lg cursor-pointer transition-colors"
               :class="(newCount ? '' : 'invisible ') + (newPop && !newPop.unit ? 'bg-info/10 text-primary' : 'text-info hover:text-primary')"
@@ -3295,36 +3293,11 @@ function app(){ return {
       toast('warning', 'Not saved as reviewed: ' + (e?.message || e), 'alert-error', 6000);
     } finally { this.newBusy = false; }
   },
-  // ── What newly works: the floor panel's New page, opened on its own ─────
-  // While a headline (kits/headlines.js) on a row of the FAB's New page
-  // waits for acknowledgement, the app opens the floor panel on that page
-  // once per load. A reload in
-  // the same tab with the same lines waiting does not open it again
-  // (sessionStorage); a new visit, or a new line, does. It leaves a panel
-  // already up alone, and does nothing without a token or in a framed full app.
-  // The FAB's waiting headlines, told by the FAB (its _newsTell) whenever its
-  // list or its acknowledgements change, so the header's one count covers
-  // both kinds of new. A getter reading the FAB's component would miss a FAB
-  // that mounts after the header first paints.
-  newsWaiting: 0,
-  get newCount(){ return this.newOpenRows.length + this.newsWaiting; },
-  newHeaderTap(el){
-    const fab = this._fabData();
-    if (this.newsWaiting && fab) { this.newPop = null; return fab.openFloor('new'); }
-    this.newShow('', el);
-  },
-  NEWS_NOTICED: 'wt.headlines.noticed',
-  async newsNotice(){
-    if (!this.hasToken() || this.fullAppFramed) return;
-    if (!await waitFor(() => this._fabData()?.loadNews, 15000)) return;
-    const fab = this._fabData();
-    if (typeof fab.loadPages === 'function') await fab.loadPages(); else await fab.loadNews();
-    if (fab._mergedP) await fab._mergedP;
-    const sig = fab.newsOpen.map(h => h.key).sort().join('|');
-    if (!sig) return;
-    try { if (sessionStorage.getItem(this.NEWS_NOTICED) === sig) return; sessionStorage.setItem(this.NEWS_NOTICED, sig); } catch {}
-    if (!fab.bottom) fab.openFloor('new');
-  },
+  // The header's New count: the open rows alone. The FAB's waiting
+  // headlines were counted here too, and the app opened the floor panel's
+  // New page on its own while one waited (newsNotice), until 2026-12-08,
+  // when the owner set both aside until walkthroughs exist.
+  get newCount(){ return this.newOpenRows.length; },
   newSessionHref(id){ return id ? 'https://claude.ai/code/' + id : ''; },
   newInquiryHref(id){ return id ? '?view=inquiries&item=' + encodeURIComponent(id) : ''; },
 
@@ -3451,7 +3424,6 @@ function app(){ return {
     this._inboxToken = this._sidebarToken;
     this.loadWaitingCount();
     this.loadNew();
-    this.newsNotice();
 
     // A ref switch keeps the ?ref deep link honest. It used to fire only in the
     // Files view, where the picker was; the browsed ref is now read by the

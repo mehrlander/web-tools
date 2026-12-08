@@ -55,10 +55,10 @@ test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens 
   }
 });
 
-test('the New pill carries no New-badge review chip, only its count of waiting headlines', async () => {
+test('the New pill carries no New-badge review chip and no count of waiting headlines', async () => {
   // Every unit marked new, as the app's newMark would answer while
   // data/new-material.csv's #1760 row (web-tools:fab/recent) waits for review.
-  window.__app = { newMark: () => 'new', newShow() {}, newsWaiting: 0 };
+  window.__app = { newMark: () => 'new', newShow() {} };
   const { d, host } = await mountFab();
   try {
     d.openFloor('calls'); await tick(3);
@@ -66,7 +66,8 @@ test('the New pill carries no New-badge review chip, only its count of waiting h
     assert.ok(pill);
     assert.equal(pill.querySelector('[data-new-chip]'), null, 'no New chip on the New pill');
     assert.doesNotMatch(pill.innerHTML, /fab\/recent/, 'nothing on the pill reads the review store');
-    assert.ok(pill.querySelector('[data-fab-news-count]'), 'the waiting-headlines count stays');
+    assert.equal(pill.querySelector('[data-fab-news-count]'), null, 'no waiting-headlines count, until walkthroughs exist (the owner, 2026-12-08)');
+    assert.equal(pill.querySelector('span').textContent.trim(), 'New');
   } finally { host.remove(); delete window.__app; }
 });
 
