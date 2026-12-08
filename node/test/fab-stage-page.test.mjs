@@ -1,7 +1,9 @@
 // The floor panel's Stage page: the app's staged set (Alpine.store('browser')
-// .stage, the array the Stage view's bench reads) as rows that open to show
-// the item, with a remove on each and a bar that copies the set as one block,
-// copies a stage link, opens the Stage view and clears. A drop on the
+// .stage, the array the Stage view's bench reads) grouped as the bench groups
+// it (a card per repo@ref, then local items with a note under its subject),
+// as rows that open to show the item, with a remove on each, a bar that
+// copies the set as one block, copies a stage link, opens the Stage view and
+// clears, and the bench's declared inboxes, each aiming the bench. A drop on the
 // launcher opens the page on what landed (showStaged). Off the app, where
 // nothing stages, the page says where the stage is. The app's half of the
 // drop is shell-intake.test.mjs's.
@@ -39,7 +41,7 @@ test('off the app the Stage page points at the app\'s Stage view', async () => {
     await until(() => !!host.querySelector('[data-fab-stage-away]'));
     const away = host.querySelector('[data-fab-stage-away]');
     assert.notEqual(away.style.display, 'none');
-    assert.match(away.querySelector('a').getAttribute('href'), /\/web-tools\/app\/\?view=stage$/);
+    assert.match(away.getAttribute('href'), /\/web-tools\/app\/\?view=stage$/);
     assert.equal(host.querySelector('[data-fab-stage-bar]'), null, 'no bar where nothing stages');
   } finally { host.remove(); }
 });
@@ -49,7 +51,8 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
   let staged = 0;
   window.StageIntake = { keyOf };
   window.StageLink = { fmtItem: keyOf, mintWithLocals: async (items, base) => base + '#stage=' + items.length };
-  window.__app = { goStage: () => { staged++; } };
+  window.__app = { goStage: () => { staged++; }, estateRepos: [{ repo: 'mehrlander/web-tools-private' }],
+    estateConfigs: { 'mehrlander/web-tools-private': { inbox: 'inbox' } } };
   Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { clips.push(t); } } });
   const { host, d } = await mount();
   try {
@@ -59,19 +62,31 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     await until(() => host.querySelectorAll('[data-fab-staged]').length === 3);
     assert.equal(d.bottom, 'stage');
     const page = host.querySelector('[data-fab-floor-page="stage"]');
-    const rows = [...page.querySelectorAll('[data-fab-staged]')];
-    assert.deepEqual(rows.map(r => r.dataset.fabStaged), ['local:1', 'local:2', 'mehrlander/web-tools:docs/fab.md']);
+    // The bench's grouping: refs by repo@ref first, then the local card.
+    assert.deepEqual([...page.querySelectorAll('[data-fab-stage-group]')].map(g => g.dataset.fabStageGroup), ['mehrlander/web-tools', 'local']);
+    const byKey = Object.fromEntries([...page.querySelectorAll('[data-fab-staged]')].map(r => [r.dataset.fabStaged, r]));
+    const rows = [byKey['local:1'], byKey['local:2'], byKey['mehrlander/web-tools:docs/fab.md']];
+    assert.deepEqual([...page.querySelectorAll('[data-fab-staged]')].map(r => r.dataset.fabStaged), ['mehrlander/web-tools:docs/fab.md', 'local:1', 'local:2']);
+    // Actions are icons named by a title-tip, never a word beside the icon.
+    for (const b of page.querySelectorAll('[data-fab-stage-bar] button')) {
+      assert.equal(b.textContent.trim(), '', 'an icon-only action');
+      assert.ok(b.getAttribute('data-title-tip') && b.getAttribute('aria-label'), 'named by a tip and a label');
+    }
+    assert.equal(page.querySelectorAll('[title]').length, 0, 'no native title tooltips');
     assert.equal(host.querySelector('[data-fab-stage-count]').textContent, '3', 'the pill counts the set');
     // The one item that landed opens on arrival, its text inline.
     assert.equal(d.stageOpen, 'local:1');
-    assert.notEqual(rows[0].querySelector('[data-fab-staged-body]').style.display, 'none');
-    assert.equal(rows[0].querySelector('[data-fab-staged-text]').textContent, '# Notes\nline two');
+    const preview = () => page.querySelector('[data-fab-stage-preview]');
+    assert.equal(preview().dataset.fabStagePreview, 'local:1', 'one preview, of the item that landed');
+    assert.equal(preview().querySelector('[data-fab-staged-text]').textContent, '# Notes\nline two');
+    assert.equal(rows[0].querySelector('[data-fab-staged-text]'), null, 'the row keeps its shape: no body opens inside it');
     assert.equal(rows[1].querySelector('[data-fab-staged-copy]').style.display, 'none', 'a binary has no text to copy');
     // A repo file is read when its row opens, once.
     rows[2].querySelector('[data-fab-staged-toggle]').click();
-    await until(() => rows[2].querySelector('[data-fab-staged-text]').textContent === 'the FAB doc');
+    await until(() => preview()?.dataset.fabStagePreview === 'mehrlander/web-tools:docs/fab.md' && preview().querySelector('[data-fab-staged-text]').textContent === 'the FAB doc');
     assert.deepEqual(reads, [['mehrlander/web-tools', '', 'docs/fab.md']]);
-    assert.match(rows[2].querySelector('[data-fab-staged-body] a').getAttribute('href'), /^https:\/\/github\.com\/mehrlander\/web-tools\/blob\/[^/]+\/docs\/fab\.md$/);
+    assert.match(rows[2].querySelector('[data-fab-staged-gh]').getAttribute('href'), /^https:\/\/github\.com\/mehrlander\/web-tools\/blob\/[^/]+\/docs\/fab\.md$/);
+    assert.equal(rows[0].querySelector('[data-fab-staged-gh]').style.display, 'none', 'a local item has no GitHub home');
     // The bar: the set as one block, in the bench's format, and a link.
     page.querySelector('[data-fab-stage-do="copy"]').click();
     await until(() => clips.length === 1);
@@ -82,6 +97,13 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     assert.match(clips[1], /#stage=2$/, 'the binary is left out of the link');
     page.querySelector('[data-fab-stage-do="view"]').click();
     assert.equal(staged, 1, 'Stage view opens the app\'s Stage');
+    // A declared inbox aims the bench and opens it; the send stays the bench's.
+    const inbox = page.querySelector('[data-fab-stage-inbox="mehrlander/web-tools-private:inbox"]');
+    assert.ok(inbox, 'the estate repo\'s declared inbox is offered');
+    inbox.click();
+    assert.equal(Alpine.store('browser').stageAim, 'mehrlander/web-tools-private:inbox', 'parked for a bench that mounts on the way in');
+    assert.equal(staged, 2);
+    Alpine.store('browser').stageAim = '';
     // Remove one, then clear.
     rows[1].querySelector('[data-fab-staged-remove]').click();
     await until(() => host.querySelectorAll('[data-fab-staged]').length === 2);
@@ -89,7 +111,32 @@ test('in the app the Stage page lists the staged set, opens an item, removes and
     page.querySelector('[data-fab-stage-do="clear"]').click();
     await until(() => !host.querySelectorAll('[data-fab-staged]').length);
     assert.equal(Alpine.store('browser').stage.length, 0);
-    assert.notEqual(page.querySelector('[data-fab-stage-empty]').style.display, 'none', 'an empty stage says how to fill it');
+    // The rows leave in the effect that empties the set, but x-show reveals
+    // the empty note an animation frame later (a jsdom timer), so the poll
+    // above can return between the two. Wait for the note, then assert it.
+    await until(() => page.querySelector('[data-fab-stage-empty]').style.display !== 'none', 'the empty-stage note');
+    assert.notEqual(page.querySelector('[data-fab-stage-empty]').style.display, 'none', 'an empty stage says so');
+    assert.equal(page.querySelector('[data-fab-stage-preview]'), null, 'no preview of a cleared set');
+  } finally {
+    delete window.StageIntake; delete window.StageLink; delete window.__app;
+    Alpine.store('browser').stage = [];
+    host.remove();
+  }
+});
+
+test('a note sits under the item it is about, as on the bench', async () => {
+  window.StageIntake = { keyOf };
+  window.StageLink = { fmtItem: keyOf, mintWithLocals: async () => '' };
+  window.__app = { goStage: () => {} };
+  const { host, d } = await mount();
+  try {
+    const ABOUT = { local: true, id: 3, name: 'shot.png.note.md', isText: true, text: 'why', size: 3, noteFor: 'local:2' };
+    Alpine.store('browser').stage = [ABOUT, NOTE, PIC];
+    d.openFloor('stage');
+    await until(() => host.querySelectorAll('[data-fab-staged]').length === 3);
+    assert.deepEqual([...host.querySelectorAll('[data-fab-stage-group="local"] [data-fab-staged]')].map(r => r.dataset.fabStaged), ['local:1', 'local:2', 'local:3']);
+    const noted = (k) => host.querySelector('[data-fab-staged="' + k + '"] [data-fab-staged-noted]').style.display !== 'none';
+    assert.deepEqual(['local:1', 'local:2'].map(noted), [false, true], 'the item a note is about carries the filled bubble');
   } finally {
     delete window.StageIntake; delete window.StageLink; delete window.__app;
     Alpine.store('browser').stage = [];

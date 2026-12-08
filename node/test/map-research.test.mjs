@@ -93,7 +93,7 @@ window.GH = class {
 };
 // program.js carries window.Programs, the reading of a program declaration the
 // Map's Programs list shares with the Program view.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
@@ -144,6 +144,9 @@ test('a folder account lists the files beside its write-up by kind', async () =>
   assert.deepEqual([...data.researchParts(text).map(p => p.key + ':' + p.files.length)], ['pages:1', 'data:1', 'scripts:1']);
   assert.deepEqual([...data.researchParts(data.researchAccounts.find(r => r.label === 'Excel findings'))], []);
   assert.equal(data.researchDate({ path: 'research/2026-11-16-x/README.md' }), '2026-11-16');
+  // A probe's card links its page, at the version the view runs at.
+  assert.equal(data.probeHref(text), '../pages/toss-render.html#gh=' + hub + '@codex/research-preview:pages/probe.html?src='
+    + encodeURIComponent(home + ':projects/text/probes/README.md'));
 });
 
 test('a declared lifecycle rides on the account, and an unknown one invalidates it', () => {
