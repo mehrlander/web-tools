@@ -235,9 +235,6 @@ def publish_snapshot(gh, body, subject):
 def _publish(repository, files, branch, subject):
     if branch not in ('main', 'background') or not inventory.approved_origin(repository):
         raise ValueError('Private capture destination unavailable')
-    gh = shutil.which('gh')
-    if branch == 'background' and set(files) == {TARGET} and gh:
-        return publish_snapshot(gh, files[TARGET], subject)
     for attempt in range(4):
         inventory.git(repository, 'fetch', '--quiet', '--no-tags', '--no-prune', '--no-prune-tags', '--no-recurse-submodules', '--no-auto-maintenance',
                       '--no-write-fetch-head', '--refmap=', 'origin', f'+refs/heads/{branch}:refs/remotes/origin/{branch}')
@@ -257,6 +254,21 @@ def _publish(repository, files, branch, subject):
                         raise ValueError('Candidate path does not match its session identity')
                     candidates.append((path, value))
         additions = dict(files)
+        if TARGET in additions:
+            try:
+                previous = inventory.git(repository, 'cat-file', 'blob', f'{base}:{TARGET}')
+            except inventory.InventoryError:
+                previous = None
+            if previous is not None:
+                if previous == additions[TARGET]:
+                    return 'unchanged'
+                try:
+                    before = datetime.fromisoformat(json.loads(previous)['observedAt'])
+                    candidate = datetime.fromisoformat(json.loads(additions[TARGET])['observedAt'])
+                    if before > candidate:
+                        return 'superseded'
+                except (ValueError, KeyError, TypeError):
+                    pass
         if candidates:
             # Re-read the fetched tip on every retry, so a concurrent collector
             # cannot erase evidence published since this pass began.

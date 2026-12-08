@@ -377,6 +377,18 @@ batch, publication, errand, scheduled-job and error events. The view shows a sho
 description and its report time, without raw paths or error bodies. A report
 does not establish that the reported job is still executing.
 
+## Worker alerts
+
+The companion emails the owner via Gmail SMTP (`smtp.gmail.com`, port 587, STARTTLS) once per lasting condition: a Gemini worker process absent for 15 continuous minutes (and again when back up; unknown readings and gaps over 2 minutes do not count as absent, and the companion never restarts the worker), or a Gemini errand unclaimed for 15 minutes. Beside settings, `alert-state.json` deduplicates across restarts, an `alerts-paused` file holds all alerts until removed, `alerts.log` records decisions and retries, and `alert-mail.json` stores the sender, recipient, and Windows DPAPI-encrypted app password (without it, alerts are off). Configure and test beside a running companion by piping the app password on standard input (the trailing `| Write-Output` waits on the windowless executable and populates `$LASTEXITCODE`):
+
+```powershell
+$companion = "$env:LOCALAPPDATA\Programs\WebToolsDesktop\companion\WebTools.Companion.exe"
+$password = [Net.NetworkCredential]::new('', (Read-Host 'Gmail app password' -AsSecureString)).Password
+$password | & $companion --alert-mail-setup --from you@gmail.com --to you@example.com | Write-Output
+Remove-Variable password
+& $companion --alert-mail-test | Write-Output
+```
+
 ## Desktop boundary
 
 The hosted Web Tools page has no native message bridge. Only the bundled Lenovo
