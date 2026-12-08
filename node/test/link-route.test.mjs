@@ -213,3 +213,30 @@ test('docs/routes-paste.csv has one row per rule, in the kit\'s order, with its 
 test('every row of docs/routes-paste.csv names its gesture', () => {
   for (const r of rows) assert.match(r.gesture || '', /^(paste|drop|both)$/, r.surface);
 });
+
+// describe: what the reception card shows for a dropped link (the FAB's disc,
+// tracker/inquiries/drop-reception-ty6mwn.md, question 2 (A)). It reads the
+// route resolve() gave, so the card says where Open here goes, and fetches
+// nothing.
+test('describe reads a link\'s kind, repository, ref and path from the address alone', () => {
+  const ctx = { loc, appViews, branches, gesture: 'drop' };
+  const d = (text) => { const r = LR.describe(text, LR.resolve(text, ctx), ctx); return JSON.parse(JSON.stringify(r)); };
+  const D = (kind, o = {}) => ({ kind, repo: '', ref: '', path: '', pr: '', opens: 'the Stage', ...o });
+  assert.deepEqual(d('https://github.com/mehrlander/web-tools/pull/12'),
+    D('pull request', { repo: 'mehrlander/web-tools', pr: '12', opens: hub('pages/branch.html', 'gh=mehrlander/web-tools&pr=12') }));
+  assert.deepEqual(d('https://github.com/someone/else/pull/3'), D('pull request', { repo: 'someone/else', pr: '3' }), 'outside the estate: read, and staged');
+  assert.deepEqual(d('https://github.com/mehrlander/web-tools/blob/feat/docs/APP.md'),
+    D('repository file', { repo: 'mehrlander/web-tools', ref: 'feat', path: 'docs/APP.md', opens: 'mehrlander/web-tools@feat:docs/APP.md in Repos, or its app view' }));
+  assert.deepEqual(d('https://github.com/mehrlander/web-tools/blob/main/docs/registries.md'),
+    D('repository file', { repo: 'mehrlander/web-tools', path: 'docs/registries.md', opens: APP + '?view=docs&tab=documents&doc=docs/registries.md' }));
+  assert.deepEqual(d('https://github.com/mehrlander/web-tools/tree/main/lib'),
+    D('repository', { repo: 'mehrlander/web-tools', path: 'lib', opens: APP + '?repo=mehrlander/web-tools&view=files&path=lib' }));
+  assert.deepEqual(d(ORIGIN + '/web-tools/pages/look.html?x=1'),
+    D('page', { repo: 'mehrlander/web-tools', path: 'pages/look.html', opens: hub('pages/look.html', 'x=1') }));
+  assert.deepEqual(d(ORIGIN + APP + '?view=sessions'), D('app address', { opens: APP + '?view=sessions' }));
+  assert.deepEqual(d('https://claude.ai/code/session_01ABCdef'), D('session', { opens: 'its deck in Sessions (session_01ABCdef)' }));
+  assert.deepEqual(d('mehrlander/web-tools@claude/x-1'),
+    D('branch', { repo: 'mehrlander/web-tools', ref: 'claude/x-1', opens: 'the branch deck (mehrlander/web-tools@claude/x-1)' }));
+  assert.deepEqual(d('https://example.com/a'), D('other'));
+  assert.deepEqual(d(''), D('other'));
+});

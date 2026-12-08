@@ -9077,11 +9077,27 @@ function app(){ return {
     this.wireFrames();
   },
 
-  // What a drop on the app does, and `how` the FAB's wheel said to take a
-  // link (fabDropChoice). 'open', the default, is the link rules: a Web Tools
+  // What a drop on the app does, and `how` the FAB said to take a link
+  // (fabDropChoice). 'open', the default, is the link rules: a Web Tools
   // address opens here (tracker/inquiries/app-link-drop-jur75f.md), anything
   // else stages. 'stage' skips the rules, so even a Web Tools link stages.
+  // 'info', the launcher's disc, opens the FAB's reception card in the floor
+  // panel with what the address alone says (LinkRoute.describe, over the
+  // same route 'open' would take), and the card's buttons come back here
+  // through takeDropped. 'page:<id>' hands the link to the page that
+  // declared that button (fab.js, deliverDrop). Both read the drop before
+  // any await, since a DataTransfer empties once its event ends.
   async takeAppDrop(dt, how = 'open'){
+    if (how === 'info' || how.startsWith('page:')) {
+      const drop = this.dropRead(dt), fab = this._fabData();
+      if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) this.missedLinkDrop(); return; }
+      if (fab?.receiveDrop) {
+        const route = this.linkRoute(drop.uri, 'drop');
+        fab.receiveDrop({ ...drop, reading: window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null });
+        return;
+      }
+      how = 'open';
+    }
     const route = how === 'stage' ? null : this.droppedRoute(dt);
     if (route) { await this.openLinkRoute(route); return; }
     if (how !== 'stage') {
@@ -9281,13 +9297,14 @@ function app(){ return {
     this._linkDragQuiet = false;
     window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
-  // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher itself and each
-  // segment of its drop wheel carry `data-fab-drop` ('open', 'stage');
-  // the wheel's backdrop carries it empty, a miss. Null off the FAB.
+  // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
+  // `data-fab-drop` 'info', its ears 'open' and 'stage', and a page's own
+  // ear 'page:<id>'; the hit area between the ears carries it empty, a miss.
+  // Null off the FAB.
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
     const how = el?.getAttribute?.('data-fab-drop') || '';
-    return ['open', 'stage'].includes(how) ? how : null;
+    return ['info', 'open', 'stage'].includes(how) || /^page:[\w.-]{1,40}$/.test(how) ? how : null;
   },
   missedLinkDrop(){
     notify('Drop a link on the button to open or stage it', 'alert-info', 'arrow-square-in');
@@ -9302,10 +9319,27 @@ function app(){ return {
   // (tracker/inquiries/app-link-drop-jur75f.md, question 7), and open its
   // answer here, the half only the shell can do. A link the rules do not
   // place resolves to null and stages, the safe direction for a guess.
-  linkRoute(text, gesture){
-    return window.LinkRoute?.resolve(text, { loc: location, hub: this.DEFAULT_REPO,
+  linkContext(gesture){
+    return { loc: location, hub: this.DEFAULT_REPO,
       appViews: this.appViews || [], estate: (this.estateRepos || []).map(r => r.repo),
-      branches: this.branchNames || {}, gesture }) || null;
+      branches: this.branchNames || {}, gesture };
+  },
+  linkRoute(text, gesture){
+    return window.LinkRoute?.resolve(text, this.linkContext(gesture)) || null;
+  },
+  // A link drop as plain data, { uri, text }, read while its event runs.
+  dropRead(dt){
+    let uri = '', text = '';
+    try { uri = window.LinkRoute?.firstUri(dt?.getData('text/uri-list')) || ''; } catch (e) {}
+    try { text = dt?.getData('text/plain') || ''; } catch (e) {}
+    return { uri, text: text || uri };
+  },
+  // The reception card's Open here and Stage (fab.js, dropCardDo): the drop
+  // it holds, read at release, taken as a drop on that ear would have been.
+  async takeDropped({ uri = '', text = '' } = {}, how = 'open'){
+    const dt = { types: ['text/uri-list', 'text/plain'], files: [], items: [],
+      getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
+    await this.takeAppDrop(dt, how === 'stage' ? 'stage' : 'open');
   },
   // Open a route the way look:route opens a walkthrough's next stop: push the
   // entry, so Back returns to where the link was handed over, then route
