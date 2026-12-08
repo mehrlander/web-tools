@@ -3,7 +3,8 @@
 // A standing session is the one whose claude.ai id a program declaration names
 // as its `session`, the test skills/hooks/session-detail-caption.py's
 // standing() applies. The pane reads the declarations off the shell's
-// sidebarPrograms, leaves those sessions out of the List, and draws them on the
+// sidebarPrograms, leaves those sessions out of the Sessions tab in both its
+// Cards and Table layouts, and draws them on the
 // Programs tab one row per program. Driven over a stub GH; no network, no pixels.
 
 import test from 'node:test';
@@ -37,7 +38,7 @@ const PROGRAMS = [
     session: 'session_01StandingBBB' },
   { key: 'me/tools:draft', repo: 'me/tools', name: 'draft', label: 'Draft', scope: '', icon: 'ph-gauge', session: '' },
 ];
-window.__shell = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
+window.__app = { REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'me/tools',
                    quickLinks: [], hasToken: () => true, _authState: 'auth',
                    sessionListSpec: '', setSessionList(spec){ this.sessionListSpec = spec || ''; },
                    sidebarPrograms: PROGRAMS };
@@ -70,7 +71,7 @@ const seed = () => {
   data.sessionRows_ = ROWS;
   data.sessionRepoFilter = '';
   data.sessionStateFilter = '';
-  window.__shell.sessionListSpec = '';
+  window.__app.sessionListSpec = '';
   data.sessionScope = 'all';
 };
 
@@ -80,16 +81,20 @@ test('the standing test is the declared session id, as the hook reads it', () =>
   assert.equal([...data.standingKeys].sort().join(), '01StandingAAA,01StandingBBB');
 });
 
-test('the List leaves the standing sessions out', () => {
+test('the Sessions tab leaves the standing sessions out, in Cards and in Table', () => {
   seed();
   assert.equal(data.sessionNodes.map(n => n.id).join(), 'ordinary');
+  data.sessionGrain = 'session';
+  assert.equal(data.grainRows.map(r => r.id).join(), 'ordinary');
 });
 
 test('an address list still draws a standing session it names', () => {
   seed();
-  window.__shell.sessionListSpec = '01Standi';
+  window.__app.sessionListSpec = '01Standi';
   data.sessionScope = 'list';
   assert.equal(data.sessionNodes.map(n => n.id).join(), '01Standi');
+  data.sessionGrain = 'session';
+  assert.equal(data.grainRows.map(r => r.id).join(), '01Standi');
 });
 
 test('the Programs tab draws one row per program, with its open topics by who they wait on', () => {

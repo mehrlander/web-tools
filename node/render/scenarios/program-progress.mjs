@@ -21,8 +21,8 @@ export default async (page, ctx) => {
 
   await page.evaluate(async ({ files, kind }) => {
     window.TOKEN = 'FAKE';
-    window.__shell.hasToken = () => true;
-    window.__shell.routeAuthFail = () => {};
+    window.__app.hasToken = () => true;
+    window.__app.routeAuthFail = () => {};
     const get = window.GH.prototype.get;
     window.GH.prototype.get = async function (p, ...rest) {
       if (files[p] !== undefined) return { text: files[p] };
@@ -34,7 +34,7 @@ export default async (page, ctx) => {
     if (!data) throw new Error('program-progress scenario: no Program view');
     await data.loadProgress(true);
     if (kind) data.pickProgress(kind);
-    window.__shell.goProgramTab('progress');
+    window.__app.goProgramTab('progress');
   }, { files, kind: process.env.PROGRESS_KIND || '' });
   await page.waitForSelector('[data-progress-item]', { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);

@@ -46,10 +46,14 @@ docs/aims-reading.csv merge=derived-csv
 # record; docs/docs.csv leaves its status blank rather than say so again.
 docs/github/mcp-server-routing.md     edit=write-once
 docs/showing-consolidation.md         edit=write-once
+docs/prototypes/agent-name-ideas.json edit=write-once
 docs/prototypes/content-maturity-ideas.json edit=write-once
 docs/prototypes/docs-held-ideas.json edit=write-once
+docs/prototypes/fab-recent-ideas.json edit=write-once
+docs/prototypes/fab-front-ideas.json edit=write-once
 docs/prototypes/harness-map-ideas.json edit=write-once
 docs/prototypes/md-edit-ideas.json    edit=write-once
+docs/prototypes/new-badge-ideas.json edit=write-once
 docs/prototypes/program-icons-ideas.json edit=write-once
 docs/prototypes/program-mark-picking-ideas.json edit=write-once
 docs/prototypes/ui-concepts-ideas.json    edit=write-once
@@ -60,6 +64,7 @@ docs/prototypes/code-comments-ideas.json edit=write-once
 docs/prototypes/session-repos-ideas.json edit=write-once
 docs/prototypes/program-areas-ideas.json edit=write-once
 docs/prototypes/talk-page-ideas.json edit=write-once
+docs/prototypes/finds-recognition-ideas.json edit=write-once
 docs/prototypes/finds-row-ideas.json edit=write-once
 
 # Rebuilt whole by a builder, never by hand: the outputs of the commit rules
@@ -82,7 +87,6 @@ data/csv-census.csv                   edit=regenerated linguist-generated
 skills/default/CONVERSATION.md        edit=regenerated linguist-generated
 skills/default/QUALIFIED-WRITING.md   edit=regenerated linguist-generated
 skills/peeves/peeves.csv             edit=regenerated linguist-generated
-skills/peeves/peeves.md              edit=regenerated linguist-generated
 docs/house-policies.md               edit=regenerated linguist-generated
 docs/components.csv                  edit=regenerated linguist-generated
 data/comments/web-tools.json         edit=regenerated linguist-generated

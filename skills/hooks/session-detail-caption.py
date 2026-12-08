@@ -3,8 +3,8 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79) [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a
@@ -34,16 +34,32 @@ holding the session's calls. The changed ones are the files changed against main
 (`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
 are the checkout the project root is in and each folder directly under the
 root that holds a .git, that are documentation, by governing-docs.py beside
-this file (the test warn-governing-docs.sh applies). A
+this file (the test warn-governing-docs.sh applies). After ✍️,
+🌿2 counts the session's branches and links the app's Branches view as a swipe
+deck on them; the count, the deck and the merged-branch rule are
+python/session-render-links.py's branch_mark(), loaded from the repository
+this plugin is a folder of or, in the installed plugin, which has no python/
+folder, from a session checkout that holds it; it asks git and never GitHub (its docstring, THE
+MERGED CACHE). Where that script is absent or fails, the mark is left off.
+After 🌿, 📄3 counts the HTML pages this session put on main, which 🌿 stops
+counting once a branch merges: pages a commit carrying the session's
+Claude-Session trailer added or changed, read from each checkout's origin/main
+with `git log --grep` and still there (landed(), below). It links the app's
+floor panel on its Pages list narrowed to the session's work,
+`app/?floor=new&floor.session=<id>`, the id being the
+claude.ai one (CLAUDE_CODE_REMOTE_SESSION_ID); with no such id there is no 📄.
+A prompt also fetches origin/main in the background, at most every ten
+minutes, so a merge made on GitHub reaches a later count. A
 zero count is left off, and so is a part the transcript cannot supply: the time
-before any owner message, the context before any response. The line closes
-with ‹⋯› as a code span linking PROGRAM below, after ✍️, so that every line
-ends on the same mark.
+before any owner message, the context before any response. The line closes,
+after those, with the Sessions program's emoji (🎙️, its `emoji` in the
+declarations below) linking PROGRAM below, so that every line ends on the
+same mark; ‹⋯› as a code span stands in where the program has no emoji.
 
 THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
-program declaration in web-tools' .web-tools.json names as its `session`, has
-its closing ‹⋯› link that program's page rather than the Sessions program's;
-the line carries no program name or emoji. The cloud id is
+program declaration in web-tools' .web-tools.json names as its `session`,
+closes on that program's emoji, linking that program's page rather than the
+Sessions program's; the line carries no program name. The cloud id is
 CLAUDE_CODE_REMOTE_SESSION_ID, as `cse_<id>`, matched against a declared
 `session_<id>` by the part after the first underscore; it is the id a claude.ai
 link carries, which a /clear does not change. The declarations are read from
@@ -61,8 +77,8 @@ is not. ✍️ counts the paths whose latest call is open, whether or not the te
 above takes the path for documentation, and the changed documents no call
 names; documents with the same text in one checkout count once, so a copy the
 commit hook writes from its source goes with it. The ✍️ links the first open
-documentation call in the Calls view,
-`app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`, or with none
+documentation call in the Docs view's Held tab,
+`app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
 open that view without `call`. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
@@ -117,9 +133,10 @@ out, found as session-record.sh finds it: a checkout among the project root,
 its children and its siblings whose .web-tools.json declares "sessions" and
 whose store holds tools/on-stop.sh, or SESSIONS_STORE, whose checkout is the
 nearest folder above it holding a .git. Without one the count
-links the 🌿 branch page of the current checkout instead: the one the working
-directory is in or, with that directory above the checkouts, the one with the
-most files changed. With no checkout to link either, the count stands alone.
+links the branch page of the current checkout instead, under 🗨️ rather than
+💬 (not 🌿, which is the branch mark's alone): the one the working directory is
+in or, with that directory above the checkouts, the one with the most files
+changed. With no checkout to link either, the count stands alone.
 
 WHEN IT SPEAKS. On UserPromptSubmit, always. On PostToolUse only when the ✍️
 count differs from the one it last printed, so that a reply made after a
@@ -150,7 +167,13 @@ import time
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
 PAGES = "https://mehrlander.github.io/web-tools/pages/"
 PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
-CALLS = "https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs"
+CALLS = "https://mehrlander.github.io/web-tools/app/?view=docs"
+# The 📄 link: the floor panel's Pages list, narrowed to this session's work.
+FLOOR = "https://mehrlander.github.io/web-tools/app/?floor=new&floor.session={id}"
+# How far back a session's landed commits are looked for, and how often the
+# checkouts' origin/main is fetched for them in the background.
+LANDED_SINCE = "30.days.ago"
+LANDED_FETCH = 600
 PROGRAMS = os.path.join("~", ".claude", "plugins", "marketplaces", "web-tools", ".web-tools.json")
 PILL_GAP = " \u00a0"
 TAIL = 400_000
@@ -191,23 +214,54 @@ def save(path, state):
 
 # ── The program session ─────────────────────────────────────────────────────
 
+def _read_programs_file(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            programs = json.load(fh).get("programs") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [program for program in programs if isinstance(program, dict)]
+
+
+def declarations(environ):
+    """The program declarations, or [] where they cannot be read."""
+    override = environ.get("WEB_TOOLS_PROGRAMS")
+    if override:
+        return _read_programs_file(os.path.expanduser(override))
+    merged = _read_programs_file(PROGRAMS)
+    seen = {p.get("name") for p in merged if p.get("name")}
+    arch = archive(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    if arch:
+        for p in _read_programs_file(os.path.join(arch, ".web-tools.json")):
+            name = p.get("name")
+            if not name or name not in seen:
+                if name:
+                    seen.add(name)
+                merged.append(p)
+    return merged
+
+
 def standing(environ):
     """The program whose declared `session` is this cloud session, or None."""
     remote = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
     key = remote.split("_", 1)[1] if "_" in remote else ""
     if not key:
         return None
-    path = os.path.expanduser(environ.get("WEB_TOOLS_PROGRAMS") or PROGRAMS)
-    try:
-        with open(path, encoding="utf-8") as fh:
-            programs = json.load(fh).get("programs") or []
-    except (OSError, ValueError, AttributeError):
-        return None
-    for program in programs:
-        declared = str(program.get("session") or "") if isinstance(program, dict) else ""
+    for program in declarations(environ):
+        declared = str(program.get("session") or "")
         if "_" in declared and declared.split("_", 1)[1] == key and program.get("name"):
             return program
     return None
+
+
+def closing(environ):
+    """The closing link: the emoji of the program it links, else `‹⋯›`."""
+    program = standing(environ)
+    name = program["name"] if program else "sessions"
+    if not program:
+        program = next((p for p in declarations(environ) if p.get("name") == name), {})
+    emoji = str(program.get("emoji") or "").strip()
+    return f"[{emoji or '`‹⋯›`'}]({PROGRAM.rsplit('=', 1)[0]}={name})"
 
 
 # ── The checkouts, and what moved in them ───────────────────────────────────
@@ -483,6 +537,16 @@ def archive(root):
             folders += [os.path.join(base, name) for name in sorted(os.listdir(base))]
         except OSError:
             pass
+    estate = ""
+    if os.path.basename(root) == "main" and parent not in ("", os.sep, ".", root):
+        estate = os.path.dirname(parent)
+    elif os.path.basename(parent) == "worktrees":
+        estate = os.path.dirname(os.path.dirname(parent))
+    if estate and estate not in ("", os.sep, ".", root, parent):
+        try:
+            folders += [os.path.join(estate, name, "main") for name in sorted(os.listdir(estate))]
+        except OSError:
+            pass
     for folder in folders:
         try:
             with open(os.path.join(folder, ".web-tools.json"), "rb") as fh:
@@ -534,21 +598,33 @@ def awaiting(repos, names, store, short):
         files = sorted(n for n in os.listdir(folder) if n.startswith(short + "-") and n.endswith(".json"))
     except OSError:
         files = []
-    latest = {}
+    calls = []
     for name in files:
         try:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
                 call = json.load(fh)
         except (OSError, ValueError):
             continue
+        if isinstance(call, dict):
+            calls.append({"slug": name[len(short) + 1:-5], **call})
+    return waiting(calls, repos, names, short)
+
+
+def waiting(calls, repos, names, short):
+    """awaiting's count and slug from the session's calls as parsed JSON, so
+    user-call.py's `brief` counts ✍️ the way this line does."""
+    latest = {}
+    for call in calls:
         if not isinstance(call, dict) or call.get("kind") != "documentation":
+            continue
+        if not str(call.get("id") or short + "-").startswith(short + "-"):
             continue
         named = re.fullmatch(r"([^/\s]+/[^@:\s]+)(?:@[^:\s]+)?:(\S+)", str(call.get("file") or ""))
         if not named:
             continue
         key, when = (named.group(1).lower(), named.group(2)), str(call.get("created") or "")
         if key not in latest or when >= latest[key][0]:
-            latest[key] = (when, call.get("status"), str(call.get("slug") or name[len(short) + 1:-5]))
+            latest[key] = (when, call.get("status"), str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
     open_calls = sorted((when, slug) for when, status, slug in latest.values() if status == "open")
     # A changed document that no call names waits too. Documents with the same
     # text in one checkout are one document: a copy the commit hook writes from
@@ -663,6 +739,116 @@ def branch_page(repos, counts, cwd):
     return f"{PAGES}branch.html#gh={slug.group(1)}/{slug.group(2)}" + (f"@{branch}" if branch else "")
 
 
+def cloud_id(environ):
+    """This session's claude.ai id, the part after the prefix in
+    CLAUDE_CODE_REMOTE_SESSION_ID (cse_<id>), which is the part after
+    session_ in the Claude-Session trailer its commits carry; or ""."""
+    raw = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
+    found = re.fullmatch(r"(?:cse_|session_)?([A-Za-z0-9]{12,})", raw)
+    return found.group(1) if found else ""
+
+
+def landed(repos, cloud):
+    """The HTML pages on each checkout's origin/main that a commit carrying
+    this session's trailer added or changed and that are still there, as
+    (checkout, path) pairs, one per page across checkouts of one repository.
+    Git only, two commands a checkout, the logs side by side."""
+    import subprocess
+    if not cloud:
+        return []
+    runs, seen = [], set()
+    for repo in repos:
+        try:
+            common = git_dirs(repo)[1]
+        except OSError:
+            continue
+        if common in seen:
+            continue
+        seen.add(common)
+        try:
+            runs.append((repo, subprocess.Popen(
+                ["git", "-C", repo, "log", "origin/main", f"--since={LANDED_SINCE}", "-F",
+                 f"--grep=Claude-Session: https://claude.ai/code/session_{cloud}",
+                 "--diff-filter=AMR", "--name-only", "--format="],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)))
+        except OSError:
+            pass
+    found = []
+    for repo, run in runs:
+        try:
+            out, _ = run.communicate(timeout=4)
+        except subprocess.TimeoutExpired:
+            run.kill()
+            continue
+        if run.returncode != 0:
+            continue
+        pages = sorted({p for p in out.decode("utf-8", "replace").splitlines()
+                        if p.endswith((".html", ".htm")) and p != "pages/index.html"})
+        if not pages:
+            continue
+        try:
+            there = subprocess.run(["git", "-C", repo, "ls-tree", "--name-only", "origin/main", "--", *pages],
+                                   capture_output=True, text=True, timeout=4)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        found += [(repo, p) for p in there.stdout.splitlines() if p]
+    return found
+
+
+def fetch_main(repos, state, now):
+    """Fetches origin/main in each checkout in the background, at most every
+    LANDED_FETCH seconds, so a merge made on GitHub reaches the 📄 count by a
+    later prompt without this run waiting on the network."""
+    import subprocess
+    if now - float(state.get("fetched") or 0) < LANDED_FETCH:
+        return
+    state["fetched"] = now
+    for repo in repos:
+        try:
+            subprocess.Popen(["timeout", "90", "git", "-C", repo, "fetch", "-q", "origin", "main"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError:
+            pass
+
+
+def pages_mark(repos, environ):
+    """The 📄N mark: N pages this session put on main, linking the floor
+    panel's Pages list narrowed to the session's work; or ""."""
+    cloud = cloud_id(environ)
+    count = len(landed(repos, cloud))
+    return f"[📄{count}]({FLOOR.format(id=cloud)})" if count else ""
+
+
+def render_links_script(root):
+    """session-render-links.py: beside this file when it runs from a web-tools
+    checkout (skills/hooks/ -> python/), else in one of the session's
+    checkouts, since the installed plugin is a copy of skills/ alone and has
+    no python/ folder beside it. None where neither holds it."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir)
+    for base in [here, *checkouts(root)]:
+        script = os.path.normpath(os.path.join(base, "python", "session-render-links.py"))
+        if os.path.isfile(script):
+            return script
+    return None
+
+
+def branch_mark(root):
+    """The 🌿N mark, from session-render-links.py's branch_mark(), or "" on
+    any failure or where render_links_script() finds no copy of that script."""
+    script = render_links_script(root)
+    if not script:
+        return ""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_session_render_links", script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.branch_mark(root)
+    except Exception:
+        return ""
+
+
 KILO, DAY, HOUR, MINUTE = "k", "d", "h", "m"
 
 
@@ -762,7 +948,7 @@ def main():
     else:
         url = branch_page(repos, counts, str(payload.get("cwd") or root))
         if url:
-            glyph = "🌿"
+            glyph = "🗨️"
     shown = counted(count, started_by(event, payload))
     parts = [f"{glyph}[{shown}]({url})" if url else f"{glyph}{shown}"]
     if context:
@@ -771,10 +957,17 @@ def main():
         parts.append(f"`{elapsed(age)}`")
     if waiting:
         short = session[:8]
-        calls = f"{CALLS}&session={short}" + (f"&call={short}-{call}" if call else "")
+        calls = f"{CALLS}&session={short}" + (f"&item={short}-{call}" if call else "")
         parts.append(f"[✍️{waiting}]({calls})")
-    program = standing(os.environ)
-    parts.append(f"[`‹⋯›`]({PROGRAM.rsplit('=', 1)[0]}={program['name'] if program else 'sessions'})")
+    deck = branch_mark(root)
+    if deck:
+        parts.append(deck)
+    landed_pages = pages_mark(repos, os.environ)
+    if landed_pages:
+        parts.append(landed_pages)
+    if event == "UserPromptSubmit" and cloud_id(os.environ) and os.environ.get("SESSION_RENDER_LINKS_NO_GH") != "1":
+        fetch_main(repos, state, now)
+    parts.append(closing(os.environ))
 
     news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""
     state["waiting"] = waiting

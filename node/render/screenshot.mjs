@@ -28,6 +28,13 @@
 // committed thumbnail. Its findings print in the log; the full record lands in
 // <png>.measures.json, and the phone-width view in <png>.phone.png.
 //
+// SHOT_LIVE_API=proxy answers the GitHub API reads cdn.mjs has no rule for
+// through the sandbox's agent proxy, which supplies credentials, so a private
+// read works headless (node/render/live-proxy.mjs; reads only, TLS checked).
+// cdn.mjs answers a sibling repository's reads from its checkout beside this
+// one, so a run that needs live web-tools-private data (the Sessions view's
+// store) also sets SHOT_SIBLINGS=none.
+//
 // Output PNG + a render log land under node/.preview/ (gitignored) by default.
 
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -38,6 +45,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
 import { resolveCdn, typeFor } from './cdn.mjs';
+import { liveFetch } from './live-proxy.mjs';
 import { measure, findings, signals } from './measure.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -157,6 +165,18 @@ await page.route('**/*', route => {
   const r = resolveCdn(url, repoRoot, opts.ref, route.request().headers());
   tally[r.kind]++;
   if (r.tag) log.push(r.tag);
+  // SHOT_LIVE_API=proxy answers the api.github.com reads no rule took from
+  // the live API through the agent proxy (node/render/live-proxy.mjs).
+  if (r.kind === 'continue' && process.env.SHOT_LIVE_API === 'proxy' && new URL(url).hostname === 'api.github.com') {
+    const q = route.request();
+    log.push(`live ${q.method()} ${new URL(url).pathname}`);
+    return liveFetch(q.method(), url, q.headers(), q.postData())
+      .then(({ refused, ...f }) => {
+        if (f.status >= 400) log.push(`live ${refused ? refused + ' as ' : ''}${f.status} ${new URL(url).pathname}`);
+        return route.fulfill(f);
+      })
+      .catch(e => { errorLines.push(`[live-proxy] ${url} ${e.message}`); return route.abort(); });
+  }
   if (r.kind === 'continue') return route.continue();
   if (r.kind === 'empty') return route.fulfill({ status: 200, contentType: r.contentType, body: '' });
   return route.fulfill({ status: r.status || 200, contentType: r.contentType, body: r.body });

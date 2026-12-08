@@ -33,8 +33,8 @@ const P3 = 'Carry-forward level is the base a request is measured against.';
 const P3_NEW = 'Carry-forward level is the base a request is measured against, not the base an agency spends from.';
 const DOC = `# Reading fund 600\n\n${P1}\n\nAn untouched paragraph between the two.\n\n${P3}\n\n\`\`\`sh\npython3 tools/allotment.py --fund 600\n\`\`\`\n`;
 
-const FILE = { repo: 'mehrlander/home', path: 'skills/drs-funds/fund-600.md' };
-const BASIS = 'https://github.com/mehrlander/home/pull/9';
+const FILE = { repo: 'example/notes', path: 'skills/drs-funds/fund-600.md' };
+const BASIS = 'https://github.com/example/notes/pull/9';
 
 function index() {
   return {

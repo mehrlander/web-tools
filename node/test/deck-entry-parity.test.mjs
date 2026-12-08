@@ -60,9 +60,6 @@ const DOORS = [
   { what: 'Files search', file: 'lib/alpineComponents/search-view.js',
     anchor: 'openDeck()', noun: 'file', count: "plural(fileHits.length, 'file')",
     pending: false },
-  { what: 'Map / Docs', file: 'lib/alpineComponents/map.js',
-    anchor: 'openDocDeck(docDirFiles[0])', noun: 'file',
-    count: "plural(docDirFiles.length, 'file')", pending: false, tone: 'ghost' },
   // The one door counted in something other than files. `noun` is the kit's
   // parameter for exactly this: the Tests tab's collection is checks, and
   // "Read 233 files one at a time" would name the wrong thing on the one tab

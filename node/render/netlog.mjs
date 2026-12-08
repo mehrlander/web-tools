@@ -18,13 +18,9 @@
 // /user/repos without CORS headers) shows as a failure plus the loader's one
 // network retry, so its count reads double. Measured with it on 2026-09-02:
 // the boot-cost review in PR #<this branch's PR>.
-import { readFile } from 'node:fs/promises';
-import http from 'node:http';
-import path from 'node:path';
 import { launch } from './chromium.mjs';
-import { resolveCdn, typeFor } from './cdn.mjs';
+import { serveRepo, newContext, guardAndRecord } from './net-harness.mjs';
 import { repoRoot } from '../repo-root.mjs';
-
 const argv = process.argv.slice(2);
 const o = { wait: 8000, query: '', fab: false, label: '', click: null, page: null, notoken: false };
 for (let i = 0; i < argv.length; i++) {
@@ -38,59 +34,19 @@ for (let i = 0; i < argv.length; i++) {
   else o.page = a;
 }
 const pageUrlPath = '/' + o.page;
-const server = http.createServer(async (req, res) => {
-  try {
-    const reqPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const fp = path.join(repoRoot, reqPath);
-    if (!fp.startsWith(repoRoot)) { res.writeHead(403).end(); return; }
-    const body = await readFile(fp);
-    res.writeHead(200, { 'Content-Type': typeFor(fp) });
-    res.end(body);
-  } catch (e) { res.writeHead(404).end(String(e.message)); }
-});
-await new Promise(r => server.listen(0, '127.0.0.1', r));
-const port = server.address().port;
-const origin = `http://127.0.0.1:${port}`;
+const { origin, close } = await serveRepo(repoRoot);
 
 const token = o.notoken ? '' : (process.env.GITHUB_TOKEN || '');
 const browser = await launch({ args: ['--no-sandbox'] });
-const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ignoreHTTPSErrors: true, ...(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {}) });
-if (token) await ctx.addInitScript(t => { try { localStorage.setItem('ghToken', t); } catch {} }, token);
+const ctx = await newContext(browser, { token });
 const page = await ctx.newPage();
 
 const reqs = [];   // {t, method, url, host, kind, bytes}
 const t0 = Date.now();
-await page.route('**/*', route => {
-  const r = route.request();
-  const url = r.url();
-  const rec = { t: Date.now() - t0, method: r.method(), url, kind: '', bytes: 0, type: r.resourceType() };
-  reqs.push(rec);
-  if (url.startsWith(origin)) { rec.kind = 'local'; return route.continue(); }
-  let host = ''; try { host = new URL(url).host; } catch {}
-  if (host === 'api.github.com' && r.method() !== 'GET' && !(r.method() === 'POST' && /\/graphql/.test(url))) {
-    rec.kind = 'WRITE-BLOCKED';
-    return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
-  }
-  const c = resolveCdn(url, repoRoot, null);
-  rec.kind = c.kind;
-  if (c.kind === 'continue') return route.continue();
-  if (c.kind === 'empty') return route.fulfill({ status: 200, contentType: c.contentType, body: '' });
-  rec.bytes = Buffer.byteLength(c.body);
-  return route.fulfill({ status: c.status || 200, contentType: c.contentType, body: c.body });
-});
-page.on('response', async resp => {
-  const rec = reqs.find(x => x.url === resp.url() && !x.status);
-  if (!rec) return;
-  rec.status = resp.status();
-  if (rec.kind === 'continue' || rec.kind === 'local') {
-    try { const b = await resp.body(); rec.bytes = b.length; } catch {}
-  }
-});
+await guardAndRecord(page, { origin, root: repoRoot, reqs, t0 });
 const consoleLines = [];
 page.on('console', m => consoleLines.push(`[${m.type()}] ${m.text().slice(0, 200)}`));
 page.on('pageerror', e => consoleLines.push(`[pageerror] ${e.message.slice(0, 200)}`));
-page.on('requestfailed', r => { const rec = reqs.find(x => x.url === r.url() && !x.status); if (rec) rec.status = 'FAIL:' + (r.failure()?.errorText || '?'); });
 
 const target = `${origin}${pageUrlPath}${o.query ? '?' + o.query : ''}`;
 await page.goto(target, { waitUntil: 'load', timeout: 60000 });
@@ -114,9 +70,9 @@ const perf = await page.evaluate(() => {
   try { const L = window.__traffic; ledger = Array.isArray(L) ? { n: L.length, sample: L.slice(0, 3) } : L ? { keys: Object.keys(L).slice(0, 10) } : null; } catch {}
   return { domContentLoaded: nav && Math.round(nav.domContentLoadedEventEnd), load: nav && Math.round(nav.loadEventEnd),
     heapMB: mem, trafficKeys: keys, ledgerSummary: ledger ? JSON.stringify(ledger).slice(0, 400) : null,
-    view: (window.__shell && window.__shell.view) || null, title: document.title };
+    view: (window.__app && window.__app.view) || null, title: document.title };
 }).catch(e => ({ err: e.message }));
-await browser.close(); server.close();
+await browser.close(); close();
 
 // ---- report ----
 const norm = u => {

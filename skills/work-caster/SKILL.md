@@ -19,7 +19,7 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 4. **Goal**, in one sentence naming the resulting capability. Give each worker one goal.
 5. **Read**: the documents and policies that govern the work, each as a link with the clause it is for. Where the repository's main branch lacks a governing document, link it on the branch that holds it.
 6. **Evidence already checked**, by file and line.
-7. **Scope**: what is out, why, and who holds it (another worker, another program, the owner).
+7. **Scope**: what is out, why, and who holds it (another worker, another program, the owner). Beyond those exclusions, the recipient may extend the work toward the Goal and report what it chose and why.
 8. **Record**: the tracker task the work serves ([TRACKER.md](https://github.com/mehrlander/web-tools/blob/main/docs/TRACKER.md)), or the inquiry in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries), and what to log there.
 9. **Branch, PR and authority**: the branch name, the draft PR, and what the worker may merge, close or approve, with the owner's authorization quoted where it exists.
 
@@ -30,7 +30,7 @@ One brief, ready to pass as the `prompt` of `create_session` or of the Agent too
 3. **Replace restatements.** For each rule in the draft, link the document that states it instead:
    - the [house policies](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md), cited as `h:<key>`;
    - [CONVERSATION.md](https://github.com/mehrlander/web-tools/blob/main/docs/CONVERSATION.md), for the PR guide and how a reply ends;
-   - [doc-craft](../doc-craft/SKILL.md) and [user-calls](../user-calls/SKILL.md), for documentation;
+   - [documentation](../documentation/SKILL.md) and [user-calls](../user-calls/SKILL.md), for documentation;
    - the repository's `CLAUDE.md` (in web-tools, [CLAUDE.md](https://github.com/mehrlander/web-tools/blob/main/CLAUDE.md)), for setup, the commit hook and tests.
 
    Where no document states a rule, keep the rule in the brief and tell the owner which rule has no document.

@@ -31,7 +31,7 @@ export default async function (page) {
   ]));
 
   const ok = await page.evaluate(({ skillsText, portableText, uses }) => {
-    if (!window.Alpine || !window.__shell || !window.GH) return 'no shell';
+    if (!window.Alpine || !window.__app || !window.GH) return 'no shell';
 
     const cache = {
       generatedAt: '2026-08-30T17:43:47Z',
@@ -53,9 +53,9 @@ export default async function (page) {
       return origGet.call(this, name);
     };
     // The column is token-gated; the sandbox has no token, so say it has one.
-    window.__shell.hasToken = () => true;
+    window.__app.hasToken = () => true;
 
-    window.__shell.goMap();
+    window.__app.goMap();
     return true;
   }, { skillsText: skills, portableText: portable, uses: USES });
   if (ok !== true) throw new Error('map-skill-uses scenario: ' + ok);

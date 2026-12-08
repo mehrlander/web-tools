@@ -1,6 +1,6 @@
 ## Where the rest of the system lives
 
-[docs/CONVERSATION.md](docs/CONVERSATION.md), [docs/QUALIFIED-WRITING.md](docs/QUALIFIED-WRITING.md) and [doc-craft](skills/doc-craft/SKILL.md) are the whole cross-repo contract: how a session's work reaches a reader, how the prose carrying it is written, and how documentation is edited. Everything below is web-tools-specific.
+[docs/CONVERSATION.md](docs/CONVERSATION.md), [docs/QUALIFIED-WRITING.md](docs/QUALIFIED-WRITING.md) and [documentation](skills/documentation/SKILL.md) are the whole cross-repo contract: how a session's work reaches a reader, how the prose carrying it is written, and how documentation is edited. Everything below is web-tools-specific.
 
 **Delivery is the plugin, here as everywhere.** At startup and compaction, the `portable` plugin's `invoke-default` hook adds one instruction to the session's context, to invoke `/portable:default`, which loads all three, unless a checkout's CLAUDE.md already imports them. This file imports none of them, on purpose: an import would make the hub the one repo that could not notice the plugin path failing. If the conventions are missing from a session here, either the hook did not add its instruction or the session did not act on it, and that is worth knowing rather than papering over. Two one-line defaults: this sandbox is one machine among several ([docs/machines.md](docs/machines.md)); before adding to a doc, ask whether the app derives it, the suite enforces it, or another document owns it, and link instead. What travels to other repos is indexed in [`docs/portable.csv`](docs/portable.csv); the distribution channel is the plugin marketplace ([docs/MARKETPLACE.md](docs/MARKETPLACE.md)).
 
@@ -12,7 +12,7 @@
 
 The mechanisms, what each reaches and misses, and the rule for picking one are **not restated here**. They live as data in [`docs/showing-mechanisms.csv`](docs/showing-mechanisms.csv) and render in the app's **Map view, Showing tab**; the frame and the record are in [`docs/showing.md`](docs/showing.md).
 
-**So do not decide it by reading. Run it:** `npm run session-render-links`. It runs [`python/showing.py`](python/showing.py) in each repository checkout it discovers in the workspace whose branch is ahead of main. It prints one render link, a walkthrough that steps through each file those branches changed. Where no link reaches a change, it prints a `No render link:` line with the reason. For that change, also send a headless screenshot. The script is [`python/session-render-links.py`](python/session-render-links.py).
+**So do not decide it by reading. Run it:** `npm run session-render-links`. It runs [`python/showing.py`](python/showing.py) in each repository checkout it discovers in the workspace whose branch is ahead of main. It prints a render link for each page those branches changed. Where no link reaches a change, it prints a `No render link:` line with the reason. For that change, also send a headless screenshot. The script is [`python/session-render-links.py`](python/session-render-links.py).
 
 ## Per-session refresh: thumbnails
 
