@@ -36,10 +36,16 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 * **Session detail caption.** Copy the latest line the [`session-detail-caption`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/session-detail-caption.py) hook supplied, unchanged; omit the caption when absent.
 
-* **Reference is a link.** Use `[caption](url)` for anything the reader can open, placed wherever a sentence names it:
-  - Label touched source `[new]`, unchanged source `[main]`, and changes `[diff]`.
-  - Give a page, document, or data file a render link: 🥏 for `toss-render.html`, 🔷 for the deployed page, 📦 for a Claude artifact.
-  - Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`. Omit a session link to the present session (the head commit's `Claude-Session` trailer holds it). Inside a sentence, omit 🌿 and 💬. Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
+* **Reference is a link.** Link anything the reader can open. In a sentence, cite it with a bare glyph, the glyph alone as the link text:
+  - Place a glyph that supports the whole sentence after the period.
+  - Place a glyph that supports one clause after that clause, before any comma.
+  - Separate several glyphs with spaces, without semicolons, brackets or parentheses.
+  - When the reader needs a note on a cited item, put the note in italics after its glyph.
+  - Use 🏷️ for a chat, 💬 for a session (a standing session may use its own emoji), 🎫 for an inquiry or task, 🌿 for a branch, 📄 for a file or line, 🎞️ for a commit, and 🔀 for a pull request.
+  - Outside a sentence, as on a line of its own or in a list, use `[caption](url)`.
+  - Label touched source `[new]`, unchanged source `[main]`, and changes `[diff]`. In a sentence, put the label in the 📄 glyph's italic note instead.
+  - Give a page, document, or data file a render link, and in a sentence cite it by that link's glyph: 🥏 for `toss-render.html`, 🔷 for the deployed page, 📦 for a Claude artifact.
+  - Outside a sentence, cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`. Omit a session link to the present session (the head commit's `Claude-Session` trailer holds it). Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
   - Cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
   - Reserve `file:line` for grep and debugging.
 
