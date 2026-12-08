@@ -9095,11 +9095,13 @@ function app(){ return {
     if (how === 'tab') { this.openDroppedInTab(dt); return; }
     const route = how === 'stage' ? null : this.droppedRoute(dt);
     if (route) { await this.openLinkRoute(route); return; }
-    const intake = how === 'stage' ? null : this.captureCorrespondence();
-    const files = Array.from(dt.files || []);
-    const hasFileItems = Array.from(dt.items || []).some(item => item.kind === 'file');
-    if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;
-    if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(dt, intake), { source: 'drop', intake })) return;
+    if (how !== 'stage') {
+      const intake = this.captureCorrespondence();
+      const files = Array.from(dt.files || []);
+      const hasFileItems = Array.from(dt.items || []).some(item => item.kind === 'file');
+      if (files.length === 1 && await this.takeCorrespondenceFile(files[0], 'drop', 'auto', intake)) return;
+      if (!files.length && !hasFileItems && await this.takeCorrespondence(this.correspondenceText(dt, intake), { source: 'drop', intake })) return;
+    }
     const added = await window.StageIntake.takeDrop(dt);
     if (!added.length) return;
     this.goStage();
