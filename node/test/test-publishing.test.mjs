@@ -30,7 +30,7 @@ function store(branch = 'background') {
 
 test('capture retries are idempotent and never change historical run bytes', async () => {
   const held = store(), run = record();
-  assert.deepEqual(await publishRun(run, held), { capturePath: runLocation(run), captured: true, latest: true, baseline: true });
+  assert.deepEqual(await publishRun(run, held), { capturePath: runLocation(run), captured: true, latest: true, baseline: true, daily: true });
   const count = held.writes.length;
   assert.equal((await publishRun(run, held)).captured, false);
   assert.equal(held.writes.length, count);
@@ -191,4 +191,30 @@ test('GitHub adapter separates private contents from allowlisted source comparis
   await assert.rejects(publishReach({ ...record(), source: { ...record().source, repo: 'other/repository' } }, held), /Unsupported publication/);
   assert.equal(held.writes.length, 0);
   assert.equal(urls.length, 2);
+});
+
+test('the daily series folds runs in any order into the bytes a rebuild gives', async () => {
+  const { dailyFromRecords, DAILY_PATH } = await import('../testing/daily.mjs');
+  const runs = [record('1', '2026-11-23T10:00:00Z'), { ...record('2', '2026-11-23T12:00:00Z'), wall_ms: 400, sum_process_wall_ms: 900 },
+    { ...record('3', '2026-11-23T13:00:00Z'), exit_code: 1, wall_ms: 50 }, record('4', '2026-11-24T09:00:00Z'),
+    { ...record('5', '2026-11-24T10:00:00Z'), complete: false }, { ...record('6', '2026-11-24T11:00:00Z'), mode: 'selected' }];
+  const rebuilt = dailyFromRecords(runs);
+  for (const sequence of [runs, [...runs].reverse()]) {
+    const held = store();
+    for (const run of sequence) await publishRun(run, held);
+    await publishRun(runs[0], held);
+    const file = held.files.get(DAILY_PATH);
+    assert.deepEqual(JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')), rebuilt);
+  }
+  assert.deepEqual(rebuilt.days.map(d => [d.day, d.runs, d.values]), [
+    ['2026-11-23', { passed: 2, failed: 1 }, { wall_s: 0.3, process_s: 0.6, files: 1 }],
+    ['2026-11-24', { passed: 1 }, { wall_s: 0.2, process_s: 0.4, files: 1 }],
+  ]);
+  assert.equal(rebuilt.latest.path, 'data/tests/runs/2026-11/4-1.json');
+});
+
+test('the daily series refuses to replace a file of another shape', async () => {
+  const { foldDaily } = await import('../testing/daily.mjs');
+  assert.throws(() => foldDaily({ schema: 'other' }, record()), /another shape/);
+  assert.equal(foldDaily(null, { ...record(), complete: false }), null);
 });
