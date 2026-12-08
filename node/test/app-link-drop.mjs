@@ -91,7 +91,7 @@ const fireAt = (type, url, on) => page.evaluate(([type, url, on]) => {
 const depth = (f) => { let n = 0; for (let p = f.parentFrame(); p; p = p.parentFrame()) n++; return n; };
 const now = () => page.evaluate(() => ({ view: window.__app.view, len: history.length,
   path: location.pathname + location.search + location.hash,
-  appPath: window.__app.appView?.path || '', staged: (Alpine.store('stage')?.items || []).length }));
+  appPath: window.__app.appView?.path || '', staged: (Alpine.store('browser')?.stage || []).length }));
 
 try {
   await page.goto(`${origin}/web-tools/app/?view=map`, { waitUntil: 'domcontentloaded' });
@@ -139,7 +139,7 @@ try {
   const disc = await page.evaluate(() => ({ kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
     bottom: Alpine.$data(document.querySelector('[x-data="fab()"]')).bottom }));
   s = await now();
-  ok('the reception card opens in the floor panel, naming the kind', disc.bottom === 'drop' && disc.kind === 'app address', JSON.stringify(disc));
+  ok('the reception card opens on the floor panel\'s Stage page, naming the kind', disc.bottom === 'stage' && disc.kind === 'app address', JSON.stringify(disc));
   ok('nothing opens or stages until the card says so', s.view === 'map' && s.len === discBefore.len && s.staged === 0, JSON.stringify(s));
   await page.evaluate(() => document.querySelector('[data-fab-drop-do="open"]').click());
   await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
@@ -182,7 +182,8 @@ try {
   await drag('drop', `${origin}/web-tools/app/?view=sessions`, 'stage');
   await page.waitForTimeout(1500);
   s = await now();
-  ok('it lands on the Stage rather than opening', s.view === 'stage' && /view=stage/.test(s.path), JSON.stringify(s));
+  const ear = await page.evaluate(() => Alpine.$data(document.querySelector('[x-data="fab()"]')).bottom);
+  ok('it stages onto the floor panel\'s Stage page rather than opening', s.view !== 'sessions' && s.staged > 0 && ear === 'stage', JSON.stringify({ ...s, ear }));
 
   console.log('a render link:');
   // A toss-render link opens the page its #gh= names, not the renderer.
@@ -200,8 +201,9 @@ try {
   await drag('drop', 'https://example.com/notes.md');
   await page.waitForTimeout(1500);
   s = await now();
-  ok('the address is the Stage\'s, not the link\'s', /view=stage/.test(s.path) && !/example\.com/.test(s.path), s.path);
-  ok('it lands on the Stage', s.view === 'stage', JSON.stringify(s));
+  const foreign = await page.evaluate(() => Alpine.$data(document.querySelector('[x-data="fab()"]')).bottom);
+  ok('the address is not the link\'s', !/example\.com/.test(s.path), s.path);
+  ok('it stages onto the floor panel\'s Stage page', foreign === 'stage' && s.staged > 0, JSON.stringify({ ...s, foreign }));
 
   console.log('a render link to a full app:');
   // fullAppKeys comes from a token-gated estate crawl, which this headless
