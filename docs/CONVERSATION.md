@@ -4,9 +4,10 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 ## Every reply
 
-* **Close every reply** with three parts, in this order:
+* **Close every reply** with these parts, in this order:
   - the session detail caption;
   - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
+  - the walkthrough, when the reply has one;
   - the closing state.
 
 * **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
@@ -41,6 +42,11 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`. Omit a session link to the present session (the head commit's `Claude-Session` trailer holds it). Inside a sentence, omit 🌿 and 💬. Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
   - Cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
   - Reserve `file:line` for grep and debugging.
+
+* **Walkthrough.** When a reply changed a page or a Markdown document, or showed one for the reader to read, give one look link with a step for each, in the order the reply discusses them:
+  - Place the look link on its own line, prefixed 👁️‍🗨️, or make it the lead when the closing state is 👁️‍🗨️.
+  - Reach a page or a Markdown document as [look-markers](https://github.com/mehrlander/web-tools/blob/main/skills/look-markers/SKILL.md#where-it-works) says.
+  - When the reply changed or showed no page and no Markdown document, as when its answer exists only in chat, omit the walkthrough.
 
 ## A reply that changed files
 
