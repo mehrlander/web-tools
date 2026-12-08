@@ -192,7 +192,7 @@ node/render/scenarios/estate-skills.mjs,,node/render/scenarios,106,driver,,no,no
 node/render/scenarios/estate-snags.mjs,,node/render/scenarios,115,driver,,no,no,no
 node/render/scenarios/estate-surfaces-embed.mjs,"the Surfaces view rendering a kind:embed item, collapsed",node/render/scenarios,81,driver,,no,no,no
 node/render/scenarios/estate-unfiled.mjs,,node/render/scenarios,99,driver,,no,no,no
-node/render/scenarios/fab-bottom-tabs.mjs,,node/render/scenarios,68,driver,,no,no,no
+node/render/scenarios/fab-bottom-tabs.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-branch-view.mjs,,node/render/scenarios,114,driver,,no,no,no
 node/render/scenarios/fab-console-cost.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-docs-route.mjs,,node/render/scenarios,113,driver,,no,no,no

@@ -35,8 +35,10 @@ export default async (page) => {
     await page.waitForTimeout(400);
   };
   // The panel's footer holds Peek and the probe; the ring's floor circle opens it.
+  // The panel slides up, so its footer takes taps only once it has risen.
   const footer = async (sel) => {
-    if (!(await page.locator('[data-fab-bottom-probe]').isVisible())) { await ring(); await tap('[data-fab-radial-item="floor"]'); }
+    const up = await page.evaluate(() => !!Alpine.$data(document.querySelector('[x-data*="fab()"]')).bottom);
+    if (!up) { await ring(); await page.click('[data-fab-radial-item="floor"]'); await page.waitForTimeout(1200); }
     await tap(sel);
   };
   const tap = async (sel) => { await page.click(sel); await page.waitForTimeout(600); };
