@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="winter">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FAB update notice: mockups</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔄</text></svg>">
+  <link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+  <script>
+    // Mockups only: no check runs and nothing reloads. Each variant holds its
+    // own state (ok, checking, update) and its own tap action (page, data).
+    const VARIANTS = [
+      { key: 'today', name: 'Today: the ring drains to the next activity read; no update notice' },
+      { key: 'dot',   name: 'Dot: an amber dot beside the clock, one ping on arrival, then still' },
+      { key: 'ring',  name: 'Ring: the ring fills amber when an update lands, and rests full' },
+      { key: 'arrow', name: 'Arrow: the refresh arrow turns once and settles with a count' },
+      { key: 'line',  name: 'Line: a 2px rule under the header, running while checking, amber when ready' },
+      { key: 'chip',  name: 'Chip: "Reload for 3 new" slides in beside the clock' },
+      { key: 'clock', name: 'Clock: the time itself turns amber, with an up arrow' },
+    ];
+    document.addEventListener('alpine:init', () => {
+      Alpine.data('mock', () => ({
+        now: new Date(), due: 100, spin: 0,
+        variants: VARIANTS.map(v => ({ ...v, state: 'ok', tap: 'page', fresh: false, fill: 0, count: 3, flash: '', fading: false })),
+        init() {
+          setInterval(() => {
+            this.now = new Date(); this.spin += 36;
+            this.due = this.due <= 0 ? 100 : this.due - 100 / 120;
+          }, 1000);
+        },
+        get clock() { return this.now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }); },
+        set(v, state) {
+          v.state = state;
+          if (state !== 'update') { v.fill = 0; v.fresh = false; return; }
+          v.count = 3; v.fresh = true; setTimeout(() => v.fresh = false, 1600);
+          const t0 = performance.now();
+          const step = t => { v.fill = Math.min(100, (t - t0) / 6); if (v.fill < 100 && v.state === 'update') requestAnimationFrame(step); };
+          requestAnimationFrame(step);
+        },
+        check(v) { this.set(v, 'checking'); setTimeout(() => v.state === 'checking' && this.set(v, 'update'), 1800); },
+        all(state) { this.variants.forEach(v => state === 'checking' ? this.check(v) : this.set(v, state)); },
+        tapNotice(v) {
+          if (v.state !== 'update') return;
+          if (v.tap === 'page') {
+            v.flash = 'location.reload()'; v.fading = true;
+            setTimeout(() => { v.fading = false; this.set(v, 'ok'); }, 700);
+          } else {
+            v.flash = 'FAB data re-read, page kept'; this.set(v, 'checking');
+            setTimeout(() => this.set(v, 'ok'), 1100);
+          }
+          setTimeout(() => v.flash = '', 2400);
+        },
+      }));
+    });
+  </script>
+</head>
+
+<body class="bg-base-200 text-base-content min-h-dvh" x-data="mock">
+  <header class="sticky top-0 z-20 bg-base-100 border-b border-base-300 px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <h1 class="font-semibold flex items-center gap-2"><i class="ph ph-arrows-clockwise text-primary"></i>FAB update notice</h1>
+    <div class="flex items-center gap-2 ml-auto">
+      <span class="text-xs text-base-content/60 uppercase tracking-wide">All</span>
+      <div class="join">
+        <button class="join-item btn btn-xs" @click="all('ok')">Up to date</button>
+        <button class="join-item btn btn-xs" @click="all('checking')">Check</button>
+        <button class="join-item btn btn-xs" @click="all('update')">Update</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="p-4 grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
+    <template x-for="v in variants" :key="v.key">
+      <section class="card bg-base-100 border border-base-300 min-w-0" :data-variant="v.key">
+        <div class="card-body p-3 gap-3">
+          <h2 class="text-sm font-semibold" x-text="v.name"></h2>
+
+          <!-- THE MOCK FLOOR PANEL: dark header, a few rows, the light footer. -->
+          <div class="rounded-md overflow-hidden border border-base-300 transition-opacity duration-300" :class="v.fading ? 'opacity-20' : 'opacity-100'">
+            <div class="relative h-6 flex items-center gap-1.5 pl-2 pr-1 bg-blue-900 text-blue-50 select-none">
+              <span class="shrink-0 flex items-center gap-1.5 font-mono text-xs tabular-nums whitespace-nowrap"
+                    :class="v.key === 'clock' &amp;&amp; v.state === 'update' ? 'text-amber-300' : 'text-blue-200'">
+                <button type="button" class="flex items-center gap-0.5 min-w-[9ch] cursor-pointer" @click="tapNotice(v)">
+                  <i x-show="v.key === 'clock' &amp;&amp; v.state === 'update'" class="ph-bold ph-arrow-up text-xs"></i>
+                  <span x-text="clock" :class="v.key === 'clock' &amp;&amp; v.state === 'checking' ? 'animate-pulse' : ''"></span>
+                </button>
+
+                <!-- today and ring: the radial ring with its seconds dot -->
+                <template x-if="v.key === 'today' || v.key === 'ring'">
+                  <button type="button" class="relative flex cursor-pointer" @click="tapNotice(v)">
+                    <span class="radial-progress transition-colors duration-500"
+                          :class="[v.key === 'ring' &amp;&amp; v.state === 'update' ? 'text-amber-300 bg-amber-300/20' : 'text-blue-200 bg-blue-50/15', v.state === 'checking' ? 'animate-pulse' : '']"
+                          :style="{ '--value': v.key === 'ring' &amp;&amp; v.state === 'update' ? v.fill : due, '--size': '0.875rem', '--thickness': '2px' }"></span>
+                    <span x-show="!(v.key === 'ring' &amp;&amp; v.state === 'update')" class="absolute inset-0 transition-transform duration-300 ease-out" :style="'transform:rotate(' + spin + 'deg)'">
+                      <span class="absolute left-1/2 -top-px -ml-[2px] size-1 rounded-full bg-blue-50"></span>
+                    </span>
+                    <span x-show="v.key === 'ring' &amp;&amp; v.state === 'update' &amp;&amp; v.fill >= 100" x-transition.opacity.duration.300ms
+                          class="absolute inset-0 grid place-items-center text-[9px] font-bold text-amber-300" x-text="v.count"></span>
+                  </button>
+                </template>
+
+                <!-- dot -->
+                <template x-if="v.key === 'dot'">
+                  <button type="button" class="relative size-3 grid place-items-center cursor-pointer" @click="tapNotice(v)">
+                    <span x-show="v.state === 'checking'" class="size-1.5 rounded-full bg-blue-200 animate-pulse"></span>
+                    <span x-show="v.state === 'update' &amp;&amp; v.fresh" class="absolute size-2 rounded-full bg-amber-300 animate-ping"></span>
+                    <span x-show="v.state === 'update'" x-transition.scale.duration.300ms class="size-2 rounded-full bg-amber-300"></span>
+                  </button>
+                </template>
+
+                <!-- chip -->
+                <template x-if="v.key === 'chip'">
+                  <span class="flex items-center">
+                    <i x-show="v.state === 'checking'" class="ph ph-circle-notch animate-spin text-sm"></i>
+                    <button type="button" x-show="v.state === 'update'" @click="tapNotice(v)"
+                            x-transition:enter="transition ease-out duration-500" x-transition:enter-start="opacity-0 -translate-x-2" x-transition:enter-end="opacity-100 translate-x-0"
+                            class="h-4.5 px-1.5 rounded-full flex items-center gap-1 bg-amber-300 text-blue-950 font-sans font-semibold text-xs leading-none cursor-pointer"
+                            :class="v.fresh ? 'animate-pulse' : ''">
+                      <i class="ph-bold ph-arrow-clockwise text-xs"></i><span x-text="'Reload for ' + v.count + ' new'"></span>
+                    </button>
+                  </span>
+                </template>
+              </span>
+
+              <div class="flex-1 min-w-0 flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+                <span class="shrink-0 h-4.5 px-1.5 rounded-full flex items-center text-xs font-semibold bg-blue-50 text-blue-900">New</span>
+                <span class="shrink-0 h-4.5 px-1.5 rounded-full flex items-center text-xs font-semibold bg-blue-50/10 text-blue-100">Branches</span>
+                <span class="shrink-0 h-4.5 px-1.5 rounded-full flex items-center text-xs font-semibold bg-blue-50/10 text-blue-100">Calls</span>
+                <span class="shrink-0 h-4.5 px-1.5 rounded-full flex items-center text-xs font-semibold bg-blue-50/10 text-blue-100">Topics</span>
+              </div>
+
+              <!-- arrow: the refresh verb the header already carries, repurposed -->
+              <button type="button" class="relative shrink-0 size-5 grid place-items-center rounded-full cursor-pointer hover:bg-blue-50/15" @click="tapNotice(v)">
+                <template x-if="v.key === 'arrow'">
+                  <span class="grid place-items-center">
+                    <i class="ph ph-arrow-clockwise text-base transition-transform duration-700 ease-out"
+                       :class="[v.state === 'checking' ? 'animate-spin' : '', v.state === 'update' ? 'rotate-[360deg] text-amber-300' : 'text-blue-100']"></i>
+                    <span x-show="v.state === 'update' &amp;&amp; !v.fresh" x-transition.scale.duration.200ms
+                          class="absolute -top-1 -right-1 min-w-3.5 h-3.5 px-0.5 rounded-full grid place-items-center bg-amber-300 text-blue-950 text-[10px] font-bold leading-none" x-text="v.count"></span>
+                  </span>
+                </template>
+                <i x-show="v.key !== 'arrow'" class="ph ph-arrow-clockwise text-base text-blue-100"></i>
+              </button>
+              <i class="ph ph-x text-base text-blue-100 px-0.5"></i>
+
+              <!-- line -->
+              <template x-if="v.key === 'line'">
+                <div class="absolute inset-x-0 -bottom-0.5 h-0.5">
+                  <progress x-show="v.state === 'checking'" class="progress progress-info block h-0.5 w-full rounded-none"></progress>
+                  <button type="button" x-show="v.state === 'update'" @click="tapNotice(v)" x-transition:enter="transition-all ease-out duration-700" x-transition:enter-start="w-0" x-transition:enter-end="w-full"
+                          class="block h-0.5 w-full bg-amber-400 cursor-pointer before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']"></button>
+                </div>
+              </template>
+            </div>
+
+            <ul class="bg-base-100 text-sm">
+              <li class="px-2 py-1 flex gap-2"><i class="ph ph-git-pull-request text-success"></i><span class="truncate">FAB Branches tab: cap Recently landed</span></li>
+              <li class="px-2 py-1 flex gap-2 border-t border-base-200"><i class="ph ph-git-pull-request text-success"></i><span class="truncate">Floor panel footer: tools as icons</span></li>
+            </ul>
+
+            <div class="h-5 flex items-center gap-1 pl-2 pr-0.5 bg-base-200 border-t border-base-300 text-base-content/60">
+              <span class="h-4 px-1.5 rounded-full flex items-center"><i class="ph ph-terminal-window text-sm"></i></span>
+              <span class="h-4 px-1.5 rounded-full flex items-center"><i class="ph ph-pulse text-sm"></i></span>
+              <span class="h-4 px-1.5 rounded-full flex items-center bg-primary/10 text-primary"><i class="ph ph-note-pencil text-sm"></i></span>
+              <span class="h-4 px-1.5 rounded-full flex items-center"><i class="ph ph-crosshair text-sm"></i></span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div class="join" role="radiogroup" aria-label="State">
+              <button class="join-item btn btn-xs" :class="v.state === 'ok' ? 'btn-active' : ''" @click="set(v, 'ok')">Up to date</button>
+              <button class="join-item btn btn-xs" :class="v.state === 'checking' ? 'btn-active' : ''" @click="check(v)">Checking</button>
+              <button class="join-item btn btn-xs" :class="v.state === 'update' ? 'btn-active' : ''" @click="set(v, 'update')">Update</button>
+            </div>
+            <div class="join" role="radiogroup" aria-label="A tap on the notice">
+              <span class="join-item btn btn-xs btn-disabled !bg-base-200 !text-base-content">Tap</span>
+              <button class="join-item btn btn-xs" :class="v.tap === 'page' ? 'btn-active' : ''" @click="v.tap = 'page'"><i class="ph ph-browser"></i>Page</button>
+              <button class="join-item btn btn-xs" :class="v.tap === 'data' ? 'btn-active' : ''" @click="v.tap = 'data'"><i class="ph ph-database"></i>FAB data</button>
+            </div>
+            <span x-show="v.flash" x-transition.opacity class="font-mono text-xs text-success" x-text="v.flash"></span>
+          </div>
+        </div>
+      </section>
+    </template>
+  </main>
+</body>
+</html>

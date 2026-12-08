@@ -51,6 +51,13 @@ test('groups nest by rank with NONE last, rows kept in the order given', () => {
   assert.deepEqual(n[0].groups.map((x) => [x.key, x.value, x.rows.length]), [['status', 'open', 1], ['status', 'closed', 1]]);
 });
 
+test('swap sets one level, trading places with a facet already in force', () => {
+  assert.deepEqual(L.swap(['status', 'program'], 1, 'lead'), ['status', 'lead']);
+  assert.deepEqual(L.swap(['status', 'program'], 0, 'program'), ['program', 'status']);
+  const keys = ['status'];
+  assert.equal(L.swap(keys, 0, 'status'), keys, 'the same facet leaves the keys as they were');
+});
+
 test('toggle adds, removes, and replaces the inner level at DEPTH', () => {
   assert.equal(L.DEPTH, 2);
   assert.deepEqual(L.toggle(['status'], 'program'), ['status', 'program']);
