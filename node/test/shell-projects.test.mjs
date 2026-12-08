@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { page, makeShell } from './shell.mjs';
 
 test('repoProjects: absent, non-array, or empty config yields no rows', () => {
@@ -304,16 +304,16 @@ test('projectGithubUrl points at the folder, at the ref a row tap would browse',
   });
   const p = { path: 'projects/budget-wa' };
   // A repo you are not browsing: no ref to name, so HEAD.
-  assert.equal(shell.projectGithubUrl('mehrlander/home', p),
-    'https://github.com/mehrlander/home/tree/HEAD/projects/budget-wa');
+  assert.equal(shell.projectGithubUrl('example/notes', p),
+    'https://github.com/example/notes/tree/HEAD/projects/budget-wa');
   // The open repo, off its default branch: the browsed ref is stamped.
   browserStore.ref = 'claude/some-branch';
   assert.equal(shell.projectGithubUrl('mehrlander/web-tools', p),
     'https://github.com/mehrlander/web-tools/tree/claude/some-branch/projects/budget-wa');
   // The browsed ref belongs to the open repo only; another repo's row still
   // names no ref.
-  assert.equal(shell.projectGithubUrl('mehrlander/home', p),
-    'https://github.com/mehrlander/home/tree/HEAD/projects/budget-wa');
+  assert.equal(shell.projectGithubUrl('example/notes', p),
+    'https://github.com/example/notes/tree/HEAD/projects/budget-wa');
 });
 
 test('a project deep-links as ?repo&view=project&project=', () => {
@@ -327,8 +327,9 @@ test('a project deep-links as ?repo&view=project&project=', () => {
   shell.goProject('projects/budget-wa');
   const last = stamped.at(-1);
   assert.match(last, /view=project/);
-  assert.match(last, /project=projects%2Fbudget-wa/);
-  assert.match(last, /repo=mehrlander%2Fhome/);
+  // `/` is written plain, as the address grammar's own separator (syncUrl).
+  assert.match(last, /project=projects\/budget-wa/);
+  assert.match(last, /repo=mehrlander\/home/);
   // Leaving the view drops both keys rather than stranding them on the next URL.
   shell.view = 'landing';
   shell.syncUrl();
@@ -374,7 +375,7 @@ test('the repo sidebar carries the same list, and the pane binds the open one', 
   assert.match(page, /view==='project' && projectPath===p\.path/,
     'the repo-sidebar row no longer shows which project is open');
   // The pane is bound to shell state, which is what makes a selection repaint
-  // it; a nested component would have to reach through window.__shell.
+  // it; a nested component would have to reach through window.__app.
   assert.match(page, /x-show="view==='project'"/, 'the project pane is gone');
   assert.match(page, /x-html="projectHtml"/, 'the project pane no longer renders its README');
 });
@@ -399,7 +400,7 @@ test('both project lists hang off the same rule, and the card carries neither li
     'the estate card renders pins again');
   // And the entry stops carrying what nothing reads, so the dead fields cannot
   // quietly come back ahead of the markup.
-  assert.doesNotMatch(estate, /^\s*projects: window\.__shell/m,
+  assert.doesNotMatch(estate, /^\s*projects: window\.__app/m,
     'the card entry carries a projects field again with no consumer');
   assert.doesNotMatch(estate, /^\s*pins: Array\.isArray\(cfg\.pins\)/m,
     'the card entry carries a pins field again with no consumer');
@@ -486,7 +487,7 @@ test('the FAB busts out of a project landing embed', () => {
 
 test('projectPages is the workspace slice of the repo catalog, derived not declared', () => {
   const { shell, browserStore } = makeShell({
-    browserStore: { repo: 'mehrlander/home', ref: 'main', defaultRef: 'main' },
+    browserStore: { repo: 'example/notes', ref: 'main', defaultRef: 'main' },
   });
   browserStore.config = {
     projects: ['projects/budget-drs'],
@@ -506,14 +507,14 @@ test('projectPages is the workspace slice of the repo catalog, derived not decla
   // workspace's page and an unclaimed cross-repo page stay out.
   assert.deepEqual(items.map(i => i.label), ['Budget DRS', 'Claimed']);
   assert.equal(items[0].live,
-    '../pages/toss-render.html#gh=mehrlander/home:projects/budget-drs/app/view/app.html');
+    '../pages/toss-render.html#gh=example/notes:projects/budget-drs/app/view/app.html');
   assert.equal(items[0].code,
-    'https://github.com/mehrlander/home/blob/main/projects/budget-drs/app/view/app.html');
+    'https://github.com/example/notes/blob/main/projects/budget-drs/app/view/app.html');
   // Browsing off the default branch, the tiles follow the ref like the rest of
   // the project view.
   browserStore.ref = 'claude/branch';
   assert.equal(shell.projectPages[0].live,
-    '../pages/toss-render.html#gh=mehrlander/home@claude/branch:projects/budget-drs/app/view/app.html');
+    '../pages/toss-render.html#gh=example/notes@claude/branch:projects/budget-drs/app/view/app.html');
 });
 
 test('a route into the project\'s landing is a card that opens the App tab there, and the landing itself is not', () => {
@@ -590,7 +591,7 @@ test('the repo Pages gallery gives a page query its own tile, and never defaults
       { path: 'tools/map.html', title: 'Map' },
     ],
   };
-  win.__shell = shell;
+  win.__app = shell;
   await gallery.load();
   const items = gallery.groups[0].items;
   assert.deepEqual(items.map(i => i.view), ['shot', 'shot', 'live'],

@@ -119,10 +119,10 @@ class CaptureChecks(unittest.TestCase):
         with patch.object(activity.inventory, 'approved_origin', return_value=True), \
              patch.object(activity.tempfile, 'TemporaryDirectory', side_effect=lambda **kw: temporary(dir=scratch, **kw)):
             with patch.object(activity.inventory, 'git', wraps=activity.inventory.git) as operations:
-                self.assertEqual(activity.publish(repo, files, 'main', 'Capture fixture'), 'published')
+                self.assertEqual(activity.publish(repo, files, 'main', 'Capture fixture', root=self.root, state=self.state), 'published')
                 writes = [c for c in operations.call_args_list if 'hash-object' in c.args]
                 self.assertEqual(len(writes), 1, 'Captured records must share one Git object-writing process')
-            self.assertEqual(activity.publish(repo, files, 'main', 'Capture fixture'), 'unchanged')
+            self.assertEqual(activity.publish(repo, files, 'main', 'Capture fixture', root=self.root, state=self.state), 'unchanged')
         self.assertEqual(list(scratch.iterdir()), [])
         for path, body in files.items():
             actual = subprocess.run(['git', '-C', str(repo), 'show', 'origin/main:' + path], capture_output=True)
@@ -212,6 +212,30 @@ class CaptureChecks(unittest.TestCase):
         with patch.object(activity, 'github_api', return_value=(200, metadata('new', body))) as api:
             self.assertEqual(activity.publish_snapshot('gh', old, 'Fixture'), 'superseded')
             self.assertEqual(api.call_count, 1)
+
+    def test_snapshot_publishes_via_git_plumbing_and_skips_superseded(self):
+        repo = self.repo(self.root / 'store')
+        remote = self.profile / 'remote.git'
+        self.git(repo, 'init', '--bare', str(remote))
+        self.git(repo, 'remote', 'add', 'origin', str(remote))
+        self.git(repo, 'checkout', '--orphan', 'background')
+        self.git(repo, 'rm', '-rf', '.')
+        old = json.dumps({'observedAt': '2026-11-13T00:00:00+00:00'}).encode()
+        body = json.dumps({'observedAt': '2026-11-17T00:00:00+00:00'}).encode()
+        (repo / 'state').mkdir()
+        (repo / 'state/local-work.json').write_bytes(old)
+        self.git(repo, 'add', 'state/local-work.json')
+        self.git(repo, 'commit', '-m', 'seed background')
+        self.git(repo, 'push', 'origin', 'background')
+        self.git(repo, 'checkout', 'main')
+        with patch.object(activity.inventory, 'approved_origin', return_value=True), \
+             patch.object(activity, 'github_api', side_effect=AssertionError('must not use REST API')):
+            self.assertEqual(activity._publish(repo, {activity.TARGET: body}, 'background', 'Observe local work'), 'published')
+            self.assertEqual(activity._publish(repo, {activity.TARGET: body}, 'background', 'Observe local work'), 'unchanged')
+            self.assertEqual(activity._publish(repo, {activity.TARGET: old}, 'background', 'Observe local work'), 'superseded')
+        pushed = subprocess.run(['git', '-C', str(repo), 'show', 'origin/background:state/local-work.json'], capture_output=True)
+        self.assertEqual(pushed.returncode, 0)
+        self.assertEqual(pushed.stdout, body)
 
     def test_snapshot_api_parses_headers_without_exposing_response_errors(self):
         response = subprocess.CompletedProcess([], 0, stdout=b'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{"sha":"fixture"}')

@@ -74,6 +74,29 @@ class WorkspacePathChecks(unittest.TestCase):
             self.assertEqual(set(paths.discover_checkouts(self.root)), {self.main, self.task, self.web, self.flat})
             self.assertEqual(paths.resolve_repository(self.root, 'web-tools'), self.web)
 
+    def test_public_loader_is_independent_of_worker_path_and_generic_modules(self):
+        code = '''
+import importlib.util, json, sys, types
+original = list(sys.path)
+foreign = types.ModuleType('workspace_writer')
+sys.modules['workspace_writer'] = foreign
+spec = importlib.util.spec_from_file_location('isolated_public_paths', sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+assert list(sys.path) == original
+assert sys.modules['workspace_writer'] is foreign
+assert module._layout.valid_relative('project/main')
+assert not module._layout.valid_relative('../outside')
+assert module._layout.load_layout(sys.argv[2], None)['valid']
+assert str(module.resolve_repository(sys.argv[2], 'project')) == sys.argv[3]
+print('qualified public helper works')
+'''
+        result = subprocess.run([sys.executable, '-I', '-c', code,
+            str(SOURCE / 'python/web_tools_workspace_paths.py'), str(self.root), str(self.main)],
+            cwd=self.temp.name, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'qualified public helper works')
+
     def test_portable_lookup_handles_task_names_and_preserves_source(self):
         named_target = self.checkout('project/worktrees/web-tools')
         for script in ('python/showing.py', 'python/dead-links.py', 'python/declared-paths.py'):
@@ -114,7 +137,14 @@ class WorkspacePathChecks(unittest.TestCase):
         module = load('python/session-render-links.py')
         def git(checkout, *args):
             return 'codex/topic' if args[0] == 'branch' else '1'
-        with patch.object(module, 'git', git), patch.object(module, 'showing', return_value=(['No render link: fixture'], [])), \
+        # scan() reads branch and head from each checkout's git files and asks
+        # git only for the ahead count, side by side; the fixture's .git markers
+        # hold no refs, so both seams are stubbed: a branch with one commit ahead.
+        refs = lambda checkout: ('codex/topic', 'a' * 40, 'b' * 40, None)
+        gits = lambda calls: ['1' for _ in calls]
+        with patch.object(module, 'git', git), patch.object(module, 'refs_of', refs), \
+                patch.object(module, 'gits', gits), patch.dict(os.environ, {'TMPDIR': self.temp.name}), \
+                patch.object(module, 'showing', return_value=(['No render link: fixture'], [])), \
                 patch.object(sys, 'argv', ['session-render-links', '--json', '--root', str(self.root)]), \
                 contextlib.redirect_stdout(io.StringIO()) as output:
             module.main()

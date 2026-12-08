@@ -30,7 +30,7 @@ def key(value):
     return hashlib.sha256(value.encode('utf-8')).hexdigest()[:24]
 
 
-def git(path, *args, timeout=20, strip=True):
+def git(path, *args, timeout=20, strip=True, input=None, max_output=4194304):
     redirects = {'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY',
                  'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CEILING_DIRECTORIES', 'GIT_NAMESPACE',
                  'GIT_PREFIX', 'GIT_SUPER_PREFIX', 'GIT_REPLACE_REF_BASE', 'GIT_EXEC_PATH'}
@@ -69,9 +69,13 @@ def git(path, *args, timeout=20, strip=True):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return None
-        result = run_bounded([GIT_EXECUTABLE, '--no-optional-locks', '-c', 'core.fsmonitor=false',
+        # Native Git for Windows does not reliably apply the inherited lazy-fetch
+        # variable. The global option keeps every observational command offline;
+        # an explicitly requested, authenticated fetch still works normally.
+        result = run_bounded([GIT_EXECUTABLE, '--no-lazy-fetch', '--no-optional-locks', '-c', 'core.fsmonitor=false',
+                                  '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',
                                  '-c', 'credential.interactive=never', *authentication, '-C', str(path), *args],
-                                env=env, timeout=remaining)
+                                env=env, timeout=remaining, input=input, max_output=max_output)
         return (result.stdout.strip() if strip else result.stdout) if result is not None and result.returncode == 0 else None
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
         return None
@@ -80,20 +84,8 @@ def git(path, *args, timeout=20, strip=True):
 
 
 def github_name(remote):
-    if not remote:
-        return None
-    if remote.startswith('git@github.com:'):
-        name = remote[len('git@github.com:'):]
-    else:
-        try:
-            uri = urlsplit(remote)
-            if uri.scheme not in ('https', 'ssh') or uri.hostname != 'github.com' or uri.query or uri.fragment:
-                return None
-            name = uri.path.lstrip('/')
-        except ValueError:
-            return None
-    name = name.rstrip('/').removesuffix('.git')
-    return name if re.fullmatch(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}', name) else None
+    from workspace_writer import github_name as identify
+    return identify(remote)
 
 
 def discover(root, folders=None):
@@ -396,7 +388,7 @@ def snapshot(root, state):
             'notice': None if root.is_dir() else 'Repositories folder unavailable.'}
 
 
-def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
+def _fetch_repository(root, state, repo_key, folders=None, *, update_main=False, writer_leases=None, dispatch=None):
     if not isinstance(repo_key, str) or not re.fullmatch(r'[0-9a-f]{24}', repo_key):
         return False
     if folders is not None and (not isinstance(folders, (list, tuple)) or any(not valid_relative(name) for name in folders)):
@@ -483,6 +475,9 @@ def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
         seen.add(entry['common'])
         if maintenance():
             return False
+        from workspace_writer import checkout_context, check_mutation, store_key
+        context = checkout_context(entry['path'], git=git)
+        check_mutation(root, state, context, writer_leases[store_key(context['identity'])])
         # Explicit destinations are remote-tracking refs only. Configured
         # fetch refspecs, tags, submodules, pruning and maintenance are excluded.
         result = git(entry['path'], 'fetch', '--no-tags', '--no-prune', '--no-prune-tags', '--no-write-fetch-head', '--no-recurse-submodules',
@@ -495,7 +490,8 @@ def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
         if success:
             try:
                 from repository_sync import sync_default
-                record_main_sync(entries, source, sync_default(entries, source, state, git, root=root))
+                record_main_sync(entries, source, sync_default(entries, source, state, git, root=root,
+                                                               writer_leases=writer_leases, dispatch=dispatch))
             except (ImportError, OSError, ValueError, TypeError, subprocess.TimeoutExpired):
                 failed_main_sync(entries, source, 'update-unavailable')
         else:
@@ -505,6 +501,39 @@ def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
         source.update(pullRequests=reviews, pullRequestsCheckedAt=stamp())
     write_source(state, repo_key, source)
     return success
+
+
+def fetch_repository(root, state, repo_key, folders=None, *, update_main=False):
+    if not isinstance(repo_key, str) or not re.fullmatch(r'[0-9a-f]{24}', repo_key):
+        return False
+    if folders is not None and (not isinstance(folders, (list, tuple)) or any(not valid_relative(name) for name in folders)):
+        return False
+    from contextlib import ExitStack
+    from workspace_writer import dispatch_lease, mutation_lease, checkout_context, store_key, WriterBlocked
+    try:
+        with dispatch_lease(root, state) as dispatch, ExitStack() as held:
+            entries = [entry for entry in discover(root, folders) if entry['key'] == repo_key and entry['repo']]
+            contexts = {}
+            for entry in entries:
+                context = checkout_context(entry['path'], git=git)
+                contexts.setdefault(store_key(context['identity']), context)
+            leases = {}
+            for key in sorted(contexts):
+                leases[key], _ = held.enter_context(mutation_lease(root, state, contexts[key]['path'], dispatch=dispatch, git=git))
+            return _fetch_repository(root, state, repo_key, folders, update_main=update_main,
+                                     writer_leases=leases, dispatch=dispatch)
+    except WriterBlocked as error:
+        if update_main and isinstance(repo_key, str) and re.fullmatch(r'[0-9a-f]{24}', repo_key):
+            source = read_source(state, repo_key)
+            previous = source.get('mainSync')
+            previous = previous if isinstance(previous, dict) else {}
+            source['mainSync'] = {'state': 'blocked', 'reason': error.reason, 'folder': None,
+                                  'checkedAt': stamp(), 'updatedAt': previous.get('updatedAt')}
+            source.pop('mainSyncBasis', None)
+            write_source(state, repo_key, source)
+        return False
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
 
 
 def main():

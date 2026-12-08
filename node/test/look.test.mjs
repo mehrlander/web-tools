@@ -593,6 +593,33 @@ test('a page that rewrites its fragment as it boots keeps the walkthrough the li
   assert.equal(said(w), 'and here', 'the walkthrough starts, at the stop the link named');
 });
 
+// A STOP AT ANOTHER ADDRESS ON THIS PAGE'S PATH IS OFFERED TO THE PAGE FIRST
+// (the owner, 2026-12-01: each call in a Calls walkthrough reloaded the app).
+const twoCalls = encodeURIComponent(JSON.stringify([
+  { at: 'test/?call=a!', say: 'call a' }, { at: 'test/?call=b!', say: 'call b' }]));
+test('a page that routes in place takes a stop on its own path, and nothing reloads', async () => {
+  const w = realm('<p>calls</p>', 'steps=' + twoCalls, 'https://localhost/test/?call=a');
+  await loaded(w);
+  await wait(30);
+  let went = '', offered = '';
+  w.Look.leave = (href) => { went = href; };
+  w.addEventListener('look:route', (e) => { offered = e.detail.href; e.preventDefault(); w.history.pushState(null, '', e.detail.href); });
+  card(w).querySelector('[aria-label="Next"]').click();
+  await wait(30);
+  assert.equal(went, '', 'not left');
+  assert.equal(new URL(offered).search, '?call=b');
+  assert.equal(said(w), 'call b');
+});
+test('a page that does not take the offer is left as before', async () => {
+  const w = realm('<p>calls</p>', 'steps=' + twoCalls, 'https://localhost/test/?call=a');
+  await loaded(w);
+  await wait(30);
+  let went = '';
+  w.Look.leave = (href) => { went = href; };
+  card(w).querySelector('[aria-label="Next"]').click();
+  assert.equal(new URL(went).search, '?call=b');
+});
+
 test('on the far page, Back goes to the stop before it', async () => {
   const w = realm('<p data-at="b">b</p>', 'steps=' + twoPages + '&stop=2', 'https://localhost/pages/other.html');
   await loaded(w);

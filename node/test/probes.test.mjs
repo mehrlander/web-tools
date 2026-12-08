@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 
 const script = path.join(repoRoot, 'python/probes.py');
 const run = (root, ...args) => spawnSync('python3', [script, '--root', root, ...args],
@@ -89,15 +89,15 @@ test('--new writes the required header and refuses to overwrite', t => {
   assert.equal(run(root, '--new', 'fresh').status, 1);
 });
 
-test("a declaration's status is living, measured or record", t => {
+test("a declaration's lifecycle is planning, investigating, maintaining or revising", t => {
   const root = fixture(t, GOOD);
   const manifest = JSON.parse(readFileSync(path.join(root, '.web-tools.json'), 'utf8'));
-  manifest.research[0].status = 'measured';
+  manifest.research[0].lifecycle = 'maintaining';
   writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify(manifest));
   assert.equal(run(root).status, 0);
-  manifest.research[1].status = 'done';
+  manifest.research[1].lifecycle = 'finished';
   writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify(manifest));
   const r = run(root);
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /research one\/README\.md has status done, not one of living, measured, record/);
+  assert.match(r.stdout, /research one\/README\.md has lifecycle finished, not one of planning, investigating, maintaining, revising/);
 });

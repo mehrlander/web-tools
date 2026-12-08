@@ -88,6 +88,7 @@ const { window, problems } = makeWindow({
     <div id="lent" x-data="sessionBrief(window.__lent)"></div>
     <div id="cold" x-data="sessionBrief(window.__cold)"></div>
     <div id="stem" x-data="sessionBrief(window.__stem)"></div>
+    <div id="prefix" x-data="sessionBrief(window.__prefix)"></div>
     <div id="unread" x-data="sessionBrief(window.__unread)"></div>
   </body></html>`,
 });
@@ -120,6 +121,9 @@ window.__cold = { id: 'b8fae678', repo: STORE };
 // store's directory listing shows and therefore what a hand-built link tends to
 // carry. Both forms have to land on one record.
 window.__stem = { id: '2026-08-05-b8fae678', repo: STORE };
+// The first characters of the short id, as a link carrying the first eight
+// of a sixteen-character Codex id does: one record starts with them.
+window.__prefix = { id: 'b8fae6', repo: STORE };
 // A row whose record cannot be read. It is the state every slide passes through
 // on its way to loaded, and it is also a real end state: the store is private,
 // so a reader whose token cannot reach it still gets everything the cache knew.
@@ -295,6 +299,12 @@ test('the dated stem resolves to the same record as the bare id', () => {
   // called the id a filename stem while refusing one (2026-09-05).
   assert.equal(stem().path, PATH);
   assert.equal(stem().err, '', 'the stem form is not an error state');
+});
+
+test('a prefix of the short id resolves when one record starts with it', () => {
+  const d = Alpine.$data(window.document.getElementById('prefix'));
+  assert.equal(d.path, PATH);
+  assert.equal(d.err, '');
 });
 
 test('the record is read once, however many mounts ask for it', () => {
@@ -956,9 +966,9 @@ test('marks come from the app\'s estate list, else from each manifest at the pag
   // page each repository's .web-tools.json is read once, without naming a ref,
   // so a preview link's refs= decides which branch's manifest draws.
   const d = lent();
-  const was = { record: d.record, marks: d.marks, shell: window.__shell };
+  const was = { record: d.record, marks: d.marks, shell: window.__app };
   try {
-    window.__shell = { estateRepos: [{ repo: 'me/home', icon: 'ph-house', tone: 'orange' }] };
+    window.__app = { estateRepos: [{ repo: 'me/home', icon: 'ph-house', tone: 'orange' }] };
     window.__manifests = { 'me/mark-cold': { icon: 'ph-lightning', tone: 'yellow', weight: 'fill' } };
     d.record = { ...d.rec, repos: [], attached: ['home', 'mark-cold', 'mark-none'] };
     d.marks = {};
@@ -971,7 +981,7 @@ test('marks come from the app\'s estate list, else from each manifest at the pag
     assert.ok(gets().includes('get:me/mark-cold:.web-tools.json (selection)'), 'read at the selection, not pinned to main');
     assert.equal(d.marks['mark-none'], '', 'a manifest that cannot be read declares nothing');
   } finally {
-    d.record = was.record; d.marks = was.marks; window.__shell = was.shell; delete window.__manifests;
+    d.record = was.record; d.marks = was.marks; window.__app = was.shell; delete window.__manifests;
   }
 });
 

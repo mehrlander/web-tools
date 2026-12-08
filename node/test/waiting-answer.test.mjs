@@ -27,7 +27,7 @@ const { window } = makeWindow({ html: `<!doctype html><html><body><div id="w" x-
 window.TOKEN = 'tkn';
 // jsdom has no CSS.escape; the view uses it to find the selected row.
 window.CSS = globalThis.CSS = { escape: (x) => String(x).replace(/["\\]/g, '\\$&') };
-window.__shell = { waitingCount: 2 };
+window.__app = { waitingCount: 2 };
 // The store's short-id index: a row is [short, at, ask, claude.ai session id].
 const MENU = { recent: [['aaaa1111', '2026-10-06T06:00:00Z', 'ask', 'session_01AAA']], branches: {} };
 // GitHub as the header and the since-filed counts read it. The call's PR is a
@@ -108,6 +108,13 @@ const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 40 && (data.loadingCalls || data.loadingPending); i++) await tick(5);
 data.markNear(); await tick(40);
 const q = (sel) => el.querySelector(sel);
+// Select a call: the Calls view lists each kind under its own tab, so the
+// tab follows the call's kind.
+const pick = (id) => {
+  const c = data.calls.find((x) => x.id === id);
+  const t = c ? data.tabOf(c) : data.tab;
+  data.tab = t; data.picked[t] = id;
+};
 // x-show hides on the next animation frame, so a fixed pause is a race on a
 // slow runner; wait for the state itself, up to a second.
 const until = async (ok) => { for (let i = 0; i < 50 && !ok(); i++) await tick(20); return ok(); };
@@ -116,17 +123,17 @@ const foot = () => q('[data-waiting-foot]');
 const answerBtn = (o) => foot().querySelector('[data-waiting-answer-btn][data-option="' + o + '"]');
 
 test('the header carries the PR, its checks and mergeability as read, the session mark, and no other way out', async () => {
-  data.picked.calls = 's1-merge-7';
+  pick('s1-merge-7');
   await until(() => head().querySelector('[data-waiting-ci] i')?.className.includes('ph-check-circle'));
   assert.equal(head().querySelector('[data-waiting-pr]').textContent.trim(), '#7');
   assert.match(head().querySelector('[data-waiting-ci] i').className, /ph-check-circle/, 'CI passing on the head commit');
   assert.match(head().querySelector('[data-waiting-mergeable] i').className, /ph-pencil-simple-line/, 'a draft says so');
   assert.equal(q('[data-waiting-agent]').getAttribute('href'), 'https://claude.ai/code/session_01AAA');
   assert.ok(![...head().querySelectorAll('[data-waiting-open]')].length, 'no link out to the call page');
-  data.picked.calls = 's1-close-two';
+  pick('s1-close-two');
   await until(() => q('[data-waiting-agent]').style.display === 'none');
   assert.equal(q('[data-waiting-agent]').style.display, 'none', 'a session the index does not name gets no mark');
-  data.picked.calls = 's1-merge-7'; await tick();
+  pick('s1-merge-7'); await tick();
 });
 
 test('the footer\'s answer asks twice: the first tap reads Confirm and sends nothing', async () => {
@@ -146,13 +153,13 @@ test('the second tap writes Merge beside the call and comments it on the PR', as
   assert.deepEqual({ ...a.pr }, { slug: 'acme/widget', n: '7' });
   assert.match(a.comment, /Answer: \*\*Merge\*\*/, 'the comment wakes the session watching the PR');
   assert.ok(!data.openCalls.some(c => c.id === 's1-merge-7'), 'the call leaves the open list');
-  assert.equal(window.__shell.waitingCount, 1);
+  assert.equal(window.__app.waitingCount, 1);
 });
 
 test('a merge card\'s body holds what ships, what stays loose and the effect, and no material twice', async () => {
   const c = CALLS[0];
   c.open = true; c.answers = [];   // read it as it stood
-  data.showAnswered = true; data.picked.calls = c.id; data.markNear(); await tick(60);
+  data.showAnswered = true; pick(c.id); data.markNear(); await tick(60);
   const card = el.querySelector('[data-waiting-detail-call][data-id="s1-merge-7"]');
   assert.ok(card, 'the card mounted');
   assert.equal(card.querySelector('[data-waiting-pr]'), null, 'the PR is in the header, not the body');
@@ -164,7 +171,7 @@ test('a merge card\'s body holds what ships, what stays loose and the effect, an
 });
 
 test('a decision is answered from the footer: the recommended option first, a note opened in place, two taps', async () => {
-  data.picked.calls = 's1-close-two'; await tick(40);
+  pick('s1-close-two'); await tick(40);
   await until(() => answerBtn('Close all'));
   const opts = [...foot().querySelectorAll('[data-waiting-answer-btn]')].map(b => b.dataset.option);
   assert.deepEqual(opts, ['Close all', 'Keep some'], 'the recommendation leads');
@@ -219,24 +226,27 @@ test('an unknown mergeability is read once more, past the cache, while GitHub wo
   assert.equal(data.mergeTip(c), 'Conflicts with main.', 'a decision\'s PR is a material: no promise about what Merge does');
 });
 
-test('the call in view rides in the address, so a reload lands back on it', async () => {
-  const [merge, decision] = CALLS, was = [merge.open, decision.open, data.picked.calls];
+test('the call in view rides in the address, so a reload lands back on it, once the reader has moved', async () => {
+  const [merge, decision] = CALLS, was = [merge.open, decision.open, data.picked.decision, data.moved];
   merge.open = true; decision.open = true;
-  window.__shell.view = 'waiting';
-  const call = () => new URL(window.location.href).searchParams.get('call');
-  data.picked.calls = 's1-merge-7'; await until(() => call() === 's1-merge-7');
-  assert.equal(call(), 's1-merge-7');
-  data.picked.calls = 's1-close-two'; await until(() => call() === 's1-close-two');
+  window.__app.view = 'calls';
+  const call = () => new URL(window.location.href).searchParams.get('item');
+  data.moved = false;
+  pick('s1-merge-7'); await tick(40);
+  assert.equal(call(), null, 'a row the view selects on its own leaves the address bare');
+  data.pickRow('s1-merge-7'); await until(() => call() === 's1-merge-7');
+  assert.equal(call(), 's1-merge-7', 'a tap on the row selected already names it');
+  pick('s1-close-two'); await until(() => call() === 's1-close-two');
   assert.equal(call(), 's1-close-two', 'it follows the selection');
-  assert.equal(window.__shell.waitingCall, 's1-close-two', 'the shell stamps it on its own navigations too');
-  [merge.open, decision.open, data.picked.calls] = was;
-  delete window.__shell.view;
+  assert.equal(window.__app.waitingCall, 's1-close-two', 'the shell stamps it on its own navigations too');
+  [merge.open, decision.open, data.picked.decision, data.moved] = was;
+  delete window.__app.view;
 });
 
 test('the expander opens the deck takeover on the row in view, the status at the head of each card and the answers at its foot', async () => {
   data.showAnswered = false;
   const open = data.openCalls;
-  data.picked.calls = open[0].id; await tick();
+  pick(open[0].id); await tick();
   q('[data-waiting-full]').click();
   await until(() => data._deck);
   assert.ok(data._deck, 'the deck opened');
@@ -251,7 +261,7 @@ test('the expander opens the deck takeover on the row in view, the status at the
 test('a merge whose PR GitHub already merged offers nothing to merge, and conflicts are the header icon\'s alone', async () => {
   const c = CALLS[0];
   c.open = true; c.answers = [];
-  data.picked.calls = c.id; await tick();
+  pick(c.id); await tick();
   data.facts[c.id] = { ...data.facts[c.id], state: 'open', mergeable: 'dirty' };
   await until(() => head().querySelector('[data-waiting-mergeable] i')?.className.includes('ph-warning-circle'));
   assert.match(data.mergeTip(c), /Conflicts with main\. Merge has the session resolve them first\./);
@@ -277,10 +287,10 @@ test('a row says who recommends what and when, and a merge row carries its CI an
 test('a merge card opens its branch in Activity\'s takeover, from the container and from the deck', async () => {
   const [merge] = CALLS;
   merge.open = true; merge.answers = [];
-  data.picked.calls = merge.id;
+  pick(merge.id);
   await data.readFacts(merge, true);
   const opened = [];
-  window.__shell.openBranchSpec = (repo, name) => { opened.push(repo + '@' + name); return true; };
+  window.__app.openBranchSpec = (repo, name) => { opened.push(repo + '@' + name); return true; };
   const btn = () => head().querySelector('[data-waiting-branch]');
   await until(() => btn() && btn().style.display !== 'none');
   assert.equal(btn().dataset.titleTip, 'claude/spend', 'the tip names the branch');
@@ -304,16 +314,17 @@ test('a merge whose PR already merged is settled: out of the count, last in the 
   merge.open = true; merge.answers = []; decision.open = true; decision.answers = [];
   data.facts[merge.id] = { ...data.facts[merge.id], state: 'merged' };
   data.syncCount();
+  data.tab = 'merge';
   await until(() => el.querySelector('[data-waiting-settled-label]')?.style.display !== 'none');
   assert.deepEqual(data.waitingCalls.map((c) => c.id), ['s1-close-two'], 'only the decision waits');
-  assert.equal(window.__shell.waitingCount, 1, 'the badge counts what waits');
-  assert.deepEqual(Array.from(data.rowsOf('calls'), (r) => r.key), ['s1-close-two', 's1-merge-7'], 'the settled call sorts last');
+  assert.equal(window.__app.waitingCount, 1, 'the badge counts what waits');
+  assert.deepEqual(Array.from(data.listCalls, (c) => c.id), ['s1-close-two', 's1-merge-7'], 'the settled call sorts last');
   assert.match(data.callLine(merge), /^Claude · merged on GitHub · /);
   assert.equal(data.whoTip(merge), 'Filed by session aaaa1111: "ask"', 'the line names the filing session by its first ask');
   assert.equal(data.whoTip(decision), 'Filed by session bbbb2222', 'a session the index does not hold is named by its id');
   data.facts[merge.id] = { ...data.facts[merge.id], state: 'open' };
   data.syncCount();
-  assert.equal(window.__shell.waitingCount, 2);
+  assert.equal(window.__app.waitingCount, 2);
 });
 
 test('a call says what sort it is: its name in the row, its shape atop the card, and each dependency checked', async () => {
@@ -340,6 +351,7 @@ test('a call says what sort it is: its name in the row, its shape atop the card,
   assert.equal(data.easy(named), true, 'with nothing left to wait on it is easy');
   assert.deepEqual(keys(), ['easy:Easy', 'size:XS', 'deps:All 3 met']);
 
+  data.tab = 'decision';
   const row = () => el.querySelector('[data-waiting-call][data-key="call:s2-ghosts"]');
   await until(() => row());
   assert.equal(row().querySelector('.line-clamp-2').textContent, 'Nine Ghost PRs', 'the row shows the name');
@@ -347,7 +359,7 @@ test('a call says what sort it is: its name in the row, its shape atop the card,
   const mark = () => row().parentElement.querySelector('[data-waiting-row-easy]');
   await until(() => mark().style.display !== 'none');
   assert.notEqual(mark().style.display, 'none', 'and the easy mark');
-  data.picked.calls = 's2-ghosts';
+  pick('s2-ghosts');
   const card = () => el.querySelector('[data-waiting-detail-call][data-id="s2-ghosts"]');
   await until(() => card()?.querySelector('[data-shape="easy"]'));
   assert.equal(card().querySelector('[data-waiting-question]').textContent, 'Close nine PRs?', 'a named card states its question');
@@ -362,8 +374,8 @@ test('a task link opens the task file at its ref, drawn as a task and named by i
   const { window: w2 } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
   await startAlpine(w2, ['lib/alpine-bundle.js', 'lib/alpineComponents/user-call-form.js']);
   const L = w2.UserCallForm.linkOf;
-  const t = L({ kind: 'task', ref: 'mehrlander/home:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md' });
-  assert.equal(t.href, 'https://github.com/mehrlander/home/blob/main/projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md');
+  const t = L({ kind: 'task', ref: 'example/notes:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md' });
+  assert.equal(t.href, 'https://github.com/example/notes/blob/main/projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md');
   assert.equal(t.label, 'grid-membership-cv0o2a');
   assert.equal(t.icon, 'ph-list-checks');
   assert.equal(t.kind, 'task');
@@ -375,15 +387,15 @@ test('a task link opens the task file at its ref, drawn as a task and named by i
 test('an address naming a call opens Waiting on it, and the address then follows the selection', async () => {
   const [merge, decision] = CALLS;
   merge.open = true; decision.open = true;
-  data.setTab('edit');
-  window.__shell.waitingCall = 's1-close-two';
+  data.setTab('merge');
+  window.__app.waitingCall = 's1-close-two';
   window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-call', { detail: { id: 's1-close-two' } }));
-  assert.equal(data.tab, 'calls', 'the Calls tab');
-  assert.equal(data.picked.calls, 's1-close-two', 'on that call');
-  await until(() => window.__shell.waitingCall === 's1-close-two');
-  assert.equal(window.__shell.waitingCall, 's1-close-two', 'kept as the call in view, never a stale one');
+  assert.equal(data.tab, 'decision', 'the Decisions tab, the call\'s kind');
+  assert.equal(data.picked.decision, 's1-close-two', 'on that call');
+  await until(() => window.__app.waitingCall === 's1-close-two');
+  assert.equal(window.__app.waitingCall, 's1-close-two', 'kept as the call in view, never a stale one');
   data.focusCall('no-such-call');
-  assert.equal(data.picked.calls, 's1-close-two', 'an unknown id moves nothing');
+  assert.equal(data.picked.decision, 's1-close-two', 'an unknown id moves nothing');
 });
 
 test('a call carries its notes and findings, a vote reaches the row, and a note is kept without answering', async () => {
@@ -397,7 +409,7 @@ test('a call carries its notes and findings, a vote reaches the row, and a note 
   assert.match(data.callLine(decision), / · Gemini votes up /, 'who voted, which way, and when');
   assert.equal(data.whoOf('me'), 'You', 'the store\'s owner is the owner');
   assert.equal(data.whoOf('gemini'), 'Gemini');
-  data.picked.calls = decision.id;
+  pick(decision.id);
   const card = () => el.querySelector('[data-waiting-detail-call][data-id="s1-close-two"]');
   await until(() => card()?.querySelectorAll('[data-waiting-note-row]').length === 3);
   assert.equal(card().querySelector('[data-waiting-note-row][data-vote="up"] .badge').textContent.trim(), 'Votes up');
@@ -420,7 +432,7 @@ test('the Gemini mark opens a form in the footer and files nothing; Ask files th
   merge.open = true; merge.answers = [];
   data.facts[merge.id] = { ...data.facts[merge.id], state: 'open', ci: 'passing' };
   data.POLL_MS = 10;
-  data.picked.calls = merge.id; await tick(40);
+  pick(merge.id); await tick(40);
   await until(() => foot().querySelector('[data-waiting-gemini]'));
   foot().querySelector('[data-waiting-gemini]').click();
   await until(() => foot().querySelector('[data-waiting-ask] textarea'));
@@ -475,64 +487,30 @@ test('a withdrawn vote leaves the row: an author\'s latest vote is the one that 
   NOTES.pop();
 });
 
-// NOTHING SILENTLY ABSENT: a file in Edits and Tighten also counts what
-// Dictate cannot stage on it and a person still could, with the reason on its
-// tip, and a file with only that is still listed, muted and after the files
-// with work, with no way into Dictate. A proposal whose text or file is gone
-// is moot: it takes no row, and one line under the list counts it, by reason
-// on its tip. The tab's count stays what Dictate would stage.
-test('a file counts the proposals Dictate cannot stage, by reason; a moot one is only counted, under the list', async () => {
-  const it = (kind, extra = {}) => ({ from: 'Old.', to: 'New.', author: 'Claude', purpose: kind === 'edit' ? 'update' : 'tighten', kind, basis: '', why: '', ...extra });
-  data.pending = new Map([
-    ['acme/widget:docs/a.md', { file: 'acme/widget:docs/a.md', calls: [], staged: 1, items: [it('edit')], bases: [],
-      unstaged: [it('edit', { reason: 'inside' }), it('edit', { reason: 'spans' }), it('edit', { reason: 'inside' }), it('tighten', { reason: 'spans' })],
-      moot: [it('edit', { reason: 'gone' }), it('tighten', { reason: 'gone' })] }],
-    ['acme/widget:docs/b.md', { file: 'acme/widget:docs/b.md', calls: [], staged: 0, items: [], bases: [],
-      unstaged: [it('edit', { reason: 'behind' })], moot: [] }],
-    ['acme/widget:docs/c.md', { file: 'acme/widget:docs/c.md', calls: [{ id: 'x' }], staged: 0, items: [], bases: [], unstaged: [], moot: [] }],
-    ['acme/widget:docs/gone.md', { file: 'acme/widget:docs/gone.md', calls: [], staged: 0, items: [], bases: [], unstaged: [],
-      moot: [it('edit', { reason: 'file' }), it('edit', { reason: 'file' }), it('tighten', { reason: 'file' })] }],
-  ]);
-  data.setTab('edit');
-  await until(() => el.querySelectorAll('[data-waiting-file]').length === 2);
-  assert.equal(data.count('edit'), 1, 'the tab counts what Dictate would stage');
-  assert.equal(data.count('tighten'), 0);
-  const rows = [...el.querySelectorAll('[data-waiting-file]')];
-  assert.deepEqual(rows.map((r) => r.dataset.file), ['acme/widget:docs/a.md', 'acme/widget:docs/b.md'],
-    'the file with work first, and a file with only moot proposals takes no row');
-  const a = data.filesOf('edit')[0], b = data.filesOf('edit')[1];
-  assert.deepEqual(Array.from(data.reasonsOf(a), (x) => [x.reason, x.n, x.label]), [['inside', 2, 'part of a paragraph'], ['spans', 1, 'across paragraphs']]);
-  assert.equal(data.unstagedTip(a), 'Dictate cannot stage 3: 2 part of a paragraph, 1 across paragraphs.');
-  assert.equal(rows[0].querySelector('[data-waiting-unstaged]').dataset.titleTip, data.unstagedTip(a), 'the reasons are on the count\'s tip');
-  assert.match(rows[1].querySelector('.font-mono').className, /text-base-content\/50/, 'a file with nothing to stage is muted');
-  assert.equal(data.unstagedTip(b), 'Dictate cannot stage 1: 1 behind another.');
-  assert.equal(data.groupsOf('edit')[0].unstaged, 4, 'the repository counts them too');
-  assert.equal(data.fileLine(b, 'edit'), 'widget · 1 cannot be staged');
-  assert.equal(data.fileLine(a, 'edit'), 'widget · 1 edit · 3 cannot be staged');
-  const moot = el.querySelector('[data-waiting-moot]');
-  assert.equal(moot.textContent.trim(), '3 proposals whose text is gone', 'the moot edits, across every file, as one line');
-  assert.equal(moot.dataset.titleTip, '2 file gone, 1 text gone.', 'by reason on its tip');
 
-  data.pickRow('acme/widget:docs/b.md');
-  await until(() => foot().style.display === 'none');
-  assert.equal(foot().style.display, 'none', 'nothing staged, so no Review in Dictate and no empty footer');
-  data.mounted['edit:acme/widget:docs/b.md'] = true;
-  await until(() => el.querySelector('[data-waiting-detail-file][data-file="acme/widget:docs/b.md"] [data-waiting-unstaged-item]'));
-  const card = el.querySelector('[data-waiting-detail-file][data-file="acme/widget:docs/b.md"]');
-  assert.deepEqual([...card.querySelectorAll('[data-waiting-unstaged-list] .badge[data-reason]')].map((x) => x.textContent.trim()), ['1 behind another']);
-  assert.deepEqual([...card.querySelectorAll('[data-waiting-unstaged-item]')].map((x) => x.dataset.reason), ['behind'], 'each one listed with its reason');
-
-  data.setTab('tighten');
-  await until(() => el.querySelectorAll('[data-waiting-file]').length === 1);
-  assert.equal(el.querySelector('[data-waiting-file]').dataset.file, 'acme/widget:docs/a.md', 'a tightening it cannot stage lists the file under Tighten');
-  await until(() => el.querySelector('[data-waiting-moot]')?.textContent.trim() === '2 proposals whose text is gone');
-  assert.equal(el.querySelector('[data-waiting-moot]').textContent.trim(), '2 proposals whose text is gone');
-  assert.equal(data.mootTip('tighten'), '1 file gone, 1 text gone.');
-
-  data.pending = new Map([['acme/widget:docs/gone.md', { file: 'acme/widget:docs/gone.md', calls: [], staged: 0, items: [], bases: [], unstaged: [],
-    moot: [it('tighten', { reason: 'file' })] }]]);
-  await until(() => !el.querySelector('[data-waiting-file]'));
-  assert.equal(el.querySelectorAll('[data-waiting-file]').length, 0, 'nothing anyone can act on, so no rows');
-  assert.equal(el.querySelector('[data-waiting-moot]').textContent.trim(), '1 proposal whose text is gone', 'and still nothing silently missing');
-  data.pending = new Map(); data.setTab('calls');
+// &session=<short> (2026-12-02): the session page's Calls tab links each call
+// here, holding the session's calls alone; a chip names the session, opens its
+// page in this tab, and drops the filter.
+test('a session filter keeps one session\'s calls in every tab, under a chip that drops it', async () => {
+  const keep = data.calls;
+  data.calls = [...keep, { id: 'cafe0001-mine', session: 'cafe0001', kind: 'decision', question: 'Mine?', open: true, answers: [],
+                           _repo: 'me/store', _ref: 'main', _path: 'user-calls/cafe0001-mine.json' }];
+  try {
+    const chip = () => q('[data-waiting-session-chip]');
+    await until(() => chip()?.style.display === 'none');
+    assert.equal(chip().style.display, 'none', 'no filter, no chip');
+    const all = data.openCalls.length;
+    window.document.dispatchEvent(new window.CustomEvent('web-tools:waiting-session', { detail: { session: 'cafe0001' } }));
+    await until(() => chip().style.display !== 'none');
+    assert.equal(JSON.stringify(data.openCalls.map((c) => c.id)), '["cafe0001-mine"]');
+    assert.equal(JSON.stringify(data.tabs.map((t) => [t.key, t.n]).filter(([k]) => k !== 'docs')), '[["decision",1],["merge",0]]');
+    assert.equal(chip().querySelector('[data-waiting-session-link]').getAttribute('href'), '../pages/session.html#id=cafe0001');
+    assert.ok(!chip().querySelector('[data-waiting-session-link]').target, 'the same tab');
+    window.__app.waitingSession = 'cafe0001';
+    chip().querySelector('[data-waiting-session-clear]').click();
+    await until(() => chip().style.display === 'none');
+    assert.equal(data.session, '');
+    assert.equal(window.__app.waitingSession, '', 'the address drops it too');
+    assert.equal(data.openCalls.length, all);
+  } finally { data.calls = keep; data.session = ''; }
 });

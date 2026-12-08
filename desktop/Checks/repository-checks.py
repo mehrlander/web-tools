@@ -20,6 +20,14 @@ spec.loader.exec_module(repos)
 
 class RepositoryChecks(unittest.TestCase):
     def setUp(self):
+        # Isolate local fixture creation from the caller's repository redirects.
+        # The dedicated inherited-environment case supplies its own hostile
+        # values. Restoring empty Windows GIT_CONFIG_VALUE entries otherwise
+        # turns them into absent variables and poisons later fixture commands.
+        environment = patch.dict(os.environ, {name: value for name, value in os.environ.items()
+                                             if not name.upper().startswith('GIT_')}, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
         self.temp = tempfile.TemporaryDirectory(prefix='web-tools-repository-check-')
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
@@ -340,17 +348,43 @@ class RepositoryMetadataChecks(unittest.TestCase):
 
 class RemoteDiscoveryDeadlineChecks(unittest.TestCase):
     def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='repository-deadline-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve() / 'checkouts'
+        self.state = Path(self.temp.name).resolve() / 'state'
+        self.checkout = self.root / 'fixture-main'
+        self.common = self.checkout / '.git'
+        self.common.mkdir(parents=True)
         self.clock = 100.0
         self.authentication_seconds = 15.0
         self.lookup_seconds = 30.0
         self.calls = []
         self.tip = 'b' * 40
         self.repo_key = repos.key('fixture/project')
-        self.entry = {'path': Path('fixture-main'), 'repo': 'fixture/project',
-                      'common': 'fixture-store', 'key': self.repo_key}
+        self.entry = {'path': self.checkout, 'repo': 'fixture/project',
+                      'common': str(self.common), 'key': self.repo_key, '_root': self.root}
         self.source = {'checkedAt': 'prior-success', 'defaultBranch': 'main', 'tips': {'main': 'a' * 40}}
         stack = ExitStack()
         self.addCleanup(stack.close)
+        # Keep real admission, native store identities and dispatch/store locks.
+        # Only this disposable checkout's Git metadata uses a synthetic transport,
+        # leaving authentication and remote discovery on the timed transport below.
+        import workspace_writer
+        checkout_context = workspace_writer.checkout_context
+
+        def metadata(path, *args):
+            self.assertEqual(Path(path), self.checkout)
+            if args == ('rev-parse', '--show-toplevel', '--path-format=absolute',
+                        '--git-common-dir', '--absolute-git-dir'):
+                return '\n'.join(map(str, (self.checkout, self.common, self.common)))
+            self.assertEqual(args, ('config', '--get', 'remote.origin.url'))
+            return 'https://github.com/fixture/project.git'
+
+        def context(path, git=None):
+            self.assertTrue(git is None or git is metadata or git is repos.git)
+            return checkout_context(path, git=metadata)
+
+        stack.enter_context(patch.object(workspace_writer, 'checkout_context', side_effect=context))
         stack.enter_context(patch.object(repos, 'discover', return_value=[self.entry]))
         stack.enter_context(patch.object(repos, 'status_rows', return_value=[{'branch': 'main', 'upstream': 'origin/main'}]))
         stack.enter_context(patch.object(repos, 'read_source', return_value=self.source))
@@ -378,7 +412,7 @@ class RemoteDiscoveryDeadlineChecks(unittest.TestCase):
         return SimpleNamespace(returncode=0, stdout=reply)
 
     def fetch(self):
-        return repos.fetch_repository(Path('.'), Path('fixture-state'), self.repo_key)
+        return repos.fetch_repository(self.root, self.state, self.repo_key)
 
     def test_slow_authenticated_discovery_uses_one_finite_allowance(self):
         self.assertTrue(self.fetch())

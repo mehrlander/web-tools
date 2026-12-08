@@ -23,7 +23,7 @@
   const validPath=value=>typeof value==='string'&&value.length<=1024&&!/[\\\u0000-\u001f:]/.test(value)&&(!value||value.split('/').length<=32&&value.split('/').every(part=>part&&part!=='.'&&part!=='..'&&part.toLowerCase()!=='.git'));
   const checkoutPath=checkout=>checkout?.path??checkout?.name??'';
   const checkoutLabel=checkout=>checkout?.displayName||checkoutPath(checkout).split('/').at(-1);
-  const rootTabs=()=>`<div class="sticky top-0 z-10 bg-stone-100 px-3 py-2"><div role="tablist" aria-label="File locations" class="grid grid-cols-3 gap-0.5 rounded-lg bg-stone-200 p-0.5">${Object.entries(rootLabels).map(([id,label])=>`<button id="file-location-${id}" data-file-root="${id}" role="tab" aria-label="${roots[id]}" aria-selected="${rootId===id}" aria-controls="file-location-panel" tabindex="${rootId===id?0:-1}" class="min-h-9 min-w-0 rounded-md px-1 text-[13px] font-medium leading-5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-700 ${rootId===id?'bg-white text-stone-900 shadow-sm':'text-stone-600 hover:text-stone-900'}">${label}</button>`).join('')}</div></div>`;
+  const rootTabs=()=>`<div class="sticky top-0 z-10 bg-stone-100 px-3 py-0"><div role="tablist" aria-label="File locations" class="grid grid-cols-3 gap-0.5 rounded-lg bg-stone-200 p-0.5">${Object.entries(rootLabels).map(([id,label])=>`<button id="file-location-${id}" data-file-root="${id}" role="tab" aria-label="${roots[id]}" aria-selected="${rootId===id}" aria-controls="file-location-panel" tabindex="${rootId===id?0:-1}" class="min-h-7 min-w-0 rounded-md px-1 text-[13px] font-medium leading-5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-700 ${rootId===id?'bg-white text-stone-900 shadow-sm':'text-stone-600 hover:text-stone-900'}">${label}</button>`).join('')}</div></div>`;
   const panelStart=()=>`<section id="file-location-panel" role="tabpanel" aria-labelledby="file-location-${escape(rootId)}">`;
   function contentUrl(download=false){
     const params=new URLSearchParams({root:rootId,path:openedFile});if(download)params.set('download','1');
@@ -49,6 +49,8 @@
     el('file-meta').textContent=ready?[state.mime,size(state.bytes)].filter(Boolean).join(' · '):'';
     if(!ready)return;
     el('file-open').href=contentUrl();el('file-download').href=contentUrl(true);
+    const markdown=state.text!==undefined&&/\.md$/i.test(openedFile)&&window.NowReading?.document;
+    el('file-open').textContent=markdown?'Open source ↗':'Open ↗';
     el('file-download').download=openedFile.split('/').at(-1);
     disposePreview();
     if(state.image){
@@ -59,6 +61,9 @@
       image.onerror=()=>{if(image.isConnected)el('file-status').textContent='Image unavailable';};
       image.src=previewUrl;
       el('file-preview').append(image);
+    }else if(markdown){
+      const article=document.createElement('article');article.className='min-w-0 break-words px-4 py-3 text-base leading-7';
+      article.innerHTML=window.NowReading.document(state.text);el('file-preview').append(article);
     }else if(state.text!==undefined){
       const text=document.createElement('pre');text.className='m-0 whitespace-pre-wrap break-words p-3 text-base leading-7';
       text.textContent=state.text;el('file-preview').append(text);
@@ -168,7 +173,7 @@
       const onMain=m=>isMain(m.checkout);
       const primary=members.find(m=>m.entry.name===name&&onMain(m))||members.find(onMain)||members.find(m=>m.checkout.branchStatus?.state==='snapshot')||members.find(m=>m.entry.name===name)||members[0];
       for(const m of members)used.add(m.entry.name);
-      groups.push({key:repo.key,name,primary,others:members.filter(m=>m!==primary).sort((a,b)=>a.entry.name.localeCompare(b.entry.name))});
+      groups.push({key:repo.key,name:groups.some(g=>g.name===name)?primary.entry.name:name,primary,others:members.filter(m=>m!==primary).sort((a,b)=>a.entry.name.localeCompare(b.entry.name))});
     }
     return {groups:groups.sort((a,b)=>a.name.localeCompare(b.name)),other:items.filter(e=>!used.has(e.name))};
   }

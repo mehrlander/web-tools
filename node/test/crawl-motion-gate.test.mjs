@@ -26,7 +26,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './bootstrap.mjs';
+import { repoRoot } from '../repo-root.mjs';
 import { makeShell } from './shell.mjs';
 
 const shellSrc = readFileSync(path.join(repoRoot, 'app', 'index.html'), 'utf8');
@@ -45,7 +45,12 @@ test('one floor, shared, and no per-cache interval left to drift', () => {
 
 test('every crawl reads the floor, and nothing else reads a clock', () => {
   const floors = shellSrc.match(/Date\.now\(\) - last < this\.CRAWL_FLOOR_MS/g) || [];
-  assert.equal(floors.length, 3, 'configs, activity and sessions each debounce');
+  // Two, not three: since 2026-12-07 the sessions crawl runs only on a forced
+  // Refresh (an arrival reads the daemon's committed cache), so it has no
+  // unforced pass left to debounce.
+  assert.equal(floors.length, 2, 'configs and activity each debounce');
+  assert.match(shellSrc, /if \(!force\)\{\n\s+try \{ localStorage\.setItem\(this\._sessionsCheckKey[^\n]*\n\s+return \{ skipped: true/,
+    'an unforced sessions pass stamps the check and returns without crawling');
 });
 
 test('the view names no schedule, since naming one is what went wrong', () => {
@@ -279,10 +284,10 @@ test('a crawl that threw still stops saying it is checking', async () => {
 });
 
 test('the row reads the flag, which is what subscribes it', () => {
-  // window.__shell is the shell's own Alpine data, so reading a property of it
+  // window.__app is the shell's own Alpine data, so reading a property of it
   // inside a component expression registers the dependency and the row
   // re-renders when the flag moves. Same mechanism as busy().
-  assert.match(viewSrc, /checking\(r\) \{ return !!window\.__shell\?\.crawlChecking\?\.\[r\.key\]; \}/);
+  assert.match(viewSrc, /checking\(r\) \{ return !!window\.__app\?\.crawlChecking\?\.\[r\.key\]; \}/);
   assert.match(viewSrc, /<template x-if="checking\(r\)">/);
   assert.match(viewSrc, /<template x-if="!checking\(r\)">/);
 });

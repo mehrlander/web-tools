@@ -772,6 +772,18 @@
     }
   }
 
+  // A framed page's route write, announced by the frame's history shim, goes
+  // one window further up when this renderer is itself framed (the app), on
+  // the same terms as announceMark: same-origin hosts only.
+  window.addEventListener('toss-subject-route', () => {
+    try {
+      const p = window.parent;
+      if (!p || p === window || !p.document) return;
+      p.__tossSubjectRoute = window.__tossSubjectRoute;
+      p.dispatchEvent(new p.CustomEvent('toss-subject-route'));
+    } catch (e) { /* opaque origin: nothing to reach */ }
+  });
+
   // Watch the frame for its icon. gh-boot injects its default asynchronously
   // and a page may set its own later still, so sample on load and then keep
   // observing briefly, rather than reading once and accepting whatever was
@@ -1125,10 +1137,21 @@ document.addEventListener('click',function(e){
     // blob: document URL nor the about:srcdoc it used before, so it throws a
     // SecurityError and kills hash-routing pages mid view switch. Wrap both so
     // a failed call is a no-op instead of an exception.
+    //
+    // Each write is also ANNOUNCED to this renderer (toss-subject-route,
+    // the mark's CustomEvent channel), since the failed write leaves nothing
+    // anyone outside can read: the frame's location stays the bare blob: URL.
+    // The renderer relays it one window up (relaySubjectRoute), where the app
+    // writes a framed full app's route into its own address, pushing where
+    // the page pushed (`push`). A hash-only write is not a route change and is
+    // not announced.
     if (!top) prelude += '<script>(function(){var H=window.history;if(!H)return;' +
       'var rs=H.replaceState,ps=H.pushState;' +
-      'H.replaceState=function(){try{return rs.apply(H,arguments)}catch(e){}};' +
-      'H.pushState=function(){try{return ps.apply(H,arguments)}catch(e){}};' +
+      'function ann(u,p){try{if(u==null||String(u).charAt(0)==="#"||parent===window)return;' +
+      'var t=new URL(String(u),document.baseURI);parent.__tossSubjectRoute={search:t.search,hash:t.hash,push:p};' +
+      'parent.dispatchEvent(new parent.CustomEvent("toss-subject-route"))}catch(e){}}' +
+      'H.replaceState=function(){ann(arguments[2],false);try{return rs.apply(H,arguments)}catch(e){}};' +
+      'H.pushState=function(){ann(arguments[2],true);try{return ps.apply(H,arguments)}catch(e){}};' +
       '})();<\/script>';
     else prelude += topHistoryShim();
     prelude += hashNavigationShim();
@@ -1358,7 +1381,7 @@ document.addEventListener('click',function(e){
   }
 
   // LOOK MARKERS ON A PAGE THAT NEVER ASKED FOR THEM. A trailing fragment
-  // carrying a look key (show=, tap=, walkthrough=, steps=, intro=; lib/kits/look.js) asks the
+  // carrying a look key (show=, tap=, walkthrough=, steps=, intro=, look=; lib/kits/look.js) asks the
   // page to land on a place and say why, and a page that loads the kit answers
   // it itself. One that does not gets the kit here, from Web Tools at the
   // version this render boots (`lib`), after its own scripts, so a look link
@@ -1404,7 +1427,7 @@ document.addEventListener('click',function(e){
   }
 
   async function withLook(text, frag, lib, top = false, source = text) {
-    if (!/(?:^|&)(?:show|tap|walkthrough|steps|intro)=/.test(frag || '')) return text;
+    if (!/(?:^|&)(?:show|tap|walkthrough|steps|intro|look)=/.test(frag || '')) return text;
     // Match scripts, so a source link or a paragraph about a bundle is not a
     // second boot. Inline pre-builds expose gh or __ghBlobBoot themselves.
     // Inspect the page before the address prelude: its selection can name a
@@ -1752,7 +1775,7 @@ document.addEventListener('click',function(e){
 
   async function applyDataLook(fragment, loader, sequence, write) {
     const params = new URLSearchParams(fragment);
-    if (!['show', 'tap', 'walkthrough', 'steps', 'intro'].some(key => params.get(key))) return;
+    if (!['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'].some(key => params.get(key))) return;
     for (const path of ['kits/land.js', 'kits/look.js']) await loader.load(path);
     if (sequence !== dataSequence) return;
     const steps = window.Look?.fromHash('#' + fragment);
@@ -1784,7 +1807,9 @@ document.addEventListener('click',function(e){
         const at = refForIn(SELECTED, {}, DATA_VIEWER_REPO, full) || ref;
         return load.call(loader, 'https://raw.githubusercontent.com/' + DATA_VIEWER_REPO + '/' + at + '/' + full, opts);
       };
-      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
+      // kits/link-route.js again at the viewer's ref: entry.js booted main's, and
+      // the data view's Map link (mapLink, below) reads this ref's rule.
+      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'kits/link-route.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
       return { loader, host: window.DataViewHost };
     })());
     return dataRuntimes.get(ref);
@@ -1844,6 +1869,18 @@ document.addEventListener('click',function(e){
       dataHost = runtime.host.mount(dataRoot, {
         src: address, text: options.text, gz, base: params.get('base') || '', item: params.get('item'), loader: runtime.loader,
         refFor: (repo, path) => refForIn(SELECTED, {}, repo, path),
+        // A file the app's Map holds links to its entry there, pinned or not:
+        // a pinned link keeps this page (kits/link-route.js, the document rule).
+        mapLink: spec => {
+          const search = window.LinkRoute?.mapSearch?.(spec.repo, spec.path, DATA_VIEWER_REPO);
+          if (!search) return null;
+          // Framed in the app, this page's location is about:srcdoc or a blob,
+          // so the app is found from the document's base, else the hosted one.
+          let href;
+          try { href = new URL('../app/' + search, document.baseURI).href; } catch (e) {}
+          if (!href || !/^https?:/.test(href)) href = 'https://mehrlander.github.io/web-tools/app/' + search;
+          return { href, label: window.LinkRoute.place(spec.path).label };
+        },
         onItem: stamp,
         onAddress: item => {
           fragment = window.UrlParams.withKey(fragment, 'item', item);

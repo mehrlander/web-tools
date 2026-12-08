@@ -69,6 +69,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { parseCsv, writeCsv } from './registries-load.mjs';
+import { matcher } from './needles.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
 const HARNESS_COLS = ['path', 'role', 'layer', 'lines', 'invocation', 'callers', 'emits', 'named', 'tested'];
@@ -293,14 +294,17 @@ export function deriveTools(repoRoot) {
   // found code that runs the file.
   const srcs = new Map(subjects.map(rel => [rel, read(repoRoot, rel)]));
   const commands = ruleCommands(repoRoot).join('\n');
+  const bases = subjects.map(rel => path.posix.basename(rel));
+  const holders = matcher(bases).within([...srcs.values()]);
+  const srcPaths = [...srcs.keys()];
   const invoked = new Set();
   for (const rel of subjects) {
     const base = path.posix.basename(rel);
     if (commands.includes(base)) { invoked.add(base); continue; }
-    for (const [other, osrc] of srcs) {
-      if (other !== rel && osrc.includes(base)) { invoked.add(base); break; }
-    }
+    if (holders.get(base).some(i => srcPaths[i] !== rel)) invoked.add(base);
   }
+  const inProse = matcher([...subjects, ...bases]).present(prose);
+  const inTests = matcher(bases).present(tests);
 
   const out = new Map();
   for (const rel of subjects.sort()) {
@@ -336,8 +340,8 @@ export function deriveTools(repoRoot) {
       // files most depended on being right.
       emits: (/writeFileSync|\bwriteFile\(|open\([^)]*['"][wa]/.test(src) ||
               (rel.startsWith('.github/workflows/') && /^[^#\n]*\bgit push\b/m.test(src))) ? 'yes' : 'no',
-      named: (prose.includes(rel) || prose.includes(base)) ? 'yes' : 'no',
-      tested: tests.includes(base) ? 'yes' : 'no',
+      named: (inProse.has(rel) || inProse.has(base)) ? 'yes' : 'no',
+      tested: inTests.has(base) ? 'yes' : 'no',
     });
   }
   return out;

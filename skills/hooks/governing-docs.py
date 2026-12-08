@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """governing-docs.py: the one test for whether a file is documentation, the
-governing prose an edit needs the owner's permission for. Three hooks ask it:
-warn-governing-docs.sh after each edit, session-detail-caption.py of each file a
-session changed (to count the edits still waiting on the owner's sign-off), and
-commit-consent.py of each file a commit stages. All three load it by path, since
-the hyphenated name cannot be imported.
+governing prose an edit needs the owner's permission for. doc-route.py asks it
+of a file before its first edit, at a commit (through commit-consent.py, which
+also asks it of each file a commit stages) and in CI; session-detail-caption.py
+asks it of each file a session changed, to count the edits still waiting on the
+owner's sign-off. Each loads it by path, since the hyphenated name cannot be
+imported.
 
-This docstring is the scope doc-craft's Review section points to. A file is
+This docstring is the scope the documentation skill's Review section points to. A file is
 documentation when it is Markdown and one of these holds:
 
   - its basename is CLAUDE.md, AGENTS.md or SKILL.md;
@@ -15,7 +16,9 @@ documentation when it is Markdown and one of these holds:
     workspace is the repo root or a project its .web-tools.json declares;
   - it matches a markdown glob of the repo's declared retrieval sources
     (skills/ or .claude/skills/file-retrieval/sources.csv), or, where the repo
-    carries no such registry, one of FALLBACK.
+    carries no such registry, one of FALLBACK;
+  - it matches the path glob of an entry in the docs list of the repo's
+    .web-tools.json, which declares that repo's documentation.
 
 A JSON file under a lists/ folder is documentation when its top-level object
 has "edit": "propose": a list the owner signs off.
@@ -79,9 +82,10 @@ def _edit_policy(root, rel, staged):
 
 
 def _declarations(root, cache, staged):
-    """(research paths, workspace roots, globs, basis), read once per root."""
+    """(research paths, workspace roots, globs, basis, declared docs globs), read
+    once per root."""
     if "globs" in cache:
-        return cache["research"], cache["workspaces"], cache["globs"], cache["basis"]
+        return cache["research"], cache["workspaces"], cache["globs"], cache["basis"], cache.get("docs") or []
     try:
         manifest = json.loads(_read(root, ".web-tools.json", staged) or "{}")
     except ValueError:
@@ -90,6 +94,7 @@ def _declarations(root, cache, staged):
         manifest = {}
     entries = lambda key: [e for e in manifest.get(key) or [] if isinstance(e, dict)]
     research = [(e.get("path") or "").strip("/") for e in entries("research")]
+    docs = [(e.get("path") or "").strip("/") for e in entries("docs") if (e.get("path") or "").strip("/")]
     workspaces = [""] + [(e.get("path") or "").strip("/") + "/" for e in entries("projects") if e.get("path")]
     globs, basis = [], "fallback globs"
     for d in ("skills", ".claude/skills"):
@@ -102,8 +107,8 @@ def _declarations(root, cache, staged):
             if globs:
                 basis = "the sources registry"
             break
-    cache.update(research=research, workspaces=workspaces, globs=globs or FALLBACK, basis=basis)
-    return research, workspaces, cache["globs"], basis
+    cache.update(research=research, workspaces=workspaces, globs=globs or FALLBACK, basis=basis, docs=docs)
+    return research, workspaces, cache["globs"], basis, docs
 
 
 def _proposed_list(root, rel, staged):
@@ -132,7 +137,7 @@ def documentation(root, rel, cache=None, staged=False):
     if rel.endswith(".json"):
         return _proposed_list(root, rel, staged)
     cache = {} if cache is None else cache
-    research, workspaces, globs, basis = _declarations(root, cache, staged)
+    research, workspaces, globs, basis, declared = _declarations(root, cache, staged)
     if any(p and (rel == p or (os.path.basename(p) == "README.md" and os.path.dirname(p)
                               and rel.startswith(os.path.dirname(p) + "/"))) for p in research):
         return None
@@ -150,6 +155,9 @@ def documentation(root, rel, cache=None, staged=False):
             return "a workspace's README or docs/"
     if any(glob_hit(rel, g) for g in globs):
         return basis
+    hit = next((g for g in declared if glob_hit(rel, g)), None)
+    if hit:
+        return f"declared documentation ({hit} in .web-tools.json docs)"
     return None
 
 
