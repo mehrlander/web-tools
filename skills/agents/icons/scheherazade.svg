@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="scheherazade agent">
+  <title>scheherazade agent</title>
+  <desc>A crescent moon with a four-pointed star in its hollow, the chat's 🌙, for the Fable agent that works through the night on long jobs. Drawn on the drawn-mark box and rules (docs/favicons/README.md): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#4338ca">
+    <path fill-rule="evenodd" d="M15 4 A12.5 12.5 0 1 0 28.5 19 A10 10 0 1 1 15 4 Z"/>
+    <path d="M23 6 L24.3 9.7 L28 11 L24.3 12.3 L23 16 L21.7 12.3 L18 11 L21.7 9.7 Z"/>
+  </g>
+</svg>

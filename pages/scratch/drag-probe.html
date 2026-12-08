@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html data-theme="winter">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drag probe</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🧲</text></svg>">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js" defer></script>
+
+  <!--
+    WHAT CROSSES A DRAG FROM ONE CHROME WINDOW TO ANOTHER?
+
+    Open this page in two windows. Drag each source from one window onto the
+    other window's drop zone, and drop a file from the desktop or Chrome's
+    downloads panel. Copy the log and hand it back.
+
+      A  a link to a PDF on a host that allows framing but (likely) sends no CORS header
+      B  a link to a PDF on a host that sends CORS but forbids framing
+      C  a File built in script, added with dataTransfer.items.add at dragstart.
+         THE QUESTION: does the other window receive it in dataTransfer.files?
+      D  Chrome's DownloadURL type pointing at a blob: URL of that same File
+      E  DownloadURL pointing at the https URL of A, plus text/uri-list
+
+    Every source also sets application/x-probe = {win, source}, so a drop says
+    which window it came from and whether a custom type survives the trip.
+
+    The button row tests routes that skip the drag:
+      F  clipboard.write a ClipboardItem of type application/pdf (likely refused)
+      F′ the same as "web application/pdf", Chrome's custom-format route
+      G  a download link; then drag the file out of Chrome's download bubble
+      H  the PDF as base64 text; paste it into the other window (Cmd/Ctrl+V)
+      I  open the URL in Chrome's own viewer, download there, drag from the bubble:
+         the one route that needs no CORS, since the browser fetches it
+    A paste anywhere on the page is logged, and a pasted file or base64 PDF
+    becomes the file the Frame button shows.
+
+    The URL row then tests the two ways a page can use a dropped address:
+    Frame (show it in an iframe) and Fetch (read its bytes, which needs CORS).
+  -->
+</head>
+<body data-own-drop class="min-h-dvh bg-base-200 text-base-content" x-data="probe()"
+      @dragover.window.prevent @drop.window.prevent @paste.window="paste($event)">
+  <header class="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-100 px-4 py-2">
+    <span class="font-semibold">🧲 Drag probe</span>
+    <span class="badge badge-primary font-mono" x-text="'window ' + win"></span>
+    <span class="font-mono text-xs opacity-60" x-text="location.origin"></span>
+  </header>
+
+  <main class="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <section class="flex min-w-0 flex-col gap-4">
+      <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <template x-for="s in sources" :key="s.id">
+          <div>
+            <a x-show="s.href" :href="s.href" @dragstart="start($event, s)" @click.prevent
+               class="flex h-full flex-col gap-1 rounded-box border border-base-300 bg-base-100 p-3 hover:border-primary cursor-grab">
+              <span class="font-mono font-bold" x-text="s.id"></span>
+              <span class="text-sm" x-text="s.label"></span>
+            </a>
+            <div x-show="!s.href" draggable="true" @dragstart="start($event, s)"
+                 class="flex h-full flex-col gap-1 rounded-box border border-base-300 bg-base-100 p-3 hover:border-primary cursor-grab">
+              <span class="font-mono font-bold" x-text="s.id"></span>
+              <span class="text-sm" x-text="s.label"></span>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-sm" @click="copyPdf('application/pdf')">F Copy as PDF</button>
+        <button class="btn btn-sm" @click="copyPdf('web application/pdf')">F′ Copy as web PDF</button>
+        <a class="btn btn-sm" :href="blobUrl" download="probe.pdf" @click="push({ event: 'download', name: 'probe.pdf' })">G Download</a>
+        <button class="btn btn-sm" @click="copyBase64()">H Copy as base64</button>
+        <a class="btn btn-sm" :href="url || W3C" target="_blank" rel="noopener" @click="push({ event: 'open-viewer', url: url || W3C })">I Open in viewer</a>
+      </div>
+
+      <div data-own-drop @dragenter.prevent="hover = true" @dragleave="hover = false"
+           @dragover.prevent.stop="over($event)" @drop.prevent.stop="drop($event)"
+           :class="hover ? 'border-primary bg-primary/10' : 'border-base-300 bg-base-100'"
+           class="flex min-h-40 flex-col items-center justify-center gap-1 rounded-box border-2 border-dashed p-4">
+        <span class="text-lg">Drop zone</span>
+        <span class="font-mono text-xs opacity-60" x-text="overTypes.length ? overTypes.join(' · ') : 'types appear here mid-drag'"></span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input x-model="url" class="input input-sm min-w-0 flex-1 font-mono" placeholder="URL">
+        <button class="btn btn-sm" @click="frame(url)" :disabled="!url">Frame</button>
+        <button class="btn btn-sm" @click="fetchUrl()" :disabled="!url">Fetch</button>
+        <button class="btn btn-sm" @click="frameFile()" :disabled="!lastFile" x-text="lastFile ? 'Frame ' + lastFile.name : 'Frame file'"></button>
+      </div>
+
+      <iframe x-show="frameSrc" :src="frameSrc" @load="frameSrc && push({ event: 'frame-load', src: frameSrc.slice(0, 120) })"
+              class="h-[32rem] w-full rounded-box border border-base-300 bg-base-100"></iframe>
+    </section>
+
+    <section class="flex min-w-0 flex-col gap-2">
+      <div class="flex items-center gap-2">
+        <span class="font-semibold">Log</span>
+        <span class="badge badge-ghost tabular-nums" x-text="log.length"></span>
+        <span class="flex-1"></span>
+        <button class="btn btn-sm btn-primary" @click="copy()" x-text="copied ? 'Copied' : 'Copy'"></button>
+        <button class="btn btn-sm btn-ghost" @click="log = []">Clear</button>
+      </div>
+      <pre class="min-h-40 overflow-auto whitespace-pre-wrap break-all rounded-box bg-base-100 p-3 font-mono text-xs" x-text="JSON.stringify(log, null, 1)"></pre>
+    </section>
+  </main>
+
+  <script>
+    const W3C = 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf';
+    const RAW = 'https://raw.githubusercontent.com/mozilla/pdf.js/master/examples/learning/helloworld.pdf';
+
+    // A one-page PDF built in script, so source C needs no network.
+    function makePdf() {
+      const c = 'BT /F1 24 Tf 40 70 Td (Drag probe PDF) Tj ET';
+      const objs = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+        `<< /Length ${c.length} >>\nstream\n${c}\nendstream`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+      ];
+      let s = '%PDF-1.4\n';
+      const offs = objs.map((o, i) => { const at = s.length; s += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+      const x = s.length;
+      s += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+      s += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+      return new File([s], 'probe.pdf', { type: 'application/pdf' });
+    }
+
+    const clip = v => v.length > 300 ? v.slice(0, 300) + `… (${v.length})` : v;
+
+    function probe() {
+      const file = makePdf();
+      return {
+        W3C, win: Math.random().toString(36).slice(2, 6),
+        file, blobUrl: URL.createObjectURL(file),
+        sources: [
+          { id: 'A', label: 'Link: w3.org PDF', href: W3C },
+          { id: 'B', label: 'Link: raw.githubusercontent PDF', href: RAW },
+          { id: 'C', label: 'File via items.add' },
+          { id: 'D', label: 'DownloadURL → blob:' },
+          { id: 'E', label: 'DownloadURL → https + uri-list' }
+        ],
+        log: [], overTypes: [], hover: false, url: '', frameSrc: '', lastFile: null, copied: false,
+
+        push(r) { this.log.push({ at: new Date().toISOString().slice(11, 23), win: this.win, ...r }); },
+
+        start(e, s) {
+          const dt = e.dataTransfer, r = { event: 'dragstart', source: s.id, errors: [] };
+          const set = (t, v) => { try { dt.setData(t, v); } catch (x) { r.errors.push(`${t}: ${x.message}`); } };
+          set('application/x-probe', JSON.stringify({ win: this.win, source: s.id }));
+          if (s.id === 'C') {
+            try { r.added = !!dt.items.add(this.file); } catch (x) { r.errors.push(`items.add: ${x.message}`); }
+            set('text/plain', `probe.pdf from window ${this.win}`);
+          }
+          if (s.id === 'D') set('DownloadURL', `application/pdf:probe.pdf:${this.blobUrl}`);
+          if (s.id === 'E') { set('DownloadURL', `application/pdf:dummy.pdf:${W3C}`); set('text/uri-list', W3C); }
+          dt.effectAllowed = 'copy';
+          r.types = [...dt.types];
+          r.items = [...dt.items].map(i => `${i.kind}:${i.type}`);
+          if (!r.errors.length) delete r.errors;
+          this.push(r);
+        },
+
+        over(e) {
+          e.dataTransfer.dropEffect = 'copy';
+          const t = [...e.dataTransfer.types];
+          if (t.join() !== this.overTypes.join()) this.overTypes = t;
+        },
+
+        async drop(e) {
+          this.hover = false;
+          const dt = e.dataTransfer;
+          const r = { event: 'drop', types: [...dt.types], items: [...dt.items].map(i => `${i.kind}:${i.type}`), data: {} };
+          for (const t of dt.types) if (t !== 'Files') r.data[t] = clip(dt.getData(t));
+          const files = [...dt.files];
+          r.files = files.map(f => ({ name: f.name, size: f.size, type: f.type }));
+          const uri = (r.data['text/uri-list'] || '').split(/\r?\n/).find(l => l && !l.startsWith('#'));
+          const text = (r.data['text/plain'] || '').trim();
+          if (uri || /^https?:\/\//.test(text)) this.url = uri || text;
+          if (files[0]) {
+            this.lastFile = files[0];
+            r.files[0].head = await files[0].slice(0, 8).text();
+          }
+          this.push(r);
+        },
+
+        async copyPdf(type) {
+          const r = { event: 'copy', type, supported: ClipboardItem.supports?.(type) ?? 'unknown' };
+          try { await navigator.clipboard.write([new ClipboardItem({ [type]: this.file })]); r.ok = true; }
+          catch (x) { r.error = `${x.name}: ${x.message}`; }
+          this.push(r);
+        },
+
+        async copyBase64() {
+          const b = new Uint8Array(await this.file.arrayBuffer());
+          const text = 'data:application/pdf;base64,' + btoa(String.fromCharCode(...b));
+          await navigator.clipboard.writeText(text);
+          this.push({ event: 'copy', type: 'base64 text', chars: text.length });
+        },
+
+        async paste(e) {
+          if (e.target.closest?.('input')) return;
+          const cd = e.clipboardData;
+          const r = { event: 'paste', types: [...cd.types], items: [...cd.items].map(i => `${i.kind}:${i.type}`), data: {} };
+          for (const t of cd.types) if (t !== 'Files') r.data[t] = clip(cd.getData(t));
+          const files = [...cd.files];
+          r.files = files.map(f => ({ name: f.name, size: f.size, type: f.type }));
+          const text = cd.getData('text/plain');
+          if (!files[0] && text.startsWith('data:application/pdf;base64,')) {
+            const bin = atob(text.split(',')[1]);
+            files.push(new File([Uint8Array.from(bin, ch => ch.charCodeAt(0))], 'pasted.pdf', { type: 'application/pdf' }));
+            r.decoded = files[0].size;
+          }
+          if (files[0]) { this.lastFile = files[0]; r.head = await files[0].slice(0, 8).text(); }
+          this.push(r);
+        },
+
+        frame(src) { this.frameSrc = ''; this.$nextTick(() => { this.frameSrc = src; }); this.push({ event: 'frame', src: src.slice(0, 120) }); },
+        frameFile() { this.frame(URL.createObjectURL(this.lastFile)); },
+
+        async fetchUrl() {
+          const r = { event: 'fetch', url: this.url };
+          try {
+            const res = await fetch(this.url);
+            const buf = await res.arrayBuffer();
+            Object.assign(r, { status: res.status, type: res.headers.get('content-type'), bytes: buf.byteLength,
+              head: new TextDecoder().decode(buf.slice(0, 8)) });
+          } catch (x) { r.error = `${x.name}: ${x.message}`; }
+          this.push(r);
+        },
+
+        async copy() {
+          const ua = navigator.userAgentData?.brands?.map(b => `${b.brand} ${b.version}`).join(', ') || navigator.userAgent;
+          await navigator.clipboard.writeText(JSON.stringify({ page: location.href, ua, log: this.log }, null, 1));
+          this.copied = true; setTimeout(() => { this.copied = false; }, 1500);
+        }
+      };
+    }
+  </script>
+</body>
+</html>

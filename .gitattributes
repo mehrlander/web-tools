@@ -46,6 +46,7 @@ docs/aims-reading.csv merge=derived-csv
 # record; docs/docs.csv leaves its status blank rather than say so again.
 docs/github/mcp-server-routing.md     edit=write-once
 docs/showing-consolidation.md         edit=write-once
+docs/prototypes/agent-name-ideas.json edit=write-once
 docs/prototypes/content-maturity-ideas.json edit=write-once
 docs/prototypes/docs-held-ideas.json edit=write-once
 docs/prototypes/fab-recent-ideas.json edit=write-once
