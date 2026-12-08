@@ -246,7 +246,7 @@ const pointer = (type, y, x = 100) => {
   return e;
 };
 
-test('the header is the handle: a vertical drag sets the height and keeps it, a tap on a pill stays a tap', async () => {
+test('the header is the handle: a vertical drag sets the height and keeps it, a tap on a pill stays a tap, a tap on bare ground closes', async () => {
   const { d, host } = await mountFab();
   try {
     try { window.localStorage.clear(); } catch (e) {}
@@ -288,9 +288,12 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.match(grip.className, /\bfocus-visible:opacity-100\b/);
     grip.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     assert.equal(d.bottomPct, 60);
-    // A double-click on the header's ground goes back to the default.
-    head.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
-    assert.equal(d.bottomPct, 38);
+    // A tap on the time keeps the panel up; a tap on the header's bare
+    // ground puts it away (the owner, 2026-12-08).
+    head.querySelector('[data-fab-floor-time]').click(); await tick(2);
+    assert.equal(d.bottom, 'calls', 'the time keeps its own tap');
+    head.click(); await tick(2);
+    assert.equal(d.bottom, '', 'a tap on the bare header closes the panel');
   } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
 });
 
