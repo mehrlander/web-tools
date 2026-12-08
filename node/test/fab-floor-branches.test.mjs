@@ -72,11 +72,13 @@ test('the touch read asks PR files for open PRs and compares only fresh, PR-less
     constructor(o) { this.repo = o.repo; }
     async pulls() {
       return [{ number: 1, head: 'pr-touch', updatedAt: 'u1', title: 'Touching' },
-              { number: 2, head: 'pr-other', updatedAt: 'u2', title: 'Elsewhere' }];
+              { number: 2, head: 'pr-other', updatedAt: 'u2', title: 'Elsewhere' },
+              // A branch past the scan's 500-head cap: its PR alone puts it in Pending.
+              { number: 3, head: 'unscanned', updatedAt: 'u3', title: 'Beyond the cap' }];
     }
     async req(url) {
       asked.files.push(url);
-      return url.startsWith('pulls/1/') ? [{ filename: 'app/index.html', status: 'modified' }] : [{ filename: 'README.md', status: 'modified' }];
+      return /^pulls\/[13]\//.test(url) ? [{ filename: 'app/index.html', status: 'modified' }] : [{ filename: 'README.md', status: 'modified' }];
     }
     async compare(base, head) {
       asked.compare.push(head);
@@ -91,21 +93,21 @@ test('the touch read asks PR files for open PRs and compares only fresh, PR-less
     d.floorActFor = 'o/r';
     await d._floorTouchRead(true, 'o/r', 'app/index.html', 'tok');
     assert.deepEqual(asked.compare.sort(), ['fresh-other', 'fresh-touch'], 'no compare for an open PR, a merged or closed PR, a stale tip or a landed branch');
-    assert.equal(asked.files.length, 2, 'one file list per open PR');
-    assert.deepEqual(plain(d.floorBranches.map(b => b.name)), ['pr-touch', 'fresh-touch']);
-    assert.equal(d.floorBranches[0].prRow.label, 'Open');
+    assert.equal(asked.files.length, 3, 'one file list per open PR');
+    assert.deepEqual(plain(d.floorBranches.map(b => b.name)), ['unscanned', 'pr-touch', 'fresh-touch']);
+    assert.equal(d.floorBranches[1].prRow.label, 'Open');
     assert.equal(d.floorOlder.length, 6);
 
     // The page: Pending rows, the older line collapsed until tapped.
     d.openFloor('branches'); await tick(3);
     const page = host.querySelector('[data-fab-floor-branches]');
     const rows = () => [...page.querySelectorAll('[data-fab-floor-branch]')].filter(li => li.closest('ul').style.display !== 'none');
-    assert.equal(rows().length, 2, 'only Pending shows');
+    assert.equal(rows().length, 3, 'only Pending shows');
     const more = page.querySelector('[data-fab-floor-older]');
     assert.match(more.textContent, /6 older branches/);
     // Alpine reveals an x-show element on the next animation frame, not a tick.
     more.click(); await new Promise((r) => setTimeout(r, 60));
-    assert.equal(rows().length, 8, 'the older list opens under it');
+    assert.equal(rows().length, 9, 'the older list opens under it');
   } finally { window.GH = prev; }
 });
 
