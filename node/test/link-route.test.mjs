@@ -80,7 +80,7 @@ const CASES = [
     { rule: 'repo-page', kind: 'session-short', id: '56f0064f', report: false, fallback: app(hub('pages/session.html', 'id=56F0064F')) },
     {}, 'a session page naming a record opens its deck, else frames'],
   [ORIGIN + '/web-tools/pages/session.html#id=56f0064f&user-call=x',
-    { rule: 'repo-page', ...app(hub('pages/session.html', 'id=56f0064f&user-call=x')) }, {}, 'more than a record frames the page'],
+    { rule: 'repo-page', ...app(APP + '?view=docs&item=56f0064f-x&session=56f0064f') }, {}, 'a user call opens where the page forwards it, the Docs view'],
   // toss-link
   [TOSS + '#gh=mehrlander/budget-drs@claude/sharp-faraday-vldker@6167b67b:app/view/app.html?view=revenue&tab=fund-882',
     { rule: 'toss-link', ...app(APP + '?app=mehrlander/budget-drs@claude/sharp-faraday-vldker@6167b67b:app/view/app.html#view=revenue&tab=fund-882') }],
@@ -127,6 +127,16 @@ const CASES = [
   ['web-tools@claude/my-test-branch', { rule: 'branch', kind: 'branch', repo: 'web-tools', name: 'claude/my-test-branch' }, {}, 'the shell places a short repo'],
   ['claude/quick-patch-1234', { rule: 'branch', kind: 'branch', repo: '', name: 'claude/quick-patch-1234' }],
   // short-id
+  // a page that forwards into the app (PAGE_FORWARDS) opens where it would send
+  // the reader, so the app never frames a page that loads the app
+  [ORIGIN + APP + '?view=app&appRepo=mehrlander/web-tools&appPath=pages/session.html&appLabel=session.html&appIcon=ph-app-window#id=99670af5&user-call=walkthrough',
+    { rule: 'app-address', ...app(APP + '?view=docs&item=99670af5-walkthrough&session=99670af5') }, {}, 'the app framing a session page that names a user call'],
+  [ORIGIN + APP + '?app=mehrlander/web-tools:pages/session.html#id=99670AF5&call=99670af5-walkthrough',
+    { rule: 'app-address', ...app(APP + '?view=docs&item=99670af5-walkthrough&session=99670af5') }, {}, 'the ?app= spelling, a prefixed call'],
+  [ORIGIN + '/web-tools/pages/session.html#id=99670af5&user-call=walkthrough',
+    { rule: 'repo-page', ...app(APP + '?view=docs&item=99670af5-walkthrough&session=99670af5') }, {}, 'the session page itself'],
+  [ORIGIN + APP + '?view=app&appRepo=acme/tools&appPath=pages/session.html#id=99670af5&user-call=walkthrough',
+    { rule: 'app-address', ...app(APP + '?view=app&appRepo=acme/tools&appPath=pages/session.html#id=99670af5&user-call=walkthrough') }, {}, 'another repo\'s page is framed'],
   ['9F4D4F00', { rule: 'short-id', kind: 'session-short', id: '9f4d4f00', report: false }],
   // null: stage it
   ['', null], ['just some text', null], ['claude/branch\nother/line', null],
