@@ -105,7 +105,7 @@ const Alpine = await startAlpine(window, [
 // neither, so they are left out.
 const guide = (walk) => '[//]: # (guide)\n\n## What this PR does\nX.\n👁️‍🗨️ [Walkthrough](' + walk + ')\n[//]: # (/guide)\n';
 const SEARCH = {
-  'mehrlander/web-tools': { total_count: 7, items: [
+  'mehrlander/web-tools': { total_count: 5, items: [
     { number: 1900, title: 'Standing', body: '', pull_request: { merged_at: '2026-12-07T09:00:00Z' } },
     { number: 1860, title: 'Docs view', body: '', pull_request: { merged_at: '2026-12-06T10:00:00Z' } },
     { number: 1779, title: 'Dock', body: '', pull_request: { merged_at: '2026-12-04T10:00:00Z' } },
@@ -187,7 +187,9 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     await d.loadPages(true); await tick(3);
     assert.equal(searched.length, 2, 'one search per repo the activity cache covers');
     assert.match(searched[0], /^is:pr is:merged merged:>=\d{4}-\d{2}-\d{2} repo:mehrlander\/web-tools$/);
-    assert.equal(d.mergedCapped, 2, 'the merged pull requests past the cap are counted');
+    assert.equal(d.mergedCapped, 0, 'one short page holds every merged pull request, so nothing is capped');
+    assert.deepEqual([...d.mergedCappedRepos], []);
+    assert.deepEqual({ ...d.mergedPaging['mehrlander/web-tools'] }, { pages: 1, prs: 5, total: 5, capped: false });
     assert.equal(d.newsKind, 'shared', 'with a token, acknowledgements go to the registry');
     const page = host.querySelector('[data-fab-floor-page="new"]');
     const rows = [...page.querySelectorAll('[data-fab-page-row]')];
@@ -231,6 +233,67 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     d.mergedAt = 0; await d.loadPages(true);
     assert.equal(searched.length, 2, 'the search is kept for a few minutes');
   } finally { host.remove(); delete window.__app; }
+});
+
+// A search that answers in pages: `n` merged pull requests, newest update
+// first, the first `inWindow` merged inside the window and the rest before it.
+const pagedGH = (n, inWindow, total = n) => {
+  const asked = [];
+  const G = class {
+    constructor(o) { this.o = o; }
+    async req(p) {
+      if (!p.startsWith('/search/issues?')) throw Object.assign(new Error('no'), { status: 404 });
+      const page = +/[?&]page=(\d+)/.exec(p)[1], per = +/[?&]per_page=(\d+)/.exec(p)[1];
+      asked.push(page);
+      const items = [];
+      for (let k = (page - 1) * per; k < Math.min(n, page * per); k++)
+        items.push({ number: 10000 - k, title: 'PR ' + k, body: '',
+          pull_request: { merged_at: new Date(Date.now() - (k < inWindow ? 3600000 : 20 * 86400000)).toISOString() } });
+      return { total_count: total, items };
+    }
+  };
+  G.FRESH = { cache: 'no-store' };
+  return { G, asked };
+};
+
+test('the merged search pages until a page reaches back past the window, or ten pages, and names a repo the page limit stopped', async () => {
+  const { host, d } = await mount();
+  try {
+    // 250 in the window, then older merges on page 3: three pages, and the
+    // older ones dropped.
+    let s = pagedGH(400, 250);
+    window.GH = s.G;
+    let out = await d._mergedSearch('mehrlander/web-tools', 'tok');
+    assert.deepEqual([...s.asked], [1, 2, 3], 'stops on the page whose oldest merge is before the window');
+    assert.equal(out.items.length, 250, 'only the merges in the window are kept');
+    assert.equal(out.capped, false);
+    // Search exhausted: a short last page ends it.
+    window.localStorage.removeItem('wt:mergedSearch:mehrlander/web-tools');
+    s = pagedGH(130, 130);
+    window.GH = s.G;
+    out = await d._mergedSearch('mehrlander/web-tools', 'tok');
+    assert.deepEqual([...s.asked], [1, 2]);
+    assert.equal(out.items.length, 130);
+    // 1500 in the window: ten pages and no more, and the repo is capped.
+    window.localStorage.removeItem('wt:mergedSearch:mehrlander/web-tools');
+    s = pagedGH(1500, 1500);
+    window.GH = s.G;
+    out = await d._mergedSearch('mehrlander/web-tools', 'tok');
+    assert.equal(s.asked.length, 10, 'ten pages at most');
+    assert.equal(out.items.length, 1000);
+    assert.equal(out.capped, true);
+    // Kept for MERGED_TTL: a second read asks nothing.
+    await d._mergedSearch('mehrlander/web-tools', 'tok');
+    assert.equal(s.asked.length, 10);
+    // Through _mergedLoad, the capped repo is named and its remainder counted.
+    stubMerged(d);
+    d._prFiles = async () => [];
+    d._recentRepos = { 'mehrlander/web-tools': {} };
+    await d._mergedLoad('tok');
+    assert.deepEqual([...d.mergedCappedRepos], ['mehrlander/web-tools']);
+    assert.equal(d.mergedCapped, 500);
+    assert.deepEqual({ ...d.mergedPaging['mehrlander/web-tools'] }, { pages: 10, prs: 1000, total: 1500, capped: true });
+  } finally { host.remove(); }
 });
 
 test('the merged rows come from the search alone: with no headline at all, every merged page still lists', async () => {
