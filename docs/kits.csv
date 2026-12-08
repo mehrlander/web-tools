@@ -150,7 +150,7 @@ lib/kits/visit-log.js,VisitLog,"turn an address into a storable visit, by allowl
 lib/kits/watch-feed.js,WatchFeed,"the FAB floor panel's Calls, Topics and Front tabs, as data.",210,no,no,1,lib/alpineComponents/fab.js,yes
 lib/kits/wring.js,wring,"single-document template induction: give it one document with repeated structure (a log, an HTML page) and it returns the recurring templates (fixed…",1329,no,no,4,pages/demos/wring-dom.html;pages/demos/wring-text.html;pages/guides/code-layers.html;pages/index.html,yes
 lib/kits/write-kinds.js,WriteKinds,"what wrote a commit, read off the commit itself.",129,no,no,2,app/index.html;lib/alpineComponents/estate.js,yes
-lib/kits/wsl-core.js,wslCore,"dependency-free WSL core: the XML→record parsers (as a factory), pension classification, and the pure list/group helpers.",380,no,no,4,lib/kits/wsl.js;pages/guides/code-layers.html;pages/wsl-sync/fetch-data.mjs;pages/wsl-sync/pension-map.html,yes
+lib/kits/wsl-core.js,wslCore,"dependency-free WSL core: the XML→record parsers (as a factory), pension classification, and the pure list/group helpers.",393,no,no,4,lib/kits/wsl.js;pages/guides/code-layers.html;pages/wsl-sync/fetch-data.mjs;pages/wsl-sync/pension-map.html,yes
 lib/kits/wsl.js,wsl,browser-facing WSL kit.,312,no,no,3,pages/guides/code-layers.html;pages/wsl-sync/pension-dash.html;pages/wsl-sync/wsl-sync.html,yes
 lib/kits/xlsx-chart.js,xlsxChartKit,Browser SVG previews of supported Excel chart models.,548,no,no,1,lib/alpineComponents/viewer.js,yes
 lib/kits/xlsx-extract.js,XlsxExtract,PICK PART OF A WORKBOOK AND CARRY THE ANSWER AWAY.,841,no,no,3,lib/alpineComponents/stage.js;lib/alpineComponents/viewer.js;lib/kits/xlsx.js,yes
