@@ -7,7 +7,7 @@ description: Plan a test, trial, probe or comparison so it answers the question 
 
 ## Premise
 
-A test can fail its question in four recurring ways. Its premise may not hold. Its setup may be larger than the question needs. The session may turn to a different question during the run. The summary may claim more than the evidence shows, even when the write-up's own limits section is accurate. Earlier cases are in [past-tests.md](https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/materials/research-method-br0ehp/past-tests.md). The owner's statements of the standard are in [owner-commentary.md](https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/materials/research-method-br0ehp/owner-commentary.md).
+A test can fail its question in four recurring ways. Its premise may not hold. Its setup may be larger than the question needs. The session may turn to a different question during the run. The summary may claim more than the evidence shows, even when the write-up's own limits section is accurate. Earlier cases and the owner's statements of the standard are gathered under the `research-method-br0ehp` inquiry in the owner's private tracker, in `materials/research-method-br0ehp/past-tests.md` and `owner-commentary.md`.
 
 ## Goal and output
 
