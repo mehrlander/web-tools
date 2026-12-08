@@ -879,7 +879,7 @@
 
     <!-- Word bank: clusters of plain words; a word the study also lists carries its field's colour. -->
     <div x-show="view === 'bank'" class="absolute inset-0 overflow-y-auto" data-at="bank">
-      <div class="p-4 space-y-5 max-w-3xl">
+      <div class="p-4 space-y-5">
         <div x-show="!bank.length" class="text-base-content/60 text-sm">This study has no word bank. Address one with <code class="font-mono">#bank=owner/repo@ref:path</code>.</div>
         <div x-show="bank.length" class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-base-content/60">
           <span class="tabular-nums" x-text="`${bankCount} words in ${bank.length} clusters`"></span>
