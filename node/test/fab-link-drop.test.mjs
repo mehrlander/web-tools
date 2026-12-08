@@ -55,11 +55,10 @@ test('a dragenter with no link drag in flight leaves the launcher alone', async 
 
 // The drop ears (the owner, 2026-12-08, after the two-segment wheel): over the
 // launcher a link drag raises two round icon buttons, Stage and Open here, with
-// no backing disc and no text label, each marked data-fab-drop for the app's
+// no backing disc and a one-word label under each icon, each marked data-fab-drop for the app's
 // drop (app/index.html, fabDropChoice) and lit while the pointer is over it.
-// The disc itself is 'info', the reception card. A hint says where to drop
-// while the ears are down, and stands down while a page zone takes the drag
-// (quiet).
+// The disc itself is 'info', the reception card. No text hint stands beside
+// the launcher (the owner, 2026-12-08).
 //
 // x-show defers each show and hide to an animation frame, which jsdom runs as
 // a timer, so on a loaded machine (a CI shard) a count of zero-delay ticks
@@ -79,26 +78,20 @@ test('the launcher raises two drop ears that light under the pointer', async () 
   try {
     assert.equal(host.querySelector('[data-fab-wrap]').getAttribute('data-drop-reach'), '108', 'the wrapper declares the ears\' reach for the dock bands');
     announce(true);
-    await until(() => launcher().getAttribute('data-fab-drop') === 'info' && shown(hint()));
+    await until(() => launcher().getAttribute('data-fab-drop') === 'info');
     assert.equal(launcher().getAttribute('data-fab-drop'), 'info', 'the disc opens the reception card');
-    assert.ok(shown(hint()), 'the hint shows while the ears are down');
-    assert.equal(hint().textContent.trim(), 'Drop on the button');
+    assert.equal(hint(), null, 'no text hint beside the launcher');
     assert.ok(!shown(ear('stage')), 'the ears stay down until the pointer reaches the launcher');
-    announce(true, true);
-    await until(() => !shown(hint()));
-    assert.ok(!shown(hint()), 'the hint stands down over a page zone that takes the drag');
-    announce(true, false);
-    await until(() => shown(hint()));
     launcher().dispatchEvent(new window.Event('dragenter', { bubbles: true, cancelable: true }));
-    await until(() => ['open', 'stage'].every(k => shown(ear(k))) && !shown(hint()));
+    await until(() => ['open', 'stage'].every(k => shown(ear(k))));
     assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'two ears');
-    assert.deepEqual(['stage', 'open'].map(k => ear(k).textContent.trim()), ['', ''], 'no text labels');
+    assert.deepEqual(['stage', 'open'].map(k => ear(k).querySelector('[data-fab-drop-label]').textContent.trim()), ['Stage', 'Open'], 'one-word labels');
     assert.deepEqual(['stage', 'open'].map(k => !!ear(k).getAttribute('aria-label') && ear(k).getAttribute('title') === ear(k).getAttribute('aria-label')), [true, true], 'each named by title and aria-label');
     assert.ok(ear('stage').querySelector('i.ph-tray-arrow-down') && ear('open').querySelector('i.ph-arrow-square-in'));
     const back = host.querySelector('[data-fab-drop-wheel] > [data-fab-drop=""]');
     assert.doesNotMatch(back.className, /bg-/, 'the hit area behind the ears has no backing');
     assert.equal(ear('tab'), null, 'no New tab ear');
-    assert.ok(!shown(hint()), 'the hint gives way to the ears');
+    assert.equal(hint(), null, 'still no hint once the ears are up');
     assert.equal(host.querySelectorAll('[data-fab-drop-wheel] [data-fab-drop].bg-info').length, 0, 'over the disc no ear is lit');
     ear('stage').dispatchEvent(new window.Event('dragover', { bubbles: true, cancelable: true }));
     await until(() => /bg-info/.test(ear('stage').className));
