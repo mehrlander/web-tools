@@ -7,7 +7,7 @@ description: Plan a test, trial, probe or comparison so it answers the question 
 
 ## Premise
 
-A test can fail its question in four recurring ways. Its premise may not hold. Its apparatus may outgrow the question. The session may drift from the question during the run. The summary may claim more than the evidence shows, even when the write-up's own limits section is accurate. Earlier cases are in [past-tests.md](https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/materials/research-method-br0ehp/past-tests.md). The owner's statements of the standard are in [owner-commentary.md](https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/materials/research-method-br0ehp/owner-commentary.md).
+A test can fail its question in four recurring ways. Its premise may not hold. Its setup may be larger than the question needs. The session may turn to a different question during the run. The summary may claim more than the evidence shows, even when the write-up's own limits section is accurate. Earlier cases are in [past-tests.md](https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/materials/research-method-br0ehp/past-tests.md). The owner's statements of the standard are in [owner-commentary.md](https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/materials/research-method-br0ehp/owner-commentary.md).
 
 ## Goal and output
 
@@ -25,4 +25,4 @@ A pre-flight, written before the first run, and a claims table, written after th
    - **Controls:** a baseline run without the method under test, one variable changed at a time, and more than one run of each condition where outputs vary.
 2. **Re-read the question before each new stage.** A stage is a step that adds apparatus or subjects, such as a larger sample, a grader or a second round. Before starting one, compare its plan with the quoted question and decision. When the stage would answer a different question, say so to the owner and return to the quoted one.
 3. **Write the claims table.** One row per claim: the claim, the observation behind it, the number of cases, who or what judged it, and what was not varied. Mark choices made after seeing results.
-4. **Hold every summary to the claims table.** A headline, a [user call](../user-calls/SKILL.md), a commit message or a reply states no claim stronger than its row. Report a tie as a tie and a single run as a single run.
+4. **Hold every summary to the claims table.** A headline, a [user call](../user-calls/SKILL.md), a commit message or a reply states no claim stronger than its row.
