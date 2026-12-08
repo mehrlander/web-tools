@@ -124,7 +124,7 @@ test('a Finds row shows its provenance as flair, and its panel-tip the owner\'s 
       ['session:1 session', 'pr:2 PRs'], 'one mark per kind of hit, with a count');
     assert.equal(back.querySelector('[data-fab-find-found]').dataset.found, 'landed');
     assert.equal(back.querySelector('[data-fab-find-origin]').dataset.origin, 'backfill');
-    assert.equal(live.querySelector('[data-fab-find-origin]').dataset.origin, 'live');
+    assert.equal(live.querySelector('[data-fab-find-origin]').style.display, 'none', 'a live find, the usual case, wears no mark');
     const s = back.querySelector('[data-fab-find-session]');
     assert.equal(s.textContent, '💬');
     assert.match(s.getAttribute('href'), /pages\/session\.html#id=5b1e176c$/, 'the session it was asked in');
