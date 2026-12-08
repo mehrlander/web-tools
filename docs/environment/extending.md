@@ -1,6 +1,6 @@
 # Claude Code extension model
 
-Claude Code supports [skills](https://code.claude.com/docs/en/skills), [subagents](https://code.claude.com/docs/en/sub-agents), [MCP servers](https://code.claude.com/docs/en/mcp), [hooks](https://code.claude.com/docs/en/hooks), [LSP servers](https://code.claude.com/docs/en/plugins-reference#lsp-servers), and [plugins](https://code.claude.com/docs/en/plugins). This file covers the hooks this repository and its `portable` plugin run, the settings they depend on, and what the plugin costs in context.
+Claude Code supports [skills](https://code.claude.com/docs/en/skills), [subagents](https://code.claude.com/docs/en/sub-agents), [MCP servers](https://code.claude.com/docs/en/mcp), [hooks](https://code.claude.com/docs/en/hooks), [LSP servers](https://code.claude.com/docs/en/plugins-reference#lsp-servers), and [plugins](https://code.claude.com/docs/en/plugins). This file covers the hooks this repository and its `portable` plugin run and what the plugin costs in context.
 
 ## Hooks
 
@@ -61,14 +61,6 @@ the harness auto-continues produces no Stop. A record is therefore at risk
 until the next idle, and a long autonomous run can end its container before it
 idles once. A session with something worth keeping should end a turn
 deliberately.
-
-### SessionStart: the environment report
-
-`environment-report.sh` reads `~/.claude/environment-setup.ran`, which the
-setup script writes ([container.md](container.md)), and prints a line such as
-`Environment built 2026-10-03T02:23:58Z from .claude/environment-setup.sh at 701b3ef.`
-When the saved script differs from the one on `main`, it says to edit the
-environment settings to rebuild.
 
 ### Adding a plugin hook
 
@@ -141,15 +133,6 @@ reports both mistakes at session start: a `SessionStart` declaration with no
 expensive work only when the gate says it is due, and background anything that
 needs minutes. Every dispatched script gets **`$WEB_TOOLS_HOOKS`**, the
 directory the plugin's own hooks live in; no dispatched script uses it today.
-
-## Settings
-
-[`settings.json`](https://code.claude.com/docs/en/settings) configures permissions, environment variables, hooks, model selection, plugins, and MCP servers.
-
-This setup uses:
-
-- [`.claude/settings.json`](../../.claude/settings.json): denies `AskUserQuestion` and registers no hooks. A session rooted above the checkouts does not read it (see [the dispatcher](#the-session-dispatcher)), so there the plugin's `ask-question-guard.sh` is the only guard.
-- `~/.claude/settings.json`: registers the `web-tools` marketplace, enables `portable@web-tools` and `h@web-tools`, and allows `mcp__claude-code-remote__add_repo`. [`.claude/environment-setup.sh`](../../.claude/environment-setup.sh) adds that permission entry.
 
 ## Context cost
 
