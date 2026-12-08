@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Probe</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🔬</text></svg>">
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+
+<!--
+  probe.html: one probe (docs/probes.md) as a page, beside inquiry.html and
+  user-call.html. A prototype.
+
+    #src=owner/repo[@ref]:path/README.md
+
+  The write-up's H1 is the question. Its Question, Method and Not covered
+  sections render as they are; Findings renders as steps where its headings
+  read `### Step N: name (date, actor)`, and as one body where none do. The
+  files beside a README are grouped by kits/research-parts.js, the kinds the
+  Map's Probes tab shows, and each opens in the toss's file viewer. The
+  repository's .web-tools.json research entry for the path, when there is
+  one, gives the label and lifecycle.
+
+  Read through the viewer's stored token, since probes usually live in the
+  private store. Also read from ?src=, for a toss, whose shim answers the
+  page's query. ?use=<ref> pins this page's lib chain to a ref, as on
+  session.html.
+-->
+<script>
+  window.__depsReady = new Promise(r => { window.__depsDone = r; });
+</script>
+<script type="module">
+  const bootFailed = (e) => {
+    document.body?.removeAttribute('x-cloak');
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'margin:2rem auto;max-width:34rem;padding:1rem 1.25rem;border:1px solid #d9dee3;'
+      + 'border-radius:.75rem;background:#fff;font:14px/1.55 system-ui,sans-serif;color:#1f2937';
+    box.textContent = 'This page could not start: ' + (e?.message || e);
+    document.body?.replaceChildren(box);
+  };
+  try {
+    const ref = new URLSearchParams(location.search).get('use');
+    if (ref) {
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${ref}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+    try {
+      await gh.load('kits/guide-render.js');
+      await gh.load('kits/research-parts.js');
+      await gh.load('kits/title-tip.js');
+    } finally { window.__depsDone(); }
+  } catch (e) {
+    bootFailed(e);
+    throw e;
+  }
+</script>
+<style>
+  /* exempt(no-utility): Alpine's [x-cloak] attribute selector has no utility, and must hide before Tailwind compiles */
+  [x-cloak]{display:none!important}
+</style>
+</head>
+<body class="min-h-dvh bg-base-100 text-base-content" x-data="probePage()" x-cloak>
+  <div x-show="!src" class="p-8 text-center opacity-60 text-sm">
+    <code class="text-xs">#src=owner/repo[@ref]:research/&lt;folder&gt;/README.md</code>
+  </div>
+  <div x-show="err" class="m-4 alert alert-warning" role="status" x-text="err"></div>
+  <p x-show="loading" class="p-4 text-base-content/60">Loading…</p>
+
+  <template x-if="doc">
+    <div>
+      <header class="border-b border-base-300 px-4 py-4 flex flex-col gap-2" data-at="header">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/60">
+          <span class="inline-flex items-center gap-1 font-medium text-base-content/70"><i class="ph ph-flask"></i>probe</span>
+          <a :href="repoHref" target="_blank" rel="noopener" class="inline-flex items-center gap-1 cursor-pointer hover:text-primary" data-at="repo">
+            <i class="ph ph-git-branch"></i><span x-text="addr.repo.split('/').pop() + (addr.ref !== 'main' ? '@' + addr.ref : '')"></span>
+          </a>
+          <span x-show="date" class="tabular-nums" x-text="date"></span>
+          <span x-show="decl?.lifecycle" class="badge badge-sm badge-ghost" data-at="lifecycle" x-text="decl?.lifecycle"></span>
+          <a :href="blobHref" target="_blank" rel="noopener" class="ml-auto cursor-pointer hover:text-primary" aria-label="This write-up on GitHub"><i class="ph ph-github-logo text-lg"></i></a>
+        </div>
+        <h1 class="text-2xl font-semibold leading-snug" x-text="doc.title"></h1>
+        <div x-show="doc.lead" :class="mdClass" class="text-base-content/70" x-html="md(doc.lead)"></div>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] gap-x-8 gap-y-6 px-4 py-6">
+        <main class="min-w-0 flex flex-col gap-8">
+          <template x-for="s in doc.sections" :key="s.key">
+            <section class="min-w-0" :data-at="'section-' + s.key">
+              <h2 class="text-lg font-semibold mb-2" x-text="s.name"></h2>
+              <div :class="mdClass" x-html="md(s.body)"></div>
+            </section>
+          </template>
+
+          <section x-show="doc.findings" class="min-w-0" data-at="findings">
+            <h2 class="text-lg font-semibold mb-2 flex items-baseline gap-2">
+              Findings<span x-show="doc.steps.length" class="text-sm font-normal text-base-content/60 tabular-nums" x-text="doc.steps.length + (doc.steps.length === 1 ? ' step' : ' steps')"></span>
+            </h2>
+            <div x-show="doc.findingsLead" :class="mdClass" class="mb-4" x-html="md(doc.findingsLead)"></div>
+            <ol x-show="doc.steps.length" class="flex flex-col">
+              <template x-for="(st, i) in doc.steps" :key="st.n + ':' + i">
+                <li class="relative pl-12 pb-6 min-w-0" :data-at="'step-' + st.n">
+                  <span x-show="i < doc.steps.length - 1" class="absolute left-4 top-8 bottom-0 border-l-2 border-base-300"></span>
+                  <span class="absolute left-0 top-0 size-8 rounded-full bg-primary/10 text-primary font-semibold tabular-nums grid place-items-center" x-text="st.n"></span>
+                  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-h-8">
+                    <h3 class="font-semibold" x-text="st.name"></h3>
+                    <span x-show="st.date" class="text-xs font-mono tabular-nums text-base-content/60" x-text="st.date"></span>
+                    <span x-show="st.actor" class="badge badge-sm badge-ghost gap-1"><i class="ph ph-user"></i><span x-text="st.actor"></span></span>
+                  </div>
+                  <div :class="mdClass" class="mt-1" x-html="md(st.body)"></div>
+                </li>
+              </template>
+            </ol>
+            <div x-show="!doc.steps.length && doc.findingsBody" :class="mdClass" x-html="md(doc.findingsBody)"></div>
+          </section>
+        </main>
+
+        <aside x-show="parts.length" class="min-w-0 flex flex-col gap-4 lg:border-l lg:border-base-300 lg:pl-6" data-at="files">
+          <template x-for="p in parts" :key="p.key">
+            <div class="min-w-0" :data-at="'files-' + p.key">
+              <div class="flex items-center gap-1.5 text-sm text-base-content/60 mb-1">
+                <i class="ph" :class="p.icon"></i><span x-text="p.label"></span><span class="tabular-nums" x-text="p.files.length"></span>
+              </div>
+              <ul class="flex flex-col">
+                <template x-for="f in p.files" :key="f">
+                  <li class="min-w-0">
+                    <a :href="fileHref(f)" target="_blank" rel="noopener" class="block truncate font-mono text-sm py-0.5 cursor-pointer hover:text-primary"
+                       :data-title-tip="f" x-text="f.slice(dir.length)"></a>
+                  </li>
+                </template>
+              </ul>
+            </div>
+          </template>
+        </aside>
+      </div>
+    </div>
+  </template>
+
+<script>
+  // The sections a probe's write-up names (docs/probes.md), in the order the
+  // page shows them; any other H2 follows them, and Findings comes last.
+  const NAMED = ['Question', 'Method', 'Not covered'];
+  // `### Step N: name (date, actor)`. The parenthesis is optional, and so is
+  // either half of it.
+  const STEP = /^###\s+Step\s+(\d+)\s*[:.]\s*(.+?)\s*(?:\(([^)]*)\))?\s*$/i;
+  const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  // Split on headings outside fenced code.
+  function blocks(text, level){
+    const mark = '#'.repeat(level) + ' ';
+    const out = [{ head: '', lines: [] }];
+    let fence = false;
+    for (const line of String(text || '').split('\n')) {
+      if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+      if (!fence && line.startsWith(mark)) out.push({ head: line, lines: [] });
+      else out[out.length - 1].lines.push(line);
+    }
+    return out.map(b => ({ head: b.head, body: b.lines.join('\n').trim() }));
+  }
+
+  function parseProbe(text){
+    const all = blocks(text, 1);
+    const top = all.find(b => b.head) || { head: '', body: all[0].body };
+    const [lead, ...h2] = blocks(top.body, 2);
+    const doc = { title: top.head.replace(/^#\s+/, '').trim(), lead: lead.body,
+                  sections: [], findings: false, findingsLead: '', findingsBody: '', steps: [] };
+    const named = [], other = [];
+    for (const b of h2) {
+      const name = b.head.replace(/^##\s+/, '').trim();
+      if (/^findings$/i.test(name)) {
+        doc.findings = true; doc.findingsBody = b.body;
+        const [fl, ...h3] = blocks(b.body, 3);
+        let into = null;
+        doc.findingsLead = fl.body;
+        for (const s of h3) {
+          const m = STEP.exec(s.head);
+          if (m) {
+            const bits = (m[3] || '').split(',').map(x => x.trim()).filter(Boolean);
+            const date = bits.find(x => /^\d{4}-\d{2}-\d{2}/.test(x)) || '';
+            into = { n: +m[1], name: m[2], date, actor: bits.filter(x => x !== date).join(', '), body: s.body };
+            doc.steps.push(into);
+          } else if (into) into.body += '\n\n' + s.head + '\n\n' + s.body;
+          else doc.findingsLead += '\n\n' + s.head + '\n\n' + s.body;
+        }
+        continue;
+      }
+      const i = NAMED.findIndex(n => n.toLowerCase() === name.toLowerCase());
+      (i >= 0 ? named : other).push({ i, key: slug(name), name, body: b.body });
+    }
+    doc.sections = [...named.sort((a, b) => a.i - b.i), ...other];
+    return doc;
+  }
+  window.parseProbe = parseProbe;
+
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('probePage', () => ({
+      src: '', addr: null, doc: null, decl: null, files: [], err: '', loading: false, mdClass: '',
+
+      async init(){
+        await window.__depsReady;
+        this.mdClass = window.GuideRender.bodyClass('page');
+        await this.load();
+        addEventListener('hashchange', () => this.load());
+      },
+
+      get dir(){ return this.addr ? this.addr.path.replace(/[^/]*$/, '') : ''; },
+      get date(){ return (this.addr?.path.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || ''; },
+      get parts(){ return this.addr ? window.ResearchParts.group(this.addr.path, this.files) : []; },
+      get repoHref(){ return this.addr ? window.RepoAddress.github.tree(this.addr.repo, this.addr.ref, this.dir.replace(/\/$/, '')) : ''; },
+      get blobHref(){ return this.addr ? window.RepoAddress.github.blob(this.addr.repo, this.addr.ref, this.addr.path) : ''; },
+
+      token(){ try { return window.TOKEN || window.ghAuth?.resolve?.() || ''; } catch { return window.TOKEN || ''; } },
+
+      async load(){
+        const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+        const q = new URLSearchParams(location.search);
+        this.src = hash.get('src') || hash.get('gh') || q.get('src') || '';
+        this.err = ''; this.doc = null; this.decl = null; this.files = [];
+        if (!this.src) return;
+        const a = window.RepoAddress?.parse?.(this.src);
+        if (!a?.repo || !a?.path) { this.err = 'Not an owner/repo[@ref]:path address: ' + this.src; return; }
+        this.addr = { repo: a.repo, ref: a.ref || 'main', path: a.path };
+        const gh = new window.GH({ token: this.token(), repo: this.addr.repo, ref: this.addr.ref });
+        this.loading = true;
+        try {
+          const [text] = await Promise.all([gh.get(this.addr.path).then(r => r.text), window.GuideRender.needMarked()]);
+          // The declaration and the folder are extras: a page without them
+          // still shows the write-up.
+          const [cfg, list] = await Promise.all([
+            gh.get('.web-tools.json').then(r => JSON.parse(r.text)).catch(() => null),
+            this.dir ? gh.req('contents/' + this.dir.replace(/\/$/, '').split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(this.addr.ref)).catch(() => []) : [],
+          ]);
+          this.decl = (Array.isArray(cfg?.research) ? cfg.research : []).find(r => r?.path === this.addr.path) || null;
+          this.files = (Array.isArray(list) ? list : []).filter(e => e.type === 'file').map(e => e.path);
+          this.doc = parseProbe(text);
+          if (!this.doc.title) this.doc.title = this.decl?.label || this.addr.path;
+          document.title = this.doc.title + ' · Probe';
+        } catch (e) {
+          this.err = (e?.message || String(e)) + (this.token() ? '' : ' (no GitHub token saved on this site)');
+        } finally { this.loading = false; }
+      },
+
+      // A file beside the write-up, in the toss's viewer: a page renders,
+      // anything else opens as data.
+      fileHref(path){ return window.GuideRender.renderTarget(this.addr.repo, this.addr.ref, path, true)?.url || ''; },
+
+      // Relative links resolve against the write-up's folder, as GitHub
+      // resolves them; blob links go where the guide renderer sends them.
+      md(text){
+        if (!text || !window.marked) return '';
+        const { repo, ref } = this.addr, base = 'https://x/' + this.dir;
+        return window.GuideRender.render(text, { resolve: (href) => {
+          if (/^[a-z]+:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return window.GuideRender.openTarget(href);
+          const path = decodeURIComponent(new URL(href, base).pathname.slice(1));
+          return path && !path.endsWith('/') ? window.GuideRender.renderTarget(repo, ref, path, true) : null;
+        } }).html;
+      },
+    }));
+  });
+</script>
+</body>
+</html>
