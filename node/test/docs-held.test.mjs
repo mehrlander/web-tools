@@ -1,7 +1,7 @@
 // alpineComponents/docs-held.js — the Calls view's Docs list: one group per
 // folder by default, the head speaking for the folder's staging branch, and a
-// call held anywhere else marked "Not on its folder branch" and counted as
-// flagged. The grouping is drawn through kits/list-facets.js: folder a
+// call held anywhere else not flagged on its row (user-call.py refuses it at
+// filing). The grouping is drawn through kits/list-facets.js: folder a
 // removable label, up to two facets, flat as none, all in the address.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,14 +68,13 @@ test('a folder head carries its staging branch\'s pull request while a call is h
   assert.equal(skills.branchHref, '');
 });
 
-test('a call off its folder branch is marked, named in the tip, and flagged', () => {
+test('a call off its folder branch, or on two branches, carries no flag or branch label on its row', () => {
   const row = (id) => data.rows.find((r) => r.id === id);
-  const flag = (id) => row(id).flags.find((f) => f.key === 'offbranch');
-  assert.equal(flag('c1'), undefined, 'on its folder branch');
-  assert.equal(flag('c3'), undefined, 'the root on docs/root');
-  assert.match(flag('c2').tip, /docs\/docs\.forms.*held on claude\/docs-old-topic/);
-  assert.match(flag('c4').tip, /held on claude\/some-feature, pull request #30/, 'its open pull request named');
-  assert.equal(flag('c5'), undefined, 'a repo that does not stage by folder is never marked');
+  assert.equal(row('c2').off, true, 'off its folder branch, kept for the folder head');
+  assert.equal(row('c4').off, true);
+  for (const r of data.rows) assert.ok(!r.flags.some((f) => f.key === 'offbranch' || f.key === 'double'), r.id + ' has no offbranch or double flag');
+  assert.equal(el.querySelector('[data-docs-flag="offbranch"], [data-docs-flag="double"]'), null, 'no such flag drawn');
+  for (const a of el.querySelectorAll('[data-part="title"]')) assert.equal(a.textContent.trim(), a.querySelector('[data-docs-name]').textContent.trim(), 'the name alone, no branch beside it');
   assert.equal(el.querySelector('[data-docs-controls] .ph-flag'), null, 'flags show on rows, with no Flagged filter');
 });
 
