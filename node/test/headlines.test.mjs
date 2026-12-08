@@ -383,3 +383,64 @@ test('without a token the New page says why it is empty', async () => {
     assert.match(host.querySelector('[data-fab-floor-page="new"]').textContent, /Save a GitHub token/);
   } finally { host.remove(); }
 });
+
+// ── A Markdown row opens in the Docs view ─────────────────────────────────
+test('a Markdown row opens in the Docs view: a held document at its call, any other listed one read only, and only an unlisted one in the file view', async () => {
+  const { host, d } = await mount();
+  const pushed = [];
+  const push = window.history.pushState.bind(window.history);
+  window.history.pushState = (s, t, href) => { pushed.push(href); };
+  let restored = 0;
+  window.__app = { DEFAULT_REPO: 'mehrlander/web-tools', restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
+  const G = class {
+    constructor(o) { this.o = o; }
+    async get(p) {
+      if (p === 'docs/docs.csv') return { text: 'path,words\ndocs/fab.md,900\ndocs/APP.md,4000\n' };
+      if (p === 'state/docs.json') return { text: JSON.stringify({ repos: {
+        'mehrlander/web-tools': { dirs: { docs: { 'stale.md': [1] } } },
+        'mehrlander/budget-drs': { dirs: { '': { 'README.md': [120] }, docs: { 'plan.md': [80] } } } } }) };
+      throw Object.assign(new Error('no'), { status: 404 });
+    }
+    async req() { throw Object.assign(new Error('no'), { status: 404 }); }
+  };
+  G.FRESH = { cache: 'no-store' };
+  window.GH = G;
+  window.UserCalls = { list: async () => [
+    { id: '8263d4f0-fab-new-page-search', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs:docs/fab.md' },
+    { id: 'old-closed', kind: 'documentation', open: false, file: 'mehrlander/web-tools@docs/docs:docs/APP.md' },
+    { id: 'a-decision', kind: 'decision', open: true, file: 'mehrlander/web-tools@main:docs/APP.md' },
+  ] };
+  try {
+    d._needGuideKit = async () => {};
+    const idx = await d._docsRouteLoad('tok', true);
+    assert.ok(idx.listed.has('mehrlander/web-tools:docs/fab.md'));
+    assert.ok(!idx.listed.has('mehrlander/web-tools:docs/stale.md'), 'the hub is listed by docs/docs.csv, as the Docs view lists it');
+    const plan = (repo, path, branch = 'main') => d._planOf({ key: 'k', repo, branch, path });
+    const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
+    assert.equal(held.open, 'docs');
+    assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its call');
+    assert.match(held.where, /held reader/);
+    const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
+    assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed call or another kind does not hold it');
+    assert.equal(listed.where, 'the Docs view, read only');
+    assert.equal((await plan('mehrlander/budget-drs', 'docs/plan.md')).item, 'doc:mehrlander/budget-drs:docs/plan.md', 'another repo by the document index');
+    assert.equal((await plan('mehrlander/web-tools', 'notes/scratch.md')).open, 'file', 'a document the list lacks falls to the file view');
+    assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file', 'a data file is not a document');
+    // The tap routes in place, the panel staying, and the tip says where.
+    d.openFloor('new'); await tick(3);
+    const row = { key: 'main:mehrlander/web-tools:docs/fab.md', kind: 'doc', repo: 'mehrlander/web-tools', branch: 'main', path: 'docs/fab.md', state: 'main' };
+    await d.pagesGo(row);
+    assert.match(pushed.at(-1), /\?view=docs&item=8263d4f0-fab-new-page-search$/);
+    assert.equal(restored, 1);
+    assert.equal(d.bottom, 'new', 'the panel stays up on its page');
+    await d.pagesGo({ ...row, key: 'main:a', path: 'docs/APP.md' });
+    assert.match(pushed.at(-1), /\?view=docs&item=doc:mehrlander\/web-tools:docs\/APP\.md$/);
+    d.recentPlans = { 'main:mehrlander/web-tools:docs/fab.md': held };
+    assert.match(d.pageWhere(row), /^Opens in the Docs view's held reader/);
+    // The fallback is counted over the rows shown.
+    d.mergedChanges = [{ pr: 'mehrlander/web-tools#5', repo: 'mehrlander/web-tools', number: 5, at: '2026-12-07T10:00:00Z', walk: '', targets: [] }];
+    d._recentRepos = { 'mehrlander/web-tools': { openPRs: [{ number: 9, head: 'claude/x', updatedAt: '2026-12-07T11:00:00Z', pages: [] }] } };
+    d._recentFiles = { 'mehrlander/web-tools#9@2026-12-07T11:00:00Z': ['docs/fab.md', 'notes/scratch.md'] };
+    assert.equal(d.docsFallback, 1, 'one Markdown row the Docs list lacks');
+  } finally { host.remove(); delete window.__app; delete window.UserCalls; window.history.pushState = push; }
+});
