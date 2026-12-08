@@ -16,7 +16,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, until } from './bootstrap.mjs';
 
 class StubGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; this.ref = conf.ref || 'main'; }
@@ -129,14 +129,18 @@ test('the count line shows how many listed sessions a chip hides', async () => {
   const host = window.document.createElement('div');
   host.setAttribute('x-data', 'estate()');
   window.document.body.appendChild(host);
-  await tick(5);
-  const d = Alpine.$data(host);
+  // Wait on conditions, not tick counts: the component mounts, and then the
+  // line's x-text and x-show redraw, each after a chain of effects whose
+  // length grows when the suite shares the machine (snag
+  // tick-count-guesses-a-chain).
+  const d = await until(() => { const x = Alpine.$data(host); return x && 'sessionScope' in x && x; }, 'the estate component to mount');
   d.activity = { 'acme/widget': { defaultBranch: 'main', scan: { branches: [] } } };
   d.sessionRows_ = ROWS.map(r => r.id === 'bbb22222' ? { ...r, state: 'merged' } : r);
   d.sessionStateFilter = 'ready';
   d.sessionScope = 'list';
-  await tick(5);
-  const line = [...host.querySelectorAll('span')].find(e => (e.getAttribute('x-text') || '').endsWith("'hidden by the search or a chip'") || (e.getAttribute('x-text') || '').endsWith("' hidden by the search or a chip'"));
+  const find = () => [...host.querySelectorAll('span')].find(e => (e.getAttribute('x-text') || '').endsWith("'hidden by the search or a chip'") || (e.getAttribute('x-text') || '').endsWith("' hidden by the search or a chip'"));
+  await until(() => { const l = find(); return l && l.style.display !== 'none' && l.textContent === '1 hidden by the search or a chip'; });
+  const line = find();
   assert.ok(line, 'the hidden count is drawn');
   assert.notEqual(line.style.display, 'none');
   assert.equal(line.textContent, '1 hidden by the search or a chip');
