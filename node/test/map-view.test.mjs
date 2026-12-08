@@ -1312,7 +1312,27 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', doc: '', tool: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', doc: '', tool: '', node: '', term: '' });
+});
+
+// A figure's selection rides in the address (map.js, figPick): Structure's
+// &node= and Model's &term=, each armed only on its own tab. The first pick
+// pushes an entry, so the browser's Back closes the detail; a later pick
+// replaces it.
+test("a figure's node rides with its tab, and its first pick pushes an entry", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=structure&node=sessions' });
+  assert.equal(shell.mapCtx.node, 'sessions', 'an address that opens Structure arms its node');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('node'), 'sessions', 'the node survives the stamp');
+  assert.equal(makeShell({ search: '?view=map&tab=model&node=sessions' }).shell.mapCtx.node, '', 'node is Structure\'s alone');
+  assert.equal(makeShell({ search: '?view=map&node=sessions' }).shell.mapCtx.node, 'sessions', 'a Map address with no tab opens the home tab, Structure');
+  const pushed = [], replaced = [];
+  history.pushState = (a, b, url) => pushed.push(url);
+  history.replaceState = (a, b, url) => replaced.push(url);
+  shell.setMapCtx({ node: 'calls' }, { push: true });
+  assert.match(pushed.at(-1), /node=calls/, 'a first pick pushes');
+  shell.setMapCtx({ node: 'docs' });
+  assert.match(replaced.at(-1), /node=docs/, 'a later pick replaces');
 });
 
 test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {

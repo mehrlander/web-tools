@@ -61,3 +61,25 @@ test('elbow and rail draw orthogonal paths', () => {
   assert.equal(Diagram.elbow(0, 0, 10, 20), 'M0 0V10H10V20');
   assert.equal(Diagram.rail(5, 0, 20, 30), 'M5 0V30H20');
 });
+
+// Selection: a keyed node is a button stamped with its key, the selected one
+// drawn in the primary stroke, and rows/find/step walk the same tree the
+// chart draws, so the phone's list and the chart select one key.
+test('a keyed node selects, and rows, find and step walk one tree', () => {
+  const tree = { key: 'r', title: 'Root', children: [
+    { key: 'a', title: 'A', children: [{ key: 'a1', title: 'A1' }] },
+    { key: 'b', title: 'B' },
+  ] };
+  const { svg } = Diagram.org(tree, { width: 600, sel: 'a1' });
+  assert.equal((svg.match(/data-node="/g) || []).length, 4);
+  assert.match(svg, /data-node="a1" role="button" tabindex="0" aria-pressed="true"/);
+  assert.match(svg, /data-node="b" role="button" tabindex="0" aria-pressed="false"/);
+  assert.deepEqual(Diagram.rows(tree).map(r => [r.key, r.depth]), [['r', 0], ['a', 1], ['a1', 2], ['b', 1]]);
+  const hit = Diagram.find(tree, 'a1');
+  assert.deepEqual([hit.node.title, hit.path.map(p => p.key)], ['A1', ['r', 'a']]);
+  assert.equal(Diagram.find(tree, 'zz'), null);
+  const rows = Diagram.rows(tree);
+  assert.equal(Diagram.step(rows, 'a1', 1), 'b');
+  assert.equal(Diagram.step(rows, 'r', -1), 'b', 'stepping wraps');
+  assert.equal(Diagram.keyAt({ target: { closest: () => ({ getAttribute: () => 'a' }) } }), 'a');
+});
