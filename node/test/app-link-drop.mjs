@@ -107,7 +107,7 @@ try {
     hint: !!document.querySelector('[data-fab-drop-hint]')?.checkVisibility?.(),
     pageCue: !!document.querySelector('[data-app-drop-cue]') }));
   ok('both dock bands show', cue.bands.join() === 'side,below', JSON.stringify(cue));
-  ok('the FAB lights and its hint shows', cue.fab === 'lit' && cue.hint, JSON.stringify(cue));
+  ok('the FAB lights, with no text hint', cue.fab === 'lit' && !cue.hint, JSON.stringify(cue));
   ok('no whole-page cue', !cue.pageCue);
   if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
 
