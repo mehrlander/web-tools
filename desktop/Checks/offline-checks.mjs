@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {basename,extname} from 'node:path';
 
 const handlers = new Map(), stores = new Map();
 let network = 200, claimed = false, checks = 0;
@@ -31,7 +32,11 @@ const entries=[...stores].filter(([key])=>key.startsWith('web-tools-now-shell-')
 check(entries.includes('/') && entries.includes('/computer.js') && entries.every(key=>!key.startsWith('/api/')),'Only explicit interface assets enter Cache Storage.');
 const companion=readFileSync(new URL('../Companion/Program.cs',import.meta.url),'utf8');
 const project=readFileSync(new URL('../Companion/WebTools.Companion.csproj',import.meta.url),'utf8');
-const linked=new Map([...project.matchAll(/<Content Include="([^"]+)" Link="phone\/([^"]+)"/g)].map(([,source,target])=>['/'+target,new URL('../Companion/'+source,import.meta.url)]));
+const linked=new Map();
+for(const [,sources,target] of project.matchAll(/<Content Include="([^"]+)" Link="phone\/([^"]+)"/g))for(const source of sources.split(';')){
+  const extension=extname(source),name=basename(source,extension),expanded=target.replaceAll('%(Filename)',name).replaceAll('%(Extension)',extension);
+  linked.set('/'+expanded,new URL('../Companion/'+source,import.meta.url));
+}
 check(entries.every(path=>companion.includes('["'+path+'"]')),'Every mandatory offline asset has an explicit Companion route.');
 check(project.includes('Include="../phone/**"') && entries.every(path=>existsSync(linked.get(path)||new URL('../phone/'+(path==='/'?'index.html':path.slice(1)),import.meta.url))),'Every mandatory offline asset exists in the build source or a packaged shared/vendor link.');
 const shell=readFileSync(new URL('../phone/index.html',import.meta.url),'utf8');
@@ -44,10 +49,12 @@ check(await request('/api/v1/repositories') === undefined && await request('/api
 check(await request('/api/v1/files/content?root=outputs&path=sample.png') === undefined
   && await request('/api/v1/files/content?root=outputs&path=sample.png','HEAD') === undefined,
   'Private file previews and downloads bypass the interface cache.');
+check(await request('/api/v1/models') === undefined && await request('/api/v1/models/living-room') === undefined,'Local model catalog and geometry bypass the interface cache.');
 network='offline';
 check((await(await request('/?version=2')).text()).includes('Interface /'),'A saved interface can reload offline despite a cache-busting page query.');
 check((await(await request('/computer.js')).text()).includes('Interface /computer.js'),'The Computer interface can load offline.');
 check((await(await request('/local-files.js')).text()).includes('Interface /local-files.js'),'The local-files detail interface is available in the saved shell.');
+check((await(await request('/model-viewer.js')).text()).includes('Interface /model-viewer.js') && (await(await request('/vendor/three.module.js')).text()).includes('Interface /vendor/three.module.js'),'The shipped model renderer is available offline without caching private geometry.');
 check((await(await request('/vendor/title-tip.js')).text()).includes('Interface /vendor/title-tip.js'),'Commit tooltips remain available in the saved interface.');
 check((await(await request('/vendor/panel-tip.js')).text()).includes('Interface /vendor/panel-tip.js') && (await(await request('/phone-info.js')).text()).includes('Interface /phone-info.js'),'Touch metric disclosures and their shared dismissal behavior remain available offline.');
 check((await(await request('/devices.js')).text()).includes('Interface /devices.js') && (await(await request('/views.js')).text()).includes('Interface /views.js'),'The Devices interface and shared view navigation can load offline.');

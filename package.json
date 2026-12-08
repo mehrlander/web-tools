@@ -55,6 +55,7 @@
     "stage-link": "node node/stage-link.mjs",
     "reception-link": "node node/reception-link.mjs",
     "now-file": "node desktop/now-file.mjs",
+    "now-model": "node desktop/now-model.mjs",
     "pages": "npm run pages-shots && npm run pages-index",
     "wsl-fetch": "node pages/wsl-sync/fetch-data.mjs",
     "sunset": "python3 python/sunset-scan.py --all",
@@ -198,5 +199,8 @@
     "vanilla-jsoneditor": "^3.13.0",
     "web-tree-sitter": "0.25.10",
     "xlsx": "^0.18.5"
+  },
+  "dependencies": {
+    "three": "0.187.0"
   }
 }
