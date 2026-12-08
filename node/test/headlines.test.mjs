@@ -1,10 +1,13 @@
 // headlines.test.mjs — what newly works (inquiry reflect-progress-qskjlm,
 // questions 6 and 7): kits/headlines.js checks a week file, groups lines by
-// program and keeps acknowledged lines out of the open set, and the FAB's
-// floor panel leads with a New page that lists the lines by program, counts
-// those not yet acknowledged on its pill, and acknowledges through the New
-// badge's review store. The week files live in web-tools-private; where a
-// checkout sits beside this one, each is checked too.
+// program and keeps acknowledged lines out of the open set. The FAB's floor
+// panel leads with a New page whose unit is a page (PAGES_BODY in
+// lib/alpineComponents/fab.js): the pull requests these lines cite are its
+// merged source, a line rides under a page its pull request changed, the
+// pill counts the shown lines not yet acknowledged, and a right-click
+// acknowledges through the New badge's review store. The week files live in
+// web-tools-private; where a checkout sits beside this one, each is checked
+// too.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -87,14 +90,52 @@ test('each week file in a web-tools-private checkout beside this one is sound', 
   }
 });
 
-// ── The floor panel's New page ───────────────────────────────────────────
+// ── The floor panel's New page: the merged source ─────────────────────
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/repo-address.js', 'lib/kits/doc-kinds.js', 'lib/kits/recent-renders.js', 'lib/kits/new-material.js', 'lib/kits/headlines.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
-test('the New page lists the lines by program, reads the same acknowledged or not, and a right-click acknowledges a line to the shared store', async () => {
+// The pull requests WEEK cites, and what each changed. #1860 reaches the Docs
+// view and the Branch page; #1779 the Branch page too, but earlier; the
+// registry's #262 no page, with a Walkthrough in its guide; #1743 and #1
+// neither, so they are left out.
+const FILES = {
+  'mehrlander/web-tools#1860': ['lib/alpineComponents/docs-view.js', 'pages/branch.html', 'docs/fab.md', 'dist/app.js'],
+  'mehrlander/web-tools#1779': ['pages/branch.html'],
+  'mehrlander/web-tools#1743': ['python/progress-digest.py'],
+  'mehrlander/web-tools-private#262': ['progress/README.md'],
+  'mehrlander/web-tools#1': [],
+};
+const WALKS = { 'mehrlander/web-tools-private#262': 'https://mehrlander.github.io/web-tools/pages/branch.html#look=digest1' };
+const stubMerged = (d) => {
+  d._prFiles = async (pr) => FILES[pr] || [];
+  d._prWalk = async (pr) => WALKS[pr] || '';
+  d._routeManifest = async () => ({ shell: 'app/index.html', routes: [
+    { key: 'docs', label: 'Docs', files: ['lib/alpineComponents/docs-view.js'], tabs: [] },
+    { key: 'map', label: 'Map', files: ['lib/alpineComponents/map.js'], tabs: [] }] });
+  window.routeActivity = {
+    routesTouched: (m, paths) => ({ on: m.routes.filter(r => r.files.some(f => paths.includes(f))), near: [] }),
+    viewUrl: (r) => 'https://mehrlander.github.io/web-tools/app/?view=' + r.key };
+  d._repoTone = async (repo) => repo === 'mehrlander/budget-drs' ? 'emerald' : '';
+  d._hubPageTitles = async () => ({ 'pages/branch.html': 'Branch' });
+  d._repoPageTitles = async () => ({});
+  d._needGuideKit = async () => {};
+  // The open source is recent-renders.test.mjs's; here it reads empty.
+  d.loadRecent = async () => { d._recentRepos = {}; d.recentAt = Date.now(); };
+};
+const mount = async () => {
+  const host = window.document.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  return { host, d: Alpine.$data(host.firstElementChild) };
+};
+
+test('the New page lists the pages the cited pull requests changed, one row per page, a line under each, and leaves out a change with no page', async () => {
   const saved = [];
   let stored = { 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' };
   window.GH = class {
@@ -108,32 +149,35 @@ test('the New page lists the lines by program, reads the same acknowledged or no
     async save(p, body, msg) { saved.push({ p, msg, o: this.o }); stored = { ...body.reviewed }; }
   };
   window.GH.FRESH = { cache: 'no-store' };
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  const { host, d } = await mount();
   try {
     d._savedToken = () => 'tok';
+    stubMerged(d);
     d.openFloor('new'); await tick(3);
-    await d.loadNews(true); await tick(3);
+    await d.loadPages(true); await d._mergedP; await tick(3);
     assert.equal(d.newsKind, 'shared', 'with a token, acknowledgements go to the registry');
-    assert.equal(d.newsWeeks, '11/30 to 12/6', 'the head names the week, not the lines\' dates');
     const page = host.querySelector('[data-fab-floor-page="new"]');
-    assert.deepEqual([...page.querySelectorAll('[data-fab-news-program]')].map(s => s.dataset.fabNewsProgram), ['content', 'sessions', 'zeta']);
-    const rows = [...page.querySelectorAll('[data-fab-news-row]')];
-    assert.equal(rows.length, 4, 'every line shows, acknowledged or not');
-    assert.deepEqual(rows.map(r => r.dataset.acked), ['no', 'yes', 'no', 'no'], 'the acknowledged line is marked, in its program\'s place');
-    assert.match(rows[2].innerHTML, /<code>day<\/code>/, 'code spans draw as code');
-    assert.doesNotMatch(page.innerHTML, /#\d{3}/, 'no pull request numbers on the page');
-    assert.equal(page.querySelectorAll('[data-fab-news-head], [data-fab-news-ack], [data-fab-news-all]').length, 0, 'nothing on the page is about acknowledging');
-    assert.equal(rows[0].className, rows[1].className, 'an acknowledged row is drawn as an open one is');
+    const rows = [...page.querySelectorAll('[data-fab-page-row]')];
+    const ids = [...d.pageRows.map(r => r.id)];
+    assert.deepEqual(ids, ['view:docs', 'mehrlander/web-tools:pages/branch.html', 'walk:mehrlander/web-tools-private#262'],
+      'a page two pull requests changed is one row, under the newer; a change with no page and a walkthrough is one row');
+    assert.equal(rows.length, 3);
+    assert.equal(d.pagesLeft, 2, 'the two changes with neither a page nor a walkthrough are counted, not shown');
+    assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main']);
+    assert.equal(page.querySelectorAll('[data-fab-news-row], [data-fab-news-program]').length, 0, 'no headline is a row any more');
+    assert.equal(rows[0].querySelector('[data-fab-page-pill]').textContent.trim(), 'Docs');
+    assert.equal(rows[1].querySelector('[data-fab-page-pill]').textContent.trim(), 'Branch', 'a page reads by its title');
+    assert.match(rows[0].querySelector('[data-fab-page-state]').textContent, /12\/6/, 'a row on main shows its merge date');
+    const line = rows[0].querySelector('[data-fab-page-headline]');
+    assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline rides under the page');
+    assert.match(line.className, /\btruncate\b/); assert.match(line.className, /text-base-content\/50/);
+    assert.equal(rows[2].querySelector('[data-fab-page-headline]').textContent, 'A progress digest by day.', 'code ticks drop from the muted line');
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');
-    assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '3');
+    assert.equal(host.querySelector('[data-fab-bottom-recent]'), null, 'Renders has no pill of its own');
+    assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '2', 'only the lines a row shows count');
     window.__app = { newsWaiting: 0 }; d._newsTell();
-    assert.equal(window.__app.newsWaiting, 3, 'the FAB tells the app header how many lines wait');
+    assert.equal(window.__app.newsWaiting, 2, 'the FAB tells the app header how many lines wait');
     rows[0].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await tick(3);
     await new Promise(r => window.setTimeout(r, 10)); await tick(2);
     assert.equal(saved.length, 1);
@@ -141,86 +185,64 @@ test('the New page lists the lines by program, reads the same acknowledged or no
     assert.equal(saved[0].o.repo, 'mehrlander/web-tools-private');
     assert.ok(stored['headline 2026-W49/docs-view'], 'the line is in the store');
     assert.ok(stored['headline 2026-W49/dock'], 'and the earlier acknowledgement is kept');
-    assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '2');
+    assert.equal(pill.querySelector('[data-fab-news-count]').textContent, '1');
+    assert.equal(rows[0].className, rows[1].className, 'an acknowledged row is drawn as an open one is');
     await d.newsAck(d.newsOpen); await tick(3);
     await new Promise(r => window.setTimeout(r, 10)); await tick(2);
     assert.equal(d.newsOpen.length, 0, 'acknowledging the rest empties the open set');
     assert.equal(window.__app.newsWaiting, 0, 'and the header hears it');
-    const count = pill.querySelector('[data-fab-news-count]');
-    for (let i = 0; i < 20 && count.style.display !== 'none'; i++) { await new Promise(r => window.setTimeout(r, 10)); await tick(1); }
-    assert.equal(count.style.display, 'none', 'and the count goes');
   } finally { host.remove(); delete window.__app; }
 });
 
-test('a headline\'s pills come from its pull requests\' files: app views, pages, another repo\'s app, and its look', async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
-  const files = {
-    'mehrlander/web-tools#1': ['lib/alpineComponents/docs-view.js', 'pages/branch.html', 'docs/fab.md', 'dist/app.js'],
-    'mehrlander/web-tools#2': ['lib/alpineComponents/docs-view.js'],
-    'mehrlander/budget-drs#7': ['cem/x.html', 'data/b.csv'],
-  };
+test('a page pill is coloured by kind: a view the route chip\'s blue, a page of this app neutral, another repo\'s app its tone', async () => {
+  const { host, d } = await mount();
   try {
-    d._prFiles = async (pr) => files[pr] || [];
-    d._routeManifest = async () => ({ shell: 'app/index.html', routes: [
-      { key: 'docs', label: 'Docs', files: ['lib/alpineComponents/docs-view.js'], tabs: [] },
-      { key: 'map', label: 'Map', files: ['lib/alpineComponents/map.js'], tabs: [] }] });
-    window.routeActivity = window.routeActivity || {
-      routesTouched: (m, paths) => ({ on: m.routes.filter(r => r.files.some(f => paths.includes(f))), near: [] }),
-      viewUrl: (r) => 'https://mehrlander.github.io/web-tools/app/?view=' + r.key };
-    d._repoTone = async (repo) => repo === 'mehrlander/budget-drs' ? 'emerald' : '';
-    d._hubPageTitles = async () => ({ 'pages/branch.html': 'Branch' });
-    d._repoPageTitles = async () => ({});
-    d.newsList = [{ key: 'headline W/a', prs: ['mehrlander/web-tools#1', 'mehrlander/web-tools#2', 'mehrlander/budget-drs#7'], look: 'https://mehrlander.github.io/web-tools/app/?view=map' }];
-    await d._newsTargetsLoad('tok');
-    const t = d.newsTargets['headline W/a'];
-    assert.equal(t.map(x => x.kind + ':' + x.label).join(), 'view:Map,view:Docs,page:Branch,app:budget-drs · cem/x', 'a page reads by its title, and keeps its slug without one');
-    assert.match(d.newsPillClass(t[1]), /bg-primary\/10/, 'a view wears the route chip\'s light blue');
-    assert.match(d.newsPillClass(t[3]), /emerald/, 'another repo\'s app wears its tone');
-    assert.match(d.newsPillClass(t[2]), /bg-base-200/, 'a page of this app is neutral');
-  } finally { host.remove(); }
+    assert.match(d.newsPillClass({ kind: 'view' }), /bg-primary\/10 text-primary/);
+    assert.match(d.newsPillClass({ kind: 'app', tone: 'emerald' }), /emerald/);
+    assert.match(d.newsPillClass({ kind: 'page' }), /bg-base-200/);
+    assert.match(d.newsPillClass({ kind: 'doc' }), /bg-base-200/);
+    stubMerged(d);
+    FILES['mehrlander/budget-drs#7'] = ['cem/x.html', 'data/b.csv'];
+    d.newsList = [{ key: 'headline W/a', date: '2026-12-05', line: 'Budget.', prs: ['mehrlander/budget-drs#7'] }];
+    await d._mergedLoad('tok');
+    const r = d.pageRows.find(x => x.kind === 'app');
+    assert.equal(r.label, 'budget-drs · cem/x', 'another repo\'s page keeps its slug without a title');
+    assert.equal(r.tone, 'emerald');
+  } finally { host.remove(); delete FILES['mehrlander/budget-drs#7']; }
+});
+
+test('a tap on a view row routes the app to it in place, and a page on main opens through its plan; the panel stays', async () => {
+  const { host, d } = await mount();
+  const pushed = [];
+  const push = window.history.pushState.bind(window.history);
+  window.history.pushState = (s, t, href) => { pushed.push(href); };
+  let restored = 0;
+  const rowsOpened = [];
+  window.__app = { restoreFromUrl() { restored++; }, linkRoute() { return null; }, async openLinkRoute() {} };
+  try {
+    stubMerged(d);
+    d.newsList = H.flatten([WEEK]);
+    d.newsAt = Date.now(); d.recentAt = Date.now(); d._recentRepos = {};
+    await d._mergedLoad('tok');
+    d.openFloor('new'); await tick(3);
+    d.openRecentRow = async (r, plan) => { rowsOpened.push(r); };
+    const view = d.pageRows.find(r => r.kind === 'view');
+    await d.pagesGo(view);
+    assert.match(pushed[0], /\?view=docs$/);
+    assert.equal(restored, 1);
+    assert.equal(d.bottom, 'new', 'the panel stays up on its page');
+    await d.pagesGo(d.pageRows.find(r => r.kind === 'page'));
+    assert.deepEqual(rowsOpened.map(r => r.branch + ':' + r.path), ['main:pages/branch.html']);
+  } finally { host.remove(); delete window.__app; window.history.pushState = push; }
 });
 
 test('without a token the New page says why it is empty', async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  const { host, d } = await mount();
   try {
     d._savedToken = () => '';
-    await d.loadNews(true); await tick(2);
-    assert.match(d.newsError, /Save a GitHub token/);
-  } finally { host.remove(); }
-});
-
-test('a row without pills keeps its date on the sentence line, and a row with pills on the pill line', async () => {
-  const host = window.document.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
-  window.document.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
-  try {
-    d.loadNews = async () => {};
-    const H = (id) => ({ id, program: 'content', date: '2026-12-06', line: 'A line ' + id, prs: [], week: '2026-W49', key: 'headline 2026-W49/' + id });
-    d.newsList = [H('bare'), H('pilled')];
-    d.newsTargets = { 'headline 2026-W49/pilled': [{ id: 'view:map', kind: 'view', label: 'Map', url: '#', title: 'Map' }] };
     d.openFloor('new');
-    await tick(3); await new Promise(r => setTimeout(r, 30));
-    const rows = [...host.querySelectorAll('[data-fab-news-row]')];
-    const seen = (el, row) => { for (let e = el; e && e !== row; e = e.parentElement) if (e.style.display === 'none') return false; return true; };
-    const shownDate = (row) => [...row.querySelectorAll('[data-fab-news-date]')].filter(el => seen(el, row));
-    const [bare, pilled] = rows;
-    assert.equal(shownDate(bare).length, 1);
-    assert.equal(shownDate(bare)[0].parentElement, bare.firstElementChild, 'beside the sentence, not on a line of its own');
-    assert.equal(bare.children[1].style.display, 'none', 'no empty pill line');
-    assert.equal(shownDate(pilled).length, 1);
-    assert.ok(shownDate(pilled)[0].parentElement.querySelector('[data-fab-news-pill]'), 'on the pill line');
+    await d.loadPages(true); await tick(2);
+    assert.match(d.pagesError, /Save a GitHub token/);
+    assert.match(host.querySelector('[data-fab-floor-page="new"]').textContent, /Save a GitHub token/);
   } finally { host.remove(); }
 });
