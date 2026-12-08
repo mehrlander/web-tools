@@ -1112,6 +1112,44 @@ test('versions are the branch commits that touched the file, and a pick stays on
   } finally { proto.req = keep; }
 });
 
+// STEPPING THROUGH EDITS. A version's edit alone moves both sides: the new
+// side to the version's commit and the base to its parent. Any other pick then
+// returns the new side to the branch tip.
+test('a version stepped to alone reads both sides around that one edit', async () => {
+  const c = data('hosted');
+  const proto = window.GH.prototype;
+  const keep = proto.req;
+  proto.req = async () => [
+    { sha: 's2aaaaaaaa', parents: [{ sha: 's1cccccccc' }], commit: { message: 'second', committer: { date: '2026-09-23T04:59:00Z' } } },
+    { sha: 's1cccccccc', parents: [{ sha: 'mbmbmbmbmb' }], commit: { message: 'first', committer: { date: '2026-09-22T10:00:00Z' } } },
+  ];
+  try {
+    c.versions = null;
+    c.versionScope = ['s2aaaaaaaa', 's1cccccccc'];
+    await c.loadVersions();
+    const v1 = c.versionChoices[1];
+    assert.equal(v1.parent, 'mbmbmbmbmb', 'a version knows its parent');
+    fetched.length = 0;
+    c.stepVersion(v1);
+    await tick(6);
+    assert.equal(c.at, 's1cccccccc', 'the new side moves to the version');
+    assert.equal(c.base, 'mbmbmbmbmb', 'the base moves to its parent');
+    assert.ok(fetched.includes('s1cccccccc:lib/d.js'), 'the new side is read at the version: ' + fetched.join(' '));
+    assert.ok(fetched.includes('mbmbmbmbmb:lib/d.js'), 'the base at its parent');
+    assert.equal(c.versionChoices[1].alone, true, 'the row says so');
+    assert.equal(c.versionChoices[1].on, false, 'and is not also a plain comparison');
+    assert.equal(c.stepLabel, 'v1 alone', 'the menu summary names it');
+    assert.ok(!c.compareChoices.some(x => x.base === 'mbmbmbmbmb'), 'the parent is not listed as a comparison');
+
+    fetched.length = 0;
+    c.pickVersion(c.versionChoices[1]);
+    await tick(6);
+    assert.equal(c.at, '', 'another pick returns the new side to the tip');
+    assert.equal(c.base, 's1cccccccc');
+    assert.ok(fetched.some(f => f.startsWith(c.ref + ':')), 'and reads it there again: ' + fetched.join(' '));
+  } finally { proto.req = keep; }
+});
+
 // THE SCOPE OF THE CHANGE, counted with jsdiff over the two texts on screen,
 // so it follows the comparison. Only a card asked for it counts.
 test('a card asked for stats counts the lines it compares, and recounts when the base moves', async () => {
