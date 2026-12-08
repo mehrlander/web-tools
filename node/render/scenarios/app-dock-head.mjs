@@ -1,19 +1,19 @@
 // The launcher's home, the dock's header and the floor panel's bar, as a
 // reader meets them: a tap at home opens the ring with no slide (fab.js,
-// HOME), the long-press menu's Dock row docks the floor panel's view or Front and
-// never the main view (app/index.html, dockTarget), the header names it and
-// offers a close and nothing else, and the floor panel's dark bar is the
-// thinner one of 2026-12-06.
+// HOME), the long-press menu carries no Dock row (since 2026-12-08), a dock
+// opened by its address (?dock=recent&dockat=below) has a header that names
+// it and offers a close and nothing else, and the floor panel's dark bar is
+// the thinner one of 2026-12-06.
 //
 //   FAB_DOCK_SHOTS=<dir> npm run shot -- app/index.html --query view=docs \
 //     --width 390 --height 844 --touch --script node/render/scenarios/app-dock-head.mjs
 //
 // The harness's own shot is the floor panel up over the docked pair.
 // FAB_DOCK_SHOTS also saves ring-home.png (the ring opened at home), menu.png
-// (the long-press menu with its Dock row) and dock.png (the dock just opened
-// from that row; the ring lost its Dock circles on 2026-12-07). The script throws where the
-// disc slides at home or sits in a bop zone, where the dock repeats the main
-// view or still carries a picker, or where the bar is taller than 26px.
+// (the long-press menu) and dock.png (the dock opened by its address). The
+// script throws where the disc slides at home or sits in a bop zone, where the
+// menu or the ring still offers to dock, where the dock repeats the main view
+// or still carries a picker, or where the bar is taller than 26px.
 
 import path from 'node:path';
 
@@ -39,17 +39,23 @@ export default async function (page) {
   await shot('ring-home.png');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
-  // A long press on the disc raises the menu, where the Dock row now lives.
+  // A long press on the disc raises the menu, which no longer docks.
   const box = await disc.boundingBox();
   const hold = await page.evaluate(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).LONG_PRESS);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(hold + 150);
   await page.mouse.up();
-  await page.waitForSelector('button[aria-label="Dock below"]', { state: 'visible', timeout: 5000 });
+  await page.waitForTimeout(600);
+  if (await page.locator('button[aria-label^="Dock"], button[aria-label="Undock"]').count()) throw new Error('the long-press menu still offers to dock');
   if (await page.locator('[data-fab-radial-item^="page:Dock"]').count()) throw new Error('a Dock circle is still on the ring');
   await shot('menu.png');
-  await page.click('button[aria-label="Dock below"]');
+  await page.keyboard.press('Escape');
+  // The dock by its address: the same shell, the New page docked below.
+  await page.evaluate(() => {
+    const shell = Alpine.$data(document.querySelector('[data-dock-pane]'));
+    shell.readDockParams(new URLSearchParams('dock=recent&dockat=below'));
+  });
   await page.waitForSelector('[data-dock-pane] [data-dock-label]', { state: 'visible', timeout: 8000 });
   await page.waitForTimeout(1200);
   const head = await page.evaluate(() => {
@@ -61,7 +67,7 @@ export default async function (page) {
   });
   console.log('dock head:', JSON.stringify(head));
   if (head.picker) throw new Error('the dock header still carries a picker');
-  if (head.dock === head.view) throw new Error('the Dock row docked the main view, ' + head.view);
+  if (head.dock === head.view) throw new Error('the dock repeats the main view, ' + head.view);
   if (!head.label) throw new Error('the dock header names nothing');
   await shot('dock.png');
   await page.evaluate(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).openFloor('front'));

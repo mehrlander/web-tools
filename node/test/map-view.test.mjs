@@ -1201,7 +1201,7 @@ test('an Aims deep link opens Overview/Purpose and loads its existing sources', 
   await tick(3);
   const d4 = Alpine.$data(el4);
   assert.equal(d4.mapTab, 'aims', 'the route key remains valid');
-  assert.equal(d4.displayTab, 'overview', 'Overview stays selected while Purpose is open');
+  assert.equal(d4.displayTab, 'structure', 'Overview (keyed by Structure, its first subview) stays selected while Purpose is open');
   assert.equal(d4.subviews.find(s => s.k === 'aims')?.n, 'Purpose');
   assert.equal(d4.aims?.mission, JSON.parse(aimsJson).mission);
   assert.equal(d4.aims?.goals.length, window.Csv.rows(aimsGoalsCsv).length);
@@ -1219,7 +1219,7 @@ test('the shell stamps ?tab= for every tab but the default', () => {
   history.replaceState = (a, b, url) => stamped.push(url);
 
   shell.goMap();
-  assert.equal(shell.mapTab, 'overview', 'a bare Map lands on its front door');
+  assert.equal(shell.mapTab, 'structure', 'a bare Map lands on its front door');
   assert.doesNotMatch(stamped.at(-1), /tab=/, 'the default stays out of the URL');
   assert.match(stamped.at(-1), /view=map/);
 
@@ -1238,10 +1238,10 @@ test('the shell stamps ?tab= for every tab but the default', () => {
   shell.goMap();
   assert.equal(shell.mapTab, 'glossary', 'returning to Map does not reset the tab');
   shell.goMap('');
-  assert.equal(shell.mapTab, 'overview', 'an absent param means the default');
+  assert.equal(shell.mapTab, 'structure', 'an absent param means the default');
 
   shell.goMap('bogus');
-  assert.equal(shell.mapTab, 'overview', 'an unknown tab falls back rather than hiding every section');
+  assert.equal(shell.mapTab, 'structure', 'an unknown tab falls back rather than hiding every section');
 
   // Leaving the view drops the key rather than stranding it on the next URL.
   shell.mapTab = 'glossary';
@@ -1312,7 +1312,27 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', doc: '', tool: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', doc: '', tool: '', node: '', term: '' });
+});
+
+// A figure's selection rides in the address (map.js, figPick): Structure's
+// &node= and Model's &term=, each armed only on its own tab. The first pick
+// pushes an entry, so the browser's Back closes the detail; a later pick
+// replaces it.
+test("a figure's node rides with its tab, and its first pick pushes an entry", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=structure&node=sessions' });
+  assert.equal(shell.mapCtx.node, 'sessions', 'an address that opens Structure arms its node');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('node'), 'sessions', 'the node survives the stamp');
+  assert.equal(makeShell({ search: '?view=map&tab=model&node=sessions' }).shell.mapCtx.node, '', 'node is Structure\'s alone');
+  assert.equal(makeShell({ search: '?view=map&node=sessions' }).shell.mapCtx.node, 'sessions', 'a Map address with no tab opens the home tab, Structure');
+  const pushed = [], replaced = [];
+  history.pushState = (a, b, url) => pushed.push(url);
+  history.replaceState = (a, b, url) => replaced.push(url);
+  shell.setMapCtx({ node: 'calls' }, { push: true });
+  assert.match(pushed.at(-1), /node=calls/, 'a first pick pushes');
+  shell.setMapCtx({ node: 'docs' });
+  assert.match(replaced.at(-1), /node=docs/, 'a later pick replaces');
 });
 
 test("a skill or agent link's name rides with its tab alone, and goMapItem stamps it", async () => {

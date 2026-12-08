@@ -1,4 +1,4 @@
-// The Sessions pane's Table tab, seeded so the token-gated pane renders and
+// The Sessions tab's Table layout, seeded so the token-gated pane renders and
 // the columns take realistic widths.
 //
 //   node node/render/screenshot.mjs app/index.html --query view=sessions \
