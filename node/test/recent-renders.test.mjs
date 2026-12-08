@@ -281,6 +281,38 @@ test('cards follow one session: only the PRs whose commits name it', () => {
   assert.deepEqual(R.cards(repos, { follow: 'https://claude.ai/code/session_none' }).cards, []);
 });
 
+test('walkShape counts a walkthrough\'s steps by the kind of place each lands on', () => {
+  const steps = [
+    { at: 'files', say: 'start page' },
+    { at: 'pages/branch.html#gh=a/b@c!files' },
+    { at: 'app/?view=calls&call=x!', say: 'a view, with no anchor' },
+    { at: 'app/?repo=a/b&view=files&file=tracker/x.md!text:Y' },
+    { at: 'pages/data-view.html?src=a/b@main:data/x.csv!css:table' },
+    { at: 'app/?view=files&file=lib/x.js!line' },
+    { say: 'just words' },
+    null, {},
+  ];
+  const s = R.walkShape(steps, 'app/?view=repos&floor=new');
+  assert.equal(s.steps, 7, 'a step with neither a target nor words is not one');
+  assert.deepEqual(s.kinds.map(k => k.id + k.n), ['page1', 'view2', 'doc1', 'data1', 'code1', 'note1']);
+  assert.equal(R.walkWords(s), '7 steps: 1 page, 2 app views, 1 document, 1 data file, 1 source file, 1 note card');
+  assert.equal(R.walkWords(R.walkShape([{ at: 'x' }], 'https://mehrlander.github.io/web-tools/pages/x.html')), '1 step: 1 page');
+  assert.equal(R.walkWords(null), '');
+});
+
+test('walkRef reads a stored walkthrough\'s id or a carried one\'s steps from its link', () => {
+  assert.deepEqual(R.walkRef('https://mehrlander.github.io/web-tools/app/?view=repos#look=261208-abc123'), { page: 'app/?view=repos', id: '261208-abc123' });
+  assert.equal(R.walkPath('261208-abc123'), 'looks/2026/12/261208-abc123.json');
+  // gh-api.js owns base64 (base64-one-owner.test.mjs); a stand-in decodes here.
+  win.GH = { decode: v => Buffer.from(v, 'base64url').toString('utf8') };
+  const enc = Buffer.from(JSON.stringify([{ at: 'a' }, { say: 'b' }])).toString('base64url');
+  const ref = R.walkRef('pages/x.html#steps=' + enc);
+  assert.equal(ref.page, 'pages/x.html');
+  assert.equal(R.walkShape(ref.steps, ref.page).steps, 2);
+  assert.equal(R.walkRef('pages/x.html#walkthrough=tour'), null, 'a page\'s declared walkthrough is only the page\'s to count');
+  assert.equal(R.walkRef('pages/x.html#look=nope'), null);
+});
+
 test('label names SKILL.md and README.md by their folder, and anything else by its name', () => {
   assert.equal(R.label('skills/user-calls/SKILL.md'), 'user-calls skill');
   assert.equal(R.label('plugins/h/skills/tasks/SKILL.md'), 'tasks skill');
