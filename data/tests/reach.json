@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "bc59bf1ea66372ae90f288ff14f94dfd0e8383cd",
-    "head_sha": "bc59bf1ea66372ae90f288ff14f94dfd0e8383cd",
+    "checkout_sha": "622269334a29ecec3e86545e3aae0f06fdcc4df7",
+    "head_sha": "622269334a29ecec3e86545e3aae0f06fdcc4df7",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-08T23:13:36.430Z",
+  "finished_at": "2026-12-08T23:18:35.528Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
