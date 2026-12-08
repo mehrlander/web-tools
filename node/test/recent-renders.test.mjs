@@ -82,6 +82,11 @@ test('pages() keeps one row per page under its newest change, a walkthrough for 
   assert.equal(R.walkthrough('no guide 👁️‍🗨️ [Walkthrough](pages/x.html#look=a1)'), 'pages/x.html#look=a1', 'without markers the whole body is read');
   assert.equal(R.walkthrough(body('')), '');
   assert.equal(R.walkthrough('[Walkthrough](pages/x.html)'), '', 'a link with no look id is no walkthrough');
+  assert.equal(R.summary('[//]: # (guide)\n\n## What this PR does\n\nThe **New** page lists `x` [y](z).\n👁️‍🗨️ [Walkthrough](a#look=b)\n## Why\n[//]: # (/guide)'),
+    'The New page lists x y.', 'the guide line, its emphasis, code and links read as text');
+  assert.equal(R.summary('## What this PR does\n👁️‍🗨️ [Walkthrough](a#look=b)\n\nLine two.'), 'Line two.', 'the Walkthrough line is not the summary');
+  assert.equal(R.summary('## What this PR does\n\n## Why\n'), '', 'an empty section has none');
+  assert.equal(R.summary('no guide'), '');
 });
 
 test('the New page reads the cache on opening, and a tap opens the showing rule\'s target', async () => {
@@ -135,7 +140,8 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   assert.ok(pr2.includes('#2') && pr2.includes('budget-drs#9'), 'an open row names its pull request: ' + pr2.join());
   const pills = [...host.querySelectorAll('[data-fab-page-row] [data-fab-page-pill]')].map(e => e.textContent.trim());
   assert.ok(pills.includes('budget-drs · cem/x.html'), 'another repo\'s file says its repo and path: ' + pills.join());
-  assert.ok(pills.includes('docs/new.md') && pills.includes('pages/b.html'), 'a file of this repo says its path: ' + pills.join());
+  assert.ok(pills.includes('pages/b.html'), 'a file of this repo says its path: ' + pills.join());
+  assert.ok(!pills.includes('docs/new.md'), 'a document is not a row of New: renderables only');
 
   // The panel header's clock: the time, and the newest push's age, ticking
   // only while the panel is up.
@@ -198,8 +204,7 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
     d.recentPlans = {}; await d._recentPlan(); await tick(3);
     const plan = (n, f) => d.recentPlans[card(n).key + ':' + f];
     // A document: the app's file view.
-    assert.equal(plan(2, 'docs/new.md').open, 'file');
-    assert.equal(button('docs/new.md').getAttribute('data-fab-stays'), 'yes');
+    assert.equal(plan(2, 'docs/new.md').open, 'file', 'a card\'s document still has a plan (the dock\'s Front lists it)');
     await d.openRecentFile(card(2), 'docs/new.md');
     assert.match(pushed[0], /\?ref=claude\/new&file=docs\/new\.md$/);
     // A page: framed in the page area at its branch.
@@ -225,7 +230,9 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   const leaving = button('pages/b.html');
   assert.equal(leaving.getAttribute('data-fab-stays'), 'no');
   assert.ok(leaving.classList.contains('border-dashed'));
-  assert.notEqual(leaving.querySelector('[data-fab-recent-leaves]').style.display, 'none');
+  // x-show clears the arrow's display a tick after the attributes update, so
+  // wait for it rather than read it at once (this was intermittent).
+  await until(() => leaving.querySelector('[data-fab-recent-leaves]').style.display !== 'none', 'the arrow shows on a button that leaves');
   assert.match(leaving.getAttribute('data-title-tip'), /^Leaves for another page/);
   assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
 
