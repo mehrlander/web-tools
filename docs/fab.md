@@ -73,9 +73,11 @@ A take menu sits under the render tab in every context the FAB sidebar appears i
 
 ## The floor panel
 
-A bottom panel leaves the page above it in view, with four swipeable pages (**New**, **Calls**, **Topics**, and **Standing** for [`pages/standing.html`](../pages/standing.html)) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
+A bottom panel leaves the page above it in view, with five swipeable pages (**New**, **Branches**, **Calls**, **Topics**, and **Standing** for [`pages/standing.html`](../pages/standing.html)) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
 
-**New** lists one row for each page or document that an open PR or a recently merged PR changed. The rows run newest first, under Today / Yesterday / This week / Earlier. Recently merged means merged in the last 14 days. New finds those PRs with GitHub's search. Headlines, the one-sentence summaries of merged work that [`kits/headlines.js`](../lib/kits/headlines.js) reads, appear only as a line under a page their PR changed.
+**New** lists the pages and app views that an open PR or a recently merged PR changed, one row each. The rows run newest first, under Today / Yesterday / This week / Earlier. Each row carries its PR's one-line summary. A row opens the PR's [walkthrough](../skills/look-markers/SKILL.md) of the change where the PR has one. Recently merged means merged in the last 14 days.
+
+**Calls** lists the open [user calls](../skills/user-calls/SKILL.md), the questions sessions put to the owner. A documentation call asks the owner to approve an edit to a document. Calls also lists the documentation calls whose edit landed in the last 14 days.
 
 ## Other controls
 
