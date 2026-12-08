@@ -26,6 +26,7 @@ lib/kits/data-payload.js,DataPayload,Reading a data toss.,190,no,no,3,pages/bran
 lib/kits/data-shelf.js,dataShelf,shelf record schema + helpers.,73,no,no,1,pages/guides/code-layers.html,yes
 lib/kits/deck-find.js,DeckFind,Ctrl+F inside a deck: find in the slide on screen.,186,no,no,1,app/index.html,yes
 lib/kits/deck-host.js,deckHost,"the host half of swipe-deck's placement contract, for a page that has no host of its own.",286,no,yes,3,lib/kits/demos/deck-host.html;lib/kits/demos/index.html;lib/kits/swipe-deck.js,yes
+lib/kits/diagram.js,Diagram,"a small SVG kit for the figures the Web Tools app generates: tones from daisyUI's colour tokens, wrapped text, boxes, orthogonal edges, and an org-chart…",172,no,no,0,,yes
 lib/kits/dictate-handoff.js,dictateHandoff,carry a draft from a composer on a page to the dictation page.,78,no,no,2,lib/kits/annotate.js;pages/dictate.html,yes
 lib/kits/dictate-record.js,DictateRecord,"an edit to one file as data: its changes, and notes kept as records anchored to GitHub's copy, serialized as a `dictate/1` record.",353,no,no,1,pages/dictate.html,yes
 lib/kits/dictate.js,Dictate,"voice input as a plain text buffer: start the engine, speak, and read `text` back.",1938,no,yes,12,lib/alpineComponents/fab.js;lib/alpineComponents/idea-board.js;lib/alpineComponents/stage.js;lib/kits/annotate.js;lib/kits/brief.js;lib/kits/demos/annotate.html;lib/kits/demos/dictate.html;lib/kits/demos/index.html;lib/kits/md-surface.js;pages/annotate.html;pages/audit-render.html;pages/dictate.html,yes
