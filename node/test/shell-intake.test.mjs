@@ -248,6 +248,44 @@ test('a retired New tab choice is no target, and its drop is a miss', async () =
   assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
 });
 
+// The launcher's disc is 'info' (tracker/inquiries/drop-reception-ty6mwn.md,
+// question 3 (A)): the drop opens the FAB's reception card with what the
+// address says, read by the same resolver Open here would route by, and
+// nothing opens or stages until the card's buttons say so (takeDropped).
+test('a link dropped on the disc opens the reception card and nothing else', async () => {
+  const { shell, calls, fire, pushed } = linked();
+  const got = [];
+  shell._fabData = () => ({ receiveDrop: (d) => got.push(d), deliverDrop: () => false });
+  const url = 'https://github.com/mehrlander/web-tools/pull/12';
+  await fire('drop', linkEvt(url, 'info'));
+  assert.deepEqual(pushed, [], 'no route yet');
+  assert.equal(calls.length, 0, 'nothing staged yet');
+  assert.equal(got.length, 1);
+  assert.equal(got[0].uri, url);
+  assert.equal(got[0].reading.kind, 'pull request');
+  assert.equal(got[0].reading.pr, '12');
+  assert.match(got[0].reading.opens, /pages\/branch\.html#gh=mehrlander\/web-tools&pr=12$/, 'the route Open here would take');
+  // The card's Open here and Stage, from the drop it holds.
+  await shell.takeDropped(got[0], 'open');
+  assert.equal(pushed.length, 1, 'Open here routes as the ear would');
+  await shell.takeDropped(got[0], 'stage');
+  assert.ok(calls.some(c => c.kind === 'takeDrop' && c.dt.getData('text') === url), 'Stage stages the link text');
+});
+
+test('a link dropped on a page\'s ear goes to that page, and an unknown one is a miss', async () => {
+  const { shell, calls, fire, pushed, toasts } = linked();
+  const handed = [];
+  shell._fabData = () => ({ deliverDrop: (id, d) => { handed.push([id, d.uri]); return id === 'pin'; } });
+  assert.equal(shell.fabDropChoice(fabAt('page:pin')), 'page:pin');
+  assert.equal(shell.fabDropChoice(fabAt('page:bad id')), null);
+  await fire('drop', linkEvt('https://example.com/a', 'page:pin'));
+  assert.deepEqual(handed, [['pin', 'https://example.com/a']]);
+  assert.deepEqual(pushed, []);
+  assert.equal(calls.length, 0);
+  await fire('drop', linkEvt('https://example.com/a', 'page:gone'));
+  assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
+});
+
 // The bands: beside down the right edge, below along the bottom, each 15%
 // of the window, below stopping short of beside, and both short of the FAB.
 test('the dock bands stop short of each other and of the FAB', () => {
