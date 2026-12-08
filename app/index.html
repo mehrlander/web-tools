@@ -2630,7 +2630,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          read-again button until 2026-12-06, when the owner asked for it
          simpler: "Just show the name of the view or tab being shown and then
          ability to close out of it." Another view docks by a drag onto the
-         dock's zones or from the launcher's ring. The New chip stays while
+         dock's zones or by its ?dock= address. The New chip stays while
          the dock is new to this reader, and goes once seen. -->
     <div class="shrink-0 flex items-center gap-1.5 px-2 py-0.5 border-b border-base-300" data-dock-head>
       <i class="ph text-base text-base-content/70" :class="dockDef?.icon"></i>
@@ -10346,62 +10346,13 @@ function app(){ return {
       label: on ? 'Hide the header' : 'Show the header',
       icon: 'ph-layout',
       run: () => this.setHeader(!on),
-    }, this.dockMenuRow];
+    }];
   },
-  // The Dock row: one label and an icon button per orientation, the shape of
-  // a contributed row's `buttons` (fab.js), in the launcher's long-press
-  // menu (the owner took it off the tap ring on 2026-12-07). Closed, it docks
-  // what is showing (dockTarget); open, the label closes whatever is docked
-  // and the buttons move it. The pressed button is the orientation in force,
-  // and a tap on it closes the dock, as a pressed toggle turns off. Beside is
-  // left out where the window is too narrow to honour it (dockBeside).
-  get dockMenuRow(){
-    const target = this.dockTarget;
-    const open = !!this.dockDef, t = open ? this.dockDef.title : this.dockDefOf(target.key, target.query).title;
-    const at = (where) => {
-      const pressed = open && (where === 'side') === this.dockBeside;
-      const place = where === 'side' ? 'beside the view' : 'below the view';
-      return {
-        label: where === 'side' ? 'Dock beside' : 'Dock below',
-        icon: where === 'side' ? 'ph-square-split-horizontal' : 'ph-square-split-vertical',
-        pressed,
-        title: pressed ? 'Close the ' + t + ' dock' : (open ? 'Move the ' + t + ' dock ' : 'Dock ' + t + ' ') + place,
-        run: () => pressed ? this.setDock('') : open ? this.setDock(this.dock, where) : this.dockShowing(where),
-      };
-    };
-    return {
-      label: open ? 'Undock' : 'Dock',
-      icon: open ? 'ph-x-square' : 'ph-columns',
-      title: open ? 'Close the ' + t + ' dock' : 'Dock ' + t + ' beside or below the view',
-      run: () => open ? this.setDock('') : this.dockShowing(),
-      buttons: [...(this._dockRoom ? [at('side')] : []), at('below')],
-    };
-  },
-
-  // WHAT A DOCK OPENS ON. Until 2026-12-06 the Dock row always docked
-  // Front, and the owner asked for it "not [to] default to Front"; a dock
-  // that repeats the main view is no use either. So: the floor panel's view
-  // while the panel is up on one that can dock (Front, Recent), which then
-  // moves into the dock and the panel goes down; else the view the panel
-  // showed last, if it can dock; else Front. The main view never docks from
-  // here (a drag onto the dock's zones can still dock any view), and neither
-  // sidebar has a view of its own to offer: the app's sidebar is navigation
-  // for the main view, and the launcher's tabs have no body that mounts in
-  // the dock.
-  DOCK_OF_FLOOR: { new: 'recent' },
-  get dockTarget(){
-    const fab = this._fabData();
-    const as = (k) => this.DOCK_OF_FLOOR[k] || k;
-    const now = fab && as(fab.bottom), last = fab && as(fab.bottomLast);
-    if (now && this.DOCKS[now]) return { key: now, query: '', floor: true };
-    if (last && this.DOCKS[last]) return { key: last, query: '' };
-    return { key: 'front', query: '' };
-  },
-  dockShowing(at){
-    const t = this.dockTarget;
-    this.setDock(t.key, at, t.query);
-    if (t.floor && this.dock === t.key) this._fabData()?.closeFloor();
-  },
+  // No Dock row in the launcher's long-press menu since 2026-12-08 (the
+  // owner's change): a view docks by a drag of its header tab, or of a tab
+  // inside it, onto the dock's zones (viewDragStart, tabDragStart), and any
+  // DOCKS row or view by its ?dock= address (readDockParams). The dock's
+  // header closes it.
   // The dock header's one line: the docked view's name, and the tab it is
   // on where a framed view reports one (dockFrameMoved), as "Map · Reach".
   get dockLabel(){
@@ -10431,9 +10382,8 @@ function app(){ return {
   //
   // Front and Recent are the rows. Their bodies are fab.js's FRONT_BODY and
   // PAGES_BODY, bound to the launcher's state, so the launcher's Front
-  // sections and its New page read the same rows. The floor panel's New
-  // page docks as Recent (DOCK_OF_FLOOR). The Dock row docks what is showing
-  // (dockTarget). Opening or
+  // sections and its New page read the same rows. Each opens by its address,
+  // ?dock=front or ?dock=recent. Opening or
   // closing the dock replaces the history entry, as setHeader does, so Back
   // returns to the previous view.
   //
