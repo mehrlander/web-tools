@@ -29,7 +29,7 @@ const wide = (on) => {
   return () => { window.matchMedia = mm; };
 };
 
-test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens the panel on its first subject', async () => {
+test('the sidebar has no floor panel footer; opening the panel lands on its first subject', async () => {
   for (const isWide of [false, true]) {
     const restore = wide(isWide);
     const { d, host } = await mountFab();
@@ -38,9 +38,7 @@ test('the sidebar has no floor panel footer; the tap ring\'s floor circle opens 
       assert.equal(d.open, true);
       assert.equal(host.querySelector('[data-fab-footer]'), null, 'the footer is gone');
       d.close(); await tick(3);
-      d.openRadial(); await tick(3);
-      host.querySelector('[data-fab-radial-item="floor"]').click(); await tick(3);
-      assert.equal(d.radial, false, 'the ring puts itself away');
+      d.openPanel(); await tick(3);
       assert.equal(d.bottom, 'new', 'it opens on the first subject, New');
       assert.equal(d.open, false);
       const panel = host.querySelector('[data-fab-bottom]');
@@ -71,7 +69,7 @@ test('the New pill carries no New-badge review chip and no count of waiting head
   } finally { host.remove(); delete window.__app; }
 });
 
-test('the bar names the subjects as pills, and the gear opens the tools under it', async () => {
+test('the bar names the subjects as pills, and the footer carries the tools, Peek always among them', async () => {
   const { d, host } = await mountFab();
   try {
     d.openFloor('calls'); await tick(3);
@@ -83,26 +81,32 @@ test('the bar names the subjects as pills, and the gear opens the tools under it
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
-    const tools = host.querySelector('[data-fab-floor-tools]');
-    assert.equal(tools.style.display, 'none', 'the tools are put away');
-    head.querySelector('[data-fab-floor-gear]').click(); await tick(2);
-    await new Promise(r => window.setTimeout(r, 20));
-    assert.notEqual(tools.style.display, 'none', 'the gear brings them out');
+    // The owner, 2026-12-08: a footer replaced the gear and its subheader.
+    assert.equal(head.querySelector('[data-fab-floor-gear]'), null, 'no gear on the bar');
+    assert.equal(host.querySelector('[data-fab-floor-tools]'), null, 'and no subheader');
+    const tools = host.querySelector('[data-fab-floor-footer]');
+    assert.equal(tools.parentElement, host.querySelector('[data-fab-bottom]'), 'the footer is the panel\'s own row');
+    assert.equal(tools.parentElement.lastElementChild, tools, 'at its bottom');
+    assert.notEqual(tools.style.display, 'none', 'and shows with a subject open');
     assert.equal([...tools.querySelectorAll('[role="tab"]')].map(b => b.getAttribute('aria-label')).join(), 'Console,Probe,Notes,Peek');
+    const peek = tools.querySelector('[data-fab-bottom-peek]');
+    assert.equal(d.peekHosted, false);
+    assert.notEqual(peek.style.display, 'none', 'Peek is offered before it has ever run');
+    let peeked = 0; const was = d.openPeek; d.openPeek = () => { peeked++; };
+    peek.click(); await tick(2);
+    d.openPeek = was;
+    assert.equal(peeked, 1, 'and its button starts Peek');
     tools.querySelector('[data-fab-bottom-console]').click(); await tick(2);
     assert.equal(d.bottom, 'console');
     assert.equal(tools.querySelector('[data-fab-bottom-console]').getAttribute('aria-selected'), 'true', 'the tool showing is marked');
-    assert.match(head.querySelector('[data-fab-floor-gear]').className, /!bg-blue-50/, 'and so is the gear');
     d.noteLoaded = true; d.notesList = [{ text: 'a' }, { text: 'b' }]; await tick(2);
     assert.equal(tools.querySelector('[data-fab-notes-count]').textContent, '2', 'the Notes tool counts the page\'s notes');
     d.openFloor('topics'); await tick(2);
-    assert.equal(d.floorTools, false, 'a subject puts the tools away');
-    d.openFloor('probe'); d.closeFloor(); await tick(2);
+    assert.notEqual(tools.style.display, 'none', 'a subject keeps the footer');
     d.openFloor('console'); await tick(2);
-    assert.equal(d.floorTools, true, 'a tool opened any way brings its row');
     d.closeFloor(); await tick(2);
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'console', 'the ring\'s floor circle reopens the view shown last');
+    assert.equal(d.bottom, 'console', 'a drag into the bottom zone reopens the view shown last');
     d.bottomLast = ''; d.closeFloor(); await tick(2); d.bottomLast = '';
     d.openPanel(); await tick(2);
     assert.equal(d.bottom, 'new', 'or the first subject, when none has shown');
