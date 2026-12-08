@@ -81,7 +81,8 @@ test('the launcher raises two drop ears that light under the pointer', async () 
     await until(() => launcher().getAttribute('data-fab-drop') === 'info');
     assert.equal(launcher().getAttribute('data-fab-drop'), 'info', 'the disc opens the reception card');
     assert.equal(hint(), null, 'no text hint beside the launcher');
-    assert.ok(!shown(ear('stage')), 'the ears stay down until the pointer reaches the launcher');
+    assert.equal(launcher().getAttribute('title'), null, 'and no tooltip text on the launcher');
+    assert.ok(!shown(ear('stage')), 'a launcher that stays home keeps the ears down until the pointer reaches it');
     launcher().dispatchEvent(new window.Event('dragenter', { bubbles: true, cancelable: true }));
     await until(() => ['open', 'stage'].every(k => shown(ear(k))));
     assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'two ears');
@@ -298,6 +299,10 @@ test('a link drag carries the launcher to the centre and back', async () => {
     announce(true);
     await until(() => shift() !== rest);
     assert.equal(shift(), `translate(${c.x + W / 2 - (W - 52)}px,${c.yShown + H / 2 - (H - 52)}px)`, 'centred on the viewport');
+    const ear = (k) => host.querySelector(`[data-fab-drop-wheel] [data-fab-drop="${k}"]`);
+    const shown = (el) => !!el && el.style.display !== 'none';
+    await until(() => ['stage', 'open'].every(k => shown(ear(k))));
+    assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'centred, the ears are up before the pointer reaches the launcher');
     assert.match(wrap.className, /transition-transform/);
     assert.match(wrap.className, /motion-reduce:transition-none/, 'reduced motion jumps');
     c.readDropDir();
@@ -305,6 +310,8 @@ test('a link drag carries the launcher to the centre and back', async () => {
     announce(true, true);
     await until(() => shift() === rest);
     assert.equal(shift(), rest, 'a page zone that takes the drag sends it home');
+    await until(() => !shown(ear('stage')));
+    assert.ok(!shown(ear('stage')), 'and lowers the ears');
     announce(true, false);
     await until(() => shift() !== rest);
     announce(false);
