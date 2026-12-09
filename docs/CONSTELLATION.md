@@ -44,6 +44,6 @@ A process organizes recurring work: what starts or paces it, the steps it follow
 
 A program is a process with its own folder, declared under `programs` in web-tools-private's `.web-tools.json`. Its `README.md` is the charter: governed files, Processes table, and each sub-process's steps (as in the [Sessions charter](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)). One standing session runs the program. A sub-process that accumulates material can take its own subfolder.
 
-The charter's Plots table lists the program's plots, one level under the program. Each plot is a row naming one part of the program's work and the files that part covers, such as the Testing program's Coverage and Venues. A process, listed in the Processes table, is a recurring duty that serves the plots.
+The charter's Plots table lists the program's plots, one level under the program. Each plot is a row naming one part of the program's work and the files that part covers, such as Coverage and Venues in the [Testing charter](https://mehrlander.github.io/web-tools/app/?view=program&program=testing). A process, listed in the Processes table, is recurring work that serves the plots.
 
 Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.
