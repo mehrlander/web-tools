@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -40,6 +40,52 @@ const fixture = () => {
   return root;
 };
 const at = (root, ...args) => execFileSync('python3', [script, '--root', root, ...args], { encoding: 'utf8' }).replace(/\r\n/g, '\n');
+
+test('implicit CLI discovery agrees with the hook from container roots, main and task checkouts', () => {
+  const estate = mkdtempSync(path.join(os.tmpdir(), 'inquiry-check-layout-'));
+  const store = path.join(estate, 'web-tools-private', 'main');
+  const dir = path.join(store, 'tracker', 'inquiries');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'layout-aaaaaa.md'), record('layout-aaaaaa', 'open', 'session_09Other', '2026-12-01')
+    .replace('Next: the lead takes it up.', 'Next: the Fixture standing session lands it.'));
+  writeFileSync(path.join(store, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'fixture', session: 'session_08Fixture' }] }));
+  const main = path.join(estate, 'web-tools', 'main');
+  mkdirSync(main, { recursive: true });
+  execFileSync('git', ['init', '--quiet', main]);
+  const task = path.join(estate, 'web-tools', 'worktrees', 'trial');
+  mkdirSync(task, { recursive: true });
+  execFileSync('git', ['init', '--quiet', task]);
+  for (const cwd of [estate, main, task]) {
+    const rows = JSON.parse(execFileSync('python3', [script, '--json', 'pending', 'cse_08Fixture'], {
+      cwd, encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: '' },
+    }));
+    assert.deepEqual(rows.next.map(row => row.id), ['layout-aaaaaa'], cwd);
+  }
+  const explicit = JSON.parse(execFileSync('python3', [script, '--root', store, '--json', 'pending', 'cse_08Fixture'], {
+    encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: '' },
+  }));
+  assert.deepEqual(explicit.next.map(row => row.id), ['layout-aaaaaa'], '--root also supplies private program declarations');
+});
+
+test('current private program sessions take precedence over stale public declarations', () => {
+  const estate = mkdtempSync(path.join(os.tmpdir(), 'inquiry-check-program-move-'));
+  const publicRoot = path.join(estate, 'web-tools');
+  const checker = path.join(publicRoot, 'skills', 'inquiries', 'inquiry_check.py');
+  mkdirSync(path.dirname(checker), { recursive: true });
+  writeFileSync(checker, readFileSync(script));
+  writeFileSync(path.join(publicRoot, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'fixture', session: 'session_01Old' }] }));
+  const store = path.join(estate, 'web-tools-private', 'main');
+  const dir = path.join(store, 'tracker', 'inquiries');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'current-aaaaaa.md'), record('current-aaaaaa', 'open', 'session_09Other', '2026-12-01')
+    .replace('Next: the lead takes it up.', 'Next: the Fixture standing session lands it.'));
+  writeFileSync(path.join(store, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'fixture', session: 'session_08Current' }] }));
+  const read = session => JSON.parse(execFileSync('python3', [checker, '--root', store, '--json', 'pending', session], {
+    cwd: publicRoot, encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: '' },
+  }));
+  assert.deepEqual(read('cse_08Current').next.map(row => row.id), ['current-aaaaaa']);
+  assert.deepEqual(read('cse_01Old').next, []);
+});
 
 test('state --offline reads every record and names only known records', () => {
   const root = fixture();

@@ -67,21 +67,53 @@ PATH = re.compile(r"`([\w./-]+/[\w.-]+)`|github\.com/mehrlander/[\w.-]+/blob/[^/
 DATE = re.compile(r"^- (\d{4}-\d{2}-\d{2})")
 
 
+def tracker_checkouts(root):
+    """Inquiry stores beside a checkout or under an estate, without walking its contents.
+
+    Git boundaries distinguish a container's main and worktrees/<task> from
+    folders with those names inside a checkout. Installed skills have no
+    dependency on the public repository's Python helpers.
+    """
+    root = Path(root).resolve()
+    boundary = next((p for p in (root, *root.parents) if (p / ".git").exists()), None)
+    estate = root
+    if boundary:
+        container = (boundary.parent.parent if boundary.parent.name == "worktrees"
+                     else boundary.parent if boundary.name == "main" else None)
+        if container and not any((p / ".git").exists() for p in (container, *container.parents)):
+            estate = container.parent
+        else:
+            estate = boundary.parent
+    # Select one private store by the estate's checkout order. Retained public
+    # trackers and independent legacy clones must not duplicate current work.
+    for parent in dict.fromkeys((estate, root.parent)):
+        private = parent / "web-tools-private"
+        choices = ([] if (private / ".git").exists() else [private / "main"])
+        choices.extend((parent / "web-tools-private-main", private))
+        for candidate in choices:
+            if (candidate / "tracker" / "inquiries").is_dir():
+                return [candidate.resolve()]
+    cands = [root]
+    try:
+        children = sorted(p for p in root.iterdir() if p.is_dir() and not p.is_symlink()
+                          and p.name not in ("_archive", "archive", "worktrees")
+                          and not p.name.startswith(".workspace-migration-"))
+    except OSError:
+        children = []
+    for child in children:
+        if not (child / ".git").exists():
+            cands.append(child / "main")
+        cands.append(child)
+    return list(dict.fromkeys(p.resolve() for p in cands if (p / "tracker" / "inquiries").is_dir()))
+
+
 def root_dir(given):
     if given:
         return Path(given)
     r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     top = Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
-    if (top / "tracker" / "inquiries").is_dir():
-        return top
-    for cand in (
-        top.parent / "web-tools-private" / "main",
-        top.parent / "web-tools-private-main",
-        top.parent / "web-tools-private",
-    ):
-        if (cand / "tracker" / "inquiries").is_dir():
-            return cand
-    return top
+    found = tracker_checkouts(top)
+    return found[0] if found else top
 
 
 def parse(path):
@@ -334,23 +366,37 @@ SESSION_REF = re.compile(r"\b(?:session|cse)_([A-Za-z0-9]+)")
 THE_LEAD = re.compile(r"\b(?:the|its) lead\b(?!['’]s)", re.I)
 
 
-def programs(environ=None):
+def programs(environ=None, root=None):
     """The program declarations in web-tools' .web-tools.json, or [] where none can be read.
-    WEB_TOOLS_PROGRAMS names the file; otherwise the checkout holding this script, then the
-    plugin marketplace's copy, the file session-detail-caption.py reads."""
+    WEB_TOOLS_PROGRAMS names the file; otherwise the private inquiry store is authoritative,
+    with public checkout and plugin declarations filling missing legacy entries."""
     environ = environ if environ is not None else {}
     given = environ.get("WEB_TOOLS_PROGRAMS")
     paths = [Path(given).expanduser()] if given else [
         Path(__file__).resolve().parent.parent.parent / ".web-tools.json",
         MARKETPLACE_PROGRAMS.expanduser(),
     ]
+    if not given:
+        base = root or environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()
+        # Programs moved to the private store. A stale plugin must not replace
+        # the current standing session with its older declaration.
+        paths = [repo / ".web-tools.json" for repo in tracker_checkouts(base)] + paths
+    out, seen = [], set()
     for path in paths:
         try:
             found = json.loads(path.read_text(encoding="utf-8")).get("programs") or []
         except (OSError, ValueError, AttributeError):
             continue
-        return [p for p in found if isinstance(p, dict)]
-    return []
+        for program in found:
+            if not isinstance(program, dict):
+                continue
+            name = program.get("name")
+            if name and name in seen:
+                continue
+            if name:
+                seen.add(name)
+            out.append(program)
+    return out
 
 
 def program_of(session, progs):
@@ -511,7 +557,7 @@ def main():
         return
     today = date.fromisoformat(a.today) if a.today else date.today()
     if a.cmd == "pending":
-        rows = pending(recs, today, a.session, programs(os.environ))
+        rows = pending(recs, today, a.session, programs(os.environ, root))
         if a.json:
             print(json.dumps(rows, indent=1)); return
         for row in rows["drafts"]:
