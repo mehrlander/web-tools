@@ -157,14 +157,12 @@ test('large dependency groups keep a bounded sample and render file names and so
   }
 });
 
-test('last observed costs retain failed, selected and incomplete status at their actual venue and source', async () => {
+test('per-file costs keep their venue, and the suite cost points to the testing program\'s measure', async () => {
   window.TOKEN = 'fixture'; window.__app._authState = 'auth'; await settled();
   assert.equal(data.testObservedRun.source.checkout_sha, 'b'.repeat(40));
-  const summary = panel().querySelector('[data-test-observed-cost]').textContent;
-  assert.match(summary, /Selected run.*observations incomplete.*exit 1/);
-  assert.match(summary, /win32\/arm64.*Node 24\.22\.3/);
-  assert.match(summary, /Suite wall\s*5\.00 s/);
-  assert.match(summary, /Accumulated process elapsed\s*10\.00 s/);
+  assert.equal(panel().querySelector('[data-test-observed-cost]'), null);
+  assert.match(panel().querySelector('[data-test-cost-measure]').textContent, /Testing program, Measures/);
+  assert.match(panel().textContent, /win32\/arm64.*Node 24\.22\.3/);
   assert.equal(data.testObservationRows.find(row => row.path === a).cost_ms, 1200);
   assert.equal(data.testObservationRows.find(row => row.path === b).cost_ms, null);
   assert.ok(asked.filter(row => row.file === 'data/tests/latest.json' || row.file === capturePath)

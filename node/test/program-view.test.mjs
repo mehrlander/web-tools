@@ -1172,3 +1172,44 @@ test('a cross-repo tracker and a panel repo read from the named repository', asy
     window.GH.prototype.get = origGet;
   }
 });
+
+test('a measure with per-day figures and a latest run draws a bar a day and the run beside it', async () => {
+  const m = 'owner/private@background:data/tests/daily.json';
+  data.measureData[m] = { state: 'ok', authed: true, data: {
+    generated: '2026-11-26T10:00:00Z', outcomes: { passed: 'Passed', failed: 'Failed' },
+    values: { wall_s: 'Median suite wall time (s)', files: 'Median test files' },
+    days: [{ day: '2026-11-23', runs: { passed: 2, failed: 1 }, values: { wall_s: 400, files: 470 } },
+      { day: '2026-11-25', runs: { passed: 1 }, values: { wall_s: 200, files: 480 } }],
+    latest: { title: 'Latest full run', at: '2026-11-25T10:00:00Z', path: 'data/tests/runs/2026-11/9-1.json',
+      rows: [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']] },
+    summary: { columns: ['Day', 'Median test files', 'Full runs', 'Passed', 'Failed'] } } };
+  const v = data.measureView(m), plain = x => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(v.cats.map(c => c.key)), ['passed', 'failed']);
+  assert.equal(v.unit, 'full runs');
+  assert.equal(data.measureMarkOf(m), 'passed');
+  assert.deepEqual(plain(data.measureWeeks(m).map(w => w.n)), [4], 'runs count by week, both days in one');
+  assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
+    [['2026-11-23', 400, 100], ['2026-11-24', null, 0], ['2026-11-25', 200, 50]], 'every day, a missing one empty');
+  data.measureValue[m] = 'files';
+  assert.equal(data.measureDays(m)[2].label, '480');
+  assert.equal(data.measureDayLast(m, 'wall_s'), '200');
+  assert.deepEqual(plain(v.latest.rows), [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']]);
+  delete data.measureData[m]; delete data.measureValue[m];
+});
+
+// A figure tab (programs[].figures): parsed with the declaration, a tab of its
+// own after Measures, and its rows read as Diagram.flow takes them.
+test('a declared figure is a tab, and its rows become a flow with owners, tones and dashes', () => {
+  const [p] = window.Programs.rows([{ repo: 'mehrlander/x', config: { programs: [{ name: 'x', path: 'programs/x', icon: 'ph-gauge', figures: [
+    { key: 'gemini', label: 'Gemini', nodes: 'programs/x/jobs.csv', edges: 'programs/x/edges.csv', caption: 'One line.' },
+    { key: 'areas', nodes: 'a.csv', edges: 'b.csv' }, { key: 'bad', nodes: '../up.csv', edges: 'b.csv' }] }] } }]);
+  assert.deepEqual(p.figures.map(f => [f.key, f.label, f.icon]), [['gemini', 'Gemini', 'ph-flow-arrow']], 'a built-in key and a climbing path are dropped');
+  const f = window.Programs.flowOf([
+    { id: 'a', label: 'A', script: 'o/r:tools/a.py', trigger: 'by hand', engine: 'none', owner: 'sessions', confirmed: 'no' },
+    { id: 'b', label: 'B', script: 'o/r:tools/b.py', engine: 'gemini', owner: 'discovery', confirmed: 'yes' },
+    { id: '', label: 'no id' }],
+    [{ from: 'a', to: 'b', via: 'records', confirmed: 'no' }, { from: 'b', to: '' }], { sessions: 'Sessions', discovery: 'Discovery' }, 'sessions');
+  assert.deepEqual(f.nodes.map(n => [n.key, n.sub, n.tone, n.lines.join('|')]),
+    [['a', 'a.py', 'ghost', 'by hand'], ['b', 'b.py', 'primary', 'Owner: Discovery']], 'the owner is named only where it is another program');
+  assert.equal(JSON.stringify(f.edges), JSON.stringify([{ from: 'a', to: 'b', dashed: true }]));
+});

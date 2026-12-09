@@ -1,6 +1,6 @@
 # The FAB
 
-The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap opens a radial ring of four circles, from its bottom end to its top: Floor panel, Paste, Note, and Arrow pad; pages add items via a `menu` row with `place: 'radial'`. A second tap opens the sidebar; tapping while the sidebar or floor panel is open closes it; dragging to the bottom or right edge zone toggles the floor panel or sidebar, and corner releases hide or raise the arrow pad. The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
+The FAB is the draggable floating button every page and app view carries ([`lib/alpineComponents/fab.js`](../lib/alpineComponents/fab.js)). A tap opens a radial ring of surfaces: Sidebar, Floor panel, Hide, [Peek](../lib/kits/peek.js), Probe, and Arrow pad; pages add items via a `menu` row with `place: 'radial'`. A second tap opens the sidebar; tapping while the sidebar or floor panel is open closes it; dragging to the bottom or right edge zone toggles the floor panel or sidebar, and corner releases hide or raise the arrow pad. The off-site FAB has its own account in [`userscripts/README.md`](../userscripts/README.md).
 
 ## What the FAB says
 
@@ -73,11 +73,7 @@ A take menu sits under the render tab in every context the FAB sidebar appears i
 
 ## The floor panel
 
-A bottom panel leaves the page above it in view, with five swipeable pages (**New**, **Branches**, **Calls**, **Topics**, and **Standing** for [`pages/standing.html`](../pages/standing.html)) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
-
-**New** lists the pages and app views that an open PR or a recently merged PR changed, one row each. The rows run newest first, under Today / Yesterday / This week / Earlier. Each row carries its PR's one-line summary. A row opens the PR's [walkthrough](../skills/look-markers/SKILL.md) of the change where the PR has one. Recently merged means merged in the last 14 days.
-
-**Calls** lists the open [user calls](../skills/user-calls/SKILL.md), the questions sessions put to the owner. A documentation call asks the owner to approve an edit to a document. Calls also lists the documentation calls whose edit landed in the last 14 days.
+A bottom panel leaves the page above it in view, with swipeable pages (**New** for open and 14-day merged PR pages, **Branches**, **Calls** for open and 14-day landed calls, **Topics**, **Standing** for [`pages/standing.html`](../pages/standing.html), **Finds**, **Questions**, and **Stage**) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
 
 ## Other controls
 

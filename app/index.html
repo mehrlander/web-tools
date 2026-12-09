@@ -1049,11 +1049,52 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          height rather than floating over it (lib/alpineComponents/quick-find.js,
          the `finder` store). -->
     <div class="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-3" x-show="!$store.finder?.open">
-      <!-- Estate-context sidebar. Two repo-sourced sections, both token-gated
-           (empty and hidden when unauthed): the Repos index on top, then the
+      <!-- Estate-context sidebar. Its repo-sourced sections are token-gated
+           (empty and hidden when unauthed): Programs on top, then the Repos index, then the
            app views. The app views also ride in the header now, behind the
            hairline; the copy stays here because the header nav scrolls on a
            narrow phone and this list does not. -->
+
+      <!-- PROGRAMS, first, above the repos (owner, 2026-12-08: the owner opens programs often and browses repos rarely): every declared program
+           (lib/alpineComponents/program.js reads the declarations, for the
+           Map's Programs list and the Program view too), the hub's first. A row
+           is the project row's shape: the program's own icon drawn in its own
+           colour, its label (and its repository where that is not the hub),
+           and its folder on GitHub, whose peek is the charter. The name opens
+           the Program view; the header's icon opens the Map's Programs tab,
+           where every program compares with the others. Signed out the config
+           cache is not read, so the hub's own programs stand alone. -->
+      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs>
+        <div class="flex items-center gap-1.5 px-2 pb-0.5">
+          <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
+          <div class="grow"></div>
+          <button @click="goMap('programs')" data-title-tip="Compare them in the Map's Programs tab"
+                  class="text-base-content/30 hover:text-primary transition-colors">
+            <i class="ph ph-gauge text-base leading-none"></i></button>
+        </div>
+        <template x-for="p in sidebarPrograms" :key="p.key">
+          <div class="flex items-center rounded-lg transition-colors hover:bg-base-200" :data-sidebar-program="p.name"
+               :class="sidebarProgramKey===p.key && 'bg-primary/10'">
+            <button @click="goProgram(p.name)" :data-title-tip="p.repo + ': ' + (p.path || p.name)"
+                    class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
+                    :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
+              <span class="flex size-4 shrink-0 items-center justify-center">
+                <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
+                <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
+              <span class="truncate" x-text="p.label"></span>
+              <span x-show="p.repo !== DEFAULT_REPO" x-cloak class="min-w-0 truncate font-mono text-sm font-normal text-base-content/40" x-text="p.repo.split('/').pop()"></span>
+            </button>
+            <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
+               target="_blank" rel="noopener" @click.stop
+               :data-title-tip="p.path + ' on GitHub'"
+               class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
+              <i class="ph ph-github-logo text-base leading-none"></i></a>
+          </div>
+        </template>
+      </div>
+
+      <div class="border-t border-base-200"
+           x-show="estateCtx && estateRepos.length && sidebarPrograms.length"></div>
 
       <!-- Repos: a compact index of the estate members (repos declaring
            estate:true in their OWN config), grouped and ordered like the Repos
@@ -1226,47 +1267,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 </div>
               </div>
             </template>
-          </div>
-        </template>
-      </div>
-
-      <div class="border-t border-base-200"
-           x-show="estateCtx && estateRepos.length && sidebarPrograms.length"></div>
-
-      <!-- PROGRAMS, after the repos and their projects: every declared program
-           (lib/alpineComponents/program.js reads the declarations, for the
-           Map's Programs list and the Program view too), the hub's first. A row
-           is the project row's shape: the program's own icon drawn in its own
-           colour, its label (and its repository where that is not the hub),
-           and its folder on GitHub, whose peek is the charter. The name opens
-           the Program view; the header's icon opens the Map's Programs tab,
-           where every program compares with the others. Signed out the config
-           cache is not read, so the hub's own programs stand alone. -->
-      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs>
-        <div class="flex items-center gap-1.5 px-2 pb-0.5">
-          <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
-          <div class="grow"></div>
-          <button @click="goMap('programs')" data-title-tip="Compare them in the Map's Programs tab"
-                  class="text-base-content/30 hover:text-primary transition-colors">
-            <i class="ph ph-gauge text-base leading-none"></i></button>
-        </div>
-        <template x-for="p in sidebarPrograms" :key="p.key">
-          <div class="flex items-center rounded-lg transition-colors hover:bg-base-200" :data-sidebar-program="p.name"
-               :class="sidebarProgramKey===p.key && 'bg-primary/10'">
-            <button @click="goProgram(p.name)" :data-title-tip="p.repo + ': ' + (p.path || p.name)"
-                    class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
-                    :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
-              <span class="flex size-4 shrink-0 items-center justify-center">
-                <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
-                <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
-              <span class="truncate" x-text="p.label"></span>
-              <span x-show="p.repo !== DEFAULT_REPO" x-cloak class="min-w-0 truncate font-mono text-sm font-normal text-base-content/40" x-text="p.repo.split('/').pop()"></span>
-            </button>
-            <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
-               target="_blank" rel="noopener" @click.stop
-               :data-title-tip="p.path + ' on GitHub'"
-               class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-              <i class="ph ph-github-logo text-base leading-none"></i></a>
           </div>
         </template>
       </div>
@@ -2526,11 +2526,35 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          selected one, a held Markdown document with its edits and Approve,
          any other read only. Held is a filter in the list's toolbar, on by
          default while anything is held, in place of the Held and Documents
-         tabs (owner, 2026-12-06). It does not scroll, as Calls does not. -->
-    <div x-show="view==='docs'" data-pane="docs" class="h-full overflow-hidden">
+         tabs (owner, 2026-12-06). It does not scroll, as Calls does not.
+         Above it, one row of small pills: Documents, the list, and the
+         sections that were the Map's Docs group until 2026-12-08 (inquiry
+         doc-release-u24wev, phase 3), each drawn by the Map component pinned
+         to them, map({ host: 'docs' }), in a pane that scrolls. -->
+    <div x-show="view==='docs'" data-pane="docs" class="h-full flex flex-col overflow-hidden">
       <template x-if="docsSeen">
-        <div class="h-full px-4 pt-3 pb-3 lg:p-6" data-docs-held>
+        <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
+          <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
+               role="tablist" aria-label="Docs sections" data-docs-sections data-slot="frame:tabs">
+            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
+              <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
+                      class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
+                      :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
+                <i class="ph text-base" :class="s.i"></i><span x-text="s.n"></span></button>
+            </template>
+          </div>
+        </div>
+      </template>
+      <template x-if="docsSeen">
+        <div x-show="!docsTab" class="flex-1 min-h-0 px-4 pt-2 pb-3 lg:px-6 lg:pb-6" data-docs-held>
           <div x-data="waiting({ mode: 'docs' })" class="h-full"></div>
+        </div>
+      </template>
+      <template x-if="docsSectionSeen">
+        <div x-show="docsTab" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
+          <div class="mx-auto px-4 lg:px-6 pt-2 pb-8 !max-w-none">
+            <div x-data="map({ host: 'docs' })"></div>
+          </div>
         </div>
       </template>
     </div>
@@ -2795,10 +2819,11 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // ?tab= param before the component mounts. A tab shares its key with the
 // subview it lands on; every other address is a subview and keeps the key it
 // was first published at, so an old ?tab= link still lands where it pointed.
-// The Docs group lands on Growth: its Inventory, once ?tab=docs, is the Docs
-// view's Documents tab since 2026-12-06, and parseUrl sends the old address there.
-const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'growth', 'data', 'watch'];
-const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'policy', 'themes', 'glossary', 'comments', 'categories', 'registries', 'relations', 'attributes', 'public', 'names'];
+// The Map's Docs group left for the Docs view on 2026-12-08 (DOCS_SECTIONS),
+// as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
+// Map address for any of them to the Docs view.
+const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
+const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -2821,6 +2846,12 @@ const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool' };
 // The Docs view's tabs until its one list (2026-12-06), each now read as a
 // Held pick: held keeps the default, documents shows every document.
 const DOCS_TABS = ['held', 'documents'];
+// The Docs view's sections beside its list: the Map's Docs group until
+// 2026-12-08 (inquiry doc-release-u24wev, phase 3), each a section of the Map
+// component mounted in the Docs view (map({ host: 'docs' })) under its Map
+// key, so &tab= and the sub-addresses in MAP_CTX_TAB (growthrepo, h, about)
+// read as they did. The list is the view's home and has no section key.
+const DOCS_SECTIONS = ['growth', 'policy', 'themes', 'glossary', 'comments', 'categories'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
 const CALLS_TABS = ['decision', 'merge', 'other'];
@@ -2830,6 +2861,9 @@ const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress
 // The Talk tab was the Notes tab until 2026-11-30; an older address still
 // names it so, and opens Talk.
 const programTabOf = tab => tab === 'notes' ? 'talk' : tab;
+// A figure a program declares (programs[].figures) is a tab of its own, keyed
+// by the figure's key; program.js knows the keys it has read (Programs.figureTab).
+const programTabOk = tab => PROGRAM_TABS.includes(tab) || !!window.Programs?.figureTab?.(tab);
 const mapCtxOf = get => Object.fromEntries(Object.keys(MAP_CTX_TAB).map(k => [k, get(k) || '']));
 // The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,
 // ping, note) or a created list's file name without .json, which is the
@@ -3146,12 +3180,13 @@ function app(){ return {
   waitingTab: '', // the Calls view's tab: decision (the default), merge or other
   waitingSession: '', // the Calls view's session filter: a short session id, or none
   waitingGroup: '', // the Calls view's grouping in the address: 'inquiry' (calls by inquiry); '' is the kind tabs
-  // The Docs view (?view=docs): its tab (DOCS_TABS), each tab mounted on its
-  // first visit and kept, and the Held tab's own call, session filter and
+  // The Docs view (?view=docs): its section (DOCS_SECTIONS, '' for the list),
+  // the sections' Map component mounted on the first visit to one and kept
+  // (docsSectionSeen), and the list's own call, session filter and
   // grouping (the Docs list's, in kits/list-facets.js's form: folder,
   // branch,folder, none; '' leaves it to the browser's last choice). Kept
   // apart from Calls' so a call picked in one view does not move the other.
-  docsSeen: false, docsTab: 'held',
+  docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS,
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
@@ -7203,11 +7238,25 @@ function app(){ return {
     // Docs: documentation in two tabs (`tab`, DOCS_TABS). Held, the default,
     // is the documentation calls with the selected one's form, its call in
     // view as `item`, `session` and the Docs list's `group`; Documents is the
-    // documents inventory, its marked document as `doc`.
+    // documents inventory, its marked document as `doc`. A section from the
+    // Map's old Docs group (DOCS_SECTIONS) is `tab` with its own sub-address
+    // keys (MAP_CTX_TAB), and stamps nothing of the list's.
     { key: 'docs',
-      open(u){ this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
-                                         picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } }); },
+      open(u){
+        if (DOCS_SECTIONS.includes(u.tab)) {
+          for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
+          return this.goDocs(u.tab);
+        }
+        this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
+                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } });
+      },
       stamp(p){
+        if (DOCS_SECTIONS.includes(this.docsTab)) {
+          p.set('tab', this.docsTab);
+          for (const [k, tab] of Object.entries(MAP_CTX_TAB))
+            if (tab === this.docsTab && this.mapCtx[k]) p.set(k, this.mapCtx[k]);
+          return;
+        }
         if (this.docsGroup) p.set('group', this.docsGroup);
         if (this.docsCall) p.set('item', this.docsCall);
         if (this.docsSession) p.set('session', this.docsSession);
@@ -7441,6 +7490,11 @@ function app(){ return {
       if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'docs'); p.set('tab', 'held'); }
     }
     if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
+    // The Map's Docs group (Growth, Policy, Themes, Glossary, Comments,
+    // Categories) left for the Docs view on 2026-12-08, keeping its keys: the
+    // same &tab= and the sub-addresses MAP_CTX_TAB gives each (growthrepo, h,
+    // about). The group's tab, Docs, was ?view=map&tab=growth.
+    if (p.get('view') === 'map' && DOCS_SECTIONS.includes(p.get('tab'))) p.set('view', 'docs');
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
              // A row to land on in the file: ?col=<header>&row=<value>. Every
@@ -8120,6 +8174,8 @@ function app(){ return {
   // authoritative, so an absent one means the default. Anything unrecognized
   // falls back rather than leaving every section hidden.
   goMap(tab){
+    // A section that left for the Docs view (DOCS_SECTIONS) opens there.
+    if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
     if (tab !== undefined) this.mapTab = MAP_ROUTES.includes(tab) ? tab : MAP_HOME;
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
   },
@@ -8129,7 +8185,7 @@ function app(){ return {
   // address once at its init; a first mount reads the stamped address.
   goPolicy(id){
     this.mapCtx = { ...this.mapCtx, h: id || '' };
-    this.goMap('policy');
+    this.goDocs('policy');
     document.dispatchEvent(new CustomEvent('web-tools:open-policy', { detail: { id: id || '' } }));
   },
   // One skill, agent, document or script on its Map tab
@@ -8148,6 +8204,7 @@ function app(){ return {
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
   goMapTab(tab){
+    if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
     if (!MAP_ROUTES.includes(tab) || tab === this.mapTab) return;
     this.mapTab = tab; this.syncUrl();
   },
@@ -8230,7 +8287,17 @@ function app(){ return {
   // the Documents tab's key, a hub path or owner/repo:path, selects that
   // document. opts.session (a short session id, '' for none) and opts.group
   // (the Docs list's grouping) as goWaiting takes them.
+  //
+  // A tab in DOCS_SECTIONS opens that section instead of the list (the Map's
+  // Docs group, moved 2026-12-08), and any other tab given opens the list;
+  // no tab, as the nav's call, keeps the section or list in view.
   goDocs(tab, opts = {}){
+    if (DOCS_SECTIONS.includes(tab)) {
+      this.docsTab = tab; this.docsSectionSeen = true;
+      this.docsSeen = true; this.view = 'docs'; this.syncUrl();
+      return;
+    }
+    if (tab !== undefined) this.docsTab = '';
     const picks = { ...this.docsPicks };
     if (tab === 'documents') picks.held = 'all';
     else if (tab === 'held') picks.held = '';
@@ -8640,7 +8707,7 @@ function app(){ return {
     if (this.programName && n !== this.programName) { this.programBoard = ''; this.programPick = ''; }
     this.programName = n;
     tab = programTabOf(tab);
-    this.programTab = PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
+    this.programTab = programTabOk(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = !this.programTab && area ? String(area) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
   },
@@ -8655,7 +8722,7 @@ function app(){ return {
   // tabs. A tab leaves the picked area behind, as the address does.
   goProgramTab(tab){
     tab = programTabOf(tab);
-    if (!PROGRAM_TABS.includes(tab)) return;
+    if (!programTabOk(tab)) return;
     const next = tab === PROGRAM_TABS[0] ? '' : tab;
     if (next !== this.programTab) this.programArea = '';
     this.programTab = next;
@@ -9069,21 +9136,39 @@ function app(){ return {
       if (this.dragIsLink(e.dataTransfer)) {
         const how = this.fabDropChoice(e.target);
         if (!how) { this.missedLinkDrop(); return; }
-        await this.takeAppDrop(e.dataTransfer, how);
+        await this.takeAppDrop(e.dataTransfer, how, { floor: true });
         return;
       }
-      await this.takeAppDrop(e.dataTransfer);
+      // A file or dragged text let go over the launcher stages onto the
+      // floor panel's Stage page rather than leaving for the Stage view.
+      await this.takeAppDrop(e.dataTransfer, 'open', { floor: !!e.target?.closest?.('[data-fab-wrap]') });
     });
     this.wireFrames();
   },
 
-  // What a drop on the app does, and `how` the FAB's wheel said to take a
-  // link (fabDropChoice). 'open', the default, is the link rules: a Web Tools
+  // What a drop on the app does, and `how` the FAB said to take a link
+  // (fabDropChoice). 'open', the default, is the link rules: a Web Tools
   // address opens here (tracker/inquiries/app-link-drop-jur75f.md), anything
   // else stages. 'stage' skips the rules, so even a Web Tools link stages.
-  // 'tab' opens the link in a new browser tab.
-  async takeAppDrop(dt, how = 'open'){
-    if (how === 'tab') { this.openDroppedInTab(dt); return; }
+  // 'info', the launcher's disc, opens the FAB's reception card in the floor
+  // panel with what the address alone says (LinkRoute.describe, over the
+  // same route 'open' would take), and the card's buttons come back here
+  // through takeDropped. 'page:<id>' hands the link to the page that
+  // declared that button (fab.js, deliverDrop). Both read the drop before
+  // any await, since a DataTransfer empties once its event ends. `floor`,
+  // set for a drop on the FAB, lands what stages on the floor panel's Stage
+  // page (fab.js, showStaged) and leaves the view where it is.
+  async takeAppDrop(dt, how = 'open', { floor = false } = {}){
+    if (how === 'info' || how.startsWith('page:')) {
+      const drop = this.dropRead(dt), fab = this._fabData();
+      if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) this.missedLinkDrop(); return; }
+      if (fab?.receiveDrop) {
+        const route = this.linkRoute(drop.uri, 'drop');
+        fab.receiveDrop({ ...drop, reading: window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null });
+        return;
+      }
+      how = 'open';
+    }
     const route = how === 'stage' ? null : this.droppedRoute(dt);
     if (route) { await this.openLinkRoute(route); return; }
     if (how !== 'stage') {
@@ -9095,6 +9180,8 @@ function app(){ return {
     }
     const added = await window.StageIntake.takeDrop(dt);
     if (!added.length) return;
+    const fab = floor ? this._fabData() : null;
+    if (fab?.showStaged) { fab.showStaged(added); return; }
     this.goStage();
     // One file opens on itself, since seeing it is the reason to drop it. A
     // batch lands and stays listed: a modal over a set nobody has seen listed
@@ -9283,29 +9370,18 @@ function app(){ return {
     this._linkDragQuiet = false;
     window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
-  // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher itself and each
-  // segment of its drop wheel carry `data-fab-drop` ('open', 'stage', 'tab');
-  // the wheel's backdrop carries it empty, a miss. Null off the FAB.
+  // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
+  // `data-fab-drop` 'info', its ears 'open' and 'stage', and a page's own
+  // ear 'page:<id>'; the hit area between the ears carries it empty, a miss.
+  // Null off the FAB.
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
     const how = el?.getAttribute?.('data-fab-drop') || '';
-    return ['open', 'stage', 'tab'].includes(how) ? how : null;
+    return ['info', 'open', 'stage'].includes(how) || /^page:[\w.-]{1,40}$/.test(how) ? how : null;
   },
   missedLinkDrop(){
     notify('Drop a link on the button to open or stage it', 'alert-info', 'arrow-square-in');
   },
-  // A NEW TAB FROM A DROP. A drop is not a user activation in the HTML
-  // spec's list (keydown, pointerdown, pointerup and touchend are), so a
-  // browser may block the window; the toast then hands over the link.
-  openDroppedInTab(dt){
-    const url = String(dt?.getData?.('text/uri-list') || '').split(/\r?\n/).map(l => l.trim()).find(l => l && !l.startsWith('#'))
-      || String(dt?.getData?.('text/plain') || '').trim();
-    if (!/^https?:\/\//i.test(url)) { this.missedLinkDrop(); return; }
-    const w = window.open(url, '_blank');
-    if (w) { try { w.opener = null; } catch (e) {} return; }
-    notify('The browser blocked the new tab: ' + url, 'alert-warning', 'warning');
-  },
-
   // A dragged link announces itself by type (text/uri-list), but its URL is
   // unreadable until release: a drag in flight exposes `types` and nothing
   // else, so a target can say a link is coming but not which.
@@ -9316,10 +9392,28 @@ function app(){ return {
   // (tracker/inquiries/app-link-drop-jur75f.md, question 7), and open its
   // answer here, the half only the shell can do. A link the rules do not
   // place resolves to null and stages, the safe direction for a guess.
-  linkRoute(text, gesture){
-    return window.LinkRoute?.resolve(text, { loc: location, hub: this.DEFAULT_REPO,
+  linkContext(gesture){
+    return { loc: location, hub: this.DEFAULT_REPO,
       appViews: this.appViews || [], estate: (this.estateRepos || []).map(r => r.repo),
-      branches: this.branchNames || {}, gesture }) || null;
+      branches: this.branchNames || {}, gesture };
+  },
+  linkRoute(text, gesture){
+    return window.LinkRoute?.resolve(text, this.linkContext(gesture)) || null;
+  },
+  // A link drop as plain data, { uri, text }, read while its event runs.
+  dropRead(dt){
+    let uri = '', text = '';
+    try { uri = window.LinkRoute?.firstUri(dt?.getData('text/uri-list')) || ''; } catch (e) {}
+    try { text = dt?.getData('text/plain') || ''; } catch (e) {}
+    return { uri, text: text || uri };
+  },
+  // The reception card's Open here and Stage (fab.js, dropCardDo): the drop
+  // it holds, read at release, taken as a drop on that ear would have been,
+  // so what stages lands on the floor panel's Stage page.
+  async takeDropped({ uri = '', text = '' } = {}, how = 'open'){
+    const dt = { types: ['text/uri-list', 'text/plain'], files: [], items: [],
+      getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
+    await this.takeAppDrop(dt, how === 'stage' ? 'stage' : 'open', { floor: true });
   },
   // Open a route the way look:route opens a walkthrough's next stop: push the
   // entry, so Back returns to where the link was handed over, then route
@@ -9331,6 +9425,11 @@ function app(){ return {
       if (!r.here) { location.assign(r.href); return true; }
       history.pushState(null, '', r.href);
       await this.restoreFromUrl();
+      // A walkthrough the link carries starts, even when its keys are the
+      // ones a finished run left in the address, which the kit's own watch on
+      // the address takes as no change (lib/kits/look.js, follow). Before the
+      // kit has loaded there is no Look; gh-boot loads it for the push above.
+      window.Look?.arrive?.();
       return true;
     }
     if (r.kind === 'address') return this.openAddress(r.addr);

@@ -43,7 +43,7 @@ Usage:
     look-link.py make PAGE --walkthrough NAME
     look-link.py make PAGE --steps JSON    a sequence, carried in the link
     look-link.py make PAGE --intro TEXT    a message first; joins any of the above
-    look-link.py save STEPS --page PAGE [--intro TEXT] [--session ID] [--dry-run]
+    look-link.py save STEPS --page PAGE [--intro TEXT] [--session ID] [--branch B] [--pr N] [--dry-run]
                                            store a walkthrough once and print its
                                            short link, then the long one
 
@@ -335,12 +335,34 @@ def page_link(page, frag):
     return SITE + page + ("&" if "#" in page else "#") + frag
 
 
-def record(steps, page, intro="", session="", look_id=None, now=None):
-    """The stored file's content."""
+def record(steps, page, intro="", session="", look_id=None, now=None, repo="", branch="", pr=None):
+    """The stored file's content. `made` finds the turn that saved it (pages/turn.html
+    takes #id=<short>&at=<made>); `repo`, `branch` and `pr`, kept only when known,
+    name the work it shows, for the dock's source line (lib/kits/look.js)."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     look_id = look_id or new_id(now)
-    return {"id": look_id, "intro": intro or "", "steps": steps, "page": page, "session": session or "",
-            "made": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    rec = {"id": look_id, "intro": intro or "", "steps": steps, "page": page, "session": session or "",
+           "made": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    if repo and (branch or pr):
+        rec["repo"] = repo
+        if branch:
+            rec["branch"] = branch
+        if pr:
+            rec["pr"] = int(pr)
+    return rec
+
+
+def working_branch(cwd="."):
+    """The checkout's owner/repo and branch, or ("", "") on a default branch, a
+    detached head, or no GitHub origin: a walkthrough saved there shows no work."""
+    def run(*a):
+        r = subprocess.run(["git", "-C", str(cwd), *a], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    branch = run("rev-parse", "--abbrev-ref", "HEAD")
+    m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", run("remote", "get-url", "origin"))
+    if not m or branch in ("", "HEAD", "main", "master"):
+        return "", ""
+    return m.group(1), branch
 
 
 def git(repo, *args, env=None, inp=None, check=True):
@@ -436,7 +458,11 @@ def save(o):
         if misses:
             return 1
     session = o.session if o.session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    rec = record(steps, o.page, intro=o.intro or "", session=session)
+    repo, branch = working_branch()
+    if o.branch is not None:
+        branch = o.branch
+    rec = record(steps, o.page, intro=o.intro or "", session=session,
+                 repo=repo or ("mehrlander/web-tools" if branch or o.pr else ""), branch=branch, pr=o.pr)
     if not o.dry_run:
         try:
             commit(rec)
@@ -471,6 +497,8 @@ def main(argv=None):
     v.add_argument("--page", required=True, help="the start address, from the site root (pages/branch.html, app/?view=map)")
     v.add_argument("--intro", help="a message card shown first, with no target")
     v.add_argument("--session", help="the session that made it; default $CLAUDE_CODE_SESSION_ID")
+    v.add_argument("--branch", help="the branch the walkthrough shows; default this checkout's, unless main")
+    v.add_argument("--pr", type=int, help="the pull request the walkthrough shows")
     v.add_argument("--dry-run", action="store_true", help="print both links and commit nothing")
     o = ap.parse_args(argv)
 
