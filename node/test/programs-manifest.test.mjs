@@ -263,7 +263,9 @@ test('each charter Processes table matches its ### steps, and relative links in 
 // A declared figure (programs[].figures) is a tab of the Program view drawn
 // from two CSVs of the declaring repository: its key does not shadow a
 // built-in tab, its icon is one the font carries, its nodes file has `id` and
-// `label` with every id once, and every edge joins two of those ids.
+// `label` with every id once, and every edge joins two of those ids. With
+// `bands`, every node's `by` value is a declared band, and a `within` names
+// another node.
 test('every declared figure reads a nodes and an edges CSV whose edges join its nodes', () => {
   const gaps = [], TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
   for (const { repo, root, e } of declarations()) {
@@ -282,6 +284,24 @@ test('every declared figure reads a nodes and an edges CSV whose edges join its 
       const ids = nodes.map(r => r.id), known = new Set(ids);
       for (const k of ids.filter((k, i) => ids.indexOf(k) !== i)) gaps.push(`${id}: node ${k} is listed twice`);
       for (const r of edges) for (const end of [r.from, r.to]) if (!known.has(end)) gaps.push(`${id}: an edge names ${end}, which ${f.nodes} does not`);
+      if (f.bands) {
+        const keys = new Set((f.bands.rows || []).map(b => b.key));
+        if (!f.bands.by || !keys.size) gaps.push(`${id}: bands need a column (by) and rows`);
+        for (const r of nodes) if (!keys.has(r[f.bands.by])) gaps.push(`${id}: node ${r.id} has ${f.bands.by} "${r[f.bands.by] ?? ''}", not a declared band`);
+      }
+      for (const r of nodes) if (r.within && (!known.has(r.within) || r.within === r.id)) gaps.push(`${id}: node ${r.id} is within ${r.within}, which is not another node`);
+      for (const r of nodes) {
+        const refs = [
+          ...(r.prompt ? [{ col: 'prompt', raw: r.prompt }] : []),
+          ...String(r.resources || '').split(';').map(s => s.trim()).filter(Boolean).map(raw => ({ col: 'resources', raw })),
+        ];
+        for (const { col, raw } of refs) {
+          const m = String(raw).trim().match(/^([\w.-]+\/[\w.-]+):(.+)$/);
+          if (!m) { gaps.push(`${id}: node ${r.id} ${col} "${raw}" is not owner/repo:path`); continue; }
+          const where = checkoutOf(m[1]);
+          if (where && !existsSync(path.join(where, m[2]))) gaps.push(`${id}: node ${r.id} ${col} points to missing ${raw}`);
+        }
+      }
     }
   }
   assert.deepEqual(gaps, []);

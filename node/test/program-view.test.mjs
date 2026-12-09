@@ -1235,3 +1235,55 @@ test('a program declared outside web-tools-private is ignored with one console w
   assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
   assert.ok(warned.every(r => ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].includes(r)), 'only repositories other than web-tools-private');
 });
+
+// A figure's bands: parsed from the declaration, and with them each node
+// takes its band from the named column and its host from `within`.
+test('a figure with bands passes each node its band and host', () => {
+  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', figures: [
+    { key: 'gemini', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }, { label: 'no key' }] } },
+    { key: 'plain', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'Bad Col', rows: [{ key: 'turn' }] } }] }] } }]);
+  assert.equal(JSON.stringify(p.figures.map(f => f.bands)), JSON.stringify([{ by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }] }, null]), 'a row without a key and a malformed column are dropped');
+  const f = window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }, { id: 'b', label: 'B', level: 'turn', within: 'a' }], [], {}, '', p.figures[0].bands);
+  assert.equal(JSON.stringify(f.nodes.map(n => [n.key, n.band, n.within])), JSON.stringify([['a', 'turn', ''], ['b', 'turn', 'a']]));
+  assert.ok(!('band' in window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }], []).nodes[0]), 'without bands a node has none');
+});
+
+test('a figure carries agent, model, clickable prompt, told and resources details', () => {
+  const bands = { by: 'level', rows: [{ key: 'turn', label: 'One turn' }] };
+  const rows = [
+    { id: 'plumb', label: 'Poller', level: 'none', engine: 'none', agent: 'ignored', model: 'ignored' },
+    {
+      id: 'step1', label: 'Step 1', level: 'turn', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py',
+      trigger: 'poller pass', reads: 'exchanges', writes: 'turns', engine: 'gemini', owner: 'sessions', confirmed: 'yes',
+      agent: 'text-only worker (synthesize_text, no tools)', model: 'gemini-4-hydrogen-low',
+      prompt: 'mehrlander/web-tools-private:sessions/tools/turn_prompt.md',
+      told: 'Summarize each exchange into JSON.',
+      resources: 'mehrlander/web-tools-private:sessions/topics/README.md; inline note',
+    },
+    {
+      id: 'flags', label: 'Flags', level: 'turn', within: 'step1', engine: 'gemini',
+      agent: 'same call as Step 1', model: 'gemini-4-hydrogen-low',
+    },
+  ];
+  const f = window.Programs.flowOf(rows, [], { sessions: 'Sessions' }, 'sessions', bands);
+  const plain = x => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(f.nodes.map(n => [n.key, n.lines])), [
+    ['plumb', []],
+    ['step1', ['text-only worker · 4-hydrogen-low', 'poller pass']],
+    ['flags', []],
+  ], 'only top-level model boxes show the short agent · model line');
+
+  const d = window.Programs.detailOf(rows[1], rows, [{ from: 'plumb', to: 'step1', via: 'tick', confirmed: 'yes' }], { sessions: 'Sessions' }, bands);
+  assert.equal(d.title, 'Step 1');
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Prompt')), {
+    k: 'Prompt', v: 'mehrlander/web-tools-private:sessions/tools/turn_prompt.md',
+    repo: 'mehrlander/web-tools-private', path: 'sessions/tools/turn_prompt.md',
+  });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Agent')), { k: 'Agent', v: 'text-only worker (synthesize_text, no tools)' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Model')), { k: 'Model', v: 'gemini-4-hydrogen-low' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Told')), { k: 'Told', v: 'Summarize each exchange into JSON.' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Resources')?.links), [
+    { v: 'mehrlander/web-tools-private:sessions/topics/README.md', repo: 'mehrlander/web-tools-private', path: 'sessions/topics/README.md' },
+    { v: 'inline note', repo: '', path: '' },
+  ]);
+});
