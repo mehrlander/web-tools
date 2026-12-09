@@ -47,7 +47,9 @@ window.GH = class {
   constructor(opts){ this.opts = opts; }
   async req(){ return []; }
   async get(file){
-    if (file === '.web-tools.json' && this.opts.repo === hub) return { text: JSON.stringify(manifest) };
+    // Every program is declared in web-tools-private; the hub's manifest declares none.
+    if (file === '.web-tools.json' && this.opts.repo === 'mehrlander/web-tools-private') return { text: JSON.stringify(manifest) };
+    if (file === '.web-tools.json' && this.opts.repo === hub) return { text: '{}' };
     if (file === 'lists/finds.json' && this.opts.repo === 'mehrlander/web-tools-private') return { text: JSON.stringify(finds) };
     if (file === 'programs/sessions/README.md') return { text: '# Sessions\n\nThe charter.\n' };
     const e = new Error('Not found'); e.status = 404; throw e;

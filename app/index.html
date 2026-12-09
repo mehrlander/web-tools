@@ -1059,11 +1059,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            (lib/alpineComponents/program.js reads the declarations, for the
            Map's Programs list and the Program view too), the hub's first. A row
            is the project row's shape: the program's own icon drawn in its own
-           colour, its label (and its repository where that is not the hub),
-           and its folder on GitHub, whose peek is the charter. The name opens
-           the Program view; the header's icon opens the Map's Programs tab,
-           where every program compares with the others. Signed out the config
-           cache is not read, so the hub's own programs stand alone. -->
+           colour, its label and its folder on GitHub, whose peek is the
+           charter. The name opens the Program view; the header's icon opens
+           the Map's Programs tab, where every program compares with the
+           others. Programs are declared only in web-tools-private, which is
+           private, so signed out the list is empty and hidden. -->
       <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs>
         <div class="flex items-center gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
@@ -1075,14 +1075,13 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <template x-for="p in sidebarPrograms" :key="p.key">
           <div class="flex items-center rounded-lg transition-colors hover:bg-base-200" :data-sidebar-program="p.name"
                :class="sidebarProgramKey===p.key && 'bg-primary/10'">
-            <button @click="goProgram(p.name)" :data-title-tip="p.repo + ': ' + (p.path || p.name)"
+            <button @click="goProgram(p.name)" :data-title-tip="p.path || p.name"
                     class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
                     :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
               <span class="flex size-4 shrink-0 items-center justify-center">
                 <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
                 <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
               <span class="truncate" x-text="p.label"></span>
-              <span x-show="p.repo !== DEFAULT_REPO" x-cloak class="min-w-0 truncate font-mono text-sm font-normal text-base-content/40" x-text="p.repo.split('/').pop()"></span>
             </button>
             <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
                target="_blank" rel="noopener" @click.stop
@@ -2803,9 +2802,6 @@ const PROJECT_ICONS_ASKED = new Set();
 // mark files repoMarkHtml reads, by file.
 const HUB_MARKS_ASKED = new Set();
 const REPO_MARKS_ASKED = new Set();
-// And whether the sidebar's Programs has asked for the hub's own manifest
-// (sidebarPrograms), once a page.
-const HUB_MANIFEST_ASKED = { done: false };
 
 // The links board's item kinds, as the shell renders them. It carries only the
 // glyph fallbacks pages/links.html uses, since the shell shows a rail item as a
@@ -3210,9 +3206,6 @@ function app(){ return {
   programBoard: new URLSearchParams(location.search).get('board') || '',
   programPick: new URLSearchParams(location.search).get('pick') || '',
   programArea: '',  // an area's name, picked on a wide pane; '' is every area
-  // The hub's own manifest, read once for the sidebar's Programs where the
-  // config cache has not given one (signed out, or the hub not the open repo).
-  hubManifest: null,
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
   usageSeen: false, // mount the Usage pane on its first visit, and keep it
@@ -6725,7 +6718,7 @@ function app(){ return {
   // program opens on the tab in view where it has one.
   get programMenuItems(){
     const open = this.view === 'program' ? this.sidebarPrograms.find(p => p.name === this.programName) : null;
-    return this.sidebarPrograms.map(p => ({ key: 'program:' + p.key, label: p.label, title: p.repo + ': ' + (p.path || p.name),
+    return this.sidebarPrograms.map(p => ({ key: 'program:' + p.key, label: p.label, title: p.path || p.name,
       icon: p.icon, img: window.Programs?.iconSrc(p) || '', current: !!open && p.key === open.key,
       run: () => this.goProgram(p.name, this.programTab) }));
   },
@@ -10336,36 +10329,20 @@ function app(){ return {
     if (v && v.key && !list.some(x => x.key === v.key)) list.unshift(v);
     return list;
   },
-  // The sidebar's Programs: every estate repository's `programs` declarations,
-  // read through window.Programs (lib/alpineComponents/program.js) as the Map's
-  // Programs list and the Program view read them, the hub's first. Signed in
-  // they come from the config cache the Repos index already read; signed out
-  // that cache is not read, so the hub's own manifest stands in (the open
-  // repo's when the hub is open, else one read of it), and web-tools' programs
-  // still show.
+  // The sidebar's Programs: web-tools-private's `programs` declarations
+  // (window.Programs.HOME), read through window.Programs
+  // (lib/alpineComponents/program.js) as the Map's Programs list and the
+  // Program view read them. Signed in they come from the config cache the
+  // Repos index already read, or from the open repo when it is that one.
   get sidebarPrograms(){
     if (!window.Programs) return [];
-    const s = Alpine.store('browser'), hub = this.DEFAULT_REPO;
-    const hubCfg = this.estateConfigs?.[hub] || (s.repo === hub ? s.config : null) || this.hubManifest;
-    if (!hubCfg && s.repo !== hub && !HUB_MANIFEST_ASKED.done) {
-      HUB_MANIFEST_ASKED.done = true;
-      queueMicrotask(() => this.loadHubManifest());
-    }
-    const sources = [hubCfg && { repo: hub, ref: '', config: hubCfg },
-      ...this.estateRepos.filter(r => r.repo !== hub).map(r => ({ repo: r.repo, ref: '', config: this.estateConfigs?.[r.repo] }))];
-    return window.Programs.rows(sources.filter(x => x && x.config));
+    const s = Alpine.store('browser'), home = window.Programs.HOME;
+    const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
+    return window.Programs.rows(config ? [{ repo: home, ref: '', config }] : []);
   },
   // A program's own icon, an SVG drawn in its own colour like a project's.
   programIconSrc(p){ return window.Programs?.iconSrc(p) || ''; },
-  async loadHubManifest(){
-    if (!window.GH) return;
-    try {
-      const cfg = JSON.parse((await new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo: this.DEFAULT_REPO }).get('.web-tools.json')).text);
-      if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) this.hubManifest = cfg;
-    } catch {}
-  },
-  // The program the Program view shows, as the sidebar has it: the first row
-  // of that name, the hub's where two repositories declare one.
+  // The program the Program view shows, as the sidebar has it.
   get sidebarProgramKey(){
     if (this.view !== 'program') return '';
     return this.sidebarPrograms.find(p => p.name === this.programName)?.key || '';
