@@ -3,11 +3,10 @@
 //
 // A tap opens the RING: small circles round the disc, each pointing where its
 // surface appears: from the bottom end, the floor panel, Paste, Note and the
-// arrow pad at the top end (the owner, 2026-12-08 20:42Z). A second tap opens the sidebar, and a tap closes an open sidebar or
-// floor panel. A drag that enters the bottom zone toggles the floor panel and
-// one that enters the right zone toggles the sidebar, at the moment of entry;
-// a release inside a zone that fired slides the launcher back. The corners
-// keep their meanings. fab.js, openRadial, tap and _bopTrack.
+// arrow pad at the top end (the owner, 2026-12-08 20:42Z). A double tap opens the sidebar, and a tap closes an open sidebar or
+// floor panel. A drag against the bottom or right edge opens nothing: the
+// doink retired with the standing footer (inquiry floor-footer-xquzyv). The
+// corners keep their meanings. fab.js, openRadial and tap.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -239,65 +238,29 @@ test('a row the page places on the ring leaves the long-press menu and becomes c
   } finally { host.remove(); page.remove(); }
 });
 
-// From x -400, y -300 a press at (600, 450) puts the disc's translate at
-// (clientX - 1000, clientY - 750). The zones start BOP_ZONE short of the
-// drag's limit (HOME, 62), so at translate 46: clientY 796 for the bottom,
-// clientX 1046 for the right.
-test('entering the bottom zone opens the floor panel at once, short of the edge, and the release slides back', async () => {
+test('a second tap after the double-tap window puts the ring away rather than opening the sidebar', async () => {
   const { d, host } = await mountFab();
   try {
-    d.x = -400; d.y = -300;
-    d.onDown(ev('pointerdown', 600, 450));
-    // The launcher's home is HOME px off the bottom; the zone is the 16px band
-    // the disc enters past 16px from the edge. 62 was the home these
-    // pointer heights were first measured at.
-    const k = 62 - d.HOME;
-    d.onMove(ev('pointermove', 600, 790 - k));
-    assert.equal(d.bopAim, '', 'just outside the zone, nothing');
-    d.onMove(ev('pointermove', 600, 800 - k));
-    assert.equal(d.bopAim, 'bottom', 'inside the band, short of the edge itself');
-    assert.equal(d.bottom, 'new', 'the floor panel opens on entry, with no dwell and no release');
-    d.onMove(ev('pointermove', 600, 900 - k));
-    assert.equal(d.bottom, 'new', 'pushing on to the edge does not fire again');
-    d.onUp(ev('pointerup', 600, 900 - k)); await wait(5);
-    assert.deepEqual([d.x, d.y], [-400, -300], 'the launcher does not stay at the edge');
-    assert.equal(d.radial, false, 'and the release is not a tap');
-  } finally { d.closeFloor(); host.remove(); }
-});
-
-test('entering a zone again while its surface is up puts it away', async () => {
-  const { d, host } = await mountFab();
-  try {
-    d.x = -400; d.y = -300;
-    d.onDown(ev('pointerdown', 600, 450));
-    d.onMove(ev('pointermove', 1050, 450));
-    assert.equal(d.bopAim, 'right');
-    assert.equal(d.open, true, 'the right zone opens the sidebar');
-    d.onMove(ev('pointermove', 900, 450));
-    assert.equal(d.bopAim, '');
-    d.onMove(ev('pointermove', 1050, 450));
-    assert.equal(d.open, false, 'back in the zone, the sidebar closes');
-    d.onMove(ev('pointermove', 600, 450));
-    d.onMove(ev('pointermove', 600, 800));
-    assert.equal(d.bottom, 'new');
-    d.onMove(ev('pointermove', 600, 600));
-    d.onMove(ev('pointermove', 600, 800));
-    assert.equal(d.bottom, '', 'and the bottom zone closes the floor panel the same way');
-    d.onMove(ev('pointermove', 600, 450));
-    d.onUp(ev('pointerup', 600, 450)); await wait(5);
-    assert.deepEqual([d.x, d.y], [-400, -300], 'released away from the zones, it stays where it was dropped');
+    d.onDown(ev('pointerdown', 970, 710)); d.onUp(ev('pointerup', 970, 710)); await tick(2);
+    assert.equal(d.radial, true);
+    d._radialAt -= d.DOUBLE_TAP_MS + 50;
+    d.onDown(ev('pointerdown', 970, 710)); d.onUp(ev('pointerup', 970, 710)); await tick(2);
+    assert.equal(d.radial, false, 'the late tap puts the ring away');
+    assert.equal(d.open, false, 'and leaves the sidebar shut');
   } finally { host.remove(); }
 });
 
-test('a drag that starts inside a zone does not fire it', async () => {
+test('a drag along the bottom and right edges opens nothing: the doink is retired', async () => {
   const { d, host } = await mountFab();
   try {
-    d.x = -400; d.y = 50;
-    d.onDown(ev('pointerdown', 600, 770));
-    assert.equal(d.bopAim, 'bottom', 'the press finds the disc in the zone');
-    d.onMove(ev('pointermove', 590, 772));
-    assert.equal(d.bottom, '', 'which is not an entry');
-    d.onUp(ev('pointerup', 590, 772)); await wait(5);
+    d.x = -400; d.y = -300;
+    d.onDown(ev('pointerdown', 600, 450));
+    d.onMove(ev('pointermove', 600, 800));
+    d.onMove(ev('pointermove', 1050, 450));
+    assert.equal(d.bottom, '', 'the bottom edge does not open the floor panel');
+    assert.equal(d.open, false, 'the right edge does not open the sidebar');
+    d.onUp(ev('pointerup', 1050, 450)); await wait(5);
+    assert.notDeepEqual([d.x, d.y], [-400, -300], 'the launcher stays where it was dropped');
   } finally { host.remove(); }
 });
 
@@ -319,7 +282,6 @@ test('the corners keep their meanings', async () => {
     d.x = -400; d.y = -300;
     d.onDown(ev('pointerdown', 600, 450));
     d.onMove(ev('pointermove', 1100, 900));
-    assert.equal(d.bopAim, '', 'in the bottom-right corner, no zone is entered');
     assert.equal(d.tuckAim, true, 'the corner aims the tuck, as before');
     assert.equal(d.bottom, '');
     assert.equal(d.open, false);
@@ -329,24 +291,10 @@ test('the corners keep their meanings', async () => {
     d.x = -400; d.y = -300;
     d.onDown(ev('pointerdown', 600, 450));
     d.onMove(ev('pointermove', 0, 900));
-    assert.equal(d.bopAim, '', 'nor in the bottom-left one');
     assert.equal(d.padAim, true);
     d.onUp(ev('pointerup', 0, 900)); await tick(2);
     assert.equal(d.padOn, true, 'which still raises the pad');
     d.lowerPad();
-  } finally { host.remove(); }
-});
-
-test('the edge glows show only while the ring is up or a drag is under way', async () => {
-  const { d, host } = await mountFab();
-  const glows = () => doc.querySelector('[data-fab-glows]');
-  try {
-    await tick(2);
-    assert.equal(glows().style.display, 'none', 'at rest, no chrome');
-    d.openRadial(); await tick(2); await wait(200);
-    assert.notEqual(glows().style.display, 'none', 'with the ring up, a light cue');
-    d.closeRadial(); await tick(2); await wait(200);
-    assert.equal(glows().style.display, 'none');
   } finally { host.remove(); }
 });
 
