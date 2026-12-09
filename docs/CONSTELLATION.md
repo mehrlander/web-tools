@@ -40,8 +40,8 @@ A file in none of the slots is a residual. As a document about one folder, it be
 
 A project is a folder that gathers related work, declared under `projects` in the repository's `.web-tools.json` ([manifest.md](manifest.md)). Its `README.md` states what belongs there.
 
-A process organizes recurring work: what starts or paces it, the steps it follows, what it produces and, where useful, how to tell that it is working. Processes nest to any depth. A process is split into sub-processes when its parts start differently, produce different things, or will be measured or improved separately.
+A process organizes recurring work: what starts or paces it, the steps it follows, what it produces and, where useful, how to tell that it is working. A process is split into sub-processes when its parts start differently, produce different things, or will be measured or improved separately.
 
-A program is a process with its own folder, declared under `programs` in web-tools-private's `.web-tools.json`. Its `README.md` is the charter: governed files, Processes table, and each sub-process's steps (as in the [Sessions charter](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)). One standing session runs the program. A sub-process that accumulates material can take its own subfolder.
+A program is a process with its own folder, declared under `programs` in web-tools-private's `.web-tools.json`. Its `README.md` is the charter: governed files, Processes table, and each sub-process's steps (as in the [Sessions charter](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)). One standing session runs the program. The charter's Plots table divides the program into plots, one level under it; nothing nests under a plot. A sub-process that accumulates material can take its own subfolder.
 
 Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.
