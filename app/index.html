@@ -263,6 +263,10 @@
   // has no reactive dependency on a global arriving later. pages/branch.html
   // loads the same kit for the same reason one step later.
   await gh.load('kits/guide-render.js');
+  // The estate's work declarations and the config cache's shared read
+  // (window.WorkDeclarations): the Map's loaders call them synchronously from
+  // their helpers, and the Research pane reads the same declarations.
+  await gh.load('kits/work-declarations.js');
   // The New badge's rows and review store (inquiry new-badge-k5o3y2). A boot
   // load for the same reason as guide-render: the header's marks are on the
   // first screen and read it from a getter.
@@ -3164,6 +3168,10 @@ function app(){ return {
   inquiriesItem: '',
   // The Tasks pane (lib/alpineComponents/tasks.js): mounted on the first visit and kept.
   tasksSeen: false,
+  // The Research pane (lib/alpineComponents/research.js): mounted on the first
+  // visit and kept; the open entry as <owner/repo>:<path>, once a reader picks one.
+  researchSeen: false,
+  researchItem: '',
   // The Inquiries list's grouping as the address writes it (`&group=`):
   // '' for the default (status), 'none' for flat, else keys outer first.
   inquiriesGroup: '',
@@ -7271,6 +7279,10 @@ function app(){ return {
       } },
     // Tasks: every tracker task the estate declares, an Activity pill.
     { key: 'tasks', open(){ this.goTasks(); } },
+    // Research: the estate's research declarations, an Activity pill; `item`
+    // the open entry as <owner/repo>:<path>.
+    { key: 'research', open(u){ this.goResearch({ item: u.item }); },
+      stamp(p){ if (this.researchItem) p.set('item', this.researchItem); } },
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
@@ -7988,7 +8000,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'rendered', 'inquiries', 'tasks', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'rendered', 'inquiries', 'tasks', 'research', 'usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7997,7 +8009,7 @@ function app(){ return {
   // classes are the shell's markup, not the component's.
   // Compactions fills too, for the same reason: its list and its strip each
   // scroll inside themselves (html-style rule 11).
-  get listsFill(){ return this.view === 'lists' || this.view === 'compactions' || this.view === 'inquiries' || (this.view === 'sessions' && this.sessionTab === 'repos'); },
+  get listsFill(){ return this.view === 'lists' || this.view === 'compactions' || this.view === 'inquiries' || this.view === 'research' || (this.view === 'sessions' && this.sessionTab === 'repos'); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
   // header reads "Repositories".
@@ -8062,7 +8074,7 @@ function app(){ return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'rendered', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'inquiries', views: ['inquiries', 'tasks', 'research', 'sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'rendered', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
@@ -8353,6 +8365,20 @@ function app(){ return {
     if (!id || id === this.inquiriesItem) return;
     this.inquiriesItem = id;
     if (this.view !== 'inquiries') return;
+    const restoring = this._restoring;
+    this._restoring = true;
+    try { this.syncUrl(); } finally { this._restoring = restoring; }
+  },
+  goResearch(opts = {}){
+    this.estateSeen = true; this.researchSeen = true; this.view = 'research';
+    if ('item' in opts) this.researchItem = opts.item || '';
+    this.syncUrl();
+  },
+  // A pick inside the pane follows in place, as the Inquiries pane's does.
+  setResearchItem(id){
+    if (!id || id === this.researchItem) return;
+    this.researchItem = id;
+    if (this.view !== 'research') return;
     const restoring = this._restoring;
     this._restoring = true;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
