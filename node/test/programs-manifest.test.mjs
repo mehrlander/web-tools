@@ -55,6 +55,16 @@ function checkoutOf(repo) {
   return findRepositoryCheckout(repoRoot, name) || '';
 }
 
+// Every program is declared in web-tools-private (Programs.HOME in
+// lib/alpineComponents/program.js, HOME in skills/programs/program.py). The
+// app and program.py ignore a declaration anywhere else, so one here fails
+// rather than vanishing from the sidebar.
+test('only web-tools-private declares programs', () => {
+  const stray = declarations().filter(d => d.repo !== 'mehrlander/web-tools-private')
+    .map(d => `${d.repo}: ${d.e?.name || '(unnamed)'}`);
+  assert.deepEqual(stray, [], 'move these declarations to web-tools-private\'s .web-tools.json');
+});
+
 const agents = new Set(parseCsv(readFileSync(path.join(repoRoot, 'docs', 'agents.csv'), 'utf8')).map(r => r.id));
 
 test('at least one program is declared across the estate', (t) => {
