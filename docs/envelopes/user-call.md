@@ -47,7 +47,7 @@ A material is a link, {kind, ref, label?, note?, answer?, field?}. Its `kind` an
 - `card`: `<n>`, the number of an exchange (a prompt and its reply) in the session.
 - `url`: a web address.
 - `view`: a Web Tools app query, such as `view=map&tab=context`.
-- `task`: `owner/repo[@ref]:<path>/tracker/tasks/<id>.md`, a tracker task the call decides. Tracker tasks are retired: `user-call.py add` refuses a new call that names one, and an existing call keeps its task when refiled.
+- `task`: `owner/repo[@ref]:<path>/tracker/tasks/<id>.md`, a tracker task the call decides. Write `awaiting: user-call <call id>` into that task.
 
 A material with `answer: "Take"` comes up when Take is picked. Point that material at what taking approves, such as the PR or the change. One with `field` is linked from that line of the call's tree: a decision's id (`two-steps`), its inquiry (`two-steps.inquiry`) or its instrument (`two-steps.instrument`).
 

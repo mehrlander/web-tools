@@ -93,7 +93,7 @@ premises against the tree, not only its body.
   `## Related` entries; drop a `depends-on:` id that is done or missing.
 - **Find:** a stale `in-progress` claim (`in-flight` skill), a task the tree
   already satisfies, two tasks after one outcome.
-- **Propose:** reframe, split, or supersede a task as an inquiry; file no new task.
+- **Propose:** reframe, split, or supersede a task; file a new one.
 
 ## Pull requests
 
@@ -135,7 +135,7 @@ reading and triggers nothing.
   owns it.
 - **Find:** a snag that still bites (no task cites its id, its entry records no
   fix in place), and items whose titles name the same trap.
-- **Propose:** an inquiry for a snag that still bites.
+- **Propose:** a task for a snag that still bites.
 
 ## Inquiries
 
@@ -151,7 +151,7 @@ The [`inquiries`](../inquiries/SKILL.md) skill owns record structure, log format
   7. message the lead with the record link and its last `Next:` when an open or draft record's last log entry is older than three days.
 - **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in `queue` output, leaderless open records, open or draft records whose last log entry is older than three days, and records whose `Goal:` is met, overtaken, or duplicated by a tracker task.
 - **Propose:** file one `decision` user call via [`user-calls`](../user-calls/SKILL.md) for any of these changes:
-  1. closing a record whose `Goal:` is met, naming where any remaining work goes;
+  1. closing a record whose `Goal:` is met or whose question is duplicated by a tracker task, naming where any remaining work goes;
   2. assigning a lead to a leaderless open record;
   3. reassigning records from a lead holding five or more waiting `Next:` steps;
   4. splitting one record whose scope covers separate decisions;
