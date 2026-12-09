@@ -103,7 +103,7 @@ const ASKED = [
     hits: [hit('session', 'https://mehrlander.github.io/web-tools/pages/session.html#id=71b7ac2a', 'Acronym session'),
            hit('pr', 'https://github.com/mehrlander/web-tools/pull/823', 'Blog'), hit('pr', 'https://github.com/mehrlander/web-tools/pull/824', 'Blog 2'),
            hit('branch', 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/x'),
-           hit('inquiry', 'https://github.com/mehrlander/web-tools-private/blob/main/tracker/inquiries/finds-log-0td19o.md', 'Log a find')] },
+           hit('inquiry', 'https://github.com/mehrlander/web-tools/blob/main/tracker/inquiries/finds-log-0td19o.md', 'Log a find')] },
   { id: 'f-live', text: 'CEM forum', created_at: ago(10), session: 'a5dce315', found: 'none', ask: 'Find the CEM forum session.',
     asked: { title: 'Search improvements', standing: 'Search' }, hits: [hit('page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'Map')] },
 ];
