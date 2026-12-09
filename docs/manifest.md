@@ -123,7 +123,7 @@ icon-only and desktop-only; the sidebar's Links block is the phone's route to
 the rail and the wide reading of it on desktop. A `snippet` item is skipped in
 both: a `javascript:` URL is something to copy, not somewhere to go.
 
-**Projects.** A project gathers related work that needs an ongoing home. Its declaration in `projects` makes it visible in the sidebar and Map. A leftover `tracker` key, from the retired project boards, is ignored. The shared placement rule is in [CONSTELLATION.md](CONSTELLATION.md#projects-and-research).
+**Projects.** A project gathers related work that needs an ongoing home. Its declaration in `projects` makes it visible in the sidebar and Map. The shared placement rule is in [CONSTELLATION.md](CONSTELLATION.md#projects-and-research).
 
 The field is declarative rather than discovered live, since walking a tree is API-costly. The estate sidebar reads the field from the config cache; the open repo reads its own live manifest at the browsed ref. So a `projects` field existing only on a branch is invisible from the estate (the cache is a main-derived artifact) until it merges, while the repo's own sidebar shows it as soon as you browse the branch.
 
