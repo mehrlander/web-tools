@@ -24,7 +24,7 @@ node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,125,imported,node/test/,no,no,yes
 node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,177,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/test/,no,yes,yes
 node/build/component-shots.mjs,,node/build,143,npm:component-shots,data/ui-units/README.md,yes,yes,yes
-node/build/components-index.mjs,,node/build,291,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
+node/build/components-index.mjs,,node/build,433,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
@@ -197,6 +197,7 @@ node/render/scenarios/fab-branch-view.mjs,,node/render/scenarios,114,driver,,no,
 node/render/scenarios/fab-console-cost.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-docs-route.mjs,,node/render/scenarios,113,driver,,no,no,no
 node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot controls and preview output,node/render/scenarios,93,driver,,no,no,no
+node/render/scenarios/fab-drop-ears.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scenarios,31,driver,,no,yes,no
 node/render/scenarios/fab-finds-page.mjs,,node/render/scenarios,28,driver,,no,no,no
 node/render/scenarios/fab-floor-pills.mjs,,node/render/scenarios,71,driver,,no,no,no
@@ -209,11 +210,12 @@ node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,
 node/render/scenarios/fab-pages-list.mjs,,node/render/scenarios,133,driver,,no,no,no
 node/render/scenarios/fab-pages-session.mjs,,node/render/scenarios,96,driver,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
+node/render/scenarios/fab-questions-page.mjs,,node/render/scenarios,40,driver,,no,no,no
 node/render/scenarios/fab-radial.mjs,,node/render/scenarios,142,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/fab-ring-home.mjs,,node/render/scenarios,47,driver,,no,no,no
-node/render/scenarios/fab-stage-page.mjs,,node/render/scenarios,31,driver,,no,no,no
+node/render/scenarios/fab-stage-page.mjs,,node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/fab-take-deck.mjs,the FAB Take browser after moving from deferred HTML to live Capture JSON,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/fab-text-match.mjs,"drive the Text tab for a shot: the read is real, the tree and registry reads are seeded, and STATE picks the un-run pane, the resolved match, or a selection-scoped read",node/render/scenarios,89,driver,,no,no,no
 node/render/scenarios/fab-topics-page.mjs,,node/render/scenarios,63,driver,,no,no,no
@@ -230,7 +232,7 @@ node/render/scenarios/here-page.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/here-stored.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/inbox-demo.mjs,the inbox resolution with the armed redirect button on screen,node/render/scenarios,36,driver,,no,no,no
 node/render/scenarios/inquiries-group.mjs,,node/render/scenarios,13,driver,,no,no,no
-node/render/scenarios/inquiries-item.mjs,,node/render/scenarios,25,driver,,no,no,no
+node/render/scenarios/inquiries-item.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/inquiry-page.mjs,,node/render/scenarios,39,driver,,no,no,yes
 node/render/scenarios/inspection-picture.mjs,,node/render/scenarios,14,driver,,no,no,no
 node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered headlessly with seeded rows,node/render/scenarios,67,driver,,no,no,no
@@ -350,9 +352,10 @@ node/render/screenshot.mjs,the Chromium pixel render behind npm run shot; --scri
 node/repo-root.mjs,"The repo root as one exported constant, split out of node/test/bootstrap.mjs so a consumer outside the suite can have it without that file's top-level jsdom import. bootstrap re-exports it, so its 207 importers are unaffected.",node,21,imported,node/activity-crawl.mjs;node/build/bake.mjs;node/build/build-app.mjs;node/build/build-lib.mjs;node/build/build.mjs;node/build/commit-rules.mjs;node/build/console-suite.mjs;node/build/docs-reach.mjs;node/build/docs-readme.mjs;node/build/graphql-schema.mjs;node/build/lists-md.mjs;node/build/pages-index.mjs;node/build/peeves-csv.mjs;node/build/policy-skills.mjs;node/build/registries-load.mjs;node/build/registries-reach.mjs;node/build/repo-pages-shots.mjs;node/build/sample-workbook.mjs;node/build/shot-store.mjs;node/build/tools-index.mjs;node/build/vendor-docs.mjs;node/build/verify-build.mjs;node/check-branch-status.mjs;node/checkout-setup.mjs;node/derived-csv-merge.mjs;node/doc-index-seed.mjs;node/gold-set.mjs;node/new-material.mjs;node/powershell-units.mjs;node/private-root.mjs;node/render/hops.mjs;node/render/netlog.mjs;node/render/page-measures.mjs;node/render/preview.mjs;node/render/scenarios/fab-docs-route.mjs;node/render/scenarios/fab-pages-list.mjs;node/render/scenarios/fab-pages-session.mjs;node/render/scenarios/routes-pane.mjs;node/render/scenarios/search-finds.mjs;node/render/screenshot.mjs;node/sessions-crawl.mjs;node/test/;node/testing/run.mjs;node/testing/suite.mjs;node/walkthrough-check.mjs,no,no,yes
 node/sessions-crawl.mjs,"refresh state/sessions.json, the phone's state/session-menu.json and the session search shards in web-tools-private without a browser, from the hourly activity-cache Action, so the phone's Claude menu knows a session nobody has opened the app since. A second CALLER of the app's own sessions crawl (lib/kits/sessions-crawl.js), not a second crawler. REST only, so unlike activity-crawl.mjs it needs no GraphQL preflight",node,363,npm:sessions-refresh,.github/workflows/activity-cache.yml;node/test/,yes,no,yes
 node/stage-link.mjs,"mint a Web Tools #gz= stage link that carries local files whole as text and opens the Stage reader on the first (&mode=read) or on a comparison (--diff), so a session can hand over a script with no commit, no repo and no token",node,66,npm:stage-link,,no,yes,yes
+node/testing/daily.mjs,,node/testing,124,imported,node/test/;node/testing/publish.mjs,no,no,yes
 node/testing/observe.cjs,,node/testing,282,none found,node/test/,yes,no,yes
-node/testing/publish.mjs,,node/testing,172,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,no,no,yes
-node/testing/records.mjs,,node/testing,201,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
+node/testing/publish.mjs,,node/testing,178,imported,.github/workflows/test.yml;node/test/;node/testing/run.mjs,no,no,yes
+node/testing/records.mjs,,node/testing,201,imported,node/test/;node/testing/daily.mjs;node/testing/publish.mjs;node/testing/run.mjs;node/testing/select.mjs;node/testing/summary.mjs,yes,no,yes
 node/testing/run.mjs,,node/testing,262,npm:test:observe,.github/workflows/test.yml;node/test/,yes,no,yes
 node/testing/select.mjs,,node/testing,204,imported,node/test/;node/testing/publish.mjs;node/testing/run.mjs,no,no,yes
 node/testing/suite.mjs,,node/testing,29,npm:test,.github/workflows/test.yml;node/render/scenarios/estate-snags.mjs;node/test/,no,yes,yes
@@ -430,7 +433,7 @@ skills/hooks/doc-route.py,,skills/hooks,559,hook:PreToolUse,.github/workflows/do
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,169,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/held-edits.py,,skills/hooks,211,hook:PreToolUse,,yes,no,yes
-skills/hooks/inquiry-pending.py,,skills/hooks,119,hook:SessionStart,,no,yes,yes
+skills/hooks/inquiry-pending.py,,skills/hooks,104,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-default.sh,tells a session to invoke /portable:default when no checkout it read @-imports the conversation rules,skills/hooks,224,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-session-logging.sh,tells a session to invoke /portable:session-logging when no session-record store is checked out beside the project root,skills/hooks,99,hook:SessionStart,,no,no,yes
 skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-msg calls: refuses a commit whose added lines name a path into one machine's user folder; --tree scans every tracked file for the suite,skills/hooks,139,imported,.githooks/commit-msg,no,no,yes

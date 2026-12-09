@@ -1049,11 +1049,52 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          height rather than floating over it (lib/alpineComponents/quick-find.js,
          the `finder` store). -->
     <div class="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-3" x-show="!$store.finder?.open">
-      <!-- Estate-context sidebar. Two repo-sourced sections, both token-gated
-           (empty and hidden when unauthed): the Repos index on top, then the
+      <!-- Estate-context sidebar. Its repo-sourced sections are token-gated
+           (empty and hidden when unauthed): Programs on top, then the Repos index, then the
            app views. The app views also ride in the header now, behind the
            hairline; the copy stays here because the header nav scrolls on a
            narrow phone and this list does not. -->
+
+      <!-- PROGRAMS, first, above the repos (owner, 2026-12-08: the owner opens programs often and browses repos rarely): every declared program
+           (lib/alpineComponents/program.js reads the declarations, for the
+           Map's Programs list and the Program view too), the hub's first. A row
+           is the project row's shape: the program's own icon drawn in its own
+           colour, its label (and its repository where that is not the hub),
+           and its folder on GitHub, whose peek is the charter. The name opens
+           the Program view; the header's icon opens the Map's Programs tab,
+           where every program compares with the others. Signed out the config
+           cache is not read, so the hub's own programs stand alone. -->
+      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs>
+        <div class="flex items-center gap-1.5 px-2 pb-0.5">
+          <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
+          <div class="grow"></div>
+          <button @click="goMap('programs')" data-title-tip="Compare them in the Map's Programs tab"
+                  class="text-base-content/30 hover:text-primary transition-colors">
+            <i class="ph ph-gauge text-base leading-none"></i></button>
+        </div>
+        <template x-for="p in sidebarPrograms" :key="p.key">
+          <div class="flex items-center rounded-lg transition-colors hover:bg-base-200" :data-sidebar-program="p.name"
+               :class="sidebarProgramKey===p.key && 'bg-primary/10'">
+            <button @click="goProgram(p.name)" :data-title-tip="p.repo + ': ' + (p.path || p.name)"
+                    class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
+                    :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
+              <span class="flex size-4 shrink-0 items-center justify-center">
+                <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
+                <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
+              <span class="truncate" x-text="p.label"></span>
+              <span x-show="p.repo !== DEFAULT_REPO" x-cloak class="min-w-0 truncate font-mono text-sm font-normal text-base-content/40" x-text="p.repo.split('/').pop()"></span>
+            </button>
+            <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
+               target="_blank" rel="noopener" @click.stop
+               :data-title-tip="p.path + ' on GitHub'"
+               class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
+              <i class="ph ph-github-logo text-base leading-none"></i></a>
+          </div>
+        </template>
+      </div>
+
+      <div class="border-t border-base-200"
+           x-show="estateCtx && estateRepos.length && sidebarPrograms.length"></div>
 
       <!-- Repos: a compact index of the estate members (repos declaring
            estate:true in their OWN config), grouped and ordered like the Repos
@@ -1226,47 +1267,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 </div>
               </div>
             </template>
-          </div>
-        </template>
-      </div>
-
-      <div class="border-t border-base-200"
-           x-show="estateCtx && estateRepos.length && sidebarPrograms.length"></div>
-
-      <!-- PROGRAMS, after the repos and their projects: every declared program
-           (lib/alpineComponents/program.js reads the declarations, for the
-           Map's Programs list and the Program view too), the hub's first. A row
-           is the project row's shape: the program's own icon drawn in its own
-           colour, its label (and its repository where that is not the hub),
-           and its folder on GitHub, whose peek is the charter. The name opens
-           the Program view; the header's icon opens the Map's Programs tab,
-           where every program compares with the others. Signed out the config
-           cache is not read, so the hub's own programs stand alone. -->
-      <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs>
-        <div class="flex items-center gap-1.5 px-2 pb-0.5">
-          <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
-          <div class="grow"></div>
-          <button @click="goMap('programs')" data-title-tip="Compare them in the Map's Programs tab"
-                  class="text-base-content/30 hover:text-primary transition-colors">
-            <i class="ph ph-gauge text-base leading-none"></i></button>
-        </div>
-        <template x-for="p in sidebarPrograms" :key="p.key">
-          <div class="flex items-center rounded-lg transition-colors hover:bg-base-200" :data-sidebar-program="p.name"
-               :class="sidebarProgramKey===p.key && 'bg-primary/10'">
-            <button @click="goProgram(p.name)" :data-title-tip="p.repo + ': ' + (p.path || p.name)"
-                    class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
-                    :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
-              <span class="flex size-4 shrink-0 items-center justify-center">
-                <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
-                <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
-              <span class="truncate" x-text="p.label"></span>
-              <span x-show="p.repo !== DEFAULT_REPO" x-cloak class="min-w-0 truncate font-mono text-sm font-normal text-base-content/40" x-text="p.repo.split('/').pop()"></span>
-            </button>
-            <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
-               target="_blank" rel="noopener" @click.stop
-               :data-title-tip="p.path + ' on GitHub'"
-               class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-              <i class="ph ph-github-logo text-base leading-none"></i></a>
           </div>
         </template>
       </div>
@@ -2840,9 +2840,9 @@ const MAP_HOME = 'structure';
 // (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
                       growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', agent: 'agents',
-                      doc: 'docs', tool: 'harness', node: 'structure', term: 'model' };
+                      doc: 'docs', tool: 'harness', node: 'structure', term: 'model', component: 'components' };
 // The Map tabs that mark one item by name, and the address key each uses.
-const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool' };
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool', components: 'component' };
 // The Docs view's tabs until its one list (2026-12-06), each now read as a
 // Held pick: held keeps the default, documents shows every document.
 const DOCS_TABS = ['held', 'documents'];
@@ -2861,6 +2861,9 @@ const PROGRAM_TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress
 // The Talk tab was the Notes tab until 2026-11-30; an older address still
 // names it so, and opens Talk.
 const programTabOf = tab => tab === 'notes' ? 'talk' : tab;
+// A figure a program declares (programs[].figures) is a tab of its own, keyed
+// by the figure's key; program.js knows the keys it has read (Programs.figureTab).
+const programTabOk = tab => PROGRAM_TABS.includes(tab) || !!window.Programs?.figureTab?.(tab);
 const mapCtxOf = get => Object.fromEntries(Object.keys(MAP_CTX_TAB).map(k => [k, get(k) || '']));
 // The Lists view's tab keys: a built-in list's name (to-do, jot, pin, snag,
 // ping, note) or a created list's file name without .json, which is the
@@ -3167,9 +3170,9 @@ function app(){ return {
   // The Inquiries list's grouping as the address writes it (`&group=`):
   // '' for the default (status), 'none' for flat, else keys outer first.
   inquiriesGroup: '',
-  // The Inquiries filter picks the address writes (`&program=`, `&lead=`,
+  // The Inquiries filter picks the address writes (`&program=`,
   // `&subject=`): '' for all, '-' for the records without the field.
-  inquiriesPicks: { program: '', lead: '', subject: '' },
+  inquiriesPicks: { program: '', subject: '' },
   // A user call an address names (?view=waiting&call=<id>), handed to the
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
@@ -7261,9 +7264,9 @@ function app(){ return {
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
-    // `program`, `lead` and `subject` the filter picks in force.
+    // `program` and `subject` the filter picks in force.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '',
-                                   picks: { program: u.program || '', lead: u.lead || '', subject: u.subject || '' } }); },
+                                   picks: { program: u.program || '', subject: u.subject || '' } }); },
       stamp(p){
         if (this.inquiriesGroup) p.set('group', this.inquiriesGroup);
         for (const [k, v] of Object.entries(this.inquiriesPicks)) if (v) p.set(k, v);
@@ -7520,7 +7523,7 @@ function app(){ return {
              lens: p.get('lens') || '', grain: p.get('grain') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
-             lead: p.get('lead') || '', subject: p.get('subject') || '',
+             subject: p.get('subject') || '',
              held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
@@ -8326,12 +8329,12 @@ function app(){ return {
     this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';
     if ('item' in opts) this.inquiriesItem = opts.item || '';
     if ('group' in opts) this.inquiriesGroup = opts.group || '';
-    if ('picks' in opts) this.inquiriesPicks = { program: '', lead: '', subject: '', ...opts.picks };
+    if ('picks' in opts) this.inquiriesPicks = { program: '', subject: '', ...opts.picks };
     this.syncUrl();
   },
   // A filter pick in the pane, stamped in place as a pick of a record is.
   setInquiriesPicks(picks){
-    const next = { program: '', lead: '', subject: '', ...picks };
+    const next = { program: '', subject: '', ...picks };
     if (JSON.stringify(next) === JSON.stringify(this.inquiriesPicks)) return;
     this.inquiriesPicks = next;
     if (this.view !== 'inquiries') return;
@@ -8704,7 +8707,7 @@ function app(){ return {
     if (this.programName && n !== this.programName) { this.programBoard = ''; this.programPick = ''; }
     this.programName = n;
     tab = programTabOf(tab);
-    this.programTab = PROGRAM_TABS.includes(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
+    this.programTab = programTabOk(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = !this.programTab && area ? String(area) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
   },
@@ -8719,7 +8722,7 @@ function app(){ return {
   // tabs. A tab leaves the picked area behind, as the address does.
   goProgramTab(tab){
     tab = programTabOf(tab);
-    if (!PROGRAM_TABS.includes(tab)) return;
+    if (!programTabOk(tab)) return;
     const next = tab === PROGRAM_TABS[0] ? '' : tab;
     if (next !== this.programTab) this.programArea = '';
     this.programTab = next;

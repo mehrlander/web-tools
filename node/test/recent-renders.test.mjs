@@ -182,6 +182,9 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   const age = clock.querySelector('[data-fab-push-age]');
   age.click(); await tick(4);
   const tip = window.document.querySelector('[data-fab-push-tip]');
+  // x-show reveals the tip an animation frame after the tap; tick(4) covers
+  // it only while loading the panel-tip kit happens to take longer. Wait.
+  await until(() => tip && tip.style.display !== 'none', 'the push panel-tip');
   assert.ok(tip && tip.style.display !== 'none', 'the panel-tip opens');
   assert.equal(tip.querySelector('[data-part="pr"]').textContent.trim(), d.recentCards.find(c => c.number === 77).repo + '#77');
   assert.equal(tip.querySelector('[data-part="summary"]').textContent, 'Ships the thing.');

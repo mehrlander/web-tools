@@ -87,17 +87,55 @@ test('a pill drop groups by a dropped label and ungroups a level dropped away, a
   assert.deepEqual(L.drop(keys, { key: 'status', from: 'group', zone: '' }), []);
   assert.equal(L.drop(keys, { key: 'status', from: 'group', zone: 'list' }), keys, 'a level dropped back in stays');
   const label = (k) => ({ status: 'Status', program: 'Program', lead: 'Lead' }[k]);
-  assert.deepEqual(L.tag(keys, { key: 'program', from: 'row', zone: 'list' }, label), { text: 'group by program', away: false });
-  assert.deepEqual(L.tag(['status', 'program'], { key: 'lead', from: 'row', zone: 'list' }, label), { text: 'group by lead in place of program', away: false });
+  assert.deepEqual(L.tag(keys, { key: 'program', from: 'row', zone: 'list' }, label), { text: 'group by status › program', away: false });
+  assert.deepEqual(L.tag(['status', 'program'], { key: 'lead', from: 'row', zone: 'list' }, label), { text: 'group by status › lead in place of program', away: false });
   assert.deepEqual(L.tag(keys, { key: 'status', from: 'group', zone: '' }, label), { text: 'ungroup', away: true });
   assert.equal(L.tag(keys, { key: 'program', from: 'row', zone: '' }, label), null);
   assert.match(L.groupRow({ slot: 'data-x' }), /data-pill-zone="group"[\s\S]*data-pill-from="group"/);
   assert.deepEqual(L.drop(keys, { key: 'program', from: 'add', zone: 'list' }), ['status', 'program'], 'a Group row facet not in force, dragged into the list, groups');
   assert.equal(L.drop(keys, { key: 'program', from: 'add', zone: '' }), keys, 'and dropped elsewhere changes nothing');
-  assert.deepEqual(L.tag(keys, { key: 'program', from: 'add', zone: 'list' }, label), { text: 'group by program', away: false });
+  assert.deepEqual(L.tag(keys, { key: 'program', from: 'add', zone: 'list' }, label), { text: 'group by status › program', away: false });
   const off = L.groupRow().match(/<button[^>]*data-group-off[\s\S]*?<\/button>/)[0];
   assert.match(off, /:data-pill-drag="k" data-pill-from="add" :data-pill-scope="dragScope"/, 'an off pill drags');
   assert.match(off, /select-none/, 'and lifts on a long press rather than selecting its text');
   assert.doesNotMatch(off, /ph-plus/, 'without a plus');
   assert.match(L.groupRow().match(/<button[^>]*data-group-on[\s\S]*?<\/button>/)[0], /ph-x/, 'an on pill keeps its x');
+});
+
+test("a facet's values come with their counts, in its groups' order", () => {
+  assert.deepEqual(L.values(rows, facets[0]), [['draft', 1], ['open', 2], ['closed', 1]]);
+  assert.deepEqual(L.values(rows, facets[1]), [['content', 2], ['sessions', 1], [L.NONE, 1]], 'the record-less last');
+});
+
+test('a pill placed at a level moves or adds it there, within the depth', () => {
+  assert.deepEqual(L.place(['status'], 'lead', 0), ['lead', 'status'], 'before the first level, it is the outer');
+  assert.deepEqual(L.place(['status'], 'lead', 1), ['status', 'lead']);
+  assert.deepEqual(L.place(['status', 'lead'], 'lead', 0), ['lead', 'status'], 'a level dragged ahead of another swaps the order');
+  assert.deepEqual(L.place(['status', 'lead'], 'status', 2), ['lead', 'status'], 'and one dragged past the last goes innermost');
+  assert.deepEqual(L.place(['status', 'lead'], 'status', 1), ['status', 'lead'], 'its own gap leaves it where it is');
+  assert.deepEqual(L.place(['status', 'lead'], 'program', 0), ['program', 'status'], 'past the depth the innermost other level gives way');
+  assert.deepEqual(L.place(['status', 'lead'], 'program', 1), ['status', 'program']);
+  assert.deepEqual(L.place([], 'program', 0), ['program']);
+});
+
+test('a drop on the Group row between its levels sets the level, and says which', () => {
+  const label = (k) => ({ status: 'Status', program: 'Program', lead: 'Lead' }[k]);
+  const two = ['status', 'lead'];
+  assert.deepEqual(L.drop(['status'], { key: 'lead', from: 'add', zone: 'group', at: 0 }), ['lead', 'status'], 'what a tap cannot do: add a level outside the one in force');
+  assert.deepEqual(L.drop(two, { key: 'lead', from: 'group', zone: 'group', at: 0 }), ['lead', 'status'], 'reorder the levels');
+  assert.equal(L.drop(two, { key: 'lead', from: 'group', zone: 'group', at: 2 }), two, 'a level dropped in its own gap changes nothing');
+  assert.deepEqual(L.drop(['status'], { key: 'program', from: 'row', zone: 'group', at: 0 }), ['program', 'status'], 'a filter row label takes a level too');
+  assert.deepEqual(L.drop(two, { key: 'lead', from: 'group', zone: '' }), ['status'], 'a level dragged away still ungroups');
+  assert.deepEqual(L.tag(two, { key: 'lead', from: 'group', zone: 'group', at: 0 }, label), { text: 'group by lead › status', away: false });
+  assert.deepEqual(L.tag(two, { key: 'program', from: 'add', zone: 'group', at: 0 }, label), { text: 'group by program › status in place of lead', away: false });
+  assert.equal(L.tag(two, { key: 'lead', from: 'group', zone: 'group', at: 1 }, label), null, 'no tag where the drop changes nothing');
+});
+
+test('both grouping markups mark their levels as slots and their pills for the values panel', () => {
+  for (const html of [L.groupRow(), L.crumbs()]) {
+    assert.match(html, /data-pill-zone="group" data-pill-slots/, 'the zone reports a slot');
+    assert.match(html, /data-pill-slot[ >]/, 'each level is a slot');
+    assert.match(html, /:data-facet-peek="k"/, 'each pill opens its values');
+    assert.doesNotMatch(html.match(/<button[^>]*data-pill-from="group"[\s\S]*?>/)[0], /data-title-tip/, 'a pill raises its panel, not a title-tip too');
+  }
 });

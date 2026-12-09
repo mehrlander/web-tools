@@ -21,6 +21,7 @@ skill,/portable:file-retrieval,skills/file-retrieval/SKILL.md,file-retrieval,,pl
 skill,/portable:scour,skills/scour/SKILL.md,scour,,plugin
 skill,/portable:wayback,skills/wayback/SKILL.md,wayback,,plugin
 skill,/portable:gold-set,skills/gold-set/SKILL.md,gold-set,,plugin
+skill,/portable:research-method,skills/research-method/SKILL.md,research-method,,plugin
 skill,/portable:naming,skills/naming/SKILL.md,naming,,plugin
 skill,/portable:work-caster,skills/work-caster/SKILL.md,work-caster,,plugin
 skill,/portable:facets,skills/facets/SKILL.md,facets,,plugin
