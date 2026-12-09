@@ -79,4 +79,4 @@ programs/alignment/current/pages.csv,177,7,16146,"[""page"",""visibility"",""cat
 skills/documentation/binding/runs.csv,12,9,1238,"[""date"",""target"",""units"",""words_before"",""words_after"",""floor_pct"",""achieved_pct"",""real_losses"",""caught_by""]"
 skills/file-retrieval/sources.csv,9,2,186,"[""source"",""glob""]"
 skills/manifest.csv,73,3,32288,"[""name"",""group"",""description""]"
-skills/peeves/peeves.csv,64,10,22568,"[""id"",""name"",""area"",""peeve"",""look_for"",""owner"",""detector"",""sessions"",""status"",""merged_into""]"
+skills/peeves/peeves.csv,64,10,22669,"[""id"",""name"",""area"",""peeve"",""look_for"",""owner"",""detector"",""sessions"",""status"",""merged_into""]"

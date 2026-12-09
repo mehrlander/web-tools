@@ -4,9 +4,10 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 ## Every reply
 
-* **Close every reply** with three parts, in this order:
+* **Close every reply** with these parts, in this order:
   - the session detail caption;
   - the lines [`session-render-links`](https://github.com/mehrlander/web-tools/blob/main/python/session-render-links.py) prints, unchanged and without a gloss;
+  - the walkthrough, when the reply has one;
   - the closing state.
 
 * **Closing state.** Use exactly one, last, understandable without the message it closes. When the reader must do more than confirm before work can go on, close on 🛵, 👁️‍🗨️, ⌨️, or ⚖️, even when ready to merge. Write the glyph at the start of the line, then a bold lead:
@@ -35,12 +36,14 @@ Claude, Codex and Gemini sessions should each follow these conventions.
 
 * **Session detail caption.** Copy the latest line the [`session-detail-caption`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/session-detail-caption.py) hook supplied, unchanged; omit the caption when absent.
 
-* **Reference is a link.** Use `[caption](url)` for anything the reader can open, placed wherever a sentence names it:
-  - Label touched source `[new]`, unchanged source `[main]`, and changes `[diff]`.
-  - Give a page, document, or data file a render link: 🥏 for `toss-render.html`, 🔷 for the deployed page, 📦 for a Claude artifact.
-  - Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`. Omit a session link to the present session (the head commit's `Claude-Session` trailer holds it). Inside a sentence, omit 🌿 and 💬. Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
-  - Cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
+* **Reference is a link.** Link anything the reader can open:
+  - **In prose sentences,** cite files, commits, branches, pull requests, sessions, chats, inquiries, tasks, and rendered pages with a bare glyph as the link text: after the period for a sentence, before any comma for a clause, separated by spaces with no brackets or semicolons. When a note helps (to distinguish targets or mark *new*, *main*, or *diff*), put it in italics directly after the glyph with no dash.
+  - **Glyphs:** 🏷️ chat, 💬 session, 🎫 inquiry or task, 🌿 branch, 📄 file or line, 🎞️ commit, 🔀 pull request; render links use 🥏 (`toss-render.html`), 🔷 (deployed page), or 📦 (Claude artifact).
+  - **Outside a sentence** (standalone lines, lists, tables), use `[caption](url)`, labeling touched source `[new]`, unchanged `[main]`, and changes `[diff]`. Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>` (omit the session link to the present session; repeat a PR as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip).
+  - **Named forms** (inside or outside sentences): cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
   - Reserve `file:line` for grep and debugging.
+
+* **Walkthrough.** When a reply changes or shows a page or Markdown document, include one 👁️‍🗨️ look link stepping through each in discussion order (see [look-markers](https://github.com/mehrlander/web-tools/blob/main/skills/look-markers/SKILL.md#where-it-works)).
 
 ## A reply that changed files
 
