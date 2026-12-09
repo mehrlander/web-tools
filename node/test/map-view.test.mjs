@@ -316,8 +316,11 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
     assert.equal(data.skillPickKey, 'yours:tasks');
     assert.deepEqual([data.skillQ, data.skillSet], ['', 'all'], 'the filters that hid the card are cleared');
     await tick();
+    // The strip's list row is the mark: the kit's aria-selected, and the
+    // card beside it follows the same selection (skillSel).
+    assert.equal(data.skillSel, 'yours:tasks');
     const card = el.querySelector('[data-map-item="yours:tasks"]');
-    assert.equal(card?.getAttribute('aria-current'), 'true');
+    assert.equal(card?.getAttribute('aria-selected'), 'true');
     assert.ok(el.querySelectorAll('[data-map-item^="yours:"]').length > 1, 'the other skills stay in view');
     // A second pass on the same name leaves the reader's own filter alone.
     data.skillQ = 'doc';
@@ -345,7 +348,8 @@ test('a named skill or agent is marked and its tab cleared to show it, the other
     data.revealMapItem('agents');
     assert.deepEqual([data.agentSet, data.agentQ], ['panel', '']);
     await tick();
-    assert.equal(el.querySelector('[data-map-item="portable:closer"]')?.getAttribute('aria-current'), 'true');
+    assert.equal(data.agentSel, 'portable:closer');
+    assert.equal(el.querySelector('[data-map-item="portable:closer"]')?.getAttribute('aria-selected'), 'true');
   } finally {
     window.__app = keep.shell;
     Object.assign(data, { mapTab: keep.mapTab, agentsReg: keep.agentsReg, estateAgents: keep.estateAgents, skillsReg: keep.skillsReg,
