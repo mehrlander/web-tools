@@ -26,10 +26,7 @@ disable-model-invocation: true
 
 ## Process
 
-`/tend` tends the four subjects below. `/tend <subject>` tends one: any named
-subject, such as `snags`, a project folder, or a pull request.
-`/tend prod` instead asks each session with open work to tend its own work
-(Prod, below).
+`/tend` tends the four subjects below. `/tend <subject>` tends one: any named subject, such as `snags`, a project folder, or a pull request. `/tend prod` instead asks each session with open work to tend its own work (Prod, below).
 
 Tend deletes no branch and proposes no deletion. `findings.py` sits beside
 this file; [`lib/kits/findings.js`](https://github.com/mehrlander/web-tools/blob/main/lib/kits/findings.js) states the
@@ -122,8 +119,7 @@ reading and triggers nothing.
 
 - **Act:** log a trap this pass hits, as an item or as a date on the item that
   owns it.
-- **Find:** a snag that still bites (no inquiry cites its id, its entry records no
-  fix in place), and items whose titles name the same trap.
+- **Find:** a snag that still bites (no inquiry cites its id, its entry records no fix in place), and items whose titles name the same trap.
 - **Propose:** an inquiry for a snag that still bites.
 
 ## Inquiries
