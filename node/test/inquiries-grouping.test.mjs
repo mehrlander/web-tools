@@ -107,7 +107,7 @@ test('a row leaves off the program mark grouping by program says, and marks its 
   assert.doesNotMatch(byProg, /data-title-tip="content/, 'grouped by program, no program mark');
   const card = seat(['status']).rowCardHtml(rows[0], 'session', false, 'bbbb2222');
   assert.match(card, /A worker session/);
-  assert.match(card, /Last addressed it [^<]*first 2026-12-03; named it/, 'when it last and first addressed the record');
+  assert.match(card, /Last addressed it [^<]*first 12\/03; named it/, 'when it last and first addressed the record');
   const none = rowOf(seat(['status']), 'b');
   assert.doesNotMatch(none, /data-row-card="session"/, 'no keeper declared and none found: no marks');
 });
