@@ -42,6 +42,8 @@ A project is a folder that gathers related work, declared under `projects` in th
 
 A process organizes recurring work: what starts or paces it, the steps it follows, what it produces and, where useful, how to tell that it is working. A process is split into sub-processes when its parts start differently, produce different things, or will be measured or improved separately.
 
-A program is a process with its own folder, declared under `programs` in web-tools-private's `.web-tools.json`. Its `README.md` is the charter: governed files, Processes table, and each sub-process's steps (as in the [Sessions charter](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)). One standing session runs the program. The charter's Plots table divides what the program covers into plots, one level under the program. A plot names a part of that coverage; a process names a recurring duty that serves it. A sub-process that accumulates material can take its own subfolder.
+A program is a process with its own folder, declared under `programs` in web-tools-private's `.web-tools.json`. Its `README.md` is the charter: governed files, Processes table, and each sub-process's steps (as in the [Sessions charter](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)). One standing session runs the program. A sub-process that accumulates material can take its own subfolder.
+
+The charter's Plots table divides what the program covers into plots, one level under the program. A plot names a part of that coverage; a process names a recurring duty that serves it.
 
 Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.
