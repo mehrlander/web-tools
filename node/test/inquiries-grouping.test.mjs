@@ -48,8 +48,11 @@ test('a second level is indented under the first, its rows with it', () => {
   const html = c.listHtml(), hs = heads(html);
   assert.ok(hs.length >= 4, 'every heading keeps a quoted class list');
   const outer = hs.filter((h) => !h.level), inner = hs.filter((h) => h.level);
-  assert.ok(outer.every((h) => h.key === 'status' && /\bpx-3\b/.test(h.cls) && /\bsticky\b/.test(h.cls)));
-  assert.ok(inner.length && inner.every((h) => h.key === 'lead' && /\bpl-7\b/.test(h.cls)), 'a lead heading sits one step in');
+  assert.ok(outer.every((h) => h.key === 'status' && /\bpl-2\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'the outer heading at the edge, its band edge in the gutter');
+  assert.ok(inner.length && inner.every((h) => h.key === 'lead' && /\bpl-6\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'a lead heading sits one step in');
+  assert.ok(outer.every((h) => /\bsticky top-0\b/.test(h.cls) && /\bh-8\b/.test(h.cls)), 'the outer heading sticks at the top, 2rem high');
+  assert.ok(inner.every((h) => /\bsticky top-8\b/.test(h.cls)), 'and the inner one sticks just under it');
+  assert.ok(hs.every((h) => /\bbg-(base-200|\[color-mix)/.test(h.cls)), 'each on an opaque band, not the rows\' ground');
   const row = html.match(/<div data-inq="a"[^>]*class="([^"]*)"/)[1];
   assert.match(row, /\bpl-7\b/, 'and so do its rows');
   const flat = mount(['status']).c.listHtml().match(/<div data-inq="a"[^>]*class="([^"]*)"/)[1];
@@ -78,4 +81,19 @@ test("a facet's values panel lists each value with its count, no title-tips insi
   assert.deepEqual(v.items.map((x) => x.n), [2, 1]);
   assert.match(v.items[0].html, /Open/);
   assert.ok(c.facetValues('program').items.every((x) => !/data-title-tip/.test(x.html)));
+});
+
+test('a row leaves off the mark its grouping already says, and rings a standing lead', () => {
+  const rowOf = (c, id) => c.listHtml().match(new RegExp('<div data-inq="' + id + '"[\\s\\S]*?data-part="summary"'))[0];
+  const seat = (by) => { const m = mount(by); Object.assign(m.c, { seat: { session_x: 'content' }, standing: { session_x: 'Content' } }); return m.c; };
+  const flat = rowOf(seat(['status']), 'a');
+  assert.match(flat, /data-title-tip="content: its standing session leads"/, 'a program mark');
+  assert.match(flat, /ring-amber-500[^"]*" data-title-tip="content/, 'ringed: its program\'s standing session leads');
+  assert.doesNotMatch(flat, /ph-armchair/, 'no badge');
+  const byProg = rowOf(seat(['program']), 'a');
+  assert.doesNotMatch(byProg, /data-title-tip="content/, 'grouped by program, no program mark');
+  assert.match(byProg, /data-lead-seat[^>]*>[\s\S]*?standing/, 'and the standing lead said in words');
+  const byLead = rowOf(seat(['status', 'lead']), 'a');
+  assert.doesNotMatch(byLead, /ring-amber-500|data-lead-seat/, 'grouped by lead, no lead cue');
+  assert.match(byLead, /data-title-tip="content"/, 'the program mark stays');
 });
