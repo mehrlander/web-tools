@@ -1,7 +1,7 @@
 // The Map's four config-cache loaders share one fresh read. Work
 // declarations, the data census, estate columns and test execution each read
 // the registry's state/configs.json FRESH; loaders that open within a minute
-// of each other share one read (readConfigsCache in map.js), a forced load
+// of each other share one read (readConfigsCache in kits/work-declarations.js), a forced load
 // starts a new one, a failed read is not kept, and a configs-refreshed ends
 // the share. Driven through the real component, so the count is what a Map
 // load would send.
@@ -51,7 +51,7 @@ window.GH = class {
     return { text: readFileSync(path.join(repoRoot, file), 'utf8') };
   }
 };
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/alpineComponents/map.js'])
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/work-declarations.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
 const data = Alpine.$data(window.document.getElementById('map'));
