@@ -6,7 +6,7 @@
 //   node node/render/page-measures.mjs <page...>       the named pages
 //   node node/render/page-measures.mjs --base <ref>    pages changed since <ref>
 //   node node/render/page-measures.mjs --all           every page pages-shots shoots
-//       [--jobs N] [--summary <file>]
+//       [--jobs N] [--boot-runs N] [--summary <file>]
 //
 // With --base, a change to the pass itself (anything in node/render/, or the
 // workflow) widens the set to every page, so a PR that changes how pages are
@@ -21,6 +21,13 @@
 // shot-query, so the pixel comparison is like for like. Output lands in
 // node/.preview/page-measures/ (gitignored): <page>.png, .phone.png,
 // .measures.json, and report.md.
+//
+// After the shots, node/render/boot-timing.mjs times each page's boot, one
+// load at a time so no page shares the CPU with another, with the app
+// (app/index.html) always first as the reference. --boot-runs sets the loads
+// per page (default 3, 0 skips the section). When more than BOOT_WIDE pages
+// are measured, as when the pass itself changed, each page gets one load so the
+// job stays inside its timeout; the app keeps three.
 
 import { spawn, execFileSync } from 'node:child_process';
 import { readFile, readdir, writeFile, appendFile, mkdir, rm } from 'node:fs/promises';
@@ -36,6 +43,8 @@ const args = process.argv.slice(2);
 const opt = name => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
 const flag = name => { const i = args.indexOf(name); return i >= 0 && !!args.splice(i, 1); };
 const base = opt('--base'), summary = opt('--summary'), jobs = +(opt('--jobs') || 4), all = flag('--all');
+const bootRunsOpt = opt('--boot-runs'), bootRuns = bootRunsOpt === null ? 3 : +bootRunsOpt;
+const BOOT_WIDE = 20;
 
 // The page set pages-shots shoots: pages/, the kit demos and the skill demos
 // (skills/<name>/demo.html), no index files.
@@ -107,9 +116,22 @@ const lines = [
 ];
 if (rows.length) lines.push('', '| Page | Render | Findings | Signals |', '|---|---|---|---|',
   ...rows.map(r => `| \`${r.page}\` | ${cell(render(r))} | ${cell(found(r).join('<br>') || 'none')} | ${r.m ? cell(signals(r.m)) : ''} |`));
+let boot = null;
+if (bootRuns > 0) {
+  const { timeBoots } = await import('./boot-timing.mjs');
+  const { bootTable } = await import('./boot-stats.mjs');
+  const runs = pages.length > BOOT_WIDE ? 1 : bootRuns;
+  try {
+    boot = await timeBoots(pages, { runs, referenceRuns: Math.max(bootRuns, 3), log: m => console.error(m) });
+    lines.push('', bootTable(boot.rows, boot).trimEnd());
+    if (runs < bootRuns) lines.push('', `More than ${BOOT_WIDE} pages, so one load each; the reference keeps ${Math.max(bootRuns, 3)}.`);
+  } catch (e) {
+    lines.push('', `### Boot time`, '', `Not measured: ${String(e.message || e).split('\n')[0]}`);
+  }
+}
 const report = lines.join('\n') + '\n';
 
 await writeFile(path.join(OUT, 'report.md'), report);
-await writeFile(path.join(OUT, 'report.json'), JSON.stringify({ why, wall: +wall, jobs, rows }, null, 1));
+await writeFile(path.join(OUT, 'report.json'), JSON.stringify({ why, wall: +wall, jobs, rows, boot }, null, 1));
 if (summary) await appendFile(summary, report);
 console.log(report);

@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// How long a page takes to boot in headless Chromium: the boot-time section of
+// the page-measures report (node/render/page-measures.mjs), and a command of
+// its own.
+//
+//   node node/render/boot-timing.mjs <page...> [--runs N] [--summary <file>]
+//
+// Each page is loaded --runs times (default 3; the reference page, the app, at
+// least 3), one load at a time, after one discarded warm-up load, each in a
+// fresh browser context so no load is served from another's cache. Loads run
+// one at a time because two pages booting side by side share the CPU, and the
+// figure would then measure the neighbour too. The page is served from the
+// working tree over loopback and every external request is answered from local
+// files by node/render/cdn.mjs, through the same route netlog.mjs uses
+// (net-harness.mjs), so no figure includes a network round trip: what is timed
+// is the page's own parse, script and render work, including its gh.load chain.
+//
+// Four moments are read off each load, in milliseconds from navigation start:
+// DOMContentLoaded, the load event, alpine:initialized (null for a page that
+// runs no Alpine), and settled, when the last request finished before the
+// network went quiet for QUIET ms, bounded by CAP ms. node/render/boot-stats.mjs
+// takes the median per page and writes the table.
+//
+// Report only, like the pass it belongs to: no figure sets the exit code.
+// Drives a browser, so it is named without `.test.` and stays out of npm test.
+
+import os from 'node:os';
+import path from 'node:path';
+import { readFile, appendFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { launch } from './chromium.mjs';
+import { serveRepo, guardAndRecord } from './net-harness.mjs';
+import { summarize, bootTable } from './boot-stats.mjs';
+import { repoRoot } from '../repo-root.mjs';
+
+export const REFERENCE = 'app/index.html';
+const QUIET = 500, CAP = 15000, POLL = 100;
+
+/** A short description of the machine, for the report's first line. */
+export function runnerName(browserVersion) {
+  const cpus = os.cpus();
+  const where = process.env.GITHUB_ACTIONS ? `GitHub Actions ${process.env.ImageOS || process.env.RUNNER_OS || 'runner'}` : os.hostname();
+  return `${where}, ${cpus.length} × ${cpus[0]?.model?.trim() || 'unknown CPU'}, Chromium ${browserVersion}`;
+}
+
+// The page's declared shot-query, as pages-shots and page-measures read it, so
+// a page that needs one to boot identity-free is timed in the state it is shot in.
+async function shotQuery(page) {
+  const html = await readFile(path.join(repoRoot, page), 'utf8');
+  return html.match(/<meta\s+name="shot-query"\s+content="([^"]*)"/)?.[1] || '';
+}
+
+async function loadOnce(browser, origin, page, query) {
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 625 } });
+  try {
+    const tab = await ctx.newPage();
+    await tab.addInitScript(() => {
+      document.addEventListener('alpine:initialized', () => { window.__bootAlpine = performance.now(); }, { once: true });
+    });
+    const reqs = [];
+    await guardAndRecord(tab, { origin, root: repoRoot, reqs });
+    // In flight and last finish, in page time, so settled shares the clock of
+    // the navigation marks. requestfinished fires for fulfilled routes too.
+    let inflight = 0, lastChange = Date.now();
+    const done = () => { inflight--; lastChange = Date.now(); };
+    tab.on('request', () => { inflight++; lastChange = Date.now(); });
+    tab.on('requestfinished', done);
+    tab.on('requestfailed', done);
+    const url = `${origin}/${page.split(path.sep).join('/')}${query ? '?' + query : ''}`;
+    await tab.goto(url, { waitUntil: 'load', timeout: 30000 });
+    const start = Date.now();
+    let capped = true;
+    while (Date.now() - start < CAP) {
+      if (inflight <= 0 && Date.now() - lastChange >= QUIET) { capped = false; break; }
+      await tab.waitForTimeout(POLL);
+    }
+    const marks = await tab.evaluate(() => {
+      const nav = performance.getEntriesByType('navigation')[0];
+      const ends = performance.getEntriesByType('resource').map(r => r.responseEnd);
+      return {
+        dcl: nav?.domContentLoadedEventEnd || null,
+        load: nav?.loadEventEnd || null,
+        alpine: window.__bootAlpine ?? null,
+        settled: Math.max(nav?.loadEventEnd || 0, window.__bootAlpine || 0, ...ends),
+      };
+    });
+    return { ...marks, capped };
+  } finally {
+    await ctx.close();
+  }
+}
+
+/**
+ * Time each page `runs` times. Returns { runner, rows: [{ page, loads,
+ * summary } | { page, error }] }. With `reference`, that page is timed first,
+ * `referenceRuns` times, and listed first, whether or not it is among `pages`.
+ * One discarded load of the first page comes before any timed one, so no
+ * figure carries the browser's first navigation or a cold read from disk (an
+ * untimed first load of the app once took 15 s against 4 s for the next).
+ */
+export async function timeBoots(pages, { runs = 3, reference = REFERENCE, referenceRuns = Math.max(runs, 3), log = () => {} } = {}) {
+  const list = reference ? [reference, ...pages.filter(p => p !== reference)] : [...pages];
+  const { origin, close } = await serveRepo(repoRoot);
+  const browser = await launch({ args: ['--no-sandbox'] });
+  const rows = [];
+  try {
+    if (list.length) await loadOnce(browser, origin, list[0], await shotQuery(list[0])).catch(() => {});
+    for (const page of list) {
+      try {
+        const query = await shotQuery(page);
+        const loads = [];
+        const n = page === reference ? referenceRuns : runs;
+        for (let i = 0; i < n; i++) loads.push(await loadOnce(browser, origin, page, query));
+        const summary = summarize(loads);
+        rows.push({ page, loads, summary });
+        log(`boot ${page}: load ${Math.round(summary.load)} ms, settled ${Math.round(summary.settled)} ms`);
+      } catch (e) {
+        rows.push({ page, error: String(e.message || e).split('\n')[0].slice(0, 160) });
+        log(`boot ${page}: failed, ${e.message}`);
+      }
+    }
+    return { runner: runnerName(browser.version()), reference, rows };
+  } finally {
+    await browser.close();
+    close();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const args = process.argv.slice(2);
+  const opt = name => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
+  const runs = +(opt('--runs') || 3), summaryFile = opt('--summary');
+  const result = await timeBoots(args, { runs, log: m => console.error(m) });
+  const md = bootTable(result.rows, result);
+  if (summaryFile) await appendFile(summaryFile, md);
+  console.log(md);
+}
