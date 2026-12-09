@@ -7637,6 +7637,8 @@ function app(){ return {
   },
   goSessionTab(tab, grain){
     if (tab !== undefined) this.sessionTab = tab || '';
+    // The Compactions tab mounts its pane on the first visit and keeps it.
+    if (tab === 'compactions') this.compactionsSeen = true;
 
     if (grain !== undefined) this.sessionGrain = grain || '';
     this.syncUrl();
