@@ -44,7 +44,7 @@ Don't hand-edit a file the hook writes; edit the source and let the hook refresh
 
 ## Inquiries
 
-Cross-session work for the repo (conventions, build tooling, docs, environment) is kept as inquiry records in web-tools-private, at [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries), by the [`inquiries`](skills/inquiries/SKILL.md) skill. Tracker tasks are retired: file no new one.
+Cross-session work for the repo (conventions, build tooling, docs, environment) is kept as inquiry records in web-tools-private, at [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries), by the [`inquiries`](skills/inquiries/SKILL.md) skill.
 
 - **Placement:** a single store, no registry. Commit inquiry records to web-tools-private's `main`. Do not create `inquiries/` or `tracker/` in this repo.
 
