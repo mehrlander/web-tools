@@ -139,10 +139,12 @@ test('reviewers are listed agents, measures are paths or locators, views are app
   assert.deepEqual(gaps, []);
 });
 
-// The Areas table's first column, as the Program view reads it (program.js,
-// mdSectionTable): the rows of the first table under `## Areas`.
+// The Plots table's first column, as the Program view reads it (program.js,
+// mdSectionTable): the rows of the first table under `## Plots`, or under
+// `## Areas` in a charter not yet recut to plots.
 const charterAreas = md => {
-  const lines = md.split('\n'), at = lines.findIndex(l => l.trim().toLowerCase() === '## areas');
+  const lines = md.split('\n'), find = h => lines.findIndex(l => l.trim().toLowerCase() === h);
+  const at = find('## plots') >= 0 ? find('## plots') : find('## areas');
   if (at < 0) return [];
   let i = at + 1;
   while (i < lines.length && !/^#{1,2}\s/.test(lines[i]) && !lines[i].trim().startsWith('|')) i++;
@@ -162,7 +164,7 @@ test('every declared area names a charter row, an icon the font carries, and pan
     const id = `${repo}: ${e.name}`, charter = path.join(root, e.path || '', 'README.md');
     const rows = existsSync(charter) ? charterAreas(readFileSync(charter, 'utf8')) : [];
     for (const a of e.areas) {
-      if (!rows.includes(a?.name)) gaps.push(`${id} declares area ${a?.name}, which its charter's Areas table does not name`);
+      if (!rows.includes(a?.name)) gaps.push(`${id} declares area ${a?.name}, which its charter's Plots table does not name`);
       const icons = [a?.icon, ...(a?.panels || []).flatMap(pn => Object.values(pn?.icons || {}))].filter(x => x !== undefined);
       for (const i of icons) if (typeof i !== 'string' || !i.startsWith('ph-') || (glyphs && !glyphs.has(i))) gaps.push(`${id}: ${a.name} names icon ${i}, which the font does not carry`);
       for (const pn of a?.panels || []) {

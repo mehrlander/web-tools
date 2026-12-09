@@ -100,12 +100,12 @@ const commits = {
   'docs/a0.md': Array.from({ length: 130 }, (_, i) => commit('b' + String(i).padStart(9, '0'), ago(1 + i % 20), 'Busy ' + i)),
 };
 const charterAbout = hub + ':programs/surfacing/README.md';
-// A charter whose Areas table the page lists: links resolve from the charter's
+// A charter whose Plots table the page lists: links resolve from the charter's
 // folder, code stays code, and the table under Measures is not read.
-// Its Measures table attaches a row by the area's exact name, and a measure by
+// Its Measures table attaches a row by the plot's exact name, and a measure by
 // the file its Measure cell names.
-const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Areas', '',
-  '| Area | Covers |', '| --- | --- |',
+const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Plots', '',
+  '| Plot | Covers |', '| --- | --- |',
   '| Reply | what a reply hands over, in [`CONVERSATION.md`](../../docs/CONVERSATION.md), counted in [`portable.csv`](../../docs/portable.csv) and framed in [`portable.md`](../../docs/portable.md) |',
   '| Showing | the link, from `showing.py` and the [Map](https://example.com/?view=map) |',
   '| Forms | the forms in [`docs/forms/`](../../docs/forms/) and the [envelopes](../../docs/envelopes/README.md "Envelopes"), again [here](../../docs/forms/) |',
@@ -199,6 +199,7 @@ window.GH = class {
     if (file.startsWith('progress/') && this.opts.repo === 'mehrlander/web-tools-private' && progressFiles[file])
       return { text: JSON.stringify(progressFiles[file]) };
     if (file === 'programs/marked/icon.svg') return { text: '<svg viewBox="0 0 32 32"><title>x</title><path fill="#0891b2" d="M0 0h32v32H0z"/></svg>' };
+    // A charter not yet recut to plots: its Areas table stands in.
     if (file === 'programs/wide/README.md') return { text: ['## Areas', '', '| Area | Covers |', '| --- | --- |',
       ...Array.from({ length: 5 }, (_, i) => `| A${i} | [one](../../docs/a${i}.md) and [two](../../docs/b${i}.md) |`)].join('\n') };
     const e = new Error('Not found'); e.status = 404; throw e;
@@ -265,7 +266,7 @@ test('a program declared in web-tools-private keeps the talk at its charter\'s o
     'a declaration in web-tools is not read');
 });
 
-test('the hub is read at the selected revision, and the page opens on its masthead and Areas', async () => {
+test('the hub is read at the selected revision, and the page opens on its masthead and Plots', async () => {
   assert.deepEqual(unexpected(), []);
   assert.ok(asked.some(a => a.repo === hub && a.file === '.web-tools.json' && a.ref === 'codex/program-preview' && a.cache === 'no-store'));
   const page = el.querySelector('[data-program-page]');
@@ -277,7 +278,8 @@ test('the hub is read at the selected revision, and the page opens on its masthe
   assert.doesNotMatch(page.querySelector('[data-program-body]').textContent, /replies and render links/);
   assert.deepEqual([...page.querySelectorAll('[data-program-tab]')].map(b => b.dataset.programTab),
     ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress']);
-  assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Areas');
+  assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Plots');
+  assert.match(page.querySelector('[data-program-tab="areas"]').textContent, /Plots/, 'the first tab is labelled Plots');
   assert.ok(shown('[data-program-areas]'));
   for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-talk]'])
     assert.equal(shown(sel), false, sel + ' waits for its tab');
@@ -285,7 +287,7 @@ test('the hub is read at the selected revision, and the page opens on its masthe
 
   const areas = [...page.querySelectorAll('[data-program-area]')];
   assert.deepEqual(areas.map(r => r.dataset.area), ['Reply', 'Showing', 'Forms', 'Resources'],
-    'the rows of the table under Areas only; a declared area the charter lacks gets no tile');
+    'the rows of the table under Plots only; a declared area the charter lacks gets no tile');
   assert.equal(page.querySelector('[data-part="summary"]'), null, 'what an area covers is not printed on its tile');
   // It opens from the icon beside the name, as the charter writes it.
   areas[0].querySelector('[data-area-covers]').click(); await tick(3);
@@ -1010,7 +1012,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.deepEqual(unexpected(), []);
 });
 
-test('a charter without an Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
+test('a charter without a Plots or Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
   const plain = data.rows.find(p => p.name === 'plain');
   await data.loadCharter(plain);
   const c = data.charterOf(plain);
@@ -1124,7 +1126,7 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   page.querySelector('[data-talk-new]').click(); await frame();
   const form = page.querySelector('[data-talk-compose="new"]');
   assert.ok(form, 'New topic opens a composer');
-  assert.deepEqual([...form.querySelectorAll('option')].map(o => o.value), ['', 'areas', 'measures'], 'the whole charter, or a section of it');
+  assert.deepEqual([...form.querySelectorAll('option')].map(o => o.value), ['', 'plots', 'measures'], 'the whole charter, or a section of it');
   data.compose.text = 'Should this charter count page load?'; data.compose.section = 'measures';
   // Another writer appends after this one reads and before it writes.
   store.race = JSON.stringify({ id: 'nrace', at: '2026-11-08T10:00:00Z', author: 'claude:other', about: hub + ':docs/APP.md', text: 'Elsewhere' });
