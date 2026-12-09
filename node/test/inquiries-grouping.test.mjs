@@ -25,9 +25,9 @@ run('alpineComponents/inquiries.js');
 globalThis.requestAnimationFrame = (f) => f();
 
 const rows = [
-  { id: 'a', name: 'a', title: 'A', status: 'open', program: 'content', lead: 'session_x', questions: 2, opened: '2026-12-01', latest: { date: '2026-12-05' } },
-  { id: 'b', name: 'b', title: 'B', status: 'open', program: 'content', lead: 'session_y', questions: 1, opened: '2026-12-02', latest: { date: '2026-12-04' } },
-  { id: 'c', name: 'c', title: 'C', status: 'closed', program: '', lead: 'session_x', questions: null, opened: '2026-11-01', latest: { date: '2026-11-03' } },
+  { id: 'a', name: 'a', title: 'A', status: 'open', program: 'content', questions: 2, opened: '2026-12-01', latest: { date: '2026-12-05' } },
+  { id: 'b', name: 'b', title: 'B', status: 'open', program: 'domain', questions: 1, opened: '2026-12-02', latest: { date: '2026-12-04' } },
+  { id: 'c', name: 'c', title: 'C', status: 'closed', program: 'content', questions: null, opened: '2026-11-01', latest: { date: '2026-11-03' } },
 ];
 
 // The component as Alpine would hold it, with the list a plain element and
@@ -44,12 +44,12 @@ const heads = (html) => [...html.matchAll(/<div data-group-head="([^"]*)" data-g
   .map(([, key, level, cls]) => ({ key, level: +level, cls }));
 
 test('a second level is indented under the first, its rows with it', () => {
-  const { c } = mount(['status', 'lead']);
+  const { c } = mount(['status', 'program']);
   const html = c.listHtml(), hs = heads(html);
   assert.ok(hs.length >= 4, 'every heading keeps a quoted class list');
   const outer = hs.filter((h) => !h.level), inner = hs.filter((h) => h.level);
   assert.ok(outer.every((h) => h.key === 'status' && /\bpl-2\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'the outer heading at the edge, its band edge in the gutter');
-  assert.ok(inner.length && inner.every((h) => h.key === 'lead' && /\bpl-6\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'a lead heading sits one step in');
+  assert.ok(inner.length && inner.every((h) => h.key === 'program' && /\bpl-6\b/.test(h.cls) && /\bborder-l-4\b/.test(h.cls)), 'a program heading sits one step in');
   assert.ok(outer.every((h) => /\bsticky top-0\b/.test(h.cls) && /\bh-8\b/.test(h.cls)), 'the outer heading sticks at the top, 2rem high');
   assert.ok(inner.every((h) => /\bsticky top-8\b/.test(h.cls)), 'and the inner one sticks just under it');
   assert.ok(hs.every((h) => /\bbg-(base-200|\[color-mix)/.test(h.cls)), 'each on an opaque band, not the rows\' ground');
@@ -60,10 +60,10 @@ test('a second level is indented under the first, its rows with it', () => {
 });
 
 test('taking every level away redraws the list flat, though $refs is empty', () => {
-  const { c, list } = mount(['status', 'lead']);
+  const { c, list } = mount(['status', 'program']);
   c.redraw();
-  assert.equal(heads(list.innerHTML).length, 5, "open and closed, with open's two leads and closed's one");
-  c.toggleGroup('lead');
+  assert.equal(heads(list.innerHTML).length, 5, "open and closed, with open's two programs and closed's one");
+  c.toggleGroup('program');
   assert.equal(heads(list.innerHTML).length, 2, 'status alone');
   assert.equal(window.__app.inquiriesGroup, '', 'the default, left out of the address');
   c.toggleGroup('status');
@@ -83,19 +83,33 @@ test("a facet's values panel lists each value with its count, no title-tips insi
   assert.ok(c.facetValues('program').items.every((x) => !/data-title-tip/.test(x.html)));
 });
 
-test('a row leaves off the mark its grouping already says, and torches a standing lead', () => {
+test('a row leaves off the program mark grouping by program says, and marks its connected sessions, keeper first', () => {
   const rowOf = (c, id) => c.listHtml().match(new RegExp('<div data-inq="' + id + '"[\\s\\S]*?data-part="summary"'))[0];
-  const seat = (by) => { const m = mount(by); Object.assign(m.c, { seat: { session_x: 'content' }, standing: { session_x: 'Content' } }); return m.c; };
+  const seat = (by) => {
+    const m = mount(by);
+    Object.assign(m.c, { seat: { session_x: 'content' }, standing: { session_x: 'Content' }, emoji: { content: '🌱' },
+      known: { session_x: 'aaaa1111' }, titles: { bbbb2222: 'A worker session' },
+      addressed: window.InquiryRecords.addressed({
+        bbbb2222: { inquiries: { a: { first: '2026-12-03T10:00:00Z', last: '2026-12-04T09:00:00Z', how: 'named' } } },
+        aaaa1111: { inquiries: { a: { first: '2026-12-01T10:00:00Z', last: '2026-12-02T09:00:00Z', how: 'read' } } },
+      }) });
+    return m.c;
+  };
   const flat = rowOf(seat(['status']), 'a');
-  assert.match(flat, /data-title-tip="content: its standing session leads"[^>]*data-lead-seat>[\s\S]*?data-lead-torch/, 'the program mark, with the torch: its standing session leads');
-  assert.doesNotMatch(flat, /ring-amber|ph-armchair/, 'no ring, no armchair');
+  assert.match(flat, /data-title-tip="content"/, 'the program mark');
+  assert.doesNotMatch(flat, /data-lead-seat|data-lead-torch|ph-flashlight/, 'no torch');
+  const marks = [...flat.matchAll(/data-row-card="session" data-who="([^"]*)" aria-label="([^"]*)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(marks, [['aaaa1111', 'Keeps the record: Content standing session'], ['bbbb2222', 'Addressed the record: A worker session']],
+    'the standing session first, then the session Gemini found');
+  assert.match(flat, /data-who="aaaa1111"[^>]*>[^<]*<span[^>]*>🌱<\/span>/, 'the standing session as its program emoji');
+  assert.match(flat, /data-who="bbbb2222"[^>]*>[^<]*<i class="ph ph-terminal-window/, 'another session as the non-standing mark');
   const byProg = rowOf(seat(['program']), 'a');
   assert.doesNotMatch(byProg, /data-title-tip="content/, 'grouped by program, no program mark');
-  assert.match(byProg, /data-title-tip="Lead: [^"]*"[^>]*data-lead-seat><span class="flex opacity-45 grayscale">[\s\S]*?data-lead-torch/, 'the standing lead as its program icon, greyed, with the torch');
-  assert.doesNotMatch(byProg, />standing</, 'not the word');
-  const byLead = rowOf(seat(['status', 'lead']), 'a');
-  assert.doesNotMatch(byLead, /data-lead-seat|data-lead-torch/, 'grouped by lead, no lead cue');
-  assert.match(byLead, /data-title-tip="content"/, 'the program mark stays');
+  const card = seat(['status']).rowCardHtml(rows[0], 'session', false, 'bbbb2222');
+  assert.match(card, /A worker session/);
+  assert.match(card, /Last addressed it [^<]*first 2026-12-03; named it/, 'when it last and first addressed the record');
+  const none = rowOf(seat(['status']), 'b');
+  assert.doesNotMatch(none, /data-row-card="session"/, 'no keeper declared and none found: no marks');
 });
 
 test('a row\'s counts are flair buttons that open cards, and its title runs to two lines', () => {
