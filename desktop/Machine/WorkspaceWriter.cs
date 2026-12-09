@@ -14,8 +14,20 @@ public static class WorkspaceWriter
     {
         if (branch is not ("main" or "background")) throw new ArgumentException("Unsupported activity branch.", nameof(branch));
         var value = await Run(root, state, checkout, "activity-fetch", branch, stop);
-        if (value.GetProperty("state").GetString() != "ready")
-            throw new CommandFailureException(CommandFailureKind.ExitFailure, 2, 0, 60);
+        RequireActivityFetchReady(value);
+    }
+
+    internal static void RequireActivityFetchReady(JsonElement value)
+    {
+        if (value.GetProperty("state").GetString() == "ready") return;
+        var reason = value.TryGetProperty("reason", out var detail) && detail.ValueKind == JsonValueKind.String
+            ? detail.GetString() : null;
+        throw new SyncFetchException(reason switch {
+            "updater-busy" => "local-busy",
+            "workspace-maintenance" => "local-maintenance",
+            "fetch-failed" => "fetch-failed",
+            _ => "local-access-blocked"
+        });
     }
 
     internal static ProcessStartInfo Start(string root, string state, string? checkout, string operation, string? branch,

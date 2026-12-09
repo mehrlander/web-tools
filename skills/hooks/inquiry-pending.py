@@ -1,26 +1,24 @@
 #!/usr/bin/env python3
 """SessionStart hook: name the inquiry records waiting on this session.
 
-An inquiry's opener may leave its record at `status: draft` with `lead:` set
-to the session it briefs; the lead sets `status: open` when it takes the
-record up (skills/inquiries/SKILL.md). The brief travels as a cross-session
-message, which nothing records as read. So at each start and resume this
-prints one line per draft record whose `lead:` is the current session, and a
-brief that went unread is named at the lead's next start.
+An inquiry's opener may leave its record at `status: draft` for the standing
+session of the record's `program:` (that program's `session` in
+`.web-tools.json`), which sets `status: open` when it takes the record up
+(skills/inquiries/SKILL.md). So at each start and resume this prints one line
+per draft record whose program's standing session is the current session.
 
 It also prints one line per open record whose current `Next:` names this
-session: by its id, as "the <Program> standing session" for the program whose
-`.web-tools.json` declaration names this session, or as "the lead" where the
-record's `lead:` is this session. Each line carries the record's Goal and the
+session: by its id, or as "the <Program> standing session" for the program
+whose `.web-tools.json` declaration names this session. Each line carries the record's Goal and the
 Next text, so the session receives the aim and its latitude along with the
 step. Standing sessions run for days and rarely start or resume, so the hook
 also runs after a compaction (tracker/inquiries/inquiry-throughput-gxwl5k.md,
 question 1). At most MAX lines print, then a "+N more" line.
 
 The session id comes from CLAUDE_CODE_REMOTE_SESSION_ID (`cse_<id>`), the
-variable session-activity.py and session-detail-caption.py read; a record's
-`lead:` holds the same id as `session_<id>`. The hook payload's `session_id`
-is the local transcript id and never matches a lead. Outside a cloud session
+variable session-activity.py and session-detail-caption.py read; a program's
+`session` holds the same id as `session_<id>`. The hook payload's `session_id`
+is the local transcript id and never matches one. Outside a cloud session
 the variable is unset and the hook is silent.
 
 The records are read from inquiry stores at the project root, directly under
@@ -69,12 +67,11 @@ def lines(environ, today=None):
     if not found:
         return []
     today = today or date.today()
-    progs = ic.programs(environ)
     out = []
     for repo in found:
-        rows = ic.pending(ic.records(repo), today, remote, progs)
+        rows = ic.pending(ic.records(repo), today, remote, ic.programs(environ, repo))
         for row in rows["drafts"]:
-            out.append(f"Draft inquiry you lead, not yet taken up: tracker/inquiries/{row['id']}.md, "
+            out.append(f"Draft inquiry your program keeps, not yet taken up: tracker/inquiries/{row['id']}.md, "
                        f"\"{row['title']}\" ({ic.age_text(row)}). Take it up and set status: open, "
                        f"per the inquiries skill. Page: {PAGE}{row['id']}")
         for row in rows["next"]:

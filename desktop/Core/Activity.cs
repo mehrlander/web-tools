@@ -27,8 +27,20 @@ public record ActivitySnapshot(DateTimeOffset ObservedAt, DateTimeOffset? Synced
 
 public record FeedHealth(string State = "unknown", DateTimeOffset? AttemptedAt = null,
     DateTimeOffset? SucceededAt = null, string? ErrorCode = null,
-    DateTimeOffset? NextAttemptAt = null, double? DurationMilliseconds = null);
+    DateTimeOffset? NextAttemptAt = null, double? DurationMilliseconds = null,
+    DateTimeOffset? FirstFailedAt = null, int ConsecutiveFailures = 0);
 public record SyncHealth(FeedHealth Errands, FeedHealth Sessions, FeedHealth Summaries);
+
+public sealed class SyncFetchException : IOException
+{
+    public string Code { get; }
+
+    public SyncFetchException(string code) : base("Activity refresh unavailable.")
+    {
+        Code = code is "local-busy" or "local-maintenance" or "local-access-blocked" or "fetch-failed"
+            ? code : "local-access-blocked";
+    }
+}
 
 public record ApplicationSignal(string Name, string State, string Detail, int Processes);
 public record WorkerActivity(string Kind, string Headline, DateTimeOffset At, string? ItemId = null);
