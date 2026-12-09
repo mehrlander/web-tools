@@ -222,9 +222,12 @@ test('the seat emoji map reads every standing seat start', async () => {
   const { host, d } = await mount();
   try {
     d._estate = () => null;
-    const rows = [{ spawned: [['s1', '🔎 Search', ['standing', 'search'], '2026-11-01'], ['s2', '🗂️ Alignment', ['program-session'], '2026-11-02'],
-                              ['s3', 'A worker', ['worker'], '2026-11-03'], ['s4', '🔍 Search', ['standing'], '2026-12-01']] }];
+    const rows = [{ spawned: [['session_s1', '🔎 Search', ['standing', 'search'], '2026-11-01'], ['session_s2', '🗂️ Alignment', ['program-session'], '2026-11-02'],
+                              ['session_s3', 'A worker', ['worker'], '2026-11-03'], ['session_s4', '🔍 Search', ['standing'], '2026-12-01']] },
+                  { id: 'aaaa1111', agent: 'https://claude.ai/code/session_s2' }, { id: 'bbbb2222', agent: 'https://claude.ai/code/session_s3' }];
     const seats = await d._findSeats({ get: async () => ({ text: JSON.stringify({ rows }) }) });
     assert.deepEqual({ ...seats }, { search: '🔍', alignment: '🗂️' });
+    assert.deepEqual({ ...seats.bySession }, { session_s1: '🔎', session_s2: '🗂️', session_s4: '🔍', aaaa1111: '🗂️' },
+      "by seat session key, and by the short of the row whose agent is that key; a worker's session has none");
   } finally { host.remove(); }
 });
