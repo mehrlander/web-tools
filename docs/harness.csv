@@ -24,7 +24,7 @@ node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,125,imported,node/test/,no,no,yes
 node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,177,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/test/,no,yes,yes
 node/build/component-shots.mjs,,node/build,143,npm:component-shots,data/ui-units/README.md,yes,yes,yes
-node/build/components-index.mjs,,node/build,291,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
+node/build/components-index.mjs,,node/build,433,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
 node/build/console-suite.mjs,assemble console/suite.js from base.js plus the layered console modules,node/build,51,npm:build:console,node/build/commit-rules.mjs;node/test/,yes,yes,yes
 node/build/docs-reach.mjs,restamp the derived reach and words fields of docs/docs.csv,node/build,355,npm:docs-reach,node/build/cache-readers.mjs;node/build/commit-rules.mjs;node/build/registries-reach.mjs;node/test/,yes,yes,yes
 node/build/docs-readme.mjs,regenerate docs/README.md from docs/docs.csv,node/build,96,npm:docs-readme,node/build/commit-rules.mjs,yes,yes,yes
