@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "288d4f0253bbc302b408d34f992d385ceaef035a",
-    "head_sha": "288d4f0253bbc302b408d34f992d385ceaef035a",
+    "checkout_sha": "29ed689904cf52688ee3ab18fe9f5ee843b0d987",
+    "head_sha": "29ed689904cf52688ee3ab18fe9f5ee843b0d987",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-09T18:07:39.718Z",
+  "finished_at": "2026-12-09T19:39:32.862Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -18150,6 +18150,7 @@
         "data/ui-units/codes.csv",
         "data/ui-units/dimensions.csv",
         "data/ui-units/units.csv",
+        "desktop/worker/local_activity.py",
         "docs/CONSTELLATION.md",
         "docs/MARKETPLACE.md",
         "docs/agents.csv",
