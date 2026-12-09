@@ -401,7 +401,7 @@ python/page-strips.py,"render a PDF page as overlapping horizontal strips a visi
 python/pip-steps.py,,python,209,argv,,no,no,no
 python/portable-eval.py,,python,44,argv,,no,yes,no
 python/probes.py,,python,123,argv,,no,yes,yes
-python/progress-digest.py,,python,540,imported,.github/workflows/progress-digest.yml,yes,no,yes
+python/progress-digest.py,,python,543,imported,.github/workflows/progress-digest.yml,yes,no,yes
 python/repo_address.py,"the owner/repo[@ref]:path address and its GitHub blob URL for the Python side, matching lib/kits/repo-address.js; imported by scheduled-tasks.py and the annotate scripts",python,52,imported,python/annotate/anchors.py;python/annotate/audit-payload.py;python/scheduled-tasks.py,no,no,yes
 python/sandbox-sizes.py,"report what has accumulated on this sandbox's disk, one row per item (each checkout's working tree, .git and fetch garbage, the sessions recorder's publish clone, the harness store, /tmp, df's used total), with the change since the last run saved under ~/.claude. Reports only; deletes nothing",python,132,argv,,no,no,no
 python/scheduled-tasks.py,"the scheduled-tasks workflow's script: reads the scheduled-tasks registry, runs the statute check by progressive action, and dispatches the other scheduled workflows",python,585,imported,.github/workflows/scheduled-tasks.yml,yes,no,yes
@@ -433,7 +433,7 @@ skills/hooks/doc-route.py,,skills/hooks,559,hook:PreToolUse,.github/workflows/do
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,169,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/held-edits.py,,skills/hooks,211,hook:PreToolUse,,yes,no,yes
-skills/hooks/inquiry-pending.py,,skills/hooks,104,hook:SessionStart,,no,yes,yes
+skills/hooks/inquiry-pending.py,,skills/hooks,105,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-default.sh,tells a session to invoke /portable:default when no checkout it read @-imports the conversation rules,skills/hooks,224,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-session-logging.sh,tells a session to invoke /portable:session-logging when no session-record store is checked out beside the project root,skills/hooks,99,hook:SessionStart,,no,no,yes
 skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-msg calls: refuses a commit whose added lines name a path into one machine's user folder; --tree scans every tracked file for the suite,skills/hooks,139,imported,.githooks/commit-msg,no,no,yes

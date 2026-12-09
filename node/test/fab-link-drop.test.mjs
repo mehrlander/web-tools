@@ -165,7 +165,7 @@ test('the ears stand symmetrically above a centred launcher, and into the page f
   } finally { host.remove(); }
 });
 
-// A page's own drop buttons (tracker/inquiries/drop-reception-ty6mwn.md,
+// A page's own drop buttons (inquiries/drop-reception-ty6mwn.md,
 // question 4 (C)): one shape, { id, label, icon }, declared on an element or
 // from a 'web-tools:drop-buttons' listener, read at the drag's start, and
 // handed the drop as a 'web-tools:drop-button' event.

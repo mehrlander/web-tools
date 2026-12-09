@@ -39,7 +39,7 @@ run's spans onto the call's edits, and drops the kept texts.
 
 A call's `inquiry_record` names the inquiry record it answers, as
 `<id>` or `<id>#<n>[,<n>...]`. `add` refuses one whose record is not in the
-store repo's tracker/inquiries/ on main, or whose question numbers are not
+store repo's inquiries/ on main, or whose question numbers are not
 numbered items of that record's `## Questions`.
 
 `brief` prints the open calls (of one session, given its short id) as one
@@ -108,7 +108,10 @@ CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
-INQUIRIES = "tracker/inquiries"
+INQUIRIES = "inquiries"
+# Where records lived until the move out of tracker/ (2026-12-09); read only
+# when a store's main has no record at INQUIRIES.
+INQUIRIES_OLD = "tracker/inquiries"
 PRIVATE_REPO = "mehrlander/web-tools-private"
 # The repo whose documents are held on folder branches (doc-route.py's).
 STAGED_REPO = "mehrlander/web-tools"
@@ -1887,8 +1890,11 @@ class Store:
 
     def record(self, rid):
         """An inquiry record's text on main, from the store's own repo, or None."""
-        r = git(self.repo, "show", f"origin/main:{INQUIRIES}/{rid}.md", check=False)
-        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+        for folder in (INQUIRIES, INQUIRIES_OLD):
+            r = git(self.repo, "show", f"origin/main:{folder}/{rid}.md", check=False)
+            if r.returncode == 0:
+                return r.stdout.decode("utf-8")
+        return None
 
     def call(self, cid):
         text = self.read(f"{cid}.json")
