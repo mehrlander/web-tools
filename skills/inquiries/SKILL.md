@@ -16,7 +16,7 @@ The Web Tools app's [Inquiries view](https://mehrlander.github.io/web-tools/app/
 ## Open
 
 1. **Look for a related record.** Run [`inquiry_check.py`](inquiry_check.py) `related <terms>` with the question's key words, the paths it touches and the pull requests involved. Where an open record's question contains the new one, add a position or a log entry there. Where two questions overlap and neither contains the other, open the new record and link the two both ways (step 6).
-2. **Open an inquiry for cross-session work.** Tracker tasks are retired, so open an inquiry when two or more sessions take different positions on one question, when the question spans programs, when work outlasts one session, or when the owner asks for one. When one session owns the work and its pull request is the whole record, open no inquiry. Opening an inquiry needs the owner's assent.
+2. **Open an inquiry for cross-session work.** Open an inquiry when two or more sessions take different positions on one question, when the question spans programs, when work outlasts one session, or when the owner asks for one. When one session owns the work, its pull request is the record. Opening an inquiry needs the owner's assent.
 3. **Mint the id.** [`inquiry_check.py`](inquiry_check.py) `mint <slug>` prints `<slug>-<6 random [a-z0-9]>`, checked against the ids in use. The slug names the question in two or three words. The file is `<id>.md`.
 4. **Write the front matter.**
 
