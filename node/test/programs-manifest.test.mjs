@@ -247,3 +247,30 @@ test('each charter Processes table matches its ### steps, and relative links in 
   }
   assert.deepEqual(gaps, []);
 });
+
+// A declared figure (programs[].figures) is a tab of the Program view drawn
+// from two CSVs of the declaring repository: its key does not shadow a
+// built-in tab, its icon is one the font carries, its nodes file has `id` and
+// `label` with every id once, and every edge joins two of those ids.
+test('every declared figure reads a nodes and an edges CSV whose edges join its nodes', () => {
+  const gaps = [], TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
+  for (const { repo, root, e } of declarations()) {
+    for (const f of Array.isArray(e?.figures) ? e.figures : []) {
+      const id = `${repo}: ${e.name} figure ${f?.key}`;
+      if (!/^[a-z][a-z0-9-]*$/.test(f?.key || '') || TABS.includes(f.key)) gaps.push(`${id}: the key is not a free tab key`);
+      if (f.icon !== undefined && (!String(f.icon).startsWith('ph-') || (glyphs && !glyphs.has(f.icon)))) gaps.push(`${id}: icon ${f.icon} is not in the font`);
+      const read = (p, cols) => {
+        const file = path.join(root, String(p || ''));
+        if (!/\.csv$/.test(String(p)) || !existsSync(file)) { gaps.push(`${id}: ${p} is not a CSV on disk`); return []; }
+        const rows = parseCsv(readFileSync(file, 'utf8')), head = new Set(Object.keys(rows[0] || {}));
+        for (const c of cols) if (!head.has(c)) gaps.push(`${id}: ${p} has no column ${c}`);
+        return rows;
+      };
+      const nodes = read(f.nodes, ['id', 'label']), edges = read(f.edges, ['from', 'to']);
+      const ids = nodes.map(r => r.id), known = new Set(ids);
+      for (const k of ids.filter((k, i) => ids.indexOf(k) !== i)) gaps.push(`${id}: node ${k} is listed twice`);
+      for (const r of edges) for (const end of [r.from, r.to]) if (!known.has(end)) gaps.push(`${id}: an edge names ${end}, which ${f.nodes} does not`);
+    }
+  }
+  assert.deepEqual(gaps, []);
+});

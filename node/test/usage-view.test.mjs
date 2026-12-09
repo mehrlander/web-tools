@@ -17,7 +17,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { makeWindow, startAlpine, tick, repoRoot, withBase64 } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, repoRoot, withBase64 } from './bootstrap.mjs';
 
 const DIR = path.join(repoRoot, 'node/test/fixtures/usage');
 const ROOT = 'sessions/usage';
@@ -344,6 +344,9 @@ test('a tap on a session\'s row goes nowhere: it marks the row where it stands, 
 test('Calls: a one-line row per bin, the share of prompts over the share of calls on one scale', async () => {
   await show('calls');
   const pane = $('[data-at="usage-calls"]');
+  // x-show reveals the pane an animation frame after the tab changes (a jsdom
+  // timer), which settle()'s count of turns can beat. Wait for it.
+  await until(() => pane.style.display === '', 'the Calls pane');
   assert.equal(pane.style.display, '');
   assert.equal($('[data-at="usage-spend"]').style.display, 'none');
   assert.equal($('[data-at="usage-spend"] [data-usage-session]'), null, 'a closed pane keeps no rows on the page');
@@ -683,6 +686,9 @@ test('without a token nothing is read, and the pane says where usage comes from'
   assert.deepEqual(calls, []);
   assert.equal(data.r, null);
   const note = [...host.querySelectorAll('p')].find((p) => /private registry/.test(p.textContent));
+  // The note was hidden while a token was set; x-show reveals it a frame
+  // after the token clears, which settle()'s count of turns can beat.
+  await until(() => note.style.display !== 'none', 'the no-token note');
   assert.notEqual(note.style.display, 'none');
   window.TOKEN = 'fixture';
   assert.deepEqual(problems, [], 'no expression failed along the way');
