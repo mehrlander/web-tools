@@ -7,6 +7,11 @@ import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs
 import { marked } from 'marked';
 
 const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
+// A declaration outside web-tools-private is ignored with one console warning
+// per repository (Programs.rows); the fixture holds some on purpose, so
+// those warnings are checked on their own and set aside here.
+const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
+const unexpected = () => problems.filter(p => !strayWarning(p));
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
@@ -109,7 +114,7 @@ async function settled(){
 await settled();
 
 test('public deep link reads the selected hub revision without private requests', () => {
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
   assert.equal(data.researchRows.length, 1);
   assert.equal(data.researchRows[0].ref, 'codex/research-preview');
   assert.ok(!asked.some(a => a.file === 'state/configs.json'));
@@ -321,7 +326,7 @@ test('signing out removes private research even while another tab is open', asyn
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub]);
   data.setTab('research'); await settled();
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub]);
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('the published hub accounts exist outside docs', () => {
@@ -334,4 +339,14 @@ test('the published hub accounts exist outside docs', () => {
 
 test('switching tab groups tolerates a reveal queued for a removed subview', () => {
   assert.doesNotThrow(() => data.revealTab(window.document.createElement('button')));
+});
+
+test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
+  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
+  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
+  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools'].filter(r => warned.includes(r)).sort());
+  const before = problems.length;
+  window.Programs.rows([{ repo: 'mehrlander/web-tools', config: { programs: [{ name: 'again' }] } }]);
+  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
+  assert.ok(warned.every(r => ['mehrlander/web-tools'].includes(r)), 'only repositories other than web-tools-private');
 });

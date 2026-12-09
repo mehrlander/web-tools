@@ -93,7 +93,10 @@ def find_declarations():
     first child of the working directory that is that checkout."""
     home = os.environ.get("PROGRAMS_HOME") or HOME
     here = git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip() or os.getcwd()
-    found = [d for d in watches.declarations(here) if d[0] == home]
+    every = watches.declarations(here)
+    for stray in sorted({d[0] for d in every if d[0] != home}):
+        print(f"program.py: {stray} declares programs, which are read only from {home}; ignored", file=sys.stderr)
+    found = [d for d in every if d[0] == home]
     if not found:
         try:
             kids = [os.path.join(here, d) for d in sorted(os.listdir(here))]

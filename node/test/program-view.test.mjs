@@ -29,6 +29,11 @@ import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
+// A declaration outside web-tools-private is ignored with one console warning
+// per repository (Programs.rows); the fixture holds some on purpose, so
+// those warnings are checked on their own and set aside here.
+const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
+const unexpected = () => problems.filter(p => !strayWarning(p));
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
@@ -261,7 +266,7 @@ test('a program declared in web-tools-private keeps the talk at its charter\'s o
 });
 
 test('the hub is read at the selected revision, and the page opens on its masthead and Areas', async () => {
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
   assert.ok(asked.some(a => a.repo === hub && a.file === '.web-tools.json' && a.ref === 'codex/program-preview' && a.cache === 'no-store'));
   const page = el.querySelector('[data-program-page]');
   assert.equal(page.dataset.program, 'surfacing');
@@ -658,7 +663,7 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.equal(page.querySelector('[data-program-areas-read]').style.display, 'none', 'every linked path read');
   assert.ok(asked.some(a => a.file === 'docs/portable.csv' && a.ref === 'codex/program-preview'), 'a registry is read at the selected revision');
   assert.equal(asked.filter(a => a.file === 'docs/harness.csv').length, 1, 'once, however many panels read it');
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('a run of groups panels draws one row of chips that open their rows, and a folded breakdown one line that opens its groups', async () => {
@@ -730,7 +735,7 @@ test('a run of groups panels draws one row of chips that open their rows, and a 
     'every group, where a drawn breakdown sums past six');
   assert.ok(tip.querySelector('i.ph-lightning'), 'a group\'s icon beside its label');
   data.closeChartTip(); await tick();
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('Programs joins commits read under several sets of paths by sha, by local day, with the areas each touched', () => {
@@ -826,7 +831,7 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
   assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('beside the panel a tile picks its area, which narrows the commits under a chip that clears it, and a commit and its tiles mark each other', async () => {
@@ -893,7 +898,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   forms.dispatchEvent(new window.Event('mouseleave')); await frame();
   assert.equal(rail.querySelectorAll('[data-rail-commit][data-hot]').length, 0);
   data.railOn = false; await frame();
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('a picked area rides the address on the Areas tab: a link reopens it, Back clears it, and a tab or another program leaves it', async () => {
@@ -1002,7 +1007,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
 
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
   assert.equal(window.__app.programTab, '', 'Areas is the first tab, so the address leaves it out');
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('a charter without an Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
@@ -1083,7 +1088,7 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     window.TOKEN = 'fixture-token'; window.__app._authState = 'auth';
     await settled();
   }
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('Progress shows this program\'s items in the latest day\'s digest by kind, and a week or an earlier day on request', async () => {
@@ -1110,7 +1115,7 @@ test('Progress shows this program\'s items in the latest day\'s digest by kind, 
   data.pickProgress('weekly');
   assert.equal(data.progress.label, '2026-W49', 'a week opens on the latest');
   window.__app.programTab = ''; await frame();
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('Talk posts a topic and a reply through the notes kit, and a write race keeps the other writer\'s note', async () => {
@@ -1217,4 +1222,14 @@ test('a declared figure is a tab, and its rows become a flow with owners, tones 
   assert.deepEqual(f.nodes.map(n => [n.key, n.sub, n.tone, n.lines.join('|')]),
     [['a', 'a.py', 'ghost', 'by hand'], ['b', 'b.py', 'primary', 'Owner: Discovery']], 'the owner is named only where it is another program');
   assert.equal(JSON.stringify(f.edges), JSON.stringify([{ from: 'a', to: 'b', dashed: true }]));
+});
+
+test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
+  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
+  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
+  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].filter(r => warned.includes(r)).sort());
+  const before = problems.length;
+  window.Programs.rows([{ repo: 'mehrlander/home', config: { programs: [{ name: 'again' }] } }]);
+  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
+  assert.ok(warned.every(r => ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].includes(r)), 'only repositories other than web-tools-private');
 });
