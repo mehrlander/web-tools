@@ -200,7 +200,9 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'and only once');
   d.recentCards = d.recentCards.filter(c => c.number !== 77);
   d.closeFloor(); await tick(2);
-  assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops when it is put away');
+  assert.ok(host.querySelector('[data-fab-clock-tick]'), 'and keeps ticking in the standing footer when it is put away');
+  d.footerOn = false; d.panelClock(false); await tick(2);
+  assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops with no footer');
 
   // A second open within the minute reads nothing.
   d.closeFloor(); await tick(2); d.openFloor('recent'); await tick(3);
