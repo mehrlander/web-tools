@@ -26,6 +26,11 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private string? errandsNotice, sessionsNotice, summariesNotice;
     private string? revision;
     private string? recordNotice;
+    private string? errandRecordNotice;
+    private bool invalidErrandRecords;
+    private int unavailableTurnRecords;
+    private DateTimeOffset turnRetryAfter;
+    private Dictionary<string, string> turnFiles = [];
     private List<Errand> cached = [];
     private string? cloudContentNotice;
     private CloudSnapshot sessionRecords = new([], null, null);
@@ -165,10 +170,10 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                     await Fetch("background");
                     backgroundFresh = true;
                     remote = new(attempted, Now, true, null, watch.Elapsed.TotalMilliseconds);
-                    var read = await Read(new DateTimeOffset(Interlocked.Read(ref seenTicks), TimeSpan.Zero), synchronize: false, trackHealth: false);
+                    var read = await Read(new DateTimeOffset(Interlocked.Read(ref seenTicks), TimeSpan.Zero), force: force, synchronize: false, trackHealth: false);
                     if (!read.Connected) throw new IOException();
                     lock (healthGate) {
-                        var error = recordNotice is null ? null : "invalid-data";
+                        var error = invalidErrandRecords ? "invalid-data" : null;
                         errandsHealth = Finish(errandsHealth, Now, watch.Elapsed.TotalMilliseconds, 5, error);
                         errandsNotice = error is null ? null : "Some activity records could not be read. Showing available records.";
                     }
@@ -288,14 +293,15 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
             return new(now, remote.SyncedAt, revision, false, missing, cached) {
                 Sync = Health, SyncNotices = SyncNotices, RecordNotice = recordNotice };
         }
-        if (synchronize) await Synchronize(force);
+        if (synchronize) { await Synchronize(force); force = false; }
         await readGate.WaitAsync();
         var state = remote;
         var connected = state.Connected;
         var notice = state.Notice;
         try {
             var current = await Git("rev-parse", "--verify", "refs/remotes/origin/background^{commit}");
-            if (current != revision) {
+            var changed = current != revision;
+            if (changed) {
                 var tree = await Git("ls-tree", "-r", current, "--", "errands/requests", "errands/claims", "errands/results", "errands/output", "sessions/activity");
                 var files = new Dictionary<string, string>(StringComparer.Ordinal);
                 var outputs = new HashSet<string>(StringComparer.Ordinal);
@@ -314,13 +320,14 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                 var selected = files.Keys.Where(p => p.StartsWith("errands/requests/", StringComparison.Ordinal) && p.Count(c => c == '/') == 2).ToList();
                 var wanted = selected.SelectMany(p => new[] { p, p.Replace("/requests/", "/claims/", StringComparison.Ordinal), p.Replace("/requests/", "/results/", StringComparison.Ordinal) })
                     .Where(files.ContainsKey).ToDictionary(p => p, p => files[p]);
-                foreach (var path in files.Keys.Where(p => p.StartsWith("sessions/activity/", StringComparison.Ordinal)
+                var selectedTurns = files.Keys.Where(p => p.StartsWith("sessions/activity/", StringComparison.Ordinal)
                     && p.Split('/') is { Length: 4 } parts && DateOnly.TryParseExact(parts[2], "yyyy-MM-dd", out var day)
                     && day >= DateOnly.FromDateTime(now.UtcDateTime.AddDays(-1)) && day <= DateOnly.FromDateTime(now.UtcDateTime))
-                    .OrderDescending(StringComparer.Ordinal).Take(256)) wanted[path] = files[path];
+                    .OrderDescending(StringComparer.Ordinal).Take(256).ToDictionary(p => p, p => files[p]);
+                // Queue records are required. Optional hook activity must not
+                // make an otherwise usable queue fail when a partial clone is
+                // missing an unrelated object.
                 var blobs = await ReadBlobs(wanted.Values.Distinct().ToList());
-                turns = wanted.Where(p => p.Key.StartsWith("sessions/activity/", StringComparison.Ordinal) && blobs.ContainsKey(p.Value))
-                    .ToDictionary(p => p.Key, p => Encoding.UTF8.GetString(blobs[p.Value]));
                 var invalid = new HashSet<string>();
                 JsonElement Parse(string path) {
                     if (!wanted.TryGetValue(path, out var sha) || !blobs.TryGetValue(sha, out var bytes)) return default;
@@ -341,9 +348,38 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                 cached = jobs.Where(j => j.IsOpen).Concat(jobs.Where(j => !j.IsOpen)
                     .OrderByDescending(j => j.UpdatedAt).ThenBy(j => j.Id, StringComparer.Ordinal).Take(80))
                     .OrderByDescending(j => j.IsOpen).ThenByDescending(j => j.UpdatedAt).ToList();
-                recordNotice = invalid.Count == 0 ? null : $"{invalid.Count} unreadable activity record(s) were omitted. Open Web Tools to inspect the source records.";
+                invalidErrandRecords = invalid.Count > 0;
+                errandRecordNotice = invalidErrandRecords ? $"{invalid.Count} unreadable activity record(s) were omitted. Open Web Tools to inspect the source records." : null;
+                turnFiles = selectedTurns;
                 revision = current;
             }
+            if (changed || unavailableTurnRecords > 0 && (force || now >= turnRetryAfter)) {
+                Dictionary<string, byte[]> turnBlobs;
+                try { turnBlobs = await ReadBlobs(turnFiles.Values.Distinct().ToList(), optional: true); }
+                catch (Exception e) when (e is IOException or CommandFailureException) { turnBlobs = []; }
+                var nextTurns = new Dictionary<string, string>();
+                var unavailableTurns = 0;
+                foreach (var (path, sha) in turnFiles) {
+                    if (turnBlobs.TryGetValue(sha, out var bytes)) {
+                        try {
+                            using var doc = JsonDocument.Parse(bytes);
+                            nextTurns[path] = Encoding.UTF8.GetString(bytes);
+                            continue;
+                        } catch (JsonException) { }
+                    }
+                    unavailableTurns++;
+                    // Keep only the previous report for this same selected
+                    // path. Its original timestamp still governs freshness.
+                    if (turns.TryGetValue(path, out var previous)) nextTurns[path] = previous;
+                }
+                turns = nextTurns;
+                unavailableTurnRecords = unavailableTurns;
+                turnRetryAfter = Now.AddSeconds(30);
+            }
+            var warnings = new[] { errandRecordNotice,
+                unavailableTurnRecords > 0 ? $"{unavailableTurnRecords} cloud activity record(s) could not be read. Earlier reports are retained when available." : null
+            }.OfType<string>();
+            recordNotice = string.Join(" ", warnings) is { Length: > 0 } warning ? warning : null;
             Volatile.Write(ref publishedActivity, new(Now, state.SyncedAt, revision, cached.ToList(), recordNotice));
         } catch (Exception e) {
             connected = false;
@@ -363,22 +399,29 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
             { Sync = Health, SyncNotices = SyncNotices, RecordNotice = recordNotice };
     }
 
-    private async Task<Dictionary<string, byte[]>> ReadBlobs(List<string> shas)
+    private async Task<Dictionary<string, byte[]>> ReadBlobs(List<string> shas, bool optional = false)
     {
         if (shas.Count == 0) return [];
-        var bytes = await RunGit(["cat-file", "--batch"],
+        // Do not let an optional read trigger an implicit promisor fetch.
+        var bytes = await RunGit(optional ? ["--no-lazy-fetch", "cat-file", "--batch"] : ["cat-file", "--batch"],
             Encoding.ASCII.GetBytes(string.Join('\n', shas) + "\n"));
         var output = new Dictionary<string, byte[]>();
         var offset = 0;
-        while (offset < bytes.Length) {
+        foreach (var sha in shas) {
             var end = Array.IndexOf(bytes, (byte)'\n', offset);
             if (end < 0) throw new IOException("Incomplete Git object header.");
             var header = Encoding.ASCII.GetString(bytes, offset, end - offset).Split(' ');
-            if (header.Length != 3 || header[1] != "blob" || !int.TryParse(header[2], out var size)
-                || size < 0 || end + 1L + size >= bytes.Length) throw new IOException("Invalid Git object response.");
+            if (optional && header is [var missing, "missing"] && missing == sha) {
+                offset = end + 1;
+                continue;
+            }
+            if (header.Length != 3 || header[0] != sha || header[1] != "blob" || !int.TryParse(header[2], out var size)
+                || size < 0 || end + 1L + size >= bytes.Length || bytes[end + 1 + size] != (byte)'\n')
+                throw new IOException("Invalid Git object response.");
             output[header[0]] = bytes.AsSpan(end + 1, size).ToArray();
             offset = end + 1 + size + 1;
         }
+        if (offset != bytes.Length) throw new IOException("Unexpected Git object response.");
         return output;
     }
 }
