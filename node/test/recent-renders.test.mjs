@@ -163,7 +163,10 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   const ring = host.querySelector('[data-fab-recent-ring]');
   assert.ok(ring && !ring.classList.contains('invisible'), 'the ring shows on the Recent view');
   assert.ok(+ring.querySelector('[role=progressbar]').getAttribute('aria-valuenow') > 90, 'nearly full just after a read');
-  assert.match(ring.getAttribute('data-title-tip'), /^Next read of the activity cache in \d min \d+ s$/);
+  // The ring is the refresh (the owner, 2026-12-08): a button whose tip
+  // names the read a tap makes and when the clock makes it on its own.
+  assert.equal(ring.tagName, 'BUTTON');
+  assert.match(ring.getAttribute('data-title-tip'), /^Read .+ again\. Next read in \d min \d+ s$/);
   // The seconds dot turns a tenth of a turn a tick, forward only, so the ring
   // visibly moves while the drain does not.
   const dot = ring.querySelector('[data-fab-recent-seconds]');
@@ -197,7 +200,9 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'and only once');
   d.recentCards = d.recentCards.filter(c => c.number !== 77);
   d.closeFloor(); await tick(2);
-  assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops when it is put away');
+  assert.ok(host.querySelector('[data-fab-clock-tick]'), 'and keeps ticking in the standing footer when it is put away');
+  d.footerOn = false; d.panelClock(false); await tick(2);
+  assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops with no footer');
 
   // A second open within the minute reads nothing.
   d.closeFloor(); await tick(2); d.openFloor('recent'); await tick(3);

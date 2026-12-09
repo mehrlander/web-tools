@@ -7,6 +7,11 @@ import { makeWindow, tick, repoRoot, captureAlpineErrors } from './bootstrap.mjs
 import { marked } from 'marked';
 
 const { window, problems } = makeWindow({ html: '<div id="map" x-data="map()"></div>' });
+// A declaration outside web-tools-private is ignored with one console warning
+// per repository (Programs.rows); the fixture holds some on purpose, so
+// those warnings are checked on their own and set aside here.
+const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
+const unexpected = () => problems.filter(p => !strayWarning(p));
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
@@ -15,11 +20,13 @@ window.__app = Alpine.reactive({ mapTab: 'research', _authState: 'public',
 window.history.replaceState({}, '', '?view=map&tab=research&use=codex/research-preview');
 window.TOKEN = '';
 window.marked = marked;
-const hub = 'mehrlander/web-tools', home = 'mehrlander/home';
+// Every program is declared in web-tools-private (Programs.HOME).
+const hub = 'mehrlander/web-tools', home = 'mehrlander/home', priv = 'mehrlander/web-tools-private';
 const account = (path, label, kind = 'probe') => ({ path, label, kind });
 const manifests = {
   [hub]: { research: [account('research/excel/README.md', 'Excel findings')], tracker: 'tracker/board.md',
-    programs: [{ name: 'surfacing', label: 'Surfacing', icon: 'ph-megaphone', path: 'programs/surfacing',
+    programs: [{ name: 'ignored', label: 'Declared outside web-tools-private' }] },
+  [priv]: { estate: true, tracker: 'tracker/board.md', programs: [{ name: 'surfacing', label: 'Surfacing', icon: 'ph-megaphone', path: 'programs/surfacing',
       governs: ['docs/CONVERSATION.md', 'python/showing.py'], measures: ['owner/private@background:state/closings.json'],
       reviewers: ['portable:owner-proxy'], views: ['?view=map&tab=showing'] }, { label: 'unnamed' }] },
   [home]: { estate: true, projects: [
@@ -78,7 +85,7 @@ window.GH = class {
       return { text: JSON.stringify(manifests[this.opts.repo]) };
     }
     if (file === 'boards/text.csv') return { text: 'id,title,status\na,A,backlog\nb,B,in-progress\nc,C,blocked\nd,D,done\n' };
-    if (file === 'tracker/board.csv' && this.opts.repo === hub)
+    if (file === 'tracker/board.csv' && this.opts.repo === priv)
       return { text: 'id,title,status,project,href\na,A,backlog,surfacing,tasks/a.md\nb,B,done,surfacing,tasks/b.md\n'
         + 'c,C,in-progress,app,tasks/c.md\ne,Draft the page,in-progress,surfacing,tasks/e.md\n' };
     if (file === 'programs/surfacing/README.md') return { text: charterMd };
@@ -93,7 +100,7 @@ window.GH = class {
 };
 // program.js carries window.Programs, the reading of a program declaration the
 // Map's Programs list shares with the Program view.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
@@ -107,7 +114,7 @@ async function settled(){
 await settled();
 
 test('public deep link reads the selected hub revision without private requests', () => {
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
   assert.equal(data.researchRows.length, 1);
   assert.equal(data.researchRows[0].ref, 'codex/research-preview');
   assert.ok(!asked.some(a => a.file === 'state/configs.json'));
@@ -117,7 +124,7 @@ test('public deep link reads the selected hub revision without private requests'
 test('auth arrival includes declared member research and preserves the live hub', async () => {
   window.TOKEN = 'fixture-token'; window.__app._authState = 'auth';
   await settled();
-  assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home]);
+  assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home, priv]);
   assert.equal(data.researchAccounts.length, 5);
   assert.equal(data.researchAccounts[0].label, 'Excel findings');
   assert.ok(asked.filter(a => a.file === 'state/configs.json').every(a =>
@@ -161,7 +168,7 @@ test('a repository on the registry hidden list leaves research, its strip and pr
   window.__app.estateHidden = [home];
   try {
     await tick();
-    assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home], 'the read is unchanged');
+    assert.deepEqual([...data.workSources.map(s => s.repo)], [hub, home, priv], 'the read is unchanged');
     assert.deepEqual([...data.researchAccounts.map(r => r.repo)], [hub]);
     assert.ok(!data.researchRepoItems.some(i => i.key === home));
     assert.ok(!data.workProjectGroups.some(g => g.repo === home));
@@ -180,7 +187,7 @@ test('project research chooses the populated tab and filters without moving file
 
 test('Projects lists each repository as a workspace with its projects on shared columns', async () => {
   const rows = data.workRows, at = key => rows.find(r => r.key === key);
-  assert.deepEqual([...rows.map(r => r.kind)], ['repo', 'repo', 'project', 'project', 'project']);
+  assert.deepEqual([...rows.map(r => r.kind)], ['repo', 'repo', 'project', 'project', 'project', 'repo']);
   assert.equal(at(hub).research, 1, 'a repository counts research filed under no project');
   assert.equal(at(home).research, 0);
   assert.equal(at(home + ':projects/text').research, 2);
@@ -205,9 +212,10 @@ test('a repository row opens the research filed under no project', () => {
 
 test('Programs lists each declaration on shared columns, with its open tasks from the tracker', async () => {
   const rows = data.programRows;
-  assert.deepEqual([...rows.map(p => p.key)], [hub + ':surfacing'], 'a program without a name is not a row');
+  assert.deepEqual([...rows.map(p => p.key)], [priv + ':surfacing'],
+    'a program without a name is not a row, and one declared outside web-tools-private is not read');
   const p = rows[0];
-  assert.deepEqual([...p.watches.map(w => w.repo + ':' + w.path)], [hub + ':docs/CONVERSATION.md', hub + ':python/showing.py'],
+  assert.deepEqual([...p.watches.map(w => w.repo + ':' + w.path)], [priv + ':docs/CONVERSATION.md', priv + ':python/showing.py'],
     '`governs` read as the alias of `watches`, each path in the declaring repo');
   data.programTasks(p); await tick(3);
   assert.equal(data.programTasks(p), 2, 'open rows whose project is the program');
@@ -238,7 +246,7 @@ test("a program's title opens the Program view, and a measure's name opens it on
     assert.equal(row.querySelector('[data-map-program-measure]'), null, 'no list sits in the row');
 
     row.querySelector('[data-map-program-flair="measures"]').click(); await settled();
-    assert.equal(data.chartTip?.key, 'measures:' + hub + ':surfacing');
+    assert.equal(data.chartTip?.key, 'measures:' + priv + ':surfacing');
     assert.equal(data.chartTip.pinned, true, 'a tap pins it');
     tip().querySelector('[data-chart-tip-link="measure:owner/private@background:state/closings.json"]').click();
     assert.deepEqual(opened.at(-1), ['surfacing', 'measures']);
@@ -318,7 +326,7 @@ test('signing out removes private research even while another tab is open', asyn
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub]);
   data.setTab('research'); await settled();
   assert.deepEqual([...data.workSources.map(s => s.repo)], [hub]);
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('the published hub accounts exist outside docs', () => {
@@ -331,4 +339,14 @@ test('the published hub accounts exist outside docs', () => {
 
 test('switching tab groups tolerates a reveal queued for a removed subview', () => {
   assert.doesNotThrow(() => data.revealTab(window.document.createElement('button')));
+});
+
+test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
+  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
+  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
+  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools'].filter(r => warned.includes(r)).sort());
+  const before = problems.length;
+  window.Programs.rows([{ repo: 'mehrlander/web-tools', config: { programs: [{ name: 'again' }] } }]);
+  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
+  assert.ok(warned.every(r => ['mehrlander/web-tools'].includes(r)), 'only repositories other than web-tools-private');
 });

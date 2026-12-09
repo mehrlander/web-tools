@@ -174,14 +174,123 @@ class CaptureChecks(unittest.TestCase):
         self.assertEqual(order, ['activity', 'inventory'])
         self.assertEqual(json.loads(output.call_args.args[0])['activity'], {'snapshot': 'published'})
 
-    def test_standalone_files_are_metadata_only(self):
-        folder = self.profile / 'Code/experiment'
-        folder.mkdir(parents=True)
-        (folder / 'sample.xlsx').write_text('PRIVATE_BODY_NOT_IN_INVENTORY')
+    def test_gh_only_discovery_excludes_legacy_and_archive_folders_while_keeping_sessions(self):
+        alpha = self.repo(self.root / 'alpha/main')
+        self.git(alpha, 'worktree', 'add', '-b', 'feature', str(self.root / 'alpha/worktrees/feature'))
+        self.repo(self.root / 'legacy')
+        self.repo(self.root / '_archive/old')
+        self.repo(self.root / '_checks/verify')
+        self.repo(self.root / 'alpha/archive/anchor')
+        self.repo(self.profile / 'Code/experiment')
+        outside = self.repo(self.profile / 'Documents/Codex/2026-09-11/thread/repo')
+        codex_root = self.profile / '.codex'
+        codex_root.mkdir(parents=True)
+        with closing(sqlite3.connect(codex_root / 'state_5.sqlite')) as db, db:
+            db.execute('create table threads(id,title,cwd,rollout_path,created_at,updated_at)')
+            db.execute('insert into threads values(?,?,?,?,?,?)',
+                       ('thread-outside-1', 'Outside work', str(outside), 'missing.jsonl', 1700000000, 1700000020))
         snapshot, _ = activity.build(self.root, self.state, self.profile)
-        row = next(r for r in snapshot['standalone'] if r.get('path') == 'experiment')
-        self.assertEqual(row['files'], 1)
-        self.assertNotIn('PRIVATE_BODY_NOT_IN_INVENTORY', json.dumps(snapshot))
+        self.assertEqual(snapshot['coverage']['roots'], ['repositories'])
+        self.assertEqual(snapshot['standalone'], [])
+        self.assertEqual([row['path'] for row in snapshot['checkouts']],
+                         ['alpha/main', 'alpha/worktrees/feature', 'legacy'])
+        self.assertEqual(len(snapshot['sessions']), 1)
+        self.assertEqual(snapshot['sessions'][0]['id'], activity.local_sessions.short_id('codex', 'thread-outside-1'))
+
+    def test_build_projects_display_name_branch_status_and_main_sync(self):
+        alpha = self.repo(self.root / 'alpha/main')
+        self.git(alpha, 'remote', 'add', 'origin', 'https://github.com/fixture/alpha.git')
+        main_head = self.git(alpha, 'rev-parse', 'HEAD')
+        feat = self.root / 'alpha/worktrees/feat'
+        self.git(alpha, 'worktree', 'add', '-b', 'codex/feat', str(feat))
+        (feat / 'keep.txt').write_text('branch work')
+        self.git(feat, 'commit', '-am', 'feat commit')
+        feat_head = self.git(feat, 'rev-parse', 'HEAD')
+        repo_key = activity.repositories.key('fixture/alpha')
+        activity.repositories.write_source(self.state, repo_key, {
+            'checkedAt': '2026-12-08T12:00:00+00:00',
+            'defaultBranch': 'main',
+            'tips': {'main': main_head, 'codex/feat': feat_head},
+            'pullRequestsCheckedAt': '2026-12-08T12:00:00+00:00',
+            'pullRequests': {
+                'codex/feat': {
+                    'number': 42, 'title': 'Fix view',
+                    'url': 'https://github.com/fixture/alpha/pull/42',
+                    'state': 'open', 'head': feat_head,
+                }
+            },
+            'mainSync': {
+                'state': 'blocked', 'reason': 'local-changes', 'folder': 'alpha/main',
+                'checkedAt': '2026-12-08T12:00:00+00:00', 'updatedAt': None,
+            },
+            'mainSyncBasis': {
+                'defaultBranch': 'main', 'target': main_head,
+                'branch': 'main', 'head': main_head, 'defaultFolders': ['alpha/main'],
+            },
+        })
+        snapshot, _ = activity.build(self.root, self.state, self.profile)
+        by_path = {row['path']: row for row in snapshot['checkouts']}
+        main_row = by_path['alpha/main']
+        feat_row = by_path['alpha/worktrees/feat']
+        self.assertEqual(main_row['displayName'], 'main')
+        self.assertEqual(main_row['branchStatus']['state'], 'main')
+        self.assertEqual(main_row['mainSync']['state'], 'blocked')
+        self.assertEqual(main_row['mainSync']['reason'], 'local-changes')
+        self.assertEqual(feat_row['displayName'], 'feat')
+        self.assertEqual(feat_row['branchStatus']['state'], 'open')
+        self.assertEqual(feat_row['branchStatus']['number'], 42)
+        self.assertNotIn('mainSync', feat_row)
+
+    def test_cached_session_links_follow_layout_ids_without_rewriting_evidence(self):
+        main = self.repo(self.root / 'alpha/main')
+        feature = self.root / 'alpha/worktrees/feature'
+        self.git(main, 'remote', 'add', 'origin', 'https://github.com/fixture/alpha.git')
+        self.git(main, 'worktree', 'add', '-b', 'codex/feature', str(feature))
+        outside = self.repo(self.profile / 'Code/outside')
+        self.git(outside, 'remote', 'add', 'origin', 'https://github.com/fixture/alpha.git')
+        self.state.mkdir()
+        (self.state / 'workspace-layout.json').write_text(json.dumps({
+            'schemaVersion': 1, 'recordedRoot': str(self.root.resolve()),
+            'aliases': {'alpha/main': 'alpha', 'alpha/worktrees/feature': 'alpha-feature'},
+            'maintenance': {},
+        }), encoding='utf-8')
+        canonical = activity.workspace_layout.checkout_identity(self.root, main, self.state)
+        current_feature = activity.workspace_layout.checkout_identity(self.root, feature, self.state)
+        previous = activity.repositories.key(str(main.resolve()).casefold())
+        outside_id = activity.repositories.key(str(outside.resolve()).casefold())
+        self.assertNotEqual(canonical, previous, 'The fixture exercises an actual layout alias')
+
+        def cached(identity, checkout_ids):
+            return {'id': identity, 'provider': 'codex', 'title': 'Cached fixture',
+                    'ended': '2026-12-08T12:00:00Z', 'capture': {'state': 'partial'},
+                    'repos': [{'name': 'fixture/alpha', 'checkout': value, 'basis': 'observed-path'}
+                              for value in checkout_ids]}
+
+        saved = [cached('old-only', [previous]), cached('current-id', [current_feature]),
+                 cached('both-ids', [previous, canonical]), cached('outside-gh', [outside_id]),
+                 cached('no-checkout', [])]
+        with closing(activity.session_store.connect(self.state)) as db, db:
+            for row in saved:
+                # Deliberately opaque bodies make a prose reread fail. The
+                # projection only needs the collector's cached summary column.
+                db.execute('insert into captured(provider,session_id,body,body_digest,published_digest,summary) '
+                           'values(?,?,?,?,?,?)', ('codex', row['id'], b'OPAQUE_CAPTURE_MUST_SURVIVE',
+                                                'unchanged-body', 'unchanged-published', json.dumps(row)))
+            before = db.execute('select * from captured order by session_id').fetchall()
+        with patch.object(activity.session_collect, 'catalog',
+                          side_effect=lambda profile, provider: ([], {'provider': provider, 'state': 'ready'})), \
+             patch.object(activity.session_collect, '_reader', side_effect=AssertionError('No prose reread')) as source:
+            snapshot, records = activity.build(self.root, self.state, self.profile, durable=True, limit=0)
+        source.assert_not_called()
+        by_path = {row['path']: row for row in snapshot['checkouts']}
+        self.assertEqual(by_path['alpha/main']['id'], canonical)
+        self.assertEqual([row['id'] for row in by_path['alpha/main']['sessions']], ['old-only', 'both-ids'])
+        self.assertEqual([row['id'] for row in by_path['alpha/worktrees/feature']['sessions']], ['current-id'])
+        self.assertEqual(snapshot['sessions'], saved, 'Cached links and outside-gh conversations are retained')
+        self.assertEqual(records, [])
+        self.assertNotIn('OPAQUE_CAPTURE_MUST_SURVIVE', json.dumps(snapshot))
+        with closing(activity.session_store.connect(self.state)) as db:
+            self.assertEqual(db.execute('select * from captured order by session_id').fetchall(), before)
 
     def test_network_publication_uses_available_cli_credentials_without_prompts(self):
         result = subprocess.CompletedProcess([], 0, stdout=b'ok')

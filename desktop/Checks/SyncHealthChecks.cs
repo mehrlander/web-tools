@@ -8,9 +8,14 @@ static class SyncHealthChecks
     {
         public DateTimeOffset Now = DateTimeOffset.Parse("2026-11-21T12:00:00Z");
         public string Index = "index", Rollup = "rollup", Tree = "tree";
+        public string Background = "base";
         public string? SessionJson, RollupJson, CompanionJson;
+        public string? TurnSha;
+        public HashSet<string> MissingBlobs = [];
+        public string? OmittedBlob;
+        public bool TruncateBatch, MalformedOptionalBatch;
         public bool Missing, Oversized, FailBackground;
-        public int BackgroundSeconds, BackgroundFetches, BlobReads;
+        public int BackgroundSeconds, BackgroundFetches, BlobReads, RequiredReads, OptionalReads;
         public TaskCompletionSource<bool>? SummaryRelease;
         public TaskCompletionSource<bool> SummaryStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<bool>? BackgroundRelease, ReadRelease;
@@ -19,12 +24,19 @@ static class SyncHealthChecks
         public List<(string Command,int Timeout)> Calls = [];
         public readonly string Path = "sessions/topics/2026/11/2026-11-21-cloud-1.json";
         public readonly DateTimeOffset Published = DateTimeOffset.Parse("2026-11-21T11:59:00Z");
+        public string TurnPath => $"sessions/activity/{Published:yyyy-MM-dd}/aabbccdd.json";
+        public string Turn() => JsonSerializer.Serialize(new {
+            schemaVersion=1,id="aabbccdd",provider="Claude",location="Cloud",agent="https://claude.ai/code/session_signal",
+            updatedAt=Published,startedAt=Published,state="working",title="Cloud signal",lastTool="Read"
+        });
         public string Companion(string id = "cloud-1", DateTimeOffset? at = null) => JsonSerializer.Serialize(new {
             short_id=id,source_ended=at??Published,turns=new[]{new{turn=0,headline="Saved checkpoint",summary="Recorded result"}}
         });
         public Task<byte[]> Run(string[] args, byte[]? input, int timeout)
         {
             Calls.Add((args[0],timeout));
+            var optional=args[0]=="--no-lazy-fetch";
+            if(optional)args=args[1..];
             if(args[0]=="fetch") {
                 if(args[^1].Contains("/background:")) {
                     BackgroundFetches++;Now=Now.AddSeconds(BackgroundSeconds);
@@ -42,6 +54,7 @@ static class SyncHealthChecks
                 "reply" => JsonSerializer.Serialize(new {ok=true,closedAt=Published,data=new{settled=false,reply="Arriving reply"}}),
                 "complete" => JsonSerializer.Serialize(new {ok=true,closedAt=Published,data=new{settled=true,reply="Complete reply"}}),
                 "companion" => CompanionJson??Companion(),
+                "turn" or "turn-new" => Turn(),
                 _ when sha==Index => SessionJson??JsonSerializer.Serialize(new {generatedAt=Published,rows=new[]{new{id="cloud-1",agent="https://claude.ai/code/session_fixture",ended=Published,title="Fixture"}}}),
                 _ when sha==Rollup => RollupJson??JsonSerializer.Serialize(new {sessions=new Dictionary<string,object>{["cloud-1"]=new{path=Path,source_ended=Published,summary="Saved checkpoint"}}}),
                 _ => throw new IOException()
@@ -50,18 +63,20 @@ static class SyncHealthChecks
             if(args[0]=="rev-parse") {
                 if(args[^1]=="refs/remotes/origin/background^{commit}"&&ReadRelease is not null) {
                     ReadStarted.TrySetResult(true);
-                    return ReadRelease.Task.ContinueWith(_=>Encoding.UTF8.GetBytes("base"),TaskScheduler.Default);
+                    return ReadRelease.Task.ContinueWith(_=>Encoding.UTF8.GetBytes(Background),TaskScheduler.Default);
                 }
                 output=args[^1] switch {
                 "refs/remotes/origin/main:state/sessions.json"=>Index,
                 "base:state/session-topics.json"=>Rollup,
                 "base:sessions/topics"=>Tree,
+                "refs/remotes/origin/background^{commit}"=>Background,
                 _=>"base"
                 };
             }
             else if(args[0]=="ls-tree") output=args.Contains("sessions/topics")
                 ? Missing?"":$"100644 blob companion {(Oversized?2097153:Encoding.UTF8.GetByteCount(Value("companion")))}\t{Path}\n"
-                : "100644 blob request\terrands/requests/job.json\n100644 blob request\terrands/requests/accepted.json\n100644 blob claim\terrands/claims/accepted.json\n100644 blob request\terrands/requests/arriving.json\n100644 blob reply\terrands/results/arriving.json\n100644 blob request\terrands/requests/complete.json\n100644 blob complete\terrands/results/complete.json\n";
+                : "100644 blob request\terrands/requests/job.json\n100644 blob request\terrands/requests/accepted.json\n100644 blob claim\terrands/claims/accepted.json\n100644 blob request\terrands/requests/arriving.json\n100644 blob reply\terrands/results/arriving.json\n100644 blob request\terrands/requests/complete.json\n100644 blob complete\terrands/results/complete.json\n"
+                    +(TurnSha is null?"":$"100644 blob {TurnSha}\t{TurnPath}\n");
             else if(args is ["cat-file","blob",var sha]){
                 BlobReads++;output=Value(sha);
                 if(sha==Rollup&&SummaryRelease is not null) {
@@ -71,11 +86,19 @@ static class SyncHealthChecks
             }
             else if(args is ["cat-file","--batch"]){
                 BlobReads++;using var bytes=new MemoryStream();
-                foreach(var batchSha in Encoding.ASCII.GetString(input!).Split('\n',StringSplitOptions.RemoveEmptyEntries)) {
+                var batch=Encoding.ASCII.GetString(input!).Split('\n',StringSplitOptions.RemoveEmptyEntries);
+                if(optional)OptionalReads++;else if(batch.Contains("request"))RequiredReads++;
+                if(optional&&MalformedOptionalBatch)return Task.FromResult(Encoding.ASCII.GetBytes("incomplete"));
+                foreach(var batchSha in batch) {
+                    if(!optional&&batchSha==OmittedBlob)continue;
+                    if(MissingBlobs.Contains(batchSha)) {
+                        bytes.Write(Encoding.ASCII.GetBytes($"{batchSha} missing\n"));continue;
+                    }
                     var body=Encoding.UTF8.GetBytes(Value(batchSha));
                     bytes.Write(Encoding.ASCII.GetBytes($"{batchSha} blob {body.Length}\n"));bytes.Write(body);bytes.WriteByte((byte)'\n');
                 }
-                return Task.FromResult(bytes.ToArray());
+                var response=bytes.ToArray();
+                return Task.FromResult(!optional&&TruncateBatch?response[..^1]:response);
             }else throw new IOException();
             return Task.FromResult(Encoding.UTF8.GetBytes(output));
         }
@@ -150,10 +173,67 @@ static class SyncHealthChecks
             check(queue.Connected&&queue.Notice is null&&queue.SyncNotices!.Count>0,
                 "An unrelated history failure stays in structured feed notices without making the healthy dedicated queue incomplete.");
             await CheckFailureEpisodes(directory,check);
+            await CheckOptionalActivity(directory,check);
             var before=await reader.Read(default,synchronize:false);Directory.Delete(directory);
             var missing=await reader.Read(default,synchronize:false);
             check(missing.Errands.Count==before.Errands.Count&&missing.Revision==before.Revision&&missing.SyncedAt==before.SyncedAt&&missing.Sync?.Errands.ErrorCode=="repository-unavailable","A missing checkout retains cached queue identity and successful sync metadata.");
         }finally{if(Directory.Exists(directory))Directory.Delete(directory);}
+    }
+
+    private static async Task CheckOptionalActivity(string directory, Action<bool,string> check)
+    {
+        var source=new Source { TurnSha="turn" };
+        source.MissingBlobs.Add("turn");
+        var reader=new ErrandReader(directory,()=>source.Now,source.Run);
+        await reader.Read(default,force:true);
+        var first=reader.Cached(default);
+        check(first.Connected&&first.Errands.Count==4&&first.Revision==source.Background
+            &&reader.Health.Errands is {State:"ok",ErrorCode:null}
+            &&first.RecordNotice?.Contains("cloud activity") == true
+            &&!first.SyncNotices!.Contains(first.RecordNotice)
+            &&reader.Cloud.Items.All(s=>s.Id!="aabbccdd")
+            &&source.OptionalReads==1&&source.Calls.Any(c=>c.Command=="--no-lazy-fetch"),
+            "An unavailable optional hook object is omitted on first read with a separate record notice and healthy required queue, without lazy fetching.");
+        var requiredReads=source.RequiredReads;var optionalReads=source.OptionalReads;
+        source.Now=source.Now.AddSeconds(5);await reader.Synchronize();
+        check(source.RequiredReads==requiredReads&&source.OptionalReads==optionalReads,
+            "An unchanged queue neither reparses required blobs nor retries unavailable optional objects on every five-second refresh.");
+        source.Now=source.Now.AddSeconds(25);source.MissingBlobs.Clear();await reader.Synchronize();
+        var signal=reader.Cloud.Items.Single(s=>s.Id=="aabbccdd");
+        check(source.RequiredReads==requiredReads&&source.OptionalReads==optionalReads+1
+            &&reader.Cached(default).RecordNotice is null&&signal.UpdatedAt==source.Published&&signal.State=="working",
+            "A locally repaired optional object is retried after its cooldown at the same immutable revision, without rereading required queue blobs.");
+        source.Now=source.Now.AddMinutes(4);source.Background="changed";source.TurnSha="turn-new";
+        source.MissingBlobs.Add("turn-new");await reader.Synchronize(force:true);
+        signal=reader.Cloud.Items.Single(s=>s.Id=="aabbccdd");
+        check(reader.Health.Errands.State=="ok"&&reader.Cached(default).RecordNotice is not null
+            &&signal.State=="quiet"&&signal.UpdatedAt==source.Published,
+            "A missing replacement retains only the earlier report for that path and its original age, never reviving old work as current execution.");
+        source.MalformedOptionalBatch=true;source.Now=source.Now.AddSeconds(30);await reader.Synchronize();
+        signal=reader.Cloud.Items.Single(s=>s.Id=="aabbccdd");
+        check(reader.Health.Errands.State=="ok"&&reader.Cached(default).RecordNotice is not null
+            &&signal.State=="quiet"&&signal.UpdatedAt==source.Published,
+            "A malformed optional batch preserves aged reports and a separate notice without failing the required queue.");
+        source.MalformedOptionalBatch=false;
+        async Task RequiredFailure(string message) {
+            var before=reader.Cached(default);var success=reader.Health.Errands.SucceededAt;
+            source.Background+="x";source.Now=source.Now.AddSeconds(31);
+            await reader.Synchronize(force:true);
+            var after=reader.Cached(default);
+            check(reader.Health.Errands.ErrorCode=="read-failed"&&!after.Connected
+                &&after.Revision==before.Revision&&after.Errands.SequenceEqual(before.Errands)
+                &&after.ObservedAt==before.ObservedAt&&after.SyncedAt==before.SyncedAt
+                &&reader.Health.Errands.SucceededAt==success,message);
+        }
+        foreach(var sha in new[]{"request","claim","complete"}) {
+            source.MissingBlobs.Add(sha);
+            await RequiredFailure($"A missing required {sha} blob keeps the previous complete queue, revision and freshness rather than inventing queued work.");
+            source.MissingBlobs.Remove(sha);
+        }
+        source.OmittedBlob="complete";
+        await RequiredFailure("An omitted required result response fails closed and preserves the previous queue identity and freshness.");
+        source.OmittedBlob=null;source.TruncateBatch=true;
+        await RequiredFailure("A truncated required batch fails closed and preserves the previous queue identity and freshness.");
     }
 
     private static async Task CheckFailureEpisodes(string directory, Action<bool,string> check)
