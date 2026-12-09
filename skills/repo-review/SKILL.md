@@ -156,9 +156,10 @@ row, and a review that files one task per finding buries its own signal.
 
 Fix what is small and in front of you (a stale stamp, a broken link) in the
 review pass itself. For anything larger, the disposition is a proposal to the
-user, not an action: name it in the report, and offer the few that need
-cross-session work as inquiries in one batch at the end, through the
-[`inquiries`](../inquiries/SKILL.md) skill. Do not write inquiry records
-directly from a review pass.
+user, not an action: name it in the report, and if the repo runs a tracker,
+offer the few that clear the bar as tasks in one batch at the end. Filing them
+goes through `/tasks`, which owns the bar, the gate, and the rule against
+splitting one outcome across several tasks. Do not write task files directly
+from a review pass.
 
 Close by committing the report, and say where it landed.

@@ -45,7 +45,7 @@ Renaming the copy `tool_title` would hide the duplicate without removing it.
 | **Registry** | One CSV holding assertions about one scope of targets. |
 | **Declaration** | A row in `properties.csv` that assigns a property to a registry and says how the property behaves. |
 | **Gate** | A test that fails when a registry and the repository disagree. |
-| **Projection** | A generated view of registry data, such as [`docs/README.md`](README.md). Never authoritative, never edited. |
+| **Projection** | A generated view of registry data, such as [`docs/README.md`](README.md) or the tracker's [`board.md`](https://github.com/mehrlander/web-tools-private/blob/main/tracker/board.md) in web-tools-private. Never authoritative, never edited. |
 
 An assertion does not record which registry holds it. The declaration resolves
 that, which is what makes "one target, one property, one registry" a rule the

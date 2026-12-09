@@ -90,8 +90,8 @@ tappable.
 |---|---|
 | `├─ `📁 [hooks](https://github.com/mehrlander/web-tools/tree/main/skills/hooks) | the plugin's hooks |
 | `│  └─ `📄 [hooks.json](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/hooks.json) | registers them |
-| `└─ `📁 [in-flight](https://github.com/mehrlander/web-tools/tree/main/skills/in-flight) | the claims check |
-| `   └─ `📄 [SKILL.md](https://github.com/mehrlander/web-tools/blob/main/skills/in-flight/SKILL.md) | the skill |
+| `└─ `📁 [tasks](https://github.com/mehrlander/web-tools/tree/main/skills/tasks) | the tracker protocol |
+| `   └─ `📄 [SKILL.md](https://github.com/mehrlander/web-tools/blob/main/skills/tasks/SKILL.md) | the skill |
 
 ### B. braille: invisible indent + icons
 
@@ -103,8 +103,8 @@ depth.
 
 | [skills](https://github.com/mehrlander/web-tools/tree/main/skills) |
 |---|
-| ⠀⠀⠀📁 [in-flight](https://github.com/mehrlander/web-tools/tree/main/skills/in-flight) |
-| ⠀⠀⠀⠀⠀⠀📄 [SKILL.md](https://github.com/mehrlander/web-tools/blob/main/skills/in-flight/SKILL.md) |
+| ⠀⠀⠀📁 [tasks](https://github.com/mehrlander/web-tools/tree/main/skills/tasks) |
+| ⠀⠀⠀⠀⠀⠀📄 [SKILL.md](https://github.com/mehrlander/web-tools/blob/main/skills/tasks/SKILL.md) |
 
 Pick A when depth or alignment matters, or a gloss column is wanted; pick B
 for a quiet, shallow orientation view. When unsure, A is the default.

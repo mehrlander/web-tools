@@ -20,7 +20,7 @@ pinned commit ([upstreams](outposts.md#upstreams-the-reverse-direction)).
 
 Every skill's description sits in every session's context; the measured cost is in [environment/extending.md](environment/extending.md#context-cost).
 
-Plugin skills are namespaced by plugin name, so `/in-flight` installed by hand and `/portable:in-flight` installed by plugin coexist without conflict.
+Plugin skills are namespaced by plugin name, so `/tasks` installed by hand and `/portable:tasks` installed by plugin coexist without conflict.
 
 The plugin declares no `version`, so every commit to `main` is a new version, and the plugin's own `SessionStart` hook moves each session to it. Why a hook rather than marketplace auto-update is in [environment/container.md](environment/container.md). Pin a `version` (or a `ref` on the consumer side) only when a consumer needs stability.
 
