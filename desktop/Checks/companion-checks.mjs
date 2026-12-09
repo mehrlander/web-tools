@@ -152,6 +152,9 @@ try {
   const controls={...owner,Origin:`http://127.0.0.1:${port}`,'X-WebTools-Action':'1'};
   check(['errands','sessions','summaries'].every(key=>phone.sources.sync?.[key] && ['unknown','refreshing','ok','error'].includes(phone.sources.sync[key].state))
     &&Array.isArray(phone.sources.syncNotices),'The phone exposes separately classified feed health and exact safe legacy notices.');
+  check(['errands','sessions','summaries'].every(key=>Object.hasOwn(phone.sources.sync[key],'firstFailedAt')
+    &&Number.isSafeInteger(phone.sources.sync[key].consecutiveFailures)),
+    'The actual phone API carries failure-episode evidence and counts for stable retry presentation.');
   for(const headers of [owner,{...owner,Origin:controls.Origin},{...owner,'X-WebTools-Action':'1'},{...controls,Origin:'https://foreign.example'},{...controls,'Sec-Fetch-Site':'cross-site'}, {...controls,'Tailscale-User-Login':'other@example.test'}])
     check((await request('/api/v1/sync/retry',headers,'POST')).status===403,'Sync retry requires owner access, deliberate-action header and same origin.');
   check((await request('/api/v1/sync/retry',controls)).status===405
