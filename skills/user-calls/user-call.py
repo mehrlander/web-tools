@@ -104,6 +104,18 @@ NOTE_KINDS = {"correct", "clarify"}
 # can name as a task link or wait on.
 TASK_REF = r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:(\S+/)?tracker/tasks/[a-z0-9-]+\.md"
 PR_REF = r"[^/\s]+/[^#\s]+#\d+"
+# Tracker tasks were retired on 2026-12-09 in favor of inquiry records. Calls
+# filed before then keep their task links and waits; a call filed now names
+# the inquiry record it answers in inquiry_record instead.
+TASKS_RETIRED = ("tracker tasks are retired: name the inquiry record the call answers in "
+                 "inquiry_record, and wait on a PR or another call")
+
+
+def task_refs(c):
+    """The task paths a call names, as a material or in depends_on."""
+    out = [l.get("ref") for l in c.get("materials") or [] if isinstance(l, dict) and l.get("kind") == "task"]
+    out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
+    return [str(r) for r in out]
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
@@ -2260,6 +2272,8 @@ def main(argv):
                      "pending edit to the file, against main, with --replaces " + ",".join(held)
                      + ", which closes the old call as Replaced with a note naming the new one.")
         old = json.loads(store.read(f"{cid}.json") or "{}")
+        if not old and task_refs(c):
+            sys.exit(f"user-call: {TASKS_RETIRED} (names {', '.join(task_refs(c)[:3])})")
         c = {"schema": "user-call/1", "id": cid, "kind": "decision", "status": "open",
              "created": old.get("created") or stamp(), "updated": stamp(), **c}
         msg = f"user call {cid}: " + ("refiled" if old else "filed")
