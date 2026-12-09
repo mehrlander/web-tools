@@ -229,7 +229,9 @@ test('the two sub-tab encodings, counted', () => {
   //
   // 12 to 13 on 2026-12-04: Activity gained Tasks (?view=tasks), every
   // tracker task the estate declares, beside Inquiries.
-  assert.equal(flattened, 13, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 13 to 12 on 2026-12-09: Tasks left with the tracker tasks it listed.
+  assert.equal(flattened, 12, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
