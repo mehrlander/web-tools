@@ -7,7 +7,7 @@ description: "Manage a declared program, which organizes work and related resour
 
 ## Premise
 
-An ongoing concern, such as how a reply reaches the reader, changes often, and whichever session is at hand changes it. Nothing returns to ask whether a change did what it was meant to. A program gives the concern a folder of its own (`programs/<name>/`, whose README.md is the charter), a declaration (`programs` in web-tools-private's `.web-tools.json`), measures, reviewers and a slice of the tracker. The program's standing session is the long-running session that runs it; the record stays with the program, whichever session that is.
+An ongoing concern, such as how a reply reaches the reader, changes often, and whichever session is at hand changes it. Nothing returns to ask whether a change did what it was meant to. A program gives the concern a folder of its own (`programs/<name>/`, whose README.md is the charter), a declaration (`programs` in web-tools-private's `.web-tools.json`), measures, reviewers and its own inquiries. The program's standing session is the long-running session that runs it; the record stays with the program, whichever session that is.
 
 ## Goal and output
 
