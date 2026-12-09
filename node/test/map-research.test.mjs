@@ -51,10 +51,10 @@ const commits = {
   'python/showing.py': [commit('c3c3c3c3c3', '2026-11-10T12:00:00Z', 'Both files at once\n\nBody'), commit('c2c2c2c2c2', '2026-11-05T12:00:00Z', 'The middle one')],
 };
 const charterAbout = hub + ':programs/surfacing/README.md';
-// A charter whose Areas table the page lists: links resolve from the charter's
+// A charter whose Plots table the page lists: links resolve from the charter's
 // folder, code stays code, and the table under Measures is not read.
-const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Areas', '',
-  '| Area | Covers |', '| --- | --- |',
+const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Plots', '',
+  '| Plot | Covers |', '| --- | --- |',
   '| Reply | what a reply hands over, in [`CONVERSATION.md`](../../docs/CONVERSATION.md) |',
   '| Showing | the link, from `showing.py` and the [Map](https://example.com/?view=map) |', '',
   '## Measures', '', '| Area | Measure |', '| --- | --- |', '| Reply | closings |', ''].join('\n');
