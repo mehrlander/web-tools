@@ -83,3 +83,32 @@ test('a keyed node selects, and rows, find and step walk one tree', () => {
   assert.equal(Diagram.step(rows, 'r', -1), 'b', 'stepping wraps');
   assert.equal(Diagram.keyAt({ target: { closest: () => ({ getAttribute: () => 'a' }) } }), 'a');
 });
+
+// A flow: layers by longest path, each node drawn once in both variants, a
+// dashed edge stays dashed, and on a phone an edge from a second source is
+// named in its target's box rather than drawn.
+const FLOW_NODES = ['import', 'poller', 'step1', 'flags', 'step2', 'fix'].map(k => ({ key: k, title: k + ' <b>' }));
+const FLOW_EDGES = [
+  { from: 'import', to: 'poller', dashed: true },
+  { from: 'poller', to: 'step1' }, { from: 'poller', to: 'fix' },
+  { from: 'step1', to: 'step2' }, { from: 'step1', to: 'flags' }, { from: 'fix', to: 'step2' },
+  { from: 'gone', to: 'step2' },
+];
+
+test('a flow layers its nodes by their longest path in', () => {
+  const { cols } = Diagram.layers(FLOW_NODES, FLOW_EDGES.filter(e => e.from !== 'gone'));
+  assert.deepEqual(cols.map(c => c.map(n => n.key).sort()), [['import'], ['poller'], ['fix', 'step1'], ['flags', 'step2']]);
+});
+
+test('a flow draws every node once, wide and phone, and keeps dashes', () => {
+  for (const columns of [true, false]) {
+    const f = Diagram.flow(FLOW_NODES, FLOW_EDGES, { width: columns ? 1200 : 360, columns });
+    for (const n of FLOW_NODES) assert.equal(f.svg.split(`data-node="${n.key}"`).length - 1, 1, `${n.key} once (columns ${columns})`);
+    assert.ok(!f.svg.includes('<b>'), 'text is escaped');
+    assert.equal(f.svg.split('stroke-dasharray="4 3"').length - 1, 1, 'one dashed edge');
+    assert.ok(f.h > 0 && Number.isInteger(f.h));
+  }
+  const phone = Diagram.flow(FLOW_NODES, FLOW_EDGES, { width: 360, columns: false });
+  assert.equal(phone.svg.split('Also from').length - 1, 1, 'the second source of step2 is named once');
+  assert.ok(!('_from' in FLOW_NODES[1]), 'the caller\'s nodes are not written to');
+});
