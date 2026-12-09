@@ -197,6 +197,7 @@ node/render/scenarios/fab-branch-view.mjs,,node/render/scenarios,114,driver,,no,
 node/render/scenarios/fab-console-cost.mjs,,node/render/scenarios,70,driver,,no,no,no
 node/render/scenarios/fab-docs-route.mjs,,node/render/scenarios,113,driver,,no,no,no
 node/render/scenarios/fab-dom-shot.mjs,the FAB's View/Page/Region DOM screenshot controls and preview output,node/render/scenarios,93,driver,,no,no,no
+node/render/scenarios/fab-drop-ears.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/fab-export.mjs,the FAB's Export controls,node/render/scenarios,31,driver,,no,yes,no
 node/render/scenarios/fab-finds-page.mjs,,node/render/scenarios,28,driver,,no,no,no
 node/render/scenarios/fab-floor-pills.mjs,,node/render/scenarios,71,driver,,no,no,no

@@ -55,7 +55,7 @@ test('a dragenter with no link drag in flight leaves the launcher alone', async 
 
 // The drop ears (the owner, 2026-12-08, after the two-segment wheel): over the
 // launcher a link drag raises two round icon buttons, Stage and Open here, with
-// no backing disc and a one-word label under each icon, each marked data-fab-drop for the app's
+// no backing disc and a one-word label inside each circle, under its icon, each marked data-fab-drop for the app's
 // drop (app/index.html, fabDropChoice) and lit while the pointer is over it.
 // The disc itself is 'info', the reception card. No text hint stands beside
 // the launcher (the owner, 2026-12-08).
@@ -76,7 +76,7 @@ test('the launcher raises two drop ears that light under the pointer', async () 
   const shown = (el) => !!el && el.style.display !== 'none';
   const hint = () => host.querySelector('[data-fab-drop-hint]');
   try {
-    assert.equal(host.querySelector('[data-fab-wrap]').getAttribute('data-drop-reach'), '108', 'the wrapper declares the ears\' reach for the dock bands');
+    assert.equal(host.querySelector('[data-fab-wrap]').getAttribute('data-drop-reach'), '144', 'the wrapper declares the ears\' reach for the dock bands');
     announce(true);
     await until(() => launcher().getAttribute('data-fab-drop') === 'info');
     assert.equal(launcher().getAttribute('data-fab-drop'), 'info', 'the disc opens the reception card');
@@ -87,6 +87,9 @@ test('the launcher raises two drop ears that light under the pointer', async () 
     await until(() => ['open', 'stage'].every(k => shown(ear(k))));
     assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'two ears');
     assert.deepEqual(['stage', 'open'].map(k => ear(k).querySelector('[data-fab-drop-label]').textContent.trim()), ['Stage', 'Open'], 'one-word labels');
+    // The owner, 2026-12-08: "a little bigger", "the text label is inside the circle".
+    assert.match(ear('stage').className, /\bsize-20\b/, 'an 80px ear');
+    assert.doesNotMatch(ear('stage').querySelector('[data-fab-drop-label]').className, /\b(absolute|top-full)\b/, 'the label sits in the circle, not under it');
     // Named by aria-label and its visible label; no native title (html-style
     // rule 10), which a drag in flight never shows anyway.
     assert.deepEqual(['stage', 'open'].map(k => !!ear(k).getAttribute('aria-label') && ear(k).getAttribute('title') === null), [true, true], 'each named by aria-label, with no native title');
@@ -98,7 +101,8 @@ test('the launcher raises two drop ears that light under the pointer', async () 
     assert.equal(host.querySelectorAll('[data-fab-drop-wheel] [data-fab-drop].bg-info').length, 0, 'over the disc no ear is lit');
     ear('stage').dispatchEvent(new window.Event('dragover', { bubbles: true, cancelable: true }));
     await until(() => /bg-info/.test(ear('stage').className));
-    assert.match(ear('stage').className, /bg-info.*scale-125/, 'the ear under the pointer lights and grows');
+    assert.match(ear('stage').className, /bg-info.*scale-110/, 'the ear under the pointer lights and grows');
+    assert.doesNotMatch(ear('stage').className, /transition-all|duration-150/, 'no colour transition: the ear lights at once');
     assert.doesNotMatch(ear('open').className, /bg-info/, 'one ear lit at a time');
     back.dispatchEvent(new window.Event('dragover', { bubbles: true, cancelable: true }));
     await until(() => !host.querySelector('[data-fab-drop-wheel] [data-fab-drop].bg-info'));
@@ -108,8 +112,10 @@ test('the launcher raises two drop ears that light under the pointer', async () 
     // An absence to hold: give a deferred hide longer than a frame to land.
     leave(launcher()); await new Promise(r => setTimeout(r, 100));
     assert.ok(shown(ear('stage')));
+    ear('stage').dispatchEvent(new window.Event('dragover', { bubbles: true, cancelable: true }));
     leave(doc.body);
     await until(() => !shown(ear('stage')));
+    assert.equal(Alpine.$data(host.querySelector('[data-fab-wrap]')).dropAim, '', 'leaving clears the aim');
     assert.ok(!shown(ear('stage')), 'the ears drop as the pointer leaves');
     assert.equal(launcher().getAttribute('data-link-drop'), 'lit');
     announce(false);
@@ -130,13 +136,17 @@ test('the ears stand symmetrically above a centred launcher, and into the page f
     // Centred: dropCentred needs the shift and a drag in flight.
     c.dropShift = { dx: 0, dy: 0 }; c.linkDrop = true; c.linkQuiet = false;
     assert.deepEqual([...c.dropEars.map(g => g.key)], ['stage', 'open']);
-    assert.deepEqual([...c.dropEars.map(deg)], [-115, -65], 'Stage up-left, Open here up-right, 25 degrees either side of up');
+    assert.deepEqual([...c.dropEars.map(deg)], [-118, -62], 'Stage up-left, Open here up-right, 28 degrees either side of up');
     assert.equal(c.dropEars[0].dy, c.dropEars[1].dy, 'level');
     assert.equal(c.dropEars[0].dx, -c.dropEars[1].dx, 'mirrored about the vertical axis');
     // A page's buttons join after the built-ins, and the arc stays centred on the axis.
     c.dropExtras = [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }];
     assert.deepEqual([...c.dropEars.map(g => g.key)], ['stage', 'open', 'page:pin']);
-    assert.deepEqual([...c.dropEars.map(deg)], [-140, -90, -40]);
+    assert.deepEqual([...c.dropEars.map(deg)], [-146, -90, -34]);
+    // Six ears, the most there can be, keep the step and radius and wrap down around the disc.
+    c.dropExtras = ['a', 'b', 'c', 'd'].map(id => ({ id, label: id, icon: 'ph-push-pin' }));
+    assert.deepEqual([...c.dropEars.map(deg)], [130, -174, -118, -62, -6, 50]);
+    assert.equal(c.dropSpread.r, 104);
     c.dropExtras = [];
     // At rest in a corner, the arc points along the diagonal into the page.
     c.dropShift = null;
@@ -144,6 +154,14 @@ test('the ears stand symmetrically above a centred launcher, and into the page f
     assert.deepEqual(signs({ x: -1, y: -1 }), [[-1, -1], [-1, -1]], 'from bottom right: both up-left');
     assert.deepEqual(signs({ x: 1, y: 1 }), [[1, 1], [1, 1]], 'from top left: both down-right');
     assert.deepEqual(signs({ x: 1, y: -1 }), [[1, -1], [1, -1]], 'from bottom left: both up-right');
+    // At a corner more ears stay within a quarter turn: the step narrows and
+    // the radius grows so neighbours still clear each other.
+    c.dropDir = { x: -1, y: -1 };
+    c.dropExtras = [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }];
+    assert.deepEqual([...c.dropEars.map(deg)], [180, -135, -90]);
+    const [a, b] = c.dropEars;
+    assert.ok(Math.hypot(a.dx - b.dx, a.dy - b.dy) >= c.DROP_CHORD - 1, 'neighbours a lit ear\'s width and 8px apart');
+    c.dropExtras = [];
   } finally { host.remove(); }
 });
 
