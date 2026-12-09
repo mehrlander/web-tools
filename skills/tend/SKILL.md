@@ -145,17 +145,16 @@ The [`inquiries`](../inquiries/SKILL.md) skill owns record structure, log format
   1. record closed user calls in `## Decisions` from `web-tools-private`'s [`user-calls/`](https://github.com/mehrlander/web-tools-private/tree/main/user-calls) folder;
   2. refresh pull request states in `## Landing` and `branch:` values in front matter from GitHub;
   3. fix broken links and add missing reciprocal `## Related` entries across records sharing files or pull requests;
-  4. update `Next:` in `## Progress log` to name the lead once a blocking user call closes;
+  4. update `Next:` in `## Progress log` to name the record's program's standing session once a blocking user call closes;
   5. add a dated entry under `## Positions` when cross-record evidence settles or reframes an open question;
   6. file a user call via [`user-calls`](../user-calls/SKILL.md) for each owner `Next:` step in `queue` output that lacks an open call;
-  7. message the lead with the record link and its last `Next:` when an open or draft record's last log entry is older than three days.
-- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in `queue` output, leaderless open records, open or draft records whose last log entry is older than three days, and records whose `Goal:` is met, overtaken, or duplicated by a tracker task.
+  7. message the record's program's standing session with the record link and its last `Next:` when an open or draft record's last log entry is older than three days.
+- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in `queue` output, open or draft records whose last log entry is older than three days, and records whose `Goal:` is met, overtaken, or duplicated by a tracker task.
 - **Propose:** file one `decision` user call via [`user-calls`](../user-calls/SKILL.md) for any of these changes:
   1. closing a record whose `Goal:` is met or whose question is duplicated by a tracker task, naming where any remaining work goes;
-  2. assigning a lead to a leaderless open record;
-  3. reassigning records from a lead holding five or more waiting `Next:` steps;
-  4. splitting one record whose scope covers separate decisions;
-  5. dropping an abandoned or overtaken record.
+  2. moving records to another program when one standing session holds five or more waiting `Next:` steps;
+  3. splitting one record whose scope covers separate decisions;
+  4. dropping an abandoned or overtaken record.
 - **Owner only:** dropping a record, or changing its `Goal:` or settled rulings in `## Decisions`.
 
 ## Prod
@@ -191,7 +190,7 @@ before sending it.
   session's open work.
 - **Connected work:** `Connected work: <session link> (<title>, <pull
   request>).`, another session's open work on the same files or question.
-- **Inquiry work:** `Inquiry: <record link> (<Goal>; Next: <step>; Related: <links>).`, for an inquiry's lead session.
+- **Inquiry work:** `Inquiry: <record link> (<Goal>; Next: <step>; Related: <links>).`, for the standing session of an inquiry's program.
 - **Restore:** the line below, for a session whose link is missing from every
   record's `agent_session` field in the session-record store
   (`/portable:session-logging`).
