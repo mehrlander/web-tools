@@ -1,8 +1,11 @@
 // The floor panel's Questions page: the newest questions of
-// lists/questions.json, newest first, each the question and its age, linking
-// to the turn it was asked in, over the session it was asked in. Read on
-// opening the page, at most once a minute, again on the bar's refresh, and
-// not at all without a token.
+// lists/questions.json, one row per question however often it was asked
+// (items sharing a `repeat` id), newest first, each the newest asking's words
+// and age, linking to the turn it was asked in, with one emoji per session it
+// was asked in and a count where it was asked there more than once. A mark
+// opens the shared panel-tip on that session's askings. Read on opening the
+// page, at most once a minute, again on the bar's refresh, and not at all
+// without a token.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,13 +20,23 @@ const Alpine = await startAlpine(window, [
 
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
 const TURN = 'https://mehrlander.github.io/web-tools/pages/turn.html#id=aaaaaaaa&at=2026-12-08T20:00:00.000Z';
+const turn = (short, at) => ({ kind: 'page', url: `https://mehrlander.github.io/web-tools/pages/turn.html#id=${short}&at=${at}`, title: 'Turn' });
 const ITEMS = [
   { id: 'q-old', text: 'Why is it slow?', cue: 'Why is it slow?', session: 'bbbbbbbb', created_at: ago(60 * 24 * 2),
     hits: [{ kind: 'session', url: 'https://claude.ai/code/session_2', title: 'Session bbbbbbbb' }] },
-  { id: 'q-new', text: 'Did a repo move? Is that the problem?', cue: 'Did a repo move?', session: 'aaaaaaaa', created_at: ago(5),
+  { id: 'q-new', text: 'Did a repo move? Is that the problem?', cue: 'Did a repo move?', session: 'aaaaaaaa', created_at: ago(5), asked: { standing: 'Search' },
     hits: [{ kind: 'session', url: 'https://claude.ai/code/session_1', title: 'Search standing session' },
            { kind: 'page', url: TURN, title: 'Turn 2026-12-08 20:00Z' }] },
   { id: 'q-blank', text: ' ', created_at: ago(1) },
+  // One question asked four times: twice in Search, once each in two other sessions.
+  { id: 'q-sub1', text: 'How do sub sessions work compared to subagents?', cue: 'How do sub sessions work compared to subagents?', session: 'aaaaaaaa',
+    created_at: ago(60 * 24 * 5), asked: { standing: 'Search' }, repeat: 'r-sub', hits: [turn('aaaaaaaa', 's1')] },
+  { id: 'q-sub2', text: 'Where are we on sub sessions versus sub agents?', cue: 'Where are we on sub sessions versus sub agents?', session: 'aaaaaaaa',
+    created_at: ago(60 * 24 * 3), asked: { standing: 'Search' }, repeat: 'r-sub', hits: [turn('aaaaaaaa', 's2')] },
+  { id: 'q-sub3', text: 'Sub sessions or subagents, which?', cue: 'Sub sessions or subagents, which?', session: 'cccccccc',
+    created_at: ago(60 * 24 * 4), asked: { title: 'Cross-repo cleanup' }, repeat: 'r-sub', hits: [turn('cccccccc', 's3')] },
+  { id: 'q-sub4', text: 'Remind me how subagents and sub sessions differ?', cue: 'Remind me how subagents and sub sessions differ?', session: 'dddddddd',
+    created_at: ago(60), asked: { standing: 'Content' }, repeat: 'r-sub', hits: [turn('dddddddd', 's4')] },
 ];
 
 const mount = async () => {
@@ -35,13 +48,14 @@ const mount = async () => {
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
 
-test('the Questions page draws the newest questions, linking each to its turn', async () => {
+test('the Questions page draws one row per question, its sessions as emoji flair', async () => {
   const { host, d } = await mount();
   try {
     let reads = 0;
     d._savedToken = () => 'token';
     window.GH = window.GH || function GH(o) { Object.assign(this, o); };
     d._age = () => '5m';
+    d._findSeats = async () => ({ search: '🔎', content: '📚' });
     window.Lists.read = async (reg, path) => { reads++; assert.equal(path, 'lists/questions.json'); return { header: {}, items: ITEMS }; };
     d.openFloor('questions');
     await tick(3); await new Promise(r => setTimeout(r, 30));
@@ -49,16 +63,39 @@ test('the Questions page draws the newest questions, linking each to its turn', 
     assert.ok(window.FabParts.floorViews.some(v => v.key === 'questions' && v.label === 'Questions'), 'a floor view');
     const page = host.querySelector('[data-fab-floor-page="questions"]');
     const rows = [...page.querySelectorAll('[data-fab-question]')];
-    assert.deepEqual(rows.map(r => r.dataset.fabQuestion), ['q-new', 'q-old'], 'newest first, a blank question dropped');
+    assert.deepEqual(rows.map(r => r.dataset.fabQuestion), ['q-new', 'r-sub', 'q-old'], 'newest first, a repeat as one row, a blank question dropped');
     const link = rows[0].querySelector('[data-fab-question-link]');
     assert.equal(link.getAttribute('href'), TURN, 'the question links to its turn');
     assert.match(link.textContent, /Did a repo move\?/);
-    assert.equal(link.querySelector('span').dataset.titleTip, 'Did a repo move? Is that the problem?', 'the whole text in a title-tip, not a native title (html-style rule 10)');
-    assert.equal(link.querySelector('span').getAttribute('title'), null);
-    const hits = [...rows[0].querySelectorAll('[data-fab-question-hit]')];
-    assert.deepEqual(hits.map(h => h.dataset.kind), ['session'], 'the turn hit is the row link, not a row of its own');
-    assert.match(hits[0].textContent, /Search standing session/);
-    assert.match(rows[1].querySelector('[data-fab-question-link]').getAttribute('href'), /\/pages\/session\.html#id=bbbbbbbb$/, 'no turn hit: the session record');
+    assert.equal(link.getAttribute('aria-label'), 'Did a repo move? Is that the problem?', 'the whole text for a screen reader');
+    assert.equal(rows[0].querySelectorAll('[data-fab-question-hit]').length, 0, 'no hit rows: the flair carries the session');
+    assert.equal(page.querySelectorAll('[title]').length, 0, 'no native title on the page');
+
+    const marks = (row) => [...row.querySelectorAll('[data-fab-question-session]')].map(m => {
+      const [emoji, , count] = m.querySelectorAll('span, i');
+      return emoji.textContent + (count.style.display === 'none' ? '' : count.textContent);
+    });
+    assert.deepEqual(marks(rows[0]), ['🔎'], "a standing session's seat emoji, no count when asked once");
+    const sub = rows[1];
+    assert.equal(sub.dataset.times, '4');
+    assert.match(sub.querySelector('[data-fab-question-link]').textContent, /Remind me how subagents/, "the newest asking's words lead");
+    assert.deepEqual(marks(sub), ['📚', '🔎2', d._sessionEmoji('cccccccc')], 'one emoji per session, newest first, with a count where asked more than once');
+    assert.deepEqual(marks(rows[2]), [d._sessionEmoji('bbbbbbbb')], 'a session that is not standing takes the emoji its short picks');
+    const em = sub.querySelector('[data-fab-question-session] span');
+    assert.match(em.className, /text-\[13px\]/, "the emoji at the Sessions view's emoji size");
+
+    window.PanelTip = window.PanelTip || { closeHTML: () => '<button data-wt-panel-tip-close>✕</button>', wire: () => ({ detach() {} }) };
+    sub.querySelector('[data-fab-question-session="aaaaaaaa"]').click();
+    await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    assert.equal(d.findTip && d.findTip.list, 'questions');
+    assert.equal(d.findTip.kind, 'aaaaaaaa');
+    const tip = window.document.querySelector('[data-fab-find-tip]');
+    const asks = [...tip.querySelectorAll('[data-part="ask"]')];
+    assert.deepEqual(asks.map(a => a.getAttribute('href')), ['s2', 's1'].map(at => turn('aaaaaaaa', at).url), "that session's askings, newest first, each to its turn");
+    assert.match(asks[0].textContent, /“Where are we on sub sessions versus sub agents\?”/);
+    assert.match(tip.querySelector('[data-part="asks-head"]').textContent, /Asked in Search, 2 times/);
+    sub.querySelector('[data-fab-question-session="aaaaaaaa"]').click(); await tick(2);
+    assert.equal(d.findTip, null, 'a second tap closes it');
 
     d.openFloor('calls'); await tick(2);
     d.openFloor('questions'); await tick(2);

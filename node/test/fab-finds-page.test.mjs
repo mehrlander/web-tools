@@ -138,7 +138,12 @@ test('a Finds row shows its provenance as countable marks, each opening a panel'
     assert.equal(back.querySelector('[data-fab-find-ask]'), null, 'no quote mark');
     assert.equal(back.querySelector('[data-fab-find-origin]'), null, 'no backfill mark');
     const s = back.querySelector('[data-fab-find-session]');
-    assert.ok(s.querySelector('i.ph-user-circle'), 'a session that is not standing wears its person icon, not a chat bubble');
+    const anon = s.querySelector('span').textContent.trim();
+    assert.ok(d.SESSION_EMOJI.includes(anon) && anon === d._sessionEmoji('5b1e176c'), 'a session that is not standing wears the emoji its short picks, not a person icon');
+    assert.equal(s.querySelector('i').style.display, 'none', 'no icon beside the emoji');
+    assert.match(s.querySelector('span').className, /text-\[13px\]/, "the emoji at the Sessions view's emoji size");
+    const sessionHit = back.querySelector('[data-fab-find-hit][data-kind="session"]');
+    assert.ok(!/💬/.test(sessionHit.textContent), 'a found session takes its emoji, not the chat bubble');
     assert.match(s.getAttribute('href'), /pages\/session\.html#id=5b1e176c$/, 'the session it was asked in');
     assert.equal(s.dataset.titleTip, 'Asked in Branch-Tracking Toss Render Links');
     const ls = live.querySelector('[data-fab-find-session]');
