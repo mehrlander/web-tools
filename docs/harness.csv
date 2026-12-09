@@ -105,7 +105,7 @@ node/render/scenarios/app-deck-subject.mjs,"the app's branch deck naming the doc
 node/render/scenarios/app-dock-drag.mjs,,node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/app-dock-head.mjs,,node/render/scenarios,87,driver,,no,no,no
 node/render/scenarios/app-dock-tab-drag.mjs,,node/render/scenarios,51,driver,,no,no,no
-node/render/scenarios/app-program-figure.mjs,,node/render/scenarios,43,driver,,no,no,no
+node/render/scenarios/app-program-figure.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/app-waiting.mjs,,node/render/scenarios,91,driver,,no,no,no

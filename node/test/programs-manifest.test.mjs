@@ -278,6 +278,18 @@ test('every declared figure reads a nodes and an edges CSV whose edges join its 
         for (const r of nodes) if (!keys.has(r[f.bands.by])) gaps.push(`${id}: node ${r.id} has ${f.bands.by} "${r[f.bands.by] ?? ''}", not a declared band`);
       }
       for (const r of nodes) if (r.within && (!known.has(r.within) || r.within === r.id)) gaps.push(`${id}: node ${r.id} is within ${r.within}, which is not another node`);
+      for (const r of nodes) {
+        const refs = [
+          ...(r.prompt ? [{ col: 'prompt', raw: r.prompt }] : []),
+          ...String(r.resources || '').split(';').map(s => s.trim()).filter(Boolean).map(raw => ({ col: 'resources', raw })),
+        ];
+        for (const { col, raw } of refs) {
+          const m = String(raw).trim().match(/^([\w.-]+\/[\w.-]+):(.+)$/);
+          if (!m) { gaps.push(`${id}: node ${r.id} ${col} "${raw}" is not owner/repo:path`); continue; }
+          const where = checkoutOf(m[1]);
+          if (where && !existsSync(path.join(where, m[2]))) gaps.push(`${id}: node ${r.id} ${col} points to missing ${raw}`);
+        }
+      }
     }
   }
   assert.deepEqual(gaps, []);
