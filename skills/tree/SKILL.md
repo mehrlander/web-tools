@@ -90,7 +90,7 @@ tappable.
 |---|---|
 | `├─ `📁 [hooks](https://github.com/mehrlander/web-tools/tree/main/skills/hooks) | the plugin's hooks |
 | `│  └─ `📄 [hooks.json](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/hooks.json) | registers them |
-| `└─ `📁 [in-flight](https://github.com/mehrlander/web-tools/tree/main/skills/in-flight) | the claims check |
+| `└─ `📁 [in-flight](https://github.com/mehrlander/web-tools/tree/main/skills/in-flight) | checks what is already in progress |
 | `   └─ `📄 [SKILL.md](https://github.com/mehrlander/web-tools/blob/main/skills/in-flight/SKILL.md) | the skill |
 
 ### B. braille: invisible indent + icons
