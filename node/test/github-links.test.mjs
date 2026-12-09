@@ -37,24 +37,16 @@ test('no repo, no rows', () => {
   assert.equal(GL.repoUrl(''), '');
 });
 
-test('a declared tracker adds the one row GitHub cannot name itself', () => {
-  const file = GL.rows('me/web-tools', { tracker: 'tracker/board.md' });
-  assert.deepEqual(keys(file), ['home', 'prs', 'issues', 'tracker', 'branches', 'commits', 'actions']);
-  // A path with an extension is a blob; HEAD stands in for the default branch,
-  // which this list never has to know the name of.
-  assert.equal(urlOf(file, 'tracker'), 'https://github.com/me/web-tools/blob/HEAD/tracker/board.md');
-  // A bare path is a folder, so it is a tree.
-  const dir = GL.rows('me/web-tools', { tracker: 'tracker' });
-  assert.equal(urlOf(dir, 'tracker'), 'https://github.com/me/web-tools/tree/HEAD/tracker');
+test('a leftover tracker option adds no row', () => {
+  const rows = GL.rows('me/web-tools', { tracker: 'tracker/board.md' });
+  assert.deepEqual(keys(rows), ['home', 'prs', 'issues', 'branches', 'commits', 'actions']);
 });
 
 test('the ref reaches only the rows a ref means something for', () => {
   const rows = GL.rows('me/web-tools',
-    { ref: 'claude/some-branch', defaultRef: 'main', tracker: 'tracker/board.md' });
+    { ref: 'claude/some-branch', defaultRef: 'main' });
   assert.equal(urlOf(rows, 'home'), 'https://github.com/me/web-tools/tree/claude/some-branch');
   assert.equal(urlOf(rows, 'commits'), 'https://github.com/me/web-tools/commits/claude/some-branch');
-  assert.equal(urlOf(rows, 'tracker'),
-    'https://github.com/me/web-tools/blob/claude/some-branch/tracker/board.md');
   // Pull requests, issues, branches and actions are repo-wide: a ref would be
   // noise at best and a 404 at worst.
   assert.equal(urlOf(rows, 'prs'), 'https://github.com/me/web-tools/pulls');
@@ -79,10 +71,10 @@ test('pathUrl builds a path inside the repo, tree or blob by extension', () => {
   // The sidebar's project rows: a workspace folder, at the default branch.
   assert.equal(GL.pathUrl('me/home', 'projects/budget-wa'),
     'https://github.com/me/home/tree/HEAD/projects/budget-wa');
-  // A board file is a blob, and the ref given is stamped as given: this one
+  // A file is a blob, and the ref given is stamped as given: this one
   // takes no defaultRef and makes no judgment about whether to name it.
-  assert.equal(GL.pathUrl('me/home', 'projects/budget-wa/tracker/board.md', 'claude/some-branch'),
-    'https://github.com/me/home/blob/claude/some-branch/projects/budget-wa/tracker/board.md');
+  assert.equal(GL.pathUrl('me/home', 'projects/budget-wa/README.md', 'claude/some-branch'),
+    'https://github.com/me/home/blob/claude/some-branch/projects/budget-wa/README.md');
   // Same segment-wise encoding, so a branch keeps its slashes and a path keeps
   // its own while its spaces still escape.
   assert.equal(GL.pathUrl('me/r', 'a b/c', 'feat/x'), 'https://github.com/me/r/tree/feat/x/a%20b/c');
@@ -95,25 +87,17 @@ test('pathUrl builds a path inside the repo, tree or blob by extension', () => {
 
 test('url() picks one destination out of the same list', () => {
   assert.equal(GL.url('me/r', 'prs'), 'https://github.com/me/r/pulls');
-  assert.equal(GL.url('me/r', 'tracker'), '');                    // undeclared
-  assert.equal(GL.url('me/r', 'tracker', { tracker: 'tasks' }),
-    'https://github.com/me/r/tree/HEAD/tasks');
+  assert.equal(GL.url('me/r', 'tracker', { tracker: 'tasks' }), '', 'the retired row is gone');
   assert.equal(GL.url('me/r', 'nope'), '');
 });
 
-test('a ref that is the default branch reaches neither the tracker nor the commits row', () => {
-  assert.equal(GL.url('me/r', 'tracker', { tracker: 't/b.md', ref: 'claude/x' }),
-    'https://github.com/me/r/blob/HEAD/t/b.md', 'no defaultRef: the ref is not known to differ');
-  assert.equal(GL.url('me/r', 'tracker', { tracker: 't/b.md', ref: 'main', defaultRef: 'main' }),
-    'https://github.com/me/r/blob/HEAD/t/b.md');
+test('a ref that is the default branch does not reach the commits row', () => {
   assert.equal(GL.url('me/r', 'commits', { ref: 'claude/x' }), 'https://github.com/me/r/commits');
   assert.equal(GL.url('me/r', 'commits', { ref: 'main', defaultRef: 'main' }),
     'https://github.com/me/r/commits');
 });
 
-test('a cross-repo tracker address resolves to the named repository and path', () => {
-  assert.equal(GL.pathUrl('mehrlander/web-tools', 'example/private-repo:tracker/board.md', 'claude/x'),
-    'https://github.com/example/private-repo/blob/HEAD/tracker/board.md');
-  assert.equal(GL.url('mehrlander/web-tools', 'tracker', { tracker: 'example/private-repo:tracker/board.md', ref: 'claude/x' }),
-    'https://github.com/example/private-repo/blob/HEAD/tracker/board.md');
+test('a cross-repo address resolves to the named repository and path', () => {
+  assert.equal(GL.pathUrl('mehrlander/web-tools', 'example/private-repo:inquiries/README.md', 'claude/x'),
+    'https://github.com/example/private-repo/blob/HEAD/inquiries/README.md');
 });

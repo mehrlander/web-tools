@@ -195,7 +195,7 @@ test('the three sets are one population, and All counts each skill once', async 
   assert.equal(counts.yours, data.skillsReg.length,
     'the plugin index joins the roster; it does not add a second row per skill');
   assert.ok(data.yoursAll.every(r => r.plugin), 'every roster skill finds its plugin row');
-  assert.equal(data.skillCommand(data.yoursAll.find(r => r.name === 'tasks')), '/portable:tasks');
+  assert.equal(data.skillCommand(data.yoursAll.find(r => r.name === 'in-flight')), '/portable:in-flight');
   assert.equal(counts.estate, 3, 'the estate is the aggregate above');
   const outside = window.Csv.rows(upstreamCsv).filter(r => !['adapted', 'vendored'].includes(r.status));
   assert.equal(counts.outside, outside.length, 'a copy that ships in skills/ is one of Yours, not a third party');

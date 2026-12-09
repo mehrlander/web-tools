@@ -315,7 +315,7 @@ def find_task_dirs(repo):
 
 
 def parse_frontmatter(text):
-    """The skills/tasks/SKILL.md parser contract: a leading --- block of flat key: value
+    """The docs/TRACKER.md parser contract: a leading --- block of flat key: value
     scalars, split on the first colon. Malformed input degrades to fewer keys,
     never to an exception, because task files arrive from channels that never
     ran a YAML validator."""
@@ -346,7 +346,7 @@ INQUIRY_PATH_RE = re.compile(r'^(?:tracker/)?inquiries/[^/]+\.md$')
 def base_task_files(repo, base):
     """Task and inquiry record paths as the BASE branch has them.
 
-    Tracker state lives on the base branch by design (see skills/tasks/SKILL.md): that is
+    Tracker state lives on the base branch by design (see docs/TRACKER.md): that is
     what makes it the one place every session checks. Reading the working tree
     instead reads whatever the checked-out branch happens to carry, which is
     stale the moment another session commits a task to base, and which reports a

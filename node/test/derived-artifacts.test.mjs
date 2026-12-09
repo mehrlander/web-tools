@@ -18,9 +18,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import { join } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const check = (args) => spawnSync(process.execPath, args, { cwd: repoRoot, encoding: 'utf8' });
@@ -75,14 +72,6 @@ test('the harness registry matches node/ and python/', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'tools-index --check failed');
 });
 
-// The third hook-owned artifact, and it had no owner here until 2026-08-05.
-// That gap hid a real defect rather than a merely theoretical one: the JSON
-// projection the board carried until 2026-08-18 emitted its per-task keys by
-// iterating a set, so Python's per-process string hash randomization reordered
-// them on every run. Same input, different bytes, which is exactly the property
-// the generator's own closing comment claims. It went unnoticed because the
-// projection is read by machines and diffed by nobody, and because the estate
-// had only one board carrying it. It now has ten.
 test('the kits registry matches lib/kits/', () => {
   const r = check(['node/build/kits-index.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'kits-index --check failed');
@@ -122,75 +111,6 @@ test('data/comments/web-tools.json matches the comment blocks in the code', () =
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'comment-blocks --check failed');
 });
 
-
-function trackerFixture() {
-  const root = mkdtempSync(join(os.tmpdir(), 'tracker-board-'));
-  const tasksDir = join(root, 'tracker', 'tasks');
-  mkdirSync(tasksDir, { recursive: true });
-  writeFileSync(join(tasksDir, 'sample-a-111111.md'), `---
-id: sample-a-111111
-title: Sample task A
-status: in-progress
-project: sessions
-opened: 2026-11-01
-session: gemini/sample
-priority: high
----
-# Sample task A
-
-- 2026-11-01: Opened.
-`);
-  writeFileSync(join(tasksDir, 'sample-b-222222.md'), `---
-id: sample-b-222222
-title: Sample task B
-status: done
-opened: 2026-10-20
-closed: 2026-10-25
----
-# Sample task B
-
-- 2026-10-25: Done.
-`);
-  return root;
-}
-
-test('the tracker board matches tracker/tasks/', () => {
-  const root = trackerFixture();
-  try {
-    const gen = spawnSync('python3',
-      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md'],
-      { cwd: root, encoding: 'utf8' });
-    assert.equal(gen.status, 0, (gen.stderr || '').trim() || 'build-board failed');
-    const r = spawnSync('python3',
-      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md', '--check'],
-      { cwd: root, encoding: 'utf8' });
-    assert.equal(r.status, 0, (r.stderr || '').trim() || 'build-board --check failed');
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-// Determinism is the property the check above depends on, so assert it directly
-// rather than inferring it from one passing run: two runs over the same input
-// must produce identical bytes. A nondeterministic generator makes this gate
-// test flaky rather than false, which is the harder failure to diagnose.
-test('the board generator is byte-deterministic', () => {
-  const root = trackerFixture();
-  try {
-    const run = () => spawnSync('python3',
-      [join(repoRoot, 'skills/tasks/build-board.py'), 'tracker/tasks', 'tracker/board.md'],
-      { cwd: root, encoding: 'utf8', env: { ...process.env, PYTHONHASHSEED: 'random' } });
-    // Both CSV projections, since the fixed column order and the tag sort are
-    // separate guarantees and either could drift alone.
-    const read = () => ['tracker/board.csv', 'tracker/board-tags.csv']
-      .map(f => readFileSync(join(root, f), 'utf8')).join('\n\0\n');
-    run(); const first = read();
-    run(); const second = read();
-    assert.equal(second, first, 'build-board.py emitted different bytes for identical input');
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
 
 // The plugin carries its own copies of the two conventions docs so that
 // injecting them is a file read instead of a fetch. A copy is the easiest kind

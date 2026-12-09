@@ -279,9 +279,6 @@ node/render/scenarios/placeholder-token.mjs,"set a placeholder token and reload,
 node/render/scenarios/powershell-outpost-home.mjs,,node/render/scenarios,99,driver,,no,no,no
 node/render/scenarios/program-progress.mjs,,node/render/scenarios,42,driver,,no,no,no
 node/render/scenarios/project-app.mjs,,node/render/scenarios,47,driver,,no,no,no
-node/render/scenarios/project-board-review.mjs,"the project Board pane's typed read, seeded token-free",node/render/scenarios,198,driver,,no,no,no
-node/render/scenarios/project-board-typed.mjs,,node/render/scenarios,46,driver,,no,no,no
-node/render/scenarios/project-board.mjs,the project view's Board pill with task links resolved into the shell viewer,node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/project-docs.mjs,the project view's Docs pill: the workspace's markdown from one tree read,node/render/scenarios,77,driver,,no,no,no
 node/render/scenarios/project-outpost.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/project-pages-routes.mjs,"the project view's Pages pill with route cards into the workspace's app, over a public stand-in",node/render/scenarios,57,driver,,no,no,no
@@ -317,7 +314,7 @@ node/render/scenarios/shortcut-log-app-view.mjs,,node/render/scenarios,75,driver
 node/render/scenarios/showing-paste-rows.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/sidebar-compare.mjs,,node/render/scenarios,194,driver,,no,no,yes
 node/render/scenarios/sidebar-projects.mjs,drive the app's sidebar into the nested-projects state,node/render/scenarios,66,driver,,no,no,no
-node/render/scenarios/sidebar-repo-menus.mjs,the sidebar Repos index with one row's two menus open,node/render/scenarios,61,driver,,no,no,no
+node/render/scenarios/sidebar-repo-menus.mjs,the sidebar Repos index with one row's two menus open,node/render/scenarios,60,driver,,no,no,no
 node/render/scenarios/sidebar-view-labels.mjs,"the estate sidebar's app-view rows when two repos promote the same label: a fixture config cache in the 2026-08-26 shape, where home's promotion is cross-repo, so the shot proves the row names the promoting repo rather than the page's own; COLLIDE=0 is the control",node/render/scenarios,67,driver,,no,no,no
 node/render/scenarios/stage-aimed-deposit.mjs,"the stage opened at a branch destination, the shape a branch-page deposit hands it",node/render/scenarios,20,driver,,no,no,no
 node/render/scenarios/stage-compare-pick.mjs,"the reader's compare picker: the first staged file against the last, which the adjacent-pair rule could not reach, with the list open over it",node/render/scenarios,135,driver,,no,no,no

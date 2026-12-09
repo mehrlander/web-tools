@@ -21,9 +21,8 @@ const REPOS = [
   { repo: 'me/scratch', short: 'scratch', icon: 'ph-note-pencil', group: 'data', order: 21, priv: true },
 ];
 
-// Only web-tools declares a task board, so the shot shows both shapes of the
-// GitHub menu: the row is there for a repo that tracks work and absent for one
-// that does not.
+// web-tools keeps a leftover `tracker` key, which adds no row: its GitHub menu
+// matches every other repo's.
 const CONFIGS = {
   'me/web-tools': { estate: true, icon: 'ph-toolbox', group: 'core', order: 11, tracker: 'tracker/board.md' },
   'me/web-tools-private': { estate: true, icon: 'ph-vault', group: 'core', order: 12 },
