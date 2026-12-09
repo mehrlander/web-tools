@@ -1,0 +1,50 @@
+name: Walkthrough line
+
+# Reports whether a pull request that changes a renderable (a pages/*.html
+# page or an app view the route table reaches) carries a Walkthrough line in
+# its PR guide: `👁️‍🗨️ [Walkthrough](<page>#look=<id>)` directly under
+# "## What this PR does", between the `[//]: # (guide)` markers. The rule is
+# the owner's, 2026-12-08. What counts as a renderable is the FAB floor
+# panel's New list rule, read from the same kits by node/walkthrough-check.mjs.
+#
+# REPORT ONLY, like page-measures.yml. The script exits 0 for every verdict: a
+# missing line is a notice annotation plus the job summary, and the check
+# stays green. Actions has no neutral conclusion for a workflow job, so green
+# with a notice is the advisory form. continue-on-error keeps a crash in the
+# script from turning the PR red too; the failed step still shows in the run.
+#
+# `edited` is in the types so that fixing the body re-runs the check.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walkthrough-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walkthrough:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Depth 2 is the PR's merge commit and its first parent, the base branch
+      # tip, which is all `--base HEAD^1` needs to name the changed files.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      # No npm install: the script reads two kits and two CSVs with Node's
+      # own modules. The body arrives through env, never spliced into the shell.
+      - name: Check the guide for a Walkthrough line
+        continue-on-error: true
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node node/walkthrough-check.mjs --base HEAD^1 --summary "$GITHUB_STEP_SUMMARY"

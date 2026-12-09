@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { RUN_SCHEMA } from './records.mjs';
 import { runMeasures } from './summary.mjs';
 import { planSelection } from './select.mjs';
+import { DAILY_PATH, dailySample, foldDaily } from './daily.mjs';
 
 const encode = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`).toString('base64');
 const decode = value => JSON.parse(Buffer.from(value.content.replace(/\s/g, ''), 'base64').toString('utf8'));
@@ -88,9 +89,13 @@ export async function publishRun(record, { request, branch = 'background' }) {
     try { return await request('GET', file, { ref: branch }); }
     catch (error) { if (error.status === 404) return null; throw error; }
   };
-  const write = async (file, value, { immutable = false, baseline = false } = {}) => {
+  // A function value is a fold of the file held: reread on each attempt, and
+  // written whenever it changes, whatever order the runs arrive in.
+  const write = async (file, given, { immutable = false, baseline = false } = {}) => {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const current = await get(file);
+      const current = await get(file), fold = typeof given === 'function';
+      const value = fold ? given(current ? decode(current) : null) : given;
+      if (value == null) return false;
       if (current) {
         const held = decode(current);
         if (JSON.stringify(held) === JSON.stringify(value)) return false;
@@ -101,7 +106,7 @@ export async function publishRun(record, { request, branch = 'background' }) {
           if (comparison.status !== 'ahead') return false;
           sourceAdvanced = true;
         }
-        if (!sourceAdvanced && Date.parse(held.generated || held.finished_at) >= Date.parse(value.generated || value.finished_at)) return false;
+        if (!fold && !sourceAdvanced && Date.parse(held.generated || held.finished_at) >= Date.parse(value.generated || value.finished_at)) return false;
       }
       try {
         await request('PUT', file, {
@@ -118,7 +123,8 @@ export async function publishRun(record, { request, branch = 'background' }) {
   const captured = await write(capturePath, record, { immutable: true });
   const latest = await write('data/tests/latest.json', { ...runMeasures(record), record: capturePath });
   const baseline = baselineEligible(record) ? await write('data/tests/reach.json', record, { baseline: true }) : false;
-  return { capturePath, captured, latest, baseline };
+  const daily = dailySample(record) ? await write(DAILY_PATH, held => foldDaily(held, record)) : false;
+  return { capturePath, captured, latest, baseline, daily };
 }
 
 export function githubContents({ token, repository = 'mehrlander/web-tools-private', fetchImpl = fetch }) {

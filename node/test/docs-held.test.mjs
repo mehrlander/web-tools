@@ -1,7 +1,7 @@
-// alpineComponents/docs-held.js — the Calls view's Docs list: one group per
-// folder by default, the head speaking for the folder's staging branch, and a
-// call held anywhere else marked "Not on its folder branch" and counted as
-// flagged. The grouping is drawn through kits/list-facets.js: folder a
+// alpineComponents/docs-held.js — the Calls view's Docs list: grouped by repo
+// then folder by default, the head speaking for the folder's staging branch, and
+// a call held anywhere else not flagged on its row (user-call.py refuses it at
+// filing). The grouping is drawn through kits/list-facets.js: folder a
 // removable label, up to two facets, flat as none, all in the address.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,11 +49,23 @@ test('a folder maps to its staging branch as doc-route.py names it', () => {
   assert.equal(D.kindOf('claude/docs-old-topic'), 'held');
 });
 
-test('the list groups by folder until the reader picks branch', () => {
+test('the list opens on repo then folder, the folder heads leaving the repo to the head above', async () => {
+  assert.equal(data.group, 'repo,folder');
+  const hub = data.groups.find((g) => g.label === 'web-tools');
+  assert.ok(hub.groups.length && hub.groups.every((g) => !g.repoShort), 'an inner folder head names no repo');
+  assert.ok(el.querySelector('[data-docs-list-head] [data-docs-group-row]'), 'the grouping line heads the list');
+  assert.ok(el.querySelector('[data-docs-list-head] [data-docs-sort]'), 'the row order sits at its right');
+  assert.equal(el.querySelector('[data-docs-controls] [data-docs-sort]'), null, 'and not among the filters');
+  data.setGroup('folder');
+  await tick();
+});
+
+test('by folder alone, until the reader picks branch', () => {
   assert.equal(data.group, 'folder');
   assert.deepEqual(Array.from(data.groups, (g) => g.label).sort(), ['/', '/', 'docs/forms/', 'skills/x/'], 'each repo\'s root its own group');
-  assert.ok(el.querySelector('[data-group-on="folder"]'), 'folder is a removable label in the Group row');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-group-off]'), (b) => b.dataset.groupOff), ['held', 'repo', 'program', 'branch', 'top'], 'the facets that can be added');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb]'), (b) => b.dataset.crumb), ['folder'], 'the grouping line shows only the level in force');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['held', 'repo', 'program', 'branch', 'top'], 'the add menu offers the rest');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['held', 'repo', 'program', 'branch', 'top'], 'a level\'s menu swaps it for another facet');
   assert.equal(el.querySelector('[data-docs-release-all]'), null, 'a folder head offers no release: its calls sit on several branches');
   const forms = data.groups.find((g) => g.label === 'docs/forms/');
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2'], 'a folder holds its calls from every branch');
@@ -66,16 +78,17 @@ test('a folder head carries its staging branch\'s pull request while a call is h
   const skills = data.groups.find((g) => g.label === 'skills/x/');
   assert.equal(skills.pr, null, 'no call on docs/skills.x, so the head names no branch');
   assert.equal(skills.branchHref, '');
+  assert.equal(forms.check?.icon, 'ph-seal-question', 'checks unread until a tap on the head\'s mark reads them');
+  assert.ok(el.querySelector('[data-docs-check]'), 'the mark is a button');
 });
 
-test('a call off its folder branch is marked, named in the tip, and flagged', () => {
+test('a call off its folder branch, or on two branches, carries no flag or branch label on its row', () => {
   const row = (id) => data.rows.find((r) => r.id === id);
-  const flag = (id) => row(id).flags.find((f) => f.key === 'offbranch');
-  assert.equal(flag('c1'), undefined, 'on its folder branch');
-  assert.equal(flag('c3'), undefined, 'the root on docs/root');
-  assert.match(flag('c2').tip, /docs\/docs\.forms.*held on claude\/docs-old-topic/);
-  assert.match(flag('c4').tip, /held on claude\/some-feature, pull request #30/, 'its open pull request named');
-  assert.equal(flag('c5'), undefined, 'a repo that does not stage by folder is never marked');
+  assert.equal(row('c2').off, true, 'off its folder branch, kept for the folder head');
+  assert.equal(row('c4').off, true);
+  for (const r of data.rows) assert.ok(!r.flags.some((f) => f.key === 'offbranch' || f.key === 'double'), r.id + ' has no offbranch or double flag');
+  assert.equal(el.querySelector('[data-docs-flag="offbranch"], [data-docs-flag="double"]'), null, 'no such flag drawn');
+  for (const a of el.querySelectorAll('[data-part="title"]')) assert.equal(a.textContent.trim(), a.querySelector('[data-docs-name]').textContent.trim(), 'the name alone, no branch beside it');
   assert.equal(el.querySelector('[data-docs-controls] .ph-flag'), null, 'flags show on rows, with no Flagged filter');
 });
 
@@ -83,10 +96,13 @@ test('by branch, one group per repo@branch, largest first, the sort kept inside,
   CALLS.push(call('c6', 'mehrlander/web-tools@claude/docs-old-topic:docs/forms/more.md', { edits: [{ from: 'a', to: 'a b c d e f' }] }),
              call('c7', 'mehrlander/web-tools@claude/docs-old-topic:docs/other.md'));
   await data.load(true);
-  el.querySelector('[data-group-on="folder"]').click();
+  el.querySelector('[data-crumb-menu="folder"] [data-crumb-remove]').click();
   await tick();
   assert.equal(data.group, 'none', 'folder taken away leaves the list flat');
-  el.querySelector('[data-group-off="branch"]').click();
+  assert.ok(el.querySelector('[data-crumb-none]'), 'a flat list says so on the grouping line');
+  assert.equal(el.querySelector('[data-crumb-label]'), null, 'the line heads the list, with no filter-row label');
+  assert.ok(el.querySelector('[data-crumb-hint]'), 'the add menu names the drag gesture');
+  el.querySelector('[data-crumb-add-key="branch"]').click();
   await tick();
   assert.equal(data.group, 'branch');
   assert.equal(window.localStorage.getItem('web-tools:docs-held:group'), 'branch');
@@ -164,7 +180,13 @@ test('the filter rows are drawn from the facet declaration, narrow the list, and
   data.setBy(['folder', 'repo']);
   await tick();
   assert.ok(el.querySelector('[data-docs-head="repo"]'));
-  assert.ok(el.querySelector('[data-group-on="repo"][data-pill-from="group"]'), 'a level is a drag pill');
+  assert.ok(el.querySelector('[data-crumb="repo"][data-pill-from="group"]'), 'a level is a drag pill');
+  assert.ok(el.querySelector('[data-facet-label="repo"][data-pill-from="row"]'), 'a filter row\'s label is a drag pill');
+  el.querySelector('[data-crumb-menu="folder"] [data-crumb-swap="repo"]').click();
+  await tick();
+  assert.deepEqual(Array.from(data.by), ['repo', 'folder'], 'swapping in a facet already in force trades the two levels');
+  data.setBy(['folder', 'repo']);
+  await tick();
   assert.ok(el.querySelector('[data-group-drop][data-pill-zone="list"]'), 'the list is a drop zone');
   data.dropPill({ key: 'repo', from: 'group', zone: '' });
   assert.deepEqual(Array.from(data.by), ['folder'], 'a level dropped outside the list ungroups');

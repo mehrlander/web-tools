@@ -115,7 +115,7 @@ const SEARCH = {
     { number: 1, title: 'Wiki', body: '', pull_request: { merged_at: '2026-12-01T10:00:00Z' } },
   ] },
   'mehrlander/web-tools-private': { total_count: 1, items: [
-    { number: 262, title: 'Digest data', body: guide('https://mehrlander.github.io/web-tools/pages/branch.html#look=digest1'), pull_request: { merged_at: '2026-12-03T11:00:00Z' } },
+    { number: 262, title: 'Digest data', body: guide('https://mehrlander.github.io/web-tools/pages/branch.html#look=261203-dg1abc'), pull_request: { merged_at: '2026-12-03T11:00:00Z' } },
   ] },
 };
 const FILES = {
@@ -146,6 +146,12 @@ const fakeGH = (state) => {
       if (p === 'reviews/new-material.json') return { text: JSON.stringify({ reviewed: state.stored }) };
       // The Docs view's list for web-tools: docs/fab.md is a listed document.
       if (p === 'docs/docs.csv') return { text: 'path,words\ndocs/fab.md,900\n' };
+      // #262's stored walkthrough: two steps on its start page, one on a
+      // document shown by data-view, one app view, and a note card.
+      if (p === 'looks/2026/12/261203-dg1abc.json') { state.looksRead = (state.looksRead || 0) + 1; return { text: JSON.stringify({ id: '261203-dg1abc', page: 'pages/branch.html', steps: [
+        { at: 'files', say: 'a' }, { at: 'css:.x', say: 'b' },
+        { at: 'pages/data-view.html?src=mehrlander/web-tools@main:docs/fab.md!text:Floor', say: 'c' },
+        { at: 'app/?view=map&tab=kits!kits', say: 'd' }, { say: 'e' }] }) }; }
       throw Object.assign(new Error('no'), { status: 404 });
     }
     async save(p, body, msg) { state.saved.push({ p, msg, o: this.o }); state.stored = { ...body.reviewed }; }
@@ -219,8 +225,29 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
     assert.match(rows[1].querySelector('[data-fab-page-state]').textContent, /12\/6/, 'a row on main shows its merge date');
     const line = rows[1].querySelector('[data-fab-page-headline]');
     assert.equal(line.textContent, 'A Docs view lists every document.', 'the citing headline rides under the page');
-    assert.match(line.className, /\btruncate\b/); assert.match(line.className, /text-base-content\/50/);
-    assert.equal(rows[3].querySelector('[data-fab-page-headline]').textContent, 'X.', 'a guide line wins over a citing headline');
+    assert.match(line.className, /\btruncate\b/); assert.match(line.className, /text-base-content\/70/, 'secondary, yet readable (the owner, 2026-12-08)');
+    assert.match(rows[0].querySelector('[data-fab-page-walk]').className, /\bph-footprints\b/, 'a walkthrough is marked as the launcher\'s walk badge marks one');
+    // A walkthrough row (the owner, 2026-12-08: "too much in blue link
+    // form") is marked by 👁️‍🗨️, with no pill and no word "Walkthrough":
+    // its pull request's guide line as plain text, a guide line winning over
+    // a citing headline, then how many steps it has and which kinds of place
+    // they land on, read once from the registry; its pull request moves to
+    // the title-tip.
+    assert.equal(rows[3].querySelector('[data-fab-page-pill]').style.display, 'none', 'no pill');
+    assert.equal(rows[3].querySelector('[data-fab-walk-mark]').textContent, '👁️‍🗨️');
+    const walkTitle = rows[3].querySelector('[data-fab-walk-title]');
+    assert.equal(walkTitle.textContent, 'X.', 'a guide line wins over a citing headline');
+    assert.doesNotMatch(walkTitle.className, /text-primary|bg-primary/, 'plain text, not a link pill');
+    assert.ok(![...rows[3].querySelectorAll('*')].some(el => el.style.display !== 'none' && el.children.length === 0 && /Walkthrough/.test(el.textContent)), 'no word "Walkthrough"');
+    assert.equal(rows[3].querySelector('[data-fab-walk-steps]').textContent, '5 steps');
+    assert.deepEqual([...rows[3].querySelectorAll('[data-fab-walk-kind]')].map(k => k.dataset.fabWalkKind + k.textContent.trim()),
+      ['page2', 'view1', 'doc1', 'note1'], 'kinds in a fixed order, each with its count');
+    assert.match(rows[3].querySelector('[data-fab-walk-kind="doc"] i').className, /\bph-file-text\b/);
+    assert.equal(rows[3].querySelector('[data-fab-walk-kinds]').getAttribute('aria-label'), '5 steps: 2 pages, 1 app view, 1 document, 1 note card');
+    assert.match(rows[3].querySelector('button').dataset.titleTip, /the walkthrough of private#262, 5 steps/);
+    assert.equal(rows[0].querySelector('[data-fab-page-walk]').dataset.titleTip, 'Opens its walkthrough', 'a walkthrough that could not be read is not counted');
+    assert.equal(state.looksRead, 1);
+    assert.ok(window.localStorage.getItem('fab.walkShape.261203-dg1abc'), 'a stored walkthrough is kept by id');
     assert.equal(page.querySelectorAll('[data-fab-news-row], [data-fab-news-program]').length, 0, 'no headline is a row any more');
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.equal(pill.getAttribute('aria-selected'), 'true');

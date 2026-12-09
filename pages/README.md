@@ -31,6 +31,7 @@ the link-dense text twin of the visual index above.
 | `diff-tool` | Diff | [view](https://mehrlander.github.io/web-tools/pages/diff-tool.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/diff-tool.html) |
 | `doc-growth` | Doc Growth | [view](https://mehrlander.github.io/web-tools/pages/doc-growth.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/doc-growth.html) |
 | `entities` | Entities | [view](https://mehrlander.github.io/web-tools/pages/entities.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/entities.html) |
+| `flow` | Flow | [view](https://mehrlander.github.io/web-tools/pages/flow.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/flow.html) |
 | `gist-editor` | Gist Editor | [view](https://mehrlander.github.io/web-tools/pages/gist-editor.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/gist-editor.html) |
 | `idea-board` | Idea board | [view](https://mehrlander.github.io/web-tools/pages/idea-board.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/idea-board.html) |
 | `image-board` | Image board | [view](https://mehrlander.github.io/web-tools/pages/image-board.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/image-board.html) |
@@ -39,18 +40,21 @@ the link-dense text twin of the visual index above.
 | `inspection` | Inspection | [view](https://mehrlander.github.io/web-tools/pages/inspection.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/inspection.html) |
 | `launcher` | Popup Launcher · setup | [view](https://mehrlander.github.io/web-tools/pages/launcher.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/launcher.html) |
 | `links` | Links | [view](https://mehrlander.github.io/web-tools/pages/links.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/links.html) |
+| `naming-study` | Naming study | [view](https://mehrlander.github.io/web-tools/pages/naming-study.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/naming-study.html) |
 | `passage-reader` | Passage reader | [view](https://mehrlander.github.io/web-tools/pages/passage-reader.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/passage-reader.html) |
 | `pdf-inspect` | PDF Inspect | [view](https://mehrlander.github.io/web-tools/pages/pdf-inspect.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pdf-inspect.html) |
 | `peek` | Peek — DOM under a selection | [view](https://mehrlander.github.io/web-tools/pages/peek.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/peek.html) |
 | `pip-steps` | Floating steps | [view](https://mehrlander.github.io/web-tools/pages/pip-steps.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pip-steps.html) |
 | `pivot-concepts` | Pivot concepts | [view](https://mehrlander.github.io/web-tools/pages/pivot-concepts.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pivot-concepts.html) |
 | `pivot-table` | Excel Pivot Table Viewer | [view](https://mehrlander.github.io/web-tools/pages/pivot-table.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/pivot-table.html) |
+| `probe` | Probe | [view](https://mehrlander.github.io/web-tools/pages/probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/probe.html) |
 | `probe-snap` | Probe snap | [view](https://mehrlander.github.io/web-tools/pages/probe-snap.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/probe-snap.html) |
 | `probe-window` | Probe window | [view](https://mehrlander.github.io/web-tools/pages/probe-window.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/probe-window.html) |
 | `reception` | Reception | [view](https://mehrlander.github.io/web-tools/pages/reception.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/reception.html) |
 | `repo-atlas` | Repo Atlas | [view](https://mehrlander.github.io/web-tools/pages/repo-atlas.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/repo-atlas.html) |
 | `review` | Review | [view](https://mehrlander.github.io/web-tools/pages/review.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/review.html) |
 | `session` | Session | [view](https://mehrlander.github.io/web-tools/pages/session.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/session.html) |
+| `session-survey` | Session survey | [view](https://mehrlander.github.io/web-tools/pages/session-survey.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/session-survey.html) |
 | `shortcut-edit` | Shortcut Edit | [view](https://mehrlander.github.io/web-tools/pages/shortcut-edit.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-edit.html) |
 | `shortcut-errand` | Shortcut errand | [view](https://mehrlander.github.io/web-tools/pages/shortcut-errand.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-errand.html) |
 | `shortcut-log` | Shortcut Log | [view](https://mehrlander.github.io/web-tools/pages/shortcut-log.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/shortcut-log.html) |
@@ -182,6 +186,7 @@ the link-dense text twin of the visual index above.
 | `demo-spacex` | SpaceX Viewer Demo | [view](https://mehrlander.github.io/web-tools/pages/scratch/demo-spacex.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/demo-spacex.html) |
 | `drag-probe` | Drag probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/drag-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/drag-probe.html) |
 | `fab-sidebar-test` | FAB sidebar test | [view](https://mehrlander.github.io/web-tools/pages/scratch/fab-sidebar-test.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/fab-sidebar-test.html) |
+| `fab-update-notice` | FAB update notice: mockups | [view](https://mehrlander.github.io/web-tools/pages/scratch/fab-update-notice.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/fab-update-notice.html) |
 | `haptics-probe` | Haptics probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/haptics-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/haptics-probe.html) |
 | `review-proto` | Review · styling prototype | [view](https://mehrlander.github.io/web-tools/pages/scratch/review-proto.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/review-proto.html) |
 | `shell-pin-probe` | Shell pin probe | [view](https://mehrlander.github.io/web-tools/pages/scratch/shell-pin-probe.html) · [code](https://github.com/mehrlander/web-tools/blob/main/pages/scratch/shell-pin-probe.html) |

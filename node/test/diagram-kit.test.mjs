@@ -61,3 +61,54 @@ test('elbow and rail draw orthogonal paths', () => {
   assert.equal(Diagram.elbow(0, 0, 10, 20), 'M0 0V10H10V20');
   assert.equal(Diagram.rail(5, 0, 20, 30), 'M5 0V30H20');
 });
+
+// Selection: a keyed node is a button stamped with its key, the selected one
+// drawn in the primary stroke, and rows/find/step walk the same tree the
+// chart draws, so the phone's list and the chart select one key.
+test('a keyed node selects, and rows, find and step walk one tree', () => {
+  const tree = { key: 'r', title: 'Root', children: [
+    { key: 'a', title: 'A', children: [{ key: 'a1', title: 'A1' }] },
+    { key: 'b', title: 'B' },
+  ] };
+  const { svg } = Diagram.org(tree, { width: 600, sel: 'a1' });
+  assert.equal((svg.match(/data-node="/g) || []).length, 4);
+  assert.match(svg, /data-node="a1" role="button" tabindex="0" aria-pressed="true"/);
+  assert.match(svg, /data-node="b" role="button" tabindex="0" aria-pressed="false"/);
+  assert.deepEqual(Diagram.rows(tree).map(r => [r.key, r.depth]), [['r', 0], ['a', 1], ['a1', 2], ['b', 1]]);
+  const hit = Diagram.find(tree, 'a1');
+  assert.deepEqual([hit.node.title, hit.path.map(p => p.key)], ['A1', ['r', 'a']]);
+  assert.equal(Diagram.find(tree, 'zz'), null);
+  const rows = Diagram.rows(tree);
+  assert.equal(Diagram.step(rows, 'a1', 1), 'b');
+  assert.equal(Diagram.step(rows, 'r', -1), 'b', 'stepping wraps');
+  assert.equal(Diagram.keyAt({ target: { closest: () => ({ getAttribute: () => 'a' }) } }), 'a');
+});
+
+// A flow: layers by longest path, each node drawn once in both variants, a
+// dashed edge stays dashed, and on a phone an edge from a second source is
+// named in its target's box rather than drawn.
+const FLOW_NODES = ['import', 'poller', 'step1', 'flags', 'step2', 'fix'].map(k => ({ key: k, title: k + ' <b>' }));
+const FLOW_EDGES = [
+  { from: 'import', to: 'poller', dashed: true },
+  { from: 'poller', to: 'step1' }, { from: 'poller', to: 'fix' },
+  { from: 'step1', to: 'step2' }, { from: 'step1', to: 'flags' }, { from: 'fix', to: 'step2' },
+  { from: 'gone', to: 'step2' },
+];
+
+test('a flow layers its nodes by their longest path in', () => {
+  const { cols } = Diagram.layers(FLOW_NODES, FLOW_EDGES.filter(e => e.from !== 'gone'));
+  assert.deepEqual(cols.map(c => c.map(n => n.key).sort()), [['import'], ['poller'], ['fix', 'step1'], ['flags', 'step2']]);
+});
+
+test('a flow draws every node once, wide and phone, and keeps dashes', () => {
+  for (const columns of [true, false]) {
+    const f = Diagram.flow(FLOW_NODES, FLOW_EDGES, { width: columns ? 1200 : 360, columns });
+    for (const n of FLOW_NODES) assert.equal(f.svg.split(`data-node="${n.key}"`).length - 1, 1, `${n.key} once (columns ${columns})`);
+    assert.ok(!f.svg.includes('<b>'), 'text is escaped');
+    assert.equal(f.svg.split('stroke-dasharray="4 3"').length - 1, 1, 'one dashed edge');
+    assert.ok(f.h > 0 && Number.isInteger(f.h));
+  }
+  const phone = Diagram.flow(FLOW_NODES, FLOW_EDGES, { width: 360, columns: false });
+  assert.equal(phone.svg.split('Also from').length - 1, 1, 'the second source of step2 is named once');
+  assert.ok(!('_from' in FLOW_NODES[1]), 'the caller\'s nodes are not written to');
+});
