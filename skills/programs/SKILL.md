@@ -7,7 +7,7 @@ description: "Manage a declared program, which organizes work and related resour
 
 ## Premise
 
-An ongoing concern, such as how a reply reaches the reader, changes often, and whichever session is at hand changes it. Nothing returns to ask whether a change did what it was meant to. A program gives the concern a folder of its own (`programs/<name>/`, whose README.md is the charter), a declaration (`programs` in `.web-tools.json`), measures, reviewers and a slice of the tracker. The program's standing session is the long-running session that runs it; the record stays with the program, whichever session that is.
+An ongoing concern, such as how a reply reaches the reader, changes often, and whichever session is at hand changes it. Nothing returns to ask whether a change did what it was meant to. A program gives the concern a folder of its own (`programs/<name>/`, whose README.md is the charter), a declaration (`programs` in web-tools-private's `.web-tools.json`), measures, reviewers and a slice of the tracker. The program's standing session is the long-running session that runs it; the record stays with the program, whichever session that is.
 
 ## Goal and output
 
@@ -15,7 +15,7 @@ A report, then work with the owner. The report and every proposal go to the owne
 
 ## Process
 
-1. **Report.** Run `python3 program.py report <name>` beside this file, from the declaring checkout or its parent. It prints commits to the governed files since the charter's latest note, each measure's summary and caveats, open and draft inquiries whose front matter names `program: <name>`, snags whose targets include a governed file, and the notes on the charter and the governed files. `list` names the declared programs.
+1. **Report.** Run `python3 program.py report <name>` beside this file, from the web-tools-private checkout or its parent. It prints commits to the governed files since the charter's latest note, each measure's summary and caveats, open and draft inquiries whose front matter names `program: <name>`, snags whose targets include a governed file, and the notes on the charter and the governed files. `list` names the declared programs.
 2. **Read it against the charter.** Read the charter's Measures row for what working means. Say what moved, what the measure shows with its caveats, and which snags or inquiries bear on it. Recommend a next step.
 3. **Propose.** A change to a governed file goes first to the reviewers the declaration names (Agent tool), then to the owner: wording as user calls (doc-craft skill), anything else with its evidence.
 4. **Record.** Leave one note addressed to the charter (`owner/repo:programs/<name>/README.md`) with the notes skill and `--kind run`: what the report showed and what was decided. The next run starts from it. Material longer than a note, such as a report, goes in the program's folder.
