@@ -344,3 +344,27 @@ test('place: an element anchor is measured', () => {
   el.getBoundingClientRect = () => ({ left: 50, right: 70, top: 10, bottom: 30, width: 20, height: 20 });
   assert.equal(PanelTip.place(el, null, { width: 100 }).top, 34);
 });
+
+test('place: a point anchor, such as the pointer over a chart, is a zero-size rect', () => {
+  const p = PanelTip.place({ x: 500, y: 300 }, null, { width: 200, align: 'center' });
+  assert.equal(p.left, 400);
+  assert.equal(p.top, 304);
+  assert.equal(p.side, 'under');
+});
+
+test('place: beside a container, right else left, level with the anchor, else under', () => {
+  const a = { left: 100, right: 300, top: 200, bottom: 220 };
+  const right = PanelTip.place(a, null, { width: 300, height: 100, beside: { left: 50, right: 400, top: 0, bottom: 768 }, dy: -40 });
+  assert.equal(right.side, 'right');
+  assert.equal(right.left, 408, 'besideGap 8 right of the container');
+  assert.equal(right.top, 160, 'level with the anchor, plus dy');
+  const left = PanelTip.place(a, null, { width: 300, height: 100, beside: { left: 600, right: 1000, top: 0, bottom: 768 } });
+  assert.equal(left.side, 'left');
+  assert.equal(left.left, 600 - 8 - 300);
+  const none = PanelTip.place(a, null, { width: 300, beside: { left: 100, right: 900, top: 0, bottom: 768 } });
+  assert.equal(none.side, 'under', 'no room either side: under the anchor');
+  const rightOnly = PanelTip.place(a, null, { width: 300, beside: { left: 600, right: 1000, top: 0, bottom: 768 }, sides: ['right'] });
+  assert.equal(rightOnly.side, 'under', 'sides limits the sides tried');
+  const low = PanelTip.place({ left: 100, top: 700, bottom: 720 }, null, { width: 300, height: 200, beside: { left: 50, right: 400, top: 0, bottom: 768 } });
+  assert.equal(low.top, 768 - 8 - 200, 'kept on screen');
+});
