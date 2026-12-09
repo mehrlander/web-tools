@@ -17,7 +17,7 @@ test('skills/tend/SKILL.md exists, has valid frontmatter, zero em dashes, and a 
   assert.match(content, /^---\r?\nname:\s*tend\b/, 'frontmatter must declare name: tend');
   assert.match(content, /description:\s*>-?\s+Cultivate a workspace/, 'frontmatter must declare description');
   assert.match(content, /disable-model-invocation:\s*true/, 'frontmatter must disable unprompted invocation');
-  for (const stream of ['Branches', 'Trackers', 'Pull requests', 'Snags']) {
+  for (const stream of ['Branches', 'Pull requests', 'Snags', 'Inquiries']) {
     assert.match(content, new RegExp(`^## ${stream}$`, 'm'), `must define the ${stream} stream`);
   }
   for (const tier of ['Act', 'Find', 'Propose']) {
