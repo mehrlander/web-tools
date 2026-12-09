@@ -229,7 +229,11 @@ test('the two sub-tab encodings, counted', () => {
   //
   // 12 to 13 on 2026-12-04: Activity gained Tasks (?view=tasks), every
   // tracker task the estate declares, beside Inquiries.
-  assert.equal(flattened, 13, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 13 to 11 on 2026-12-09 (owner): Compactions (?view=compactions) became a
+  // tab of Sessions and Local work (?view=local) split into a Sessions tab and
+  // the Map's Checkouts tab; both old addresses redirect (parseUrl).
+  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
@@ -305,7 +309,9 @@ test('the two sub-tab encodings, counted', () => {
   // list, Held a filter in its toolbar.
   // 61 to 62 on 2026-12-08: the Map's Browser took Figures (docs/figures.csv).
   // 62 to 63 on 2026-12-08: the Map's Overview took Structure.
-  assert.equal(params, 63, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 63 to 64 on 2026-12-09: the Map's Reach took Checkouts, the checkouts
+  // half of Activity's Local work pane (?view=local now lands there).
+  assert.equal(params, 64, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
