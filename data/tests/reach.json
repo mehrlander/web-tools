@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "288d4f0253bbc302b408d34f992d385ceaef035a",
-    "head_sha": "288d4f0253bbc302b408d34f992d385ceaef035a",
+    "checkout_sha": "b2dc9681ecbd14eede921e3be96e14413fee07ea",
+    "head_sha": "b2dc9681ecbd14eede921e3be96e14413fee07ea",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-09T18:07:39.718Z",
+  "finished_at": "2026-12-09T20:27:04.389Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -18118,11 +18118,13 @@
         "skills/agents/icons/session-finder.svg",
         "skills/agents/icons/source-historian.svg",
         "skills/agents/icons/work-caster.svg",
-        "skills/hooks/hooks.json"
+        "skills/hooks/hooks.json",
+        "tracker/board.csv"
       ],
       "directories": [],
       "missing": [
-        "projects/budget/tracker/board.csv"
+        "projects/budget/tracker/board.csv",
+        "tracker/board.csv"
       ],
       "opaque": [],
       "module_misses": [
@@ -18150,6 +18152,7 @@
         "data/ui-units/codes.csv",
         "data/ui-units/dimensions.csv",
         "data/ui-units/units.csv",
+        "desktop/worker/local_activity.py",
         "docs/CONSTELLATION.md",
         "docs/MARKETPLACE.md",
         "docs/agents.csv",
