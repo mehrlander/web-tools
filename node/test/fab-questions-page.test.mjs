@@ -14,7 +14,7 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
@@ -83,8 +83,6 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     assert.deepEqual(marks(rows[2]), [d._sessionEmoji('bbbbbbbb')], 'a session that is not standing takes the emoji its short picks');
     const em = sub.querySelector('[data-fab-question-session] span');
     assert.match(em.className, /text-\[13px\]/, "the emoji at the Sessions view's emoji size");
-
-    window.PanelTip = window.PanelTip || { closeHTML: () => '<button data-wt-panel-tip-close>✕</button>', wire: () => ({ detach() {} }) };
     sub.querySelector('[data-fab-question-session="aaaaaaaa"]').click();
     await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
     assert.equal(d.findTip && d.findTip.list, 'questions');
