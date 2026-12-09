@@ -220,6 +220,37 @@ test("the Map's old program address opens the Program view and stamps the new on
   assert.equal(m.mapTab, 'programs');
 });
 
+// Local work and Compactions left Activity's row on 2026-12-09 (owner). Each
+// old address opens its new home and is stamped as that home, the item kept.
+test('?view=compactions opens the Sessions view\'s Compactions tab, keeping the summary', () => {
+  const { shell: s } = makeShell({ search: '?view=compactions&item=2026-11-01-aaaa0001-20261101T104500Z', browserStore: { repo: '' } });
+  s.syncUrl = () => {}; s.ensureFresh = () => {};
+  const url = s.parseUrl();
+  assert.equal(url.view, 'sessions');
+  assert.equal(url.tab, 'compactions');
+  s.routeFor(url.view).open.call(s, url);
+  assert.equal(s.view, 'sessions');
+  assert.equal(s.sessionTab, 'compactions');
+  assert.equal(s.compactionsItem, '2026-11-01-aaaa0001-20261101T104500Z');
+  assert.equal(s.sessionSpec, '', 'the summary is not read as an open session');
+  const p = s.deepLinkParams(new URLSearchParams());
+  assert.equal(p.get('view'), 'sessions');
+  assert.equal(p.get('tab'), 'compactions');
+  assert.equal(p.get('item'), '2026-11-01-aaaa0001-20261101T104500Z');
+});
+
+test('?view=local opens the Map\'s Checkouts tab', () => {
+  const { shell: s } = makeShell({ search: '?view=local', browserStore: { repo: '' } });
+  s.syncUrl = () => {};
+  const url = s.parseUrl();
+  assert.equal(url.view, 'map');
+  s.routeFor(url.view).open.call(s, url);
+  assert.equal(s.view, 'map');
+  assert.equal(s.mapTab, 'checkouts');
+  assert.equal(s.routeFor('local'), undefined, 'the old key has no row of its own');
+  assert.equal(s.routeFor('compactions'), undefined, 'the old key has no row of its own');
+});
+
 // ── ?header= and ?sidebar=, READING parameters beside the view table ────────
 //
 // They say how much of the app is drawn around the view, not which view, so
