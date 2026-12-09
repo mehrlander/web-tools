@@ -127,6 +127,8 @@ both: a `javascript:` URL is something to copy, not somewhere to go.
 
 The field is declarative rather than discovered live, since walking a tree is API-costly. The estate sidebar reads the field from the config cache; the open repo reads its own live manifest at the browsed ref. So a `projects` field existing only on a branch is invisible from the estate (the cache is a main-derived artifact) until it merges, while the repo's own sidebar shows it as soon as you browse the branch.
 
+**Programs.** A program organizes recurring work around one concern; [CONSTELLATION.md](CONSTELLATION.md#projects-and-research) defines it. Only web-tools-private declares `programs`. The app and the [programs skill](../skills/programs/SKILL.md) read the field there and ignore it in any other repository. A program's `watches` list may name files in any repository.
+
 **Not every field is the app's.** `conventions`, for one, is read by the
 portable conventions, and `sessions` by a plugin hook outside any page. The
 registry's `consumer` column says which tool reads each field.

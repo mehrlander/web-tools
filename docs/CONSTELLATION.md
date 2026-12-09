@@ -15,7 +15,7 @@ The app's [Map view](https://mehrlander.github.io/web-tools/app/?view=map) shows
 
 Shared rules live once, in the hub, and reach each repository as a Claude Code plugin, `portable`. The plugin loads the hub's rules and skills into every session ([MARKETPLACE.md](MARKETPLACE.md)). A repository subscribes with one block in its `.claude/settings.json`. The same block keeps it current. [`portable.csv`](portable.csv) indexes what the plugin contains.
 
-Each repository holds its own work and a `CLAUDE.md` for rules that apply only there. Its `.web-tools.json` file declares its scope, projects, programs and research; [manifest.md](manifest.md) defines each field. Each repository writes its own; the hub reads and combines them. [estate-span.md](estate-span.md) lists which records reach across repositories.
+Each repository holds its own work and a `CLAUDE.md` for rules that apply only there. Its `.web-tools.json` file declares its scope, projects and research; [manifest.md](manifest.md) defines each field. Each repository writes its own; the hub reads and combines them. [estate-span.md](estate-span.md) lists which records reach across repositories.
 
 ## Why: the fresh clone
 
@@ -42,6 +42,6 @@ A project is a folder that gathers related work, declared under `projects` in th
 
 A process organizes recurring work: what starts or paces it, the steps it follows, what it produces and, where useful, how to tell that it is working. Processes nest to any depth. A process is split into sub-processes when its parts start differently, produce different things, or will be measured or improved separately.
 
-A program is a process with its own folder, declared under `programs` in `.web-tools.json`. Its `README.md` is the charter: governed files, Processes table, and each sub-process's steps (as in the [Sessions charter](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)). One standing session runs the program. A sub-process that accumulates material can take its own subfolder.
+A program is a process with its own folder, declared under `programs` in web-tools-private's `.web-tools.json`. Its `README.md` is the charter: governed files, Processes table, and each sub-process's steps (as in the [Sessions charter](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)). One standing session runs the program. A sub-process that accumulates material can take its own subfolder.
 
 Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.
