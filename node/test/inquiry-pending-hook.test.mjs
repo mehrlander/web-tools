@@ -42,10 +42,10 @@ const checkout = (dir, recs) => {
 };
 const programs = path.join(mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-programs-')), 'programs.json');
 writeFileSync(programs, JSON.stringify({ programs: [{ name: 'alpha', session: 'session_04Prog' }, { name: 'lead', session: 'session_01Lead' }, { name: 'else', session: 'session_02Else' }] }));
-const run = (root, remote) => execFileSync('python3', [HOOK], {
-  env: { ...process.env, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: remote, INQUIRY_PENDING_TODAY: '2026-12-02', WEB_TOOLS_PROGRAMS: programs },
+const run = (root, remote, overrides = {}) => execFileSync('python3', [HOOK], {
+  env: { ...process.env, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: remote, INQUIRY_PENDING_TODAY: '2026-12-02', WEB_TOOLS_PROGRAMS: programs, ...overrides },
   encoding: 'utf8', input: '{"session_id":"0a1b2c3d-0000"}',
-}).trim();
+}).replace(/\r\n/g, '\n').trim();
 
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-'));
 const root = path.join(tmp, 'work');
@@ -67,6 +67,81 @@ test('a draft of this session\'s program, and an open record whose Next: names i
 
 test('the checkout may be the project root itself', () => {
   assert.match(run(path.join(root, 'web-tools'), 'cse_01Lead'), /mine-aaaaaa/);
+});
+
+test('a container estate, its main checkout and a linked task all find the canonical inquiry store', () => {
+  const estate = path.join(tmp, 'containers');
+  const store = path.join(estate, 'web-tools-private', 'main');
+  checkout(store, [['canonical-aaaaaa', 'draft', 'lead']]);
+  mkdirSync(path.join(store, '.git'));
+  const main = path.join(estate, 'web-tools', 'main');
+  mkdirSync(path.join(main, '.git'), { recursive: true });
+  for (const taskName of ['trial', 'main']) {
+    const task = path.join(estate, 'web-tools', 'worktrees', taskName);
+    mkdirSync(task, { recursive: true });
+    writeFileSync(path.join(task, '.git'), 'gitdir: fixture-admin\n');
+    assert.match(run(task, 'cse_01Lead'), /canonical-aaaaaa/, task);
+  }
+  for (const start of [estate, main, store, path.join(main, 'skills')]) {
+    mkdirSync(start, { recursive: true });
+    const output = run(start, 'cse_01Lead');
+    assert.equal(output.split('\n').length, 1, start);
+    assert.match(output, /canonical-aaaaaa/, start);
+  }
+});
+
+test('the current private declarations supply program reminders without an override', () => {
+  const estate = path.join(tmp, 'private-programs');
+  const store = path.join(estate, 'web-tools-private', 'main');
+  checkout(store, [['program-aaaaaa', 'open', 'fixture']]);
+  writeFileSync(path.join(store, 'tracker', 'inquiries', 'program-aaaaaa.md'),
+    record('program-aaaaaa', 'open', 'fixture'));
+  writeFileSync(path.join(store, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'fixture', session: 'session_08Fixture' }] }));
+  assert.match(run(estate, 'cse_08Fixture', { WEB_TOOLS_PROGRAMS: '' }), /program-aaaaaa/);
+  assert.equal(run(estate, 'cse_08Fixture', { WEB_TOOLS_PROGRAMS: programs }), '', 'an explicit override remains authoritative');
+});
+
+test('a canonical private store wins over retained public trackers and legacy private clones', () => {
+  const estate = path.join(tmp, 'coexisting-stores');
+  const publicRoot = path.join(estate, 'web-tools');
+  const legacy = path.join(estate, 'web-tools-private-main');
+  const current = path.join(estate, 'web-tools-private', 'main');
+  for (const [dir, id, session] of [
+    [publicRoot, 'old-public-aaaaaa', 'session_01Old'],
+    [legacy, 'old-private-bbbbbb', 'session_01Old'],
+    [current, 'current-cccccc', 'session_08Current'],
+  ]) {
+    checkout(dir, [[id, 'open', 'fixture']]);
+    mkdirSync(path.join(dir, '.git'));
+    writeFileSync(path.join(dir, 'tracker', 'inquiries', `${id}.md`),
+      record(id, 'open', 'fixture'));
+    writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'fixture', session }] }));
+  }
+  const checker = path.join(repoRoot, 'skills', 'inquiries', 'inquiry_check.py');
+  for (const cwd of [estate, publicRoot, legacy, current]) {
+    const output = run(cwd, 'cse_08Current', { WEB_TOOLS_PROGRAMS: '' });
+    assert.equal(output.split('\n').length, 1, cwd);
+    assert.match(output, /current-cccccc/, cwd);
+    assert.doesNotMatch(output, /old-public|old-private/, cwd);
+    assert.equal(run(cwd, 'cse_01Old', { WEB_TOOLS_PROGRAMS: '' }), '', cwd);
+    const rows = JSON.parse(execFileSync('python3', [checker, '--json', 'pending', 'cse_08Current'], {
+      cwd, encoding: 'utf8', env: { ...process.env, WEB_TOOLS_PROGRAMS: '' },
+    }));
+    assert.deepEqual(rows.next.map(row => row.id), ['current-cccccc'], cwd);
+  }
+});
+
+test('legacy sibling stores are supported and archive copies are not scanned', () => {
+  const estate = path.join(tmp, 'legacy');
+  const publicRoot = path.join(estate, 'web-tools');
+  mkdirSync(path.join(publicRoot, '.git'), { recursive: true });
+  checkout(path.join(estate, 'web-tools-private-main'), [['legacy-aaaaaa', 'draft', 'lead']]);
+  checkout(path.join(estate, '_archive', 'old-private'), [['retired-aaaaaa', 'draft', 'lead']]);
+  checkout(path.join(estate, 'web-tools-private', 'archive', 'old-private'), [['retired-bbbbbb', 'draft', 'lead']]);
+  assert.match(run(publicRoot, 'cse_01Lead'), /legacy-aaaaaa/);
+  const output = run(estate, 'cse_01Lead');
+  assert.match(output, /legacy-aaaaaa/);
+  assert.doesNotMatch(output, /retired-/);
 });
 
 test('a program\'s standing session is named by its program, and the lines stop at six with a +N more tail', () => {

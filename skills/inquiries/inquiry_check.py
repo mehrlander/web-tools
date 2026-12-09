@@ -68,21 +68,53 @@ PATH = re.compile(r"`([\w./-]+/[\w.-]+)`|github\.com/mehrlander/[\w.-]+/blob/[^/
 DATE = re.compile(r"^- (\d{4}-\d{2}-\d{2})")
 
 
+def tracker_checkouts(root):
+    """Inquiry stores beside a checkout or under an estate, without walking its contents.
+
+    Git boundaries distinguish a container's main and worktrees/<task> from
+    folders with those names inside a checkout. Installed skills have no
+    dependency on the public repository's Python helpers.
+    """
+    root = Path(root).resolve()
+    boundary = next((p for p in (root, *root.parents) if (p / ".git").exists()), None)
+    estate = root
+    if boundary:
+        container = (boundary.parent.parent if boundary.parent.name == "worktrees"
+                     else boundary.parent if boundary.name == "main" else None)
+        if container and not any((p / ".git").exists() for p in (container, *container.parents)):
+            estate = container.parent
+        else:
+            estate = boundary.parent
+    # Select one private store by the estate's checkout order. Retained public
+    # trackers and independent legacy clones must not duplicate current work.
+    for parent in dict.fromkeys((estate, root.parent)):
+        private = parent / "web-tools-private"
+        choices = ([] if (private / ".git").exists() else [private / "main"])
+        choices.extend((parent / "web-tools-private-main", private))
+        for candidate in choices:
+            if (candidate / "tracker" / "inquiries").is_dir():
+                return [candidate.resolve()]
+    cands = [root]
+    try:
+        children = sorted(p for p in root.iterdir() if p.is_dir() and not p.is_symlink()
+                          and p.name not in ("_archive", "archive", "worktrees")
+                          and not p.name.startswith(".workspace-migration-"))
+    except OSError:
+        children = []
+    for child in children:
+        if not (child / ".git").exists():
+            cands.append(child / "main")
+        cands.append(child)
+    return list(dict.fromkeys(p.resolve() for p in cands if (p / "tracker" / "inquiries").is_dir()))
+
+
 def root_dir(given):
     if given:
         return Path(given)
     r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     top = Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
-    if (top / "tracker" / "inquiries").is_dir():
-        return top
-    for cand in (
-        top.parent / "web-tools-private" / "main",
-        top.parent / "web-tools-private-main",
-        top.parent / "web-tools-private",
-    ):
-        if (cand / "tracker" / "inquiries").is_dir():
-            return cand
-    return top
+    found = tracker_checkouts(top)
+    return found[0] if found else top
 
 
 def parse(path):
@@ -341,10 +373,9 @@ SESSION_REF = re.compile(r"\b(?:session|cse)_([A-Za-z0-9]+)")
 
 
 def programs(environ=None, root=None):
-    """The program declarations, or [] where none can be read. WEB_TOOLS_PROGRAMS names the
-    file; otherwise the first of these that declares programs: the records' checkout
-    (web-tools-private, where programs[].session is declared), the checkout holding this
-    script, then the plugin marketplace's copy, the file session-detail-caption.py reads."""
+    """The first available program declarations, or [] where none can be read.
+    WEB_TOOLS_PROGRAMS is authoritative; otherwise prefer the canonical private
+    store, with record-root, public and plugin copies as legacy fallbacks."""
     environ = environ if environ is not None else {}
     given = environ.get("WEB_TOOLS_PROGRAMS")
     paths = [Path(given).expanduser()] if given else [
@@ -352,12 +383,17 @@ def programs(environ=None, root=None):
         Path(__file__).resolve().parent.parent.parent / ".web-tools.json",
         MARKETPLACE_PROGRAMS.expanduser(),
     ]
+    if not given:
+        base = root or environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()
+        # Programs moved to the private store. A stale plugin must not replace
+        # the current standing session with its older declaration.
+        paths = [repo / ".web-tools.json" for repo in tracker_checkouts(base)] + paths
     for path in paths:
         try:
             found = json.loads(path.read_text(encoding="utf-8")).get("programs") or []
         except (OSError, ValueError, AttributeError):
             continue
-        found = [p for p in found if isinstance(p, dict)]
+        found = [program for program in found if isinstance(program, dict)]
         if found or given:
             return found
     return []

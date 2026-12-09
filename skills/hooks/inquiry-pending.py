@@ -21,9 +21,9 @@ variable session-activity.py and session-detail-caption.py read; a program's
 is the local transcript id and never matches one. Outside a cloud session
 the variable is unset and the hook is silent.
 
-The records are read from each web-tools checkout found at the project root or
-directly under it (a folder holding tracker/inquiries/ and
-skills/inquiries/inquiry_check.py), in the working tree as checked out. The
+The records are read from inquiry stores at the project root, directly under
+it, or in the private sibling checkout, accepting container main and task
+layouts as well as legacy siblings, in the working tree as checked out. The
 parsing is inquiry_check.py's own, imported from beside this hook, so the
 hook and `inquiry_check.py pending` print the same records.
 
@@ -42,19 +42,7 @@ NEXT_CHARS = 400
 
 
 def checkouts(root):
-    """Checkouts holding tracker/inquiries/ at root, one level under it, or sibling web-tools-private."""
-    out = []
-    cands = [root] + (sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else [])
-    parent = root.resolve().parent
-    cands += [
-        parent / "web-tools-private" / "main",
-        parent / "web-tools-private-main",
-        parent / "web-tools-private",
-    ]
-    for c in cands:
-        if (c / "tracker" / "inquiries").is_dir():
-            out.append(c.resolve())
-    return list(dict.fromkeys(out))
+    return checker().tracker_checkouts(root)
 
 
 def checker():
@@ -74,10 +62,10 @@ def lines(environ, today=None):
     if not remote.startswith("cse_"):
         return []
     root = Path(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-    found = checkouts(root)
+    ic = checker()
+    found = ic.tracker_checkouts(root)
     if not found:
         return []
-    ic = checker()
     today = today or date.today()
     out = []
     for repo in found:
