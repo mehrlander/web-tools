@@ -83,17 +83,39 @@ test("a facet's values panel lists each value with its count, no title-tips insi
   assert.ok(c.facetValues('program').items.every((x) => !/data-title-tip/.test(x.html)));
 });
 
-test('a row leaves off the mark its grouping already says, and rings a standing lead', () => {
+test('a row leaves off the mark its grouping already says, and torches a standing lead', () => {
   const rowOf = (c, id) => c.listHtml().match(new RegExp('<div data-inq="' + id + '"[\\s\\S]*?data-part="summary"'))[0];
   const seat = (by) => { const m = mount(by); Object.assign(m.c, { seat: { session_x: 'content' }, standing: { session_x: 'Content' } }); return m.c; };
   const flat = rowOf(seat(['status']), 'a');
-  assert.match(flat, /data-title-tip="content: its standing session leads"/, 'a program mark');
-  assert.match(flat, /ring-amber-500[^"]*" data-title-tip="content/, 'ringed: its program\'s standing session leads');
-  assert.doesNotMatch(flat, /ph-armchair/, 'no badge');
+  assert.match(flat, /data-title-tip="content: its standing session leads"[^>]*data-lead-seat>[\s\S]*?data-lead-torch/, 'the program mark, with the torch: its standing session leads');
+  assert.doesNotMatch(flat, /ring-amber|ph-armchair/, 'no ring, no armchair');
   const byProg = rowOf(seat(['program']), 'a');
   assert.doesNotMatch(byProg, /data-title-tip="content/, 'grouped by program, no program mark');
-  assert.match(byProg, /data-lead-seat[^>]*>[\s\S]*?standing/, 'and the standing lead said in words');
+  assert.match(byProg, /data-title-tip="Lead: [^"]*"[^>]*data-lead-seat><span class="flex opacity-45 grayscale">[\s\S]*?data-lead-torch/, 'the standing lead as its program icon, greyed, with the torch');
+  assert.doesNotMatch(byProg, />standing</, 'not the word');
   const byLead = rowOf(seat(['status', 'lead']), 'a');
-  assert.doesNotMatch(byLead, /ring-amber-500|data-lead-seat/, 'grouped by lead, no lead cue');
+  assert.doesNotMatch(byLead, /data-lead-seat|data-lead-torch/, 'grouped by lead, no lead cue');
   assert.match(byLead, /data-title-tip="content"/, 'the program mark stays');
+});
+
+test('a row\'s counts are flair buttons that open cards, and its title runs to two lines', () => {
+  const { c } = mount(['status']);
+  const html = c.listHtml();
+  const row = html.match(/<div data-inq="a"[\s\S]*?<\/div><\/div>/)[0];
+  assert.match(row, /<button type="button" data-row-card="questions" aria-label="2 questions"[^>]*>[\s\S]*?ph-question[\s\S]*?2<\/button>/);
+  assert.doesNotMatch(row, /data-title-tip="2 questions"/, 'a card, not a plain tooltip');
+  assert.match(row, /data-part="summary"[^>]*>A</, 'the title');
+  assert.match(row.match(/<div class="([^"]*)" data-part="summary"/)[1], /\bline-clamp-2\b/, 'clamped at two lines');
+  assert.doesNotMatch(html.match(/<div data-inq="c"[\s\S]*?<\/div><\/div>/)[0], /data-row-card="questions"/, 'no questions, no flair');
+});
+
+test('the question card lists each question: number, bold title, state', () => {
+  const { c } = mount(['status']);
+  const text = '---\nid: a\ntitle: A\nstatus: open\n---\n# A\n\n## Questions\n\n1. **The gesture.** Drag or tap.\n2. Plain question with no title.\n\n## Positions\n\n- The lead, 2026-12-02:\n  1. (C).\n';
+  const R = window.InquiryRecords, rec = R.read(text);
+  c.recOf = () => rec;
+  const html = c.rowCardHtml(c.rows[0], 'questions', false);
+  assert.match(html, /data-card-head[\s\S]*?>2<\/span>[\s\S]*?questions/, 'the head counts them');
+  assert.match(html, /data-card-q="1"[\s\S]*?>1<\/span>[\s\S]*?<span class="font-semibold">The gesture<\/span>[\s\S]*?>positioned</, 'number, bold title, and positioned');
+  assert.match(html, /data-card-q="2"[\s\S]*?Plain question with no title[\s\S]*?>open</, 'an untitled question by its text, open');
 });
