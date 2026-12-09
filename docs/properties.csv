@@ -31,7 +31,8 @@ commit-rules,command,recorded,,value,column,yes,,,value,"the command the rule ru
 commit-rules,outputs,recorded,,none,list,yes,,,locator,the files the command writes and the rule stages when it succeeds; empty for a check
 commit-rules,repair,recorded,,value,column,yes,yes;no,,label,"whether --all runs the rule, as npm run artifacts:refresh and refresh-derived.yml on main do"
 commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs are, or what the check looks for"
-components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the file registers with Alpine.data, in file order; x-data mounts the component by one of these. Blank is the warning state: a file in the component folder that registers nothing"
+components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
+components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
 components,gloss,computed,node/build/components-index.mjs,counted,column,yes,,,value,"the first sentence of the component's own description property, or of its leading comment where it has none. Read rather than authored; blank where neither opens with a sentence"
 components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,file length
 components,routes,computed,node/build/components-index.mjs,value,column,yes,,,value,how many rows of docs/app-routes.csv name the file among their files
