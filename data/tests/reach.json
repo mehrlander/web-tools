@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "6ceb336acc683836ae4fd5d8773aead29962aa05",
-    "head_sha": "6ceb336acc683836ae4fd5d8773aead29962aa05",
+    "checkout_sha": "b2dc9681ecbd14eede921e3be96e14413fee07ea",
+    "head_sha": "b2dc9681ecbd14eede921e3be96e14413fee07ea",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-09T19:45:26.074Z",
+  "finished_at": "2026-12-09T20:27:04.389Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -18118,11 +18118,13 @@
         "skills/agents/icons/session-finder.svg",
         "skills/agents/icons/source-historian.svg",
         "skills/agents/icons/work-caster.svg",
-        "skills/hooks/hooks.json"
+        "skills/hooks/hooks.json",
+        "tracker/board.csv"
       ],
       "directories": [],
       "missing": [
-        "projects/budget/tracker/board.csv"
+        "projects/budget/tracker/board.csv",
+        "tracker/board.csv"
       ],
       "opaque": [],
       "module_misses": [
