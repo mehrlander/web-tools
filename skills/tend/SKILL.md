@@ -2,7 +2,7 @@
 name: tend
 description: >-
   Cultivate a workspace toward recognized objectives: investigate branches,
-  pull requests, snags and inquiries, store each conclusion as a finding, and
+  pull requests, trackers and snags, store each conclusion as a finding, and
   list in the reply each prepared step that needs the owner's word. Run when
   the owner invokes /tend, or when a session receives a /tend prod request.
 disable-model-invocation: true
@@ -26,7 +26,7 @@ disable-model-invocation: true
 
 ## Process
 
-`/tend` tends the four subjects below. `/tend <subject>` tends one: any named
+`/tend` tends the five subjects below. `/tend <subject>` tends one: any named
 subject, such as `snags`, a project folder, or a pull request.
 `/tend prod` instead asks each session with open work to tend its own work
 (Prod, below).
@@ -39,7 +39,7 @@ record.
 2. **Select.** `findings.py candidates` lists what mechanical signals raise. It marks a candidate covered when a finding names its branch or pull request. It marks a covered one for reassessment when that subject changed after the finding's last update. Give a settled finding that needs work again `status: "open"` and a new `next`. Each subject section below adds its own signals.
 3. **Investigate** each candidate not marked covered until the conclusion
    would survive the owner's first question.
-4. **Write** one finding per conclusion with `findings.py add`: its subjects, why it matters, a next step concrete enough to execute, and evidence. Prepare a step that needs the owner's word, such as closing a pull request, for the list in step 6. For a next step that is new work, rather than landing work that exists, ask in the reply whether to open it as an inquiry or drop it; either answer settles the finding. Name as subjects the files the conclusion rests on, including those outside the work. One example is main's copy of a file the work was compared against. Name the narrowest file that holds the claim.
+4. **Write** one finding per conclusion with `findings.py add`: its subjects, why it matters, a next step concrete enough to execute, and evidence. Prepare a step that needs the owner's word, such as closing a pull request, for the list in step 6. For a next step that is new work, rather than landing work that exists, ask in the reply whether to file it as a task or drop it; either answer settles the finding. Name as subjects the files the conclusion rests on, including those outside the work. One example is main's copy of a file the work was compared against. Name the narrowest file that holds the claim.
 5. **Act** on each subject's *Act* tier. Record a step done on the finding it
    advanced (`findings.py update`, `did`, and the step that remains); it
    settles only once no next step remains.
@@ -84,6 +84,17 @@ its class:
 - **Act:** report the settled classes as counts, and orphan branches by name.
 - **Find:** a novel branch not marked covered. Its residue is the lines it added (`git diff -U0 <merge-base> origin/<b> -- <path>`) that `git show origin/main:<path>` lacks. Name its origin (`Claude-Session` trailer, session record, or pull request) as a subject. Branches share a finding when they share its conclusion, whichever session made them.
 
+## Trackers
+
+The `tasks` skill owns every tracker rule. Read tasks from `origin/main`, and read each open task's
+premises against the tree, not only its body.
+
+- **Act:** close a task whose `## Done when` a merged pull request meets; add
+  `## Related` entries; drop a `depends-on:` id that is done or missing.
+- **Find:** a stale `in-progress` claim (`in-flight` skill), a task the tree
+  already satisfies, two tasks after one outcome.
+- **Propose:** reframe, split, or supersede a task; file a new one.
+
 ## Pull requests
 
 Read the open topics of sessions that ended since the previous tend pass, and
@@ -122,9 +133,9 @@ reading and triggers nothing.
 
 - **Act:** log a trap this pass hits, as an item or as a date on the item that
   owns it.
-- **Find:** a snag that still bites (no inquiry cites its id, its entry records no
+- **Find:** a snag that still bites (no task cites its id, its entry records no
   fix in place), and items whose titles name the same trap.
-- **Propose:** an inquiry for a snag that still bites.
+- **Propose:** a task for a snag that still bites.
 
 ## Inquiries
 
@@ -138,9 +149,9 @@ The [`inquiries`](../inquiries/SKILL.md) skill owns record structure, log format
   5. add a dated entry under `## Positions` when cross-record evidence settles or reframes an open question;
   6. file a user call via [`user-calls`](../user-calls/SKILL.md) for each owner `Next:` step in `queue` output that lacks an open call;
   7. message the lead with the record link and its last `Next:` when an open or draft record's last log entry is older than three days.
-- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in `queue` output, leaderless open records, open or draft records whose last log entry is older than three days, and records whose `Goal:` is met, overtaken, or duplicated by another record.
+- **Find:** overlapping questions or conflicting `Goal:` lines across open records, five or more waiting `Next:` steps under one actor in `queue` output, leaderless open records, open or draft records whose last log entry is older than three days, and records whose `Goal:` is met, overtaken, or duplicated by a tracker task.
 - **Propose:** file one `decision` user call via [`user-calls`](../user-calls/SKILL.md) for any of these changes:
-  1. closing a record whose `Goal:` is met, naming where any remaining work goes;
+  1. closing a record whose `Goal:` is met or whose question is duplicated by a tracker task, naming where any remaining work goes;
   2. assigning a lead to a leaderless open record;
   3. reassigning records from a lead holding five or more waiting `Next:` steps;
   4. splitting one record whose scope covers separate decisions;

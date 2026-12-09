@@ -18,7 +18,7 @@ A short report answering "is something already going on here?" It is meant to be
 Three findings, in descending reliability:
 
 1. **Live branches.** Branches carrying commits the base branch lacks, with ahead-count, age, PR, authoring session, and claim.
-2. **Claims.** Tracker tasks marked `in-progress`, and open inquiries that name a `branch:`, each reconciled against the branch it names. An inquiry's branch may live in another repository, so a missing one reads as unverifiable, not stale.
+2. **Claims.** Tracker tasks marked `in-progress`, each reconciled against the branch it names.
 3. **Stale claims.** Claims whose branch has merged, vanished, or never shared history. These are the repair list.
 
 ## Process
