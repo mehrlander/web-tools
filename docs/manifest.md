@@ -123,17 +123,9 @@ icon-only and desktop-only; the sidebar's Links block is the phone's route to
 the rail and the wide reading of it on desktop. A `snippet` item is skipped in
 both: a `javascript:` URL is something to copy, not somewhere to go.
 
-**Projects.** A project gathers related work that needs an ongoing home.
-Its declaration in `projects` makes it visible in the sidebar and Map. A
-leftover `tracker` key, from the retired project boards, is ignored.
-The shared placement rule is in [CONSTELLATION.md](CONSTELLATION.md#projects-and-research).
+**Projects.** A project gathers related work that needs an ongoing home. Its declaration in `projects` makes it visible in the sidebar and Map. A leftover `tracker` key, from the retired project boards, is ignored. The shared placement rule is in [CONSTELLATION.md](CONSTELLATION.md#projects-and-research).
 
-The field is declarative rather than discovered live, since walking a tree
-is API-costly. The estate sidebar reads the field from the config cache; the open repo reads its
-own live manifest at the browsed ref. So a `projects` field existing only on a
-branch is invisible from the estate (the cache is a main-derived artifact) until
-it merges, while the repo's own sidebar shows it as soon as you browse the
-branch.
+The field is declarative rather than discovered live, since walking a tree is API-costly. The estate sidebar reads the field from the config cache; the open repo reads its own live manifest at the browsed ref. So a `projects` field existing only on a branch is invisible from the estate (the cache is a main-derived artifact) until it merges, while the repo's own sidebar shows it as soon as you browse the branch.
 
 **Not every field is the app's.** `conventions`, for one, is read by the
 portable conventions, and `sessions` by a plugin hook outside any page. The
@@ -346,10 +338,7 @@ different jobs and neither replaces the other:
 | Answers | a deposit addressed to `owner/repo` with no directory | a destination you choose |
 | Reached by | automatic resolution at send | tapping its pill |
 
-**Declared, not derived**: a wrong guess at
-a write target files a deposit into a plausible folder that nothing drains. The
-`inbox`, `projects` and `projects[].inbox` rows of the registry give the
-reasoning.
+**Declared, not derived**: a wrong guess at a write target files a deposit into a plausible folder that nothing drains. The `inbox`, `projects` and `projects[].inbox` rows of the registry give the reasoning.
 
 **Destination pills.** The Stage view's Out pane renders every declared box
 across the picker's repos as a one-tap strip under the destination picker, read
@@ -386,12 +375,7 @@ token (`gh-store.js`'s `save`, a Contents API PUT to the repo's default
 branch). Save is disabled without a token. A save writes `.web-tools.json`, the
 only name read.
 
-- **Projects** (Config view only) edits the declared `projects`. Per entry
-  the form edits `label` and `landing`. An entry keeps the shape it was authored in,
-  so a bare path string stays a string until a field is set on it and drops
-  back to one when the last field is cleared, and an empty field clears its key
-  rather than storing `""`. Adding a project writes `projects` only; creating
-  the workspace and its README is repo work.
+- **Projects** (Config view only) edits the declared `projects`. Per entry the form edits `label` and `landing`. An entry keeps the shape it was authored in, so a bare path string stays a string until a field is set on it and drops back to one when the last field is cleared, and an empty field clears its key rather than storing `""`. Adding a project writes `projects` only; creating the workspace and its README is repo work.
 - **Pages and Stage** (Config view only): **Pages** edits each catalog entry's
   path, title, note, and app-view toggle, with an add-by-path box; **Stage** is
   the two path lists, one entry per line.
