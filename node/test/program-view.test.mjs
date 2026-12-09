@@ -1213,3 +1213,15 @@ test('a declared figure is a tab, and its rows become a flow with owners, tones 
     [['a', 'a.py', 'ghost', 'by hand'], ['b', 'b.py', 'primary', 'Owner: Discovery']], 'the owner is named only where it is another program');
   assert.equal(JSON.stringify(f.edges), JSON.stringify([{ from: 'a', to: 'b', dashed: true }]));
 });
+
+// A figure's bands: parsed from the declaration, and with them each node
+// takes its band from the named column and its host from `within`.
+test('a figure with bands passes each node its band and host', () => {
+  const [p] = window.Programs.rows([{ repo: 'mehrlander/x', config: { programs: [{ name: 'x', path: 'programs/x', figures: [
+    { key: 'gemini', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }, { label: 'no key' }] } },
+    { key: 'plain', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'Bad Col', rows: [{ key: 'turn' }] } }] }] } }]);
+  assert.equal(JSON.stringify(p.figures.map(f => f.bands)), JSON.stringify([{ by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }] }, null]), 'a row without a key and a malformed column are dropped');
+  const f = window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }, { id: 'b', label: 'B', level: 'turn', within: 'a' }], [], {}, '', p.figures[0].bands);
+  assert.equal(JSON.stringify(f.nodes.map(n => [n.key, n.band, n.within])), JSON.stringify([['a', 'turn', ''], ['b', 'turn', 'a']]));
+  assert.ok(!('band' in window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }], []).nodes[0]), 'without bands a node has none');
+});
