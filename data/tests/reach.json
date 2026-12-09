@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "d0cc621b82a9f371150d97ab19f8474beb1a2b31",
-    "head_sha": "d0cc621b82a9f371150d97ab19f8474beb1a2b31",
+    "checkout_sha": "5f740607d29023b2805b96d50c4896fea2c5ddfd",
+    "head_sha": "5f740607d29023b2805b96d50c4896fea2c5ddfd",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-08T23:59:37.336Z",
+  "finished_at": "2026-12-09T00:22:18.085Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -12952,6 +12952,7 @@
         "lib/alpineComponents/compactions.js",
         "lib/alpineComponents/estate.js",
         "lib/alpineComponents/map.js",
+        "lib/alpineComponents/program.js",
         "lib/alpineComponents/session-brief.js",
         "lib/alpineComponents/session-repos.js",
         "lib/alpineComponents/usage.js",
