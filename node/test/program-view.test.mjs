@@ -197,7 +197,7 @@ window.GH = class {
   }
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/vanilla-bundle.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
