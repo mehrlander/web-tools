@@ -160,6 +160,17 @@ def _attach_main_sync(rows, state_path):
             row.pop('mainSync', None)
 
 
+def _session_checkout_aliases(entries):
+    """Project cached path-based links onto the current workspace identities."""
+    aliases = {entry['id']: entry['id'] for entry in entries}
+    for entry in entries:
+        # Earlier observations hashed the physical path without layout aliases.
+        # Keep canonical IDs authoritative if a historical path was reused.
+        previous = repositories.key(str(entry['path'].resolve()).casefold())
+        aliases.setdefault(previous, entry['id'])
+    return aliases
+
+
 def build(root, state, profile, legacy=False, limit=1024, durable=False):
     state_path = Path(state)
     entries, complete = discover_repositories(root, state_path)
@@ -181,9 +192,11 @@ def build(root, state, profile, legacy=False, limit=1024, durable=False):
             except (sqlite3.Error, OSError, ValueError, TypeError):
                 coverage.append({'provider': reader.__name__, 'state': 'unavailable'})
         summaries = [session_store.summary(p, r) for p, r in records]
+    checkout_aliases = _session_checkout_aliases(entries)
     for row in rows:
         row['sessions'] = [{key: r[key] for key in ('id', 'provider', 'title', 'ended')}
-                           for r in summaries if any(p.get('checkout') == row['id'] for p in r.get('repos') or [])]
+                           for r in summaries if any(checkout_aliases.get(p.get('checkout')) == row['id']
+                                                     for p in r.get('repos') or [])]
     # Stashes belong to the shared Git store, not each worktree.
     stores = {}
     for row in rows:

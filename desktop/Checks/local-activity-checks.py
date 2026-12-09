@@ -241,6 +241,57 @@ class CaptureChecks(unittest.TestCase):
         self.assertEqual(feat_row['branchStatus']['number'], 42)
         self.assertNotIn('mainSync', feat_row)
 
+    def test_cached_session_links_follow_layout_ids_without_rewriting_evidence(self):
+        main = self.repo(self.root / 'alpha/main')
+        feature = self.root / 'alpha/worktrees/feature'
+        self.git(main, 'remote', 'add', 'origin', 'https://github.com/fixture/alpha.git')
+        self.git(main, 'worktree', 'add', '-b', 'codex/feature', str(feature))
+        outside = self.repo(self.profile / 'Code/outside')
+        self.git(outside, 'remote', 'add', 'origin', 'https://github.com/fixture/alpha.git')
+        self.state.mkdir()
+        (self.state / 'workspace-layout.json').write_text(json.dumps({
+            'schemaVersion': 1, 'recordedRoot': str(self.root.resolve()),
+            'aliases': {'alpha/main': 'alpha', 'alpha/worktrees/feature': 'alpha-feature'},
+            'maintenance': {},
+        }), encoding='utf-8')
+        canonical = activity.workspace_layout.checkout_identity(self.root, main, self.state)
+        current_feature = activity.workspace_layout.checkout_identity(self.root, feature, self.state)
+        previous = activity.repositories.key(str(main.resolve()).casefold())
+        outside_id = activity.repositories.key(str(outside.resolve()).casefold())
+        self.assertNotEqual(canonical, previous, 'The fixture exercises an actual layout alias')
+
+        def cached(identity, checkout_ids):
+            return {'id': identity, 'provider': 'codex', 'title': 'Cached fixture',
+                    'ended': '2026-12-08T12:00:00Z', 'capture': {'state': 'partial'},
+                    'repos': [{'name': 'fixture/alpha', 'checkout': value, 'basis': 'observed-path'}
+                              for value in checkout_ids]}
+
+        saved = [cached('old-only', [previous]), cached('current-id', [current_feature]),
+                 cached('both-ids', [previous, canonical]), cached('outside-gh', [outside_id]),
+                 cached('no-checkout', [])]
+        with closing(activity.session_store.connect(self.state)) as db, db:
+            for row in saved:
+                # Deliberately opaque bodies make a prose reread fail. The
+                # projection only needs the collector's cached summary column.
+                db.execute('insert into captured(provider,session_id,body,body_digest,published_digest,summary) '
+                           'values(?,?,?,?,?,?)', ('codex', row['id'], b'OPAQUE_CAPTURE_MUST_SURVIVE',
+                                                'unchanged-body', 'unchanged-published', json.dumps(row)))
+            before = db.execute('select * from captured order by session_id').fetchall()
+        with patch.object(activity.session_collect, 'catalog',
+                          side_effect=lambda profile, provider: ([], {'provider': provider, 'state': 'ready'})), \
+             patch.object(activity.session_collect, '_reader', side_effect=AssertionError('No prose reread')) as source:
+            snapshot, records = activity.build(self.root, self.state, self.profile, durable=True, limit=0)
+        source.assert_not_called()
+        by_path = {row['path']: row for row in snapshot['checkouts']}
+        self.assertEqual(by_path['alpha/main']['id'], canonical)
+        self.assertEqual([row['id'] for row in by_path['alpha/main']['sessions']], ['old-only', 'both-ids'])
+        self.assertEqual([row['id'] for row in by_path['alpha/worktrees/feature']['sessions']], ['current-id'])
+        self.assertEqual(snapshot['sessions'], saved, 'Cached links and outside-gh conversations are retained')
+        self.assertEqual(records, [])
+        self.assertNotIn('OPAQUE_CAPTURE_MUST_SURVIVE', json.dumps(snapshot))
+        with closing(activity.session_store.connect(self.state)) as db:
+            self.assertEqual(db.execute('select * from captured order by session_id').fetchall(), before)
+
     def test_network_publication_uses_available_cli_credentials_without_prompts(self):
         result = subprocess.CompletedProcess([], 0, stdout=b'ok')
         with patch.object(activity.inventory.shutil, 'which', return_value='C:/Tools With Spaces/gh.exe'), \

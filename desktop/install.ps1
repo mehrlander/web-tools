@@ -1,11 +1,11 @@
 [CmdletBinding()]
-param([switch]$CompanionStartup, [switch]$AllowUsageDowngrade)
+param([switch]$CompanionStartup, [switch]$AllowUsageDowngrade, [switch]$AllowModelsDowngrade)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'package-info.ps1')
 & (Join-Path $PSScriptRoot 'build.ps1') -Publish
 $desktopSource = Join-Path $PSScriptRoot 'output\app'
 $desktopDestination = Join-Path $env:LOCALAPPDATA 'Programs\WebToolsDesktop'
-$desktopPackage = Assert-WebToolsInstall -CandidateRoot $desktopSource -InstalledRoot $desktopDestination -AllowUsageDowngrade:$AllowUsageDowngrade
+$desktopPackage = Assert-WebToolsInstall -CandidateRoot $desktopSource -InstalledRoot $desktopDestination -AllowUsageDowngrade:$AllowUsageDowngrade -AllowModelsDowngrade:$AllowModelsDowngrade
 if (Get-Process -Name 'WebTools.Desktop' -ErrorAction SilentlyContinue) {
     throw 'Close Web Tools Desktop before installing the new build.'
 }
