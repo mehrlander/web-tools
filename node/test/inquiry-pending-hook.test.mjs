@@ -1,6 +1,6 @@
 // skills/hooks/inquiry-pending.py: the SessionStart hook that names the
 // inquiry records waiting on the current session. Both halves are asserted:
-// one line per draft whose lead: is this session and per open record whose
+// one line per draft its program's standing session keeps and per open record whose
 // Next: names it, whichever web-tools checkout holds them, capped with a
 // "+N more" tail; and silence for another session, a session with no cloud
 // id, a root with no checkout, and an unreadable record.
@@ -18,11 +18,11 @@ import { repoRoot } from '../repo-root.mjs';
 
 const HOOK = path.join(repoRoot, 'skills/hooks/inquiry-pending.py');
 
-const record = (id, status, lead) => `---
+const record = (id, status, program) => `---
 id: ${id}
 title: Question ${id}
 status: ${status}
-lead: ${lead}
+program: ${program}
 opened: 2026-11-28
 ---
 # Question ${id}
@@ -31,17 +31,17 @@ Goal: a test record.
 
 ## Progress log
 
-- 2026-11-28: Opened; brief sent to the lead. Next: the lead takes it up.
+- 2026-11-28: Opened. Next: the ${program[0].toUpperCase() + program.slice(1)} standing session takes it up.
 `;
 
 // A checkout holding tracker/inquiries/ (such as web-tools-private); the hook
 // finds it at the root, one level down, or as a sibling web-tools-private.
 const checkout = (dir, recs) => {
   mkdirSync(path.join(dir, 'tracker', 'inquiries'), { recursive: true });
-  for (const [id, status, lead] of recs) writeFileSync(path.join(dir, 'tracker', 'inquiries', `${id}.md`), record(id, status, lead));
+  for (const [id, status, program] of recs) writeFileSync(path.join(dir, 'tracker', 'inquiries', `${id}.md`), record(id, status, program));
 };
 const programs = path.join(mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-programs-')), 'programs.json');
-writeFileSync(programs, JSON.stringify({ programs: [{ name: 'alpha', session: 'session_04Prog' }] }));
+writeFileSync(programs, JSON.stringify({ programs: [{ name: 'alpha', session: 'session_04Prog' }, { name: 'lead', session: 'session_01Lead' }, { name: 'else', session: 'session_02Else' }] }));
 const run = (root, remote) => execFileSync('python3', [HOOK], {
   env: { ...process.env, CLAUDE_PROJECT_DIR: root, CLAUDE_CODE_REMOTE_SESSION_ID: remote, INQUIRY_PENDING_TODAY: '2026-12-02', WEB_TOOLS_PROGRAMS: programs },
   encoding: 'utf8', input: '{"session_id":"0a1b2c3d-0000"}',
@@ -50,18 +50,18 @@ const run = (root, remote) => execFileSync('python3', [HOOK], {
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-'));
 const root = path.join(tmp, 'work');
 checkout(path.join(root, 'web-tools'), [
-  ['mine-aaaaaa', 'draft', 'session_01Lead'],
-  ['other-bbbbbb', 'draft', 'session_02Else'],
-  ['taken-cccccc', 'open', 'session_01Lead'],
+  ['mine-aaaaaa', 'draft', 'lead'],
+  ['other-bbbbbb', 'draft', 'else'],
+  ['taken-cccccc', 'open', 'lead'],
 ]);
 
-test('a draft this session leads, and an open record whose Next: names its lead, are each named in one line', () => {
+test('a draft of this session\'s program, and an open record whose Next: names its standing session, are each named in one line', () => {
   assert.equal(run(root, 'cse_01Lead'),
-    'Draft inquiry you lead, not yet taken up: tracker/inquiries/mine-aaaaaa.md, "Question mine-aaaaaa" '
+    'Draft inquiry your program keeps, not yet taken up: tracker/inquiries/mine-aaaaaa.md, "Question mine-aaaaaa" '
     + '(last log entry 2026-11-28, 4 days ago). Take it up and set status: open, per the inquiries skill. '
     + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=mine-aaaaaa\n'
     + 'Inquiry step naming you: tracker/inquiries/taken-cccccc.md, "Question taken-cccccc". '
-    + 'Goal: a test record. Next: the lead takes it up. Take the step, or a better one toward the Goal. '
+    + 'Goal: a test record. Next: the Lead standing session takes it up. Take the step, or a better one toward the Goal. '
     + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=taken-cccccc');
 });
 
@@ -75,8 +75,8 @@ test('a program\'s standing session is named by its program, and the lines stop 
   mkdirSync(d, { recursive: true });
   for (let i = 0; i < 8; i++) {
     const id = `step${i}-aaaaaa`;
-    writeFileSync(path.join(d, `${id}.md`), record(id, 'open', 'session_09Other')
-      .replace('Next: the lead takes it up.', 'Next: the Alpha standing session lands it.'));
+    writeFileSync(path.join(d, `${id}.md`), record(id, 'open', 'other')
+      .replace('Next: the Other standing session takes it up.', 'Next: the Alpha standing session lands it.'));
   }
   const lines = run(many, 'cse_04Prog').split('\n');
   assert.equal(lines.length, 6);
