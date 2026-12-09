@@ -1,13 +1,13 @@
 ---
 name: inquiries
-description: "Open, keep and tend inquiry records, the files in web-tools-private's tracker/inquiries/ that each hold one question several sessions take positions on. Use before opening an inquiry, when asked to lead one or to add a position to one, when work under way may answer an open inquiry, and on a tend pass over the records."
+description: "Open, keep and tend inquiry records, the files in web-tools-private's inquiries/ that each hold one question several sessions take positions on. Use before opening an inquiry, when asked to lead one or to add a position to one, when work under way may answer an open inquiry, and on a tend pass over the records."
 ---
 
 # inquiries
 
 ## Premise
 
-An inquiry record is a Markdown file at [`tracker/inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries) in `mehrlander/web-tools-private`, committed to `main`. Each record holds one question that two or more sessions take positions on, what the owner decided, the pull requests that implement the decisions, and a dated log.
+An inquiry record is a Markdown file at [`inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries) in `mehrlander/web-tools-private`, committed to `main`. Each record holds one question that two or more sessions take positions on, what the owner decided, the pull requests that implement the decisions, and a dated log.
 
 A lead session keeps and closes the record. The owner decides the record's questions. Sessions picking up the question read the record.
 
@@ -16,7 +16,7 @@ The Web Tools app's [Inquiries view](https://mehrlander.github.io/web-tools/app/
 ## Open
 
 1. **Look for a related record.** Run [`inquiry_check.py`](inquiry_check.py) `related <terms>` with the question's key words, the paths it touches and the pull requests involved. Where an open record's question contains the new one, add a position or a log entry there. Where two questions overlap and neither contains the other, open the new record and link the two both ways (step 6).
-2. **Choose a task or an inquiry.** File a tracker task with the [`tasks`](../tasks/SKILL.md) skill when one session owns the work and a merged pull request can meet its `## Done when`. Open an inquiry when two or more sessions take different positions on one question, when the question spans programs, or when the owner asks for one. A list of the sessions and pull requests behind one task's work belongs in that task's log, not in an inquiry. Opening an inquiry needs the owner's assent, as filing a task does.
+2. **Open an inquiry for cross-session work.** Tracker tasks are retired, so open an inquiry when two or more sessions take different positions on one question, when the question spans programs, when work outlasts one session, or when the owner asks for one. When one session owns the work and its pull request is the whole record, open no inquiry. Opening an inquiry needs the owner's assent.
 3. **Mint the id.** [`inquiry_check.py`](inquiry_check.py) `mint <slug>` prints `<slug>-<6 random [a-z0-9]>`, checked against the ids in use. The slug names the question in two or three words. The file is `<id>.md`.
 4. **Write the front matter.**
 
@@ -67,7 +67,7 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 
 ## Tend
 
-The [`tend`](../tend/SKILL.md#inquiries) skill owns the pass over open and draft records in [`tracker/inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker/inquiries).
+The [`tend`](../tend/SKILL.md#inquiries) skill owns the pass over open and draft records in [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries).
 
 ## Bundled
 
