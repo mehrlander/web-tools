@@ -4022,6 +4022,7 @@
         this.noteEditing = false; this.noteDraft = '';
         this.cardInfo = { i, block: null, unit: this.unitsNow().find((u) => u.card === i) || null, why: this.cardWhys(i),
           ...this.infoPlace(k) };
+        this.refitInfo();
         // The field takes focus inside the tap, as a block's does (openBlockInfo),
         // unless the call has something to be read first.
         if (pinned) queueMicrotask(() => {
@@ -4034,16 +4035,19 @@
       },
       // A DROPDOWN FROM THE BADGE (owner, 2026-10-04), as a panel-tip hangs
       // from its trigger: under the number, its left edge on the number's, or
-      // over it when the text pane has no room below. Until then it stood
-      // clear of the whole section, which put a short note a long way from
-      // the badge that opened it; covering a few words is what a dropdown does.
-      infoPlace(el) {
-        const b = el.getBoundingClientRect();
-        const w = Math.min(this.desk ? 420 : 340, innerWidth - 16);
-        const floor = this.$refs.view ? this.$refs.view.getBoundingClientRect().bottom : innerHeight;
-        const below = floor - b.bottom >= 160 || floor - b.bottom > b.top;
-        return { w, x: Math.max(8, Math.min(innerWidth - w - 8, b.left)),
-          pos: below ? 'top:' + Math.round(b.bottom + 6) + 'px' : 'bottom:' + Math.round(innerHeight - b.top + 6) + 'px' };
+      // over it where there is more room, by the kit's placement
+      // (PanelTip.place). Placed once to render and again once the panel has
+      // a height (refitInfo).
+      infoPlace(el, tip = null) {
+        this._infoAnchor = el;
+        const p = window.PanelTip.place(el, tip, { width: this.desk ? 420 : 340, gutter: 8, gap: 6 });
+        return { w: p.width, x: p.left, pos: 'top:' + p.top + 'px;max-height:' + p.maxHeight + 'px' };
+      },
+      refitInfo() {
+        this.$nextTick(() => {
+          const el = this._infoAnchor, t = this.$refs.info;
+          if (this.cardInfo && el?.isConnected && t) Object.assign(this.cardInfo, this.infoPlace(el, t));
+        });
       },
       // AN UNCHANGED BLOCK'S PANEL is a card's Info with no change in it: its
       // note, and a field for one when it has none, focused, since a note is
@@ -4053,6 +4057,7 @@
         if (!u || !wrap) return;
         this.noteEditing = false; this.noteDraft = '';
         this.cardInfo = { i: null, block: k, unit: u, why: [], ...this.infoPlace(el || wrap) };
+        this.refitInfo();
         // THE FIELD TAKES FOCUS INSIDE THE TAP. iOS raises the keyboard only
         // for a focus made while the tap is still being handled, and $nextTick
         // is far too late: Alpine holds it until the panel's fade has run, a
@@ -5066,7 +5071,7 @@
       <div x-show="cardInfo" x-cloak x-ref="info" role="dialog" aria-label="Change info" data-card-info
            x-transition:enter="transition-opacity ease duration-[90ms] motion-reduce:transition-none"
            x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-           class="fixed z-50 rounded-box bg-base-100 border border-base-300 shadow-xl overflow-hidden"
+           class="fixed z-50 rounded-box bg-base-100 border border-base-300 shadow-xl overflow-y-auto"
            :style="cardInfo ? 'left:' + cardInfo.x + 'px;' + cardInfo.pos + ';width:' + cardInfo.w + 'px' : ''">
         <!-- THE NOTE ON THE SECTION, a card or an unchanged block, one per
              section: a record kept with the draft and handed over in the record

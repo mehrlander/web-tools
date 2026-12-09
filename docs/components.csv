@@ -65,17 +65,17 @@ pages/cat-map.html,catMap,page,What kind of thing is it?,169,0,,,0,1,pages/cat-m
 pages/chat-results.html,app,page,,393,0,,,0,1,pages/chat-results.html,web-tools:pages/chat-results.html,0,chat-render;gz-payload;proof;swipe-deck;url-params,,,,,,0,,,yes
 pages/citations.html,citations,page,,273,0,,,0,1,pages/citations.html,web-tools:pages/citations.html,0,,,,,,,0,,,no
 pages/delivery.html,delivery,page,,473,0,,,0,1,pages/delivery.html,web-tools:pages/delivery.html,0,,,,,,,0,,,yes
-pages/dictate.html,dictate,page,"The blank page you talk at: a full-viewport voice buffer with the mark pad under your thumb, and Copy, Send, Jot or Drop at the end of it.",5753,0,,,0,1,pages/dictate.html,web-tools:pages/dictate.html,0,call-answer;dictate;dictate-handoff;dictate-record;guide-render;lists;md-diff;md-doc;md-surface;md-unwrap;md-variants;panel-tip;prompt-link;row-menu;standoff;title-tip,,,md-card-reading,,,0,,,yes
+pages/dictate.html,dictate,page,"The blank page you talk at: a full-viewport voice buffer with the mark pad under your thumb, and Copy, Send, Jot or Drop at the end of it.",5758,0,,,0,1,pages/dictate.html,web-tools:pages/dictate.html,0,call-answer;dictate;dictate-handoff;dictate-record;guide-render;lists;md-diff;md-doc;md-surface;md-unwrap;md-variants;panel-tip;prompt-link;row-menu;standoff;title-tip,,,md-card-reading,,,0,,,yes
 pages/diff-tool.html,diffApp,page,Side-by-side text diff tool.,1477,0,,,0,1,pages/diff-tool.html,web-tools:pages/diff-tool.html,0,gz-payload;io;repo-address;text-diff;url-params,,,path-descend;path-pick,,,0,,,yes
 pages/doc-growth.html,growth,page,,296,0,,,0,1,pages/doc-growth.html,web-tools:pages/doc-growth.html,0,,,,,,,0,,,yes
 pages/entities.html,entities,page,,418,0,,,0,1,pages/entities.html,web-tools:pages/entities.html,0,,,,,,,0,,,yes
-pages/flow.html,flow,page,,834,0,,,0,1,pages/flow.html,,0,call-marks;dock-split;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,no
+pages/flow.html,flow,page,,839,0,,,0,1,pages/flow.html,,0,call-marks;dock-split;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,no
 pages/gist-editor.html,gistApp,page,Browse and edit GitHub gists in the browser.,242,0,,,0,1,pages/gist-editor.html,web-tools:pages/gist-editor.html,0,,,,,,,0,,,no
 pages/index.html,index,page,,1407,0,,,0,1,pages/index.html,web-tools:pages/index.html,0,,,,,,,0,,,yes
 pages/inquiry.html,inquiryPage,page,,193,0,,,0,1,pages/inquiry.html,web-tools:pages/inquiry.html,0,gz-payload;inquiry-records;title-tip,,,,,,0,,,yes
 pages/launcher.html,launcherSetup,page,"Popup launcher setup — paste a token, copy out the bookmarklet.",238,0,,,0,1,pages/launcher.html,web-tools:pages/launcher.html,0,,,,,,,0,,,yes
 pages/links.html,links,page,"home's bookmarks board: a pinned rail, areas of links, and an area's markdown dossier, all editable in place.",490,0,,,0,1,pages/links.html,web-tools:pages/links.html,1,,,,,list:1,group;item;links;list;meta;title,0,,,yes
-pages/naming-study.html,namingStudy,page,,924,0,,,0,1,pages/naming-study.html,,0,gz-payload;panel-tip;title-tip,,,,,,0,,,no
+pages/naming-study.html,namingStudy,page,,929,0,,,0,1,pages/naming-study.html,,0,gz-payload;panel-tip;title-tip,,,,,,0,,,no
 pages/passage-reader.html,passageReader,page,,911,0,,,0,1,pages/passage-reader.html,web-tools:pages/passage-reader.html,1,gz-payload;repo-address;swipe-deck;title-tip;url-params,,,,linked-swiper:1,detail;item;list,0,,,no
 pages/pdf-inspect.html,pdfInspect,page,,1553,0,,,0,1,pages/pdf-inspect.html,web-tools:pages/pdf-inspect.html,0,pdf;persistence;repo-address,,,,,,0,,,yes
 pages/pip-steps.html,pip,page,"Steps that float over another app, through iOS Picture-in-Picture.",149,0,,,0,1,pages/pip-steps.html,web-tools:pages/pip-steps.html,0,,,,,,,0,,,no
