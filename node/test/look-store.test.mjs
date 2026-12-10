@@ -195,6 +195,121 @@ test('look-link.py save keeps its module API and names the stored file by the id
   assert.equal(link, 'https://mehrlander.github.io/web-tools/app/?view=map#x=1&look=261201-zz99aa', 'a page with a fragment of its own keeps it');
 });
 
+test('a failed save emits no success URL, and names its embedded fallback as not stored', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+def fail(*args): raise RuntimeError('fixture write denied')
+m.commit = fail
+raise SystemExit(m.main(['save', '-', '--page', 'app/?view=map']))
+`], { cwd: repoRoot, input: '[{"at":"skill-strip"}]', encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /not stored: fixture write denied/);
+  assert.match(r.stderr, /Embedded fallback \(not stored\): https:.*steps=/);
+  assert.doesNotMatch(r.stderr, /#look=/);
+});
+
+test('registry discovery resolves migrated main and verifies the complete repository identity', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u, tempfile, pathlib, subprocess, os
+from unittest.mock import patch
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp)
+    hub = root / 'web-tools/main'; hub.mkdir(parents=True)
+    registry = root / 'web-tools-private/main'; registry.mkdir(parents=True)
+    for p, remote in [(hub, 'https://github.com/mehrlander/web-tools.git'),
+                      (registry, 'https://github.com/mehrlander/web-tools-private.git')]:
+        subprocess.run(['git', 'init', '-q', str(p)], check=True)
+        subprocess.run(['git', '-C', str(p), 'remote', 'add', 'origin', remote], check=True)
+    m.ROOT = hub
+    with patch.object(m.Path, 'cwd', return_value=hub):
+        assert m.checkout() == registry
+        subprocess.run(['git', '-C', str(registry), 'remote', 'set-url', 'origin', 'https://github.com/other/web-tools-private.git'], check=True)
+        assert m.checkout() is None, 'a repository with the same basename belongs to somebody else'
+`], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('publication preserves the checkout, bounds shallow fetches, retries a race and refuses overwriting an id', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u, tempfile, pathlib, subprocess
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp); bare = root / 'remote.git'; author = root / 'author'; registry = root / 'registry'
+    def run(*args):
+        return subprocess.check_output(['git', *map(str,args)], stderr=subprocess.STDOUT).decode().strip()
+    run('init', '-q', '--bare', '--initial-branch=main', bare)
+    run('clone', '-q', bare, author)
+    run('-C', author, 'config', 'user.name', 'Fixture')
+    run('-C', author, 'config', 'user.email', 'fixture@example.invalid')
+    for n in range(2):
+        (author / 'keep.txt').write_text(str(n))
+        run('-C', author, 'add', 'keep.txt'); run('-C', author, 'commit', '-qm', 'seed')
+    run('-C', author, 'push', '-q', 'origin', 'main')
+    run('clone', '-q', '--depth=1', bare.as_uri(), registry)
+    run('-C', registry, 'config', 'user.name', 'Fixture')
+    run('-C', registry, 'config', 'user.email', 'fixture@example.invalid')
+    before = run('-C', registry, 'rev-parse', 'HEAD')
+    (registry / 'local-only.txt').write_text('keep me')
+    status = run('-C', registry, 'status', '--porcelain')
+    real = m.git; calls = []; raced = False
+    def racing(repo, *args, **kw):
+        global raced
+        calls.append(args)
+        if args[0] == 'push' and not raced:
+            raced = True
+            (author / 'race.txt').write_text('other writer')
+            run('-C', author, 'add', 'race.txt'); run('-C', author, 'commit', '-qm', 'race')
+            run('-C', author, 'push', '-q', 'origin', 'main')
+        return real(repo, *args, **kw)
+    m.git = racing; m.time.sleep = lambda seconds: None
+    path = 'looks/2026/12/261210-abc123.json'; body = '{"id":"261210-abc123"}\\n'
+    m.push(registry, path, body, 'fixture walkthrough')
+    assert raced and len([a for a in calls if a[0] == 'push']) == 2
+    assert any(a[0] == 'fetch' and '--depth=50' in a for a in calls)
+    assert run('--git-dir', bare, 'show', 'main:' + path) == body.strip()
+    assert run('--git-dir', bare, 'show', 'main:race.txt') == 'other writer'
+    assert run('-C', registry, 'rev-parse', 'HEAD') == before
+    assert run('-C', registry, 'status', '--porcelain') == status
+    tip = run('--git-dir', bare, 'rev-parse', 'main')
+    m.push(registry, path, body, 'same walkthrough')
+    assert run('--git-dir', bare, 'rev-parse', 'main') == tip
+    try: m.push(registry, path, 'different', 'collision')
+    except RuntimeError as e: assert 'refusing to replace' in str(e)
+    else: raise AssertionError('collision was overwritten')
+`], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('publication subprocesses have timeouts and a permanent push denial is not retried', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u, subprocess
+from unittest.mock import patch
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+def timeout(*args, **kw):
+    assert kw['timeout'] == 120
+    raise subprocess.TimeoutExpired(args[0], kw['timeout'])
+with patch.object(m.subprocess, 'run', side_effect=timeout):
+    try: m.git('.', 'fetch', 'origin', 'main')
+    except RuntimeError as e: assert 'timed out' in str(e)
+    else: raise AssertionError('timeout escaped')
+calls = []
+def denied(repo, *args, **kw):
+    calls.append(args)
+    if args[0] == 'show': return subprocess.CompletedProcess(args, 1, '', 'missing')
+    if args[0] == 'push': return subprocess.CompletedProcess(args, 1, '', 'permission denied')
+    return subprocess.CompletedProcess(args, 0, 'false\\n' if args[0] == 'rev-parse' and '--is-shallow-repository' in args else 'abc\\n', '')
+with patch.object(m, 'git', side_effect=denied):
+    try: m.push('.', 'record.json', '{}', 'test')
+    except RuntimeError as e: assert 'permission denied' in str(e)
+    else: raise AssertionError('denial was accepted')
+assert len([a for a in calls if a[0] == 'push']) == 1
+`], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
 test('the Walkthroughs list reads the folder newest first, each row opening its short link', async () => {
   const { window: w } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/app/' });
   new w.Function(LIST)();

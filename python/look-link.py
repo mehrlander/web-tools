@@ -9,9 +9,9 @@ with no target shown before any of the others or alone. A step with `say` and
 no `at` is such a card inside a sequence, so it has no anchor to check.
 
 A step's `at` may name its page first, as a spreadsheet names a sheet:
-`pages/branch.html!files`. An anchor on the page being checked is checked;
-one on another page is reported as unchecked, since this reads one page's
-source.
+`pages/branch.html!files`. `make` checks the starting page; `save` checks
+each local destination. Both include the components a page mounts according
+to docs/components.csv. Dynamic content still needs a rendered check.
 
 An anchor is only a reference once something has checked it, and the kit can
 only check at run time, on the reader's screen, by saying "Not on this page".
@@ -58,6 +58,8 @@ pages/session.html opens as #id=. It also takes a claude.ai id (session_01…,
 cse_01… or bare 01…), whose first eight characters name no one session: the
 record keeps it as `agent`, and keeps the local id as `session` when the id
 given is this session's own. --dry-run prints both links and commits nothing.
+A failed save prints no success link on stdout; stderr labels the embedded
+fallback as not stored.
 
 `make` prints the fragment without its '#', ready for `npm run showing -- --at`,
 and names any anchor the page does not declare on stderr, exiting 1.
@@ -67,6 +69,7 @@ page that takes look links.
 
 import argparse
 import base64
+import csv
 import datetime
 import json
 import os
@@ -78,7 +81,10 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, unquote, parse_qs
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "python"))
 
 LITERAL = re.compile(r"""(?<![:\w-])data-at\s*=\s*(["'])(.*?)\1""", re.S)
 BOUND = re.compile(r"""(?:(?<=\s):|x-bind:)data-at\s*=\s*(["'])(.*?)\1""", re.S)
@@ -154,6 +160,46 @@ def read_page(text, page=None):
     }
 
 
+def read_source(page):
+    """Read the page and the components its registry says it mounts, transitively.
+
+    Component anchors are declarations too. Do not collect every component in
+    the library: a name on an unrelated page does not validate this page.
+    Scripted names in a component do not make every unknown page name valid.
+    """
+    path = Path(page)
+    info = read_page(path.read_text(encoding="utf-8"), path.as_posix())
+    resolved = path.resolve()
+    root = next((p for p in resolved.parents if (p / "docs/components.csv").is_file()), None)
+    if root is None:
+        return info
+    relative = resolved.relative_to(root).as_posix()
+    registry = root / "docs/components.csv"
+    with registry.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    if rows and not {"path", "mounted_by", "names"}.issubset(rows[0]):
+        return info
+    info["components"] = {name for row in rows for name in row.get("names", "").split(";") if name}
+    reached = {relative}
+    pending = True
+    while pending:
+        pending = False
+        for row in rows:
+            source = row["path"].split("#", 1)[0]
+            mounts = {p.split("#", 1)[0] for p in row.get("mounted_by", "").split(";")}
+            if source in reached or not (mounts & reached):
+                continue
+            candidate = (root / source).resolve()
+            if not candidate.is_relative_to(root) or not candidate.is_file():
+                continue
+            reached.add(source)
+            pending = True
+            part = read_page(candidate.read_text(encoding="utf-8"), source)
+            for key in ("names", "prefixes", "ids"):
+                info[key].update(part[key])
+    return info
+
+
 # A component anchor names an Alpine component by the name x-data mounts it
 # with (lib/kits/look.js, component()). Whether the page mounts it is the
 # rendered page's to say, but whether any such component exists is not: the
@@ -178,7 +224,7 @@ def resolve(info, at):
         return "unchecked"
     if at.startswith("component:"):
         m = COMPONENT.match(at)
-        names = component_names()
+        names = info["components"] if "components" in info else component_names()
         if not m or (names is not None and m.group(1) not in names):
             return None
         return "unchecked"
@@ -301,6 +347,7 @@ def anchors_of(show=None, tap=None, steps=None, path=None):
         out = []
         for s in steps:
             page, at = address(s.get("at"))
+            page = page or s.get("page", "")
             if at and on_page(page, path) if path is not None else at and not page:
                 out.append(at)
         return out
@@ -310,7 +357,9 @@ def anchors_of(show=None, tap=None, steps=None, path=None):
 
 def elsewhere(steps, path):
     """The stops a sequence places on another page."""
-    return [s.get("at") for s in (steps or []) if address(s.get("at"))[0] and not on_page(address(s.get("at"))[0], path)]
+    return [s.get("at") for s in (steps or [])
+            if (address(s.get("at"))[0] or s.get("page"))
+            and not on_page(address(s.get("at"))[0] or s.get("page"), path)]
 
 
 SITE = "https://mehrlander.github.io/web-tools/"
@@ -389,8 +438,10 @@ def working_branch(cwd="."):
     """The checkout's owner/repo and branch, or ("", "") on a default branch, a
     detached head, or no GitHub origin: a walkthrough saved there shows no work."""
     def run(*a):
-        r = subprocess.run(["git", "-C", str(cwd), *a], capture_output=True, text=True)
-        return r.stdout.strip() if r.returncode == 0 else ""
+        try:
+            return git(cwd, *a, check=False).stdout.strip()
+        except (OSError, RuntimeError):
+            return ""
     branch = run("rev-parse", "--abbrev-ref", "HEAD")
     m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", run("remote", "get-url", "origin"))
     if not m or branch in ("", "HEAD", "main", "master"):
@@ -399,29 +450,43 @@ def working_branch(cwd="."):
 
 
 def git(repo, *args, env=None, inp=None, check=True):
-    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, input=inp,
-                       encoding="utf-8", env={**os.environ, **(env or {})})
+    try:
+        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, input=inp,
+                           encoding="utf-8", timeout=120 if args[0] in ("fetch", "push") else 30,
+                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "Never", **(env or {})})
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"git {args[0]} timed out") from None
     if check and r.returncode:
         raise RuntimeError(f"git {' '.join(args)} failed: {r.stderr.strip()}")
     return r
 
 
 def checkout(registry=REGISTRY):
-    """A local clone of the registry: this checkout's siblings and children, by origin URL.
-    The session recorder and notes/note.py look in the same places."""
-    here = Path(__file__).resolve().parent.parent
+    """The registry's selected checkout, in flat or migrated workspace layouts."""
+    here = ROOT
     name = registry.split("/")[-1]
+    candidates = []
+    try:
+        from web_tools_workspace_paths import estate_root, resolve_repository
+    except ImportError:
+        pass  # A standalone copy still finds flat sibling clones below.
+    else:
+        for source in (here, Path.cwd()):
+            selected = resolve_repository(estate_root(source), name)
+            if selected:
+                candidates.append(selected)
     for base in (here, here.parent, Path.cwd(), Path.cwd().parent):
         try:
             kids = sorted(base.iterdir())
         except OSError:
             continue
-        for d in [base, *kids]:
-            if not (d / ".git").exists():
-                continue
-            url = git(d, "remote", "get-url", "origin", check=False).stdout.strip()
-            if re.search(r"[/:]" + re.escape(registry) + r"(\.git)?/?$", url) or url.rstrip("/").endswith("/" + name):
-                return d
+        candidates.extend([base, *kids])
+    for d in dict.fromkeys(candidates):
+        if not (d / ".git").exists():
+            continue
+        url = git(d, "remote", "get-url", "origin", check=False).stdout.strip()
+        if re.search(r"[/:]" + re.escape(registry) + r"(\.git)?/?$", url):
+            return d
     return None
 
 
@@ -429,8 +494,15 @@ def push(repo, path, body, message, attempts=5):
     """Commit one new file onto origin/main by git plumbing, so the checkout's own
     branch and working tree are untouched; a lost race refetches and retries."""
     for _ in range(attempts):
-        git(repo, "fetch", "-q", "origin", "main")
+        shallow = git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+        depth = max(50, int(git(repo, "rev-list", "--count", "origin/main").stdout.strip())) if shallow else None
+        git(repo, "fetch", "-q", *([f"--depth={depth}"] if depth else []), "origin", "main")
         tip = git(repo, "rev-parse", "origin/main").stdout.strip()
+        existing = git(repo, "show", f"{tip}:{path}", check=False)
+        if existing.returncode == 0:
+            if existing.stdout == body:
+                return
+            raise RuntimeError(f"{path} already exists with different content; refusing to replace it")
         blob = git(repo, "hash-object", "-w", "--stdin", inp=body).stdout.strip()
         with tempfile.TemporaryDirectory() as tmp:
             env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
@@ -438,8 +510,11 @@ def push(repo, path, body, message, attempts=5):
             git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
             tree = git(repo, "write-tree", env=env).stdout.strip()
         c = git(repo, "commit-tree", tree, "-p", tip, "-m", message).stdout.strip()
-        if git(repo, "push", "-q", "origin", f"{c}:refs/heads/main", check=False).returncode == 0:
+        result = git(repo, "push", "-q", "origin", f"{c}:refs/heads/main", check=False)
+        if result.returncode == 0:
             return
+        if not re.search(r"non-fast-forward|fetch first|\[rejected\]|failed to update ref", result.stderr, re.I):
+            raise RuntimeError("git push failed: " + result.stderr.strip())
         time.sleep(2)
     raise RuntimeError("the push to main kept losing the race")
 
@@ -456,8 +531,11 @@ def commit(rec, registry=REGISTRY):
         push(repo, path, body, message)
         return path
     payload = {"message": message, "content": base64.b64encode(body.encode("utf-8")).decode("ascii"), "branch": "main"}
-    r = subprocess.run(["gh", "api", "-X", "PUT", f"repos/{registry}/contents/{path}", "--input", "-"],
-                       input=json.dumps(payload), capture_output=True, text=True)
+    try:
+        r = subprocess.run(["gh", "api", "-X", "PUT", f"repos/{registry}/contents/{path}", "--input", "-"],
+                           input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", timeout=120)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("gh api timed out while storing the walkthrough") from None
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip() or f"gh api exited {r.returncode}")
     return path
@@ -465,31 +543,92 @@ def commit(rec, registry=REGISTRY):
 
 def read_steps(source):
     """The steps a save is given: JSON from a file, or stdin for '-' or none."""
-    text = sys.stdin.read() if source in (None, "-") else Path(source).read_text()
-    steps = json.loads(text)
-    if not isinstance(steps, list) or not all(isinstance(s, dict) and (s.get("at") or s.get("say")) for s in steps):
-        raise ValueError("the steps must be a list of objects, each with an `at` or a `say`")
+    text = sys.stdin.read() if source in (None, "-") else Path(source).read_text(encoding="utf-8")
+    return validate_steps(json.loads(text))
+
+
+def validate_steps(steps):
+    """Reject authoring data the runtime would drop, truncate or misinterpret."""
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 50:
+        raise ValueError("the steps must be a nonempty list of at most 50 objects")
+    for i, step in enumerate(steps, 1):
+        if not isinstance(step, dict):
+            raise ValueError(f"step {i} must be an object with an `at` or a `say`")
+        for key in ("at", "say", "page", "mark"):
+            if key in step and not isinstance(step[key], str):
+                raise ValueError(f"step {i}: {key} must be text")
+        if not (step.get("at", "").strip() or step.get("say", "").strip()):
+            raise ValueError(f"step {i} needs an `at` or a `say`")
+        if len(" ".join(step.get("say", "").split())) > 500:
+            raise ValueError(f"step {i}: say exceeds the runtime's 500-character limit")
+        if "tap" in step and not isinstance(step["tap"], (bool, str)):
+            raise ValueError(f"step {i}: tap must be true, false or a label")
+        if step.get("tap") and not step.get("at", "").strip():
+            raise ValueError(f"step {i}: a tap needs an anchor")
     return steps
+
+
+def site_source(page, root=ROOT):
+    """A destination on this deployed site, resolved against this hub checkout."""
+    u = urlsplit(page)
+    raw = unquote(u.path)
+    if u.scheme or u.netloc or "\\" in raw or ":" in raw or ".." in raw.split("/"):
+        raise ValueError("--page must be a path from the Web Tools site root, not a URL or parent path")
+    path = (root / raw.lstrip("/")).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("the page is outside this checkout")
+    if path.is_dir():
+        path /= "index.html"
+    if not path.is_file():
+        raise ValueError(f"the page's source is missing: {page}")
+    return path
+
+
+def validates_own_anchors(page):
+    """Renderers and framed apps receive anchors from their rendered content."""
+    u = urlsplit(page)
+    return not (parse_qs(u.query).get("app") or u.path.lstrip("/") in
+                ("pages/data-view.html", "pages/toss-render.html"))
+
+
+def check_saved_steps(page, steps):
+    """Check each local destination; explicitly report targets that need a browser."""
+    # A helper invoked by absolute path may belong to a different worktree.
+    # Prefer the caller's hub checkout; elsewhere use the helper's checkout.
+    root = next((p for p in (Path.cwd(), *Path.cwd().parents)
+                 if (p / "python/look-link.py").is_file() and (p / "app/index.html").is_file()), ROOT)
+    source = site_source(page, root)
+    infos = {}
+    for i, step in enumerate(steps, 1):
+        destination, anchor = address(step.get("at"))
+        destination = destination or step.get("page") or page
+        if anchor and looks_like_selector(anchor):
+            raise ValueError(f"step {i}: {anchor!r} is a CSS selector; write css:{anchor}")
+        u = urlsplit(destination)
+        if u.scheme or u.netloc:
+            print(f"note: step {i} is on another site, so it is unchecked here", file=sys.stderr)
+            continue
+        target = source if destination == page else site_source(destination, root)
+        if not validates_own_anchors(destination):
+            print(f"note: step {i} targets rendered content, so its anchor is unchecked here", file=sys.stderr)
+            continue
+        if target not in infos:
+            infos[target] = read_source(target)
+        if not infos[target]["takes"]:
+            raise ValueError(f"step {i}: {destination} does not load the look kit; use a render route")
+        if anchor and resolve(infos[target], anchor) is None:
+            raise ValueError(f"step {i}: {anchor!r} is not an anchor on {destination}")
+        if anchor and resolve(infos[target], anchor) in ("unchecked", "prefix"):
+            print(f"note: step {i}'s target resolves only on the rendered page; unchecked here", file=sys.stderr)
 
 
 def save(o):
     try:
         steps = read_steps(o.steps)
+        check_saved_steps(o.page, steps)
     except (OSError, ValueError) as e:
         print(f"! {e}", file=sys.stderr)
         return 2
-    # The anchors are checked as `make` checks them when the page's source is
-    # here to read, so a walkthrough that would miss is not stored.
-    src = re.split(r"[?#]", o.page.lstrip("/"))[0]
-    src = Path(src or ".")
-    if src.is_dir():
-        src = src / "index.html"
-    if src.is_file():
-        misses = asked(read_page(src.read_text(errors="ignore"), str(src)), steps=steps, path=str(src))
-        for x in misses:
-            print("! " + x, file=sys.stderr)
-        if misses:
-            return 1
     session, agent = session_ids(o.session)
     repo, branch = working_branch()
     if o.branch is not None:
@@ -501,7 +640,7 @@ def save(o):
             commit(rec)
         except (OSError, RuntimeError) as e:
             print(f"! not stored: {e}", file=sys.stderr)
-            print(page_link(o.page, fragment(steps=steps, intro=o.intro)))
+            print("Embedded fallback (not stored): " + page_link(o.page, fragment(steps=steps, intro=o.intro)), file=sys.stderr)
             return 1
     print(page_link(o.page, "look=" + rec["id"]))
     print(page_link(o.page, fragment(steps=steps, intro=o.intro)))
@@ -516,7 +655,8 @@ def main(argv=None):
     a.add_argument("--json", action="store_true")
     c = sub.add_parser("check", help="every declared walkthrough step and opener resolves")
     c.add_argument("pages", nargs="+")
-    m = sub.add_parser("make", help="print a look fragment for a page")
+    m = sub.add_parser("make", help="print a look fragment for a page",
+                       description="Print a fragment only after its source checks pass. A failure leaves stdout empty.")
     m.add_argument("page")
     g = m.add_mutually_exclusive_group()
     g.add_argument("--show")
@@ -525,7 +665,9 @@ def main(argv=None):
     g.add_argument("--steps", help="a JSON list of {at, say?, tap?}, or {say} for a message with no target")
     m.add_argument("--say")
     m.add_argument("--intro", help="a message card shown first, with no target")
-    v = sub.add_parser("save", help="store a walkthrough in the registry and print its short and long links")
+    v = sub.add_parser("save", help="store a walkthrough in the registry and print its short and long links",
+                       description="Check local destinations and store the walkthrough. On failure stdout is empty; "
+                       "stderr includes the error and any embedded fallback, which is not a saved reference.")
     v.add_argument("steps", nargs="?", help="a JSON file of steps; '-' or none reads stdin")
     v.add_argument("--page", required=True, help="the start address, from the site root (pages/branch.html, app/?view=map)")
     v.add_argument("--intro", help="a message card shown first, with no target")
@@ -539,7 +681,7 @@ def main(argv=None):
         return save(o)
 
     if o.cmd == "anchors":
-        info = read_page(Path(o.page).read_text(errors="ignore"), o.page)
+        info = read_source(o.page)
         if o.json:
             print(json.dumps({k: sorted(v) if isinstance(v, set) else v for k, v in info.items()}, indent=2))
             return 0
@@ -559,26 +701,27 @@ def main(argv=None):
     if o.cmd == "check":
         bad = 0
         for page in o.pages:
-            for p in problems(read_page(Path(page).read_text(errors="ignore"), page)):
+            for p in problems(read_source(page)):
                 print(f"{page}: {p}")
                 bad += 1
         return 1 if bad else 0
 
     if o.show is None and o.tap is None and o.walkthrough is None and o.steps is None and not o.intro:
         m.error("one of --show, --tap, --walkthrough, --steps or --intro is required")
-    info = read_page(Path(o.page).read_text(errors="ignore"), o.page)
+    source = re.split(r"[?#]", o.page)[0]
+    try:
+        info = read_source(source)
+    except (OSError, ValueError) as e:
+        print(f"! {e}", file=sys.stderr)
+        return 2
     steps = None
     if o.steps is not None:
         try:
-            steps = json.loads(o.steps)
-        except json.JSONDecodeError as e:
-            print(f"! --steps is not JSON: {e.msg}", file=sys.stderr)
+            steps = validate_steps(json.loads(o.steps))
+        except ValueError as e:
+            print(f"! --steps: {e}", file=sys.stderr)
             return 2
-        if not isinstance(steps, list) or not all(isinstance(s, dict) and (s.get("at") or s.get("say")) for s in steps):
-            print("! --steps must be a list of objects, each with an `at` or a `say`", file=sys.stderr)
-            return 2
-    print(fragment(show=o.show, tap=o.tap, say=o.say, walkthrough=o.walkthrough, steps=steps, intro=o.intro))
-    misses = asked(info, show=o.show, tap=o.tap, walkthrough=o.walkthrough, steps=steps, path=o.page)
+    misses = asked(info, show=o.show, tap=o.tap, walkthrough=o.walkthrough, steps=steps, path=source)
     for x in misses:
         print("! " + x, file=sys.stderr)
     ats = [] if o.walkthrough is not None else anchors_of(o.show, o.tap, steps, o.page)
@@ -594,7 +737,10 @@ def main(argv=None):
     if not info["takes"]:
         print("! this page neither boots the web-tools loader nor loads kits/look.js, "
               "so the link works only through the toss renderer", file=sys.stderr)
-    return 1 if misses else 0
+    if misses:
+        return 1
+    print(fragment(show=o.show, tap=o.tap, say=o.say, walkthrough=o.walkthrough, steps=steps, intro=o.intro))
+    return 0
 
 
 if __name__ == "__main__":
