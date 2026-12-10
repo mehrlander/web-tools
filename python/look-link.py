@@ -484,7 +484,13 @@ def save(o):
     src = Path(src or ".")
     if src.is_dir():
         src = src / "index.html"
-    if src.is_file():
+    # An app view (?app=) shows another repository's page in a frame, and the
+    # kit searches that frame (lib/kits/look.js, docs()), so its anchors are
+    # not in the app's source to check.
+    framed = bool(re.search(r"[?&]app=", o.page.split("#")[0]))
+    if framed:
+        print("note: an app view's anchors are in the page it frames; not checked here", file=sys.stderr)
+    if src.is_file() and not framed:
         misses = asked(read_page(src.read_text(errors="ignore"), str(src)), steps=steps, path=str(src))
         for x in misses:
             print("! " + x, file=sys.stderr)

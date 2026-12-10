@@ -15,6 +15,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { TextEncoder, TextDecoder } from 'node:util';
 import path from 'node:path';
 import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
@@ -223,4 +224,18 @@ test('a stop at another app address is offered to the app, whether or not the pa
   assert.equal(went, '', 'not reloaded');
   assert.equal(new URL(offered).search, '?app=news');
   assert.equal(said(w), 'two');
+});
+
+// ── saving one ─────────────────────────────────────────────────────────────
+
+test('look-link.py save takes an app view\'s anchors on trust, since they are in the page it frames', () => {
+  const steps = JSON.stringify([{ at: 'biennium-switch', say: 'The switch' }]);
+  const save = (page) => spawnSync('python3', [path.join(repoRoot, 'python/look-link.py'), 'save', '-', '--page', page,
+    '--session', 'abcdef12', '--dry-run'], { cwd: repoRoot, input: steps, encoding: 'utf8' });
+  const app = save('app/?app=budget-drs#view=session&tab=bills');
+  assert.equal(app.status, 0, app.stderr);
+  assert.match(app.stderr, /anchors are in the page it frames/);
+  const shell = save('app/?view=map');
+  assert.equal(shell.status, 1, 'the app\'s own views are still checked');
+  assert.match(shell.stderr, /'biennium-switch' is not an anchor on this page/);
 });
