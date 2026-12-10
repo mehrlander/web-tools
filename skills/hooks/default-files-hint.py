@@ -61,7 +61,7 @@ def last_load(transcript):
             parts = content if isinstance(content, list) else [{"type": "text", "text": content}]
             for part in parts:
                 text = part.get("text") if isinstance(part, dict) else None
-                m = LOAD.match(text) if isinstance(text, str) else None
+                m = LOAD.match(text.replace("\\", "/")) if isinstance(text, str) else None
                 if m:
                     found = (Path(m.group(1)), m.group(2))
     return found

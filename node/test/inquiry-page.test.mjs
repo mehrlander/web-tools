@@ -22,7 +22,6 @@ id: sample-abc123
 title: A sample inquiry
 status: open
 opened: 2026-12-01
-lead: session_01AAAAAAAAAAAAAAAAAAAAAA
 program: sessions
 ---
 
@@ -74,11 +73,11 @@ test('read splits the sections into the page\'s parts', () => {
   assert.match(r.intro, /^Some background/);
   assert.deepEqual(r.questions.map((q) => [q.n, q.title]), [[1, 'First'], [2, 'Second'], [3, 'Third'], [4, 'Fourth']]);
   assert.match(r.questions[0].text, /\(A\) this; \(B\) that\./);
-  const [lead, search] = r.positions;
-  assert.deepEqual([lead.who, lead.role, lead.date, lead.time], ['Sessions standing session', 'lead', '2026-12-02', '08:50']);
-  assert.equal(lead.intro, 'A principle first.');
-  assert.deepEqual(lead.answers, { 1: '(B), because it is cheaper.', 2: 'As the record says.' });
-  assert.deepEqual(lead.sessions, ['28cc5a0f']);
+  const [keeper, search] = r.positions;
+  assert.deepEqual([keeper.who, keeper.date, keeper.time], ['Sessions standing session', '2026-12-02', '08:50']);
+  assert.equal(keeper.intro, 'A principle first.');
+  assert.deepEqual(keeper.answers, { 1: '(B), because it is cheaper.', 2: 'As the record says.' });
+  assert.deepEqual(keeper.sessions, ['28cc5a0f']);
   assert.equal(search.who, 'Search standing session');
   assert.deepEqual(Object.keys(search.answers), ['1', '2'], 'a run written inline is split by number');
   assert.equal(search.answers[2], 'by hand.');
@@ -99,7 +98,7 @@ test('the Next is the last real one, and its actors are named in order', () => {
   assert.deepEqual(R.actors('the Sessions standing session briefs a worker').map((a) => [a.kind, a.label]), [['program', 'Sessions'], ['worker', 'worker']]);
   assert.deepEqual(R.actors('CI on #1768, then Content merges it', ['Content']).map((a) => a.label), ['Content']);
   assert.deepEqual(R.actors('the Domain lead opens the move').map((a) => [a.kind, a.label]), [['program', 'Domain']]);
-  assert.deepEqual(R.actors('that session fixes these; the lead merges it').map((a) => a.kind), ['other', 'lead']);
+  assert.deepEqual(R.actors('that session fixes these; the owner merges it').map((a) => a.kind), ['other', 'owner']);
 });
 
 test('a question\'s state comes from the positions, decisions and landing that name it', () => {
