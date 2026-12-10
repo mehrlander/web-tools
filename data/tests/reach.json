@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "da8502bd2471e2d9a3bcadc93cf7cab817c5f480",
-    "head_sha": "da8502bd2471e2d9a3bcadc93cf7cab817c5f480",
+    "checkout_sha": "9fced55960de00ed3e2d4e8480dc4bc8d8d54a7c",
+    "head_sha": "9fced55960de00ed3e2d4e8480dc4bc8d8d54a7c",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-09T21:42:40.309Z",
+  "finished_at": "2026-12-10T01:49:29.502Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -17773,6 +17773,7 @@
       "elapsed_ms": null,
       "files": [
         "lib/gh-api.js",
+        "lib/kits/lists.js",
         "lib/kits/look.js",
         "lib/kits/traffic.js",
         "node/repo-root.mjs",
