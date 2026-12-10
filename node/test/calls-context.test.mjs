@@ -15,7 +15,7 @@ function fixture() {
   const window = { __app: {} };
   const ctx = { window, document: { addEventListener: (_, fn) => fn() },
     Alpine: { data: (_, fn) => { factory = fn; } } };
-  for (const p of ['lib/kits/user-calls.js', 'lib/kits/inquiry-records.js', 'lib/alpineComponents/waiting.js'])
+  for (const p of ['lib/vanilla-bundle.js', 'lib/kits/user-calls.js', 'lib/kits/inquiry-records.js', 'lib/alpineComponents/waiting.js'])
     vm.runInNewContext(source(p), ctx);
   const data = factory();
   data.$nextTick = () => {};
