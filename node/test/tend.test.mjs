@@ -43,11 +43,6 @@ test('tend writes findings with its own script and offers no branch deletion', (
   assert.doesNotMatch(content, /push origin --delete|delete a (?:merged|novel|content)/, 'no tier may offer a branch deletion');
 });
 
-test('tasks skill treats a met Done-when as a delivery close, which tend acts on', () => {
-  const tasks = readFileSync(path.join(repoRoot, 'skills', 'tasks', 'SKILL.md'), 'utf8');
-  assert.match(tasks, /delivery close, unattended/, 'tasks skill must classify a met Done-when close as unattended');
-});
-
 test('relative markdown links in tend SKILL.md resolve on disk', () => {
   const text = readFileSync(SKILL_PATH, 'utf8');
   const dir = path.dirname(SKILL_PATH);

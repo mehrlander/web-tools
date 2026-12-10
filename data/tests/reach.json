@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "5474b945ecd1ca3190a58bf68b1ba846c3d84d25",
-    "head_sha": "5474b945ecd1ca3190a58bf68b1ba846c3d84d25",
+    "checkout_sha": "0b2bca32de4473c3c0ed406fc011f18dbffe5b4b",
+    "head_sha": "0b2bca32de4473c3c0ed406fc011f18dbffe5b4b",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-09T03:34:58.587Z",
+  "finished_at": "2026-12-09T05:06:42.894Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -16368,7 +16368,8 @@
       "elapsed_ms": null,
       "files": [
         "node/repo-root.mjs",
-        "node/test/inquiry-check.test.mjs"
+        "node/test/inquiry-check.test.mjs",
+        "skills/inquiries/inquiry_check.py"
       ],
       "directories": [],
       "missing": [],
@@ -44028,6 +44029,7 @@
       "elapsed_ms": null,
       "files": [
         ".git",
+        ".web-tools.json",
         "node/private-root.mjs",
         "node/repo-root.mjs",
         "node/test/tracker-inquiries.test.mjs",

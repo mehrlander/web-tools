@@ -9,7 +9,7 @@
 // The sandbox blocks api.github.com and the registry is private, so the config
 // cache (state/configs.json) is stubbed with a fixture shaped like the real one:
 // one entry per repo carrying its own estate/group/order/icon, plus `projects`
-// on the hinge repo and `tracker` where the rows' board links read from. Repo
+// on the hinge repo and a leftover `tracker` key the shell ignores. Repo
 // and project names mirror the ones the screenshot in the task shows, so the
 // pixels are comparable to what the user is looking at.
 export default async function (page) {

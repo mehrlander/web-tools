@@ -191,7 +191,7 @@ test('a drop on the FAB stages onto the floor panel\'s Stage page and stays on t
 });
 
 // ---- a dropped link to a Web Tools address navigates instead of staging ----
-// tracker/inquiries/app-link-drop-jur75f.md. The drag exposes only the types,
+// inquiries/app-link-drop-jur75f.md. The drag exposes only the types,
 // so the cue can say a link is coming but not which; the drop reads the URL.
 
 const ORIGIN = 'https://mehrlander.github.io';
@@ -266,7 +266,7 @@ test('a retired New tab choice is no target, and its drop is a miss', async () =
   assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
 });
 
-// The launcher's disc is 'info' (tracker/inquiries/drop-reception-ty6mwn.md,
+// The launcher's disc is 'info' (inquiries/drop-reception-ty6mwn.md,
 // question 3 (A)): the drop opens the FAB's reception card with what the
 // address says, read by the same resolver Open here would route by, and
 // nothing opens or stages until the card's buttons say so (takeDropped).

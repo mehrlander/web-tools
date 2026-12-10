@@ -263,7 +263,7 @@ test('Distribution groups by delivery mode while every row keeps its artifact ty
   assert.deepEqual([...secs.map(s => s.key)], ['plugin', 'live', 'on-demand']);
   for (const sec of secs)
     assert.ok(sec.items.every(it => it.use === sec.key), sec.key + ': a delivery group mixed modes');
-  assert.equal(secs[0].items[0].title, 'tasks');
+  assert.equal(secs[0].items[0].title, 'in-flight');
   assert.equal(data.kindLabel(manifest.items[0]), 'Skill');
   assert.equal(data.kindLabel(manifest.items[1]), 'Document');
   assert.equal(data.kindLabel(manifest.items[2]), 'Standalone tool');
@@ -274,7 +274,7 @@ test('Distribution groups by delivery mode while every row keeps its artifact ty
 
 test('plugin-internal scripts cross-reference their parent skill, not Automation', async () => {
   const supportFiles = [
-    ['skills/tasks/build-board.py', 'tasks'],
+    ['skills/user-calls/user-call.py', 'user-calls'],
     ['skills/in-flight/in-flight.py', 'in-flight'],
   ];
   const realSetTab = data.setTab;
@@ -308,18 +308,18 @@ test('plugin-internal scripts cross-reference their parent skill, not Automation
 test('a named skill or agent is marked and its tab cleared to show it, the other cards kept', async () => {
   const keep = { mapTab: data.mapTab, shell: window.__app, agentsReg: data.agentsReg, estateAgents: data.estateAgents, skillsReg: data.skillsReg };
   try {
-    window.__app = Alpine.reactive({ mapCtx: { skill: 'tasks', agent: '' } });
+    window.__app = Alpine.reactive({ mapCtx: { skill: 'in-flight', agent: '' } });
     await data.loadSkillsReg();
     data.skillQ = 'zzz'; data.skillSet = 'outside';
     data.mapTab = 'skills';
     data.revealMapItem('skills');
-    assert.equal(data.skillPickKey, 'yours:tasks');
+    assert.equal(data.skillPickKey, 'yours:in-flight');
     assert.deepEqual([data.skillQ, data.skillSet], ['', 'all'], 'the filters that hid the card are cleared');
     await tick();
     // The strip's list row is the mark: the kit's aria-selected, and the
     // card beside it follows the same selection (skillSel).
-    assert.equal(data.skillSel, 'yours:tasks');
-    const card = el.querySelector('[data-map-item="yours:tasks"]');
+    assert.equal(data.skillSel, 'yours:in-flight');
+    const card = el.querySelector('[data-map-item="yours:in-flight"]');
     assert.equal(card?.getAttribute('aria-selected'), 'true');
     assert.ok(el.querySelectorAll('[data-map-item^="yours:"]').length > 1, 'the other skills stay in view');
     // A second pass on the same name leaves the reader's own filter alone.
@@ -362,7 +362,7 @@ test('Distribution search spans the row name, path, command, and inherited role'
   assert.equal(all.length, manifest.items.length);
 
   for (const [q, expected] of [
-    ['portable:tasks', 'tasks'],       // command
+    ['portable:in-flight', 'in-flight'],       // command
     ['CONVENTIONS.md', 'Working conventions'], // path
     ['sunset markers', 'sunset-scan.py'],       // inherited harness role
   ]) {

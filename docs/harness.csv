@@ -210,7 +210,7 @@ node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,
 node/render/scenarios/fab-pages-list.mjs,,node/render/scenarios,133,driver,,no,no,no
 node/render/scenarios/fab-pages-session.mjs,,node/render/scenarios,96,driver,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,36,driver,,no,no,no
-node/render/scenarios/fab-questions-page.mjs,,node/render/scenarios,28,driver,,no,no,no
+node/render/scenarios/fab-questions-page.mjs,,node/render/scenarios,40,driver,,no,no,no
 node/render/scenarios/fab-radial.mjs,,node/render/scenarios,142,driver,,no,no,no
 node/render/scenarios/fab-recent.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/fab-reports-anywhere.mjs,,node/render/scenarios,63,driver,,no,no,no
@@ -279,9 +279,6 @@ node/render/scenarios/placeholder-token.mjs,"set a placeholder token and reload,
 node/render/scenarios/powershell-outpost-home.mjs,,node/render/scenarios,99,driver,,no,no,no
 node/render/scenarios/program-progress.mjs,,node/render/scenarios,42,driver,,no,no,no
 node/render/scenarios/project-app.mjs,,node/render/scenarios,47,driver,,no,no,no
-node/render/scenarios/project-board-review.mjs,"the project Board pane's typed read, seeded token-free",node/render/scenarios,198,driver,,no,no,no
-node/render/scenarios/project-board-typed.mjs,,node/render/scenarios,46,driver,,no,no,no
-node/render/scenarios/project-board.mjs,the project view's Board pill with task links resolved into the shell viewer,node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/project-docs.mjs,the project view's Docs pill: the workspace's markdown from one tree read,node/render/scenarios,77,driver,,no,no,no
 node/render/scenarios/project-outpost.mjs,,node/render/scenarios,79,driver,,no,no,no
 node/render/scenarios/project-pages-routes.mjs,"the project view's Pages pill with route cards into the workspace's app, over a public stand-in",node/render/scenarios,57,driver,,no,no,no
@@ -317,7 +314,7 @@ node/render/scenarios/shortcut-log-app-view.mjs,,node/render/scenarios,75,driver
 node/render/scenarios/showing-paste-rows.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/sidebar-compare.mjs,,node/render/scenarios,194,driver,,no,no,yes
 node/render/scenarios/sidebar-projects.mjs,drive the app's sidebar into the nested-projects state,node/render/scenarios,66,driver,,no,no,no
-node/render/scenarios/sidebar-repo-menus.mjs,the sidebar Repos index with one row's two menus open,node/render/scenarios,61,driver,,no,no,no
+node/render/scenarios/sidebar-repo-menus.mjs,the sidebar Repos index with one row's two menus open,node/render/scenarios,60,driver,,no,no,no
 node/render/scenarios/sidebar-view-labels.mjs,"the estate sidebar's app-view rows when two repos promote the same label: a fixture config cache in the 2026-08-26 shape, where home's promotion is cross-repo, so the shot proves the row names the promoting repo rather than the page's own; COLLIDE=0 is the control",node/render/scenarios,67,driver,,no,no,no
 node/render/scenarios/stage-aimed-deposit.mjs,"the stage opened at a branch destination, the shape a branch-page deposit hands it",node/render/scenarios,20,driver,,no,no,no
 node/render/scenarios/stage-compare-pick.mjs,"the reader's compare picker: the first staged file against the last, which the adjacent-pair rule could not reach, with the list open over it",node/render/scenarios,135,driver,,no,no,no
@@ -401,7 +398,7 @@ python/page-strips.py,"render a PDF page as overlapping horizontal strips a visi
 python/pip-steps.py,,python,209,argv,,no,no,no
 python/portable-eval.py,,python,44,argv,,no,yes,no
 python/probes.py,,python,123,argv,,no,yes,yes
-python/progress-digest.py,,python,540,imported,.github/workflows/progress-digest.yml,yes,no,yes
+python/progress-digest.py,,python,543,imported,.github/workflows/progress-digest.yml,yes,no,yes
 python/repo_address.py,"the owner/repo[@ref]:path address and its GitHub blob URL for the Python side, matching lib/kits/repo-address.js; imported by scheduled-tasks.py and the annotate scripts",python,52,imported,python/annotate/anchors.py;python/annotate/audit-payload.py;python/scheduled-tasks.py,no,no,yes
 python/sandbox-sizes.py,"report what has accumulated on this sandbox's disk, one row per item (each checkout's working tree, .git and fetch garbage, the sessions recorder's publish clone, the harness store, /tmp, df's used total), with the change since the last run saved under ~/.claude. Reports only; deletes nothing",python,132,argv,,no,no,no
 python/scheduled-tasks.py,"the scheduled-tasks workflow's script: reads the scheduled-tasks registry, runs the statute check by progressive action, and dispatches the other scheduled workflows",python,585,imported,.github/workflows/scheduled-tasks.yml,yes,no,yes
@@ -426,14 +423,14 @@ skills/hooks/acronym-hint.py,"adds, when the user submits a prompt that names a 
 skills/hooks/ask-question-guard.sh,refuses AskUserQuestion in every session the plugin reaches and says to ask in prose; the project-settings deny in home and web-tools stays as a backstop,skills/hooks,38,hook:PreToolUse,,no,no,yes
 skills/hooks/check-edit-policy.py,"the edit-policy gate a repo's .githooks/commit-msg calls: refuses a change that breaks the edit attribute .gitattributes gives a file, unless the message names it as an exception; --range checks a branch's commits for CI",skills/hooks,278,imported,.githooks/commit-msg;.github/workflows/test.yml,yes,no,yes
 skills/hooks/check-in.py,"has a cloud session schedule a check-in for shortly before its prompt cache lapses and move it forward at each owner prompt, and says when it is read whether to re-arm it, keep the cache warm with one line, or recap and close out",skills/hooks,649,hook:UserPromptSubmit,,yes,yes,yes
-skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,328,imported,.githooks/commit-msg,no,yes,yes
+skills/hooks/commit-consent.py,the consent check a repo's .githooks/commit-msg calls: refuses a commit that files a task or rewrites a governing document without an approval field,skills/hooks,306,imported,.githooks/commit-msg,no,yes,yes
 skills/hooks/context-size-hint.py,"says, when the user submits a prompt, that the session's context has passed a size band not yet announced and that typing /compact would shrink it; silent below the threshold and within a band already announced",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/default-files-hint.py,"says, when the user submits a prompt, that the default skill files changed since the session last read them and that it should invoke /portable:default and review them; silent when they match",skills/hooks,128,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/doc-route.py,,skills/hooks,559,hook:PreToolUse,.github/workflows/doc-route.yml;skills/hooks/commit-consent.py;skills/hooks/held-edits.py;skills/hooks/merge-gate.py,yes,yes,yes
 skills/hooks/environment-report.sh,"Prints at session start which commit of the setup script built the environment, and says to rebuild when it has moved on main.",skills/hooks,27,hook:SessionStart,,no,yes,yes
 skills/hooks/governing-docs.py,"the one test for whether a file is documentation, shared by warn-governing-docs.sh and the session detail caption's count of doc edits awaiting sign-off",skills/hooks,169,imported,python/doc-catalog.py;skills/hooks/commit-consent.py;skills/hooks/doc-route.py;skills/hooks/merge-gate.py;skills/hooks/session-detail-caption.py,no,yes,yes
 skills/hooks/held-edits.py,,skills/hooks,211,hook:PreToolUse,,yes,no,yes
-skills/hooks/inquiry-pending.py,,skills/hooks,119,hook:SessionStart,,no,yes,yes
+skills/hooks/inquiry-pending.py,,skills/hooks,105,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-default.sh,tells a session to invoke /portable:default when no checkout it read @-imports the conversation rules,skills/hooks,224,hook:SessionStart,,no,yes,yes
 skills/hooks/invoke-session-logging.sh,tells a session to invoke /portable:session-logging when no session-record store is checked out beside the project root,skills/hooks,99,hook:SessionStart,,no,no,yes
 skills/hooks/machine-paths.py,the machine-path gate a repo's .githooks/commit-msg calls: refuses a commit whose added lines name a path into one machine's user folder; --tree scans every tracked file for the suite,skills/hooks,139,imported,.githooks/commit-msg,no,no,yes

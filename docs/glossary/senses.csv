@@ -9,7 +9,7 @@ form,page,content,"the standard way to show one type of object or to ask for one
 form,plain,general,"the shape or kind of something, or a paper or web form to fill in",,current,
 gate,registry,registries,a test that fails when a registry and the repository disagree,docs/registries.md,current,
 inquiry,plain,general,"a question being looked into, as research pursues one",,current,
-inquiry,tracker,constellation,"a question several sessions hold positions on, recorded at tracker/inquiries/<id>.md with the session that leads it",skills/inquiries/SKILL.md,current,
+inquiry,tracker,constellation,"a question several sessions hold positions on, recorded at inquiries/<id>.md with the session that leads it",skills/inquiries/SKILL.md,current,
 list,lists-view,lists,"a JSON file under web-tools-private's lists/ that the Lists view reads and writes",lib/kits/lists.js,current,
 list,plain,general,items written one after another,,current,
 look link,page,content,"a page link whose fragment scrolls to one element, tints it and shows a note on what to see or do there",skills/look-markers/SKILL.md,current,
