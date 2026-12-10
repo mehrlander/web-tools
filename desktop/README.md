@@ -49,6 +49,8 @@ dotnet run --project .\desktop\Checks\DesktopChecks.csproj
 node .\desktop\Checks\ui-checks.mjs
 node .\desktop\Checks\phone-ui-checks.mjs
 node .\desktop\Checks\computer-ui-checks.mjs
+node .\desktop\Checks\session-storage-model-checks.mjs
+node .\desktop\Checks\session-storage-ui-checks.mjs
 node .\desktop\Checks\offline-checks.mjs
 node .\desktop\Checks\companion-checks.mjs
 ```
@@ -95,20 +97,9 @@ which includes Codex on mobile. Claude's Code URL also
 supports its installed mobile app through universal links. Browser and app
 handoff follows the device's link settings.
 
-The phone opens on one Now feed: current work, waiting errands and all recent items
-in the current snapshot, with assistant filters, inline details and short observed
-history. The assistant headers keep compact usage bars visible above the feed;
-the full Usage view remains available on desktop. Now and Computer are read-only;
-Devices offers Stereo Bridge's media controls. The Lenovo must
-be awake and online; waking the Lenovo through Windows App can restore access.
-The last received snapshot remains in that browser's local storage, labeled with
-its observation time when contact is lost. After a successful online visit, a
-service worker saves only the interface assets for offline reloads. API responses
-never enter Cache Storage; a network or server failure uses the saved interface, while an
-HTTP access denial is returned directly. The interface can therefore still offer
-Windows App when the Lenovo is unreachable. A responding server with an observation
-older than fifteen seconds also loses its Live status. Closing the phone browser
-stops polling and does not stop collection.
+The phone opens on one Now feed: current work, waiting errands and all recent items in the current snapshot, with assistant filters, inline details and short observed history. Usage has its own view with weekly allowances, the usage calendar and the Claude one-hour cache window. Usage's Session storage entry opens the native archive comparison at `#view=usage&report=session-storage`, with separate reading space and a return to the previous Usage position. Now and Computer are read-only; Devices offers Stereo Bridge's media controls. The Lenovo must be awake and online; waking the Lenovo through Windows App can restore access. The last received snapshot remains in that browser's local storage, labeled with its observation time when contact is lost. After a successful online visit, a service worker saves only the interface assets for offline reloads. API responses never enter Cache Storage; a network or server failure uses the saved interface, while an HTTP access denial is returned directly. The interface can therefore still offer Windows App when the Lenovo is unreachable. A responding server with an observation older than fifteen seconds also loses its Live status. Closing the phone browser stops polling and does not stop collection.
+
+Session storage reads a dated aggregate report from Assistant outputs at `reports/session-storage-comparison.json`, through the existing authenticated file-content endpoint. The interface bounds that read to 64 KiB and shows the report's measurement date, source populations and logical JSON units. Reading the report does not scan conversation archives. Its refresh control rereads the saved report. The interface works offline, while the report's private API response bypasses the interface cache; an absent or unreadable report has an explicit unavailable state. Personal measurements are not part of the public app assets.
 
 Tapping a main-list item toggles its compact inline details. Each item's launch
 arrow opens compact choices for the provider session and its Web Tools record,
