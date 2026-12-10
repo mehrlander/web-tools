@@ -12,6 +12,8 @@ Every call has `session`, `slug`, `kind`, `question` and `brief`. The brief says
 
 Any call may also have `pr`, `materials` and `inquiry_record`. `inquiry_record` names the [inquiry record](../../skills/inquiries/SKILL.md) the call answers, by its id. A call that answers particular questions of the record adds `#` and their numbers, as in `call-presentation-i0de91#1,4`. `user-call.py add` checks the record and each number against web-tools-private's `tracker/inquiries/`. A decision tree's `inquiry` is a different field.
 
+A new non-documentation call names the responsible program through `inquiry_record` or a direct `program`. Prefer an existing inquiry that contains the question; its `program` supplies the assignment. Otherwise set `program` to a program name in [web-tools-private's `.web-tools.json`](https://github.com/mehrlander/web-tools-private/blob/main/.web-tools.json). When both fields are present, their program assignments must agree.
+
 A `decision` call has a `recommend`, the answer the session recommends. It may give `why`, the case for that answer in one clause.
 
 ## `decision`
@@ -180,3 +182,4 @@ A documentation answer adds:
 - `call`, `file` and `base`, as the page read them;
 - `target` and `commit`, when the edits were committed from the page;
 - otherwise `patch`, the confirmed edits as a diff (for a list, a diff of its JSON with each kept entry's text and note replaced), with `apply: "session"`. Apply it with the [`user-calls`](../../skills/user-calls/SKILL.md) skill's `user-call.py patch` command, in a checkout of the file's repo.
+
