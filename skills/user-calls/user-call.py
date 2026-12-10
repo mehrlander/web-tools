@@ -40,7 +40,11 @@ run's spans onto the call's edits, and drops the kept texts.
 A call's `inquiry_record` names the inquiry record it answers, as
 `<id>` or `<id>#<n>[,<n>...]`. `add` refuses one whose record is not in the
 store repo's tracker/inquiries/ on main, or whose question numbers are not
-numbered items of that record's `## Questions`.
+numbered items of that record's `## Questions`. A new non-documentation call
+derives its program from that record, or names a direct `program` when it has
+no inquiry. The program must be declared in the store's .web-tools.json on
+main; an explicit program beside an inquiry must agree with its program.
+Existing calls remain readable without either field.
 
 `brief` prints the open calls (of one session, given its short id) as one
 block per inquiry record, then a block for the calls naming none. With a
@@ -1769,6 +1773,38 @@ def record_errors(ref, read):
     return []
 
 
+def grounding_errors(c, record, programs):
+    """Filing errors for a new call's program, from its inquiry or a direct
+    reference. `programs` comes only from the private store's main manifest.
+    Documentation reviews and reads of existing calls do not need grounding."""
+    if c.get("kind") == "documentation":
+        return []
+    if not programs:
+        return ["no program declarations in the user-call store's .web-tools.json on main"]
+    names = set(programs)
+    explicit = c.get("program")
+    if "program" in c and (not isinstance(explicit, str) or explicit not in names):
+        return [f"program {explicit!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
+    ref = c.get("inquiry_record")
+    if ref:
+        # Match InquiryRecords.front: literal trimmed values, the last duplicate
+        # key wins. Do not accept a quoted or commented name the reader rejects.
+        front = re.match(r"^---\n(.*?)\n---\n", (record or "").replace("\r\n", "\n"), re.S)
+        fields = dict(tuple(part.strip() for part in line.split(":", 1))
+                      for line in front.group(1).splitlines() if ":" in line) if front else {}
+        inherited = fields.get("program", "")
+        if not inherited:
+            return [f"inquiry_record {ref!r}: the record has no program on main"]
+        if inherited not in names:
+            return [f"inquiry_record {ref!r}: program {inherited!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
+        if "program" in c and explicit != inherited:
+            return [f"program {explicit!r} conflicts with inquiry_record {ref!r}, whose program is {inherited!r}"]
+        return []
+    if "program" not in c:
+        return ["a new non-documentation call needs an inquiry_record or an explicit program"]
+    return []
+
+
 def doc_route():
     """skills/hooks/doc-route.py, loaded by path like caption_hook, so add
     names a document's folder branch with the hook's own folder_branch."""
@@ -1889,6 +1925,19 @@ class Store:
         """An inquiry record's text on main, from the store's own repo, or None."""
         r = git(self.repo, "show", f"origin/main:{INQUIRIES}/{rid}.md", check=False)
         return r.stdout.decode("utf-8") if r.returncode == 0 else None
+
+    def programs(self):
+        """Canonical program names from this private store's main manifest.
+        Do not fall back to a public checkout or the working branch."""
+        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
+        try:
+            rows = json.loads(r.stdout).get("programs") if r.returncode == 0 else None
+        except (ValueError, AttributeError):
+            return None
+        if not isinstance(rows, list):
+            return None
+        return {p["name"] for p in rows if isinstance(p, dict)
+                and isinstance(p.get("name"), str) and p["name"]}
 
     def call(self, cid):
         text = self.read(f"{cid}.json")
@@ -2230,7 +2279,11 @@ def main(argv):
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"
         store = Store(at_store)
-        errs = record_errors(c.get("inquiry_record"), store.record) if c.get("inquiry_record") else []
+        ref = c.get("inquiry_record")
+        record = store.record(re.fullmatch(INQUIRY_RECORD, ref).group(1)) if ref else None
+        errs = record_errors(ref, lambda _: record) if ref else []
+        if not errs and c.get("kind") != "documentation":
+            errs = grounding_errors(c, record, store.programs())
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
         calls = store.calls()

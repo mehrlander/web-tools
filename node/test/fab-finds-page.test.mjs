@@ -69,7 +69,7 @@ test('the Finds page draws the newest finds with their hits, linking each to the
     assert.equal(first.querySelector('[data-fab-find-more]').textContent, '+2 more');
     assert.equal(rows[1].querySelector('[data-fab-find-more]').style.display, 'none', 'no "+N more" under five');
 
-    d.openFloor('calls'); await tick(2);
+    d.openFloor('branches'); await tick(2);
     d.openFloor('finds'); await tick(2);
     assert.equal(reads, 1, 'not again within the minute');
     d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));
