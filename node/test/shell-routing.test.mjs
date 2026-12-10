@@ -139,6 +139,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['docs', (s) => { s.docsPicks = { held: 'all', in: '', watch: '' }; }, 'held', 'all'],
     ['docs', (s) => { s.docsPicks = { held: '', in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
     ['docs', (s) => { s.docsPicks = { held: 'unheld', in: '', watch: 'content' }; }, 'watch', 'content'],
+    ['docs', (s) => { s.docsPicks = { held: 'all', in: '', watch: '', author: 'codex' }; }, 'author', 'codex'],
     ['docs', (s) => { s.docsCall = 'doc:mehrlander/web-tools:docs/APP.md'; }, 'item', 'doc:mehrlander/web-tools:docs/APP.md', (r) => r.docsCall],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
@@ -157,6 +158,24 @@ test('the second key rides along, for the views that carry one', () => {
     const got = read ? read(reopened) : key === 'branches' ? reopened.deckSpec : reopened.parseUrl()[key];
     assert.equal(got, want, `?view=${view}&${key}= did not survive the round trip`);
   }
+});
+
+test('Docs author selection restores with the other picks and stays out of section addresses', () => {
+  const { shell: s, location: loc } = makeShell({ search: '?view=docs&held=all&author=gemini&in=mehrlander/web-tools&watch=content', browserStore: { repo: '' } });
+  s.syncUrl = () => {};
+  const u = s.parseUrl();
+  s.VIEWS.find((v) => v.key === 'docs').open.call(s, u);
+  assert.deepEqual(s.docsPicks, { held: 'all', in: 'mehrlander/web-tools', watch: 'content', author: 'gemini' });
+  s.goDocs('policy');
+  assert.equal(s.deepLinkParams(new URLSearchParams()).has('author'), false);
+  s.goDocs('list');
+  assert.equal(s.deepLinkParams(new URLSearchParams()).get('author'), 'gemini');
+  s.goDocs('list', { picks: { author: 'not-an-assistant' } });
+  assert.equal(s.docsPicks.author, '');
+  s.goDocs('list', { picks: { author: 'codex' } });
+  loc.search = '?view=docs&held=all';
+  s.VIEWS.find((v) => v.key === 'docs').open.call(s, s.parseUrl());
+  assert.equal(s.docsPicks.author, '', 'a restored address without Author clears the previous choice');
 });
 
 // ── The Program view, and the Map address it replaced ───────────────────────
