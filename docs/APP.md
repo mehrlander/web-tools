@@ -14,7 +14,7 @@ A feature belongs in the app when it serves one of these goals:
 - **Continuity.** Keep work understandable across sessions, branches, repos, and venues.
 - **Action.** Continue the work: stage and transfer files, edit repo configuration, and maintain lists.
 
-The estate's goals are in [`aims.json`](aims.json), shown in Map → Docs → Purpose.
+The estate's goals are in [`aims.json`](aims.json), shown in Map → Overview → Purpose.
 
 ## Product boundary
 
@@ -41,7 +41,7 @@ The app's `VIEWS` table is the router: each row names a key, how a link opens it
 
 ## Navigation
 
-**Header.** The estate navigation (`estateNav`) lists Activity, Waiting (with a token), Lists, Repos, Stage, Tools, Search, and Map. Repo-promoted app views (`appView: true`) follow, one button each, from `sidebarAppViews`, the same list the sidebar renders; keep one list so the two cannot disagree. The rail (`rail: true` links) and the ref switch appear on desktop. Select a repo in Repos.
+**Header.** The estate navigation (`estateNav`) lists Activity, Calls (with a token), Docs, Lists, Repos, Stage, Tools, Search, and Map. Repo-promoted app views (`appView: true`) follow, one button each, from `sidebarAppViews`, the same list the sidebar renders; keep one list so the two cannot disagree. The rail (`rail: true` links) and the ref switch appear on desktop. Select a repo in Repos.
 
 **Filter.** A view whose container carries `data-find-hoist` hides its own filter input (`data-find-input`). The header's find pill drives it instead. The pill is a magnifier in the header that opens a bar over the top of the view, at every width. Below `lg` the view also lifts its list under the bar, above the keyboard. Ctrl or Cmd+F opens the view's filter, and a second press is the browser's find. Each input's placeholder names what its filter matches, as "<rows> by <fields>". The Search view and Config keep their inputs. In the Activity view's Sessions pane, Enter opens the Search view on the sessions that match.
 

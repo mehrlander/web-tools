@@ -1348,7 +1348,7 @@ test('Context\'s address rides with Context alone, and comes back with it', asyn
 
 test('an address that does not open Context arms none of its keys', () => {
   const { shell } = makeShell({ search: '?view=map&tab=tests&ctxtopic=house-style' });
-  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', doc: '', tool: '', node: '', term: '' });
+  assert.deepEqual({ ...shell.mapCtx }, { ctxlens: '', ctxsort: '', ctxtopic: '', ctxsource: '', setintent: '', growthrepo: '', h: '', form: '', peeve: '', about: '', skill: '', agent: '', doc: '', tool: '', node: '', term: '', component: '' });
 });
 
 // A figure's selection rides in the address (map.js, figPick): Structure's
@@ -1398,6 +1398,24 @@ test("a policy link's entry rides with the Policies tab alone", async () => {
   assert.equal(shell.deepLinkParams().has('h'), false, 'h rode onto another tab');
   const other = makeShell({ search: '?view=map&tab=glossary&h=show' }).shell;
   assert.equal(other.mapCtx.h, '', 'an address that does not open Policies arms none of its keys');
+});
+
+test("a component link's file rides with the Components tab alone, and goMapItem stamps it", async () => {
+  const { shell, history } = makeShell({ search: '?view=map&tab=components&component=lib%2FalpineComponents%2Fmap.js' });
+  assert.equal(shell.mapCtx.component, 'lib/alpineComponents/map.js', 'an address that opens Components arms its component');
+  await shell.routeFromUrl(shell.parseUrl());
+  assert.equal(shell.deepLinkParams().get('component'), 'lib/alpineComponents/map.js', 'the component survives the stamp');
+  const stamped = [];
+  history.pushState = (a, b, url) => stamped.push(url);
+  history.replaceState = (a, b, url) => stamped.push(url);
+  shell.goMapItem('components', 'app/index.html#app');
+  assert.equal(shell.mapTab, 'components');
+  const q = new URLSearchParams(stamped.at(-1).split('?')[1]);
+  assert.deepEqual([q.get('tab'), q.get('component')], ['components', 'app/index.html#app']);
+  shell.goMapTab('glossary');
+  assert.equal(shell.deepLinkParams().has('component'), false, 'component rode onto another tab');
+  const other = makeShell({ search: '?view=map&tab=glossary&component=lib%2FalpineComponents%2Fmap.js' }).shell;
+  assert.equal(other.mapCtx.component, '', 'an address that does not open Components arms none of its keys');
 });
 
 // A program's page left the Programs tab for a view of its own on

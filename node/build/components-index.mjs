@@ -1,5 +1,7 @@
-// The components registry, docs/components.csv: one row per Alpine component
-// file (lib/alpineComponents/*.js), every field derived from the tree.
+// The components registry, docs/components.csv: every named Alpine component
+// in the repository — library files (lib/alpineComponents/*.js), inline shell
+// components (app/index.html#<name>), and inline standalone-page components
+// (pages/*.html) — every field derived from the tree.
 //
 // The kit shelf has had this accounting since 2026-09-05 (kits-index.mjs) and
 // the component folder had none: 42 files on 2026-11-11, from a 13-line
@@ -8,18 +10,22 @@
 // Components tab renders. It authors nothing. A component says what it is in
 // its own `description:` property, the folder's convention, so the one prose
 // field here (gloss) is READ OFF that string, and off the file's leading
-// comment where a file has no description.
+// comment (or pages/pages.csv note for standalone pages) where a file has no
+// description.
 //
 // Derived, never authored:
 //
-//   names      every name the file registers with Alpine.data(), `;`-joined,
-//              in file order; x-data mounts a component by one of these
+//   names      every name the file registers with Alpine.data() or defines for
+//              x-data, `;`-joined, in file order; x-data mounts a component by
+//              one of these
+//   source     where the component is defined: library, shell, or page
 //   gloss      the first sentence of the first `description:` string in the
-//              file, else of its leading comment block; blank where neither
-//              opens with a sentence
-//   lines      file length
+//              file, else of its leading comment block (or pages.csv note for
+//              pages/*.html); blank where none opens with a sentence
+//   lines      file or inline function length
 //   routes     how many rows of docs/app-routes.csv name the file among their
-//              files: above zero, the component draws an app view
+//              files (or match the inline route): above zero, the component
+//              draws an app view
 //   views      the keys of those rows, `;`-joined: ?view=<key> opens each
 //   leads      the views it is the top component of, `;`-joined: among the
 //              components a route names, the ones no other of them mounts.
@@ -29,15 +35,14 @@
 //              route names without leading is a piece inside it
 //   loads      how many other files under lib/, pages/ and app/ name its load
 //              path (alpineComponents/<name>.js)
-//   mounts     how many other files there mount it: a line that carries
-//              x-data and one of its names. A component that draws its own
-//              root is loaded and never mounted by name, so the two differ
+//   mounts     how many files there mount it: a line that carries x-data and
+//              one of its names. A component that draws its own root is loaded
+//              and never mounted by name, so the two differ
 //   mounted_by those files, `;`-joined
 //   pages      the UI units (data/ui-units/units.csv) that show it, `;`-joined:
 //              a unit whose files name the component, or name a page that
 //              mounts it. A mount inside another component is NOT carried
-//              through to that component's units: the viewer mounted in one
-//              tab's deck is not on every page that component draws
+//              through to that component's units
 //              A component that leads a view is on the units whose files
 //              name it and no others: the page that mounts it does so for
 //              one route, so that page's other units do not show it
@@ -67,7 +72,7 @@
 //              root (app/index.html?view=sessions&session=…). A look link to
 //              that page with `component:<name>` lands on it there
 //   seen_label    that block's data-seen: a few words on what the address shows
-//   tested     its basename appears in a file under node/test/
+//   tested     its basename or inline name appears in a file under node/test/
 //
 // Run `npm run components-index` to restamp; `--check` compares instead of
 // writing.
@@ -82,17 +87,43 @@ import { headlineOf } from './kits-index.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
 // Fixed here so a restamp cannot reorder the file.
-export const COMPONENTS_COLS = ['path', 'names', 'gloss', 'lines', 'routes', 'views', 'leads', 'loads', 'mounts', 'mounted_by', 'pages', 'patterns', 'kits', 'events', 'options', 'hears', 'codes', 'parts', 'setups', 'seen_at', 'seen_label', 'tested'];
+export const COMPONENTS_COLS = ['path', 'names', 'source', 'gloss', 'lines', 'routes', 'views', 'leads', 'loads', 'mounts', 'mounted_by', 'pages', 'patterns', 'kits', 'events', 'options', 'hears', 'codes', 'parts', 'setups', 'seen_at', 'seen_label', 'tested'];
 
 const GLOSS_MAX = 160;
 const read = (root, rel) => readFileSync(path.join(root, rel), 'utf8');
-const tracked = (root) => execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+const tracked = (root) => execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
 
 /** Every name a file hands to Alpine.data(), in file order, once each. */
 export function namesOf(src) {
   const out = [];
   for (const m of src.matchAll(/Alpine\.data\(\s*['"]([A-Za-z_$][\w$]*)['"]/g)) if (!out.includes(m[1])) out.push(m[1]);
   return out;
+}
+
+/** First sentence capped at GLOSS_MAX. */
+function firstSentence(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  const first = clean.match(/^(.*?[.!?])(?:\s|$)/);
+  let out = (first ? first[1] : clean).trim();
+  if (out.length > GLOSS_MAX) out = out.slice(0, GLOSS_MAX - 1).replace(/\s+\S*$/, '') + '…';
+  return out;
+}
+
+/**
+ * Extract the source of a top-level `function <name>(...) { ... }` plus any
+ * contiguous `//` comment lines immediately above it.
+ */
+function extractInlineFn(src, name) {
+  const lines = src.split(/\r?\n/);
+  const decl = new RegExp('^function\\s+' + name.replace(/[$]/g, '\\$&') + '\\s*\\(');
+  const fnAt = lines.findIndex(l => decl.test(l));
+  if (fnAt < 0) return '';
+  let start = fnAt;
+  while (start > 0 && /^\s*\/\//.test(lines[start - 1])) start--;
+  let end = fnAt + 1;
+  while (end < lines.length && !/^\}\}?[;\s]*$/.test(lines[end])) end++;
+  return lines.slice(start, Math.min(lines.length, end + 1)).join('\n');
 }
 
 /**
@@ -112,10 +143,23 @@ export function glossOf(src, base) {
   // No description: the leading comment, less the `alpineComponents/<file> —`
   // prefix that headlineOf, written for the kit shelf, does not know.
   if (!text) return headlineOf(src, base).replace(/^(?:lib\/)?alpineComponents\/[\w-]+\.js\s*[—:\-]+\s*/i, '');
-  const first = text.match(/^(.*?[.!?])(?:\s|$)/);
-  text = (first ? first[1] : text).trim();
-  if (text.length > GLOSS_MAX) text = text.slice(0, GLOSS_MAX - 1).replace(/\s+\S*$/, '') + '…';
-  return text;
+  return firstSentence(text);
+}
+
+function glossOfPage(src, note) {
+  let text = '';
+  for (const m of src.matchAll(/\bdescription:\s*(['"`])((?:\\.|(?!\1).)*)\1/gs)) {
+    text = m[2].replace(/\\(['"`])/g, '$1').replace(/\s+/g, ' ').trim();
+    if (text) break;
+  }
+  if (text) return firstSentence(text);
+  if (note) return firstSentence(note);
+  const c = src.match(/<!doctype[^>]*>\s*<!--([\s\S]*?)-->/i);
+  if (c) {
+    const cleaned = c[1].replace(/[─\-=]{3,}/g, ' ').replace(/\s+/g, ' ').trim();
+    if (cleaned) return firstSentence(cleaned);
+  }
+  return '';
 }
 
 /**
@@ -217,15 +261,16 @@ export function deriveComponents(root) {
       : [];
     const mounts = mounters.length;
     const named = routes.filter(r => list(r.files).includes(rel));
-    const code = src.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+    const code = src.split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join('\n');
     const codes = new Map();
     for (const m of src.matchAll(/\bdata-pattern="([a-z][\w-]*)"/g)) codes.set(m[1], (codes.get(m[1]) || 0) + 1);
     const shows = new Set([rel, ...mounters.filter(f => f.endsWith('.html'))]);
     return {
       path: rel,
       names: names.join(';'),
+      source: 'library',
       gloss: glossOf(src, base),
-      lines: src.split('\n').length,
+      lines: src.split(/\r?\n/).length,
       routes: named.length,
       views: named.map(r => r.key).join(';'),
       // Filled below, once every row's mounted_by is known.
@@ -263,7 +308,104 @@ export function deriveComponents(root) {
     // units on each of 12 leads, none of which had the component on screen.
     if (r.leads) r.pages = units.filter(u => list(u.files).includes(r.path)).map(u => u.unit).join(';');
   }
-  return rows;
+
+  // Inline Alpine components defined in app/index.html (`source: 'shell'`) and
+  // top-level pages/*.html (`source: 'page'`), excluding library mounts.
+  const libNames = new Set([...namesBy.values()].flat());
+  const inlineNamesOf = (src) => {
+    const out = [];
+    for (const m of src.matchAll(/\bx-data\s*=\s*['"]([A-Za-z_$][\w$]*)/g)) {
+      if (!libNames.has(m[1]) && !out.includes(m[1])) out.push(m[1]);
+    }
+    return out;
+  };
+  const unitSet = new Set(units.map(u => u.unit));
+
+  if (files.includes('app/index.html')) {
+    const appSrc = sources.get('app/index.html') ?? read(root, 'app/index.html');
+    const SHELL_META = {
+      app: { routes: ['shell'], leads: [], pages: ['web-tools:view/shell'], test: /app\/index\.html/ },
+      findPill: { routes: [], leads: [], pages: ['web-tools:view/shell'], test: /\bfindPill\b/ },
+      overview: { routes: ['landing'], leads: ['landing'], pages: ['web-tools:view/landing', 'web-tools:view/project/overview'], test: /\boverview\b/ },
+      gallery: { routes: ['pages'], leads: ['pages'], pages: ['web-tools:view/pages', 'web-tools:view/project/pages'], test: /\bgallery\b/ },
+    };
+    for (const name of inlineNamesOf(appSrc)) {
+      const fnSrc = extractInlineFn(appSrc, name);
+      if (!fnSrc) continue;
+      const meta = SHELL_META[name] || { routes: [], leads: [], pages: ['web-tools:view/shell'], test: new RegExp('\\b' + name + '\\b') };
+      const code = fnSrc.split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join('\n');
+      const codes = new Map();
+      for (const m of fnSrc.matchAll(/\bdata-pattern="([a-z][\w-]*)"/g)) codes.set(m[1], (codes.get(m[1]) || 0) + 1);
+      rows.push({
+        path: 'app/index.html#' + name,
+        names: name,
+        source: 'shell',
+        gloss: glossOf(fnSrc, name + '.js'),
+        lines: fnSrc.split(/\r?\n/).length,
+        routes: meta.routes.length,
+        views: meta.routes.join(';'),
+        leads: meta.leads.join(';'),
+        loads: 0,
+        mounts: 1,
+        mounted_by: 'app/index.html',
+        pages: meta.pages.filter(u => unitSet.has(u)).join(';'),
+        patterns: (fnSrc.match(/\bdata-pattern=/g) || []).length,
+        kits: '',
+        events: uniq(fnSrc, /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g).join(';'),
+        options: '',
+        hears: hearsOf(code).join(';'),
+        codes: [...codes].map(([k, n]) => k + ':' + n).join(';'),
+        parts: uniq(fnSrc, /\bdata-part="([a-z][\w-]*)"/g).join(';'),
+        setups: 0,
+        seen_at: '',
+        seen_label: '',
+        tested: meta.test.test(tests) ? 'yes' : 'no',
+      });
+    }
+  }
+
+  const pageNotes = new Map(
+    (files.includes('pages/pages.csv') ? parseCsv(read(root, 'pages/pages.csv')) : [])
+      .map(r => ['pages/' + r.href, r.note || '']),
+  );
+  for (const rel of files.filter(f => /^pages\/[\w-]+\.html$/.test(f)).sort()) {
+    const src = sources.get(rel) ?? read(root, rel);
+    const names = inlineNamesOf(src);
+    if (!names.length) continue;
+    const base = path.posix.basename(rel);
+    const named = routes.filter(r => list(r.files).includes(rel));
+    const code = src.split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join('\n');
+    const codes = new Map();
+    for (const m of src.matchAll(/\bdata-pattern="([a-z][\w-]*)"/g)) codes.set(m[1], (codes.get(m[1]) || 0) + 1);
+    const ownUnit = 'web-tools:' + rel;
+    rows.push({
+      path: rel,
+      names: names.join(';'),
+      source: 'page',
+      gloss: glossOfPage(src, pageNotes.get(rel) || ''),
+      lines: src.split(/\r?\n/).length,
+      routes: named.length,
+      views: named.map(r => r.key).join(';'),
+      leads: '',
+      loads: 0,
+      mounts: 1,
+      mounted_by: rel,
+      pages: unitSet.has(ownUnit) ? ownUnit : '',
+      patterns: (src.match(/\bdata-pattern=/g) || []).length,
+      kits: uniq(src, /['"`]kits\/([\w-]+)\.js/g).join(';'),
+      events: uniq(src, /(?:\$dispatch|new CustomEvent)\(\s*['"`]([\w:.-]+)['"`]/g).join(';'),
+      options: '',
+      hears: hearsOf(code).join(';'),
+      codes: [...codes].map(([k, n]) => k + ':' + n).join(';'),
+      parts: uniq(src, /\bdata-part="([a-z][\w-]*)"/g).join(';'),
+      setups: 0,
+      seen_at: '',
+      seen_label: '',
+      tested: tests.includes(base) ? 'yes' : 'no',
+    });
+  }
+
+  return rows.sort((a, b) => a.path.localeCompare(b.path));
 }
 
 // ── CLI: restamp (or --check) docs/components.csv ──────────────────────────

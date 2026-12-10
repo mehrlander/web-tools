@@ -11,7 +11,7 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
@@ -138,15 +138,18 @@ test('a Finds row shows its provenance as countable marks, each opening a panel'
     assert.equal(back.querySelector('[data-fab-find-ask]'), null, 'no quote mark');
     assert.equal(back.querySelector('[data-fab-find-origin]'), null, 'no backfill mark');
     const s = back.querySelector('[data-fab-find-session]');
-    assert.ok(s.querySelector('i.ph-user-circle'), 'a session that is not standing wears its person icon, not a chat bubble');
+    const anon = s.querySelector('span').textContent.trim();
+    assert.ok(d.SESSION_EMOJI.includes(anon) && anon === d._sessionEmoji('5b1e176c'), 'a session that is not standing wears the emoji its short picks, not a person icon');
+    assert.equal(s.querySelector('i').style.display, 'none', 'no icon beside the emoji');
+    assert.match(s.querySelector('span').className, /text-\[13px\]/, "the emoji at the Sessions view's emoji size");
+    const sessionHit = back.querySelector('[data-fab-find-hit][data-kind="session"]');
+    assert.ok(!/💬/.test(sessionHit.textContent), 'a found session takes its emoji, not the chat bubble');
     assert.match(s.getAttribute('href'), /pages\/session\.html#id=5b1e176c$/, 'the session it was asked in');
     assert.equal(s.dataset.titleTip, 'Asked in Branch-Tracking Toss Render Links');
     const ls = live.querySelector('[data-fab-find-session]');
     assert.equal(ls.textContent.trim(), '🔎', "a standing seat's emoji");
     assert.equal(ls.dataset.titleTip, 'Asked in Search');
     assert.equal(host.querySelectorAll('[data-fab-floor-page="finds"] [title]').length, 0, 'no native title on the page');
-
-    window.PanelTip = window.PanelTip || { closeHTML: () => '<button data-wt-panel-tip-close>✕</button>', wire: () => ({ detach() {} }) };
     marks[2].click();
     await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
     assert.equal(d.findTip && d.findTip.kind, 'pr');
@@ -217,9 +220,12 @@ test('the seat emoji map reads every standing seat start', async () => {
   const { host, d } = await mount();
   try {
     d._estate = () => null;
-    const rows = [{ spawned: [['s1', '🔎 Search', ['standing', 'search'], '2026-11-01'], ['s2', '🗂️ Alignment', ['program-session'], '2026-11-02'],
-                              ['s3', 'A worker', ['worker'], '2026-11-03'], ['s4', '🔍 Search', ['standing'], '2026-12-01']] }];
+    const rows = [{ spawned: [['session_s1', '🔎 Search', ['standing', 'search'], '2026-11-01'], ['session_s2', '🗂️ Alignment', ['program-session'], '2026-11-02'],
+                              ['session_s3', 'A worker', ['worker'], '2026-11-03'], ['session_s4', '🔍 Search', ['standing'], '2026-12-01']] },
+                  { id: 'aaaa1111', agent: 'https://claude.ai/code/session_s2' }, { id: 'bbbb2222', agent: 'https://claude.ai/code/session_s3' }];
     const seats = await d._findSeats({ get: async () => ({ text: JSON.stringify({ rows }) }) });
     assert.deepEqual({ ...seats }, { search: '🔍', alignment: '🗂️' });
+    assert.deepEqual({ ...seats.bySession }, { session_s1: '🔎', session_s2: '🗂️', session_s4: '🔍', aaaa1111: '🗂️' },
+      "by seat session key, and by the short of the row whose agent is that key; a worker's session has none");
   } finally { host.remove(); }
 });

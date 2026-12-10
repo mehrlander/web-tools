@@ -330,17 +330,89 @@ click('#notice [data-worker-status]');
 check(doc.querySelector('#detail').textContent.includes('Saved queue')&&!doc.querySelector('[data-daemon-observation]').textContent.includes('Saved observation'),
  'Daemon detail separately labels cached queue counts without weakening the fresh local process observation.');clearDetail();
 snapshot.sources.workerState='detected';snapshot.sources.recordsConnected=true;
+const noticePhoneNow=w.Date.now;
+let noticeClock=Date.now();
+w.Date.now=()=>noticeClock;
+const noticeAt=seconds=>new Date(noticeClock-seconds*1000).toISOString();
+const healthyFeed=()=>({state:'ok',attemptedAt:noticeAt(2),succeededAt:noticeAt(1),firstFailedAt:null,consecutiveFailures:0,errorCode:null});
+const warningLink=key=>doc.querySelector('#notice [data-sync-status='+key+']');
+snapshot.observedAt=noticeAt(0);snapshot.sources.notices=[];snapshot.sources.syncNotices=[];
+snapshot.sources.sync={errands:healthyFeed(),sessions:healthyFeed(),summaries:healthyFeed()};
+snapshot.sources.sync.sessions={state:'unknown',attemptedAt:null,succeededAt:null,firstFailedAt:null,consecutiveFailures:0,errorCode:null};
+await refresh();
+check(!warningLink('sessions'),'A session feed not checked yet does not report an outage.');
+snapshot.sources.sync.sessions={...healthyFeed(),state:'refreshing'};await refresh();
+check(!warningLink('sessions'),'An ordinary refresh without a preceding failure stays out of the warning banner.');
+snapshot.sources.sync.sessions={...healthyFeed(),state:'error',attemptedAt:noticeAt(1),succeededAt:noticeAt(5),firstFailedAt:noticeAt(2),consecutiveFailures:1,errorCode:'timeout'};
+await refresh();
+check(!warningLink('sessions'),'A single failed poll after a successful check just now stays quiet.');
+snapshot.sources.sync.sessions.succeededAt=noticeAt(300);
+snapshot.sources.sync.sessions.firstFailedAt=noticeAt(119);
+snapshot.sources.sync.sessions.consecutiveFailures=3;
+await refresh();
+check(!warningLink('sessions'),'A 119-second transient failure episode stays quiet even when its last success is older.');
+const frozenNoticeClock=noticeClock;
+noticeClock+=600000;await refresh();
+check(!warningLink('sessions'),'Advancing the phone clock cannot turn a frozen brief-retry observation into a new outage.');
+noticeClock=frozenNoticeClock+1000;snapshot.observedAt=noticeAt(0);await refresh();
+check(warningLink('sessions')?.textContent.includes('Session history may be out of date')
+ &&doc.querySelector('#notice').textContent.includes('Showing the last successful refresh. Updates retry automatically.'),
+ 'An observed 120-second failure episode explains stale session history and the automatic retry.');
+const stableSyncLabel=warningLink('sessions').textContent;
+noticeClock+=30000;snapshot.observedAt=noticeAt(0);
+snapshot.sources.sync.sessions.state='refreshing';snapshot.sources.sync.sessions.attemptedAt=noticeAt(0);await refresh();
+check(warningLink('sessions')?.textContent===stableSyncLabel,'Beginning another retry neither resets the grace period nor changes the warning headline.');
+click('#notice [data-sync-status=sessions]');
+check(doc.querySelector('[data-sync-feed=sessions]').textContent.includes('Previous attempt:'),
+ 'Connection details distinguish a previous failed attempt from the refresh now in progress.');
+clearDetail();
+snapshot.sources.sync.sessions=healthyFeed();await refresh();
+check(!warningLink('sessions'),'A successful refresh clears the mature failure warning.');
+noticeClock+=2000;snapshot.observedAt=noticeAt(0);
+snapshot.sources.sync.sessions={...snapshot.sources.sync.sessions,state:'error',attemptedAt:noticeAt(0),firstFailedAt:noticeAt(0),consecutiveFailures:1,errorCode:'fetch-failed'};
+await refresh();
+check(!warningLink('sessions'),'A new failure after recovery gets a new grace period instead of inheriting the old warning.');
+for(const code of ['local-busy','local-maintenance']) {
+ snapshot.sources.sync.sessions={...healthyFeed(),state:'error',attemptedAt:noticeAt(1),firstFailedAt:noticeAt(1),consecutiveFailures:1,errorCode:code};await refresh();
+ check(!warningLink('sessions'),'A brief '+code+' hold after a successful check stays quiet.');
+ snapshot.sources.sync.sessions.succeededAt=noticeAt(300);snapshot.sources.sync.sessions.firstFailedAt=noticeAt(120);await refresh();
+ check(warningLink('sessions')?.textContent.includes('Session history may be out of date')
+  &&!warningLink('sessions').getAttribute('aria-label').includes(code),
+  'A persistent '+code+' hold is visible through fixed user-facing language.');
+}
+for(const code of ['read-failed','invalid-data','repository-unavailable','local-access-blocked','unknown-private-status']) {
+ snapshot.sources.sync.sessions={...healthyFeed(),state:'error',attemptedAt:noticeAt(0),firstFailedAt:noticeAt(0),consecutiveFailures:1,errorCode:code};await refresh();
+ check(!!warningLink('sessions'),'A '+code+' problem remains visible immediately despite a recent successful check.');
+}
+snapshot.sources.sync.sessions=healthyFeed();
+snapshot.sources.sync.errands={state:'error',attemptedAt:noticeAt(0),succeededAt:null,firstFailedAt:noticeAt(0),consecutiveFailures:1,errorCode:'timeout'};await refresh();
+check(warningLink('errands')?.textContent.includes('Errand list update unavailable')
+ &&!doc.querySelector('#notice').textContent.includes('Showing the last successful refresh.'),
+ 'A feed with no successful refresh reports unavailable updates without claiming a saved successful check.');
+snapshot.sources.sync.errands=healthyFeed();
+snapshot.sources.sync.sessions={state:'error',attemptedAt:noticeAt(1),succeededAt:noticeAt(119),errorCode:'timeout'};await refresh();
+check(!warningLink('sessions'),'A legacy snapshot without failure-episode fields uses its recorded recent success.');
+const legacyNoticeClock=noticeClock;noticeClock+=600000;await refresh();
+check(!warningLink('sessions'),'A frozen legacy snapshot does not acquire a live outage when the phone clock advances.');
+noticeClock=legacyNoticeClock+1000;snapshot.observedAt=noticeAt(0);await refresh();
+check(warningLink('sessions')?.textContent.includes('Session history may be out of date'),
+ 'A legacy feed warning appears when a new observation records the 120-second freshness boundary.');
+offline=true;await refresh();
+check(warningLink('sessions')?.textContent.includes('Session history status')
+ &&doc.querySelector('#notice').textContent.includes('Saved sync status'),
+ 'An offline mature warning is explicitly a saved sync observation rather than a live failure claim.');
+offline=false;w.Date.now=noticePhoneNow;snapshot.observedAt=new Date().toISOString();
 const historySuccess=earlier(1200),historyAttempt=earlier(60),historyCapture=earlier(7200);
 const legacySync='Cloud sync unavailable; showing saved session records.';
 snapshot.sources.cloudCapturedAt=historyCapture;snapshot.sources.notices=[legacySync,'1 unreadable activity record was omitted.'];snapshot.sources.syncNotices=[legacySync];
 snapshot.sources.sync={errands:{state:'ok',attemptedAt:earlier(5),succeededAt:earlier(4),errorCode:null},sessions:{state:'error',attemptedAt:historyAttempt,succeededAt:historySuccess,errorCode:'timeout'},summaries:{state:'ok',attemptedAt:earlier(10),succeededAt:earlier(9),errorCode:null}};
 await refresh();
-check(!doc.querySelector('[data-queue-notice]')&&doc.querySelector('[data-sync-status=sessions]').textContent.includes('Session history timed out')
+check(!doc.querySelector('[data-queue-notice]')&&doc.querySelector('[data-sync-status=sessions]').textContent.includes('Session history may be out of date')
  &&!doc.querySelector('#notice').textContent.includes(legacySync)&&doc.querySelector('#notice').textContent.includes('1 unreadable activity record'),
  'A detected daemon clears the false alarm while structured history failure replaces only its duplicate legacy notice.');
 click('#notice [data-sync-status=sessions]');
 check(w.location.hash==='#view=now&session=status%3Async'&&doc.querySelector('#detail h2').textContent==='Connection status'
- &&doc.querySelector('[data-sync-feed=errands]').textContent.includes('Up to date')&&doc.querySelector('[data-sync-feed=sessions]').textContent.includes('Delayed'),
+ &&doc.querySelector('[data-sync-feed=errands]').textContent.includes('Up to date')&&doc.querySelector('[data-sync-feed=sessions]').textContent.includes('Update not completed'),
  'A feed-specific notice opens separate feed health instead of declaring every connection unavailable.');
 const historyTimes=[...doc.querySelectorAll('[data-sync-feed=sessions] time[data-at]')].map(node=>node.dataset.at);
 check(historyTimes.join(',')===[historySuccess,historyAttempt,historyCapture].join(','),
@@ -397,7 +469,7 @@ check(doc.querySelector('#detail h2').textContent==='Connection status'&&doc.que
 clearDetail();w.NowViews.setView('files');click('#view-picker');click('#view-menu [data-sync-status]');
 check(doc.querySelector('#detail [data-back]').textContent==='← Files','A status page opened from Files identifies its actual return view.');
 snapshot.sources.sync.sessions.state='refreshing';snapshot.sources.sync.sessions.errorCode='timeout';await refresh();
-check(doc.querySelector('[data-sync-feed=sessions]').textContent.includes('Refreshing')&&doc.querySelector('[data-sync-retry]').disabled,
+check(doc.querySelector('[data-sync-feed=sessions]').textContent.includes('Checking for updates')&&doc.querySelector('[data-sync-retry]').disabled,
  'An in-progress retry keeps its prior error context and prevents overlapping requests.');
 const filesBack=new Promise(resolve=>w.addEventListener('popstate',resolve,{once:true}));click('#detail [data-back]');
 for(let pass=0;pass<5;pass++){for(const[id,task]of [...timers])if(!task.delay){timers.delete(id);task.fn();}await flush();}await filesBack;await flush();

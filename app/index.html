@@ -1063,11 +1063,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            (lib/alpineComponents/program.js reads the declarations, for the
            Map's Programs list and the Program view too), the hub's first. A row
            is the project row's shape: the program's own icon drawn in its own
-           colour, its label (and its repository where that is not the hub),
-           and its folder on GitHub, whose peek is the charter. The name opens
-           the Program view; the header's icon opens the Map's Programs tab,
-           where every program compares with the others. Signed out the config
-           cache is not read, so the hub's own programs stand alone. -->
+           colour, its label and its folder on GitHub, whose peek is the
+           charter. The name opens the Program view; the header's icon opens
+           the Map's Programs tab, where every program compares with the
+           others. Programs are declared only in web-tools-private, which is
+           private, so signed out the list is empty and hidden. -->
       <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs>
         <div class="flex items-center gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
@@ -1079,14 +1079,13 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <template x-for="p in sidebarPrograms" :key="p.key">
           <div class="flex items-center rounded-lg transition-colors hover:bg-base-200" :data-sidebar-program="p.name"
                :class="sidebarProgramKey===p.key && 'bg-primary/10'">
-            <button @click="goProgram(p.name)" :data-title-tip="p.repo + ': ' + (p.path || p.name)"
+            <button @click="goProgram(p.name)" :data-title-tip="p.path || p.name"
                     class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
                     :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
               <span class="flex size-4 shrink-0 items-center justify-center">
                 <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
                 <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
               <span class="truncate" x-text="p.label"></span>
-              <span x-show="p.repo !== DEFAULT_REPO" x-cloak class="min-w-0 truncate font-mono text-sm font-normal text-base-content/40" x-text="p.repo.split('/').pop()"></span>
             </button>
             <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
                target="_blank" rel="noopener" @click.stop
@@ -2807,9 +2806,6 @@ const PROJECT_ICONS_ASKED = new Set();
 // mark files repoMarkHtml reads, by file.
 const HUB_MARKS_ASKED = new Set();
 const REPO_MARKS_ASKED = new Set();
-// And whether the sidebar's Programs has asked for the hub's own manifest
-// (sidebarPrograms), once a page.
-const HUB_MANIFEST_ASKED = { done: false };
 
 // The links board's item kinds, as the shell renders them. It carries only the
 // glyph fallbacks pages/links.html uses, since the shell shows a rail item as a
@@ -2827,7 +2823,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -2844,9 +2840,9 @@ const MAP_HOME = 'structure';
 // (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
 const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
                       growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', agent: 'agents',
-                      doc: 'docs', tool: 'harness', node: 'structure', term: 'model' };
+                      doc: 'docs', tool: 'harness', node: 'structure', term: 'model', component: 'components' };
 // The Map tabs that mark one item by name, and the address key each uses.
-const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool' };
+const MAP_ITEM_KEY = { skills: 'skill', agents: 'agent', harness: 'tool', components: 'component' };
 // The Docs view's tabs until its one list (2026-12-06), each now read as a
 // Held pick: held keeps the default, documents shows every document.
 const DOCS_TABS = ['held', 'documents'];
@@ -2899,7 +2895,11 @@ const framedWindow = () => { try { return !!window.top && window.self !== window
 // On Sessions, `&item=` names the open session on every tab but Repos, where
 // it has named the tab's repo since before this convention; a session open
 // over the Repos tab keeps `&session=`.
-const sessionOf = p => (viewOf(p) === 'sessions' && sessionTabOf(p) !== 'repos' && p.get('item')) || p.get('session') || '';
+//
+// Compactions became a Sessions tab on 2026-12-09, and `&item=` there names
+// the open summary, so it too keeps `&session=` for a session open over it.
+const SESSION_TAB_ITEM = ['repos', 'compactions'];
+const sessionOf = p => (viewOf(p) === 'sessions' && !SESSION_TAB_ITEM.includes(sessionTabOf(p)) && p.get('item')) || p.get('session') || '';
 
 // marked, loaded once on demand for the overview README render. kits/md-doc.js
 // rides with it, because every one of these renders lands in a fixed-width
@@ -3178,9 +3178,9 @@ function app(){ return {
   // The Inquiries list's grouping as the address writes it (`&group=`):
   // '' for the default (status), 'none' for flat, else keys outer first.
   inquiriesGroup: '',
-  // The Inquiries filter picks the address writes (`&program=`, `&lead=`,
+  // The Inquiries filter picks the address writes (`&program=`,
   // `&subject=`): '' for all, '-' for the records without the field.
-  inquiriesPicks: { program: '', lead: '', subject: '' },
+  inquiriesPicks: { program: '', subject: '' },
   // A user call an address names (?view=waiting&call=<id>), handed to the
   // Waiting view to select once and then forgotten, so a later pick in the
   // view does not leave a stale address stamped beside it.
@@ -3218,9 +3218,6 @@ function app(){ return {
   programBoard: new URLSearchParams(location.search).get('board') || '',
   programPick: new URLSearchParams(location.search).get('pick') || '',
   programArea: '',  // an area's name, picked on a wide pane; '' is every area
-  // The hub's own manifest, read once for the sidebar's Programs where the
-  // config cache has not given one (signed out, or the hub not the open repo).
-  hubManifest: null,
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
   usageSeen: false, // mount the Usage pane on its first visit, and keep it
@@ -6733,7 +6730,7 @@ function app(){ return {
   // program opens on the tab in view where it has one.
   get programMenuItems(){
     const open = this.view === 'program' ? this.sidebarPrograms.find(p => p.name === this.programName) : null;
-    return this.sidebarPrograms.map(p => ({ key: 'program:' + p.key, label: p.label, title: p.repo + ': ' + (p.path || p.name),
+    return this.sidebarPrograms.map(p => ({ key: 'program:' + p.key, label: p.label, title: p.path || p.name,
       icon: p.icon, img: window.Programs?.iconSrc(p) || '', current: !!open && p.key === open.key,
       run: () => this.goProgram(p.name, this.programTab) }));
   },
@@ -7117,7 +7114,9 @@ function app(){ return {
         // `item` is the open session, but on the Repos tab the tab's repo
         // (sessionOf); `session` is the session's key before 2026-12-04.
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
-        this.sessionSpec = (tab !== 'repos' && u.item) || u.session || '';
+        // On the Compactions tab `item` is the open summary (goCompactions).
+        if (tab === 'compactions') { this.compactionsSeen = true; this.compactionsItem = u.item || ''; }
+        this.sessionSpec = (!SESSION_TAB_ITEM.includes(tab) && u.item) || u.session || '';
         // The panel's tab (`itemtab`; `pane` before 2026-12-04, the key
         // pages/session.html reads) and the turn on its Turns tab (`at`, the
         // instant of the ask that opened it, as pages/turn.html names one).
@@ -7140,7 +7139,7 @@ function app(){ return {
         // takeover that could not be pointed at. The id alone is enough,
         // because it is the record's filename stem and resolves against the
         // store by suffix.
-        if (this.sessionSpec) p.set(this.sessionTab === 'repos' ? 'session' : 'item', this.sessionSpec);
+        if (this.sessionSpec) p.set(SESSION_TAB_ITEM.includes(this.sessionTab) ? 'session' : 'item', this.sessionSpec);
         if (this.sessionSpec && this.sessionFind) p.set('find', this.sessionFind);
         if (this.sessionSpec && this.sessionPlace.tab) p.set('itemtab', this.sessionPlace.tab);
         if (this.sessionSpec && this.sessionPlace.tab === 'turns' && this.sessionPlace.at) p.set('at', this.sessionPlace.at);
@@ -7168,6 +7167,8 @@ function app(){ return {
         if (this.sessionGrain && this.sessionGrain !== 'session') p.set('grain', this.sessionGrain);
         // The repo open in the Repos tab (lib/alpineComponents/session-repos.js).
         if (this.sessionTab === 'repos' && this.sessionReposItem) p.set('item', this.sessionReposItem);
+        // The summary open on the Compactions tab (lib/alpineComponents/compactions.js).
+        if (this.sessionTab === 'compactions' && this.compactionsItem) p.set('item', this.compactionsItem);
       } },
     { key: 'writes',   open(){ this.goWrites(); } },
     { key: 'chats',    open(){ this.goChats(); } },
@@ -7272,9 +7273,9 @@ function app(){ return {
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
-    // `program`, `lead` and `subject` the filter picks in force.
+    // `program` and `subject` the filter picks in force.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '',
-                                   picks: { program: u.program || '', lead: u.lead || '', subject: u.subject || '' } }); },
+                                   picks: { program: u.program || '', subject: u.subject || '' } }); },
       stamp(p){
         if (this.inquiriesGroup) p.set('group', this.inquiriesGroup);
         for (const [k, v] of Object.entries(this.inquiriesPicks)) if (v) p.set(k, v);
@@ -7289,13 +7290,6 @@ function app(){ return {
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
-    { key: 'local', open(){ this.goLocal(); } },
-    // Compactions: the session store's compaction summaries, an Activity pill.
-    // `item` is the open summary, the key Tending and State use for theirs;
-    // absent, the pane opens on the newest and leaves the address alone.
-    { key: 'compactions',
-      open(u){ this.goCompactions({ item: u.item }); },
-      stamp(p){ if (this.compactionsItem) p.set('item', this.compactionsItem); } },
     // Usage: where token spending goes across the sessions, an Activity pill.
     // Its five readings are pills inside the pane, with no address.
     { key: 'usage', open(){ this.goUsage(); } },
@@ -7492,6 +7486,13 @@ function app(){ return {
     // ?view=looks is the Walkthroughs view's key until 2026-12-04, when its
     // list became the Rendered view's Walkthroughs tab: read as that tab.
     if (p.get('view') === 'looks') { p.set('view', 'rendered'); if (!p.get('tab')) p.set('tab', 'walkthroughs'); }
+    // Local work and Compactions left Activity's row on 2026-12-09 (owner).
+    // ?view=compactions opens the Sessions view's Compactions tab, keeping
+    // &item= (the open summary). ?view=local, whose first pane was the
+    // checkouts, opens the Map's Checkouts tab; its conversations are the
+    // Sessions view's Local tab (?view=sessions&tab=local).
+    if (p.get('view') === 'compactions') { p.set('view', 'sessions'); p.set('tab', 'compactions'); }
+    if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
     // &group=folder, which only that tab read) opens Held, keeping the call,
@@ -7535,7 +7536,7 @@ function app(){ return {
              lens: p.get('lens') || '', grain: p.get('grain') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
-             lead: p.get('lead') || '', subject: p.get('subject') || '',
+             subject: p.get('subject') || '',
              held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
@@ -7641,6 +7642,8 @@ function app(){ return {
   },
   goSessionTab(tab, grain){
     if (tab !== undefined) this.sessionTab = tab || '';
+    // The Compactions tab mounts its pane on the first visit and keeps it.
+    if (tab === 'compactions') this.compactionsSeen = true;
 
     if (grain !== undefined) this.sessionGrain = grain || '';
     this.syncUrl();
@@ -8003,7 +8006,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'rendered', 'inquiries', 'tasks', 'research', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'research', 'usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -8012,7 +8015,7 @@ function app(){ return {
   // classes are the shell's markup, not the component's.
   // Compactions fills too, for the same reason: its list and its strip each
   // scroll inside themselves (html-style rule 11).
-  get listsFill(){ return this.view === 'lists' || this.view === 'compactions' || this.view === 'inquiries' || this.view === 'research' || (this.view === 'sessions' && this.sessionTab === 'repos'); },
+  get listsFill(){ return this.view === 'lists' || this.view === 'inquiries' || this.view === 'research' || (this.view === 'sessions' && SESSION_TAB_ITEM.includes(this.sessionTab)); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
   // header reads "Repositories".
@@ -8077,7 +8080,7 @@ function app(){ return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'tasks', 'research', 'sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'rendered', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'inquiries', views: ['inquiries', 'tasks', 'research', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
@@ -8341,12 +8344,12 @@ function app(){ return {
     this.estateSeen = true; this.inquiriesSeen = true; this.view = 'inquiries';
     if ('item' in opts) this.inquiriesItem = opts.item || '';
     if ('group' in opts) this.inquiriesGroup = opts.group || '';
-    if ('picks' in opts) this.inquiriesPicks = { program: '', lead: '', subject: '', ...opts.picks };
+    if ('picks' in opts) this.inquiriesPicks = { program: '', subject: '', ...opts.picks };
     this.syncUrl();
   },
   // A filter pick in the pane, stamped in place as a pick of a record is.
   setInquiriesPicks(picks){
-    const next = { program: '', lead: '', subject: '', ...picks };
+    const next = { program: '', subject: '', ...picks };
     if (JSON.stringify(next) === JSON.stringify(this.inquiriesPicks)) return;
     this.inquiriesPicks = next;
     if (this.view !== 'inquiries') return;
@@ -8666,24 +8669,25 @@ function app(){ return {
   // Branches pane already keeps, and its own deeper read is a control on
   // the pane rather than an arrival cost.
   goWrites(){ this.estateSeen = true; this.view = 'writes'; this.syncUrl(); },
-  goLocal(){ this.estateSeen = true; this.view = 'local'; this.syncUrl(); },
   // Traffic: the calls this page has made since it loaded and the work that
   // made them, from the job and traffic ledgers in memory. It warms nothing and reads no
   // cache, so arriving costs no call.
   goTraffic(){ this.estateSeen = true; this.view = 'traffic'; this.syncUrl(); },
   goChats(){ this.estateSeen = true; this.view = 'chats'; this.syncUrl(); },
-  // Mounted on the first visit and kept (compactionsSeen), as Tending is.
+  // The Sessions view's Compactions tab, `item` the summary to open. Mounted
+  // on the first visit and kept (compactionsSeen), as Tending is.
   goCompactions(opts = {}){
-    this.estateSeen = true; this.compactionsSeen = true; this.view = 'compactions';
+    this.estateSeen = true; this.compactionsSeen = true;
     if ('item' in opts) this.compactionsItem = opts.item || '';
-    this.syncUrl();
+    this.sessionTab = 'compactions'; this.sessionSpec = '';
+    this.goSessions();
   },
   // A pick inside the pane: the address follows it in place, so Back leaves
   // the pane rather than walking every summary the reader stepped through.
   setCompactionsItem(id){
     if (!id || id === this.compactionsItem) return;
     this.compactionsItem = id;
-    if (this.view !== 'compactions') return;
+    if (this.view !== 'sessions' || this.sessionTab !== 'compactions') return;
     const restoring = this._restoring;
     this._restoring = true;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
@@ -10362,36 +10366,20 @@ function app(){ return {
     if (v && v.key && !list.some(x => x.key === v.key)) list.unshift(v);
     return list;
   },
-  // The sidebar's Programs: every estate repository's `programs` declarations,
-  // read through window.Programs (lib/alpineComponents/program.js) as the Map's
-  // Programs list and the Program view read them, the hub's first. Signed in
-  // they come from the config cache the Repos index already read; signed out
-  // that cache is not read, so the hub's own manifest stands in (the open
-  // repo's when the hub is open, else one read of it), and web-tools' programs
-  // still show.
+  // The sidebar's Programs: web-tools-private's `programs` declarations
+  // (window.Programs.HOME), read through window.Programs
+  // (lib/alpineComponents/program.js) as the Map's Programs list and the
+  // Program view read them. Signed in they come from the config cache the
+  // Repos index already read, or from the open repo when it is that one.
   get sidebarPrograms(){
     if (!window.Programs) return [];
-    const s = Alpine.store('browser'), hub = this.DEFAULT_REPO;
-    const hubCfg = this.estateConfigs?.[hub] || (s.repo === hub ? s.config : null) || this.hubManifest;
-    if (!hubCfg && s.repo !== hub && !HUB_MANIFEST_ASKED.done) {
-      HUB_MANIFEST_ASKED.done = true;
-      queueMicrotask(() => this.loadHubManifest());
-    }
-    const sources = [hubCfg && { repo: hub, ref: '', config: hubCfg },
-      ...this.estateRepos.filter(r => r.repo !== hub).map(r => ({ repo: r.repo, ref: '', config: this.estateConfigs?.[r.repo] }))];
-    return window.Programs.rows(sources.filter(x => x && x.config));
+    const s = Alpine.store('browser'), home = window.Programs.HOME;
+    const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
+    return window.Programs.rows(config ? [{ repo: home, ref: '', config }] : []);
   },
   // A program's own icon, an SVG drawn in its own colour like a project's.
   programIconSrc(p){ return window.Programs?.iconSrc(p) || ''; },
-  async loadHubManifest(){
-    if (!window.GH) return;
-    try {
-      const cfg = JSON.parse((await new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo: this.DEFAULT_REPO }).get('.web-tools.json')).text);
-      if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) this.hubManifest = cfg;
-    } catch {}
-  },
-  // The program the Program view shows, as the sidebar has it: the first row
-  // of that name, the hub's where two repositories declare one.
+  // The program the Program view shows, as the sidebar has it.
   get sidebarProgramKey(){
     if (this.view !== 'program') return '';
     return this.sidebarPrograms.find(p => p.name === this.programName)?.key || '';
@@ -10479,7 +10467,8 @@ function app(){ return {
   // hamburger in the app, and ?sidebar= in the address. A third copy in the
   // drawer would be a control for the thing standing next to it. What is left
   // is the only part of the shell with no in-app control, since the header
-  // cannot carry the button that hides the header.
+  // cannot carry the button that hides the header. The launcher's long press
+  // flips the same entry, found by its key, 'header'.
   get toggles(){
     const on = this.headerOn;
     return [{
@@ -10490,25 +10479,7 @@ function app(){ return {
     }];
   },
 
-  // The SAME switch, on the launcher's long-press menu, so a reader can easily
-  // hide or show the header on any view. An app view defaults to 'nav' mode
-  // (header visible, sidebar closed) for easy navigation, and this toggle offers
-  // a fast 1-tap gesture to tuck the header away if they want the view bare.
-  //
-  // fab.js's own description already claimed the app contributed this row,
-  // and it did not: nothing declared `menu` anywhere, so readPageMenu found
-  // none. The claim is now true rather than deleted, since the reason it gave
-  // was the right one.
-  get menu(){
-    const on = this.headerOn;
-    return [{
-      label: on ? 'Hide the header' : 'Show the header',
-      icon: 'ph-layout',
-      run: () => this.setHeader(!on),
-    }];
-  },
-  // No Dock row in the launcher's long-press menu since 2026-12-08 (the
-  // owner's change): a view docks by a drag of its header tab, or of a tab
+  // A view docks by a drag of its header tab, or of a tab
   // inside it, onto the dock's zones (viewDragStart, tabDragStart), and any
   // DOCKS row or view by its ?dock= address (readDockParams). The dock's
   // header closes it.

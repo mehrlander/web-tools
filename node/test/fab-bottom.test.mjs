@@ -246,7 +246,7 @@ const pointer = (type, y, x = 100) => {
   return e;
 };
 
-test('the header is the handle: a vertical drag sets the height and keeps it, a tap on a pill stays a tap', async () => {
+test('the header is the handle: a vertical drag sets the height and keeps it, a tap on a pill stays a tap, a tap on bare ground closes', async () => {
   const { d, host } = await mountFab();
   try {
     try { window.localStorage.clear(); } catch (e) {}
@@ -288,10 +288,73 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.match(grip.className, /\bfocus-visible:opacity-100\b/);
     grip.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     assert.equal(d.bottomPct, 60);
-    // A double-click on the header's ground goes back to the default.
-    head.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
-    assert.equal(d.bottomPct, 38);
+    // A tap on the time keeps the panel up; a tap on the header's bare
+    // ground puts it away (the owner, 2026-12-08).
+    head.querySelector('[data-fab-floor-time]').click(); await tick(2);
+    assert.equal(d.bottom, 'calls', 'the time keeps its own tap');
+    head.click(); await tick(2);
+    assert.equal(d.bottom, '', 'a tap on the bare header closes the panel');
   } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
+});
+
+// THE STANDING FOOTER (inquiry floor-footer-xquzyv): put away, the panel
+// keeps its header in view, a tap on its bare ground or a drag up opens the
+// panel, the page is padded so no row sits under it, and ?footer=0 hides it.
+test('put away, the header stands as the footer: a tap or a drag up opens the panel, and the page makes room', async () => {
+  const { d, host } = await mountFab();
+  try {
+    try { window.localStorage.clear(); } catch (e) {}
+    await tick(3);
+    const panel = host.querySelector('[data-fab-bottom]');
+    const head = host.querySelector('[data-fab-bottom-head]');
+    assert.equal(d.footerOn, true, 'the footer stands by default');
+    assert.equal(d.bottom, '');
+    assert.ok(panel.hasAttribute('data-fab-standing-footer'), 'the put-away panel is the footer');
+    assert.doesNotMatch(panel.className, /(^|\s)translate-y-full(\s|$)/, 'it does not slide out of view');
+    assert.match(panel.className, /pointer-events-auto/, 'and takes taps');
+    assert.equal(panel.getAttribute('aria-hidden'), 'false');
+    assert.match(doc.body.style.paddingBottom, /safe-area-inset-bottom/, 'the page is padded by the footer and the safe area');
+    assert.ok(d.footerLift > 0, 'and the launcher rests above it');
+    assert.equal(d.clockOn, true, 'the clock runs in the footer');
+    assert.ok(head.querySelector('[data-fab-footer-tool="console"]'), 'the console tool stands at the right');
+    assert.ok(head.querySelector('[data-fab-footer-tool="notes"]'), 'as does notes');
+    head.click(); await tick(2);
+    assert.equal(d.bottom, 'new', 'a tap on the bare footer opens the panel on its first subject');
+    assert.equal(panel.hasAttribute('data-fab-standing-footer'), false);
+    head.click(); await tick(2);
+    assert.equal(d.bottom, '', 'and a tap on the open header puts it away, as #1971 made it');
+    assert.equal(d.clockOn, true, 'the clock keeps running');
+    head.querySelector('[data-fab-bottom-calls]').click(); await tick(2);
+    assert.equal(d.bottom, 'calls', 'a pill on the footer opens the panel on its view');
+    d.closeFloor(); await tick(2);
+    // A drag up pulls it open from the footer's height; a drag down does nothing.
+    const vp = host.querySelector('[data-fab-bottom-viewport]');
+    vp.getBoundingClientRect = () => ({ top: 0, left: 0, width: 400, height: 1000, right: 400, bottom: 1000 });
+    head.dispatchEvent(pointer('pointerdown', 990)); head.dispatchEvent(pointer('pointermove', 1000)); head.dispatchEvent(pointer('pointerup', 1000));
+    await tick(2);
+    assert.equal(d.bottom, '', 'a drag down on the footer opens nothing');
+    head.dispatchEvent(pointer('pointerdown', 990));
+    head.dispatchEvent(pointer('pointermove', 980));
+    head.dispatchEvent(pointer('pointermove', 600));
+    assert.equal(d.bottom, 'calls', 'a drag up opens the panel on the view it showed last');
+    assert.equal(Math.round(d.bottomPct), 39, 'at the height the pointer reached');
+    head.dispatchEvent(pointer('pointerup', 600)); await tick(2);
+    assert.equal(window.localStorage.getItem('wt:fab-bottom-height:narrow'), '39', 'and keeps it');
+    d.closeFloor(); await tick(2);
+    d._footerPad(false);
+    assert.equal(doc.body.style.paddingBottom, '', 'going, the footer gives the page its padding back');
+    assert.equal(d.footerLift, 0);
+  } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
+});
+
+test('?footer=0 on the address hides the footer for that load', async () => {
+  window.history.replaceState(null, '', '?footer=0');
+  const { d, host } = await mountFab();
+  try {
+    await tick(3);
+    assert.equal(d.footerOn, false);
+    assert.match(host.querySelector('[data-fab-bottom]').className, /(^|\s)translate-y-full(\s|$)/, 'the put-away panel leaves the window');
+  } finally { window.history.replaceState(null, '', window.location.pathname); host.remove(); }
 });
 
 test('the menu\'s Peek reads into the panel, which stays on the bottom edge whatever Peek asks, and putting the panel away ends it', async () => {
