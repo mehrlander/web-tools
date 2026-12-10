@@ -256,6 +256,7 @@ const DECLARED = [
   ['lib/alpineComponents/public-browse.js', 'the public browser file filter', 1],
   ['lib/alpineComponents/inquiries.js', "the Inquiries view's record filter", 1],
   ['lib/alpineComponents/tasks.js', "the Tasks pane's task filter", 1],
+  ['lib/alpineComponents/research.js', "the Research pane's entry filter", 1],
   // 2026-12-02: the Sessions program's session search. Only that program's
   // page draws it, and a program page is one view, so it is never laid out
   // beside another view's box.

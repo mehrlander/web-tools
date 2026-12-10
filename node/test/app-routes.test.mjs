@@ -233,7 +233,10 @@ test('the two sub-tab encodings, counted', () => {
   // 13 to 11 on 2026-12-09 (owner): Compactions (?view=compactions) became a
   // tab of Sessions and Local work (?view=local) split into a Sessions tab and
   // the Map's Checkouts tab; both old addresses redirect (parseUrl).
-  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 11 to 12 on 2026-12-09: Activity gained Research (?view=research), the
+  // estate's research declarations beside a probe's record, after Inquiries.
+  assert.equal(flattened, 12, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
