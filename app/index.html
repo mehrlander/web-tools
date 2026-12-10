@@ -3213,6 +3213,7 @@ function app(){ return {
   programBoard: new URLSearchParams(location.search).get('board') || '',
   programPick: new URLSearchParams(location.search).get('pick') || '',
   programArea: '',  // an area's name, picked on a wide pane; '' is every area
+  programItem: '',  // a figure's selected node id on a figure tab
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
   usageSeen: false, // mount the Usage pane on its first visit, and keep it
@@ -7202,14 +7203,16 @@ function app(){ return {
       } },
     // A program is estate-level, so its link stands alone, as Waiting's does:
     // the name, a tab other than its first, and on that first tab the area
-    // its side panel is narrowed to.
+    // its side panel is narrowed to; a figure tab carries its selected node as
+    // &item=.
     { key: 'program', when: u => !!u.program,
-      open(u){ this.goProgram(u.program, u.tab, u.area); },
+      open(u){ this.goProgram(u.program, u.tab, u.area, u.item); },
       ready(){ return !!this.programName; },
       stamp(p){
         p.set('program', this.programName);
         if (this.programTab && this.programTab !== PROGRAM_TABS[0]) p.set('tab', this.programTab);
         else if (this.programArea) p.set('area', this.programArea);
+        if (this.programTab && this.programTab !== PROGRAM_TABS[0] && this.programItem) p.set('item', this.programItem);
         if (this.programPick) p.set('pick', this.programPick);
         else if (this.programBoard) p.set('board', this.programBoard);
       } },
@@ -8711,7 +8714,7 @@ function app(){ return {
   // the switcher keeps it, costs nothing. An area is one program's, so only
   // an address that names it keeps one.
   // The open board stays while the program does and goes with it.
-  goProgram(name, tab, area){
+  goProgram(name, tab, area, item){
     const n = String(name || '').trim();
     if (!n) return this.goMap('programs');
     if (this.programName && n !== this.programName) { this.programBoard = ''; this.programPick = ''; }
@@ -8719,6 +8722,7 @@ function app(){ return {
     tab = programTabOf(tab);
     this.programTab = programTabOk(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = !this.programTab && area ? String(area) : '';
+    this.programItem = this.programTab && item ? String(item) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
   },
   // The board takeover opened or closed (program.js, openBoard): stamped while
@@ -8729,14 +8733,25 @@ function app(){ return {
     this.syncUrl();
   },
   // A tab tap from inside program(): stamped, so back and forward walk the
-  // tabs. A tab leaves the picked area behind, as the address does.
-  goProgramTab(tab){
+  // tabs. A tab leaves the picked area and figure selection behind, as the address does.
+  goProgramTab(tab, item = ''){
     tab = programTabOf(tab);
     if (!programTabOk(tab)) return;
     const next = tab === PROGRAM_TABS[0] ? '' : tab;
-    if (next !== this.programTab) this.programArea = '';
+    if (next !== this.programTab) { this.programArea = ''; this.programItem = next && item ? String(item) : ''; }
     this.programTab = next;
     this.syncUrl();
+  },
+  // A figure's selected node follows in place without adding a history entry,
+  // matching how other linked-swiper views stamp &item=.
+  setProgramItem(item = ''){
+    const next = String(item || '');
+    if (next === this.programItem) return;
+    this.programItem = next;
+    if (this.view !== 'program') return;
+    const restoring = this._restoring;
+    this._restoring = true;
+    try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
   // An area picked on the Areas tab, or '' for every area: stamped, so Back
   // clears it.
