@@ -219,15 +219,15 @@ with tempfile.TemporaryDirectory() as tmp:
     root = pathlib.Path(tmp)
     hub = root / 'web-tools/main'; hub.mkdir(parents=True)
     registry = root / 'web-tools-private/main'; registry.mkdir(parents=True)
-    for p, remote in [(hub, 'https://github.com/mehrlander/web-tools.git'),
-                      (registry, 'https://github.com/mehrlander/web-tools-private.git')]:
+    for p, remote in [(hub, 'https://github.com/example/web-tools.git'),
+                      (registry, 'https://github.com/example/web-tools-private.git')]:
         subprocess.run(['git', 'init', '-q', str(p)], check=True)
         subprocess.run(['git', '-C', str(p), 'remote', 'add', 'origin', remote], check=True)
     m.ROOT = hub
     with patch.object(m.Path, 'cwd', return_value=hub):
-        assert m.checkout() == registry
+        assert m.checkout('example/web-tools-private') == registry
         subprocess.run(['git', '-C', str(registry), 'remote', 'set-url', 'origin', 'https://github.com/other/web-tools-private.git'], check=True)
-        assert m.checkout() is None, 'a repository with the same basename belongs to somebody else'
+        assert m.checkout('example/web-tools-private') is None, 'a repository with the same basename belongs to somebody else'
 `], { cwd: repoRoot, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });
