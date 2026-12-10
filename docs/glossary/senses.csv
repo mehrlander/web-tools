@@ -8,6 +8,7 @@ closing state,reply,conversation,"the one marked line that ends a reply and says
 form,page,content,"the standard way to show one type of object or to ask for one kind of answer, so that a reader recognizes it before reading the content",docs/forms/README.md,current,
 form,plain,general,"the shape or kind of something, or a paper or web form to fill in",,current,
 gate,registry,registries,a test that fails when a registry and the repository disagree,docs/registries.md,current,
+harness,assistant,environment,"the software that runs a model as an assistant: what enters a session, the tools it runs, the hooks and gates on its actions, what it keeps, and its interface to the user",docs/environment/README.md,current,
 inquiry,plain,general,"a question being looked into, as research pursues one",,current,
 inquiry,tracker,constellation,"a question several sessions hold positions on, recorded at tracker/inquiries/<id>.md with the session that leads it",skills/inquiries/SKILL.md,current,
 list,lists-view,lists,"a JSON file under web-tools-private's lists/ that the Lists view reads and writes",lib/kits/lists.js,current,

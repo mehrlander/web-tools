@@ -140,4 +140,4 @@ Skill and agent descriptions consume context even when their full contents are n
 
 `claude plugin details <plugin>` reports the plugin inventory and two cost estimates: **always-on** (listing text in every session: skill and agent descriptions, command names) and **on-invoke** (context added when a component runs).
 
-Measured 2026-09-27: `portable`, carrying every skill, costs about 10,400 always-on tokens, against about 3,700 for the two plugins it replaced.
+The last measurement of the `portable` plugin's always-on cost is the `plugin-always-on-cost` row of [`docs/harness-limits.csv`](../harness-limits.csv), listed under Limits in the Map view's [Tools](https://mehrlander.github.io/web-tools/app/?view=map&tab=tools) tab.
