@@ -130,6 +130,8 @@ test('a session finding matches the full record location, not just the id', () =
 });
 
 test('the notes store loads for every pane that shows findings', () => {
-  for (const tab of ['repos', 'branches', 'sessions', 'lists']) assert.equal(data.paneNeeds(tab).notes, true, tab);
+  for (const tab of ['repos', 'branches', 'sessions']) assert.equal(data.paneNeeds(tab).notes, true, tab);
   assert.equal(data.paneNeeds('stage').notes, false);
+  // The Lists view reads its own copy (lists-view.js), so the estate does not.
+  assert.equal(data.paneNeeds('lists').notes, false);
 });
