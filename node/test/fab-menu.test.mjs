@@ -404,7 +404,7 @@ test('the press it consumed does not eat the NEXT ordinary tap', async () => {
   assert.equal(d._lpFired, false, 'a fresh press starts unspent');
   d._clearLongPress();
   d.onUp({});
-  assert.equal(d.radial, true, 'so the next tap still opens the ring');
+  assert.equal(d.tapWait, true, 'so the next tap still counts as a tap');
   d.tap(null);
   assert.equal(d.open, true, 'and a second tap the drawer');
 });
@@ -724,12 +724,12 @@ test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap 
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
   await tick(2);
-  assert.equal(d.radial, true, 'a left tap opens the ring');
+  assert.equal(d.tapWait, true, 'a left tap waits to open the ring');
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
   await tick(2);
-  assert.equal(d.open, true, 'and a second the drawer');
-  assert.equal(d.radial, false, 'the ring the first tap opened is put away');
+  assert.equal(d.open, true, 'and a second opens the drawer');
+  assert.equal(d.radial, false, 'with the ring never opened');
 });
 
 // ── The touch guard, and what it must not cancel ─────────────────────────────

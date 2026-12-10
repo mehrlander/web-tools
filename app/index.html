@@ -7464,6 +7464,7 @@ function app(){ return {
 
   parseUrl(){
     const p = new URLSearchParams(location.search);
+    const viewOn = this.appQueryOn(new URLSearchParams(location.search));
     // `app` joins the gate because it is a route key that names no repo and no
     // view: `?app=budget-drs` is a complete address and would otherwise parse
     // to null and land on the estate.
@@ -7504,9 +7505,11 @@ function app(){ return {
              // `?app=` names its own route, so it implies view=app: the dispatch
              // in routeFromUrl keys on url.view, and a short address that named
              // no view would find no row to open and fall through to the estate.
-             view: p.get('view') || (p.has('app') ? 'app' : null),
+             // `app` wins over a `view` beside it, which is the view's own
+             // (appQueryOn) rather than the shell's.
+             view: p.has('app') ? 'app' : p.get('view') || null,
              path: p.get('path') || '',
-             app: p.get('app') || '', on: p.get('on') || '',
+             app: p.get('app') || '', on: p.get('on') || viewOn,
              project: p.get('project') || '', tab: p.get('tab') || '', group: p.get('group') || '',
              // The Branches takeover and deck, read here so a routed address
              // (Back, a dropped link) reseeds them as a cold load does.
@@ -9930,7 +9933,7 @@ function app(){ return {
     const route = r.search ? r.search.replace(/^\?/, '') : '';
     this._subjectRoute = route;
     const kept = String(location.hash || '').replace(/^#/, '').split('&')
-      .filter(seg => seg && this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]));
+      .filter(seg => seg && (this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]) || this.LOOK_FRAGMENT_KEYS.includes(seg.split('=')[0])));
     const body = kept.concat(route ? [route] : []).join('&');
     const next = location.pathname + location.search + (body ? '#' + body : '');
     if (next === location.pathname + location.search + location.hash) return;
@@ -9983,7 +9986,7 @@ function app(){ return {
     // link that belonged to budget-drs. The shell's own fragment keys are the
     // exception and survive, since a stage link is not any view's.
     const kept = String(location.hash || '').replace(/^#/, '').split('&')
-      .filter(seg => seg && this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]));
+      .filter(seg => seg && (this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]) || this.LOOK_FRAGMENT_KEYS.includes(seg.split('=')[0])));
     const body = kept.concat(v && v.query ? [v.query] : []).join('&');
     this._nextHash = body ? '#' + body : '';
     this.syncUrl();
@@ -10107,6 +10110,28 @@ function app(){ return {
   // "the fragment is the subject's". They are the stage link's, and they travel
   // as one unit; see StageLink.read.
   SHELL_FRAGMENT_KEYS: ['stage', 'prompts', 'mode'],
+  // A WALKTHROUGH'S KEYS ARE THE ADDRESS'S, NOT THE VIEW'S (lib/kits/look.js,
+  // its KEYS and stop=). Handed to the view as its query they reached the
+  // framed page, and a walkthrough moving from one stop to the next changed
+  // stop=, so the view's query, so the frame's src, and reloaded the framed
+  // page at every step. Left out of the view's params, and kept in the
+  // fragment wherever the view rewrites it (goAppView, onSubjectRoute), so a
+  // reload resumes at the stop.
+  LOOK_FRAGMENT_KEYS: ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look', 'stop'],
+  // A VIEW'S KEYS WRITTEN IN THE QUERY BESIDE ?app=, as a hand-made link
+  // writes them: ?app=budget-drs&view=session&tab=bills. Read as the shell's,
+  // `view=session` named no view of the shell's, and the address opened the
+  // Overview instead of budget-drs (the owner's iPhone, 2026-12-10). Beside
+  // ?app=, the shell opens the app view, so every key it would otherwise
+  // stamp, other than the app route's own and the browsed `ref`, is the
+  // view's, and rides as the view's ?on= fallback. The fragment, where the
+  // stamp writes a view's params, still comes first (UrlParams.subject).
+  appQueryOn(p){
+    if (!p.has('app')) return '';
+    const own = ['app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon', 'ref'];
+    return [...p].filter(([k]) => this.VIEW_KEYS.includes(k) && !own.includes(k))
+      .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+  },
   //
   // Takes the PARSED url rather than reading `location`, and that is not a
   // style choice. parseUrl() snapshots the address at boot; by the time this
@@ -10119,7 +10144,7 @@ function app(){ return {
   // is still read live and only the fallback is threaded.
   subjectParamsFor(u){
     if (!window.UrlParams) return '';
-    return window.UrlParams.subject(this.SHELL_FRAGMENT_KEYS, {
+    return window.UrlParams.subject(this.SHELL_FRAGMENT_KEYS.concat(this.LOOK_FRAGMENT_KEYS), {
       hash: location.hash,
       search: u && u.on ? '?on=' + encodeURIComponent(u.on) : '',
     });
@@ -10169,7 +10194,13 @@ function app(){ return {
     const ref = at ? '@' + (v.branch && at === v.ref ? v.branch + '@' : '') + at : '';
     // v.query only. A live subjectParams read here would hand the NEXT app view
     // the fragment belonging to the one before it.
-    const q = v.query || '';
+    // Without a walkthrough's keys, from any caller: a kit in the frame would
+    // run the walkthrough beside the app's own. The list is LOOK_FRAGMENT_KEYS,
+    // written out because this method is also run detached from the app
+    // (node/test/app-view-inherit.test.mjs); app-look-address.test.mjs holds
+    // the two equal.
+    const LOOK = ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look', 'stop'];
+    const q = (v.query || '').split('&').filter(seg => seg && !LOOK.includes(seg.split('=')[0])).join('&');
     // THE SELECTION TRAVELS WHOLE (docs/loader.md, "The selection"): every
     // entry the link asked for, path entries included, rides to the view's
     // renderer as refs=. The web-tools repository entry rides as ?lib=, which
