@@ -76,22 +76,27 @@ test('the take grid carries Capture and runs it onto the clipboard', async () =>
   assert.match(fab.outMsg, /^Copied a \d+K capture$/, 'reported on the shared output line');
 });
 
-// Region is the one take scoped to a PART of the page: it arms Peek on its
-// Render reading rather than copying anything itself, so the row is held to
-// naming what a pick becomes and the run to opening the kit on that reading.
-test('the take grid carries Region, which arms Peek on its Render reading', async () => {
+// The takes scoped to a PART of the page are Peek's verbs on the picked
+// element: Copy page copies Peek.wrap(el), the string the Render reading
+// proves, and PNG previews the renderer's image of it.
+test('Peek opens with two verbs on the picked element: Copy page and PNG', async () => {
   const open = [...fab.takeGroups].find(g => g.kind === 'Open');
-  const region = [...open.items].find(i => i.key === 'region');
-  assert.ok(region, 'Region rides the Open group');
-  assert.match(region.desc, /renders alone/, 'the row says what the copy becomes');
+  assert.equal([...open.items].some(i => i.key === 'region'), false, 'no Region take in the Open group');
   const calls = [];
-  window.Peek = { enabled: false, enable: (o) => calls.push(o), disable: () => {} };
-  await fab.runTake('region');
+  window.Peek = { enabled: false, enable: (o) => calls.push(o), disable: () => {}, wrap: (el) => '<!doctype html><p>' + el.tagName + '</p>' };
+  await fab.openPeek();
   assert.equal(calls.length, 1, 'Peek was armed once');
-  assert.equal(calls[0].view, 'render', 'on the Render reading');
   assert.equal(calls[0].doc, window.document, 'aimed at this document outside a toss');
-  assert.match(fab.outMsg, /^Region:/, 'reported on the shared output line');
+  assert.deepEqual([...calls[0].verbs].map(v => v.label), ['Copy page', 'PNG']);
   assert.equal(fab.open, false, 'the drawer closes so the page can be tapped');
+  let copied = '';
+  const priorIo = window.io;
+  window.io = { copy: async (t) => { copied = t; } };
+  try {
+    const msg = await calls[0].verbs[0].run(window.document.body);
+    assert.equal(copied, '<!doctype html><p>BODY</p>', 'Copy page takes the wrapped element');
+    assert.equal(msg, 'Copied');
+  } finally { window.io = priorIo; }
 });
 
 test('one Take browser shows small HTML immediately and loads costly outputs in place', async () => {
@@ -169,7 +174,7 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
     assert.deepEqual(['Copy', 'Open', 'Image', 'Save'].map(group =>
       fab.takeDeckItems.some(a => a.group === group)), [true, true, true, true]);
     assert.equal(fab.takeDeckItems.some(a => a.key === 'region' || a.key === 'shot-region'), false,
-      'pickers stay in the Take grid instead of masquerading as readable slides');
+      'the region pickers are Peek\'s verbs, not readable slides');
     assert.equal(fab.takeDeckItems.some(a => a.kind === 'page'), false,
       'page actions run on the page and do not become deck slides');
     assert.equal(handle.options.slideScroll, false, 'the raw content owns its vertical scroll');
@@ -270,9 +275,9 @@ test('one Take browser shows small HTML immediately and loads costly outputs in 
   }
 });
 
-test('the take grid previews view, page, and picked-region DOM screenshots in the house deck', async () => {
+test('the takes preview view and page DOM screenshots in the house deck, and Peek\'s PNG verb a picked region', async () => {
   const image = [...fab.takeGroups].find(g => g.kind === 'Image');
-  assert.deepEqual([...image.items].map(i => i.key), ['shot-view', 'shot-page', 'shot-region']);
+  assert.deepEqual([...image.items].map(i => i.key), ['shot-view', 'shot-page']);
   assert.ok(image.items.every(i => /DOM|renderer|reconstructed/.test(i.desc)),
     'every image scope says this is a renderer output');
 
@@ -324,11 +329,12 @@ test('the take grid previews view, page, and picked-region DOM screenshots in th
     enable(o) { calls.push(o); this.enabled = true; },
     disable() { peekDisabled = true; this.enabled = false; },
   };
-  await fab.runTake('shot-region');
+  await fab.openPeek();
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].takeLabel, 'Preview PNG');
-  assert.equal(typeof calls[0].onTake, 'function');
-  await calls[0].onTake(window.document.body);
+  const png = [...calls[0].verbs].find(v => v.label === 'PNG');
+  assert.ok(png, 'Peek carries the PNG verb');
+  window.Peek.enabled = true;
+  await png.run(window.document.body);
   assert.equal(captures.at(-1).o.mode, 'element', 'the picker captures the chosen element');
   assert.equal(previews.at(-1).options.title, 'Selected region');
   assert.equal(peekDisabled, true, 'the picker gets out of the way before the takeover is shown');
