@@ -50,6 +50,8 @@ jobs:
           node desktop/Checks/phone-ui-checks.mjs
           node desktop/Checks/navigation-ui-checks.mjs
           node desktop/Checks/phone-usage-checks.mjs
+          node desktop/Checks/session-storage-model-checks.mjs
+          node desktop/Checks/session-storage-ui-checks.mjs
           node desktop/Checks/phone-info-checks.mjs
           node desktop/Checks/errands-ui-checks.mjs
           node desktop/Checks/computer-ui-checks.mjs
