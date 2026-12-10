@@ -2881,7 +2881,7 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // The floor panel's address (?floor=, &floor.session=; the app's
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
-const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new' };
+const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new' };
 // `&floor.at=` names the row a reload left from (fab.js _floorCarry): read
 // once on arrival, then taken out of the address.
 const floorSpecOf = (q) => {
@@ -10745,7 +10745,7 @@ function app(){ return {
   //   floor=<view>          the panel up on that view, one of its subjects
   //                         (fab.js FLOOR_SUBJECTS): new (the Pages list;
   //                         `front`, `pages`, `recent` and `renders` read the
-  //                         same), branches, calls, topics, standing
+  //                         same), branches, topics, standing
   //   floor.session=<id>    the Pages list narrowed to one claude.ai session's
   //                         work, open or merged, by its cloud id (the id
   //                         after session_ in a commit's Claude-Session trailer)
