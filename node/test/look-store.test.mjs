@@ -71,7 +71,8 @@ test('look=<id> reads the stored walkthrough with the reader\'s token and starts
     { files: { [PATH]: record(steps, 'What to look at') } });
   await loaded(w);
   await wait(40);
-  assert.equal(reads.length, 1);
+  // The dock's source line reads the registry afterwards; the record is read once.
+  assert.equal(reads.filter(r => r.path === PATH).length, 1);
   assert.deepEqual({ ...reads[0] }, { repo: 'mehrlander/web-tools-private', ref: 'main', token: 't0ken', path: PATH, cache: 'no-store' },
     'the registry on main, through the contents API, fresh');
   assert.equal(said(w), 'What to look at', 'the stored intro is a card of its own, as intro= makes it here');
