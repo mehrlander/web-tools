@@ -1,6 +1,6 @@
 # Environment
 
-The execution environments and harnesses this estate is developed in, split by concern so each page answers one question. A **harness** is the software that runs a model as an assistant: it brings files, instructions and messages into a session, runs the model's tools, constrains the model's actions with hooks and permission rules, keeps the session's transcript and files, and connects the session to the user.
+The execution environments and harnesses that web-tools and the owner's other repositories are developed in, split by concern so each page answers one question. A **harness** is the software that runs a model as an assistant. It brings files, instructions and messages into a session and runs the model's tools. It constrains the model's actions with hooks and permission rules. It keeps the session's transcript and files, and it connects the session to the user.
 
 Three tabs in the Map view's Harness area list dated facts from registries:
 

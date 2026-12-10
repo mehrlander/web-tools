@@ -140,4 +140,4 @@ Skill and agent descriptions consume context even when their full contents are n
 
 `claude plugin details <plugin>` reports the plugin inventory and two cost estimates: **always-on** (listing text in every session: skill and agent descriptions, command names) and **on-invoke** (context added when a component runs).
 
-The last measurement of the `portable` plugin's always-on cost is the `plugin-always-on-cost` row of [`docs/harness-limits.csv`](../harness-limits.csv), listed under Limits in the Map view's [Tools](https://mehrlander.github.io/web-tools/app/?view=map&tab=tools) tab.
+The `plugin-always-on-cost` row of [`docs/harness-limits.csv`](../harness-limits.csv) holds the last measurement of the `portable` plugin's always-on cost. The [Map view's Tools tab](https://mehrlander.github.io/web-tools/app/?view=map&tab=tools) shows that row under Limits.
