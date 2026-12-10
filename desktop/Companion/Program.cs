@@ -182,7 +182,6 @@ var assets = new Dictionary<string, (string File, string Type)> {
     ["/phone-usage.css"] = ("phone-usage.css", "text/css; charset=utf-8"),
     ["/session-storage-model.js"] = ("session-storage-model.js", "text/javascript; charset=utf-8"),
     ["/session-storage.js"] = ("session-storage.js", "text/javascript; charset=utf-8"),
-    ["/session-storage.css"] = ("session-storage.css", "text/css; charset=utf-8"),
     ["/phone-ui.css"] = ("phone-ui.css", "text/css; charset=utf-8"),
     ["/computer.js"] = ("computer.js", "text/javascript; charset=utf-8"),
     ["/devices.js"] = ("devices.js", "text/javascript; charset=utf-8"),
