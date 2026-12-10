@@ -44,6 +44,8 @@ check(await request('/api/v1/repositories') === undefined && await request('/api
 check(await request('/api/v1/files/content?root=outputs&path=sample.png') === undefined
   && await request('/api/v1/files/content?root=outputs&path=sample.png','HEAD') === undefined,
   'Private file previews and downloads bypass the interface cache.');
+check(await request('/api/v1/files/content?root=outputs&path=reports%2Fsession-storage-comparison.json') === undefined,
+  'The private session-storage report bypasses the interface cache.');
 network='offline';
 check((await(await request('/?version=2')).text()).includes('Interface /'),'A saved interface can reload offline despite a cache-busting page query.');
 check((await(await request('/computer.js')).text()).includes('Interface /computer.js'),'The Computer interface can load offline.');
@@ -52,6 +54,10 @@ check((await(await request('/vendor/title-tip.js')).text()).includes('Interface 
 check((await(await request('/vendor/panel-tip.js')).text()).includes('Interface /vendor/panel-tip.js') && (await(await request('/phone-info.js')).text()).includes('Interface /phone-info.js'),'Touch metric disclosures and their shared dismissal behavior remain available offline.');
 check((await(await request('/devices.js')).text()).includes('Interface /devices.js') && (await(await request('/views.js')).text()).includes('Interface /views.js'),'The Devices interface and shared view navigation can load offline.');
 check((await(await request('/phone-usage.js')).text()).includes('Interface /phone-usage.js') && (await(await request('/phone-usage.css')).text()).includes('Interface /phone-usage.css') && (await(await request('/phone-ui.css')).text()).includes('Interface /phone-ui.css') && (await(await request('/vendor/swipe-deck.js')).text()).includes('Interface /vendor/swipe-deck.js'),'The unified Usage view, native presentation and shared swipe driver remain available offline.');
+check((await(await request('/session-storage-model.js')).text()).includes('Interface /session-storage-model.js')
+  && (await(await request('/session-storage.js')).text()).includes('Interface /session-storage.js')
+  && (await(await request('/session-storage.css')).text()).includes('Interface /session-storage.css'),
+  'The storage comparison interface remains available offline without caching its private measurements.');
 network=502;
 check((await(await request('/')).text()).includes('Interface /'),'A temporary proxy/server failure preserves access to the saved interface.');
 for (const status of [403,404]) {
