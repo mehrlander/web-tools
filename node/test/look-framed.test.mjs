@@ -138,7 +138,7 @@ test('an anchor drawn late in the frame is landed on', async () => {
   const d = fill(w.document.getElementById('view'), '<main></main>');
   w.Look.start([{ at: 'bill-row', say: 'A bill row' }], { wait: 60 });
   await wait(150);
-  assert.match(said(w), /^Not on this page: bill-row$/);
+  assert.equal(said(w), 'Looking for the bill row…', 'searching, not yet failed');
   d.querySelector('main').innerHTML = '<p data-at="bill-row">ESSB 5167</p>';
   await wait(450);
   assert.equal(said(w), 'A bill row');
@@ -148,7 +148,7 @@ test('a frame that arrives after the miss is searched once it does', async () =>
   const w = realm('<main></main>');
   w.Look.start([{ at: 'biennium-switch', say: 'found in the new frame' }], { wait: 60 });
   await wait(150);
-  assert.match(said(w), /^Not on this page/);
+  assert.match(said(w), /^Looking for /);
   const f = w.document.createElement('iframe');
   w.document.querySelector('main').append(f);
   fill(f, '<button data-at="biennium-switch">2025-27</button>');
@@ -165,7 +165,7 @@ test('a change is a cue: the look comes without waiting for the timed check', as
   const d = fill(w.document.getElementById('view'), '<main></main>');
   w.Look.start([{ at: 'late', say: 'cued' }], { wait: 60 });
   await wait(150);
-  assert.match(said(w), /^Not on this page/);
+  assert.match(said(w), /^Looking for /);
   d.querySelector('main').innerHTML = '<p data-at="late">here</p>';
   await wait(400);
   assert.equal(said(w), 'cued');
@@ -181,7 +181,7 @@ test('a frame that arrives is a cue too, and its later changes are heard', async
   w.document.querySelector('main').append(f);
   const d = fill(f, '<main></main>');
   await wait(300);
-  assert.match(said(w), /^Not on this page/, 'the frame came, the anchor not yet');
+  assert.match(said(w), /^Looking for /, 'the frame came, the anchor not yet');
   d.querySelector('main').innerHTML = '<p data-at="bill-pane">detail</p>';
   await wait(400);
   assert.equal(said(w), 'heard');
