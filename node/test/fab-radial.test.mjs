@@ -330,11 +330,11 @@ test('a circle runs its surface and puts the ring away', async () => {
     assert.equal(item(host, 'floor').getAttribute('aria-pressed'), 'true', 'pressed while the panel is up');
     item(host, 'floor').click(); await tick(2);
     assert.equal(d.bottom, '', 'pressed again, it puts the panel away');
-    d.openFloor('calls'); await tick(2); d.closeFloor(); await tick(2);
+    d.openFloor('branches'); await tick(2); d.closeFloor(); await tick(2);
     d.openRadial(); await tick(2);
     assert.equal(item(host, 'floor').getAttribute('aria-pressed'), 'false');
     item(host, 'floor').click(); await tick(2);
-    assert.equal(d.bottom, 'calls', 'and opens on the view shown last');
+    assert.equal(d.bottom, 'branches', 'and opens on the view shown last');
     d.closeFloor(); await tick(2);
     d.openRadial(); await tick(2);
     item(host, 'note').click(); await tick(2);

@@ -183,7 +183,7 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   assert.equal(p.get('floor'), 'new', 'kept by the stamp before the launcher mounts');
   assert.equal(p.get('floor.session'), ID);
 
-  const fab = { bottom: '', pagesSession: '', got: [], FLOOR_SUBJECTS: ['new', 'branches', 'calls', 'topics', 'standing'],
+  const fab = { bottom: '', pagesSession: '', got: [], FLOOR_SUBJECTS: ['new', 'branches', 'topics', 'standing'],
                 floorAddress(spec) { this.got.push(spec); this.bottom = spec.tab; this.pagesSession = spec.session; } };
   shell._fabData = () => fab;
   const calls = [];
@@ -223,4 +223,17 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   assert.ok(calls.length && calls.every(c => !/floor\.at/.test(c[1])), 'the address drops floor.at');
   p = shell.deepLinkParams(new URLSearchParams('floor=new&floor.at=k1'));
   assert.equal(p.has('floor.at'), false, 'and no stamp carries it on');
+});
+
+
+test('the shell restores retired floor Calls addresses as New with their session filter', async () => {
+  const { shell } = makeShell({ search: '?view=calls&floor=calls&floor.session=' + ID });
+  assert.deepEqual({ ...shell.floorSpec }, { tab: 'new', session: ID });
+  const p = shell.deepLinkParams(new URLSearchParams());
+  assert.equal(p.get('floor'), 'new', 'a rewritten address uses the retained floor page');
+  assert.equal(p.get('floor.session'), ID);
+  const got = [];
+  shell._fabData = () => ({ floorAddress: spec => got.push(spec), bottom: 'new', pagesSession: ID, FLOOR_SUBJECTS: ['new'] });
+  await shell.readFloorParams(new URLSearchParams('floor=calls&floor.session=' + ID));
+  assert.deepEqual(got, [{ tab: 'new', session: ID }]);
 });
