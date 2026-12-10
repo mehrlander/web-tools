@@ -311,7 +311,9 @@ test('the two sub-tab encodings, counted', () => {
   // 62 to 63 on 2026-12-08: the Map's Overview took Structure.
   // 63 to 64 on 2026-12-09: the Map's Reach took Checkouts, the checkouts
   // half of Activity's Local work pane (?view=local now lands there).
-  assert.equal(params, 64, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 64 to 63 on 2026-12-10 (owner): the Program view retired its deprecated
+  // Tasks tab as the standalone tracker is deprecated.
+  assert.equal(params, 63, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

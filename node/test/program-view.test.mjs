@@ -277,12 +277,13 @@ test('the hub is read at the selected revision, and the page opens on its masthe
   assert.equal(page.querySelector('[data-program-scope]'), null, 'the scope is the Map list\'s, not repeated over the tiles');
   assert.doesNotMatch(page.querySelector('[data-program-body]').textContent, /replies and render links/);
   assert.deepEqual([...page.querySelectorAll('[data-program-tab]')].map(b => b.dataset.programTab),
-    ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress']);
+    ['areas', 'measures', 'changes', 'talk', 'progress']);
   assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Plots');
   assert.match(page.querySelector('[data-program-tab="areas"]').textContent, /Plots/, 'the first tab is labelled Plots');
   assert.ok(shown('[data-program-areas]'));
-  for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-talk]'])
+  for (const sel of ['[data-program-commits]', '[data-program-talk]'])
     assert.equal(shown(sel), false, sel + ' waits for its tab');
+  assert.equal(page.querySelector('[data-program-tasks]'), null, 'the deprecated Tasks tab is removed');
   assert.equal(page.querySelector('[data-program-measures]'), null, 'the measures mount with their tab');
 
   const areas = [...page.querySelectorAll('[data-program-area]')];
@@ -764,7 +765,7 @@ test('Programs joins commits read under several sets of paths by sha, by local d
   assert.deepEqual([none.days.length, none.count], [0, 0]);
 });
 
-test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open tasks and the notes', async () => {
+test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, and the notes', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   for (let i = 0; i < 30 && Object.values(data.registries).some(r => r.state === 'loading'); i++) await tick();
   await frame();
@@ -782,13 +783,14 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.ok(rail.classList.contains('hidden') && rail.classList.contains('@min-[60rem]:flex'), 'the panel only where the pane is wide');
   assert.equal(data.railOn, false, 'jsdom lays nothing out, so it stands as a narrow pane does');
 
-  // Three sections, each named by the tab it shortens, which its name opens.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'talk']);
-  rail.querySelector('[data-rail-tab="tasks"]').click(); await frame();
-  assert.equal(window.__app.programTab, 'tasks');
+  // Two sections, each named by the tab it shortens, which its name opens.
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'talk']);
+  assert.equal(rail.querySelector('[data-rail-tasks]'), null, 'no deprecated Tasks section in the side panel');
+  rail.querySelector('[data-rail-tab="changes"]').click(); await frame();
+  assert.equal(window.__app.programTab, 'changes');
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the tasks and talk leave');
-  assert.ok(['[data-rail-tasks]', '[data-rail-talk]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
+  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the talk leaves');
+  assert.ok(rail.querySelector('[data-rail-talk]').classList.contains('max-h-[32%]'));
 
   // The commits: both reads joined over the heat grids' four weeks, a day a
   // heading in the label tier, newest first.
@@ -828,9 +830,7 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(file.getAttribute('x-blob'), 'peek(p, c.paths[0])', 'which peeks that file');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
-  // The tasks, in progress first, and the talk threads on the charter, as their tabs list them.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['in-progress Draft the page', 'backlog A']);
-  assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
+  // The talk threads on the charter, as the Talk tab lists them.
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
   assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
   assert.deepEqual(unexpected(), []);
@@ -868,8 +868,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
     'its commits, as its heat grid counts them');
   assert.ok([...rail.querySelectorAll('[data-rail-commit]')].every(r => r.dataset.areas.split('|').includes('Forms')));
   assert.equal(rail.querySelector('[data-rail-head] .tabular-nums').textContent, String(forms3.count));
-  assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the tasks name no file, so they stay whole');
-  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'and so do the talk threads');
+  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads stay whole');
 
   rail.querySelector('[data-rail-clear]').click(); await frame();
   assert.deepEqual(picks.at(-1), '', 'the chip\'s cross clears it');
@@ -940,14 +939,14 @@ test('a picked area rides the address on the Areas tab: a link reopens it, Back 
   assert.equal(shell.deepLinkParams(new URLSearchParams(location.search)).has('area'), false, 'and rides no other view');
 });
 
-test('each tab carries its count as a badge, and the tabs hold the changes, tasks, talk and measures', async () => {
+test('each tab carries its count as a badge, and the tabs hold the changes, talk and measures', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   assert.equal(page.querySelector('[data-program-marks], [data-program-mark]'), null, 'no row of counts apart from the tabs');
   const badges = Object.fromEntries([...page.querySelectorAll('[data-program-tab]')].map(b => {
     const n = b.querySelector('[data-program-badge]');
     return [b.dataset.programTab, n && n.style.display !== 'none' ? n.textContent.trim() : null];
   }));
-  assert.equal(badges.tasks, '2', 'the open tasks');
+  assert.equal(badges.tasks, undefined, 'no Tasks tab');
   assert.equal(badges.changes, data.recent(p) ? String(data.recent(p)) : null, 'the commits of the last fortnight, none drawn at nought');
   assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
@@ -970,15 +969,6 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   const reads = asked.filter(a => a.file.startsWith('commits?') && !new URLSearchParams(a.file.slice(8)).get('since'));
   assert.ok(reads.length && reads.every(a => a.repo === hub && new URLSearchParams(a.file.slice(8)).get('per_page') === '5'),
     'the Changes tab reads five a watched path');
-
-  page.querySelector('[data-program-tab="tasks"]').click(); await frame();
-  assert.equal(window.__app.programTab, 'tasks');
-  assert.ok(shown('[data-program-tasks]'));
-  assert.equal(shown('[data-program-commits]'), false);
-  const tasks = [...page.querySelectorAll('[data-program-task]')];
-  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, in progress first');
-  assert.deepEqual(tasks.map(t => t.dataset.status), ['in-progress', 'backlog']);
-  assert.deepEqual([...data.taskRows(p).map(t => t.path)], ['tracker/tasks/e.md', 'tracker/tasks/a.md']);
 
   page.querySelector('[data-program-tab="talk"]').click(); await frame();
   assert.ok(shown('[data-program-talk]'));
@@ -1003,6 +993,10 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   await frame();
   const m = page.querySelector('[data-program-measures] [data-program-measure="closings.json"]');
   assert.ok(m, 'the measures draw in their tab');
+  assert.equal(m.querySelector('[data-measure-title]').textContent, 'How do assistant turns close?', 'a plain question leads the measure');
+  assert.equal(m.querySelector('[data-measure-source]').textContent, 'closings.json', 'the file name sits in the subtle source line');
+  assert.match(m.querySelector('[data-measure-means]').textContent, /the share of Open falls/, 'working means comes from the charter table');
+  assert.equal(m.querySelector('[data-measure-series-label]').textContent, 'Weekly share of recorded turn closings');
   assert.equal(data.measureState(p.measures[0]), 'ok');
   assert.equal(data.measureWeeks(p.measures[0]).length, 2, 'one column per week');
   assert.equal(data.measureMarkOf(p.measures[0]), 'ok', 'the summary\'s lead category is marked');
@@ -1156,10 +1150,9 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   await frame();
 });
 
-test('a cross-repo tracker and a panel repo read from the named repository', async () => {
+test('a panel repo reads from the named repository and readBoard parses a board directly', async () => {
   const cross = {
     key: hub + ':cross', repo: hub, ref: 'codex/program-preview', name: 'surfacing', label: 'Cross',
-    root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'example/private-repo:tracker/board.md' },
     areas: [{ name: 'Trackers', icon: 'ph-kanban', panels: [{ kind: 'breakdown', repo: 'example/private-repo',
       registry: 'tracker/board.csv', by: 'status', only: ['in-progress', 'backlog'], labels: {}, icons: {}, where: {},
       sig: '{"kind":"breakdown","repo":"example/private-repo","registry":"tracker/board.csv","by":"status"}' }] }],
@@ -1172,14 +1165,14 @@ test('a cross-repo tracker and a panel repo read from the named repository', asy
     return origGet.call(this, file, opts);
   };
   try {
-    assert.equal(data.trackerUrl(cross), 'https://github.com/example/private-repo/blob/main/tracker/board.md');
     await data.loadPanels(cross, true);
     await tick(3);
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).state, 'ok');
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).total, 1);
-    data.boardOf(cross);
-    await tick(3);
-    assert.deepEqual(JSON.parse(JSON.stringify(data.taskRows(cross).map(t => [t.repo, t.path]))), [['example/private-repo', 'tracker/tasks/x.md']]);
+    const board = await window.Programs.readBoard('example/private-repo', 'main', 'tracker/board.csv', window.TOKEN);
+    assert.equal(board.byProject.surfacing, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(board.openByProject.surfacing.map(t => [t.repo, t.path]))),
+      [['example/private-repo', 'tracker/tasks/x.md']]);
   } finally {
     window.GH.prototype.get = origGet;
   }
@@ -1196,8 +1189,12 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
       rows: [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']] },
     summary: { columns: ['Day', 'Median test files', 'Full runs', 'Passed', 'Failed'] } } };
   const v = data.measureView(m), plain = x => JSON.parse(JSON.stringify(x));
+  assert.equal(v.kind, 'categorical');
   assert.deepEqual(plain(v.cats.map(c => c.key)), ['passed', 'failed']);
   assert.equal(v.unit, 'full runs');
+  assert.equal(data.measureTitle(data.page, m), "Do main's full test runs pass, and how fast are they?");
+  assert.equal(data.measureSeriesLabel(m), 'Weekly pass share of full test runs on main');
+  assert.equal(data.measureDailyLabel(m), 'Daily suite medians');
   assert.equal(data.measureMarkOf(m), 'passed');
   assert.deepEqual(plain(data.measureWeeks(m).map(w => w.n)), [4], 'runs count by week, both days in one');
   assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
@@ -1207,6 +1204,68 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   assert.equal(data.measureDayLast(m, 'wall_s'), '200');
   assert.deepEqual(plain(v.latest.rows), [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']]);
   delete data.measureData[m]; delete data.measureValue[m];
+});
+
+test('a weekly rate measure and a file snapshot measure draw their shapes with filters, tooltips and metadata', async () => {
+  const rateM = 'owner/private@background:state/landings.json';
+  const snapM = 'owner/private@background:state/vendored.json';
+  const prevPeek = window.SourcePeek;
+  window.SourcePeek = { addr: (repo, ref, p) => `${repo}@${ref}:${p}` };
+  try {
+  data.measureData[rateM] = { state: 'ok', authed: true, data: {
+    generated: '2026-12-08T00:00:00Z',
+    weeks: [
+      { week: '2026-11-23', sessions: 20, opens: 5, asks: 10, messages: 30 },
+      { week: '2026-12-07', sessions: 4, opens: 0, asks: 1, messages: 4 },
+    ],
+    summary: { columns: ['Week of', 'Sessions', 'Open on landing', 'Open, share', 'Ask at any point', 'Ask, share'] },
+    caveats: ['The current week is partial.'],
+  } };
+  data.measureData[snapM] = { state: 'ok', authed: true, data: {
+    checked_at: '2026-12-08T12:00:00Z',
+    question: 'Do copied skills still match home?',
+    working_means: 'Every copy stays in sync with its upstream source',
+    summary: { files: 3, copies_edited: 1, copies_missing: 0, sources_ahead: 1, sources_missing: 0, unreadable: 0, lists_stale: 0 },
+    files: [
+      { copy: 'owner/wt:a.py', source: 'owner/home:a.py', copy_state: 'ok', source_state: 'ok' },
+      { copy: 'owner/wt:b.md', source: 'owner/home:b.md', copy_state: 'edited', source_state: 'ahead' },
+      { copy: 'owner/wt:c.md', source: 'owner/home:c.md', copy_state: 'ok', source_state: 'ok' },
+    ],
+  } };
+
+  const rv = data.measureView(rateM), plain = x => JSON.parse(JSON.stringify(x));
+  assert.equal(rv.kind, 'rate');
+  assert.deepEqual(plain(rv.cats.map(c => [c.key, c.label])), [['opens', 'Open on landing'], ['asks', 'Ask at any point']]);
+  const rWeeks = data.measureWeeks(rateM);
+  assert.equal(rWeeks.length, 3, 'missing intermediate week kept as a gap');
+  assert.deepEqual([rWeeks[0].share, rWeeks[1].share, rWeeks[2].share], ['25%', '', '0%']);
+  assert.equal(rWeeks[0].segs.length, 1, 'rate bars draw only the marked rate segment rather than stacking overlapping rates');
+  assert.equal(rWeeks[2].partial, true, 'last week marked partial from caveat');
+  assert.deepEqual(plain(data.tileWeeks(rateM).map(w => w.week)), ['2026-11-23', '2026-11-30', '2026-12-07']);
+  assert.equal(data.markedPct(rateM, rWeeks[0]), 25);
+  assert.equal(data.measureTip(rateM, rWeeks[2]).rows.length, 2, 'hovering a 0% week still lists both rate series');
+  data.measureMark[rateM] = 'asks';
+  assert.equal(data.measureWeeks(rateM)[0].share, '50%');
+
+  const sv = data.measureView(snapM);
+  assert.equal(sv.kind, 'snapshot');
+  assert.equal(sv.generatedVerb, 'checked');
+  assert.equal(data.measureTitle(data.page, snapM), 'Do copied skills still match home?');
+  assert.equal(data.measureMeans(data.page, snapM), 'Every copy stays in sync with its upstream source');
+  assert.equal(sv.snapshot.inSync, 2);
+  assert.equal(sv.snapshot.drifted, 1);
+  assert.equal(data.measureSnapshotFilterOf(snapM), 'drifted', 'defaults to out-of-sync files when any exist');
+  assert.deepEqual(plain(data.measureSnapshotRows(snapM).map(r => r.copyLabel)), ['wt:b.md']);
+  assert.equal(data.measureSnapshotRows(snapM)[0].copyPeek, 'owner/wt@main:b.md');
+  data.measureFilter[snapM] = 'all';
+  assert.deepEqual(plain(data.measureSnapshotRows(snapM).map(r => r.copyLabel)), ['wt:b.md', 'wt:a.py', 'wt:c.md'], 'drifted rows stay first');
+  assert.deepEqual(plain(data.measureSnapshotFilters(snapM).map(f => [f.key, f.n])), [['drifted', 1], ['in_sync', 2], ['all', 3]]);
+  } finally {
+    if (prevPeek === undefined) delete window.SourcePeek;
+    else window.SourcePeek = prevPeek;
+    delete data.measureData[rateM]; delete data.measureMark[rateM];
+    delete data.measureData[snapM]; delete data.measureFilter[snapM];
+  }
 });
 
 // A figure tab (programs[].figures): parsed with the declaration, a tab of its
