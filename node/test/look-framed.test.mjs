@@ -234,10 +234,10 @@ test('look-link.py save takes an app view\'s anchors on trust, since they are in
     '--session', 'abcdef12', '--dry-run'], { cwd: repoRoot, input: steps, encoding: 'utf8' });
   const app = save('app/?app=budget-drs#view=session&tab=bills');
   assert.equal(app.status, 0, app.stderr);
-  assert.match(app.stderr, /anchors are in the page it frames/);
+  assert.match(app.stderr, /targets rendered content, so its anchor is unchecked here/);
   const shell = save('app/?view=map');
-  assert.equal(shell.status, 1, 'the app\'s own views are still checked');
-  assert.match(shell.stderr, /'biennium-switch' is not an anchor on this page/);
+  assert.equal(shell.status, 2, 'the app\'s own views are still checked');
+  assert.match(shell.stderr, /'biennium-switch' is not an anchor on app\/\?view=map/);
 });
 
 // ── one dock per walkthrough ───────────────────────────────────────────────
