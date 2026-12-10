@@ -2882,10 +2882,13 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
 const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new' };
+// `&floor.at=` names the row a reload left from (fab.js _floorCarry): read
+// once on arrival, then taken out of the address.
 const floorSpecOf = (q) => {
   const raw = (q.get('floor') || '').trim(), session = (q.get('floor.session') || '').trim();
   const tab = FLOOR_ALIAS[raw] || raw || (session ? 'new' : '');
-  return { tab, session: tab ? session : '' };
+  const at = tab ? (q.get('floor.at') || '').trim() : '';
+  return { tab, session: tab ? session : '', ...(at ? { at } : {}) };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
@@ -10769,6 +10772,14 @@ function app(){ return {
       if (!await waitFor(() => typeof this._fabData()?.floorAddress === 'function', 15000)) return;
       this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
+    if (spec.at) {
+      this.floorSpec = { tab: spec.tab, session: spec.session };
+      try {
+        const u = new URL(location.href);
+        u.searchParams.delete('floor.at');
+        history.replaceState(history.state, '', u.pathname + (u.search ? u.search.replace(/%2F/gi, '/') : '') + u.hash);
+      } catch {}
+    }
     this.floorMoved();
   },
   // The launcher's report that its panel or filter moved (fab.js _floorTell).
@@ -10791,6 +10802,7 @@ function app(){ return {
     const f = this.floorSpec || {};
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
+    p.delete('floor.at');
     return p;
   },
 
