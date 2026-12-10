@@ -3194,8 +3194,8 @@ function app(){ return {
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
-  // ('' the default, all, unheld), in (a repo) and watch (a program).
-  docsPicks: { held: '', in: '', watch: '' },
+  // ('' the default, all, unheld), in (a repo), watch (a program) and author.
+  docsPicks: { held: '', in: '', watch: '', author: '' },
   docsCount: 0,   // held documents; the Docs entry's badge
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
@@ -7253,7 +7253,7 @@ function app(){ return {
           return this.goDocs(u.tab);
         }
         this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
-                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } });
+                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch, author: u.author || '' } });
       },
       stamp(p){
         if (DOCS_SECTIONS.includes(this.docsTab)) {
@@ -7265,7 +7265,7 @@ function app(){ return {
         if (this.docsGroup) p.set('group', this.docsGroup);
         if (this.docsCall) p.set('item', this.docsCall);
         if (this.docsSession) p.set('session', this.docsSession);
-        for (const k of ['held', 'in', 'watch']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
+        for (const k of ['held', 'in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
@@ -7532,7 +7532,7 @@ function app(){ return {
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
              subject: p.get('subject') || '',
-             held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '',
+             held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '', author: p.get('author') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
              item: p.get('item') || '', itemtab: p.get('itemtab') || '', at: p.get('at') || '', call: p.get('call') || '',
@@ -8316,6 +8316,7 @@ function app(){ return {
       if (h !== undefined) picks.held = ['all', 'unheld'].includes(h) ? h : '';
       if (opts.picks.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(opts.picks.in) ? opts.picks.in : '';
       if (opts.picks.watch !== undefined) picks.watch = String(opts.picks.watch || '');
+      if (opts.picks.author !== undefined) picks.author = Object.keys(window.AssistantMark?.LABEL || {}).includes(opts.picks.author) ? opts.picks.author : '';
     }
     const doc = opts.doc ? (opts.doc.includes(':') ? opts.doc : 'mehrlander/web-tools:' + opts.doc) : '';
     if (doc && !opts.item) opts = { ...opts, item: 'doc:' + doc };
