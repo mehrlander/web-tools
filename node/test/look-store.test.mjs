@@ -228,6 +228,16 @@ with tempfile.TemporaryDirectory() as tmp:
         assert m.checkout('example/web-tools-private') == registry
         subprocess.run(['git', '-C', str(registry), 'remote', 'set-url', 'origin', 'https://github.com/other/web-tools-private.git'], check=True)
         assert m.checkout('example/web-tools-private') is None, 'a repository with the same basename belongs to somebody else'
+    # A cloud worktree can live outside the workspace's container layout.
+    subprocess.run(['git', '-C', str(registry), 'remote', 'set-url', 'origin', 'https://github.com/example/web-tools-private.git'], check=True)
+    (hub / 'seed.txt').write_text('seed')
+    subprocess.run(['git', '-C', str(hub), 'add', 'seed.txt'], check=True)
+    subprocess.run(['git', '-C', str(hub), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'seed'], check=True)
+    scratch = root / 'scratch/task'; scratch.parent.mkdir()
+    subprocess.run(['git', '-C', str(hub), 'worktree', 'add', '-q', '-b', 'fixture-task', str(scratch)], check=True)
+    m.ROOT = scratch
+    with patch.object(m.Path, 'cwd', return_value=scratch):
+        assert m.checkout('example/web-tools-private') == registry, 'follow the common Git directory back to the workspace'
 `], { cwd: repoRoot, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 });

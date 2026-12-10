@@ -472,9 +472,21 @@ def checkout(registry=REGISTRY):
         pass  # A standalone copy still finds flat sibling clones below.
     else:
         for source in (here, Path.cwd()):
-            selected = resolve_repository(estate_root(source), name)
-            if selected:
-                candidates.append(selected)
+            roots = [estate_root(source)]
+            # Cloud task worktrees can sit in a scratch folder, far from the
+            # primary checkout and its sibling registry. Git retains that link.
+            try:
+                common = git(source, "rev-parse", "--git-common-dir", check=False).stdout.strip()
+            except (OSError, RuntimeError):
+                common = ""
+            if common:
+                common = Path(common)
+                common = common if common.is_absolute() else source / common
+                roots.append(estate_root(common.resolve().parent))
+            for root in dict.fromkeys(roots):
+                selected = resolve_repository(root, name)
+                if selected:
+                    candidates.append(selected)
     for base in (here, here.parent, Path.cwd(), Path.cwd().parent):
         try:
             kids = sorted(base.iterdir())
