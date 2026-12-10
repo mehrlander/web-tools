@@ -36,8 +36,3 @@ Qualified writing is clear and precise. No em dashes outside quotations: use col
 7. **Conditions and actions.** Write a rule as a condition and an action, with the actor as the subject. State the condition by naming the cases that meet it, and use verbs the actor performs.
    *Not:* A wake that leaves the reader nothing new gets no reply. *But:* Reply to a wake when it brings a merge, a failing check or a review comment.
    *Not:* A kit that wants Alpine reactivity gets a component wrapper. *But:* When a kit needs Alpine reactivity, wrap it in a component.
-
-## Readers
-
-8. **The outsider.** An outsider is an intelligent, interested reader new to the subject. When the owner asks to explain something for an outsider, write for that reader: define each term of art at first use, supply the context a newcomer lacks, and keep the substance rather than simplifying it away. Warren Buffett's preface to the SEC's [*A Plain English Handbook*](https://www.sec.gov/pdf/handbook.pdf) (1998) pictures a similar reader. When writing Berkshire Hathaway's annual report, he pretends he is talking to his sisters: "Though highly intelligent, they are not experts in accounting or finance."
-   *Not:* The PR merged after the critic passed. *But:* The pull request, the proposed change on GitHub, merged after the review agent found no problems.
