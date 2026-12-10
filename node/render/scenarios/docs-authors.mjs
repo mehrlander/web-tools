@@ -12,6 +12,8 @@ export default async (page) => {
     const el = document.querySelector('[x-data^="docsHeld("]');
     if (!el) throw new Error('Docs list did not mount');
     const d = window.Alpine.$data(el), repo = 'mehrlander/web-tools', other = 'mehrlander/home';
+    // A direct Docs address can mount before held() installs its API fixture.
+    d.calls = await window.UserCalls.list();
     const main = {
       'docs/code-layers.md': ['claude', 'codex'],
       'docs/APP.md': ['codex'],

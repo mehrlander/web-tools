@@ -178,7 +178,7 @@ node/render/scenarios/diff-tool-grab.mjs,"the Sources tab with both slots in Git
 node/render/scenarios/diff-tool-loaded.mjs,diff-tool in its loaded state: two versions diffed on the Diff tab,node/render/scenarios,65,driver,,no,no,no
 node/render/scenarios/diff-tool-roots.mjs,the browse panel's root list over a stubbed repo listing,node/render/scenarios,42,driver,,no,no,no
 node/render/scenarios/diff-tool-sources.mjs,the Sources tab with the normalization strip open and two prose drafts loaded,node/render/scenarios,25,driver,,no,no,no
-node/render/scenarios/docs-authors.mjs,,node/render/scenarios,96,driver,,no,no,no
+node/render/scenarios/docs-authors.mjs,,node/render/scenarios,98,driver,,no,no,no
 node/render/scenarios/docs-held-doc.mjs,,node/render/scenarios,61,driver,node/render/scenarios/docs-unified.mjs,no,no,no
 node/render/scenarios/docs-held-marks.mjs,,node/render/scenarios,105,driver,node/render/scenarios/docs-authors.mjs,no,no,no
 node/render/scenarios/docs-unified.mjs,,node/render/scenarios,51,driver,,no,no,no

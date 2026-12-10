@@ -3070,6 +3070,7 @@ function app(){ return {
   mapSeen: false,         // mount the map component lazily, on first visit
   mapTab: MAP_HOME,       // the Map view's open tab, held HERE and not in map() because the URL is the shell's to own (see goMap)
   listsTab: LISTS_HOME,   // the Lists view's open list, held here for the same reason (see goLists)
+  listsSeen: false,       // mount the Lists view's component (lists-view.js) on the first visit and keep it
   // Context's sub-address, held here for the same reason. Seeded only from an
   // address that opens Context, since the map row stamps it there alone and a
   // value armed from any other address would surface on the next visit.
@@ -8161,7 +8162,7 @@ function app(){ return {
   // the registry is read; the estate falls back to To-do for one it lacks.
   goLists(tab){
     if (tab !== undefined) this.listsTab = LISTS_TAB.test(tab) ? tab : LISTS_HOME;
-    this.estateSeen = true; this.view = 'lists'; this.syncUrl();
+    this.estateSeen = true; this.listsSeen = true; this.view = 'lists'; this.syncUrl();
   },
   // A tab tap from inside the estate, stamped so back and forward walk the
   // lists. A rename replaces the entry instead: the old key names a file that
