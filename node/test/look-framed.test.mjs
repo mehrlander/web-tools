@@ -239,3 +239,74 @@ test('look-link.py save takes an app view\'s anchors on trust, since they are in
   assert.equal(shell.status, 1, 'the app\'s own views are still checked');
   assert.match(shell.stderr, /'biennium-switch' is not an anchor on this page/);
 });
+
+// ── one dock per walkthrough ───────────────────────────────────────────────
+//
+// The app, the toss-render shell it frames and the framed page can each hold
+// a kit; on the owner's iPhone all three ran the walkthrough and drew three
+// docks (2026-12-10). The outermost kit runs it alone.
+
+// A frame with a kit of its own, in its own realm.
+function kitIn(frame, html) {
+  const d = fill(frame, html);
+  const fw = frame.contentWindow;
+  fw.TextEncoder = TextEncoder;
+  fw.TextDecoder = TextDecoder;
+  fw.GH = withBase64({});
+  fw.console.info = () => {};
+  new fw.Function(KIT)();
+  return d;
+}
+const docks = (w) => {
+  const all = [];
+  const visit = (win) => {
+    all.push(...win.document.querySelectorAll('[data-look="dock"]'));
+    for (let k = 0; k < win.frames.length; k++) visit(win.frames[k]);
+  };
+  visit(w);
+  return all;
+};
+
+test('a kit in a frame stands down while the kit above it runs the walkthrough', async () => {
+  const w = realm();
+  w.console.info = () => {};
+  const toss = kitIn(w.document.getElementById('view'), '<iframe id="frame"></iframe>');
+  const page = kitIn(toss.getElementById('frame'), '<button data-at="biennium-switch">2025-27</button>');
+  const steps = [{ at: 'biennium-switch', say: 'Biennium switch' }];
+  assert.equal(w.Look.start(steps, { wait: 60 }), true);
+  assert.equal(toss.defaultView.Look.start(steps, { wait: 60 }), false, 'the shell\'s kit stands down');
+  assert.equal(page.defaultView.Look.start(steps, { wait: 60 }), false, 'and so does the page\'s, two frames down');
+  await wait(120);
+  assert.equal(docks(w).length, 1, 'one dock');
+  assert.equal(docks(w)[0].ownerDocument, w.document, 'and it is the top window\'s');
+  assert.equal(said(w), 'Biennium switch', 'which found the anchor in the page');
+  assert.equal(w.Look.active(), true);
+  assert.equal(page.defaultView.Look.active(), false);
+});
+
+test('a kit that starts above a running one takes the walkthrough over', async () => {
+  const w = realm();
+  w.console.info = () => {};
+  const toss = kitIn(w.document.getElementById('view'), '<iframe id="frame"></iframe>');
+  const page = kitIn(toss.getElementById('frame'), '<button data-at="biennium-switch">2025-27</button>');
+  const steps = [{ at: 'biennium-switch', say: 'Biennium switch' }];
+  assert.equal(page.defaultView.Look.start(steps, { wait: 60 }), true, 'the page\'s kit came first');
+  await wait(60);
+  assert.equal(docks(w).length, 1);
+  w.Look.start(steps, { wait: 60 });
+  await wait(120);
+  assert.equal(docks(w).length, 1, 'still one dock');
+  assert.equal(docks(w)[0].ownerDocument, w.document, 'now the top window\'s');
+  assert.equal(page.defaultView.Look.active(), false, 'the page\'s kit stopped');
+});
+
+test('a framed kit with no running kit above it runs the walkthrough itself', async () => {
+  const w = realm();
+  w.console.info = () => {};
+  const page = kitIn(w.document.getElementById('view'), '<button data-at="x">x</button>');
+  assert.equal(page.defaultView.Look.start([{ at: 'x', say: 'in the frame' }], { wait: 60 }), true,
+    'a toss whose shell loaded the kit but runs no walkthrough leaves it to the page');
+  await wait(80);
+  assert.equal(docks(w).length, 1);
+  assert.equal(docks(w)[0].ownerDocument, page);
+});
