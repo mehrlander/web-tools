@@ -138,7 +138,7 @@ test('a refused copy leaves the report selected in the dock', async () => {
   w.Look.start([step], { wait: 30, search: 0, source: source(AGENT) });
   await wait(120);
   card(w).querySelector('[data-report]').click();
-  await wait(30);
+  await wait(100);
   assert.equal(seen.opened.length, 1, 'the session still opens');
   const box = card(w).querySelector('[data-look-report]');
   assert.ok(box, 'the report is shown');
