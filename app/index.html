@@ -1119,7 +1119,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
               <!-- Three targets, all single-tap. The name opens the repo. The
                    two trailing buttons open the one anchored panel with two
                    different lists: the github-logo gives GITHUB LINKS for that
-                   repo (repository, pull requests, issues, its task board,
+                   repo (repository, pull requests, issues,
                    branches, commits, actions) and the visibility marker gives
                    the REPO MENU (config, its outbox, copy link).
 
@@ -1160,10 +1160,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                        :class="r.priv === null ? 'ph-dots-three-vertical' : (r.priv ? 'ph-lock' : 'ph-globe')"></i></button>
                 </div>
                 <!-- PROJECTS, indented under their repo. A repo carrying several
-                     workspaces declares them in its manifest's `projects` field
-                     (the defining convention: a workspace running a tracker is a
-                     project; the repo root's tracker marks the repo itself and
-                     earns no row). The list rides the config cache the section
+                     workspaces declares them in its manifest's `projects` field.
+                     The list rides the config cache the section
                      already read, so these rows cost no extra fetch. A tap on the
                      name opens the repo's Files view at the workspace folder, the
                      same route a folder pin takes.
@@ -1200,22 +1198,12 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                      size larger than a Phosphor glyph in the same box, which
                      keeps a margin inside its own.
 
-                     The two trailing buttons are the repo row's pattern at
-                     project scale, and the pair is short because a workspace has
-                     exactly two destinations worth naming from out here: its
-                     FOLDER on GitHub, and its BOARD, opened here, which is the
-                     thing that makes it a project at all. Both act directly
-                     rather than opening a menu: the repo's buttons open panels
-                     because a repo has seven GitHub destinations and a set of
-                     actions to choose among, and a two-row menu would be a
-                     gesture in front of a single answer.
-
-                     GitHub FIRST, matching the repo row above it, so the
-                     github-logo column runs straight down the sidebar and the
-                     in-app action stays at the end of the row in both. It also
-                     means a project that declares no board (`tracker: false`)
-                     drops its last button rather than sliding the other one
-                     into a different column.
+                     The trailing button is the repo row's pattern at project
+                     scale: the workspace FOLDER on GitHub. It acts directly
+                     rather than opening a menu, because a one-row menu would be
+                     a gesture in front of a single answer. It sits in the repo
+                     row's github-logo column, so that column runs straight down
+                     the sidebar.
 
                      NO NEGATIVE MARGIN ANY MORE, and the reason is worth
                      keeping because it is the same measurement twice. The gap
@@ -1229,7 +1217,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                      min-h-9 they came down to for that earlier arithmetic; at
                      equal heights it is simply the sidebar's row size.
 
-                     The trailing buttons carry the REPO ROW'S OWN /30, and that
+                     The trailing button carries the REPO ROW'S OWN /30, and that
                      is now load-bearing rather than tidy. They were written at
                      /25, meaning to sit a shade below the repo's, and rendered
                      DARKER instead: this page's Tailwind browser build emits no
@@ -1258,10 +1246,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                        :data-title-tip="p.path + ' on GitHub'"
                        class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
                       <i class="ph ph-github-logo text-base leading-none"></i></a>
-                    <button x-show="p.board" @click.stop="openProjectBoard(r.repo, p)"
-                            :data-title-tip="'Task board: ' + p.board"
-                            class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-                      <i class="ph ph-list-checks text-base leading-none"></i></button>
                   </div>
                 </template>
                 </div>
@@ -1447,10 +1431,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                :data-title-tip="p.path + ' on GitHub'"
                class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
               <i class="ph ph-github-logo text-base leading-none"></i></a>
-            <button x-show="p.board" @click.stop="openProjectBoard($store.browser.repo, p)"
-                    :data-title-tip="'Task board: ' + p.board"
-                    class="wt-row-btn shrink-0 h-8 flex items-center justify-center text-base-content/30 hover:text-primary transition-colors">
-              <i class="ph ph-list-checks text-base leading-none"></i></button>
           </div>
         </template>
         </div>
@@ -1792,7 +1772,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          as the project view: the repo mark with the switcher menu, the name,
          the App launcher when a companion app is declared, GitHub link,
          and metadata badges. Below them, a tabstrip switches between Overview
-         (the README), App (live iframe), Board (root tracker), Pages (the repo's
+         (the README), App (live iframe), Pages (the repo's
          catalog), Files (file browser), and Atlas. -->
     <div x-show="view==='landing'" class="h-full flex flex-col">
       <div class="flex flex-col h-full min-h-0">
@@ -1861,10 +1841,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                     class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                     :class="landingPane==='app' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
               <i class="ph ph-app-window text-base hidden sm:inline"></i>App</button>
-            <button role="tab" x-show="repoBoardFile" @click="goLandingTab('board')" :aria-selected="landingPane==='board'"
-                    class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                    :class="landingPane==='board' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-              <i class="ph ph-list-checks text-base hidden sm:inline"></i>Board</button>
             <button role="tab" x-show="repoPagesCount > 0 || isDefaultRepo" @click="goLandingTab('pages')" :aria-selected="landingPane==='pages'"
                     class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                     :class="landingPane==='pages' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
@@ -1895,7 +1871,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           </div>
         </template>
 
-        <!-- Content Panes (Overview, Board, Pages) -->
+        <!-- Content Panes (Overview, Pages) -->
         <div x-show="landingPane!=='files' && landingPane!=='app'"
              class="grow min-h-0 overflow-y-auto px-6 pb-8 mt-4">
 
@@ -1909,73 +1885,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                      x-html="html"></article>
             <p x-show="!loading && !html" class="text-base-content/40 italic text-base py-8">
               No README found on this ref. Use the tabs above to browse files, or open the atlas.
-            </p>
-          </div>
-
-          <!-- Board: tracker board -->
-          <div x-show="landingPane==='board'">
-            <div x-show="repoBoardLoading" class="flex justify-center py-16">
-              <span class="loading loading-dots loading-md opacity-30"></span>
-            </div>
-            <div x-show="!repoBoardLoading && repoBoardTasks" class="space-y-5"
-                 data-pattern="list" data-part="list">
-              <template x-if="repoBoardTasks">
-                <div class="flex flex-wrap items-center gap-2 text-sm">
-                  <span class="badge badge-ghost" x-text="repoBoardReview().open + ' open'"></span>
-                  <span class="badge badge-warning badge-outline" x-show="repoBoardReview().awaiting"
-                        x-text="repoBoardReview().awaiting + ' awaiting someone'"></span>
-                  <span class="badge badge-ghost" x-show="repoBoardReview().stale"
-                        x-text="repoBoardReview().stale + ' quiet 3+ weeks'"></span>
-                  <span class="badge badge-ghost" x-show="repoBoardReview().untouched"
-                        x-text="repoBoardReview().untouched + ' never logged'"></span>
-                </div>
-              </template>
-              <template x-for="g in repoBoardGroups" :key="g.key">
-                <section>
-                  <button class="flex w-full items-center gap-2 py-1 text-left"
-                          @click="g.key==='done' && (repoBoardShowDone = !repoBoardShowDone)" data-part="group">
-                    <h3 class="text-sm font-semibold uppercase tracking-wide text-base-content/60"
-                        x-text="g.label"></h3>
-                    <span class="badge badge-sm badge-ghost" x-text="g.tasks.length" data-part="meta"></span>
-                    <span x-show="g.key==='done'" class="text-xs text-base-content/40"
-                          x-text="repoBoardShowDone ? 'hide' : 'show'"></span>
-                  </button>
-                  <ul x-show="g.key!=='done' || repoBoardShowDone" class="space-y-1.5">
-                    <template x-for="t in g.tasks" :key="t.file">
-                      <li class="rounded-lg px-3 py-2 hover:bg-base-200/60" data-part="item">
-                        <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                          <a href="#" @click.prevent="openRepoBoardTask(t)"
-                             class="link link-hover font-medium" x-text="t.title" data-part="title"></a>
-                          <span x-show="t.size" class="badge badge-sm badge-outline font-mono"
-                                x-text="t.size" data-part="meta"></span>
-                          <span x-show="t.session" class="font-mono text-xs text-base-content/50"
-                                x-text="t.session" data-part="meta"></span>
-                        </div>
-                        <div x-show="t.awaiting && !awaitingCall(t)" class="mt-0.5 text-sm text-warning"
-                             x-text="'awaiting: ' + t.awaiting" data-part="meta"></div>
-                        <a x-show="!!awaitingCall(t)" href="#" @click.prevent="goWaiting(awaitingCall(t))" data-board-call
-                           class="mt-0.5 inline-flex items-center gap-1 text-sm text-warning link link-hover" data-part="meta">
-                          <i class="ph ph-tray"></i><span x-text="'Your call: ' + callLabel(awaitingCall(t))"></span></a>
-                        <div x-show="t.blockedBy" class="mt-0.5 text-sm text-base-content/60"
-                             x-text="t.blockedBy" data-part="meta"></div>
-                        <div x-show="t.status!=='done'" class="mt-0.5 text-xs text-base-content/40" data-part="meta">
-                          <span x-show="t.lastActivity"
-                                x-text="boardTaskAge(t) + 'd since last log · ' + t.logEntries + (t.logEntries === 1 ? ' entry' : ' entries')"></span>
-                          <span x-show="!t.lastActivity" class="italic">no progress log</span>
-                        </div>
-                      </li>
-                    </template>
-                  </ul>
-                </section>
-              </template>
-            </div>
-            <article x-show="!repoBoardLoading && !repoBoardTasks && repoBoardHtml"
-                     @click="onRepoBoardClick($event)"
-                     class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                     x-html="repoBoardHtml"></article>
-            <p x-show="!repoBoardLoading && !repoBoardTasks && !repoBoardHtml"
-               class="text-base-content/40 italic text-base py-8">
-              No board file on this ref. Open the repo's files instead.
             </p>
           </div>
 
@@ -2061,13 +1970,10 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          Same shape as that overview on purpose (name, a few facts, the front
          door rendered), because a project is a repo-sized thing inside a repo
          and a reader arriving at one wants what they want when arriving at a
-         repo. The header's three buttons are the routes out: the workspace as
-         files, its board, its folder on GitHub. Below them a segmented pill
-         (the shared internal-tab style) switches the body among Overview,
-         Board, Pages, and Docs; the header and pills stay put while the body
-         changes, so the reader never loses which workspace they are standing
-         in. A FILE board renders as the Board pill (navigable, links resolved
-         in-app) and drops the header button; a folder board keeps the button.
+         repo. Below the header a segmented pill (the shared internal-tab
+         style) switches the body among Overview, Pages, and Docs; the header
+         and pills stay put while the body changes, so the reader never loses
+         which workspace they are standing in.
 
          Overview is the repo's landing decision one level down: an entry
          declaring a `landing` gets that page rendered live (toss-render #gh=,
@@ -2114,8 +2020,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
             <!-- The tab row, beside the masthead, every tab named.
                  Below sm a tab is its label alone, which is what lets five
                  fit a phone; the icons return from sm up. Outpost appears
-                 where the workspace declares a PowerShell outpost and Board
-                 where it has a file board. Pages is always offered, disabled
+                 where the workspace declares a PowerShell outpost. Pages is always offered, disabled
                  where the catalog claims nothing for the workspace, so the
                  place for pages is visible before there are any. Docs is a
                  mode of Files (the switch under this row), not a tab.
@@ -2131,10 +2036,6 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                 <span x-show="hubMarkSrc('docs/favicons/map/outposts.svg')" class="hidden sm:inline-block size-4 shrink-0 bg-current [mask:var(--mark)_center/contain_no-repeat]"
                       :style="markStyle(hubMarkSrc('docs/favicons/map/outposts.svg'))" aria-hidden="true"></span>
                 <i x-show="!hubMarkSrc('docs/favicons/map/outposts.svg')" class="ph ph-desktop text-base hidden sm:inline"></i>Outpost</button>
-              <button role="tab" x-show="projectBoardFile" @click="goProjectTab('board')" :aria-selected="projectTab==='board'"
-                      class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
-                      :class="projectTab==='board' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60 hover:text-base-content'">
-                <i class="ph ph-list-checks text-base hidden sm:inline"></i>Board</button>
               <button role="tab" @click="goProjectTab('pages')" :disabled="!projectPages.length" :aria-selected="projectTab==='pages'"
                       class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                       :class="projectTab==='pages' ? 'bg-base-100 text-primary shadow-sm' : projectPages.length ? 'text-base-content/60 hover:text-base-content' : 'text-base-content/25 cursor-default'">
@@ -2203,94 +2104,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                          @click="onReadmeClick($event)"
                          x-html="projectHtml"></article>
                 <p x-show="!projectLoading && !projectHtml" class="text-base-content/40 italic text-base py-8">
-                  No README in this workspace on this ref. Open its files, or its board.
-                </p>
-              </div>
-
-              <!-- Board: the tracker board rendered in-pane, its relative
-                   links resolved into the shell's viewer (onBoardClick), so a
-                   row's task file is one tap without leaving the workspace. -->
-              <div x-show="projectTab==='board'">
-                <div x-show="projectBoardLoading" class="flex justify-center py-16">
-                  <span class="loading loading-dots loading-md opacity-30"></span>
-                </div>
-
-                <!-- The typed read, when board.csv exists on this ref. -->
-                <!-- data-pattern and data-part declare this a List and name its
-                     parts (data/ui-units/codebook.md, "Declaring a pattern in
-                     markup"); nothing at runtime reads them. The review line
-                     rides inside the list element but is not an item. -->
-                <div x-show="!projectBoardLoading && projectBoardTasks" class="space-y-5"
-                     data-pattern="list" data-part="list">
-                  <!-- The review line: what a grooming pass asks before it
-                       reads any row. Each count states its own subject, so a
-                       zero reads as an answer rather than a missing number. -->
-                  <template x-if="projectBoardTasks">
-                    <div class="flex flex-wrap items-center gap-2 text-sm">
-                      <span class="badge badge-ghost" x-text="projectBoardReview().open + ' open'"></span>
-                      <span class="badge badge-warning badge-outline" x-show="projectBoardReview().awaiting"
-                            x-text="projectBoardReview().awaiting + ' awaiting someone'"></span>
-                      <span class="badge badge-ghost" x-show="projectBoardReview().stale"
-                            x-text="projectBoardReview().stale + ' quiet 3+ weeks'"></span>
-                      <span class="badge badge-ghost" x-show="projectBoardReview().untouched"
-                            x-text="projectBoardReview().untouched + ' never logged'"></span>
-                    </div>
-                  </template>
-
-                  <template x-for="g in projectBoardGroups" :key="g.key">
-                    <section>
-                      <button class="flex w-full items-center gap-2 py-1 text-left"
-                              @click="g.key==='done' && (projectBoardShowDone = !projectBoardShowDone)" data-part="group">
-                        <h3 class="text-sm font-semibold uppercase tracking-wide text-base-content/60"
-                            x-text="g.label"></h3>
-                        <span class="badge badge-sm badge-ghost" x-text="g.tasks.length" data-part="meta"></span>
-                        <span x-show="g.key==='done'" class="text-xs text-base-content/40"
-                              x-text="projectBoardShowDone ? 'hide' : 'show'"></span>
-                      </button>
-                      <ul x-show="g.key!=='done' || projectBoardShowDone" class="space-y-1.5">
-                        <template x-for="t in g.tasks" :key="t.file">
-                          <li class="rounded-lg px-3 py-2 hover:bg-base-200/60" data-part="item">
-                            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                              <a href="#" @click.prevent="openBoardTask(t)"
-                                 class="link link-hover font-medium" x-text="t.title" data-part="title"></a>
-                              <span x-show="t.size" class="badge badge-sm badge-outline font-mono"
-                                    x-text="t.size" data-part="meta"></span>
-                              <span x-show="t.session" class="font-mono text-xs text-base-content/50"
-                                    x-text="t.session" data-part="meta"></span>
-                            </div>
-                            <div x-show="t.awaiting && !awaitingCall(t)" class="mt-0.5 text-sm text-warning"
-                                 x-text="'awaiting: ' + t.awaiting" data-part="meta"></div>
-                            <!-- A task an open user call decides links to it in
-                                 Waiting, where it is answered. -->
-                            <a x-show="!!awaitingCall(t)" href="#" @click.prevent="goWaiting(awaitingCall(t))" data-board-call
-                               class="mt-0.5 inline-flex items-center gap-1 text-sm text-warning link link-hover" data-part="meta">
-                              <i class="ph ph-tray"></i><span x-text="'Your call: ' + callLabel(awaitingCall(t))"></span></a>
-                            <div x-show="t.blockedBy" class="mt-0.5 text-sm text-base-content/60"
-                                 x-text="t.blockedBy" data-part="meta"></div>
-                            <!-- Last activity is the signal board.md cannot
-                                 carry, and the one that separates a live task
-                                 from one that has only been groomed. -->
-                            <div x-show="t.status!=='done'" class="mt-0.5 text-xs text-base-content/40" data-part="meta">
-                              <span x-show="t.lastActivity"
-                                    x-text="boardTaskAge(t) + 'd since last log · ' + t.logEntries + (t.logEntries === 1 ? ' entry' : ' entries')"></span>
-                              <span x-show="!t.lastActivity" class="italic">no progress log</span>
-                            </div>
-                          </li>
-                        </template>
-                      </ul>
-                    </section>
-                  </template>
-                </div>
-
-                <!-- The markdown fallback, for a ref whose generator predates
-                     board.csv or that has not regenerated since. -->
-                <article x-show="!projectBoardLoading && !projectBoardTasks && projectBoardHtml"
-                         @click="onBoardClick($event)"
-                         class="prose prose-sm !max-w-none prose-pre:bg-base-200 prose-pre:text-base-content"
-                         x-html="projectBoardHtml"></article>
-                <p x-show="!projectBoardLoading && !projectBoardTasks && !projectBoardHtml"
-                   class="text-base-content/40 italic text-base py-8">
-                  No board file on this ref. Open the workspace's files instead.
+                  No README in this workspace on this ref. Open its files.
                 </p>
               </div>
 
@@ -3386,7 +3200,6 @@ function app(){ return {
       // An open project is repo@ref-scoped like the rest: switching the ref
       // under it re-reads whatever its open tab renders from where you now are.
       if (this.view === 'project') this.refreshProjectPane();
-      if (this.view === 'landing') this.refreshLandingPane();
     });
 
     // Estate membership needs a token to resolve, since it is read from the
@@ -5274,26 +5087,16 @@ function app(){ return {
   },
 
   // ── Projects: the workspaces a repo declares in its manifest ──────────────
-  // Rendered indented under the repo's row in the sidebar Repos index. The
-  // defining convention (docs/manifest.md): a workspace running a tracker is
-  // a project, so `projects` is declarative and generatable (home's
-  // tools/generate-tracker-registry.py syncs the field from the trackers it
-  // finds), and the sidebar reads it from the config cache already in hand
+  // Rendered indented under the repo's row in the sidebar Repos index.
+  // `projects` is declarative (docs/manifest.md), and the sidebar reads it from
+  // the config cache already in hand
   // (estateConfigs) rather than walking any tree, EXCEPT for the open repo,
   // whose live manifest wins: loadConfig has already read it at the browsed
   // ref, so inside a repo the honest list is the one on the ref you are
   // standing on, and it needs no token or cache entry to exist. Entries are
-  // bare folder paths or { path, label, tracker } objects; label defaults to
-  // the path's last segment.
-  //
-  // BOARD is derived rather than declared, because the convention that defines
-  // a project already fixes it: a workspace running a tracker is a project, and
-  // a tracker keeps its generated rollup at <workspace>/tracker/board.md
-  // (skills/tasks/SKILL.md). So the row can offer the board without the manifest
-  // saying anything, which keeps `projects` a list of paths and keeps the
-  // generator that writes it (home's tracker walk) from having to learn a
-  // second field. An entry names its own with `tracker` (a repo-root-relative
-  // board file, or a folder) and drops the button with `tracker: false`.
+  // bare folder paths or { path, label, ... } objects; label defaults to
+  // the path's last segment. A leftover `tracker` key (project boards were
+  // retired on 2026-12-09) is ignored.
   //
   // An entry's `icon` is the project's own picture: a repo-root-relative SVG
   // the repo keeps, drawn wherever the project is named (the masthead mark,
@@ -5317,12 +5120,8 @@ function app(){ return {
       const o = typeof e === 'string' ? { path: e } : e;
       if (!o || typeof o.path !== 'string' || !o.path) continue;
       const path = o.path.replace(/\/+$/, '');
-      const board = o.tracker === false ? ''
-        : (typeof o.tracker === 'string' && o.tracker
-             ? o.tracker.replace(/\/+$/, '')
-             : path + '/tracker/board.md');
       // `landing` is the repo field one level down: the workspace's own front
-      // page, repo-root-relative like `tracker`, taking the project view's
+      // page, repo-root-relative, taking the project view's
       // Overview slot ahead of the README the way a repo landing outranks the
       // overview. Junk (non-string, empty) reads as undeclared.
       const landing = (typeof o.landing === 'string' && o.landing)
@@ -5331,15 +5130,11 @@ function app(){ return {
         ? o.icon.trim().replace(/^\/+/, '') : '';
       // `inbox` is the repo field one level down: where a deposit aimed at this
       // workspace lands, in the same parseBox grammar (a bare folder is
-      // repo-root-relative like `tracker` and `landing`, `@ref:dir` names a
+      // repo-root-relative like `landing`, `@ref:dir` names a
       // branch, a full address a box in another repo). Optional, so a project
       // that declares nothing has no inbox and offers no destination.
       //
-      // DECLARED, NOT DERIVED, which is the one place this parts from `board`
-      // above, and the difference is what the field is FOR. A board is a LINK,
-      // so deriving it from the convention costs a 404 when the guess is wrong,
-      // and the convention is reliable enough to be worth it. An inbox is a
-      // WRITE TARGET: a wrong guess deposits files into a folder nothing
+      // DECLARED, NOT DERIVED, because an inbox is a WRITE TARGET: a wrong guess deposits files into a folder nothing
       // drains, and they are not missing, they are somewhere plausible. That is
       // precisely how home grew a second intake tray, from a path typed at the
       // root instead of into the declared one, invisible to its own map and
@@ -5356,7 +5151,7 @@ function app(){ return {
       // guessed path would be a write target nothing reads.
       const powershellOutpost = (typeof o.powershellOutpost === 'string' && o.powershellOutpost)
         ? o.powershellOutpost.replace(/^\/+/, '').replace(/\/+$/, '') : '';
-      out.push({ path, label: o.label || path.split('/').pop(), board, landing, icon, inbox, powershellOutpost });
+      out.push({ path, label: o.label || path.split('/').pop(), landing, icon, inbox, powershellOutpost });
     }
     return out;
   },
@@ -5493,7 +5288,7 @@ function app(){ return {
   // these properties directly instead, which is what makes picking a row in the
   // sidebar repaint the pane.
   projectPath: '',
-  projectTab: 'overview',   // 'overview' | 'app' | 'outpost' | 'board' | 'pages' | 'files' | 'docs' (Files' Docs mode)
+  projectTab: 'overview',   // 'overview' | 'app' | 'outpost' | 'pages' | 'files' | 'docs' (Files' Docs mode)
   powershellOutpostItem: '', // the PowerShell outpost view's selected file (repo path), stamped as &item=
   powershellOutpostTab: '',  // that file's tab, where a link or a click names one, stamped as &itemtab=
   projectIcons: {},         // repo@ref:file -> the project icon as a data URL ('' until read, or when the read failed)
@@ -5504,11 +5299,6 @@ function app(){ return {
   projectHtml: '',
   projectLoading: false,
   _projectKey: '',
-  projectBoardHtml: '',
-  projectBoardTasks: null,  // board.csv's rows; null = no projection on this ref
-  projectBoardShowDone: false,
-  projectBoardLoading: false,
-  _projectBoardKey: '',
   projectDocs: null,        // grouped listing; null = not loaded (or the tree read failed)
   projectDocsLoading: false,
   projectDocsQ: '',
@@ -5533,7 +5323,7 @@ function app(){ return {
     // safe guess at all. One shape either way, so a consumer need not test for
     // the key's presence.
     return found || { path: this.projectPath, label: this.projectPath.split('/').pop(),
-                      board: this.projectPath + '/tracker/board.md', landing: '', icon: '', inbox: null, powershellOutpost: '' };
+                      landing: '', icon: '', inbox: null, powershellOutpost: '' };
   },
   // The tab drawn, which is the tab asked for unless that is App or Outpost
   // and the workspace does not declare a landing or a PowerShell outpost,
@@ -5553,7 +5343,7 @@ function app(){ return {
     // App and Outpost are kept as asked even where nothing declares them yet:
     // a cold link arrives before the manifest does. projectPane draws the
     // Overview in their place until the workspace is seen to declare them.
-    this.projectTab = ['board', 'pages', 'docs', 'files', 'app', 'outpost'].includes(tab) ? tab : 'overview';
+    this.projectTab = ['pages', 'docs', 'files', 'app', 'outpost'].includes(tab) ? tab : 'overview';
     // A deep link may name what the tab is about: the outpost view reads its
     // file at mount and stamps it back as it moves, Docs opens its document,
     // and App opens the app at its route, a page query. The App tab with no
@@ -5596,14 +5386,13 @@ function app(){ return {
     return location.pathname + '?' + p.toString();
   },
   // Load what the open tab actually renders, and nothing else: the README
-  // feeds the Overview, the board feeds Board, and the docs listing feeds
+  // feeds the Overview, and the docs listing feeds
   // Docs (its tree read is the one project fetch worth deferring). Pages is a
   // derivation off the manifest already in hand; the one read it makes, a
   // route card's cached shot, is driven from its pane (loadProjectPageThumbs),
   // since a cold link opens the pane before the manifest arrives.
   refreshProjectPane(){
     if (this.projectTab === 'docs') { this.loadProjectDocs(); this.loadProjectDoc(); }
-    else if (this.projectTab === 'board') this.loadProjectBoard();
     else if (this.projectPane === 'overview') this.loadProjectReadme();
   },
   // A project's icon: the SVG its manifest entry names, read once per
@@ -5776,113 +5565,6 @@ function app(){ return {
       this.projectPageThumbs[pg.thumb] = '';
       ThumbCache.src(pg.thumb).then(url => { if (url) this.projectPageThumbs[pg.thumb] = url; }).catch(() => {});
     }
-  },
-  // ── Board: the tracker board as a navigable surface ───────────────────────
-  // The generated board.md rendered in-pane rather than as a jump out of the
-  // project view, which is the "first-class trackers" half of the project
-  // layer: the board is where a workspace says what it is doing, so it reads
-  // where the workspace reads. Only a FILE board gets the pill (the convention
-  // fixes one at <workspace>/tracker/board.md); an entry whose `tracker` names
-  // a folder keeps the header button and the old open-the-folder behavior.
-  get projectBoardFile(){
-    const b = this.project?.board;
-    return b && this.pinIsFile(b) ? b : '';
-  },
-  // board.csv is the TYPED projection, written by the same generator run as
-  // board.md (skills/tasks/SKILL.md). Reading it is what lets this pane answer
-  // questions about a tracker rather than only display it; recovering the same
-  // fields by parsing the rendered markdown would be the display-before-data
-  // inversion. The convention fixes it as a sibling of the board file. The open
-  // tags ride in a second file, board-tags.csv, which this pane does not read:
-  // nothing here selects on an undeclared key.
-  get projectBoardCsvFile(){
-    const f = this.projectBoardFile;
-    return f ? f.replace(/\.md$/, '.csv') : '';
-  },
-  async loadProjectBoard(force){
-    const s = Alpine.store('browser');
-    const file = this.projectBoardFile;
-    if (!file || !s.repo || !s.gh) return;
-    const key = s.repo + '@' + s.ref + ':' + file;
-    if (key === this._projectBoardKey && !force) return;
-    this._projectBoardKey = key;
-    this.projectBoardLoading = true;
-    this.projectBoardHtml = ''; this.projectBoardTasks = null;
-    // Projection first, markdown second. A repo whose generator predates
-    // board.csv, or one that has not regenerated since, has no projection and
-    // must still get its board, so the fallback is not a nicety: it is what
-    // lets this ship before every tracker in the estate has caught up.
-    let tasks = null;
-    try {
-      const j = await s.gh.get(this.projectBoardCsvFile);
-      const rows = window.Csv.rows(j.text);
-      // logEntries is the one numeric column, and a CSV hands back strings.
-      if (rows.length) tasks = rows.map(r => ({ ...r, logEntries: Number(r.logEntries) || 0 }));
-    } catch { /* no projection on this ref: fall through to the markdown */ }
-    if (key !== this._projectBoardKey) return;
-    if (tasks){
-      this.projectBoardTasks = tasks;
-      this.projectBoardLoading = false;
-      return;
-    }
-    let res = null;
-    try { res = await s.gh.get(file); } catch {}
-    if (key !== this._projectBoardKey) return;
-    if (res){
-      try { await loadMarked(); this.projectBoardHtml = mdHtml(res.text); }
-      catch { this.projectBoardHtml = '<pre>' + res.text.replace(/</g, '&lt;') + '</pre>'; }
-    }
-    this.projectBoardLoading = false;
-  },
-  // ── The review signals ────────────────────────────────────────────────────
-  // Derived here rather than in the generator where they are not mechanical,
-  // and read off the projection where they are. Pure getters, so the shapes
-  // are testable without a browser.
-
-  // The board's four sections, counted, empty ones dropped. Done collapses
-  // because it is the majority of every mature tracker: budget-drs is 86 of
-  // 99 rows, and a list that opens on its own history buries the eight things
-  // anyone can act on.
-  get projectBoardGroups(){
-    const t = this.projectBoardTasks;
-    if (!t) return [];
-    return [['backlog', 'On deck'], ['in-progress', 'In progress'],
-            ['blocked', 'Blocked'], ['done', 'Done']]
-      .map(([key, label]) => ({ key, label, tasks: t.filter(x => x.status === key) }))
-      .filter(g => g.tasks.length);
-  },
-  // Days since a task's newest progress-log entry. null when it has no log at
-  // all, which is a different fact from "old" and is counted separately: a
-  // task nobody has ever written a line about has not aged, it never started.
-  boardTaskAge(t, now = Date.now()){
-    const d = t?.lastActivity ? Date.parse(t.lastActivity + 'T00:00:00Z') : NaN;
-    return Number.isNaN(d) ? null : Math.floor((now - d) / 86400000);
-  },
-  // What a review pass asks first, over the OPEN set only. Counts, not names:
-  // naming the tasks is the row list's job and a summary that repeats it is
-  // noise. The 21-day line is a convention, not a measurement.
-  projectBoardReview(now = Date.now()){
-    const open = (this.projectBoardTasks || []).filter(t => t.status !== 'done');
-    return {
-      open: open.length,
-      awaiting: open.filter(t => t.awaiting).length,
-      untouched: open.filter(t => !t.lastActivity).length,
-      stale: open.filter(t => (this.boardTaskAge(t, now) ?? 0) >= 21).length,
-    };
-  },
-  // A row's task file, resolved the same way onBoardClick resolves a markdown
-  // row's href, so both paths reach the viewer identically.
-  openBoardTask(t){
-    const base = this.projectBoardFile.split('/').slice(0, -1).join('/');
-    const path = this.resolveRepoRelative(base, t?.href || '');
-    if (path) this.openFile(path);
-  },
-  // What makes the rendered board NAVIGABLE: its relative links (a row's
-  // `tasks/<id>.md`, the protocol README) resolve against the board file's
-  // folder and open in the shell's viewer instead of dangling off the pane's
-  // own URL. Absolute links (a PR, a compare) keep their default behavior.
-  onBoardClick(e){
-    this.openRelativeLink(e, this.projectBoardFile.split('/').slice(0, -1).join('/'));
   },
   // The Overview's README, on the same terms: it sits at the workspace root, so
   // its relative links resolve against the project folder. Without this a README
@@ -6106,22 +5788,9 @@ function app(){ return {
     const ref = repo === s.repo ? (s.ref || '') : '';
     return window.SourcePeek.addr(repo, ref, p.path + '/README.md') || null;
   },
-  // The three routes out of the view, all one tap: the workspace as files, its
-  // board here, its folder on GitHub (the last two are the sidebar row's own
-  // buttons, spelled out).
+  // The two routes out of the view, both one tap: the workspace as files and
+  // its folder on GitHub (the sidebar row's own button, spelled out).
   openProjectFiles(){ if (this.project) this.goProjectTab('files'); },
-  // The board, in the app: a FILE board routes to the project view's Board
-  // pill, so every board tap (estate row, repo sidebar row, header button)
-  // lands on the same rendered, navigable surface. A `tracker` naming a folder
-  // rather than a file opens the folder, openPin's rule, since a folder has no
-  // one file to render.
-  async openProjectBoard(repo, p){
-    if (!p.board) return;
-    await this.ensureBrowser(repo);
-    if (Alpine.store('browser').repo !== repo) return;
-    if (this.pinIsFile(p.board)) this.goProject(p.path, 'board');
-    else await this.openFolder(p.board);
-  },
   // The project's folder on GitHub (lib/kits/github-links.js does the encoding, so
   // a branch with slashes in its name survives). The ref follows what a tap on
   // the row itself would browse: the browsed ref for the open repo, the
@@ -6138,15 +5807,9 @@ function app(){ return {
   // Mirrored from the project view: the repo mark with the switcher menu, the name,
   // the App launcher when a companion app is declared, GitHub link, and metadata
   // badges. Below them, a tabstrip switches between Overview (the README),
-  // App (live iframe), Board (root tracker), Pages (the repo's catalog), Files,
-  // and Atlas.
-  landingTab: 'overview',   // 'overview' | 'app' | 'board' | 'pages' | 'files'
+  // App (live iframe), Pages (the repo's catalog), Files, and Atlas.
+  landingTab: 'overview',   // 'overview' | 'app' | 'pages' | 'files'
   landingAppRoute: '',      // page query for app if any
-  repoBoardTasks: null,
-  repoBoardLoading: false,
-  repoBoardHtml: '',
-  _repoBoardKey: '',
-  repoBoardShowDone: false,
 
   get isDefaultRepo(){
     const s = Alpine.store('browser');
@@ -6189,23 +5852,6 @@ function app(){ return {
     const query = this.landingAppRoute ? (this.landingAppRoute.startsWith('?') ? this.landingAppRoute : '?' + this.landingAppRoute) : '';
     return '../pages/toss-render.html#gh=' + t.repo + refSuffix + ':' + t.path + query;
   },
-  get repoBoardFile(){
-    const s = Alpine.store('browser');
-    const cfg = s.config || this.estateConfigs?.[s.repo];
-    if (cfg?.tracker === false) return '';
-    if (typeof cfg?.tracker === 'string' && cfg.tracker) return cfg.tracker;
-    return 'tracker/board.md';
-  },
-  get repoBoardTarget(){
-    const s = Alpine.store('browser'), f = this.repoBoardFile;
-    if (!f) return null;
-    const a = window.RepoAddress?.parse?.(f);
-    return a ? { repo: a.repo, ref: a.ref || 'main', path: a.path } : { repo: s.repo, ref: s.ref, path: f };
-  },
-  get repoBoardCsvFile(){
-    const f = this.repoBoardFile;
-    return f ? f.replace(/\.md$/, '.csv') : '';
-  },
   get repoPagesCount(){
     const s = Alpine.store('browser');
     if (this.isDefaultRepo) return '';
@@ -6223,94 +5869,18 @@ function app(){ return {
     return t;
   },
   goLanding(tab, item){
-    this.landingTab = ['board', 'pages', 'files', 'app'].includes(tab) ? tab : 'overview';
+    this.landingTab = ['pages', 'files', 'app'].includes(tab) ? tab : 'overview';
     if (this.landingTab === 'app') this.landingAppRoute = typeof item === 'string' ? item.replace(/^\?/, '') : '';
     this.view = 'landing';
     this.syncUrl();
-    this.refreshLandingPane();
   },
   goLandingTab(tab){
     this.landingTab = tab;
     this.syncUrl();
-    this.refreshLandingPane();
   },
   openRepoApp(route){
     this.landingAppRoute = String(route || '').replace(/^\?/, '');
     this.goLandingTab('app');
-  },
-  refreshLandingPane(){
-    if (this.landingTab === 'board') this.loadRepoBoard();
-  },
-  async loadRepoBoard(force){
-    const s = Alpine.store('browser');
-    const target = this.repoBoardTarget;
-    if (!target || !s.repo || !s.gh) return;
-    const gh = target.repo === s.repo ? s.gh
-      : (this.hasToken() ? new window.GH({ token: window.TOKEN, repo: target.repo, ref: target.ref }) : null);
-    const key = target.repo + '@' + target.ref + ':' + target.path;
-    if (key === this._repoBoardKey && !force) return;
-    this._repoBoardKey = key;
-    this.repoBoardLoading = true;
-    this.repoBoardHtml = ''; this.repoBoardTasks = null;
-    if (!gh) { this.repoBoardLoading = false; return; }
-    let tasks = null;
-    try {
-      const j = await gh.get(target.path.replace(/\.md$/, '.csv'));
-      const rows = window.Csv.rows(j.text);
-      if (rows.length) tasks = rows.map(r => ({ ...r, logEntries: Number(r.logEntries) || 0 }));
-    } catch {}
-    if (key !== this._repoBoardKey) return;
-    if (tasks){
-      this.repoBoardTasks = tasks;
-      this.repoBoardLoading = false;
-      return;
-    }
-    let res = null;
-    try { res = await gh.get(target.path); } catch {}
-    if (key !== this._repoBoardKey) return;
-    if (res){
-      try { await loadMarked(); this.repoBoardHtml = mdHtml(res.text); }
-      catch { this.repoBoardHtml = '<pre>' + res.text.replace(/</g, '&lt;') + '</pre>'; }
-    }
-    this.repoBoardLoading = false;
-  },
-  get repoBoardGroups(){
-    const t = this.repoBoardTasks;
-    if (!t) return [];
-    return [['backlog', 'On deck'], ['in-progress', 'In progress'],
-            ['blocked', 'Blocked'], ['done', 'Done']]
-      .map(([key, label]) => ({ key, label, tasks: t.filter(x => x.status === key) }))
-      .filter(g => g.tasks.length);
-  },
-  repoBoardReview(now = Date.now()){
-    const open = (this.repoBoardTasks || []).filter(t => t.status !== 'done');
-    return {
-      open: open.length,
-      awaiting: open.filter(t => t.awaiting).length,
-      untouched: open.filter(t => !t.lastActivity).length,
-      stale: open.filter(t => (this.boardTaskAge(t, now) ?? 0) >= 21),
-    };
-  },
-  async openRepoBoardTask(t){
-    const target = this.repoBoardTarget;
-    if (!target) return;
-    const base = target.path.split('/').slice(0, -1).join('/');
-    const path = this.resolveRepoRelative(base, t?.href || '');
-    if (!path) return;
-    if (target.repo !== Alpine.store('browser').repo) await this.ensureBrowser(target.repo, target.ref);
-    this.openFile(path);
-  },
-  async onRepoBoardClick(e){
-    const target = this.repoBoardTarget;
-    if (!target) return;
-    const a = e.target.closest('a');
-    const href = a?.getAttribute('href');
-    if (!href || /^(https?:|mailto:|#)/.test(href)) return;
-    e.preventDefault();
-    const path = this.resolveRepoRelative(target.path.split('/').slice(0, -1).join('/'), href);
-    if (!path) return;
-    if (target.repo !== Alpine.store('browser').repo) await this.ensureBrowser(target.repo, target.ref);
-    if (this.pinIsFile(path)) this.openFile(path); else this.openFolder(path);
   },
   onRepoReadmeClick(e){
     this.openRelativeLink(e, '');
@@ -6709,13 +6279,10 @@ function app(){ return {
       ...this.repoProjects(repo).map(p => ({ key: 'project:' + p.path, label: p.label, title: p.path,
         icon: this.projectGlyph(p), img: this.projectIconSrc(repo, p), current: p.path === this.projectPath,
         run: () => this.goProject(p.path, tab) })),
-      // The open project's own doors, which the masthead no longer draws: its
-      // folder on GitHub, and a task board kept as a folder (a file board is
-      // the Board tab).
+      // The open project's own door, which the masthead no longer draws: its
+      // folder on GitHub.
       open && { key: 'project-github', label: open.label + ' on GitHub', icon: 'ph-github-logo', external: true,
                 url: this.projectGithubUrl(repo, open), title: open.path + ' on GitHub' },
-      open?.board && !this.projectBoardFile && { key: 'project-board', label: 'Task board', icon: 'ph-list-checks',
-                title: 'Task board: ' + open.board, run: () => this.openProjectBoard(repo, open) },
     ].filter(Boolean);
   },
   // The Program view's switcher, opened from the program mark: every program
@@ -6779,8 +6346,7 @@ function app(){ return {
   },
   // Where the menu's repo lives on GitHub (lib/kits/github-links.js). The ref rides
   // along only for the OPEN repo, since a ref is meaningless for one you are
-  // not browsing; the task-board row appears only for a repo whose config
-  // declares where its board is.
+  // not browsing.
   get githubMenuItems(){
     const repo = this.menuRepo;
     if (!repo || !window.GithubLinks) return [];
@@ -6788,7 +6354,6 @@ function app(){ return {
     const open = repo === s.repo;
     return window.GithubLinks.rows(repo, {
       ref: open ? s.ref : '', defaultRef: open ? s.defaultRef : '',
-      tracker: this.estateConfigs?.[repo]?.tracker || '',
     });
   },
   // A repo's declared outbox, from the config cache the estate already holds:
@@ -8356,13 +7921,6 @@ function app(){ return {
     this._restoring = true;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
-  // A task held by an open user call says so in its awaiting line,
-  // `awaiting: user-call <id>` (skills/tasks/SKILL.md), and the board links it.
-  awaitingCall(t){
-    const m = String(t?.awaiting || '').match(/\buser-call\s+([0-9a-f]{8}-[a-z0-9-]+)/);
-    return m ? m[1] : '';
-  },
-  callLabel(id){ const c = this.userCallIndex[id]; return c?.name || c?.question || id; },
   // State kicks ALL THREE, which is the reverse of what it used to do, and the
   // reverse is the point. It kicked nothing on the argument that a view whose
   // subject is age must not answer its own question before you read it. That

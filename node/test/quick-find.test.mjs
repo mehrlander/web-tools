@@ -434,7 +434,7 @@ test('the finder store says when results show, so the sidebar list can step asid
   assert.equal(Alpine.store('finder').open, false);
 });
 
-// ── Recognized kinds: policies, skills, tasks ──────────────────────────────
+// ── Recognized kinds: policies, skills, inquiries ──────────────────────────────
 // The hub is the finder's default, mehrlander/web-tools, made an estate member
 // for these tests so the index scope admits it.
 
@@ -497,18 +497,19 @@ test('h: with a name that matches nothing still offers the Policy tab', () => {
   assert.deepEqual(j(shell._went), ['map:policy']);
 });
 
-test('a plain name answers under Policies, Skills, Tasks and Files, each hit under one heading', () => {
+test('a plain name answers under Policies, Skills and Files, each hit under one heading', () => {
   data.q = 'salt';
   const by = Object.fromEntries(data.sections.map(s => [s.id, s]));
   assert.deepEqual(j(data.sections.map(s => s.id)),
-    ['policies', 'agents', 'skills', 'inquiries', 'tasks', 'calls', 'files', 'further', 'jot', 'about']);
+    ['policies', 'agents', 'skills', 'inquiries', 'calls', 'files', 'further', 'jot', 'about']);
   assert.deepEqual(j(by.policies.rows.map(r => r.label)), ['h:salt']);
   // The policy's generated skill file is the policy, so no other heading lists it.
   assert.deepEqual(j(by.skills.rows.map(r => [r.label, r.path])), [['salt-water', 'skills/salt-water/SKILL.md']]);
-  assert.deepEqual(j(by.tasks.rows.map(r => r.label)), ['salt-the-roads-ab12cd']);
-  assert.deepEqual(j(by.files.rows.map(r => r.path)),
-    ['docs/salted.md', 'tracker/inquiries/materials/salt-notes.md', 'skills/salt-water/notes.md']);
-  assert.equal(by.files.total, 3);
+  // A leftover task file has no heading of its own: it is a file like any other.
+  assert.equal(by.tasks, undefined);
+  assert.deepEqual(j(by.files.rows.map(r => r.path)).sort(),
+    ['docs/salted.md', 'skills/salt-water/notes.md', 'tracker/inquiries/materials/salt-notes.md', 'tracker/tasks/salt-the-roads-ab12cd.md']);
+  assert.equal(by.files.total, 4);
   // A hub skill opens its card on the Map's Skills tab, not the file.
   assert.equal(by.skills.rows[0].kind, 'go');
 });
@@ -562,7 +563,7 @@ test('agents, inquiries and user calls get their own headings; an inquiry opens 
   assert.deepEqual(j(went), [{ item: 'salt-or-sand-x1y2z3' }]);
 });
 
-test('each kind opens where it is kept: a hub agent or skill on its Map tab, a call in Calls, a task as its file', async () => {
+test('each kind opens where it is kept: a hub agent or skill on its Map tab, a call in Calls', async () => {
   await armPolicies();
   const went = [];
   shell.goMapItem = (tab, id) => went.push(['map', tab, id]);
@@ -575,8 +576,6 @@ test('each kind opens where it is kept: a hub agent or skill on its Map tab, a c
   }
   assert.deepEqual(j(went), [['map', 'agents', 'salt-critic'], ['map', 'skills', 'salt-water'],
                              ['calls', 'ab12cd34-salt-wording']]);
-  // No view shows one task, so a task is a file row.
-  assert.equal(by.tasks.rows[0].kind, 'file');
 });
 
 test('a skill or agent another repo commits, which no Map roster may hold, opens as its file', async () => {
@@ -636,7 +635,7 @@ test('? lists the lanes and the search groups from the tables that drive the box
   assert.deepEqual(j(data.sections.map(s => s.id)), ['guide-lanes', 'guide-views', 'guide-kinds', 'guide-keys', 'guide-further']);
   assert.equal(data.sections.find(s => s.id === 'guide-kinds').title, 'Search groups');
   const kinds = data.sections.find(s => s.id === 'guide-kinds').rows.map(r => r.label);
-  assert.deepEqual(j(kinds), ['Repos', 'Views', 'Lists', 'Policies', 'Agents', 'Skills', 'Inquiries', 'Tasks', 'User calls', 'Files', 'Pull requests']);
+  assert.deepEqual(j(kinds), ['Repos', 'Views', 'Lists', 'Policies', 'Agents', 'Skills', 'Inquiries', 'User calls', 'Files', 'Pull requests']);
   assert.ok(data.sections.find(s => s.id === 'guide-lanes').rows.some(r => r.label === 'list:'));
   // A short lane row types its prefix, so the guide is also a launcher.
   data.act(data.rows.find(r => r.label === 'h:'));

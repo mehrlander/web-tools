@@ -26,7 +26,7 @@ export async function mountMap(window, Alpine) {
   // copies of .claude-plugin/marketplace.json anyway.
   const manifest = {
     items: [
-      { kind: 'skill', command: '/portable:tasks', path: 'skills/tasks/SKILL.md', title: 'tasks', role: 'the tracker', use: 'plugin' },
+      { kind: 'skill', command: '/portable:in-flight', path: 'skills/in-flight/SKILL.md', title: 'in-flight', role: 'the claims', use: 'plugin' },
       { kind: 'doc', path: 'docs/CONVENTIONS.md', title: 'Working conventions', role: 'the conventions', use: 'live' },
       { kind: 'script', path: 'python/sunset-scan.py', title: 'sunset-scan.py', role: 'sunset markers', use: 'on-demand' },
     ],

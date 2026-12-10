@@ -307,7 +307,9 @@ test('the two sub-tab encodings, counted', () => {
   // list, Held a filter in its toolbar.
   // 61 to 62 on 2026-12-08: the Map's Browser took Figures (docs/figures.csv).
   // 62 to 63 on 2026-12-08: the Map's Overview took Structure.
-  assert.equal(params, 63, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 63 to 62 on 2026-12-09: the Project view's Board tab retired with
+  // tracker tasks.
+  assert.equal(params, 62, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

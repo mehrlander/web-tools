@@ -1,5 +1,5 @@
 // The repo landing view: masthead with repo mark & switcher, metadata badges,
-// and the tabstrip (Overview README, App toss-render frame, Board tracker,
+// and the tabstrip (Overview README, App toss-render frame,
 // Pages gallery, Files browser, Atlas link). Holds the methods and markup
 // wiring to ensure repo presentation matches project presentation.
 
@@ -72,24 +72,6 @@ test('repoLandingUrl: omits the @ref when the ref is the default branch', () => 
   assert.equal(shell.repoLandingUrl, '../pages/toss-render.html#gh=mehrlander/home:app/index.html');
 });
 
-test('repoBoardFile: discovers tracker board or defaults to tracker/board.md unless tracker is false', () => {
-  const { shell, browserStore } = makeShell({ browserStore: { repo: 'mehrlander/home' } });
-
-  // Default
-  assert.equal(shell.repoBoardFile, 'tracker/board.md');
-  assert.equal(shell.repoBoardCsvFile, 'tracker/board.csv');
-
-  // Custom path
-  browserStore.config = { tracker: 'work/board.md' };
-  assert.equal(shell.repoBoardFile, 'work/board.md');
-  assert.equal(shell.repoBoardCsvFile, 'work/board.csv');
-
-  // Explicitly disabled
-  browserStore.config = { tracker: false };
-  assert.equal(shell.repoBoardFile, '');
-  assert.equal(shell.repoBoardCsvFile, '');
-});
-
 test('repoPagesCount: counts repo pages, blank on default repo', () => {
   const { shell, browserStore } = makeShell({ browserStore: { repo: 'mehrlander/web-tools' } });
   shell.DEFAULT_REPO = 'mehrlander/web-tools';
@@ -148,8 +130,9 @@ test('goLanding: switches tab and syncs URL', () => {
   assert.equal(shell.view, 'landing');
   assert.equal(shell.landingTab, 'overview');
 
+  // The retired Board tab is not a tab any more.
   shell.goLanding('board');
-  assert.equal(shell.landingTab, 'board');
+  assert.equal(shell.landingTab, 'overview');
 
   shell.goLanding('app', 'view=status');
   assert.equal(shell.landingTab, 'app');
@@ -192,12 +175,12 @@ test('landing deep link: stamps ?repo, tab, and item params', () => {
   assert.equal(p1.get('repo'), 'mehrlander/home');
   assert.equal(p1.get('tab'), null);
 
-  // Board stamps &tab=board
-  shell.landingTab = 'board';
+  // Pages stamps &tab=pages
+  shell.landingTab = 'pages';
   const p2 = new URLSearchParams();
   shell.deepLinkParams(p2);
   assert.equal(p2.get('repo'), 'mehrlander/home');
-  assert.equal(p2.get('tab'), 'board');
+  assert.equal(p2.get('tab'), 'pages');
 
   // App stamps &tab=app and &item=route
   shell.landingTab = 'app';
@@ -226,10 +209,10 @@ test('routeFromUrl: opens repo landing and activates tab', async () => {
   assert.equal(ok1, true);
   assert.deepEqual(opened[0], { tab: undefined, item: undefined });
 
-  // URL with tab=board
-  const ok2 = await shell.routeFromUrl({ repo: 'mehrlander/home', tab: 'board' });
+  // URL with tab=pages
+  const ok2 = await shell.routeFromUrl({ repo: 'mehrlander/home', tab: 'pages' });
   assert.equal(ok2, true);
-  assert.deepEqual(opened[1], { tab: 'board', item: undefined });
+  assert.deepEqual(opened[1], { tab: 'pages', item: undefined });
 
   // URL with tab=app and item
   const ok3 = await shell.routeFromUrl({ repo: 'mehrlander/home', tab: 'app', item: 'view=summary' });
@@ -244,7 +227,7 @@ test('markup: repo masthead and tabs wired to shell methods', () => {
   // 2. Tab buttons wired to goLandingTab
   assert.match(page, /goLandingTab\('overview'\)/);
   assert.match(page, /goLandingTab\('app'\)/);
-  assert.match(page, /goLandingTab\('board'\)/);
+  assert.doesNotMatch(page, /goLandingTab\('board'\)/, 'the retired Board tab is back');
   assert.match(page, /goLandingTab\('pages'\)/);
   assert.match(page, /goLandingTab\('files'\)/);
 

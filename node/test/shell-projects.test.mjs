@@ -1,9 +1,8 @@
 // The sidebar Repos index's PROJECT rows: a repo carrying several workspaces
-// declares them in its manifest's `projects` field (the defining convention:
-// a workspace running a tracker is a project; the repo root's tracker marks
-// the repo itself), and the shell renders them indented under the repo's row.
+// declares them in its manifest's `projects` field, and the shell renders them
+// indented under the repo's row.
 // This holds the halves that could drift apart silently: the normalizer
-// (repoProjects: string/object entries, the derived board, junk dropped), the
+// (repoProjects: string/object entries, junk dropped), the
 // PROJECT VIEW a row opens (goProject, its deep link, the README read), and the
 // markup wiring for both sidebar lists, the estate's nested one and the repo's
 // own.
@@ -29,7 +28,7 @@ test('repoProjects: absent, non-array, or empty config yields no rows', () => {
   assert.deepEqual(shell.repoProjects('mehrlander/home'), [], 'a bare string field is not a list');
 });
 
-test('repoProjects: string and object entries normalize to {path, label, board, inbox, powershellOutpost}', () => {
+test('repoProjects: string and object entries normalize to {path, label, inbox, powershellOutpost}', () => {
   const { shell } = makeShell();
   shell.estateConfigs = {
     'mehrlander/home': {
@@ -42,11 +41,9 @@ test('repoProjects: string and object entries normalize to {path, label, board, 
     },
   };
   assert.deepEqual(shell.repoProjects('mehrlander/home'), [
-    { path: 'news', label: 'news', board: 'news/tracker/board.md', landing: '', icon: '', inbox: null, powershellOutpost: '' },
-    { path: 'projects/budget-drs', label: 'budget-drs',
-      board: 'projects/budget-drs/tracker/board.md', landing: '', icon: '', inbox: null, powershellOutpost: '' },
-    { path: 'projects/budget-wa', label: 'WA budget',
-      board: 'projects/budget-wa/tracker/board.md', landing: '', icon: 'ph-bank', inbox: null, powershellOutpost: '' },
+    { path: 'news', label: 'news', landing: '', icon: '', inbox: null, powershellOutpost: '' },
+    { path: 'projects/budget-drs', label: 'budget-drs', landing: '', icon: '', inbox: null, powershellOutpost: '' },
+    { path: 'projects/budget-wa', label: 'WA budget', landing: '', icon: 'ph-bank', inbox: null, powershellOutpost: '' },
   ]);
 });
 
@@ -70,38 +67,17 @@ test('repoProjects: a landing is kept as a root-relative path, junk reads as und
   ]);
 });
 
-test('repoProjects: the board is derived from the convention, and overridable', () => {
-  const { shell } = makeShell();
-  shell.estateConfigs = {
-    'mehrlander/home': {
-      projects: [
-        { path: 'projects/a', tracker: 'projects/a/work/board.md' },   // named elsewhere
-        { path: 'projects/b', tracker: 'boards/b/' },                  // a folder, trailing slash
-        { path: 'projects/c', tracker: false },                        // no board button
-        { path: 'projects/d', tracker: '' },                           // empty falls back
-      ],
-    },
-  };
-  assert.deepEqual(shell.repoProjects('mehrlander/home').map(p => p.board), [
-    'projects/a/work/board.md',
-    'boards/b',
-    '',
-    'projects/d/tracker/board.md',
-  ]);
-});
-
 test('repoProjects: junk entries drop instead of throwing', () => {
   const { shell } = makeShell();
   shell.estateConfigs = {
     'mehrlander/home': { projects: [null, 42, {}, { path: '' }, { label: 'no path' }, 'ok'] },
   };
   assert.deepEqual(shell.repoProjects('mehrlander/home'),
-    [{ path: 'ok', label: 'ok', board: 'ok/tracker/board.md', landing: '', icon: '', inbox: null, powershellOutpost: '' }]);
+    [{ path: 'ok', label: 'ok', landing: '', icon: '', inbox: null, powershellOutpost: '' }]);
 });
 
-// The workspace's own tray, and the reason it is DECLARED where `board` above
-// is derived: a board is a link, so a wrong guess costs a 404, while an inbox
-// is a write target and a wrong guess files a deposit into a plausible folder
+// The workspace's own tray, and the reason it is DECLARED rather than derived:
+// an inbox is a write target and a wrong guess files a deposit into a plausible folder
 // nothing drains. repoProjects guards on the kit's absence, which is why every
 // other test here reads inbox: null; this one loads the real parser the way the
 // page does, as an IIFE assigning window.RepoAddress.
@@ -173,13 +149,11 @@ test('the open project resolves to its declared entry, or a derived one', () => 
   shell.syncUrl = () => {};
   shell.loadProjectReadme = async () => {};
   shell.goProject('projects/a');
-  assert.deepEqual(shell.project, { path: 'projects/a', label: 'Alpha',
-                                    board: 'projects/a/tracker/board.md', landing: '', icon: '', inbox: null, powershellOutpost: '' });
+  assert.deepEqual(shell.project, { path: 'projects/a', label: 'Alpha', landing: '', icon: '', inbox: null, powershellOutpost: '' });
   // A deep link may name a workspace the manifest has not caught up with; the
   // view still opens, on the conventions the path itself implies.
   shell.goProject('projects/unlisted');
-  assert.deepEqual(shell.project, { path: 'projects/unlisted', label: 'unlisted',
-                                    board: 'projects/unlisted/tracker/board.md', landing: '', icon: '', inbox: null, powershellOutpost: '' });
+  assert.deepEqual(shell.project, { path: 'projects/unlisted', label: 'unlisted', landing: '', icon: '', inbox: null, powershellOutpost: '' });
 });
 
 test('repoProjects prefers the OPEN repo\'s live manifest over the estate cache', () => {
@@ -194,63 +168,7 @@ test('repoProjects prefers the OPEN repo\'s live manifest over the estate cache'
   assert.deepEqual(shell.repoProjects('mehrlander/other').map(p => p.path), ['cached']);
 });
 
-test('openProjectBoard routes a file board to the Board pill, a folder board to Files', async () => {
-  const { shell, browserStore } = makeShell({ browserStore: { repo: '' } });
-  const calls = [];
-  shell.ensureBrowser = async (repo) => { calls.push(['ensure', repo]); browserStore.repo = repo; };
-  shell.openFolder = async (p) => { calls.push(['folder', p]); };
-  shell.goProject = (path, tab) => { calls.push(['project', path, tab]); };
-
-  // A file board lands on the rendered, navigable pill, so every board tap
-  // (estate row, repo sidebar row, header button) reads the same surface.
-  await shell.openProjectBoard('mehrlander/home',
-    { path: 'projects/a', board: 'projects/a/tracker/board.md' });
-  assert.deepEqual(calls, [['ensure', 'mehrlander/home'], ['project', 'projects/a', 'board']]);
-
-  // A `tracker` naming a folder has no one file to render: openPin's rule.
-  calls.length = 0;
-  await shell.openProjectBoard('mehrlander/home', { path: 'projects/b', board: 'projects/b/tracker' });
-  assert.deepEqual(calls, [['ensure', 'mehrlander/home'], ['folder', 'projects/b/tracker']]);
-
-  // A project with no board never reaches the browser at all (the button is
-  // hidden too, but the method is what would run if it were tapped).
-  calls.length = 0;
-  await shell.openProjectBoard('mehrlander/home', { path: 'projects/c', board: '' });
-  assert.deepEqual(calls, []);
-});
-
-test('the Board pill exists for a file board only, and renders the board keyed per ref', async () => {
-  const gets = [];
-  const { shell, browserStore } = makeShell({ browserStore: {
-    repo: 'mehrlander/home', ref: 'main', defaultRef: 'main',
-    gh: { get: async (p) => { gets.push(p); return { text: '# Board' }; } },
-  }});
-  shell.syncUrl = () => {};
-  browserStore.config = { projects: [
-    { path: 'projects/a' },
-    { path: 'projects/b', tracker: 'projects/b/boards' },
-  ] };
-  shell.goProject('projects/a', 'board');
-  assert.equal(shell.projectBoardFile, 'projects/a/tracker/board.md');
-  await new Promise(r => setTimeout(r));
-  // The typed projection is tried first (docs/TRACKER.md, board.csv). This
-  // stub answers every path with the same markdown, which reads as a CSV with a
-  // header and no rows, so the loader falls through to the markdown board:
-  // exactly the path a tracker that has not regenerated yet takes. Both fetches
-  // are the correct trace for that case; the projection's own path is covered
-  // in shell-board-review.test.mjs.
-  assert.deepEqual(gets, ['projects/a/tracker/board.csv', 'projects/a/tracker/board.md']);
-  assert.equal(shell.projectBoardTasks, null, 'nothing parsed as a projection');
-  assert.equal(shell.projectBoardLoading, false);
-  // marked is unloadable under the harness, so the render falls back to the
-  // escaped <pre>; the loader having produced SOMETHING is the contract here.
-  assert.match(shell.projectBoardHtml, /Board/);
-  // A folder board earns no pill; the header button keeps the folder route.
-  shell.projectPath = 'projects/b';
-  assert.equal(shell.projectBoardFile, '');
-});
-
-test('resolveRepoRelative folds board links onto repo-root paths', () => {
+test('resolveRepoRelative folds relative links onto repo-root paths', () => {
   const { shell } = makeShell();
   const base = 'projects/a/tracker';
   assert.equal(shell.resolveRepoRelative(base, 'tasks/foo-x1.md'), 'projects/a/tracker/tasks/foo-x1.md');
@@ -353,8 +271,7 @@ test('the sidebar markup wires the project rows to the shell methods', () => {
     'a project row no longer opens through openProject');
   assert.match(page, /repoProjects\(r\.repo\)"[^>]*:key="r\.repo \+ ':' \+ p\.path"/,
     'project rows need a repo-scoped key (two repos may declare the same path)');
-  assert.match(page, /@click\.stop="openProjectBoard\(r\.repo, p\)"/,
-    'the board button no longer opens through openProjectBoard');
+  assert.doesNotMatch(page, /openProjectBoard/, 'the retired board button is back');
   assert.match(page, /:href="projectGithubUrl\(r\.repo, p\)"/,
     'the github button no longer links through projectGithubUrl');
   // The leading glyph came back as each project's OWN icon: it had gone because
@@ -785,11 +702,7 @@ test('the pane wires the tabs, the app frame, the pages grid, and the docs tree'
   assert.match(page, /@click="goProjectTab\('overview'\)"/, 'the Overview tab is gone');
   assert.match(page, /x-show="project\.powershellOutpost" @click="goProjectTab\('outpost'\)"/,
     'the Outpost tab must appear where a PowerShell outpost is declared');
-  assert.match(page, /x-show="projectBoardFile" @click="goProjectTab\('board'\)"/,
-    'the Board tab must exist for a file board only');
-  assert.match(page, /@click="onBoardClick\(\$event\)"/,
-    'the rendered board no longer resolves its relative links in-app');
-  assert.match(page, /x-html="projectBoardHtml"/, 'the board pane is gone');
+  assert.doesNotMatch(page, /goProjectTab\('board'\)|projectBoardHtml/, 'the retired Board tab is back');
   assert.match(page, /@click="goProjectTab\('pages'\)" :disabled="!projectPages\.length"/,
     'the Pages tab is always offered, disabled where the workspace claims no pages');
   assert.match(page, /@click="goProjectTab\('docs'\)"/, 'Files has lost its Docs mode');
@@ -1098,7 +1011,7 @@ test('the project mark opens the repo\'s projects in the shared menu, the open o
   items.find(i => i.label === 'wps').run();
   assert.equal(shell.projectPath, 'projects/wps');
   assert.equal(shell.projectTab, 'docs', 'a tab every project has is kept');
-  shell.goProject('projects/wps', 'board');
+  shell.goProject('projects/wps', 'outpost');
   shell.repoMenuItems.find(i => i.label === 'news').run();
   assert.equal(shell.projectTab, 'overview', 'a tab the next project may lack falls back to its Overview');
 });
