@@ -75,7 +75,8 @@ test('a self that is a function is read as one, and a boolean still works', () =
 test('?app= implies its own view, or it would never dispatch', () => {
   // routeFromUrl keys on url.view. A short address names no view, so parseUrl
   // supplies it; without this the whole form is inert and lands on the estate.
-  assert.match(shell, /view: p\.get\('view'\) \|\| \(p\.has\('app'\) \? 'app' : null\)/,
+  // ?app= wins over a view= beside it, which is the view's own (appQueryOn).
+  assert.match(shell, /view: p\.has\('app'\) \? 'app' : p\.get\('view'\) \|\| null/,
     'parseUrl must read ?app= as view=app');
   // And the gate that decides an address is an address at all.
   assert.match(shell, /!p\.has\('repo'\) && !p\.has\('file'\) && !p\.has\('view'\) && !p\.has\('app'\)/,
