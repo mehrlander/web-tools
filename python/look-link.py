@@ -53,8 +53,11 @@ looks/<yyyy>/<mm>/<id>.json, by git push from a local clone of the registry
 when one sits beside this checkout, else through the contents API. Its id is <yymmdd>-<six [a-z0-9]>. The short link
 `<page>#look=<id>` asks lib/kits/look.js to read that file with the reader's
 token; the long link carries every step and works without one. --session
-defaults to $CLAUDE_CODE_SESSION_ID, the id whose first eight characters
-pages/session.html opens as #id=. --dry-run prints both links and commits nothing.
+defaults to $CLAUDE_CODE_SESSION_ID, the local id whose first eight characters
+pages/session.html opens as #id=. It also takes a claude.ai id (session_01…,
+cse_01… or bare 01…), whose first eight characters name no one session: the
+record keeps it as `agent`, and keeps the local id as `session` when the id
+given is this session's own. --dry-run prints both links and commits nothing.
 
 `make` prints the fragment without its '#', ready for `npm run showing -- --at`,
 and names any anchor the page does not declare on stderr, exiting 1.
@@ -335,14 +338,44 @@ def page_link(page, frag):
     return SITE + page + ("&" if "#" in page else "#") + frag
 
 
-def record(steps, page, intro="", session="", look_id=None, now=None, repo="", branch="", pr=None):
+CLOUD_ID = re.compile(r"^(?:https://claude\.ai/code/)?(?:session_|cse_)?(01[A-Za-z0-9]{18,})$")
+
+
+def cloud_id(s):
+    """A claude.ai session id in its `session_01…` form, from that form, the
+    `cse_01…` form, the bare id or its claude.ai link; else ""."""
+    m = CLOUD_ID.match(str(s or "").strip())
+    return "session_" + m.group(1) if m else ""
+
+
+def session_ids(given=None, env=None):
+    """(session, agent): the local id, whose first eight characters are the record
+    short, and the claude.ai id. With nothing given, both are this session's. A
+    claude.ai id given for this session is recorded with this session's local id;
+    one given for another session stays in `session`, as records saved before
+    2026-12-10 hold it, and lib/kits/look.js resolves it through the sessions cache."""
+    env = os.environ if env is None else env
+    local = env.get("CLAUDE_CODE_SESSION_ID", "")
+    here = cloud_id(env.get("CLAUDE_CODE_REMOTE_SESSION_ID", ""))
+    if given is None:
+        return local, here
+    agent = cloud_id(given)
+    if not agent:
+        return given, here if given and given == local else ""
+    return (local if local and agent == here else given), agent
+
+
+def record(steps, page, intro="", session="", look_id=None, now=None, repo="", branch="", pr=None, agent=""):
     """The stored file's content. `made` finds the turn that saved it (pages/turn.html
-    takes #id=<short>&at=<made>); `repo`, `branch` and `pr`, kept only when known,
-    name the work it shows, for the dock's source line (lib/kits/look.js)."""
+    takes #id=<short>&at=<made>); `agent`, the claude.ai id, and `repo`, `branch` and
+    `pr`, kept only when known, name the session on claude.ai and the work it shows,
+    for the dock's source line (lib/kits/look.js)."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     look_id = look_id or new_id(now)
     rec = {"id": look_id, "intro": intro or "", "steps": steps, "page": page, "session": session or "",
            "made": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    if agent:
+        rec["agent"] = agent
     if repo and (branch or pr):
         rec["repo"] = repo
         if branch:
@@ -457,11 +490,11 @@ def save(o):
             print("! " + x, file=sys.stderr)
         if misses:
             return 1
-    session = o.session if o.session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    session, agent = session_ids(o.session)
     repo, branch = working_branch()
     if o.branch is not None:
         branch = o.branch
-    rec = record(steps, o.page, intro=o.intro or "", session=session,
+    rec = record(steps, o.page, intro=o.intro or "", session=session, agent=agent,
                  repo=repo or ("mehrlander/web-tools" if branch or o.pr else ""), branch=branch, pr=o.pr)
     if not o.dry_run:
         try:
@@ -496,7 +529,7 @@ def main(argv=None):
     v.add_argument("steps", nargs="?", help="a JSON file of steps; '-' or none reads stdin")
     v.add_argument("--page", required=True, help="the start address, from the site root (pages/branch.html, app/?view=map)")
     v.add_argument("--intro", help="a message card shown first, with no target")
-    v.add_argument("--session", help="the session that made it; default $CLAUDE_CODE_SESSION_ID")
+    v.add_argument("--session", help="the session that made it, its local or claude.ai id; default $CLAUDE_CODE_SESSION_ID")
     v.add_argument("--branch", help="the branch the walkthrough shows; default this checkout's, unless main")
     v.add_argument("--pr", type=int, help="the pull request the walkthrough shows")
     v.add_argument("--dry-run", action="store_true", help="print both links and commit nothing")
