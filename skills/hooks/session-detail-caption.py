@@ -847,7 +847,19 @@ def branch_mark(root):
         return ""
 
 
-KILO = "k"
+KILO, DAY, HOUR, MINUTE = "k", "d", "h", "m"
+
+
+def elapsed(seconds):
+    """A span as 45m under an hour, 7h under a day, 1d 2h after; the caption
+    no longer shows one, but topic-context.py beside this file reads it."""
+    minutes = max(0, int(seconds)) // 60
+    if minutes < 60:
+        return f"{minutes}{MINUTE}"
+    hours = minutes // 60
+    if hours < 24:
+        return f"{hours}{HOUR}"
+    return f"{hours // 24}{DAY} {hours % 24}{HOUR}"
 
 
 def clock(now, zone=OWNER_TZ):
