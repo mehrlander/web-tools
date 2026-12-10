@@ -10194,7 +10194,13 @@ function app(){ return {
     const ref = at ? '@' + (v.branch && at === v.ref ? v.branch + '@' : '') + at : '';
     // v.query only. A live subjectParams read here would hand the NEXT app view
     // the fragment belonging to the one before it.
-    const q = v.query || '';
+    // Without a walkthrough's keys, from any caller: a kit in the frame would
+    // run the walkthrough beside the app's own. The list is LOOK_FRAGMENT_KEYS,
+    // written out because this method is also run detached from the app
+    // (node/test/app-view-inherit.test.mjs); app-look-address.test.mjs holds
+    // the two equal.
+    const LOOK = ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look', 'stop'];
+    const q = (v.query || '').split('&').filter(seg => seg && !LOOK.includes(seg.split('=')[0])).join('&');
     // THE SELECTION TRAVELS WHOLE (docs/loader.md, "The selection"): every
     // entry the link asked for, path entries included, rides to the view's
     // renderer as refs=. The web-tools repository entry rides as ?lib=, which

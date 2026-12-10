@@ -310,3 +310,30 @@ test('a framed kit with no running kit above it runs the walkthrough itself', as
   assert.equal(docks(w).length, 1);
   assert.equal(docks(w)[0].ownerDocument, page);
 });
+
+test('an older kit in a frame that starts a walkthrough anyway is stopped by the running one above', async () => {
+  // The toss-render shell boots main's kit whatever ?use= says. An older kit
+  // has no stand-down and no active(); simulated here by taking both out.
+  const OLD = KIT.replace('if (ancestorRunning()) {', 'if (false) {').replace('go, active,', 'go,');
+  assert.notEqual(OLD, KIT);
+  const w = realm();
+  w.console.info = () => {};
+  const f = w.document.getElementById('view');
+  const d = fill(f, '<button data-at="biennium-switch">2025-27</button>');
+  const fw = f.contentWindow;
+  fw.TextEncoder = TextEncoder;
+  fw.TextDecoder = TextDecoder;
+  fw.GH = withBase64({});
+  fw.console.info = () => {};
+  new fw.Function(OLD)();
+  assert.equal(typeof fw.Look.active, 'undefined', 'an older kit');
+  const steps = [{ at: 'biennium-switch', say: 'Biennium switch' }];
+  w.Look.start(steps, { wait: 60 });
+  await wait(100);
+  assert.equal(fw.Look.start(steps, { wait: 60 }), true, 'it starts, knowing no better');
+  await wait(100);
+  assert.ok(d.querySelector('[data-look="dock"]'), 'and draws its dock');
+  await wait(700);
+  assert.equal(docks(w).length, 1, 'until the kit above stops it');
+  assert.equal(docks(w)[0].ownerDocument, w.document);
+});

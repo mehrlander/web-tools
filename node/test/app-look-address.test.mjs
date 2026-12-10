@@ -93,3 +93,15 @@ test('the view writing its route keeps the walkthrough\'s keys in the fragment',
   app.onSubjectRoute();
   assert.equal(wrote, '/app/index.html?app=budget-drs#look=261210-ai1n67&stop=4&view=session&tab=bills');
 });
+
+test('a frame is never handed a walkthrough\'s keys, whoever built the view\'s query', () => {
+  const { shell: app } = shellAt('');
+  const at = app.appViewAddress({ repo: 'me/budget', path: 'app.html', query: 'view=session&look=261210-ai1n67&stop=2&tab=bills' },
+    { hub: 'mehrlander/web-tools' });
+  assert.equal(at, '../pages/toss-render.html#gh=me/budget:app.html?view=session&tab=bills');
+  const src = app.appViewAddress.toString();
+  const inline = src.match(/const LOOK = \[([^\]]*)\]/);
+  assert.ok(inline, 'the inline list was not found');
+  assert.deepEqual(inline[1].split(',').map(k => k.trim().replace(/'/g, '')).sort(), [...app.LOOK_FRAGMENT_KEYS].sort(),
+    'the inline list is LOOK_FRAGMENT_KEYS');
+});

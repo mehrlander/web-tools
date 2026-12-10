@@ -126,7 +126,7 @@ test('the subject query rides the toss address, captured not read live', () => {
   // v.query holds what was captured when the address arrived. A LIVE read here
   // would hand the next app view the fragment belonging to the one before it,
   // which is bug two below.
-  assert.match(shell, /const q = v\.query \|\| '';/,
+  assert.match(shell, /const q = \(v\.query \|\| ''\)\.split\('&'\)/,
     'appViewUrl must read only the captured query');
   assert.match(shell, /\(q \? '\?' \+ q : ''\)/,
     'the subject params ride as a ?query on the addressed path');
