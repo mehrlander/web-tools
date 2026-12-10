@@ -35,3 +35,5 @@ toss,showing,showing,"the 🥏 preview link for anything the deployed page does 
 user call,owner,conversation,"one question a session puts to the owner, answered on its page in the Web Tools app",docs/envelopes/user-call.md,current,
 wake,reply,conversation,a turn the reader did not start,docs/CONVERSATION.md,current,
 term-explorer,skill,skills,"the skill and agent that weighed candidate names and recommended one, renamed naming on 2026-12-04",skills/naming/SKILL.md,retired,naming
+outsider,owner,writing,"the reader of an explanation the owner asks for ""for an outsider"": intelligent and interested, but new to the subject",docs/QUALIFIED-WRITING.md,current,
+outsider,plain,general,a person not belonging to a particular group,,current,
