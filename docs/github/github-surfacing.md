@@ -44,7 +44,7 @@ A diff contains changes but not necessarily enough surrounding repository contex
 
 ## Surfacing an added repository's work
 
-A repository added mid-session with `add_repo` has full Git access through the proxy but no web-interface branch or pull-request controls (observed in one cross-repository session on 2026-07-10 and not independently reproduced; the `added-repo-no-ui` row of [`docs/harness-limits.csv`](../harness-limits.csv) records the observation). Two consequences follow.
+A repository added mid-session with `add_repo` has full Git access through the proxy but no web-interface branch or pull-request controls (the `added-repo-no-ui` row of [`docs/harness-limits.csv`](../harness-limits.csv) records the observation and its evidence). Two consequences follow.
 
 A pull request needs a source branch distinct from its target. A direct push to the default branch lands the work but leaves nothing to propose, so commit the work to a separate branch.
 
