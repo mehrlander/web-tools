@@ -10441,7 +10441,8 @@ function app(){ return {
   // hamburger in the app, and ?sidebar= in the address. A third copy in the
   // drawer would be a control for the thing standing next to it. What is left
   // is the only part of the shell with no in-app control, since the header
-  // cannot carry the button that hides the header.
+  // cannot carry the button that hides the header. The launcher's long press
+  // flips the same entry, found by its key, 'header'.
   get toggles(){
     const on = this.headerOn;
     return [{
@@ -10452,25 +10453,7 @@ function app(){ return {
     }];
   },
 
-  // The SAME switch, on the launcher's long-press menu, so a reader can easily
-  // hide or show the header on any view. An app view defaults to 'nav' mode
-  // (header visible, sidebar closed) for easy navigation, and this toggle offers
-  // a fast 1-tap gesture to tuck the header away if they want the view bare.
-  //
-  // fab.js's own description already claimed the app contributed this row,
-  // and it did not: nothing declared `menu` anywhere, so readPageMenu found
-  // none. The claim is now true rather than deleted, since the reason it gave
-  // was the right one.
-  get menu(){
-    const on = this.headerOn;
-    return [{
-      label: on ? 'Hide the header' : 'Show the header',
-      icon: 'ph-layout',
-      run: () => this.setHeader(!on),
-    }];
-  },
-  // No Dock row in the launcher's long-press menu since 2026-12-08 (the
-  // owner's change): a view docks by a drag of its header tab, or of a tab
+  // A view docks by a drag of its header tab, or of a tab
   // inside it, onto the dock's zones (viewDragStart, tabDragStart), and any
   // DOCKS row or view by its ?dock= address (readDockParams). The dock's
   // header closes it.
