@@ -213,4 +213,14 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   p = shell.deepLinkParams(new URLSearchParams('floor=new&floor.session=x'));
   assert.equal(p.has('floor') || p.has('floor.session'), false, 'a panel put away clears its keys');
   assert.equal(new URLSearchParams(shell._dockKeys('view=pages&floor=new&floor.session=x')).toString(), '', 'a dropped address keeps no floor keys for the dock');
+
+  // A reload a New row caused (fab.js _floorCarry) names the row it left
+  // from: handed to the launcher once, then taken out of the address.
+  calls.length = 0;
+  await shell.readFloorParams(new URLSearchParams('floor=new&floor.at=k1'));
+  assert.deepEqual(fab.got.at(-1), { tab: 'new', session: '', at: 'k1' });
+  assert.deepEqual({ ...shell.floorSpec }, { tab: 'new', session: '' }, 'the row is not kept as panel state');
+  assert.ok(calls.length && calls.every(c => !/floor\.at/.test(c[1])), 'the address drops floor.at');
+  p = shell.deepLinkParams(new URLSearchParams('floor=new&floor.at=k1'));
+  assert.equal(p.has('floor.at'), false, 'and no stamp carries it on');
 });
