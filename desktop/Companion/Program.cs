@@ -14,6 +14,7 @@ var computer = new ComputerReader();
 var repositories = new RepositoryReader();
 var folders = new FolderReader();
 var fileContents = new FileContentReader();
+await using var scripts = new ScriptRunner(UserSettings.DataDirectory, new ScriptProcess());
 var models = new ModelReader();
 try { Directory.CreateDirectory(FileRoots.OutputsDirectory); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 using var stereo = new StereoBridgeClient();
@@ -21,6 +22,7 @@ var builder = WebApplication.CreateSlimBuilder(args);
 builder.Logging.ClearProviders();
 builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, port));
 var app = builder.Build();
+using var scriptShutdown = app.Lifetime.ApplicationStopping.Register(scripts.Stop);
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 var workspaceWitness = WorkspaceRuntimeWitness.Capture(UserSettings.Load().RepositoriesRoot,
     UserSettings.DataDirectory, port);
@@ -56,7 +58,9 @@ app.Use(async (context, next) => {
     var repositoryAction = request.Method == "POST" && request.Path.StartsWithSegments("/api/v1/repositories")
         && request.Path.Value!.EndsWith("/fetch", StringComparison.Ordinal);
     var syncAction = request.Method == "POST" && request.Path == "/api/v1/sync/retry";
-    if (request.Method is not ("GET" or "HEAD") && !mediaAction && !repositoryAction && !syncAction) {
+    var scriptAction = request.Method == "POST" && ScriptsHttp.IsAction(request.Path, out _);
+    var scriptJson = scriptAction && ScriptsHttp.IsAction(request.Path, out var jsonBody) && jsonBody;
+    if (request.Method is not ("GET" or "HEAD") && !mediaAction && !repositoryAction && !syncAction && !scriptAction) {
         context.Response.StatusCode = 405;
         context.Response.Headers.Allow = "GET, HEAD";
         return;
@@ -69,9 +73,10 @@ app.Use(async (context, next) => {
     }
     // Browser controls need a same-origin POST and a custom header. Cross-site
     // forms cannot supply that header, and no preflight/CORS access is offered.
-    if ((mediaAction || repositoryAction || syncAction) && (request.Headers["X-WebTools-Action"] != "1" || !local && request.Headers.Origin.Count != 1
+    if ((mediaAction || repositoryAction || syncAction || scriptAction) && (request.Headers["X-WebTools-Action"] != "1" || !local && request.Headers.Origin.Count != 1
         || request.Headers["Sec-Fetch-Site"] == "cross-site" || request.QueryString.HasValue
-        || request.ContentLength is > 0 || request.Headers.TransferEncoding.Count > 0)) {
+        || !scriptJson && (request.ContentLength is > 0 || request.Headers.TransferEncoding.Count > 0)
+        || scriptAction && !local && request.Headers.Origin != "https://" + request.Host)) {
         context.Response.StatusCode = 403;
         return;
     }
@@ -184,6 +189,7 @@ app.MapPost("/api/v1/devices/stereo/{action}", async (HttpContext context, strin
 });
 app.MapGet("/api/v1/results/{id}", (string id) => collector.Latest is { } activity && Activity.ValidId(id)
     && PhoneActivity.Reply(activity.Snapshot, id) is { } reply ? Results.Json(new { reply }, json) : Results.NotFound());
+ScriptsHttp.Map(app, scripts);
 
 // Explicit assets only. Folder metadata has its own root-bound API.
 var assets = new Dictionary<string, (string File, string Type)> {
@@ -199,6 +205,7 @@ var assets = new Dictionary<string, (string File, string Type)> {
     ["/views.js"] = ("views.js", "text/javascript; charset=utf-8"),
     ["/repositories.js"] = ("repositories.js", "text/javascript; charset=utf-8"),
     ["/local-files.js"] = ("local-files.js", "text/javascript; charset=utf-8"),
+    ["/scripts.js"] = ("scripts.js", "text/javascript; charset=utf-8"),
     ["/models.js"] = ("models.js", "text/javascript; charset=utf-8"),
     ["/model-browser.js"] = ("model-browser.js", "text/javascript; charset=utf-8"),
     ["/model-viewer.js"] = ("model-viewer.js", "text/javascript; charset=utf-8"),
@@ -231,6 +238,7 @@ var usageArchive = Task.Run(() => UsageArchiveRunner.Run(app.Lifetime.Applicatio
 var machineSampling = Task.Run(() => computer.Run(app.Lifetime.ApplicationStopping));
 var repositorySampling = Task.Run(() => repositories.Run(app.Lifetime.ApplicationStopping));
 await app.RunAsync();
+await scripts.DisposeAsync();
 await sampling;
 await summaries;
 await usageArchive;

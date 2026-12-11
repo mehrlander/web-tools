@@ -136,6 +136,28 @@ denied. The desktop-only route requires the local bearer even through Serve.
 Access settings, including the bearer, live in `companion-access.json` beside
 desktop settings; those settings never enter API responses or tracked files.
 
+### Scripts on Lenovo
+
+Choose **Scripts** in the phone's title menu to save and run PowerShell code, or open a `.ps1` file in Files and choose **Review and run**. The file action copies the reviewed contents into an editor. Opening a file, script or history record leaves execution idle. Saving a script also leaves execution idle. Choose **Run** after reviewing the source and working folder.
+
+The companion runs Windows PowerShell 5.1 as the signed-in Windows account, without Gemini, an interactive terminal or an elevation prompt. A working folder sets relative-path context; the working folder does not restrict the script's Windows account permissions. The reviewed source runs as command input, without changing execution-policy settings. Managed policy restrictions disable the runner; restricted PowerShell language modes fail explicitly. Command input leaves `$PSScriptRoot` and `$PSCommandPath` empty. Use the selected working folder for relative paths. Code requiring input, a visible window or administrator approval must be adapted for unattended execution or run directly on the computer.
+
+A run shows queued/running state, start and finish times, elapsed time, separate output and errors, and the process exit code. Active run details refresh every two seconds; idle lists and history refresh every ten seconds. Closing the phone page stops polling while the companion continues the run. Cancel and the configured timeout stop that run's owned process tree. One run executes at a time, with up to four more waiting.
+
+Saved scripts, immutable run sources and history live under `%LOCALAPPDATA%\WebToolsDesktop\script-runs`. The feature keeps source and output local. History lists the latest hundred runs while retaining older records locally. Each output stream retains up to 256 KiB and labels truncation; the runner continues draining later output. Scripts are limited to 64 KiB UTF-8 and a timeout of one hour. Treat output as private because code can print personal information or credentials.
+
+Each submission has a stable request ID. If a response is lost, checking that ID recovers the same run instead of executing twice. Editing a saved script preserves queued and historical source snapshots. A companion restart marks unfinished records interrupted and leaves those runs stopped. Cancellation cannot undo file or network changes a script already made.
+
+Script routes use the existing owner-only Tailscale/local-bearer boundary. Mutations additionally require the deliberate-action header and same-origin browser request. Script save/start routes accept bounded JSON bodies; existing device, repository-fetch and sync actions still reject bodies. A local updater can reserve an idle runner with an expiring admission lease before replacing the companion. The service worker caches the Scripts interface; script API responses and execution requests bypass caching and offline replay.
+
+- `GET /api/v1/scripts` and `GET /api/v1/scripts/<id>`: saved scripts and reviewed source.
+- `POST /api/v1/scripts`: create or revise a saved script, using the expected revision for edits.
+- `POST /api/v1/scripts/<id>/runs`: queue that exact revision with a client request ID.
+- `GET /api/v1/script-runs` and `GET /api/v1/script-runs/<id>`: history and a run's source/output.
+- `POST /api/v1/script-runs/<id>/cancel`: cancel that run, with no request body.
+
+### Companion API
+
 - `GET /api/v1/now`: versioned phone projection, observation time, source freshness,
   assistant work, queue, recent results, checkpoints, changes and the last fifty
   observed events.

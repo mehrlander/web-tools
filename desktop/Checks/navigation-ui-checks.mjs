@@ -5,7 +5,7 @@ import {JSDOM,VirtualConsole} from 'jsdom';
 const read = path => readFileSync(new URL(path,import.meta.url),'utf8');
 const html = read('../phone/index.html'), views = read('../phone/views.js');
 const swipe = read('../../lib/kits/swipe-deck.js');
-const names = ['now','usage','errands','computer','files','models'];
+const names = ['now','usage','errands','computer','files','models','scripts'];
 let checks = 0;
 const check = (condition,message) => { assert.ok(condition,message); checks++; };
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -51,6 +51,7 @@ async function fixture(hash = '', options = {}) {
   w.NowComputer=module('computer');w.NowDevices=module('devices');w.NowErrands={...module('errands'),mount(){}};
   w.NowRepositories={...module('files'),positionPanels(){positions++;}};
   w.NowModels=module('models');
+  w.NowScripts=module('scripts');
   w.NowLocalFiles={header(){}};w.TitleTip={close(){}};
   const serviceWorker = new w.EventTarget();
   const registration={update:async()=>{updates++;}};
@@ -77,9 +78,9 @@ async function fixture(hash = '', options = {}) {
 const h = await fixture();
 try {
   const {w,doc,panel}=h;
-  check(h.panels.length===6&&h.panels.map(node=>node.dataset.slide).join(',')===names.join(','),'The native strip has six ordered view panels, including Models.');
+  check(h.panels.length===names.length&&h.panels.map(node=>node.dataset.slide).join(',')===names.join(','),'The native strip contains Models and Scripts in order.');
   check(h.panels.every(node=>node.parentElement===h.track&&!node.hidden),'All six slides stay mounted in the same track without display:none removing their layout.');
-  check([...doc.querySelectorAll('#view-menu [data-view]')].map(node=>node.dataset.view).join(',')===names.join(','),'The title menu contains the same six destinations, without a separate Devices entry.');
+  check([...doc.querySelectorAll('#view-menu [data-view]')].map(node=>node.dataset.view).join(',')===names.join(','),'The title menu contains the same destinations as the deck.');
   check(typeof w.NowViews.setView==='function'&&typeof w.NowViews.scrollPosition==='function'&&typeof w.NowViews.scrollTo==='function','Navigation exposes explicit view and panel-scroll methods.');
   w.NowViews.scrollTo(240);w.NowViews.scrollTo(170,'usage');w.NowViews.scrollTo(95,'files');
   check(panel('now').scrollTop===240&&panel('usage').scrollTop===170&&panel('files').scrollTop===95,'Default and explicit scroll writes affect only their owning panels.');
