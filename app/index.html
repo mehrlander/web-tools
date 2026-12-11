@@ -378,7 +378,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      a link dropped on it is taken without acting, so a missed drop never
      navigates the tab (wireAppDrop, missedLinkDrop). The owner, 2026-12-08:
      "have the docking reception panels respond and the fab respond and not
-     have the whole page respond" (tracker/inquiries/app-link-drop-jur75f.md).
+     have the whole page respond" (inquiries/app-link-drop-jur75f.md).
 
      THE DOCK BANDS (viewDragStart): shown while a header tab or a link is
      dragged over the app, and lit only while the pointer is over one. Beside
@@ -1059,11 +1059,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            (lib/alpineComponents/program.js reads the declarations, for the
            Map's Programs list and the Program view too), the hub's first. A row
            is the project row's shape: the program's own icon drawn in its own
-           colour, its label (and its repository where that is not the hub),
-           and its folder on GitHub, whose peek is the charter. The name opens
-           the Program view; the header's icon opens the Map's Programs tab,
-           where every program compares with the others. Signed out the config
-           cache is not read, so the hub's own programs stand alone. -->
+           colour, its label and its folder on GitHub, whose peek is the
+           charter. The name opens the Program view; the header's icon opens
+           the Map's Programs tab, where every program compares with the
+           others. Programs are declared only in web-tools-private, which is
+           private, so signed out the list is empty and hidden. -->
       <div class="flex flex-col gap-0.5" x-show="estateCtx && sidebarPrograms.length" data-sidebar-programs>
         <div class="flex items-center gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Programs</span>
@@ -1075,14 +1075,13 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <template x-for="p in sidebarPrograms" :key="p.key">
           <div class="flex items-center rounded-lg transition-colors hover:bg-base-200" :data-sidebar-program="p.name"
                :class="sidebarProgramKey===p.key && 'bg-primary/10'">
-            <button @click="goProgram(p.name)" :data-title-tip="p.repo + ': ' + (p.path || p.name)"
+            <button @click="goProgram(p.name)" :data-title-tip="p.path || p.name"
                     class="flex items-center gap-2 min-w-0 flex-1 px-2 py-1.5 text-base text-left transition-colors"
                     :class="sidebarProgramKey===p.key ? 'text-primary font-semibold' : 'text-base-content/80'">
               <span class="flex size-4 shrink-0 items-center justify-center">
                 <img x-show="programIconSrc(p)" :src="programIconSrc(p)" alt="" class="block size-3.5">
                 <i x-show="!programIconSrc(p)" class="ph text-base text-base-content/40" :class="p.icon"></i></span>
               <span class="truncate" x-text="p.label"></span>
-              <span x-show="p.repo !== DEFAULT_REPO" x-cloak class="min-w-0 truncate font-mono text-sm font-normal text-base-content/40" x-text="p.repo.split('/').pop()"></span>
             </button>
             <a x-show="p.path" :href="projectGithubUrl(p.repo, p)" :data-peek="projectReadmePeek(p.repo, p)"
                target="_blank" rel="noopener" @click.stop
@@ -2803,9 +2802,6 @@ const PROJECT_ICONS_ASKED = new Set();
 // mark files repoMarkHtml reads, by file.
 const HUB_MARKS_ASKED = new Set();
 const REPO_MARKS_ASKED = new Set();
-// And whether the sidebar's Programs has asked for the hub's own manifest
-// (sidebarPrograms), once a page.
-const HUB_MANIFEST_ASKED = { done: false };
 
 // The links board's item kinds, as the shell renders them. It carries only the
 // glyph fallbacks pages/links.html uses, since the shell shows a rail item as a
@@ -2823,7 +2819,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -2885,17 +2881,24 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // The floor panel's address (?floor=, &floor.session=; the app's
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
-const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new' };
+const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new' };
+// `&floor.at=` names the row a reload left from (fab.js _floorCarry): read
+// once on arrival, then taken out of the address.
 const floorSpecOf = (q) => {
   const raw = (q.get('floor') || '').trim(), session = (q.get('floor.session') || '').trim();
   const tab = FLOOR_ALIAS[raw] || raw || (session ? 'new' : '');
-  return { tab, session: tab ? session : '' };
+  const at = tab ? (q.get('floor.at') || '').trim() : '';
+  return { tab, session: tab ? session : '', ...(at ? { at } : {}) };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
 // it has named the tab's repo since before this convention; a session open
 // over the Repos tab keeps `&session=`.
-const sessionOf = p => (viewOf(p) === 'sessions' && sessionTabOf(p) !== 'repos' && p.get('item')) || p.get('session') || '';
+//
+// Compactions became a Sessions tab on 2026-12-09, and `&item=` there names
+// the open summary, so it too keeps `&session=` for a session open over it.
+const SESSION_TAB_ITEM = ['repos', 'compactions'];
+const sessionOf = p => (viewOf(p) === 'sessions' && !SESSION_TAB_ITEM.includes(sessionTabOf(p)) && p.get('item')) || p.get('session') || '';
 
 // marked, loaded once on demand for the overview README render. kits/md-doc.js
 // rides with it, because every one of these renders lands in a fixed-width
@@ -3067,6 +3070,7 @@ function app(){ return {
   mapSeen: false,         // mount the map component lazily, on first visit
   mapTab: MAP_HOME,       // the Map view's open tab, held HERE and not in map() because the URL is the shell's to own (see goMap)
   listsTab: LISTS_HOME,   // the Lists view's open list, held here for the same reason (see goLists)
+  listsSeen: false,       // mount the Lists view's component (lists-view.js) on the first visit and keep it
   // Context's sub-address, held here for the same reason. Seeded only from an
   // address that opens Context, since the map row stamps it there alone and a
   // value armed from any other address would surface on the next visit.
@@ -3190,8 +3194,8 @@ function app(){ return {
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
-  // ('' the default, all, unheld), in (a repo) and watch (a program).
-  docsPicks: { held: '', in: '', watch: '' },
+  // ('' the default, all, unheld), in (a repo), watch (a program) and author.
+  docsPicks: { held: '', in: '', watch: '', author: '' },
   docsCount: 0,   // held documents; the Docs entry's badge
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
@@ -3210,9 +3214,6 @@ function app(){ return {
   programBoard: new URLSearchParams(location.search).get('board') || '',
   programPick: new URLSearchParams(location.search).get('pick') || '',
   programArea: '',  // an area's name, picked on a wide pane; '' is every area
-  // The hub's own manifest, read once for the sidebar's Programs where the
-  // config cache has not given one (signed out, or the hub not the open repo).
-  hubManifest: null,
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
   usageSeen: false, // mount the Usage pane on its first visit, and keep it
@@ -6725,7 +6726,7 @@ function app(){ return {
   // program opens on the tab in view where it has one.
   get programMenuItems(){
     const open = this.view === 'program' ? this.sidebarPrograms.find(p => p.name === this.programName) : null;
-    return this.sidebarPrograms.map(p => ({ key: 'program:' + p.key, label: p.label, title: p.repo + ': ' + (p.path || p.name),
+    return this.sidebarPrograms.map(p => ({ key: 'program:' + p.key, label: p.label, title: p.path || p.name,
       icon: p.icon, img: window.Programs?.iconSrc(p) || '', current: !!open && p.key === open.key,
       run: () => this.goProgram(p.name, this.programTab) }));
   },
@@ -7109,7 +7110,9 @@ function app(){ return {
         // `item` is the open session, but on the Repos tab the tab's repo
         // (sessionOf); `session` is the session's key before 2026-12-04.
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
-        this.sessionSpec = (tab !== 'repos' && u.item) || u.session || '';
+        // On the Compactions tab `item` is the open summary (goCompactions).
+        if (tab === 'compactions') { this.compactionsSeen = true; this.compactionsItem = u.item || ''; }
+        this.sessionSpec = (!SESSION_TAB_ITEM.includes(tab) && u.item) || u.session || '';
         // The panel's tab (`itemtab`; `pane` before 2026-12-04, the key
         // pages/session.html reads) and the turn on its Turns tab (`at`, the
         // instant of the ask that opened it, as pages/turn.html names one).
@@ -7132,7 +7135,7 @@ function app(){ return {
         // takeover that could not be pointed at. The id alone is enough,
         // because it is the record's filename stem and resolves against the
         // store by suffix.
-        if (this.sessionSpec) p.set(this.sessionTab === 'repos' ? 'session' : 'item', this.sessionSpec);
+        if (this.sessionSpec) p.set(SESSION_TAB_ITEM.includes(this.sessionTab) ? 'session' : 'item', this.sessionSpec);
         if (this.sessionSpec && this.sessionFind) p.set('find', this.sessionFind);
         if (this.sessionSpec && this.sessionPlace.tab) p.set('itemtab', this.sessionPlace.tab);
         if (this.sessionSpec && this.sessionPlace.tab === 'turns' && this.sessionPlace.at) p.set('at', this.sessionPlace.at);
@@ -7160,6 +7163,8 @@ function app(){ return {
         if (this.sessionGrain && this.sessionGrain !== 'session') p.set('grain', this.sessionGrain);
         // The repo open in the Repos tab (lib/alpineComponents/session-repos.js).
         if (this.sessionTab === 'repos' && this.sessionReposItem) p.set('item', this.sessionReposItem);
+        // The summary open on the Compactions tab (lib/alpineComponents/compactions.js).
+        if (this.sessionTab === 'compactions' && this.compactionsItem) p.set('item', this.compactionsItem);
       } },
     { key: 'writes',   open(){ this.goWrites(); } },
     { key: 'chats',    open(){ this.goChats(); } },
@@ -7248,7 +7253,7 @@ function app(){ return {
           return this.goDocs(u.tab);
         }
         this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
-                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } });
+                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch, author: u.author || '' } });
       },
       stamp(p){
         if (DOCS_SECTIONS.includes(this.docsTab)) {
@@ -7260,9 +7265,9 @@ function app(){ return {
         if (this.docsGroup) p.set('group', this.docsGroup);
         if (this.docsCall) p.set('item', this.docsCall);
         if (this.docsSession) p.set('session', this.docsSession);
-        for (const k of ['held', 'in', 'watch']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
+        for (const k of ['held', 'in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
       } },
-    // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
+    // Inquiries: the inquiry records in inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
     // `program` and `subject` the filter picks in force.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '',
@@ -7277,13 +7282,6 @@ function app(){ return {
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
-    { key: 'local', open(){ this.goLocal(); } },
-    // Compactions: the session store's compaction summaries, an Activity pill.
-    // `item` is the open summary, the key Tending and State use for theirs;
-    // absent, the pane opens on the newest and leaves the address alone.
-    { key: 'compactions',
-      open(u){ this.goCompactions({ item: u.item }); },
-      stamp(p){ if (this.compactionsItem) p.set('item', this.compactionsItem); } },
     // Usage: where token spending goes across the sessions, an Activity pill.
     // Its five readings are pills inside the pane, with no address.
     { key: 'usage', open(){ this.goUsage(); } },
@@ -7470,6 +7468,7 @@ function app(){ return {
 
   parseUrl(){
     const p = new URLSearchParams(location.search);
+    const viewOn = this.appQueryOn(new URLSearchParams(location.search));
     // `app` joins the gate because it is a route key that names no repo and no
     // view: `?app=budget-drs` is a complete address and would otherwise parse
     // to null and land on the estate.
@@ -7480,6 +7479,13 @@ function app(){ return {
     // ?view=looks is the Walkthroughs view's key until 2026-12-04, when its
     // list became the Rendered view's Walkthroughs tab: read as that tab.
     if (p.get('view') === 'looks') { p.set('view', 'rendered'); if (!p.get('tab')) p.set('tab', 'walkthroughs'); }
+    // Local work and Compactions left Activity's row on 2026-12-09 (owner).
+    // ?view=compactions opens the Sessions view's Compactions tab, keeping
+    // &item= (the open summary). ?view=local, whose first pane was the
+    // checkouts, opens the Map's Checkouts tab; its conversations are the
+    // Sessions view's Local tab (?view=sessions&tab=local).
+    if (p.get('view') === 'compactions') { p.set('view', 'sessions'); p.set('tab', 'compactions'); }
+    if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
     // &group=folder, which only that tab read) opens Held, keeping the call,
@@ -7503,9 +7509,11 @@ function app(){ return {
              // `?app=` names its own route, so it implies view=app: the dispatch
              // in routeFromUrl keys on url.view, and a short address that named
              // no view would find no row to open and fall through to the estate.
-             view: p.get('view') || (p.has('app') ? 'app' : null),
+             // `app` wins over a `view` beside it, which is the view's own
+             // (appQueryOn) rather than the shell's.
+             view: p.has('app') ? 'app' : p.get('view') || null,
              path: p.get('path') || '',
-             app: p.get('app') || '', on: p.get('on') || '',
+             app: p.get('app') || '', on: p.get('on') || viewOn,
              project: p.get('project') || '', tab: p.get('tab') || '', group: p.get('group') || '',
              // The Branches takeover and deck, read here so a routed address
              // (Back, a dropped link) reseeds them as a cold load does.
@@ -7524,7 +7532,7 @@ function app(){ return {
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
              subject: p.get('subject') || '',
-             held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '',
+             held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '', author: p.get('author') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
              item: p.get('item') || '', itemtab: p.get('itemtab') || '', at: p.get('at') || '', call: p.get('call') || '',
@@ -7629,6 +7637,8 @@ function app(){ return {
   },
   goSessionTab(tab, grain){
     if (tab !== undefined) this.sessionTab = tab || '';
+    // The Compactions tab mounts its pane on the first visit and keeps it.
+    if (tab === 'compactions') this.compactionsSeen = true;
 
     if (grain !== undefined) this.sessionGrain = grain || '';
     this.syncUrl();
@@ -7991,7 +8001,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'local', 'compactions', 'rendered', 'inquiries', 'tasks', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -8000,7 +8010,7 @@ function app(){ return {
   // classes are the shell's markup, not the component's.
   // Compactions fills too, for the same reason: its list and its strip each
   // scroll inside themselves (html-style rule 11).
-  get listsFill(){ return this.view === 'lists' || this.view === 'compactions' || this.view === 'inquiries' || (this.view === 'sessions' && this.sessionTab === 'repos'); },
+  get listsFill(){ return this.view === 'lists' || this.view === 'inquiries' || (this.view === 'sessions' && SESSION_TAB_ITEM.includes(this.sessionTab)); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
   // header reads "Repositories".
@@ -8065,7 +8075,7 @@ function app(){ return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'local', 'compactions', 'rendered', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
@@ -8152,7 +8162,7 @@ function app(){ return {
   // the registry is read; the estate falls back to To-do for one it lacks.
   goLists(tab){
     if (tab !== undefined) this.listsTab = LISTS_TAB.test(tab) ? tab : LISTS_HOME;
-    this.estateSeen = true; this.view = 'lists'; this.syncUrl();
+    this.estateSeen = true; this.listsSeen = true; this.view = 'lists'; this.syncUrl();
   },
   // A tab tap from inside the estate, stamped so back and forward walk the
   // lists. A rename replaces the entry instead: the old key names a file that
@@ -8306,6 +8316,7 @@ function app(){ return {
       if (h !== undefined) picks.held = ['all', 'unheld'].includes(h) ? h : '';
       if (opts.picks.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(opts.picks.in) ? opts.picks.in : '';
       if (opts.picks.watch !== undefined) picks.watch = String(opts.picks.watch || '');
+      if (opts.picks.author !== undefined) picks.author = Object.keys(window.AssistantMark?.LABEL || {}).includes(opts.picks.author) ? opts.picks.author : '';
     }
     const doc = opts.doc ? (opts.doc.includes(':') ? opts.doc : 'mehrlander/web-tools:' + opts.doc) : '';
     if (doc && !opts.item) opts = { ...opts, item: 'doc:' + doc };
@@ -8640,24 +8651,25 @@ function app(){ return {
   // Branches pane already keeps, and its own deeper read is a control on
   // the pane rather than an arrival cost.
   goWrites(){ this.estateSeen = true; this.view = 'writes'; this.syncUrl(); },
-  goLocal(){ this.estateSeen = true; this.view = 'local'; this.syncUrl(); },
   // Traffic: the calls this page has made since it loaded and the work that
   // made them, from the job and traffic ledgers in memory. It warms nothing and reads no
   // cache, so arriving costs no call.
   goTraffic(){ this.estateSeen = true; this.view = 'traffic'; this.syncUrl(); },
   goChats(){ this.estateSeen = true; this.view = 'chats'; this.syncUrl(); },
-  // Mounted on the first visit and kept (compactionsSeen), as Tending is.
+  // The Sessions view's Compactions tab, `item` the summary to open. Mounted
+  // on the first visit and kept (compactionsSeen), as Tending is.
   goCompactions(opts = {}){
-    this.estateSeen = true; this.compactionsSeen = true; this.view = 'compactions';
+    this.estateSeen = true; this.compactionsSeen = true;
     if ('item' in opts) this.compactionsItem = opts.item || '';
-    this.syncUrl();
+    this.sessionTab = 'compactions'; this.sessionSpec = '';
+    this.goSessions();
   },
   // A pick inside the pane: the address follows it in place, so Back leaves
   // the pane rather than walking every summary the reader stepped through.
   setCompactionsItem(id){
     if (!id || id === this.compactionsItem) return;
     this.compactionsItem = id;
-    if (this.view !== 'compactions') return;
+    if (this.view !== 'sessions' || this.sessionTab !== 'compactions') return;
     const restoring = this._restoring;
     this._restoring = true;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
@@ -9148,7 +9160,7 @@ function app(){ return {
 
   // What a drop on the app does, and `how` the FAB said to take a link
   // (fabDropChoice). 'open', the default, is the link rules: a Web Tools
-  // address opens here (tracker/inquiries/app-link-drop-jur75f.md), anything
+  // address opens here (inquiries/app-link-drop-jur75f.md), anything
   // else stages. 'stage' skips the rules, so even a Web Tools link stages.
   // 'info', the launcher's disc, opens the FAB's reception card in the floor
   // panel with what the address alone says (LinkRoute.describe, over the
@@ -9313,7 +9325,7 @@ function app(){ return {
     return () => ctl.abort();
   },
 
-  // THE CUE GRAMMAR (tracker/inquiries/app-link-drop-jur75f.md, question 8).
+  // THE CUE GRAMMAR (inquiries/app-link-drop-jur75f.md, question 8).
   // A page zone that takes drops says which with `data-own-drop`: a
   // space-separated list of `files` (types include Files), `link`
   // (text/uri-list) and `text` (any text/* type, a link included). The zone
@@ -9389,7 +9401,7 @@ function app(){ return {
 
   // ── A LINK HANDED TO THE APP OPENS WHAT IT NAMES ─────────────────────────
   // Drop and paste read a link through one rule list, kits/link-route.js
-  // (tracker/inquiries/app-link-drop-jur75f.md, question 7), and open its
+  // (inquiries/app-link-drop-jur75f.md, question 7), and open its
   // answer here, the half only the shell can do. A link the rules do not
   // place resolves to null and stages, the safe direction for a guess.
   linkContext(gesture){
@@ -9926,7 +9938,7 @@ function app(){ return {
     const route = r.search ? r.search.replace(/^\?/, '') : '';
     this._subjectRoute = route;
     const kept = String(location.hash || '').replace(/^#/, '').split('&')
-      .filter(seg => seg && this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]));
+      .filter(seg => seg && (this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]) || this.LOOK_FRAGMENT_KEYS.includes(seg.split('=')[0])));
     const body = kept.concat(route ? [route] : []).join('&');
     const next = location.pathname + location.search + (body ? '#' + body : '');
     if (next === location.pathname + location.search + location.hash) return;
@@ -9979,7 +9991,7 @@ function app(){ return {
     // link that belonged to budget-drs. The shell's own fragment keys are the
     // exception and survive, since a stage link is not any view's.
     const kept = String(location.hash || '').replace(/^#/, '').split('&')
-      .filter(seg => seg && this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]));
+      .filter(seg => seg && (this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]) || this.LOOK_FRAGMENT_KEYS.includes(seg.split('=')[0])));
     const body = kept.concat(v && v.query ? [v.query] : []).join('&');
     this._nextHash = body ? '#' + body : '';
     this.syncUrl();
@@ -10103,6 +10115,28 @@ function app(){ return {
   // "the fragment is the subject's". They are the stage link's, and they travel
   // as one unit; see StageLink.read.
   SHELL_FRAGMENT_KEYS: ['stage', 'prompts', 'mode'],
+  // A WALKTHROUGH'S KEYS ARE THE ADDRESS'S, NOT THE VIEW'S (lib/kits/look.js,
+  // its KEYS and stop=). Handed to the view as its query they reached the
+  // framed page, and a walkthrough moving from one stop to the next changed
+  // stop=, so the view's query, so the frame's src, and reloaded the framed
+  // page at every step. Left out of the view's params, and kept in the
+  // fragment wherever the view rewrites it (goAppView, onSubjectRoute), so a
+  // reload resumes at the stop.
+  LOOK_FRAGMENT_KEYS: ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look', 'stop'],
+  // A VIEW'S KEYS WRITTEN IN THE QUERY BESIDE ?app=, as a hand-made link
+  // writes them: ?app=budget-drs&view=session&tab=bills. Read as the shell's,
+  // `view=session` named no view of the shell's, and the address opened the
+  // Overview instead of budget-drs (the owner's iPhone, 2026-12-10). Beside
+  // ?app=, the shell opens the app view, so every key it would otherwise
+  // stamp, other than the app route's own and the browsed `ref`, is the
+  // view's, and rides as the view's ?on= fallback. The fragment, where the
+  // stamp writes a view's params, still comes first (UrlParams.subject).
+  appQueryOn(p){
+    if (!p.has('app')) return '';
+    const own = ['app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon', 'ref'];
+    return [...p].filter(([k]) => this.VIEW_KEYS.includes(k) && !own.includes(k))
+      .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+  },
   //
   // Takes the PARSED url rather than reading `location`, and that is not a
   // style choice. parseUrl() snapshots the address at boot; by the time this
@@ -10115,7 +10149,7 @@ function app(){ return {
   // is still read live and only the fallback is threaded.
   subjectParamsFor(u){
     if (!window.UrlParams) return '';
-    return window.UrlParams.subject(this.SHELL_FRAGMENT_KEYS, {
+    return window.UrlParams.subject(this.SHELL_FRAGMENT_KEYS.concat(this.LOOK_FRAGMENT_KEYS), {
       hash: location.hash,
       search: u && u.on ? '?on=' + encodeURIComponent(u.on) : '',
     });
@@ -10165,7 +10199,13 @@ function app(){ return {
     const ref = at ? '@' + (v.branch && at === v.ref ? v.branch + '@' : '') + at : '';
     // v.query only. A live subjectParams read here would hand the NEXT app view
     // the fragment belonging to the one before it.
-    const q = v.query || '';
+    // Without a walkthrough's keys, from any caller: a kit in the frame would
+    // run the walkthrough beside the app's own. The list is LOOK_FRAGMENT_KEYS,
+    // written out because this method is also run detached from the app
+    // (node/test/app-view-inherit.test.mjs); app-look-address.test.mjs holds
+    // the two equal.
+    const LOOK = ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look', 'stop'];
+    const q = (v.query || '').split('&').filter(seg => seg && !LOOK.includes(seg.split('=')[0])).join('&');
     // THE SELECTION TRAVELS WHOLE (docs/loader.md, "The selection"): every
     // entry the link asked for, path entries included, rides to the view's
     // renderer as refs=. The web-tools repository entry rides as ?lib=, which
@@ -10336,36 +10376,20 @@ function app(){ return {
     if (v && v.key && !list.some(x => x.key === v.key)) list.unshift(v);
     return list;
   },
-  // The sidebar's Programs: every estate repository's `programs` declarations,
-  // read through window.Programs (lib/alpineComponents/program.js) as the Map's
-  // Programs list and the Program view read them, the hub's first. Signed in
-  // they come from the config cache the Repos index already read; signed out
-  // that cache is not read, so the hub's own manifest stands in (the open
-  // repo's when the hub is open, else one read of it), and web-tools' programs
-  // still show.
+  // The sidebar's Programs: web-tools-private's `programs` declarations
+  // (window.Programs.HOME), read through window.Programs
+  // (lib/alpineComponents/program.js) as the Map's Programs list and the
+  // Program view read them. Signed in they come from the config cache the
+  // Repos index already read, or from the open repo when it is that one.
   get sidebarPrograms(){
     if (!window.Programs) return [];
-    const s = Alpine.store('browser'), hub = this.DEFAULT_REPO;
-    const hubCfg = this.estateConfigs?.[hub] || (s.repo === hub ? s.config : null) || this.hubManifest;
-    if (!hubCfg && s.repo !== hub && !HUB_MANIFEST_ASKED.done) {
-      HUB_MANIFEST_ASKED.done = true;
-      queueMicrotask(() => this.loadHubManifest());
-    }
-    const sources = [hubCfg && { repo: hub, ref: '', config: hubCfg },
-      ...this.estateRepos.filter(r => r.repo !== hub).map(r => ({ repo: r.repo, ref: '', config: this.estateConfigs?.[r.repo] }))];
-    return window.Programs.rows(sources.filter(x => x && x.config));
+    const s = Alpine.store('browser'), home = window.Programs.HOME;
+    const config = this.estateConfigs?.[home] || (s.repo === home ? s.config : null);
+    return window.Programs.rows(config ? [{ repo: home, ref: '', config }] : []);
   },
   // A program's own icon, an SVG drawn in its own colour like a project's.
   programIconSrc(p){ return window.Programs?.iconSrc(p) || ''; },
-  async loadHubManifest(){
-    if (!window.GH) return;
-    try {
-      const cfg = JSON.parse((await new window.GH({ token: this.hasToken() ? window.TOKEN : '', repo: this.DEFAULT_REPO }).get('.web-tools.json')).text);
-      if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) this.hubManifest = cfg;
-    } catch {}
-  },
-  // The program the Program view shows, as the sidebar has it: the first row
-  // of that name, the hub's where two repositories declare one.
+  // The program the Program view shows, as the sidebar has it.
   get sidebarProgramKey(){
     if (this.view !== 'program') return '';
     return this.sidebarPrograms.find(p => p.name === this.programName)?.key || '';
@@ -10453,7 +10477,8 @@ function app(){ return {
   // hamburger in the app, and ?sidebar= in the address. A third copy in the
   // drawer would be a control for the thing standing next to it. What is left
   // is the only part of the shell with no in-app control, since the header
-  // cannot carry the button that hides the header.
+  // cannot carry the button that hides the header. The launcher's long press
+  // flips the same entry, found by its key, 'header'.
   get toggles(){
     const on = this.headerOn;
     return [{
@@ -10464,25 +10489,7 @@ function app(){ return {
     }];
   },
 
-  // The SAME switch, on the launcher's long-press menu, so a reader can easily
-  // hide or show the header on any view. An app view defaults to 'nav' mode
-  // (header visible, sidebar closed) for easy navigation, and this toggle offers
-  // a fast 1-tap gesture to tuck the header away if they want the view bare.
-  //
-  // fab.js's own description already claimed the app contributed this row,
-  // and it did not: nothing declared `menu` anywhere, so readPageMenu found
-  // none. The claim is now true rather than deleted, since the reason it gave
-  // was the right one.
-  get menu(){
-    const on = this.headerOn;
-    return [{
-      label: on ? 'Hide the header' : 'Show the header',
-      icon: 'ph-layout',
-      run: () => this.setHeader(!on),
-    }];
-  },
-  // No Dock row in the launcher's long-press menu since 2026-12-08 (the
-  // owner's change): a view docks by a drag of its header tab, or of a tab
+  // A view docks by a drag of its header tab, or of a tab
   // inside it, onto the dock's zones (viewDragStart, tabDragStart), and any
   // DOCKS row or view by its ?dock= address (readDockParams). The dock's
   // header closes it.
@@ -10740,7 +10747,7 @@ function app(){ return {
   //   floor=<view>          the panel up on that view, one of its subjects
   //                         (fab.js FLOOR_SUBJECTS): new (the Pages list;
   //                         `front`, `pages`, `recent` and `renders` read the
-  //                         same), branches, calls, topics, standing
+  //                         same), branches, topics, standing
   //   floor.session=<id>    the Pages list narrowed to one claude.ai session's
   //                         work, open or merged, by its cloud id (the id
   //                         after session_ in a commit's Claude-Session trailer)
@@ -10767,6 +10774,14 @@ function app(){ return {
       if (!await waitFor(() => typeof this._fabData()?.floorAddress === 'function', 15000)) return;
       this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
+    if (spec.at) {
+      this.floorSpec = { tab: spec.tab, session: spec.session };
+      try {
+        const u = new URL(location.href);
+        u.searchParams.delete('floor.at');
+        history.replaceState(history.state, '', u.pathname + (u.search ? u.search.replace(/%2F/gi, '/') : '') + u.hash);
+      } catch {}
+    }
     this.floorMoved();
   },
   // The launcher's report that its panel or filter moved (fab.js _floorTell).
@@ -10789,6 +10804,7 @@ function app(){ return {
     const f = this.floorSpec || {};
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
+    p.delete('floor.at');
     return p;
   },
 

@@ -35,6 +35,12 @@ jobs:
         run: dotnet run --project desktop/RuntimeChecks/WorkspaceRuntimeChecks.csproj
       - name: Build the Windows app
         run: ./desktop/build.ps1
+      - name: Check durable script queue and owned PowerShell processes
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet run --project desktop/ScriptRunnerChecks/ScriptRunnerChecks.csproj
+          dotnet run --project desktop/ScriptProcessChecks/ScriptProcessChecks.csproj
       - name: Check published provenance and installer preflight
         run: |
           $ErrorActionPreference = 'Stop'
@@ -50,12 +56,15 @@ jobs:
           node desktop/Checks/phone-ui-checks.mjs
           node desktop/Checks/navigation-ui-checks.mjs
           node desktop/Checks/phone-usage-checks.mjs
+          node desktop/Checks/session-storage-model-checks.mjs
+          node desktop/Checks/session-storage-ui-checks.mjs
           node desktop/Checks/phone-info-checks.mjs
           node desktop/Checks/errands-ui-checks.mjs
           node desktop/Checks/computer-ui-checks.mjs
           node desktop/Checks/devices-ui-checks.mjs
           node desktop/Checks/files-ui-checks.mjs
           node desktop/Checks/file-content-ui-checks.mjs
+          node desktop/Checks/scripts-ui-checks.mjs
           node desktop/Checks/offline-checks.mjs
       - name: Check repository update details on the phone
         run: node desktop/Checks/repositories-ui-checks.mjs
@@ -92,8 +101,6 @@ jobs:
         run: python desktop/Checks/workspace-migration-checks.py
       - name: Check linked checkout family preflight and Git repair fixtures
         run: python desktop/Checks/workspace-family-checks.py
-      - name: Check family transactions and interrupted recovery
-        run: python desktop/Checks/workspace-family-migration-checks.py
       - name: Check shared writer protocol and runtime adoption
         run: |
           $ErrorActionPreference = 'Stop'
@@ -131,3 +138,23 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           node desktop/Checks/companion-checks.mjs
           node desktop/Checks/usage-archive-api-checks.mjs
+  family-recovery:
+    name: Family recovery (shard ${{ matrix.shard }})
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check recovery shard coverage and configuration
+        run: python desktop/Checks/workspace-family-shard-checks.py
+      - name: Check family transactions and interrupted recovery
+        env:
+          WEBTOOLS_FAMILY_CHECK_SHARD_INDEX: ${{ matrix.shard }}
+          WEBTOOLS_FAMILY_CHECK_SHARD_COUNT: '2'
+        run: python -u desktop/Checks/workspace-family-migration-checks.py -v

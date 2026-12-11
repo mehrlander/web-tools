@@ -4,7 +4,7 @@ name: Progress digest
 # into mehrlander/web-tools-private progress/: yesterday's daily digest, in the
 # owner's time zone, and the ISO week it falls in, which is the week to date
 # until its Sunday. The inquiry that holds the design is web-tools-private
-# tracker/inquiries/reflect-progress-qskjlm.md.
+# inquiries/reflect-progress-qskjlm.md.
 #
 # No cron here: the scheduled-tasks workflow starts this one through
 # workflow_dispatch when the progress-digest row of web-tools-private's

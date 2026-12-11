@@ -4,7 +4,7 @@
 //   node node/test/app-link-drop.mjs
 //
 // The rule under test is wireAppDrop's link branch in app/index.html
-// (tracker/inquiries/app-link-drop-jur75f.md). shell-intake.test.mjs holds the
+// (inquiries/app-link-drop-jur75f.md). shell-intake.test.mjs holds the
 // address mapping in jsdom with a stubbed router; this check runs the real
 // router in a browser, served under /web-tools/ as deployed, and dispatches a
 // synthetic drop carrying a real DataTransfer. It asserts what jsdom cannot:

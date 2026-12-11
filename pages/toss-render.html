@@ -1776,20 +1776,37 @@ document.addEventListener('click',function(e){
   async function applyDataLook(fragment, loader, sequence, write) {
     const params = new URLSearchParams(fragment);
     if (!['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'].some(key => params.get(key))) return;
-    for (const path of ['kits/land.js', 'kits/look.js']) await loader.load(path);
-    if (sequence !== dataSequence) return;
-    const steps = window.Look?.fromHash('#' + fragment);
-    if (!steps) return;
-    const moved = event => write('stop', String(event.detail.i + 1));
-    const stopped = () => write('stop', '');
-    window.addEventListener('look:step', moved);
-    window.addEventListener('look:stop', stopped);
-    dataLookOff = () => {
-      window.removeEventListener('look:step', moved);
-      window.removeEventListener('look:stop', stopped);
-    };
-    // The route owns its nested fragment; Look must not rewrite the source.
-    window.Look.start(steps, { from: Math.max(0, Number(params.get('stop') || 1) - 1), link: false });
+    try {
+      for (const path of ['kits/land.js', 'kits/look.js']) await loader.load(path);
+      if (sequence !== dataSequence) return;
+      const resolved = window.Look?.resolveHash
+        ? await window.Look.resolveHash('#' + fragment)
+        : { steps: window.Look?.fromHash('#' + fragment) };
+      if (sequence !== dataSequence) return;
+      if (!resolved?.steps?.length) throw new Error('The link holds no readable walkthrough steps.');
+      const moved = event => write('stop', String(event.detail.i + 1));
+      const stopped = () => write('stop', '');
+      window.addEventListener('look:step', moved);
+      window.addEventListener('look:stop', stopped);
+      dataLookOff = () => {
+        window.removeEventListener('look:step', moved);
+        window.removeEventListener('look:stop', stopped);
+      };
+      // The route owns its nested fragment; Look must not rewrite the source.
+      window.Look.start(resolved.steps, { from: Math.max(0, Number(params.get('stop') || 1) - 1), link: false, look: resolved.look, source: resolved.source });
+    } catch (error) {
+      if (sequence !== dataSequence) return;
+      const message = 'This walkthrough could not be opened: ' + (error?.message || String(error));
+      try {
+        if (window.Look?.start) { window.Look.start([{ miss: message }], { link: false }); return; }
+      } catch { /* equipment failed too: keep the file and show its status */ }
+      const notice = document.createElement('p');
+      notice.dataset.dataLookError = '';
+      notice.setAttribute('role', 'status');
+      notice.className = 'm-3 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-sm';
+      notice.textContent = message;
+      dataRoot.prepend(notice);
+    }
   }
 
   const dataRuntimes = new Map();
@@ -1900,7 +1917,7 @@ document.addEventListener('click',function(e){
         fragment = window.UrlParams.withKey(fragment, key, value);
         dataRequest.options.fragment = fragment;
         try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
-      }).catch(() => {});
+      });
     } catch (e) {
       if (sequence === dataSequence) showEmpty('Could not read the file: ' + (e.message || e), /404|401|403/.test(String(e)));
     }

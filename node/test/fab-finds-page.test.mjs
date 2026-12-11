@@ -11,7 +11,7 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
   'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
@@ -69,7 +69,7 @@ test('the Finds page draws the newest finds with their hits, linking each to the
     assert.equal(first.querySelector('[data-fab-find-more]').textContent, '+2 more');
     assert.equal(rows[1].querySelector('[data-fab-find-more]').style.display, 'none', 'no "+N more" under five');
 
-    d.openFloor('calls'); await tick(2);
+    d.openFloor('branches'); await tick(2);
     d.openFloor('finds'); await tick(2);
     assert.equal(reads, 1, 'not again within the minute');
     d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));
@@ -150,8 +150,6 @@ test('a Finds row shows its provenance as countable marks, each opening a panel'
     assert.equal(ls.textContent.trim(), '🔎', "a standing seat's emoji");
     assert.equal(ls.dataset.titleTip, 'Asked in Search');
     assert.equal(host.querySelectorAll('[data-fab-floor-page="finds"] [title]').length, 0, 'no native title on the page');
-
-    window.PanelTip = window.PanelTip || { closeHTML: () => '<button data-wt-panel-tip-close>✕</button>', wire: () => ({ detach() {} }) };
     marks[2].click();
     await tick(3); await new Promise(r => setTimeout(r, 20)); await tick(2);
     assert.equal(d.findTip && d.findTip.kind, 'pr');
