@@ -133,6 +133,8 @@ try{
   check(binned.doc.querySelector('[data-storage-bin-summary="codex"]').textContent.includes('400000 to 800000 bytes: 2 records (50%)')
     &&binned.doc.querySelector('[data-storage-bin-summary="gemini"]').textContent.includes('1 records (12.5%)'),
     'Assistive technology receives the actual size ranges, bin counts and normalized frequencies.');
+  check([...binned.doc.querySelectorAll('[data-storage-bin-summary]')].every(summary=>summary.classList.contains('left-0')&&summary.classList.contains('top-0')&&summary.parentElement.classList.contains('relative')),
+    'Visually hidden bin summaries are explicitly anchored inside their chart rows rather than widening the mobile viewport from a static absolute position.');
   const polygons=[...binned.doc.querySelectorAll('[data-storage-distribution]')].map(node=>node.getAttribute('points').split(' ').map(pair=>pair.split(',').map(Number)));
   check(polygons.every(points=>points[0][0]===polygons[0][0][0]&&points.at(-1)[0]===polygons[0].at(-1)[0])
     &&Math.abs(Math.min(...polygons[0].map(p=>p[1])))<1e-8&&Math.abs(Math.min(...polygons[1].map(p=>p[1]))-28)<1e-8,
