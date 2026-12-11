@@ -1,4 +1,4 @@
-// alpineComponents/estate.js and app/index.html: the Lists view's tabs. Every
+// alpineComponents/lists-view.js and app/index.html: the Lists view's tabs. Every
 // list is a tab and one is open at a time; the open one is the shell's
 // listsTab, stamped as &tab=, and the estate draws listOpen. Driven over a
 // fake GH and a stubbed shell for the estate's side; the shell's route row is
@@ -38,7 +38,7 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -60,7 +60,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/surface.js',
   'lib/kits/lists.js',
   'lib/kits/notes.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));

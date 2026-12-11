@@ -93,8 +93,7 @@ try {
       viaToss: d.viaToss,
       subjectPath: d.path,
       actions: d.pageActions.map(a => ({ label: a.label, side: a.side, from: a.from })),
-      gridCopy: (d.takeGrid.find(g => g.kind === 'Copy')?.items || [])
-        .filter(i => i.kind === 'page').map(i => ({ label: i.label, side: i.side, desc: i.desc })),
+      gridCopy: d.pageActionRow.map(i => ({ label: i.label, side: i.side, desc: i.desc })),
     };
   });
 
@@ -118,9 +117,9 @@ try {
     const el = [...document.querySelectorAll('[x-data]')]
       .find(e => (e.getAttribute('x-data') || '').startsWith('fab'));
     const d = window.Alpine.$data(el);
-    const a = d.takeGrid.flatMap(g => g.items).find(i => i.kind === 'page' && i.side === 'subject');
+    const a = d.pageActionRow.find(i => i.side === 'subject');
     if (!a) return { found: false };
-    await d.runGridItem(a);
+    await d.runAction(a);
     return { found: true, msg: d.outMsg, err: d.outError,
              clipboard: await navigator.clipboard.readText().catch(e => 'unreadable: ' + e.message) };
   });

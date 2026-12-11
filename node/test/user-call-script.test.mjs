@@ -47,7 +47,7 @@ function store(files = {}, others = {}) {
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
   const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
+  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "programs": [{"name": "content"}]}\n');
   mkdirSync(path.join(dir, 'user-calls'));
   writeFileSync(path.join(dir, 'user-calls', '.keep'), '');
   for (const [name, body] of Object.entries(files)) writeFileSync(path.join(dir, 'user-calls', name), body);
@@ -89,7 +89,7 @@ const DEC = {
   options: ['Close all', 'Keep some'], recommend: 'Close all', why: 'their work landed',
 };
 const FULL = {
-  ...DEC, name: 'Nine Ghost PRs', addresses: 'Nine PRs stay open after their work landed on main.', size: 'XS', confidence: 'firm', reversible: true,
+  ...DEC, program: 'content', name: 'Nine Ghost PRs', addresses: 'Nine PRs stay open after their work landed on main.', size: 'XS', confidence: 'firm', reversible: true,
   depends_on: ['mehrlander/web-tools#870', '2708d02c-merge-886',
     'mehrlander/home:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md'],
 };

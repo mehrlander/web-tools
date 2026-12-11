@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — logic tests for the two personal lists, mainly
+// alpineComponents/lists-view.js — logic tests for the two personal lists, mainly
 // the jots pile: load (404 -> empty, real error -> surfaced), add (item shape,
 // draft clear, clipped commit message carrying the text), delete, and the
 // newest-first pile order. Also pins the lists' storage paths to lists/ in
@@ -42,7 +42,7 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -63,7 +63,7 @@ const Alpine = await startAlpine(window, [
   // gh-boot loads ahead of the components for exactly this reason.
   'lib/kits/surface.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));

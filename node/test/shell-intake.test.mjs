@@ -555,28 +555,19 @@ test('a second tap while the first is still reading is dropped', async () => {
 //   THE FAR END OF THE HANDOFF IS HERE. A paste taken anywhere else arrives as
 //   parked flavors, and nothing else on this page reads them.
 
-test('the app contributes the header row and never a copy of the paste', () => {
-  // The header row ran from 2026-08-28 to 2026-09-03 and was retired on the
-  // reasoning that the drawer's Render tab held the same control "one
-  // tab-switch away". That reasoning was tested in the field on 2026-09-08 and
-  // failed: a reader who KNEW the toggle existed still could not find it on a
-  // phone, because an app view opens at shellMode 'none', so it arrives with no
-  // header and no clue one exists, and the toggle is one word at the end of the
-  // width-preset row inside the fourth tab. One tab-switch away is only cheap
-  // once you know which tab. So the row is back, and this comment is the
-  // evidence rather than a second opinion.
-  //
-  // The paste half is the invariant and never moved: whatever the app
-  // contributes must never include it, since a contributed copy would show
-  // twice on any page already rendering a Stage, which is what promoting it
-  // into the fab was for.
+test('the app declares its header as a toggle the launcher\'s long press flips, and contributes no menu row', () => {
+  // The long press on the launcher shows or hides the header (the owner,
+  // 2026-12-10: "Like full screen mode"), reading the toggles entry keyed
+  // 'header'. The app's `menu` row for the same switch went with the
+  // long-press menu. The paste never was the app's to contribute: it is
+  // built into the fab, and a contributed copy would show twice.
   const { shell } = makeShell({ browserStore: { repo: '' } });
-  const labels = (shell.menu || []).map(m => m.label.toLowerCase());
-  assert.equal(labels.some(l => l.includes('paste')), false,
-    'the paste is built into the fab; a contributed copy would show twice');
-  // The header row alone: the Dock row left the menu on 2026-12-08 (a view
-  // docks by a drag onto the dock's zones, or by its ?dock= address).
-  assert.deepEqual(labels, ['hide the header']);
+  assert.equal(shell.menu, undefined, 'no menu row');
+  const t = shell.toggles.find(x => x.key === 'header');
+  assert.ok(t && typeof t.set === 'function', 'the header toggle is declared');
+  assert.equal(t.on, shell.headerOn);
+  t.set(!t.on);
+  assert.equal(shell.headerOn, !t.on, 'and its set flips the header');
 });
 
 test('pasteAnywhere survives as the fab handle, since it is what the scan looks for', async () => {

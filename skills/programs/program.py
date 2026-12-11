@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What a declared program's standing session reports from, gathered the same way each run.
 
-A program is declared under `programs` in a checkout's .web-tools.json
+A program is declared under `programs` in web-tools-private's .web-tools.json
 (docs/CONSTELLATION.md, "Projects and research"). This reads the declaration
 and collects what needs no judgment: commits to the watched files since the
 program's last note (a generator-written registry left out, and a warning
@@ -20,9 +20,10 @@ unread when there is none.
   python3 program.py list
   python3 program.py report <name> [--since YYYY-MM-DD]
 
-Declarations are read from the working directory's repository and the
-checkouts beside it (else the first child that declares programs), so a program
-declared in another repository is found by name. The notes store, and the
+Declarations are read from the web-tools-private checkout only: the working
+directory's repository or a checkout beside it, else a child of the working
+directory. PROGRAMS_HOME (owner/repo) names another declaring repository, for
+tests. The notes store, and the
 snag list in the same checkout, are found as note.py finds the store.
 
 A measure is a repo-root-relative path or an 'owner/repo[@ref]:path' locator
@@ -46,6 +47,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import note  # noqa: E402  (skills/notes/note.py, the notes store's one reader and writer)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import watches  # noqa: E402  (skills/programs/watches.py, a declaration's watched paths)
+
+# The one repository that declares programs (docs/manifest.md, `programs`).
+HOME = "mehrlander/web-tools-private"
 
 
 def git(repo, *args):
@@ -83,19 +87,24 @@ def declared(repo):
 
 
 def find_declarations():
-    """[(slug, checkout, program)] declared here and beside here, else in the
-    first child of the working directory that declares programs."""
+    """[(slug, checkout, program)] declared in the web-tools-private checkout
+    (HOME): the working directory's repository or one beside it, else the
+    first child of the working directory that is that checkout."""
+    home = os.environ.get("PROGRAMS_HOME") or HOME
     here = git(os.getcwd(), "rev-parse", "--show-toplevel").stdout.strip() or os.getcwd()
-    found = watches.declarations(here)
+    every = watches.declarations(here)
+    for stray in sorted({d[0] for d in every if d[0] != home}):
+        print(f"program.py: {stray} declares programs, which are read only from {home}; ignored", file=sys.stderr)
+    found = [d for d in every if d[0] == home]
     if not found:
         try:
             kids = [os.path.join(here, d) for d in sorted(os.listdir(here))]
         except OSError:
             kids = []
-        kid = next((k for k in kids if os.path.isdir(k) and declared(k)), None)
-        found = watches.declarations(kid) if kid else []
+        kid = next((k for k in kids if os.path.isdir(k) and declared(k) and watches.slug(k) == home), None)
+        found = [d for d in watches.declarations(kid) if d[0] == home] if kid else []
     if not found:
-        raise SystemExit("program.py: no checkout here or beside it declares programs in .web-tools.json")
+        raise SystemExit(f"program.py: no {home} checkout here or beside it declares programs in .web-tools.json")
     return found
 
 
