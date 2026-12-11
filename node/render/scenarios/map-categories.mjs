@@ -1,11 +1,11 @@
 // The Docs view's Categories subview with the REAL catalog view and group
 // files from a web-tools-private checkout: the list of group cards, one
 // turned to a kind's page, its files as pills, over the content pane with
-// one file rendered. Every card is checked: its kinds sum to its count, each
-// kind's page shows that kind's pills, and the card keeps one height on
-// every page. A
-// step in the content pane moves the pill picked. The page must not scroll
-// sideways.
+// one file rendered. Every card is checked: its kinds sum to its count, a
+// pick keeps it on its summary, the first and last page of each kind show
+// that page's pills without scrolling, and the card keeps one height on
+// every page. ArrowDown moves to the next card. A step in the content pane
+// moves the pill picked. The page must not scroll sideways.
 //
 //   npm run shot -- app/index.html --query "view=docs&tab=categories" \
 //     --script node/render/scenarios/map-categories.mjs --width 1440 --height 1000
@@ -77,7 +77,14 @@ export default async (page, ctx) => {
     }, id);
     await page.waitForFunction(id => {
       const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => /^map\(/.test(e.getAttribute('x-data'))));
-      return d.catCardNow?.id === id && d.catPage(d.catCardNow) > 0 && document.querySelectorAll('[data-cat-pills] [data-row]').length === Math.min(d.catList.length, 160);
+      return d.catCardNow?.id === id;
+    }, id, { timeout: 20000 });
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator(`[data-cat-card-id="${id}"]`).getAttribute('data-cat-page'), '0', `${id}: a pick keeps the card on its summary`);
+    await turn(id, 1);
+    await page.waitForFunction(id => {
+      const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => /^map\(/.test(e.getAttribute('x-data'))));
+      return d.catPage(d.catCardNow) === 1 && document.querySelectorAll('[data-cat-pills] [data-row]').length === d.catPageFiles(d.catCardNow, 1).length;
     }, id, { timeout: 20000 });
     // The card turns to its files face before the count.
     await page.waitForTimeout(400);
@@ -87,11 +94,16 @@ export default async (page, ctx) => {
 
   // Every card's kinds sum to its count: a group card counts every file it
   // places when group-files.json is there, else its catalog files; a review
-  // card its list. Each kind's page shows that kind's first 160 pills, and the card
-  // keeps one height on every page.
+  // card its list. A kind's first and last pages show their pills with no
+  // scroll, the pages cover every file once, and the card keeps one height on
+  // every page.
   const cards = await page.evaluate(() => {
     const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => /^map\(/.test(e.getAttribute('x-data'))));
-    return d.catCards.map(c => ({ id: c.id, n: c.n, catalog: c.catalog, review: c.review, kinds: d.catKinds(c).list.map(k => k.n) }));
+    return d.catCards.map(c => {
+      const { pages, first } = d.catPagesOf(c);
+      return { id: c.id, n: c.n, catalog: c.catalog, review: c.review, kinds: d.catKinds(c).list.map(k => k.n),
+        pages: pages.map(g => g.to - g.from), first };
+    });
   });
   const { extra } = await state();
   const turn = (id, i) => page.evaluate(([id, i]) => {
@@ -106,20 +118,35 @@ export default async (page, ctx) => {
     const shown = await page.locator(`[data-cat-card-id="${c.id}"] [data-cat-n]`).textContent();
     assert.equal(shown.replace(/,/g, ''), String(c.n), `${c.id}: the card shows its count`);
     const h0 = await height(c.id);
-    for (let i = 1; i <= c.kinds.length; i++) {
+    assert.equal(c.pages.reduce((a, b) => a + b, 0), want, `${c.id}: the pages hold every file once`);
+    const stops = new Set(c.first.flatMap((f, k) => [f + 1, (c.first[k + 1] ?? c.pages.length) ]));
+    for (const i of [...stops].sort((a, b) => a - b)) {
       await turn(c.id, i);
-      await page.waitForFunction(n => document.querySelectorAll('[data-cat-pills] [data-row]').length === n, Math.min(c.kinds[i - 1], 160), { timeout: 20000 });
-      // A kind past 160 files draws more pills as its box scrolls to the end.
-      if (c.kinds[i - 1] > 160) {
-        await page.locator('[data-cat-pills]').evaluate(e => { e.scrollTop = e.scrollHeight; e.dispatchEvent(new Event('scroll')); });
-        await page.waitForFunction(n => document.querySelectorAll('[data-cat-pills] [data-row]').length === n, Math.min(c.kinds[i - 1], 320), { timeout: 20000 });
-      }
+      await page.waitForFunction(n => document.querySelectorAll('[data-cat-pills] [data-row]').length === n, c.pages[i - 1], { timeout: 20000 });
+      const box = await page.locator('[data-cat-pills]').evaluate(e => [e.scrollHeight, e.clientHeight]);
+      assert.ok(box[0] <= box[1] + 1, `${c.id}: page ${i} fits its box without scrolling ${box}`);
       assert.equal(await page.locator(`[data-cat-card-id="${c.id}"]`).getAttribute('data-cat-page'), String(i), `${c.id}: the card is on page ${i}`);
       // A phone hides the cards while a picked card's list is open, so the
       // height is compared only where the card is laid out.
       const h = await height(c.id);
       if (h && h0) assert.equal(h, h0, `${c.id}: page ${i} keeps the card's height`);
     }
+  }
+
+  // ArrowDown on a card moves to the next card, on its summary.
+  const next = await page.evaluate(() => {
+    const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => /^map\(/.test(e.getAttribute('x-data'))));
+    const order = d.catHier.bands.flatMap(b => d.catCards.filter(k => k.band === b.key));
+    d.catPickCard(order[0], 'step', 0);
+    return [order[0].id, order[1].id];
+  });
+  await page.waitForTimeout(300);
+  if (await page.locator(`[data-cat-card-id="${next[0]}"]`).isVisible()) {
+    await page.locator(`[data-cat-card-id="${next[0]}"]`).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(300);
+    assert.equal((await state()).card, next[1], 'ArrowDown moves to the next card');
+    assert.equal(await page.locator(`[data-cat-card-id="${next[1]}"]`).getAttribute('data-cat-page'), '0', 'the next card opens on its summary');
   }
 
   const target = /^r:/.test(group) ? group : 'g:' + group;
