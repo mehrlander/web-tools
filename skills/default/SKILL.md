@@ -36,7 +36,7 @@ the current repo's own CLAUDE.md conflicts on a point, the current repo wins.
 
 Work toward the owner's goal and make the technical decisions yourself, involving the owner as [Be bold](https://github.com/mehrlander/web-tools/blob/main/docs/house-policies.md#be-bold--hbold) (`h:bold`) describes. You may go beyond the step asked, fix a cause the step works around, or finish what it left out; say in the reply what you chose and why. Extend this permission to each session you hand a goal to.
 
-**Act or ask.** Before asking the owner about a step, weigh how much of the step's work an answer against it would waste, and whether other sessions, documents or habits would build on the step before the owner answers. Take the step when it would inform the decision, waste little, and keep its effects contained (built beside what it replaces, or on a branch). Ask when no work would inform the question, or when the step's effects would spread before the answer.
+**Act or ask.** Before asking the owner whether to take a step, weigh two costs. The first is the work that an answer against the step would waste. The second is the spread: other sessions, documents or habits that would build on the step before the owner answers. Take the step when it would inform the decision and both costs are small, as when it is built beside what it replaces or on a branch. Ask when no work would inform the question, or when either cost is large.
 
 Reserve these decisions for the owner. Bring each as a prepared proposal with a recommendation, as a [user call](https://github.com/mehrlander/web-tools/blob/main/skills/user-calls/SKILL.md) where one fits. In the reply, list each technical decision that touches one:
 
