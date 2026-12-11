@@ -39,8 +39,12 @@ run's spans onto the call's edits, and drops the kept texts.
 
 A call's `inquiry_record` names the inquiry record it answers, as
 `<id>` or `<id>#<n>[,<n>...]`. `add` refuses one whose record is not in the
-store repo's tracker/inquiries/ on main, or whose question numbers are not
-numbered items of that record's `## Questions`.
+store repo's inquiries/ on main (or the older tracker/inquiries/), or whose question numbers are not
+numbered items of that record's `## Questions`. A new non-documentation call
+derives its program from that record, or names a direct `program` when it has
+no inquiry. The program must be declared in the store's .web-tools.json on
+main; an explicit program beside an inquiry must agree with its program.
+Existing calls remain readable without either field.
 
 `brief` prints the open calls (of one session, given its short id) as one
 block per inquiry record, then a block for the calls naming none. With a
@@ -53,6 +57,13 @@ when another open documentation call names the same repo and path, on any
 branch, unless --replaces names that call. The new call then carries every
 pending edit to the file, and the old one closes as Replaced, with a note
 naming the new one, in the same commit.
+
+A documentation call on an existing web-tools document is held on that
+document's folder branch, the one skills/hooks/doc-route.py names: `add`
+refuses one whose file names another branch, and names the folder branch.
+Existing means on origin/main in a checkout of web-tools in or beside the
+project root; a new document stays on its session's branch, so its call may
+name any.
 
 A documentation call may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
@@ -97,11 +108,29 @@ NOTE_KINDS = {"correct", "clarify"}
 # can name as a task link or wait on.
 TASK_REF = r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:(\S+/)?tracker/tasks/[a-z0-9-]+\.md"
 PR_REF = r"[^/\s]+/[^#\s]+#\d+"
+# Tracker tasks were retired on 2026-12-09 in favor of inquiry records. Calls
+# filed before then keep their task links and waits; a call filed now names
+# the inquiry record it answers in inquiry_record instead.
+TASKS_RETIRED = ("tracker tasks are retired: name the inquiry record the call answers in "
+                 "inquiry_record, and wait on a PR or another call")
+
+
+def task_refs(c):
+    """The task paths a call names, as a material or in depends_on."""
+    out = [l.get("ref") for l in c.get("materials") or [] if isinstance(l, dict) and l.get("kind") == "task"]
+    out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
+    return [str(r) for r in out]
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
-INQUIRIES = "tracker/inquiries"
+INQUIRIES = "inquiries"
+# Where records lived until the move out of tracker/ (2026-12-09); read only
+# when a store's main has no record at INQUIRIES.
+INQUIRIES_OLD = "tracker/inquiries"
+PRIVATE_REPO = "mehrlander/web-tools-private"
+# The repo whose documents are held on folder branches (doc-route.py's).
+STAGED_REPO = "mehrlander/web-tools"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 
@@ -1759,6 +1788,65 @@ def record_errors(ref, read):
     return []
 
 
+def grounding_errors(c, record, programs):
+    """Filing errors for a new call's program, from its inquiry or a direct
+    reference. `programs` comes only from the private store's main manifest.
+    Documentation reviews and reads of existing calls do not need grounding."""
+    if c.get("kind") == "documentation":
+        return []
+    if not programs:
+        return ["no program declarations in the user-call store's .web-tools.json on main"]
+    names = set(programs)
+    explicit = c.get("program")
+    if "program" in c and (not isinstance(explicit, str) or explicit not in names):
+        return [f"program {explicit!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
+    ref = c.get("inquiry_record")
+    if ref:
+        # Match InquiryRecords.front: literal trimmed values, the last duplicate
+        # key wins. Do not accept a quoted or commented name the reader rejects.
+        front = re.match(r"^---\n(.*?)\n---\n", (record or "").replace("\r\n", "\n"), re.S)
+        fields = dict(tuple(part.strip() for part in line.split(":", 1))
+                      for line in front.group(1).splitlines() if ":" in line) if front else {}
+        inherited = fields.get("program", "")
+        if not inherited:
+            return [f"inquiry_record {ref!r}: the record has no program on main"]
+        if inherited not in names:
+            return [f"inquiry_record {ref!r}: program {inherited!r} is not a programs[] name in the user-call store's .web-tools.json on main"]
+        if "program" in c and explicit != inherited:
+            return [f"program {explicit!r} conflicts with inquiry_record {ref!r}, whose program is {inherited!r}"]
+        return []
+    if "program" not in c:
+        return ["a new non-documentation call needs an inquiry_record or an explicit program"]
+    return []
+
+
+def doc_route():
+    """skills/hooks/doc-route.py, loaded by path like caption_hook, so add
+    names a document's folder branch with the hook's own folder_branch."""
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "hooks" / "doc-route.py"
+    spec = importlib.util.spec_from_file_location("doc_route", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def folder_branch_error(c):
+    """The refusal for a documentation call on a web-tools document, new or
+    existing, held on a branch other than its folder's, else ''. A call naming
+    no branch, a list call and another repo's document pass."""
+    route = doc_route()
+    f = route.call_file(c) if c.get("kind") == "documentation" and not is_list(c) else None
+    if not f or f[0] != STAGED_REPO:
+        return ""
+    repo, ref, path = f
+    home = route.folder_branch(path)
+    if ref == home:
+        return ""
+    return (f"edits to {repo}'s {path} are held on its folder branch, {home}, not {ref}: "
+            f"move them to {home} and file the call with file {repo}@{home}:{path}")
+
+
 def caption_hook():
     """skills/hooks/session-detail-caption.py, loaded by path since its name is
     hyphenated, so brief counts ✍️ with the hook's own functions."""
@@ -1782,7 +1870,7 @@ def brief_lines(calls, titles, page, waiting=None):
         groups.setdefault(m.group(1) if m else "", []).append((c, m.group(2) if m else None))
     out = [] if waiting is None else [f"✍️ {waiting} document{'' if waiting == 1 else 's'} waiting on sign-off", ""]
     for rid in sorted(k for k in groups if k) + ([""] if "" in groups else []):
-        head = (f"**[{rid}](https://github.com/mehrlander/web-tools-private/blob/main/{INQUIRIES}/{rid}.md)**"
+        head = (f"**[{rid}](https://github.com/{PRIVATE_REPO}/blob/main/{INQUIRIES}/{rid}.md)**"
                 + (f": {titles[rid]}" if titles.get(rid) else "")) if rid else "**No inquiry**"
         out.append(head)
         for c, qs in groups[rid]:
@@ -1809,7 +1897,10 @@ class Store:
             while not os.path.isdir(probe):   # the folder may not exist before the first call
                 probe = os.path.dirname(probe)
             top = git(probe, "rev-parse", "--show-toplevel").stdout.decode().strip()
-            return top, os.path.relpath(path, top)
+            rel = os.path.relpath(path, top)
+            if rel in (".", ""):   # the whole checkout is not a store, and reading it all can exhaust memory
+                sys.exit(f"user-call: --store {explicit} is the checkout's root; pass its user-calls folder")
+            return top, rel
         root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
         def kids(base):
             try:
@@ -1847,8 +1938,24 @@ class Store:
 
     def record(self, rid):
         """An inquiry record's text on main, from the store's own repo, or None."""
-        r = git(self.repo, "show", f"origin/main:{INQUIRIES}/{rid}.md", check=False)
-        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+        for folder in (INQUIRIES, INQUIRIES_OLD):
+            r = git(self.repo, "show", f"origin/main:{folder}/{rid}.md", check=False)
+            if r.returncode == 0:
+                return r.stdout.decode("utf-8")
+        return None
+
+    def programs(self):
+        """Canonical program names from this private store's main manifest.
+        Do not fall back to a public checkout or the working branch."""
+        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
+        try:
+            rows = json.loads(r.stdout).get("programs") if r.returncode == 0 else None
+        except (ValueError, AttributeError):
+            return None
+        if not isinstance(rows, list):
+            return None
+        return {p["name"] for p in rows if isinstance(p, dict)
+                and isinstance(p.get("name"), str) and p["name"]}
 
     def call(self, cid):
         text = self.read(f"{cid}.json")
@@ -1967,6 +2074,11 @@ def note_lines(notes, cid, folder="user-calls"):
 
 
 def main(argv):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", newline="\n")
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
     if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
         sys.exit(__doc__)
@@ -2179,11 +2291,17 @@ def main(argv):
             repo, ref, path, _ = list_target(c)
             items = list_at(repo, c.get("base") or ref, path)
             errs = [items] if isinstance(items, str) else entry_base_errors(c, items)
+        if not errs:
+            errs = [e for e in [folder_branch_error(c)] if e]
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"
         store = Store(at_store)
-        errs = record_errors(c.get("inquiry_record"), store.record) if c.get("inquiry_record") else []
+        ref = c.get("inquiry_record")
+        record = store.record(re.fullmatch(INQUIRY_RECORD, ref).group(1)) if ref else None
+        errs = record_errors(ref, lambda _: record) if ref else []
+        if not errs and c.get("kind") != "documentation":
+            errs = grounding_errors(c, record, store.programs())
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
         calls = store.calls()
@@ -2207,6 +2325,8 @@ def main(argv):
                      "pending edit to the file, against main, with --replaces " + ",".join(held)
                      + ", which closes the old call as Replaced with a note naming the new one.")
         old = json.loads(store.read(f"{cid}.json") or "{}")
+        if not old and task_refs(c):
+            sys.exit(f"user-call: {TASKS_RETIRED} (names {', '.join(task_refs(c)[:3])})")
         c = {"schema": "user-call/1", "id": cid, "kind": "decision", "status": "open",
              "created": old.get("created") or stamp(), "updated": stamp(), **c}
         msg = f"user call {cid}: " + ("refiled" if old else "filed")

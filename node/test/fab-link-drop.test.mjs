@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -27,8 +27,8 @@ test('a link drag in the app lights the launcher, and the pointer over it marks 
     announce(true); await tick(2);
     assert.equal(launcher().getAttribute('data-link-drop'), 'lit');
     assert.match(launcher().className, /ring-\[var\(--color-info\)\]/);
-    assert.equal(launcher().getAttribute('aria-label'), 'Drop a link to open it in Web Tools');
-    assert.ok(launcher().querySelector('i.ph-arrow-square-in'), 'the import glyph replaces the mark');
+    assert.equal(launcher().getAttribute('aria-label'), 'Drop a link here to see what it is');
+    assert.ok(launcher().querySelector('i.ph-info'), 'the info glyph replaces the mark');
     launcher().dispatchEvent(new window.Event('dragenter', { bubbles: true })); await tick(2);
     assert.equal(launcher().getAttribute('data-link-drop'), 'over');
     assert.match(launcher().className, /scale-110/);
@@ -50,5 +50,294 @@ test('a dragenter with no link drag in flight leaves the launcher alone', async 
     const l = host.querySelector('[role="button"][aria-label]');
     l.dispatchEvent(new window.Event('dragenter', { bubbles: true })); await tick(2);
     assert.equal(l.getAttribute('data-link-drop'), null);
+  } finally { host.remove(); }
+});
+
+// The drop ears (the owner, 2026-12-08, after the two-segment wheel): over the
+// launcher a link drag raises two round icon buttons, Stage and Open here, with
+// no backing disc and a one-word label inside each circle, under its icon, each marked data-fab-drop for the app's
+// drop (app/index.html, fabDropChoice) and lit while the pointer is over it.
+// The disc itself is 'info', the reception card. No text hint stands beside
+// the launcher (the owner, 2026-12-08).
+//
+// x-show defers each show and hide to an animation frame, which jsdom runs as
+// a timer, so on a loaded machine (a CI shard) a count of zero-delay ticks
+// can pass before it lands. Each visibility check therefore waits for its
+// condition (until), then asserts it.
+test('the launcher raises two drop ears that light under the pointer', async () => {
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
+  doc.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  const announce = (active, quiet = false) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active, quiet } }));
+  const launcher = () => host.querySelector('[role="button"][aria-label]');
+  const ear = (k) => host.querySelector(`[data-fab-drop-wheel] [data-fab-drop="${k}"]`);
+  const shown = (el) => !!el && el.style.display !== 'none';
+  const hint = () => host.querySelector('[data-fab-drop-hint]');
+  try {
+    assert.equal(host.querySelector('[data-fab-wrap]').getAttribute('data-drop-reach'), '144', 'the wrapper declares the ears\' reach for the dock bands');
+    announce(true);
+    await until(() => launcher().getAttribute('data-fab-drop') === 'info');
+    assert.equal(launcher().getAttribute('data-fab-drop'), 'info', 'the disc opens the reception card');
+    assert.equal(hint(), null, 'no text hint beside the launcher');
+    assert.equal(launcher().getAttribute('title'), null, 'and no tooltip text on the launcher');
+    assert.ok(!shown(ear('stage')), 'a launcher that stays home keeps the ears down until the pointer reaches it');
+    launcher().dispatchEvent(new window.Event('dragenter', { bubbles: true, cancelable: true }));
+    await until(() => ['open', 'stage'].every(k => shown(ear(k))));
+    assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'two ears');
+    assert.deepEqual(['stage', 'open'].map(k => ear(k).querySelector('[data-fab-drop-label]').textContent.trim()), ['Stage', 'Open'], 'one-word labels');
+    // The owner, 2026-12-08: "a little bigger", "the text label is inside the circle".
+    assert.match(ear('stage').className, /\bsize-20\b/, 'an 80px ear');
+    assert.doesNotMatch(ear('stage').querySelector('[data-fab-drop-label]').className, /\b(absolute|top-full)\b/, 'the label sits in the circle, not under it');
+    // Named by aria-label and its visible label; no native title (html-style
+    // rule 10), which a drag in flight never shows anyway.
+    assert.deepEqual(['stage', 'open'].map(k => !!ear(k).getAttribute('aria-label') && ear(k).getAttribute('title') === null), [true, true], 'each named by aria-label, with no native title');
+    assert.ok(ear('stage').querySelector('i.ph-tray-arrow-down') && ear('open').querySelector('i.ph-arrow-square-in'));
+    const back = host.querySelector('[data-fab-drop-wheel] > [data-fab-drop=""]');
+    assert.doesNotMatch(back.className, /bg-/, 'the hit area behind the ears has no backing');
+    assert.equal(ear('tab'), null, 'no New tab ear');
+    assert.equal(hint(), null, 'still no hint once the ears are up');
+    assert.equal(host.querySelectorAll('[data-fab-drop-wheel] [data-fab-drop].bg-info').length, 0, 'over the disc no ear is lit');
+    ear('stage').dispatchEvent(new window.Event('dragover', { bubbles: true, cancelable: true }));
+    await until(() => /bg-info/.test(ear('stage').className));
+    assert.match(ear('stage').className, /bg-info.*scale-110/, 'the ear under the pointer lights and grows');
+    assert.doesNotMatch(ear('stage').className, /transition-all|duration-150/, 'no colour transition: the ear lights at once');
+    assert.doesNotMatch(ear('open').className, /bg-info/, 'one ear lit at a time');
+    back.dispatchEvent(new window.Event('dragover', { bubbles: true, cancelable: true }));
+    await until(() => !host.querySelector('[data-fab-drop-wheel] [data-fab-drop].bg-info'));
+    assert.equal(host.querySelectorAll('[data-fab-drop-wheel] [data-fab-drop].bg-info').length, 0, 'between ears nothing is lit');
+    // Moving between the launcher's own parts keeps the ears up; leaving drops them.
+    const leave = (to) => { const e = new window.Event('dragleave', { bubbles: true }); Object.defineProperty(e, 'relatedTarget', { value: to }); ear('stage').dispatchEvent(e); };
+    // An absence to hold: give a deferred hide longer than a frame to land.
+    leave(launcher()); await new Promise(r => setTimeout(r, 100));
+    assert.ok(shown(ear('stage')));
+    ear('stage').dispatchEvent(new window.Event('dragover', { bubbles: true, cancelable: true }));
+    leave(doc.body);
+    await until(() => !shown(ear('stage')));
+    assert.equal(Alpine.$data(host.querySelector('[data-fab-wrap]')).dropAim, '', 'leaving clears the aim');
+    assert.ok(!shown(ear('stage')), 'the ears drop as the pointer leaves');
+    assert.equal(launcher().getAttribute('data-link-drop'), 'lit');
+    announce(false);
+    await until(() => launcher().getAttribute('data-fab-drop') === null);
+    assert.equal(launcher().getAttribute('data-fab-drop'), null);
+  } finally { host.remove(); }
+});
+
+test('the ears stand symmetrically above a centred launcher, and into the page from a corner', async () => {
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
+  doc.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  try {
+    const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
+    const deg = (g) => Math.round(Math.atan2(g.dy, g.dx) * 180 / Math.PI);
+    // Centred: dropCentred needs the shift and a drag in flight.
+    c.dropShift = { dx: 0, dy: 0 }; c.linkDrop = true; c.linkQuiet = false;
+    assert.deepEqual([...c.dropEars.map(g => g.key)], ['stage', 'open']);
+    assert.deepEqual([...c.dropEars.map(deg)], [-118, -62], 'Stage up-left, Open here up-right, 28 degrees either side of up');
+    assert.equal(c.dropEars[0].dy, c.dropEars[1].dy, 'level');
+    assert.equal(c.dropEars[0].dx, -c.dropEars[1].dx, 'mirrored about the vertical axis');
+    // A page's buttons join after the built-ins, and the arc stays centred on the axis.
+    c.dropExtras = [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }];
+    assert.deepEqual([...c.dropEars.map(g => g.key)], ['stage', 'open', 'page:pin']);
+    assert.deepEqual([...c.dropEars.map(deg)], [-146, -90, -34]);
+    // Six ears, the most there can be, keep the step and radius and wrap down around the disc.
+    c.dropExtras = ['a', 'b', 'c', 'd'].map(id => ({ id, label: id, icon: 'ph-push-pin' }));
+    assert.deepEqual([...c.dropEars.map(deg)], [130, -174, -118, -62, -6, 50]);
+    assert.equal(c.dropSpread.r, 104);
+    c.dropExtras = [];
+    // At rest in a corner, the arc points along the diagonal into the page.
+    c.dropShift = null;
+    const signs = (dir) => { c.dropDir = dir; return JSON.parse(JSON.stringify(c.dropEars.map(g => [Math.sign(g.dx), Math.sign(g.dy)]))); };
+    assert.deepEqual(signs({ x: -1, y: -1 }), [[-1, -1], [-1, -1]], 'from bottom right: both up-left');
+    assert.deepEqual(signs({ x: 1, y: 1 }), [[1, 1], [1, 1]], 'from top left: both down-right');
+    assert.deepEqual(signs({ x: 1, y: -1 }), [[1, -1], [1, -1]], 'from bottom left: both up-right');
+    // At a corner more ears stay within a quarter turn: the step narrows and
+    // the radius grows so neighbours still clear each other.
+    c.dropDir = { x: -1, y: -1 };
+    c.dropExtras = [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }];
+    assert.deepEqual([...c.dropEars.map(deg)], [180, -135, -90]);
+    const [a, b] = c.dropEars;
+    assert.ok(Math.hypot(a.dx - b.dx, a.dy - b.dy) >= c.DROP_CHORD - 1, 'neighbours a lit ear\'s width and 8px apart');
+    c.dropExtras = [];
+  } finally { host.remove(); }
+});
+
+// A page's own drop buttons (inquiries/drop-reception-ty6mwn.md,
+// question 4 (C)): one shape, { id, label, icon }, declared on an element or
+// from a 'web-tools:drop-buttons' listener, read at the drag's start, and
+// handed the drop as a 'web-tools:drop-button' event.
+test('a page declares drop buttons by attribute or event, and receives the drop', async () => {
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>'
+    + '<div hidden data-drop-button=\'{"id":"pin","label":"Pin to the board","icon":"ph-push-pin"}\'></div>'
+    + '<div hidden data-drop-button=\'{"id":"bad id","label":"Rejected"}\'></div>'
+    + '<div hidden data-drop-button="not json"></div>';
+  doc.body.appendChild(host);
+  const declare = (e) => e.detail.buttons.push({ id: 'note', label: 'Note it', icon: 'javascript:x' }, { id: 'open', label: 'Shadows a built-in' }, { id: 'pin', label: 'A second pin' });
+  window.addEventListener('web-tools:drop-buttons', declare);
+  const got = [];
+  const take = (e) => got.push(e.detail);
+  window.addEventListener('web-tools:drop-button', take);
+  Alpine.initTree(host);
+  await tick(3);
+  const ear = (k) => host.querySelector(`[data-fab-drop-wheel] [data-fab-drop="${k}"]`);
+  try {
+    const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
+    window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active: true } }));
+    await until(() => c.dropExtras.length === 2);
+    assert.deepEqual(JSON.parse(JSON.stringify(c.dropExtras)), [
+      { id: 'pin', label: 'Pin to the board', icon: 'ph-push-pin' },
+      { id: 'note', label: 'Note it', icon: 'ph-lightning' },
+    ], 'malformed ids, built-in ids and repeats are dropped; an unknown icon gets the default');
+    await until(() => !!ear('page:pin'));
+    assert.equal(ear('page:pin').getAttribute('aria-label'), 'Pin to the board');
+    assert.ok(ear('page:pin').querySelector('i.ph-push-pin'));
+    assert.equal(c.deliverDrop('pin', { uri: 'https://example.com/a', text: 'A' }), true);
+    assert.deepEqual(JSON.parse(JSON.stringify(got)), [{ id: 'pin', uri: 'https://example.com/a', text: 'A' }]);
+    assert.equal(c.deliverDrop('nobody', {}), false, 'an undeclared id reaches no page');
+    window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active: false } }));
+  } finally {
+    window.removeEventListener('web-tools:drop-buttons', declare);
+    window.removeEventListener('web-tools:drop-button', take);
+    host.remove();
+  }
+});
+
+// Framed in the app, a page's declarations travel by postMessage: the launcher
+// asks every frame at the drag's start, a frame that loads fab.js answers with
+// its page's declarations, and a drop goes back to that frame, which hands it
+// to its page as the same window event. The frame half runs on a stub window;
+// the launcher half on a real jsdom frame.
+test('a framed page answers the launcher by postMessage and receives the drop', async () => {
+  const sent = [], events = [], on = {};
+  const parentWin = { postMessage: (m, o) => sent.push([m, o]) };
+  const frame = { top: parentWin, document: { querySelectorAll: () => [] }, CustomEvent: window.CustomEvent,
+    addEventListener: (t, fn) => { on[t] = fn; },
+    dispatchEvent: (e) => { if (e.type === 'web-tools:drop-buttons') e.detail.buttons.push({ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }); else events.push(e.detail); return true; } };
+  window.FabDropButtons.wireDropButtonFrame(frame);
+  const stranger = { postMessage() {} };
+  on.message({ data: { type: 'web-tools:drop-button', id: 'pin', uri: 'u' }, source: parentWin, origin: 'https://a.test' });
+  assert.equal(events.length, 0, 'no drop is taken before the launcher has asked');
+  on.message({ data: { type: 'web-tools:drop-buttons?' }, source: parentWin, origin: 'https://a.test' });
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [[{ type: 'web-tools:drop-buttons', buttons: [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }] }, 'https://a.test']]);
+  on.message({ data: { type: 'web-tools:drop-button', id: 'pin', uri: 'u' }, source: stranger, origin: 'https://a.test' });
+  on.message({ data: { type: 'web-tools:drop-button', id: 'pin', uri: 'u' }, source: parentWin, origin: 'https://b.test' });
+  assert.equal(events.length, 0, 'only the asker, at its origin, hands over a drop');
+  on.message({ data: { type: 'web-tools:drop-button', id: 'pin', uri: 'u', text: 't' }, source: parentWin, origin: 'https://a.test' });
+  assert.deepEqual(JSON.parse(JSON.stringify(events)), [{ id: 'pin', uri: 'u', text: 't' }]);
+
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div><iframe></iframe>';
+  doc.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  try {
+    const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
+    const fw = host.querySelector('iframe').contentWindow;
+    const asked = [];
+    fw.postMessage = (m) => asked.push(m);
+    window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active: true } }));
+    await tick(2);
+    assert.ok(asked.some(m => m?.type === 'web-tools:drop-buttons?'), 'the launcher asks each frame');
+    const answer = (source) => c._dropButtonsHeard({ data: { type: 'web-tools:drop-buttons', buttons: [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }] }, source, origin: 'https://a.test' });
+    answer({ postMessage() {} });
+    assert.equal(c.dropExtras.length, 0, 'an answer from a window that is not a frame here is ignored');
+    answer(fw);
+    assert.deepEqual(JSON.parse(JSON.stringify(c.dropExtras)), [{ id: 'pin', label: 'Pin', icon: 'ph-push-pin' }]);
+    const delivered = [];
+    fw.postMessage = (m, o) => delivered.push([m, o]);
+    assert.equal(c.deliverDrop('pin', { uri: 'https://example.com/a', text: 'A' }), true);
+    assert.deepEqual(JSON.parse(JSON.stringify(delivered)), [[{ type: 'web-tools:drop-button', id: 'pin', uri: 'https://example.com/a', text: 'A' }, 'https://a.test']]);
+    window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active: false } }));
+  } finally { host.remove(); }
+});
+
+// The reception card (question 1 (B), 2 (A), 3 (A)): a drop on the disc opens
+// it in the floor panel with what the address says, and its buttons act as
+// the ears would; putting it away returns the panel to what it showed.
+test('a drop on the disc opens the reception card on the floor panel\'s Stage page', async () => {
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
+  doc.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  const taken = [];
+  window.__app = { takeDropped: async (drop, how) => { taken.push([drop.uri, how]); } };
+  const card = () => host.querySelector('[data-fab-floor-drop]');
+  try {
+    const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
+    c.dropExtras = [{ id: 'pin', label: 'Pin to the board', icon: 'ph-push-pin' }];
+    c.receiveDrop({ uri: 'https://github.com/mehrlander/web-tools/pull/12', text: '',
+      reading: { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12', opens: '/web-tools/app/?app=x' } });
+    await until(() => !!card());
+    assert.equal(c.bottom, 'stage');
+    assert.ok(card().closest('[data-fab-floor-page="stage"]'), 'the card leads the Stage page');
+    assert.equal(card().querySelector('[data-fab-drop-kind]').textContent, 'pull request');
+    assert.equal(card().querySelector('[data-fab-drop-uri]').textContent, 'https://github.com/mehrlander/web-tools/pull/12');
+    const rows = [...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent);
+    assert.deepEqual(rows, ['Repository', 'Pull request', 'Open here']);
+    assert.deepEqual([...card().querySelectorAll('[data-fab-drop-do]')].map(b => b.getAttribute('data-fab-drop-do')), ['open', 'stage', 'page:pin']);
+    card().querySelector('[data-fab-drop-do="stage"]').click();
+    await until(() => taken.length === 1);
+    assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);
+    assert.equal(c.dropCard, null);
+    assert.equal(c.bottom, 'stage', 'the panel stays on the Stage page');
+    c.openFloor('branches');
+    await until(() => c.bottomLast === 'calls');
+    c.receiveDrop({ uri: 'https://example.com/a' });
+    await until(() => !!card());
+    assert.deepEqual([...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent), ['Open here'], 'an unplaced link opens nothing: it stages');
+    card().querySelector('[data-fab-drop-close]').click();
+    await until(() => !card());
+    assert.equal(c.bottom, 'stage', 'putting the card away leaves the Stage page showing');
+    assert.equal(taken.length, 1, 'and stages nothing');
+  } finally { delete window.__app; host.remove(); }
+});
+
+// The launcher comes to the drop (the owner, 2026-12-08): while a link drag is
+// in flight and no page zone takes it, the wrapper's transform carries it to
+// the viewport's centre, and drops it back when the drag ends or a zone takes
+// it. jsdom lays nothing out, so the resting rect is stubbed.
+test('a link drag carries the launcher to the centre and back', async () => {
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
+  doc.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  const announce = (active, quiet = false) => window.dispatchEvent(new window.CustomEvent('web-tools:link-drag', { detail: { active, quiet } }));
+  const wrap = host.querySelector('[data-fab-wrap]');
+  const c = Alpine.$data(wrap);
+  const W = window.innerWidth, H = window.innerHeight;
+  // Resting in the bottom-right corner: a 56px box 24px in from each edge.
+  wrap.getBoundingClientRect = () => ({ left: W - 80, top: H - 80, width: 56, height: 56, right: W - 24, bottom: H - 24 });
+  const shift = () => wrap.style.transform;
+  try {
+    const rest = shift(), at0 = [c.x, c.y];
+    announce(true);
+    await until(() => shift() !== rest);
+    assert.equal(shift(), `translate(${c.x + W / 2 - (W - 52)}px,${c.yShown + H / 2 - (H - 52)}px)`, 'centred on the viewport');
+    const ear = (k) => host.querySelector(`[data-fab-drop-wheel] [data-fab-drop="${k}"]`);
+    const shown = (el) => !!el && el.style.display !== 'none';
+    await until(() => ['stage', 'open'].every(k => shown(ear(k))));
+    assert.deepEqual(['stage', 'open'].map(k => shown(ear(k))), [true, true], 'centred, the ears are up before the pointer reaches the launcher');
+    assert.match(wrap.className, /transition-transform/);
+    assert.match(wrap.className, /motion-reduce:transition-none/, 'reduced motion jumps');
+    c.readDropDir();
+    assert.deepEqual({ ...c.dropDir }, { x: -1, y: -1 }, 'at the centre the wheel opens up and left');
+    announce(true, true);
+    await until(() => shift() === rest);
+    assert.equal(shift(), rest, 'a page zone that takes the drag sends it home');
+    await until(() => !shown(ear('stage')));
+    assert.ok(!shown(ear('stage')), 'and lowers the ears');
+    announce(true, false);
+    await until(() => shift() !== rest);
+    announce(false);
+    await until(() => shift() === rest);
+    assert.equal(shift(), rest, 'home when the drag ends');
+    assert.equal(c.dropShift, null);
+    assert.deepEqual([c.x, c.y], at0, 'the resting place itself never moved');
   } finally { host.remove(); }
 });

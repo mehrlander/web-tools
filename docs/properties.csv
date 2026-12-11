@@ -31,7 +31,8 @@ commit-rules,command,recorded,,value,column,yes,,,value,"the command the rule ru
 commit-rules,outputs,recorded,,none,list,yes,,,locator,the files the command writes and the rule stages when it succeeds; empty for a check
 commit-rules,repair,recorded,,value,column,yes,yes;no,,label,"whether --all runs the rule, as npm run artifacts:refresh and refresh-derived.yml on main do"
 commit-rules,description,recorded,,value,column,yes,,,value,"what the outputs are, or what the check looks for"
-components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the file registers with Alpine.data, in file order; x-data mounts the component by one of these. Blank is the warning state: a file in the component folder that registers nothing"
+components,names,computed,node/build/components-index.mjs,value,column,yes,,,value,"every name the component registers with Alpine.data or defines for x-data, in file order; blank is the warning state for a file in lib/alpineComponents/ that registers nothing"
+components,source,computed,node/build/components-index.mjs,value,column,yes,library;shell;page,,label,"where the component is defined: library (lib/alpineComponents/*.js), shell (inline in app/index.html), or page (inline in pages/*.html)"
 components,gloss,computed,node/build/components-index.mjs,counted,column,yes,,,value,"the first sentence of the component's own description property, or of its leading comment where it has none. Read rather than authored; blank where neither opens with a sentence"
 components,lines,computed,node/build/components-index.mjs,value,column,yes,,,value,file length
 components,routes,computed,node/build/components-index.mjs,value,column,yes,,,value,how many rows of docs/app-routes.csv name the file among their files
@@ -335,7 +336,7 @@ agents,team,recorded,,counted,column,yes,critic;panel;helper,,label,"which group
 agents,icon,recorded,,counted,column,yes,,,locator,"the definition's SVG icon, drawn in the project-icon system (one colour, solid ink, no strokes); blank on an inline reader"
 agents,path,recorded,,value,column,yes,,,locator,"the file that defines the agent: the definition file for a definition, the skill or prompt file holding the role for an inline reader"
 agents,anchor,recorded,,counted,column,yes,,,value,"for an inline reader, a verbatim phrase from its file that introduces the role; the gate requires the file to still contain it. Blank on a definition, whose file is the agent"
-agents,model,recorded,,counted,column,yes,haiku;sonnet;opus;inherit,,label,"the model the agent runs on, where its source names one. A COPY of the frontmatter on a definition, held to it by the gate; blank where an inline role names only a relative tier"
+agents,model,recorded,,counted,column,yes,haiku;sonnet;opus;inherit;claude-fable-5-2,,label,"the model the agent runs on, where its source names one. A COPY of the frontmatter on a definition, held to it by the gate; blank where an inline role names only a relative tier"
 agents,tools,recorded,,none,column,no,,,value,"the tools a definition is limited to, semicolon-separated, a COPY of its frontmatter held by the gate; blank on an inline reader, which runs with the tools of the agent type it is spawned as"
 agents,preloads,recorded,,none,column,no,,,value,"the skills a definition preloads at startup through its `skills` frontmatter, a COPY held by the gate; this is the agent's backing documentation"
 agents,memory,recorded,,none,column,yes,user;project;local,,label,"a definition's persistent memory scope, a COPY of its `memory` frontmatter: project keeps the memory folder in the repository, where it is reviewed and committed like any file; blank where the agent keeps none"
@@ -423,7 +424,20 @@ harness-limits,evidence,recorded,,value,column,yes,,,locator,where the observati
 harness-limits,prose,recorded,,counted,column,yes,,,locator,"the document that keeps the reasoning, workaround or incident a row cannot hold"
 new-material,merged,recorded,,value,column,yes,,,value,"the date the pull request merged, YYYY-MM-DD, from GitHub"
 new-material,line,recorded,,value,column,yes,,,value,"the pull request guide's ""What this PR does"" sentence, copied at merge; the same on every row of one pull request"
-new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry record in web-tools-private tracker/inquiries/ the change answers; blank where none does
+new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry record in web-tools-private inquiries/ the change answers; blank where none does
 new-material,look,recorded,,counted,column,yes,,,locator,"a look link to the unit in the app, where one was made; blank otherwise"
 new-material,session,recorded,,value,column,yes,,,label,the Claude Code session id of the pull request's newest Claude-Session trailer
 new-material,confirmed,recorded,,value,column,yes,,,label,the id of the session that kept the row after reading the derived candidates
+hop-addresses,address,recorded,,value,column,yes,,,locator,"a representative address of the shape, relative to the site root: path, query and fragment as handed over, with fixture values that resolve from this checkout and a web-tools-private checkout beside it"
+hop-addresses,provenance,recorded,,value,column,yes,,,value,"what hands the address over: its glyph, the caption or skill that writes it, and whether it is still written or only still lands"
+hop-addresses,redirect,recorded,,value,column,yes,,,label,"when the page leaves its own address: none, never; load, before drawing, from the address alone; data, after reading data the address names; close, only when the reader closes the page's deck"
+hop-addresses,expect_loads,recorded,,value,column,yes,,,value,"the top-level document loads the address should cost, counting the first; the hop script flags a row that costs more"
+hop-addresses,expect_final,recorded,,value,column,yes,,,locator,"where the address should land, relative to the site root; compared on path and query, and on the fragment only when this names one"
+hop-addresses,note,recorded,,counted,column,yes,,,value,"the code that moves the reader, and when it fires; blank where the page never leaves"
+figures,file,recorded,,value,column,yes,,,locator,the file whose code builds the figure
+figures,function,recorded,,value,column,yes,,,value,"the function, getter or template helper in that file that returns or paints the figure"
+figures,view,recorded,,value,column,yes,,,value,"the app address where the figure shows, e.g. ?view=map&tab=growth"
+figures,gloss,recorded,,value,column,yes,,,value,"what the figure's marks stand for, one sentence"
+figures,source,recorded,,value,column,yes,,,value,"what the figure reads: registry or cache paths, semicolon-separated, or literal for constants in the code"
+figures,layout,recorded,,value,column,yes,,,label,"the figure's arrangement, such as scatter, bars, tree, layered, swimlane or overlay-edges; open while the inventory grows"
+figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or hover on a mark navigates, selects or highlights a linked element; no where marks only carry a tooltip or nothing"

@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — Ping, questions put to Gemini from the Lists
+// alpineComponents/lists-view.js — Ping, questions put to Gemini from the Lists
 // view. Sending files a lenovo-daemon `ping` errand in the registry; the pane
 // then follows each ask through the folder listings (sent, thinking once
 // claimed, reply arriving until explicitly settled) and shows Gemini's reply. Driven over
@@ -60,7 +60,7 @@ class FakeGH {
 }
 
 const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="listsView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
@@ -73,7 +73,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
   'lib/kits/errands.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 const reg = () => new FakeGH({ repo: REGISTRY });

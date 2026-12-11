@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, appendFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, appendFileSync, renameSync, rmSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -19,7 +19,7 @@ const HOOKS_JSON = JSON.parse(
 const PAGES = 'https://mehrlander.github.io/web-tools/pages/';
 const SESSION = 'f701fa79-e1c0-5997-b6c3-709182f8e137';
 // The ✍️ link: the app's Calls view on Docs, holding the session's calls.
-const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=calls&tab=docs&session=f701fa79';
+const CALLS = 'https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79';
 // The 💬 link: the turn page at an ask's instant, the session's own by default.
 const TURN = (at, id = 'f701fa79') => PAGES + 'turn.html#id=' + id + '&at=' + at;
 // The closing mark: the Sessions program's emoji, linking its page.
@@ -69,9 +69,9 @@ function scratch({ archive = true } = {}) {
   // test that runs twice over different entries gives each run its own session.
   // A run passes no prompt unless it gives one, so that it neither counts an
   // owner's message nor names what started a turn.
-  const run = (entries, payload = {}, env = {}) => {
+  const run = (entries, payload = {}, env = {}, hook = HOOK) => {
     if (entries) writeFileSync(transcript, entries.join('\n') + '\n');
-    return execFileSync('python3', [HOOK], {
+    return execFileSync('python3', [hook], {
       input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', transcript_path: transcript,
         session_id: SESSION, cwd: root, ...payload }),
       env: { ...ENV, TMPDIR: dir, CLAUDE_PROJECT_DIR: root, SESSIONS_STORE: '', SESSION_RENDER_LINKS_NO_GH: '1',
@@ -131,16 +131,16 @@ const caption = (out, event = 'UserPromptSubmit') => {
   return line.slice(head.length, -tail.length);
 };
 
-test('the line: the count as the turn link, then the context, the clock, the age and the waiting docs', () => {
+test('the line: the count as the turn link, then the context and the waiting docs', () => {
   const s = scratch();
   try {
     checkout(s.root, 'app', { changed: 1 });
     const out = s.run([typed('It is a new day.', ago(26 * HOUR + 30 * MIN)), reply(120_000),
       typed('Ok go ahead.'), reply(815_600)], { prompt: 'What next?' });
-    assert.equal(caption(out), `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\` ${DECK('acme/app@claude/work')}`, 'changed files that are not docs show no ✍️');
+    assert.equal(caption(out), `💬[3](${TURN(SUBMIT)}) \`816k\` ${DECK('acme/app@claude/work')}`, 'changed files that are not docs show no ✍️');
     doc(checkout(s.root, 'docs-app'), 'docs/guide.md');
     assert.equal(caption(s.run(null, { prompt: 'And now?' })),
-      `💬[3](${TURN(SUBMIT)}) \`816k\` \`1d 2h\` [✍️1](${CALLS}) ${DECK('acme/app@claude/work', 'acme/docs-app@claude/work')}`);
+      `💬[3](${TURN(SUBMIT)}) \`816k\` [✍️1](${CALLS}) ${DECK('acme/app@claude/work', 'acme/docs-app@claude/work')}`);
   } finally { s.done(); }
 });
 
@@ -163,7 +163,7 @@ function call(root, slug, { kind = 'documentation', file, status = 'open', creat
     created: created || '2026-11-14T10:00:00+00:00' }));
 }
 
-test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Calls view', () => {
+test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Docs view', () => {
   const s = scratch();
   try {
     const entries = [typed('one'), reply(50_000)];
@@ -173,7 +173,7 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     assert.equal(waiting(0), undefined, 'no docs: changed files that are not documentation show nothing');
 
     doc(app, 'docs/guide.md');
-    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Calls view');
+    assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Docs view');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md' });
     assert.equal(waiting(2), `[✍️1](${CALLS}&item=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');
@@ -222,21 +222,7 @@ test('without the archive there is no ✍️', () => {
   const s = scratch({ archive: false });
   try {
     doc(checkout(s.root, 'app'), 'docs/guide.md');
-    assert.match(caption(s.run([typed('one'), reply(50_000)])), / `5m` \[🌿1\]\([^)]*\)$/);
-  } finally { s.done(); }
-});
-
-test('the time since the first owner message: minutes, then hours, then days and hours', () => {
-  const s = scratch();
-  try {
-    const cases = [[30_000, '`0m`'], [45 * MIN + 30_000, '`45m`'], [59 * MIN + 30_000, '`59m`'],
-      [60 * MIN + 30_000, '`1h`'], [7 * HOUR + 30 * MIN, '`7h`'], [23 * HOUR + 59 * MIN + 30_000, '`23h`'],
-      [24 * HOUR + 30_000, '`1d 0h`'], [26 * HOUR + 30 * MIN, '`1d 2h`'], [74 * HOUR + 30 * MIN, '`3d 2h`']];
-    cases.forEach(([ms, want], i) => {
-      const got = caption(s.run([typed('first', ago(ms)), reply(50_000), typed('later', ago(10_000))],
-        { session_id: 'case-' + i }));
-      assert.equal(got, `💬[2](${TURN(ago(10_000), 'case-' + i)}) \`50k\` ${want}`, `${ms} ms ago`);
-    });
+    assert.match(caption(s.run([typed('one'), reply(50_000)])), / `50k` \[🌿1\]\([^)]*\)$/);
   } finally { s.done(); }
 });
 
@@ -261,7 +247,7 @@ test('it counts what the owner typed, and a mid-turn message once', () => {
       typed('two'),
       reply(41_000),
     ]);
-    assert.equal(caption(out), `💬[3](${TURN(ago(5 * MIN))}) \`41k\` \`5m\``);
+    assert.equal(caption(out), `💬[3](${TURN(ago(5 * MIN))}) \`41k\``);
   } finally { s.done(); }
 });
 
@@ -315,22 +301,22 @@ test('a turn the owner did not start folds a glyph for its source into the count
       ['<system-reminder>x</system-reminder>', ''],
     ];
     kinds.forEach(([prompt, glyphs], i) => assert.equal(caption(s.run(entries, { prompt, session_id: 'kind-' + i })),
-      `💬[1${glyphs}](${TURN(ago(5 * MIN), 'kind-' + i)}) \`50k\` \`5m\``, prompt.slice(0, 60)));
+      `💬[1${glyphs}](${TURN(ago(5 * MIN), 'kind-' + i)}) \`50k\``, prompt.slice(0, 60)));
 
     assert.equal(caption(s.run(entries, { prompt: 'What next?', session_id: 'owner' })),
-      `💬[2](${TURN(SUBMIT, 'owner')}) \`50k\` \`5m\``, 'an owner\'s prompt keeps the line as it was');
-    assert.equal(caption(s.run(entries, { session_id: 'none' })), `💬[1](${TURN(ago(5 * MIN), 'none')}) \`50k\` \`5m\``,
+      `💬[2](${TURN(SUBMIT, 'owner')}) \`50k\``, 'an owner\'s prompt keeps the line as it was');
+    assert.equal(caption(s.run(entries, { session_id: 'none' })), `💬[1](${TURN(ago(5 * MIN), 'none')}) \`50k\``,
       'no prompt in the payload names no kind');
     const bash = s.run(entries, { hook_event_name: 'PostToolUse', tool_name: 'Bash', session_id: 'bash',
       prompt: queued(`1 unread notification (${GITHUB}: 1)`) });
-    assert.equal(caption(bash, 'PostToolUse'), `💬[1](${TURN(ago(5 * MIN), 'bash')}) \`50k\` \`5m\``, 'nor does a Bash call');
+    assert.equal(caption(bash, 'PostToolUse'), `💬[1](${TURN(ago(5 * MIN), 'bash')}) \`50k\``, 'nor does a Bash call');
   } finally { s.done(); }
 });
 
-test('a first prompt, before any transcript, is message one at zero minutes', () => {
+test('a first prompt, before any transcript, is message one', () => {
   const s = scratch();
   try {
-    assert.equal(caption(s.run(null, { prompt: 'Hello' })), `💬[1](${TURN(SUBMIT)}) \`0m\``);
+    assert.equal(caption(s.run(null, { prompt: 'Hello' })), `💬[1](${TURN(SUBMIT)})`);
   } finally { s.done(); }
 });
 
@@ -344,7 +330,7 @@ test('the context is the last main-conversation response that used any, rounded 
       content: [{ type: 'text', text: 'You\'ve reached your limit.' }],
       usage: { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 } } });
     assert.equal(context([typed('one'), reply(350_400), notice], 2), '`350k`', 'not a notice written in the model\'s place');
-    assert.equal(caption(s.run([typed('one')], { session_id: 'case-3' })), `💬[1](${TURN(ago(5 * MIN), 'case-3')}) \`5m\``,
+    assert.equal(caption(s.run([typed('one')], { session_id: 'case-3' })), `💬[1](${TURN(ago(5 * MIN), 'case-3')})`,
       'no response yet: the part is left off');
   } finally { s.done(); }
 });
@@ -382,7 +368,7 @@ test('with the archive checked out the count links the turn page, wherever the s
     store(far);
     assert.match(caption(s.run(entries)), /^🗨️/, 'and not found unnamed');
     assert.equal(caption(s.run(entries, {}, { SESSIONS_STORE: path.join(far, 'sessions') })),
-      `💬[1](${TURN(ago(5 * MIN))}) \`50k\` \`5m\` ${DECK('acme/app@claude/work')}`, 'named by SESSIONS_STORE');
+      `💬[1](${TURN(ago(5 * MIN))}) \`50k\` ${DECK('acme/app@claude/work')}`, 'named by SESSIONS_STORE');
     store(path.join(s.root, 'private'));
     assert.match(caption(s.run(entries)), /^💬\[1\]\(/, 'a child of the root');
     assert.match(caption(s.run(entries, { cwd: app.repo }, { CLAUDE_PROJECT_DIR: app.repo })), /^💬\[1\]\(/, 'a sibling of the root');
@@ -396,14 +382,14 @@ test('without the archive the count links the branch page of the current checkou
   const s = scratch({ archive: false });
   try {
     const entries = [typed('one'), reply(50_000)];
-    assert.equal(caption(s.run(entries)), `💬1 \`50k\` \`5m\``, 'no checkout either: the count stands alone');
+    assert.equal(caption(s.run(entries)), `💬1 \`50k\``, 'no checkout either: the count stands alone');
     const app = checkout(s.root, 'app', { changed: 1 });
     const lib = checkout(s.root, 'lib', { changed: 2, branch: 'claude/busy-bell' });
     assert.equal(caption(s.run(entries)),
-      `🗨️[1](${PAGES}branch.html#gh=acme/lib@claude/busy-bell) \`50k\` \`5m\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`,
+      `🗨️[1](${PAGES}branch.html#gh=acme/lib@claude/busy-bell) \`50k\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`,
       'from above the checkouts, the one with the most files changed');
     assert.equal(caption(s.run(entries, { cwd: path.join(app.repo, 'src') })),
-      `🗨️[1](${PAGES}branch.html#gh=acme/app@claude/work) \`50k\` \`5m\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`, 'the one the working directory is in');
+      `🗨️[1](${PAGES}branch.html#gh=acme/app@claude/work) \`50k\` ${DECK('acme/app@claude/work', 'acme/lib@claude/busy-bell')}`, 'the one the working directory is in');
     lib.git('checkout', '-q', '--detach');
     assert.match(caption(s.run(entries)), /^🗨️\[1\]\(\S+branch\.html#gh=acme\/lib\) /, 'a detached HEAD names no branch');
   } finally { s.done(); }
@@ -416,7 +402,7 @@ test('after a Bash call it speaks only when the ✍️ count moved, and asks git
     doc(app, 'docs/a.md');
     const bash = (more = {}) => s.run(null, { hook_event_name: 'PostToolUse', tool_name: 'Bash', prompt: undefined, ...more });
     assert.equal(caption(s.run([typed('one'), reply(50_000)], { prompt: 'two' })),
-      `💬[2](${TURN(SUBMIT)}) \`50k\` \`5m\` [✍️1](${CALLS}) ${DECK('acme/app@claude/work')}`);
+      `💬[2](${TURN(SUBMIT)}) \`50k\` [✍️1](${CALLS}) ${DECK('acme/app@claude/work')}`);
     appendFileSync(s.transcript, typed('two') + '\n' + reply(60_000) + '\n');
     assert.equal(bash(), '', 'nothing moved');
 
@@ -432,11 +418,11 @@ test('after a Bash call it speaks only when the ✍️ count moved, and asks git
     doc(app, 'docs/b.md');
     assert.equal(bash({ agent_id: 'a1' }), '', 'a subagent\'s Bash call is passed over');
     assert.equal(caption(bash(), 'PostToolUse'),
-      `💬[2](${TURN(ago(5 * MIN))}) \`60k\` \`5m\` [✍️2](${CALLS}) ${DECK('acme/app@claude/work')}`, 'a commit of a doc moved the count');
+      `💬[2](${TURN(ago(5 * MIN))}) \`60k\` [✍️2](${CALLS}) ${DECK('acme/app@claude/work')}`, 'a commit of a doc moved the count');
     assert.equal(bash(), '', 'said once');
 
     app.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    assert.equal(caption(bash(), 'PostToolUse'), `💬[2](${TURN(ago(5 * MIN))}) \`60k\` \`5m\``, 'main caught up: the part goes');
+    assert.equal(caption(bash(), 'PostToolUse'), `💬[2](${TURN(ago(5 * MIN))}) \`60k\``, 'main caught up: the part goes');
     app.git('checkout', '-q', '-b', 'claude/next');
     assert.equal(bash(), '', 'a new branch on the same commit');
   } finally { s.done(); }
@@ -467,13 +453,70 @@ test('🌿 counts the branches ahead of main, links their deck, and leaves out o
   } finally { s.done(); }
 });
 
+// The 📄 mark: pages this session put on main, linking the floor panel's
+// Pages list narrowed to the session's work.
+const CLOUD = '01FloorTestSession0001';
+const PAGES_MARK = (n) => `[📄${n}](https://mehrlander.github.io/web-tools/app/?floor=new&floor.session=${CLOUD})`;
+
+test('📄 counts the pages this session\'s commits put on main and are still there, and links the Pages list narrowed to the session', () => {
+  const s = scratch();
+  try {
+    const entries = [typed('one'), reply(50_000)];
+    const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_' + CLOUD };
+    const mark = (i, more = env) => caption(s.run(entries, { session_id: 'pages-' + i }, more)).match(/\[📄\d+\]\([^)]*\)/)?.[0];
+    const app = checkout(s.root, 'app', { branch: '' });
+    const trailer = (id) => `\n\nClaude-Session: https://claude.ai/code/session_${id}`;
+    const land = (files, id = CLOUD, rm = []) => {
+      for (const f of files) { mkdirSync(path.dirname(path.join(app.repo, f)), { recursive: true }); writeFileSync(path.join(app.repo, f), f); }
+      for (const f of rm) app.git('rm', '-q', f);
+      app.git('add', '.');
+      app.git('commit', '-q', '-m', 'work' + trailer(id));
+      app.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    };
+    assert.equal(mark(0), undefined, 'nothing landed: no mark');
+    land(['pages/a.html', 'docs/a.md', 'pages/index.html']);
+    assert.equal(mark(1), PAGES_MARK(1), 'a page counts; a document and the generated catalog page do not');
+    land(['pages/b.html'], '01SomeoneElseEntirely');
+    assert.equal(mark(2), PAGES_MARK(1), 'another session\'s page is not this one\'s');
+    land(['tools/c.html']);
+    assert.equal(mark(3), PAGES_MARK(2), 'a page anywhere in the tree counts');
+    land([], CLOUD, ['pages/a.html']);
+    assert.equal(mark(4), PAGES_MARK(1), 'a page since removed from main is not there to see');
+    app.git('checkout', '-q', '-b', 'claude/more');
+    land(['pages/d.html']);
+    app.git('update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+    assert.equal(mark(5), PAGES_MARK(1), 'a page on a branch alone has not landed');
+    assert.equal(mark(6, { CLAUDE_CODE_REMOTE_SESSION_ID: '' }), undefined, 'without a claude.ai id there is no mark');
+  } finally { s.done(); }
+});
+
+// The installed plugin is a copy of skills/ alone, so python/ is not beside
+// the hook there; the mark comes from a session checkout that holds the script.
+test('🌿 in the installed plugin layout reads session-render-links.py from a checkout', () => {
+  const s = scratch();
+  try {
+    const plugin = path.join(s.dir, 'plugin', 'hooks');
+    cpSync(path.dirname(HOOK), plugin, { recursive: true });
+    const hook = path.join(plugin, path.basename(HOOK));
+    const entries = [typed('one'), reply(50_000)];
+    const deck = (i) => caption(s.run(entries, { session_id: 'plugin-' + i }, {}, hook)).match(/\[🌿\d+\]\([^)]*\)/)?.[0];
+    const app = checkout(s.root, 'app');
+    app.commit('work', 1);
+    assert.equal(deck(0), undefined, 'no checkout holds the script: no mark');
+    mkdirSync(path.join(app.repo, 'python'), { recursive: true });
+    for (const f of ['session-render-links.py', 'web_tools_workspace_paths.py'])
+      cpSync(path.join(repoRoot, 'python', f), path.join(app.repo, 'python', f));
+    assert.equal(deck(1), DECK('acme/app@claude/work'), 'a checkout holds it: the mark');
+  } finally { s.done(); }
+});
+
 test('a Bash call with no caption printed yet prints one', () => {
   const s = scratch();
   try {
     checkout(s.root, 'app', { changed: 1 });
     writeFileSync(s.transcript, [typed('one'), reply(50_000)].join('\n') + '\n');
     const bash = () => s.run(null, { hook_event_name: 'PostToolUse', tool_name: 'Bash', prompt: undefined });
-    assert.equal(caption(bash(), 'PostToolUse'), `💬[1](${TURN(ago(5 * MIN))}) \`50k\` \`5m\` ${DECK('acme/app@claude/work')}`);
+    assert.equal(caption(bash(), 'PostToolUse'), `💬[1](${TURN(ago(5 * MIN))}) \`50k\` ${DECK('acme/app@claude/work')}`);
     assert.equal(bash(), '');
   } finally { s.done(); }
 });
@@ -486,13 +529,12 @@ test('the owner count is kept, and a run reads only what was appended since', ()
     assert.equal(count(s.run([first, reply(9000), typed('two'), reply(9000)])), 2);
 
     // The part already read is rewritten in place, same length, so that a
-    // second pass over it would count one fewer and lose the first time.
+    // second pass over it would count one fewer.
     const kept = readFileSync(s.transcript, 'utf8');
     writeFileSync(s.transcript, kept.replace('"human"', '"robot"'));
     appendFileSync(s.transcript, typed('three') + '\n' + reply(9000) + '\n');
     const out = s.run(null);
     assert.equal(count(out), 3);
-    assert.match(caption(out), / `2h`$/, 'the first message\'s time is kept too');
 
     // A line still being written is left for the run that finds it whole.
     const half = typed('four');
@@ -520,7 +562,7 @@ test('each session keeps its own state', () => {
 test('anything it was not aimed at passes silently, and it never fails a turn', () => {
   const s = scratch();
   try {
-    assert.equal(caption(s.run(['not json', typed('one'), reply(9000).slice(0, 80)])), `💬[1](${TURN(ago(5 * MIN))}) \`5m\``,
+    assert.equal(caption(s.run(['not json', typed('one'), reply(9000).slice(0, 80)])), `💬[1](${TURN(ago(5 * MIN))})`,
       'lines it cannot read are skipped');
     assert.equal(caption(s.run(null, { transcript_path: path.join(s.dir, 'missing.jsonl'), session_id: 'sess-x' })),
       `💬[0](${PAGES}session.html#id=sess-x)`, 'no transcript and nobody typing: the link alone');
@@ -531,7 +573,7 @@ test('anything it was not aimed at passes silently, and it never fails a turn', 
         encoding: 'utf8' }).trim(), '', `silent on ${input.slice(0, 40)}`);
     }
     writeFileSync(path.join(s.dir, 'session-detail-caption', SESSION), 'not json');
-    assert.equal(caption(s.run(null)), `💬[1](${TURN(ago(5 * MIN))}) \`5m\``, 'a state file it cannot read is started again');
+    assert.equal(caption(s.run(null)), `💬[1](${TURN(ago(5 * MIN))})`, 'a state file it cannot read is started again');
   } finally { s.done(); }
 });
 

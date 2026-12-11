@@ -14,11 +14,11 @@ A feature belongs in the app when it serves one of these goals:
 - **Continuity.** Keep work understandable across sessions, branches, repos, and venues.
 - **Action.** Continue the work: stage and transfer files, edit repo configuration, and maintain lists.
 
-The estate's goals are in [`aims.json`](aims.json), shown in Map → Docs → Purpose.
+The estate's goals are in [`aims.json`](aims.json), shown in Map → Overview → Purpose.
 
 ## Product boundary
 
-Views of the estate are built into the app. Views of repository content are app views, declared by the owning repo in `.web-tools.json` ([manifest.md](manifest.md)). A page with its own header and navigation, such as the [budget-drs app](https://github.com/mehrlander/budget-drs/tree/main/app), is a full app and opens outside Web Tools ([`fullApp`](manifest-fields.csv)).
+Views of the estate are built into the app. Views of repository content are app views, declared by the owning repo in `.web-tools.json` ([manifest.md](manifest.md)). A page with its own header and navigation, such as the [budget-drs app](https://github.com/mehrlander/budget-drs/tree/main/app), is a full app ([`fullApp`](manifest-fields.csv)): it fills the window with the app header and sidebar hidden and the [FAB](fab.md) kept.
 
 The app browses and transfers files. `toss-render` runs pages. Artifacts publish snapshots to claude.ai ([artifacts.md](artifacts.md)).
 
@@ -34,14 +34,14 @@ When GitHub rejects the token, the app opens **This browser** (`?view=here`), wh
 
 - `?repo=owner/repo[&ref=…]` opens a repo on its Overview. `?ref=` is repo-scoped and stamps beside `repo`.
 - `?view=<key>` opens a view. The keys, their labels, nav stops, groups, files and docs are rows of [app-routes.csv](app-routes.csv).
-- Second keys: `&tab=` (Project's pills, Program's and Map's tabs), `&item=` (State, Compactions), `&detail=` (Branches), the `&sq=` family (Search), `&file=`, `&path=`, `&window=`. A view leaves its default second key out of the URL.
+- A view leaves its default second key out of the URL.
 - `&header=0|1` and `&sidebar=0|1` set whether the header shows and which way the sidebar starts (below).
 
 The app's `VIEWS` table is the router: each row names a key, how a link opens it, and what it stamps back. `routeFromUrl` dispatches through it and `deepLinkParams` stamps through it. **Adding a row is the whole of adding an addressable view**, plus its `app-routes.csv` row. [`shell-routing.test.mjs`](../node/test/shell-routing.test.mjs) forbids comparing a view name inside the routing functions and re-parses every row's own stamp; [`app-routes.test.mjs`](../node/test/app-routes.test.mjs) holds `VIEWS` and `app-routes.csv` to each other both ways. The default repo's `repo` key is dropped from addresses as redundant, except on its landing, which would otherwise have no address.
 
 ## Navigation
 
-**Header.** The estate navigation (`estateNav`) lists Activity, Waiting (with a token), Lists, Repos, Stage, Tools, Search, and Map. Repo-promoted app views (`appView: true`) follow, one button each, from `sidebarAppViews`, the same list the sidebar renders; keep one list so the two cannot disagree. The rail (`rail: true` links) and the ref switch appear on desktop. Select a repo in Repos.
+**Header.** The estate navigation (`estateNav`) lists Activity, Calls (with a token), Docs, Lists, Repos, Stage, Tools, Search, and Map. Repo-promoted app views (`appView: true`) follow, one button each, from `sidebarAppViews`, the same list the sidebar renders; keep one list so the two cannot disagree. The rail (`rail: true` links) and the ref switch appear on desktop. Select a repo in Repos.
 
 **Filter.** A view whose container carries `data-find-hoist` hides its own filter input (`data-find-input`). The header's find pill drives it instead. The pill is a magnifier in the header that opens a bar over the top of the view, at every width. Below `lg` the view also lifts its list under the bar, above the keyboard. Ctrl or Cmd+F opens the view's filter, and a second press is the browser's find. Each input's placeholder names what its filter matches, as "<rows> by <fields>". The Search view and Config keep their inputs. In the Activity view's Sessions pane, Enter opens the Search view on the sessions that match.
 
@@ -90,7 +90,9 @@ Use `x-blob` with an `owner/repo[@ref]:path` address for exact files. It derives
 
 ## Shared gestures
 
-**Drop and paste.** `wireAppDrop` and `wireAppPaste` stage incoming content and open Stage. `window.StageIntake` interprets the input. The app's paste listener is the only window paste listener; do not add a second. On phones, the launcher menu and Stage's Paste button call `pasteAnywhere` → `StageIntake.takeClipboard`. Read the clipboard during the tap's user activation; await nothing first. Outside the app, the FAB parks clipboard content through `lib/kits/stage-handoff.js` for the app to collect at startup.
+**Drop and paste.** Dropped or pasted links open by the rules in [`lib/kits/link-route.js`](../lib/kits/link-route.js) ([`routes-paste.csv`](routes-paste.csv)). Other dropped or pasted content stages through `window.StageIntake` and opens Stage. The app's paste listener is the only window paste listener; do not add a second. On phones, the launcher menu and Stage's Paste button call `pasteAnywhere` → `StageIntake.takeClipboard` synchronously during user activation. Outside the app, the FAB parks clipboard content through `lib/kits/stage-handoff.js` for the app to collect at startup.
+
+**A page's own drops.** The app yields a drop to the page when a page handler prevents default, when a non-file drag lands on an `input`, `textarea`, `select`, or `contenteditable` field, or when a drag lands inside an element whose `data-own-drop` attribute matches the drag (`files`, `link`, `text`, or empty for all drags).
 
 **Expanded decks.** Swipe-deck takeovers fill the view pane at `lg` and above and the window below `lg`. CSS maps `--deck-left` and `--deck-top` at `lg` and above; `syncDeckFrame()` measures the header and decides whether the sidebar and header insets apply. Leaving the view calls the deck's `drop()` from `syncUrl()`.
 
@@ -115,7 +117,6 @@ Use `x-blob` with an `owner/repo[@ref]:path` address for exact files. It derives
 | Views and forms | [app-routes.csv](app-routes.csv), [forms/README.md](forms/README.md) |
 | Stage and `#stage=` links | [stage.md](stage.md) |
 | Repo configuration, the config cache and errands | [manifest.md](manifest.md), [manifest-fields.csv](manifest-fields.csv) |
-| Proposals | [manifest.md](manifest.md#proposals) |
 | Choosing a presentation | [showing.md](showing.md), [showing-mechanisms.csv](showing-mechanisms.csv) |
 | Standalone changeset review | [review.html](../pages/review.html) |
 

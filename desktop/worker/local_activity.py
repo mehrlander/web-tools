@@ -23,6 +23,8 @@ import local_session_store as session_store
 import local_session_collect as session_collect
 import local_session_codec as session_codec
 import repositories
+import repository_cache
+import workspace_layout
 
 TARGET = 'state/local-work.json'
 SKIP = {'.git', 'node_modules', '.pnpm-store', '.venv', 'venv', '__pycache__', 'test-temp', 'browser-temp', 'bin', 'obj'}
@@ -65,6 +67,21 @@ def discover(roots, budget=15000):
     return entries, loose, remaining > 0
 
 
+def discover_repositories(root, state=None):
+    """Discover active Git checkouts under the repositories root."""
+    root = Path(root)
+    if not root.is_dir():
+        return [], False
+    state_path = Path(state) if state is not None else None
+    entries = []
+    for path in workspace_layout.discover_checkouts(root):
+        relative = workspace_layout.checkout_relative(root, path) or path.name[:256]
+        checkout_id = workspace_layout.checkout_identity(root, path, state_path)
+        entries.append({'id': checkout_id, 'path': path, '_root': root, '_state': state_path,
+                        'scope': 'repositories', 'relative': relative})
+    return entries, True
+
+
 def common_directory(path):
     """Read standard worktree pointers, falling back to Git for other layouts."""
     if any(os.environ.get(name) for name in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE')): return None
@@ -85,14 +102,20 @@ def common_directory(path):
 
 def observe(entry, state, comparisons=None):
     path = entry['path']
+    state_path = Path(state)
+    entry.setdefault('_root', path.parent)
+    entry.setdefault('_state', state_path)
     entry['repo'] = repositories.github_name(repositories.git(path, 'config', '--get', 'remote.origin.url'))
     common = common_directory(path) or repositories.git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir')
     entry['common'] = repositories.key(str(common or path).casefold())
     row = repositories.local_status(entry, activity=True)
-    source = repositories.read_source(state, repositories.key(entry['repo'].lower() if entry['repo'] else str(path.resolve()).lower()))
-    cache = dict(comparisons or {})
+    repo_key = repositories.key(entry['repo'].lower()) if entry['repo'] else row['key']
+    source = repositories.read_source(state_path, repo_key)
+    cache = repository_cache.load_comparisons(state_path, row['key'], comparisons if isinstance(comparisons, dict) else {})
     tracked = repositories.compare(entry, row, repositories.tracking_branch(row, source), source, cache)
     main = repositories.compare(entry, row, source.get('defaultBranch'), source, cache)
+    row['main'] = main
+    branch_status = repositories.branch_status(entry, row, source, cache)
     online = 'unknown'
     tips = source.get('tips', {}) if source.get('checkedAt') else {}
     contained = None
@@ -102,26 +125,48 @@ def observe(entry, state, comparisons=None):
         online = 'pushed'
     elif tracked['ahead'] is not None and tracked['ahead'] > 0:
         online = 'local-commits'
-    return {'id': entry['id'], 'scope': entry['scope'], 'path': entry['relative'], 'repo': entry['repo'],
-            'store': entry['common'], 'branch': row['branch'], 'head': row['head'],
+    return {'id': entry['id'], 'scope': entry['scope'], 'path': entry['relative'], 'displayName': row['displayName'],
+            'repo': entry['repo'], 'store': entry['common'], 'branch': row['branch'], 'head': row['head'],
             'changed': row['changed'], 'untracked': row['untracked'], 'conflicts': row['conflicts'],
-            'ignored': row['ignored'],
-            'publication': online, 'integration': 'incorporated' if main['ahead'] == 0 else 'unknown',
-            'tracked': tracked, 'main': main, 'checkedAt': source.get('checkedAt'),
-            'stashes': row['stashes'],
-            'notice': source.get('notice'), 'state': 'ready' if row['changed'] is not None else 'unavailable'}
+            'ignored': row['ignored'], 'publication': online,
+            'integration': 'incorporated' if main['ahead'] == 0 else 'unknown',
+            'tracked': tracked, 'main': main, 'branchStatus': branch_status, 'mainSync': None,
+            'checkedAt': source.get('checkedAt'), 'stashes': row['stashes'],
+            'notice': source.get('notice'), 'state': 'ready' if row['changed'] is not None else 'unavailable',
+            '_repoKey': repo_key}
 
 
-def build(root, state, profile, legacy=True, limit=1024, durable=False):
-    roots = [('repositories', Path(root), 4), ('code', Path(profile) / 'Code', 2)]
-    if legacy: roots.append(('threads', Path(profile) / 'Documents/Codex', 5))
-    entries, loose, complete = discover(roots)
-    try:
-        comparisons = json.loads((Path(state) / 'repository-comparisons.json').read_text(encoding='utf-8'))
-        if not isinstance(comparisons, dict): comparisons = {}
-    except (OSError, ValueError): comparisons = {}
+def _attach_main_sync(rows, state_path):
+    grouped = {}
+    for row in rows:
+        repo_key = row.pop('_repoKey', None)
+        if repo_key:
+            grouped.setdefault(repo_key, []).append(row)
+    for repo_key, group in grouped.items():
+        source = repositories.read_source(state_path, repo_key)
+        sync_obs = repositories.main_sync_observation(
+            source, [{'name': r['path'], 'branch': r['branch'], 'head': r['head']} for r in group])
+        if sync_obs is not None:
+            folder = sync_obs.get('folder')
+            if folder is not None:
+                target = next((r for r in group if r['path'] == folder), None)
+            else:
+                default_branch = source.get('defaultBranch')
+                target = next((r for r in group if r['branch'] == default_branch), None) or group[0]
+            if target is not None:
+                target['mainSync'] = sync_obs
+    for row in rows:
+        if row.get('mainSync') is None:
+            row.pop('mainSync', None)
+
+
+def build(root, state, profile, legacy=False, limit=1024, durable=False):
+    state_path = Path(state)
+    entries, complete = discover_repositories(root, state_path)
+    legacy_comparisons = repository_cache.load_legacy(state_path)
     with ThreadPoolExecutor(max_workers=8) as pool:
-        rows = list(pool.map(lambda e: observe(e, state, comparisons), entries))
+        rows = list(pool.map(lambda e: observe(e, state_path, legacy_comparisons), entries))
+    _attach_main_sync(rows, state_path)
     records, coverage = [], []
     if durable:
         saved, status = session_collect.collect(profile, entries, state, limit=limit)
@@ -146,8 +191,8 @@ def build(root, state, profile, legacy=True, limit=1024, durable=False):
             stores[row['store']] = {'id': row['store'], 'repo': row['repo'], 'stashes': row.pop('stashes')}
         else: row.pop('stashes')
     return {'schema': 1, 'observedAt': stamp(), 'machine': os.environ.get('COMPUTERNAME', 'Lenovo'),
-            'coverage': {'complete': complete, 'roots': [r[0] for r in roots], 'sessions': coverage},
-            'checkouts': rows, 'stores': list(stores.values()), 'standalone': loose,
+            'coverage': {'complete': complete, 'roots': ['repositories'], 'sessions': coverage},
+            'checkouts': rows, 'stores': list(stores.values()), 'standalone': [],
             'sessions': summaries}, records
 
 
@@ -235,9 +280,6 @@ def publish_snapshot(gh, body, subject):
 def _publish(repository, files, branch, subject):
     if branch not in ('main', 'background') or not inventory.approved_origin(repository):
         raise ValueError('Private capture destination unavailable')
-    gh = shutil.which('gh')
-    if branch == 'background' and set(files) == {TARGET} and gh:
-        return publish_snapshot(gh, files[TARGET], subject)
     for attempt in range(4):
         inventory.git(repository, 'fetch', '--quiet', '--no-tags', '--no-prune', '--no-prune-tags', '--no-recurse-submodules', '--no-auto-maintenance',
                       '--no-write-fetch-head', '--refmap=', 'origin', f'+refs/heads/{branch}:refs/remotes/origin/{branch}')
@@ -257,6 +299,21 @@ def _publish(repository, files, branch, subject):
                         raise ValueError('Candidate path does not match its session identity')
                     candidates.append((path, value))
         additions = dict(files)
+        if TARGET in additions:
+            try:
+                previous = inventory.git(repository, 'cat-file', 'blob', f'{base}:{TARGET}')
+            except inventory.InventoryError:
+                previous = None
+            if previous is not None:
+                if previous == additions[TARGET]:
+                    return 'unchanged'
+                try:
+                    before = datetime.fromisoformat(json.loads(previous)['observedAt'])
+                    candidate = datetime.fromisoformat(json.loads(additions[TARGET])['observedAt'])
+                    if before > candidate:
+                        return 'superseded'
+                except (ValueError, KeyError, TypeError):
+                    pass
         if candidates:
             # Re-read the fetched tip on every retry, so a concurrent collector
             # cannot erase evidence published since this pass began.
@@ -287,7 +344,7 @@ def publish(repository, files, branch, subject, *, root=None, state=None, dispat
         raise inventory.InventoryError(error.reason) from None
 
 
-def _run(root, state, profile, push=False, legacy=True, limit=32, *, dispatch=None):
+def _run(root, state, profile, push=False, legacy=False, limit=32, *, dispatch=None):
     snapshot, _ = build(root, state, profile, legacy, limit, durable=True)
     encode = session_store.encode
     # Persist locally before any network operation, so a failed publish can retry.
@@ -316,7 +373,7 @@ def _run(root, state, profile, push=False, legacy=True, limit=32, *, dispatch=No
     return result
 
 
-def run(root, state, profile, push=False, legacy=True, limit=32):
+def run(root, state, profile, push=False, legacy=False, limit=32):
     from workspace_writer import dispatch_lease, WriterBlocked
     try:
         with dispatch_lease(root, state) as dispatch:
@@ -334,7 +391,7 @@ def main():
     parser.add_argument('--no-legacy', action='store_true')
     parser.add_argument('--limit', type=int, default=32, help='Threads attempted per pass; durable cursors continue later')
     args = parser.parse_args()
-    print(json.dumps(run(args.root, args.state, args.profile, args.publish, not args.no_legacy, max(1, min(args.limit, 1024)))))
+    print(json.dumps(run(args.root, args.state, args.profile, args.publish, False, max(1, min(args.limit, 1024)))))
 
 
 if __name__ == '__main__': main()

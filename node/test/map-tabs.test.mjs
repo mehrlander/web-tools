@@ -63,6 +63,11 @@ const LEDES = ROWS.map(r => ({ n: r.tab, g: r.gloss, narrative: r.narrative }));
 const routeKeys = name => (shell.match(new RegExp(`const ${name} = \\[([^\\]]+)\\]`))?.[1] || '')
   .split(',').map(x => x.trim().replace(/'/g, '')).filter(Boolean);
 const MAP_ROUTES = [...routeKeys('MAP_TABS'), ...routeKeys('MAP_SUBVIEWS')];
+// The sections the Docs view draws with this component (MAP_STRIP.DOCS), the
+// Map's Docs group until 2026-12-08, and the shell's list of them.
+const docsBlock = src.match(/DOCS:\s*\[([\s\S]*?)\r?\n\s*\],/)?.[1] || '';
+const DOCS = [...docsBlock.matchAll(optionPattern)].map(m => ({ k: m[1], n: m[2], i: m[3] || m[4] }));
+const DOCS_SECTIONS = routeKeys('DOCS_SECTIONS');
 
 // The grouping the owner settled on 2026-10-07 (discussion around PR #887),
 // in strip order, each tab with its subviews in strip order as [address key,
@@ -76,12 +81,11 @@ const MAP_ROUTES = [...routeKeys('MAP_TABS'), ...routeKeys('MAP_SUBVIEWS')];
 // Data on 2026-10-29, and Programs moved from Harness to Overview on
 // 2026-11-01.
 const GROUPS = [
-  ['Overview', [['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
-  ['Reach', [['reach', 'Routes'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts']]],
+  ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
+  ['Reach', [['reach', 'Routes'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts'], ['checkouts', 'Checkouts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
-  ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['showing', 'Showing'], ['fab', 'FAB']]],
-  ['Docs', [['docs', 'Inventory'], ['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'], ['glossary', 'Glossary'], ['comments', 'Comments'], ['categories', 'Categories']]],
+  ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['figures', 'Figures'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['showing', 'Showing'], ['fab', 'FAB']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
 ];
@@ -118,7 +122,16 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // carry each, at the owner's request in session bb564bb3.
   // 2026-12-02: Categories joins Docs, the documentation catalog's
   // dimensions as facets, at the owner's request.
-  assert.equal(TABS.length, 8, 'eight top-level tabs, Overview first and Reach second');
+  // 2026-12-06: Inventory leaves Docs for the Docs view's Documents tab
+  // (inquiry doc-release-u24wev, phase 1a), and Docs lands on Growth.
+  // 2026-12-08: Figures joins Browser, every diagram and chart the app
+  // draws (docs/figures.csv), for inquiry diagram-kit-o08dnw.
+  // 2026-12-08: Structure leads Overview, the app as an org chart, for
+  // inquiry app-structure-089kht; the tab and a bare ?view=map land on it.
+  // 2026-12-08: Docs, with Growth, Policy, Themes, Glossary, Comments and
+  // Categories, leaves for the Docs view (inquiry doc-release-u24wev, phase
+  // 3), held there as MAP_STRIP.DOCS; the test after this one holds that list.
+  assert.equal(TABS.length, 7, 'seven top-level tabs, Overview first and Reach second');
   assert.deepEqual(TABS.map(t => t.n), GROUPS.map(([n]) => n), 'the tabs, by label, in strip order');
   assert.deepEqual(SUBVIEW_GROUPS.map(g => [TABS.find(t => t.k === g.parent)?.n, g.options]), GROUPS,
     'each tab carries exactly its subviews, in order, under their established keys');
@@ -140,7 +153,7 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   assert.match(src, /<template x-for="t in TABS"/, 'the strip loops over the array');
   assert.match(src, /<template x-for="s in subviews"/, 'the nested strip loops over the current parent subviews');
   assert.match(src, /@click="setTab\(t\.k\)"/,
-    'a top-level stop opens its own route, so Docs opens Inventory');
+    'a top-level stop opens its own route, so Browser opens Model');
   assert.match(src, /displayTab === t\.k/, 'a selected subview keeps its parent highlighted');
   assert.match(src, /lede: this\.ledeParts\.map\(/, 'the About contract carries the selected description, including its references');
 });
@@ -168,11 +181,28 @@ test('a phone holds only the navigation and the current group heading', () => {
   assert.deepEqual([...layers].sort(), ['group', 'nav']);
 });
 
+// The Map's Docs group moved to the Docs view on 2026-12-08 under its own
+// keys: the component's list of them, the shell's and the strip agree, and
+// none is still a Map address.
+test('the Docs view\'s sections are the component\'s DOCS list, and no longer Map addresses', () => {
+  assert.deepEqual(DOCS.map(d => [d.k, d.n]), [['growth', 'Growth'], ['policy', 'Policy'], ['themes', 'Themes'],
+    ['glossary', 'Glossary'], ['comments', 'Comments'], ['categories', 'Categories']]);
+  assert.deepEqual(DOCS_SECTIONS, DOCS.map(d => d.k), 'the shell names the same sections in the same order');
+  for (const d of DOCS) {
+    assert.ok(!MAP_ROUTES.includes(d.k), `${d.k} is not a Map route`);
+    assert.ok(!SUBVIEWS.some(v => v.k === d.k) && !TABS.some(t => t.k === d.k), `${d.k} is not on the Map's strip`);
+    assert.ok(!(d.k in SUBVIEW_PARENT), `${d.k} has no Map parent`);
+  }
+  assert.match(src, /x-show="!host" class="\$\{mapStickNav\}" data-map-sticky="nav"/, 'the strip hides where the Docs view hosts the component');
+});
+
+// One row per address the component draws: the Map's, and the sections the
+// Docs view draws with it, whose sentences its About tab reads the same way.
 test('docs/map-tabs.csv holds one row per Map address, and no other', () => {
   assert.ok(MAP_ROUTES.length >= 15, 'MAP_ROUTES parsed short: ' + MAP_ROUTES.length);
   const keys = ROWS.map(r => r.tab);
   assert.equal(new Set(keys).size, keys.length, 'a tab key appears twice');
-  assert.deepEqual([...keys].sort(), [...MAP_ROUTES].sort(),
+  assert.deepEqual([...keys].sort(), [...MAP_ROUTES, ...DOCS_SECTIONS].sort(),
     'every address the shell accepts has a row, and every row is an address');
   for (const r of ROWS) assert.ok(r.narrative, `${r.tab}: no narrative`);
 });
@@ -239,22 +269,14 @@ test('Distribution is a searchable delivery crosswalk, not a second artifact inv
     'a row can cross-reference the owning Skills, Docs, or Automation inventory');
 });
 
-test('Docs Inventory carries its own scoped finder', () => {
-  const section = sectionSource('docs');
-  assert.ok(section, 'the Inventory route has a section');
-  assert.match(section, /<input\b[^>]*\bdata-find-input\b[^>]*\bx-model="docQ"/s,
-    'Inventory exposes the same visible search contract as Skills and Distribution');
-  assert.match(section, /@input="docSearchDir = ''"/,
-    'typing starts corpus-wide; choosing a folder is a separate, explicit scope');
-});
-
 test('every tab key the view dispatches on has an entry', () => {
   // x-show="mapTab==='k'" is how each section decides to render, so the set of
   // keys in the markup is the set of tabs that exist, whatever the array claims.
   // A section drawing two addresses names both: mapTab==='a' || mapTab==='b'.
   const shown = new Set([...src.matchAll(/<section x-show="((?:mapTab==='[a-z]+'(?: \|\| )?)+)"/g)]
     .flatMap(m => [...m[1].matchAll(/mapTab==='([a-z]+)'/g)].map(k => k[1])));
-  const declared = new Set([...TABS.map(t => t.k), ...Object.keys(SUBVIEW_PARENT)]);
+  // The Docs view's sections are drawn by the same markup (MAP_STRIP.DOCS).
+  const declared = new Set([...TABS.map(t => t.k), ...Object.keys(SUBVIEW_PARENT), ...DOCS.map(d => d.k)]);
   for (const [child, parent] of Object.entries(SUBVIEW_PARENT))
     assert.ok(TABS.some(t => t.k === parent), `${child} names missing top-level parent ${parent}`);
   for (const k of shown) assert.ok(declared.has(k), `section "${k}" has no top-level or subview route`);

@@ -14,8 +14,9 @@ Qualified writing is clear and precise. No em dashes outside quotations: use col
    *Not:* This exacerbated the problem. *But:* The delayed handoff increased the reporting errors.
 2. **Terms.** Use standard terms for a general audience. Do not adopt shorthand lingo on seeing it used, but address it and question it.
    *Not:* The log keeps two properties. *But:* /incidents.csv has two columns.
-3. **Flow.** Extend from what has been established. Develop the current point, or clearly name the earlier point you are resuming.
+3. **Flow.** Extend from what has been established. Develop the current point, or clearly name the earlier point you are resuming. Give a list context: before a list, say in one line what the list is and what it covers (for a recommendation, name the formats, files, and views it changes).
    *Not:* The solution is to increase funding. *But:* Since the $2M budget gap cannot be closed by contract renegotiation, we turn to increased funding.
+   *Not:* We recommend renaming `status`, adding a filter, and updating the script. *But:* This recommendation changes `/incidents.csv`, the report page, and the import script: rename `status`, add a filter to the page, and update the script.
 
 ## Qualifiers
 
@@ -26,7 +27,7 @@ Qualified writing is clear and precise. No em dashes outside quotations: use col
 ## Accuracy
 
 5. **Scope.** Consider claiming less. Overstatement raises qualms and shifts attention from the argument. A narrower claim often clarifies and solidifies the whole. Use stronger claims when the conclusion rests on prevalence. In every case, stay within the evidence.
-6. **Verdicts.** Report what a source says and what was observed, not a verdict on either. Words such as "forbids", "requires", "violates", "proves" and "confirms" claim more than a quote or a measurement shows. When you restate a source, keep its qualifiers, and mark your own inferences and groupings as yours.
+6. **Verdicts.** Report what a source says and what was observed, not a verdict on either. Words such as "forbids", "requires", "violates", "proves" and "confirms" claim more than a quote or a measurement shows. When you restate a source, keep its qualifiers, and mark your own inferences and groupings as yours. Link any source the reader can open in the sentence that reports it ([Reference is a link](CONVERSATION.md#every-reply)).
    *Not:* The test proves the fix works. *But:* The test passes after the fix.
    *Not:* The owner decided to drop the tab. *But:* The owner said the tab "might not be needed".
 

@@ -31,6 +31,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
+HERE = str(Path(__file__).resolve().parent)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import pr_cache  # noqa: E402
+
 DEFAULT_INTERVAL = 300
 TIMEOUT = 5
 DEADLINE = 11  # all reads together, inside hooks.json's 15 s
@@ -51,10 +56,18 @@ def git(cwd, *args):
     return res.stdout.strip() if res.returncode == 0 else ""
 
 
+def gh_result(endpoint, jq):
+    try:
+        res = subprocess.run(["gh", "api", endpoint, "--jq", jq], capture_output=True,
+                             text=True, timeout=TIMEOUT)
+        return res.returncode == 0, res.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return False, ""
+
+
 def gh(endpoint, jq):
-    res = subprocess.run(["gh", "api", endpoint, "--jq", jq], capture_output=True,
-                         text=True, timeout=TIMEOUT)
-    return res.stdout.strip() if res.returncode == 0 else ""
+    ok, out = gh_result(endpoint, jq)
+    return out if ok else ""
 
 
 def candidates(root):
@@ -108,10 +121,25 @@ def main():
             pass
         marks.mkdir(parents=True, exist_ok=True)
         polled.write_text("")
-        number = gh(f"repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=open&per_page=1",
-                    ".[0].number // empty")
+        full_repo = f"{owner}/{repo}"
+        cached = pr_cache.get(full_repo, branch) if interval() > 0 else None
+        if cached is not None:
+            if not cached["open"]:
+                return None
+            number = str(cached["number"]) if cached.get("number") is not None else ""
+        else:
+            number = ""
         if not number.isdigit():
-            return None
+            ok, number = gh_result(
+                f"repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=open&per_page=1",
+                ".[0].number // empty",
+            )
+            if number.isdigit():
+                pr_cache.put(full_repo, branch, is_open=True, number=int(number))
+            else:
+                if ok:
+                    pr_cache.put(full_repo, branch, is_open=False, number=None)
+                return None
         state, sha = json.loads(gh(f"repos/{owner}/{repo}/pulls/{number}",
                                    "[.mergeable_state, .head.sha]"))
         if state != "dirty":

@@ -26,7 +26,11 @@ const list = (s) => String(s || '').split(';').map(x => x.trim()).filter(Boolean
 const FIX = 'rerun `node node/ui-units.mjs --write`, then code the unit against data/ui-units/codebook.md';
 
 const routes = rows(path.join(repoRoot, 'docs/app-routes.csv'));
-const mapTabs = rows(path.join(repoRoot, 'docs/map-tabs.csv'));
+// docs/map-tabs.csv keeps the sentences of the sections the Docs view draws
+// with map() (the Map's Docs group until 2026-12-08); those are units of the
+// Docs view, under its route's tabs, and not of the Map.
+const docsSections = new Set(String(routes.find(r => r.key === 'docs')?.tabs || '').split(';').map(x => x.trim()).filter(Boolean));
+const mapTabs = rows(path.join(repoRoot, 'docs/map-tabs.csv')).filter(t => !docsSections.has(t.tab));
 const UI = path.join(repoRoot, 'data/ui-units');
 const HOME_UI = path.join(repoRoot, '..', 'home', 'data/ui-units');
 const stores = [UI, ...(existsSync(path.join(HOME_UI, 'coded.csv')) ? [HOME_UI] : [])];

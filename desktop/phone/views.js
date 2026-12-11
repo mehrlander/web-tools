@@ -1,13 +1,13 @@
 (() => {
   'use strict';
   const el = id => document.getElementById(id);
-  const names = {now:'Now',usage:'Usage',errands:'Errands',computer:'Computer',files:'Files'};
+  const names = {now:'Now',usage:'Usage',errands:'Errands',computer:'Computer',files:'Files',scripts:'Scripts'};
   const ids = Object.keys(names), positions = Object.fromEntries(ids.map(id => [id,0]));
   const track = el('view-track'), panels = new Map(ids.map(id => [id,el('panel-' + id)]));
-  const interfaceVersion = '26.25';
+  const interfaceVersion = '26.32';
   let current = 'now', deck, registration, updateJob, refreshing = false;
   let startupAligned = false, startupFrame = 0, startupStyles, startupSizes;
-  let filesRoute = '#view=files', selectedContext = null;
+  let filesRoute = '#view=files', scriptsRoute = '#view=scripts', selectedContext = null;
   const webToolsRoot = 'https://mehrlander.github.io/web-tools/app/';
   function webToolsTarget() {
     if (selectedContext?.url) {
@@ -17,7 +17,7 @@
           return {href:url.href,label:'Open ' + (selectedContext.kind === 'errand' ? 'errand' : 'captured session') + ' in Web Tools'};
       } catch {}
     }
-    const route = {now:'sessions',usage:'usage',errands:'stage',computer:'local-work',files:'local-work'}[current];
+    const route = {now:'sessions',usage:'usage',errands:'stage',computer:'local-work',files:'local-work',scripts:'local-work'}[current];
     const url = new URL(webToolsRoot);
     url.searchParams.set('view',route);
     if (current === 'errands') url.searchParams.set('tab','errands');
@@ -36,7 +36,7 @@
         return {href:url.href,label:'Open repository in Web Tools'};
       }
     }
-    return {href:url.href,label:'Open ' + ({now:'sessions',usage:'usage analysis',errands:'errands',computer:'local work',files:'local work'})[current] + ' in Web Tools'};
+    return {href:url.href,label:'Open ' + ({now:'sessions',usage:'usage analysis',errands:'errands',computer:'local work',files:'local work',scripts:'local work'})[current] + ' in Web Tools'};
   }
   function refreshContext() {
     const anchor = el('web-tools-link');
@@ -73,7 +73,7 @@
     const target = panel(key);
     if (target && !el('overview').hidden) target.scrollTop = value;
   };
-  const connection = () => ({errands:window.NowErrands,computer:window.NowComputer,files:window.NowRepositories})[current]?.connection();
+  const connection = () => ({errands:window.NowErrands,computer:window.NowComputer,files:window.NowRepositories,scripts:window.NowScripts})[current]?.connection();
   function horizontalLayoutReady() {
     if (el('overview').hidden) return false;
     const width = track.clientWidth, bounds = ids.map(id => panel(id).getBoundingClientRect());
@@ -109,13 +109,15 @@
     if (changed) {
       positions[current] = scrollPosition(current);
       if (current === 'files' && route() === 'files') filesRoute = location.hash;
+      if (current === 'scripts' && route() === 'scripts') scriptsRoute = location.hash;
     }
     current = next;
     selectedContext = null;
     if (navigate) {
-      const hash = next === 'files' ? filesRoute : '#view=' + next;
+      const hash = next === 'files' ? filesRoute : next === 'scripts' ? scriptsRoute : '#view=' + next;
       if (location.hash !== hash) history.pushState(null,'',hash);
     } else if (next === 'files') filesRoute = location.hash;
+    else if (next === 'scripts') scriptsRoute = location.hash;
     closeMenu();
     el('view-title').textContent = names[next];
     document.title = names[next] + ' | Web Tools';
@@ -138,6 +140,7 @@
       window.NowDevices?.setActive(next === 'computer');
       window.NowRepositories?.setActive(next === 'files');
       window.NowErrands?.setActive(next === 'errands');
+      window.NowScripts?.setActive(next === 'scripts');
     }
     // Keep the incoming hash intact. The Now listener resolves a session route
     // after the visible panel and active view agree.
@@ -176,6 +179,7 @@
     if (button) { setView(button.dataset.view); el('view-picker').focus({preventScroll:true}); }
     else if (!event.target.closest('#view-menu')) closeMenu();
     if (current === 'files' && route() === 'files') filesRoute = location.hash;
+    if (current === 'scripts' && route() === 'scripts') scriptsRoute = location.hash;
   });
   document.addEventListener('keydown',event => {
     if (event.key === 'Escape' && !el('view-menu').hidden) { closeMenu(true); event.preventDefault(); return; }

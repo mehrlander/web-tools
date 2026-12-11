@@ -47,7 +47,7 @@ function store(files = {}, others = {}) {
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
   const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
+  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls", "programs": [{"name": "content"}]}\n');
   mkdirSync(path.join(dir, 'user-calls'));
   writeFileSync(path.join(dir, 'user-calls', '.keep'), '');
   for (const [name, body] of Object.entries(files)) writeFileSync(path.join(dir, 'user-calls', name), body);
@@ -89,7 +89,7 @@ const DEC = {
   options: ['Close all', 'Keep some'], recommend: 'Close all', why: 'their work landed',
 };
 const FULL = {
-  ...DEC, name: 'Nine Ghost PRs', addresses: 'Nine PRs stay open after their work landed on main.', size: 'XS', confidence: 'firm', reversible: true,
+  ...DEC, program: 'content', name: 'Nine Ghost PRs', addresses: 'Nine PRs stay open after their work landed on main.', size: 'XS', confidence: 'firm', reversible: true,
   depends_on: ['mehrlander/web-tools#870', '2708d02c-merge-886',
     'mehrlander/home:projects/budget-drs/tracker/tasks/grid-membership-cv0o2a.md'],
 };
@@ -303,7 +303,13 @@ test('add refuses a merge call before looking for a store', () => {
 
 test('add writes the call to main, whatever branch the checkout is on, and leaves the working tree alone', () => {
   const dir = store();
-  const r = run(dir, ['add'], JSON.stringify(FULL));
+  // FULL's task wait is a call from before tasks were retired; a new call
+  // may not name one, but one already on main keeps it when refiled.
+  const NEW = { ...FULL, depends_on: FULL.depends_on.filter((x) => !x.includes('/tracker/tasks/')) };
+  const retired = run(dir, ['add'], JSON.stringify(FULL));
+  assert.notEqual(retired.status, 0, 'a new call may not name a tracker task');
+  assert.match(retired.stderr, /tracker tasks are retired/);
+  const r = run(dir, ['add'], JSON.stringify(NEW));
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'user-calls/2708d02c-close-nine-prs.json');
   const c = JSON.parse(onMain(dir, '2708d02c-close-nine-prs.json'));
@@ -312,7 +318,7 @@ test('add writes the call to main, whatever branch the checkout is on, and leave
   assert.equal(git(dir, 'branch', '--show-current').trim(), 'claude/elsewhere');
   assert.equal(existsSync(path.join(dir, 'user-calls', '2708d02c-close-nine-prs.json')), false);
 
-  const taken = run(dir, ['add'], JSON.stringify({ ...FULL, slug: 'close-four-tasks' }));
+  const taken = run(dir, ['add'], JSON.stringify({ ...NEW, slug: 'close-four-tasks' }));
   assert.notEqual(taken.status, 0, 'a second open call may not take a name already in use');
   assert.match(taken.stderr, /2708d02c-close-nine-prs/);
   const again = run(dir, ['add'], JSON.stringify(FULL));
@@ -344,6 +350,13 @@ test('answers prints the notes on the call after its answers, at any repo or ref
     'Note  (owner 2026-11-28T03:00:00Z)  votes down', '  Second.',
     'Note  (gemini 2026-11-28T04:00:00Z)', '  No vote.', ''].join('\n'));
   assert.equal(run(dir, ['list']).stdout, `${DOC_ID}: Apply 2 edits to docs/x.md?\n`);
+});
+
+test('--store given as the checkout root is refused before anything is read', () => {
+  const dir = store();
+  const r = spawnSync('python3', ['-B', SCRIPT, 'list', '--store', dir], { env: ENV, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /checkout's root; pass its user-calls folder/);
 });
 
 test('without --store, the store is the folder a checkout declares as "user-calls"', () => {
