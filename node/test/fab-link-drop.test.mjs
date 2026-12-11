@@ -285,7 +285,7 @@ test('a drop on the disc opens the reception card on the floor panel\'s Stage pa
     assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);
     assert.equal(c.dropCard, null);
     assert.equal(c.bottom, 'stage', 'the panel stays on the Stage page');
-    c.openFloor('calls');
+    c.openFloor('branches');
     await until(() => c.bottomLast === 'calls');
     c.receiveDrop({ uri: 'https://example.com/a' });
     await until(() => !!card());

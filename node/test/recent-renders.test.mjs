@@ -274,7 +274,7 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
 
   // The header's New pill opens the view; Renders has none of its own.
-  d.closeFloor(); await tick(2); d.openFloor('calls'); await tick(3);
+  d.closeFloor(); await tick(2); d.openFloor('branches'); await tick(3);
   assert.equal(host.querySelector('[data-fab-bottom-recent]'), null);
   host.querySelector('[data-fab-bottom-new]').click(); await tick(3);
   assert.equal(d.bottom, 'new');

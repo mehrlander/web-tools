@@ -2881,11 +2881,14 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // The floor panel's address (?floor=, &floor.session=; the app's
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
-const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new' };
+const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new' };
+// `&floor.at=` names the row a reload left from (fab.js _floorCarry): read
+// once on arrival, then taken out of the address.
 const floorSpecOf = (q) => {
   const raw = (q.get('floor') || '').trim(), session = (q.get('floor.session') || '').trim();
   const tab = FLOOR_ALIAS[raw] || raw || (session ? 'new' : '');
-  return { tab, session: tab ? session : '' };
+  const at = tab ? (q.get('floor.at') || '').trim() : '';
+  return { tab, session: tab ? session : '', ...(at ? { at } : {}) };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
@@ -3067,6 +3070,7 @@ function app(){ return {
   mapSeen: false,         // mount the map component lazily, on first visit
   mapTab: MAP_HOME,       // the Map view's open tab, held HERE and not in map() because the URL is the shell's to own (see goMap)
   listsTab: LISTS_HOME,   // the Lists view's open list, held here for the same reason (see goLists)
+  listsSeen: false,       // mount the Lists view's component (lists-view.js) on the first visit and keep it
   // Context's sub-address, held here for the same reason. Seeded only from an
   // address that opens Context, since the map row stamps it there alone and a
   // value armed from any other address would surface on the next visit.
@@ -3190,8 +3194,8 @@ function app(){ return {
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
-  // ('' the default, all, unheld), in (a repo) and watch (a program).
-  docsPicks: { held: '', in: '', watch: '' },
+  // ('' the default, all, unheld), in (a repo), watch (a program) and author.
+  docsPicks: { held: '', in: '', watch: '', author: '' },
   docsCount: 0,   // held documents; the Docs entry's badge
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
@@ -7249,7 +7253,7 @@ function app(){ return {
           return this.goDocs(u.tab);
         }
         this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
-                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch } });
+                                   picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch, author: u.author || '' } });
       },
       stamp(p){
         if (DOCS_SECTIONS.includes(this.docsTab)) {
@@ -7261,7 +7265,7 @@ function app(){ return {
         if (this.docsGroup) p.set('group', this.docsGroup);
         if (this.docsCall) p.set('item', this.docsCall);
         if (this.docsSession) p.set('session', this.docsSession);
-        for (const k of ['held', 'in', 'watch']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
+        for (const k of ['held', 'in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
       } },
     // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
@@ -7464,6 +7468,7 @@ function app(){ return {
 
   parseUrl(){
     const p = new URLSearchParams(location.search);
+    const viewOn = this.appQueryOn(new URLSearchParams(location.search));
     // `app` joins the gate because it is a route key that names no repo and no
     // view: `?app=budget-drs` is a complete address and would otherwise parse
     // to null and land on the estate.
@@ -7504,9 +7509,11 @@ function app(){ return {
              // `?app=` names its own route, so it implies view=app: the dispatch
              // in routeFromUrl keys on url.view, and a short address that named
              // no view would find no row to open and fall through to the estate.
-             view: p.get('view') || (p.has('app') ? 'app' : null),
+             // `app` wins over a `view` beside it, which is the view's own
+             // (appQueryOn) rather than the shell's.
+             view: p.has('app') ? 'app' : p.get('view') || null,
              path: p.get('path') || '',
-             app: p.get('app') || '', on: p.get('on') || '',
+             app: p.get('app') || '', on: p.get('on') || viewOn,
              project: p.get('project') || '', tab: p.get('tab') || '', group: p.get('group') || '',
              // The Branches takeover and deck, read here so a routed address
              // (Back, a dropped link) reseeds them as a cold load does.
@@ -7525,7 +7532,7 @@ function app(){ return {
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
              subject: p.get('subject') || '',
-             held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '',
+             held: p.get('held') || '', in: p.get('in') || '', watch: p.get('watch') || '', author: p.get('author') || '',
              ...mapCtxOf(k => p.get(k)),
              pane: p.get('pane') || '', card: p.get('card'),
              item: p.get('item') || '', itemtab: p.get('itemtab') || '', at: p.get('at') || '', call: p.get('call') || '',
@@ -8155,7 +8162,7 @@ function app(){ return {
   // the registry is read; the estate falls back to To-do for one it lacks.
   goLists(tab){
     if (tab !== undefined) this.listsTab = LISTS_TAB.test(tab) ? tab : LISTS_HOME;
-    this.estateSeen = true; this.view = 'lists'; this.syncUrl();
+    this.estateSeen = true; this.listsSeen = true; this.view = 'lists'; this.syncUrl();
   },
   // A tab tap from inside the estate, stamped so back and forward walk the
   // lists. A rename replaces the entry instead: the old key names a file that
@@ -8309,6 +8316,7 @@ function app(){ return {
       if (h !== undefined) picks.held = ['all', 'unheld'].includes(h) ? h : '';
       if (opts.picks.in !== undefined) picks.in = /^[\w.-]+\/[\w.-]+$/.test(opts.picks.in) ? opts.picks.in : '';
       if (opts.picks.watch !== undefined) picks.watch = String(opts.picks.watch || '');
+      if (opts.picks.author !== undefined) picks.author = Object.keys(window.AssistantMark?.LABEL || {}).includes(opts.picks.author) ? opts.picks.author : '';
     }
     const doc = opts.doc ? (opts.doc.includes(':') ? opts.doc : 'mehrlander/web-tools:' + opts.doc) : '';
     if (doc && !opts.item) opts = { ...opts, item: 'doc:' + doc };
@@ -9930,7 +9938,7 @@ function app(){ return {
     const route = r.search ? r.search.replace(/^\?/, '') : '';
     this._subjectRoute = route;
     const kept = String(location.hash || '').replace(/^#/, '').split('&')
-      .filter(seg => seg && this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]));
+      .filter(seg => seg && (this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]) || this.LOOK_FRAGMENT_KEYS.includes(seg.split('=')[0])));
     const body = kept.concat(route ? [route] : []).join('&');
     const next = location.pathname + location.search + (body ? '#' + body : '');
     if (next === location.pathname + location.search + location.hash) return;
@@ -9983,7 +9991,7 @@ function app(){ return {
     // link that belonged to budget-drs. The shell's own fragment keys are the
     // exception and survive, since a stage link is not any view's.
     const kept = String(location.hash || '').replace(/^#/, '').split('&')
-      .filter(seg => seg && this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]));
+      .filter(seg => seg && (this.SHELL_FRAGMENT_KEYS.includes(seg.split('=')[0]) || this.LOOK_FRAGMENT_KEYS.includes(seg.split('=')[0])));
     const body = kept.concat(v && v.query ? [v.query] : []).join('&');
     this._nextHash = body ? '#' + body : '';
     this.syncUrl();
@@ -10107,6 +10115,28 @@ function app(){ return {
   // "the fragment is the subject's". They are the stage link's, and they travel
   // as one unit; see StageLink.read.
   SHELL_FRAGMENT_KEYS: ['stage', 'prompts', 'mode'],
+  // A WALKTHROUGH'S KEYS ARE THE ADDRESS'S, NOT THE VIEW'S (lib/kits/look.js,
+  // its KEYS and stop=). Handed to the view as its query they reached the
+  // framed page, and a walkthrough moving from one stop to the next changed
+  // stop=, so the view's query, so the frame's src, and reloaded the framed
+  // page at every step. Left out of the view's params, and kept in the
+  // fragment wherever the view rewrites it (goAppView, onSubjectRoute), so a
+  // reload resumes at the stop.
+  LOOK_FRAGMENT_KEYS: ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look', 'stop'],
+  // A VIEW'S KEYS WRITTEN IN THE QUERY BESIDE ?app=, as a hand-made link
+  // writes them: ?app=budget-drs&view=session&tab=bills. Read as the shell's,
+  // `view=session` named no view of the shell's, and the address opened the
+  // Overview instead of budget-drs (the owner's iPhone, 2026-12-10). Beside
+  // ?app=, the shell opens the app view, so every key it would otherwise
+  // stamp, other than the app route's own and the browsed `ref`, is the
+  // view's, and rides as the view's ?on= fallback. The fragment, where the
+  // stamp writes a view's params, still comes first (UrlParams.subject).
+  appQueryOn(p){
+    if (!p.has('app')) return '';
+    const own = ['app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon', 'ref'];
+    return [...p].filter(([k]) => this.VIEW_KEYS.includes(k) && !own.includes(k))
+      .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+  },
   //
   // Takes the PARSED url rather than reading `location`, and that is not a
   // style choice. parseUrl() snapshots the address at boot; by the time this
@@ -10119,7 +10149,7 @@ function app(){ return {
   // is still read live and only the fallback is threaded.
   subjectParamsFor(u){
     if (!window.UrlParams) return '';
-    return window.UrlParams.subject(this.SHELL_FRAGMENT_KEYS, {
+    return window.UrlParams.subject(this.SHELL_FRAGMENT_KEYS.concat(this.LOOK_FRAGMENT_KEYS), {
       hash: location.hash,
       search: u && u.on ? '?on=' + encodeURIComponent(u.on) : '',
     });
@@ -10169,7 +10199,13 @@ function app(){ return {
     const ref = at ? '@' + (v.branch && at === v.ref ? v.branch + '@' : '') + at : '';
     // v.query only. A live subjectParams read here would hand the NEXT app view
     // the fragment belonging to the one before it.
-    const q = v.query || '';
+    // Without a walkthrough's keys, from any caller: a kit in the frame would
+    // run the walkthrough beside the app's own. The list is LOOK_FRAGMENT_KEYS,
+    // written out because this method is also run detached from the app
+    // (node/test/app-view-inherit.test.mjs); app-look-address.test.mjs holds
+    // the two equal.
+    const LOOK = ['show', 'tap', 'walkthrough', 'steps', 'intro', 'look', 'stop'];
+    const q = (v.query || '').split('&').filter(seg => seg && !LOOK.includes(seg.split('=')[0])).join('&');
     // THE SELECTION TRAVELS WHOLE (docs/loader.md, "The selection"): every
     // entry the link asked for, path entries included, rides to the view's
     // renderer as refs=. The web-tools repository entry rides as ?lib=, which
@@ -10441,7 +10477,8 @@ function app(){ return {
   // hamburger in the app, and ?sidebar= in the address. A third copy in the
   // drawer would be a control for the thing standing next to it. What is left
   // is the only part of the shell with no in-app control, since the header
-  // cannot carry the button that hides the header.
+  // cannot carry the button that hides the header. The launcher's long press
+  // flips the same entry, found by its key, 'header'.
   get toggles(){
     const on = this.headerOn;
     return [{
@@ -10452,25 +10489,7 @@ function app(){ return {
     }];
   },
 
-  // The SAME switch, on the launcher's long-press menu, so a reader can easily
-  // hide or show the header on any view. An app view defaults to 'nav' mode
-  // (header visible, sidebar closed) for easy navigation, and this toggle offers
-  // a fast 1-tap gesture to tuck the header away if they want the view bare.
-  //
-  // fab.js's own description already claimed the app contributed this row,
-  // and it did not: nothing declared `menu` anywhere, so readPageMenu found
-  // none. The claim is now true rather than deleted, since the reason it gave
-  // was the right one.
-  get menu(){
-    const on = this.headerOn;
-    return [{
-      label: on ? 'Hide the header' : 'Show the header',
-      icon: 'ph-layout',
-      run: () => this.setHeader(!on),
-    }];
-  },
-  // No Dock row in the launcher's long-press menu since 2026-12-08 (the
-  // owner's change): a view docks by a drag of its header tab, or of a tab
+  // A view docks by a drag of its header tab, or of a tab
   // inside it, onto the dock's zones (viewDragStart, tabDragStart), and any
   // DOCKS row or view by its ?dock= address (readDockParams). The dock's
   // header closes it.
@@ -10728,7 +10747,7 @@ function app(){ return {
   //   floor=<view>          the panel up on that view, one of its subjects
   //                         (fab.js FLOOR_SUBJECTS): new (the Pages list;
   //                         `front`, `pages`, `recent` and `renders` read the
-  //                         same), branches, calls, topics, standing
+  //                         same), branches, topics, standing
   //   floor.session=<id>    the Pages list narrowed to one claude.ai session's
   //                         work, open or merged, by its cloud id (the id
   //                         after session_ in a commit's Claude-Session trailer)
@@ -10755,6 +10774,14 @@ function app(){ return {
       if (!await waitFor(() => typeof this._fabData()?.floorAddress === 'function', 15000)) return;
       this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
+    if (spec.at) {
+      this.floorSpec = { tab: spec.tab, session: spec.session };
+      try {
+        const u = new URL(location.href);
+        u.searchParams.delete('floor.at');
+        history.replaceState(history.state, '', u.pathname + (u.search ? u.search.replace(/%2F/gi, '/') : '') + u.hash);
+      } catch {}
+    }
     this.floorMoved();
   },
   // The launcher's report that its panel or filter moved (fab.js _floorTell).
@@ -10777,6 +10804,7 @@ function app(){ return {
     const f = this.floorSpec || {};
     if (f.tab) p.set('floor', f.tab); else p.delete('floor');
     if (f.tab && f.session) p.set('floor.session', f.session); else p.delete('floor.session');
+    p.delete('floor.at');
     return p;
   },
 
