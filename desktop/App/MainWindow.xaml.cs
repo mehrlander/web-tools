@@ -296,8 +296,8 @@ public partial class MainWindow : Window
             ActivityDot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(
                 !snapshot.Activity.Connected || attention > 0 ? "#BD8540" : working > 0 || claimed > 0 || arriving > 0 ? "#4C8069" : "#809489"));
             SyncText.Text = stale ? "Last observation" : snapshot.Activity.Connected ? "Live" : "Records offline";
-            SyncText.ToolTip = "Local activity every 2 seconds; errands every 5 seconds.\n"
-                + $"Cloud records every 30 seconds. Local scan: {snapshot.ScanMilliseconds:F0} ms · Last record sync: {syncMilliseconds:F0} ms\n"
+            SyncText.ToolTip = $"Local activity every 2 seconds; errands every {ErrandReader.RefreshIntervalSeconds} seconds.\n"
+                + $"Cloud records every {ErrandReader.RefreshIntervalSeconds} seconds. Local scan: {snapshot.ScanMilliseconds:F0} ms · Last record sync: {syncMilliseconds:F0} ms\n"
                 + (snapshot.Activity.SyncedAt is { } at ? "Last record sync: " + at.ToLocalTime().ToString("h:mm:ss tt") : "No completed record sync yet.");
             await SendSnapshot();
             if (diagnosticsPath is not null && lenovoReady && LenovoView.CoreWebView2 is { } local) {
