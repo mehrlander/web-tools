@@ -6,7 +6,8 @@
   const MAX_BYTES=64*1024;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const names={codex:'Codex',gemini:'Gemini',claude:'Claude'};
-  const metrics={median:'Median',p90:'90th percentile',total:'Collection'};
+  const parts={sizes:'Sizes',structure:'Structure',sources:'Sources'};
+  const colors={codex:'#349181',gemini:'#3177b8',claude:'#c28660'};
   const icon=(kind)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" class="size-5">${kind==='back'?'<path d="m14 5-7 7 7 7"/>':kind==='refresh'?'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/>':'<path d="m9 5 7 7-7 7"/>'}</svg>`;
   const mark=id=>window.assistantMark?.svg?.(id,{className:'size-5 shrink-0'})||'';
   const node=()=>document.getElementById('session-storage-report');
@@ -15,7 +16,8 @@
   const scroll=()=>window.NowViews?.scrollPosition?.('usage')??panel()?.scrollTop??0;
   const scrollTo=value=>{if(window.NowViews?.scrollTo)window.NowViews.scrollTo(value,'usage');else if(panel())panel().scrollTop=value;};
   const wantsReport=()=>{const params=new URLSearchParams(location.hash.slice(1));return params.get('view')==='usage'&&params.get('report')==='session-storage';};
-  let shown=false,report=null,metric='median',structureVendor='codex',status='initial',errorCode='',loading=null;
+  let shown=false,report=null,part='sizes',status='initial',errorCode='',loading=null;
+  const partScroll={sizes:0,structure:0,sources:0};
   let usageScroll=0,reportScroll=0,openedHere=false,requestCount=0,abort;
   const count=value=>new Intl.NumberFormat().format(value);
   function date(value){
@@ -30,31 +32,65 @@
     return `<svg ${common}><g transform="matrix(.9 .171 -.378 .648 50 12)"><path class="ssr-sheet" fill="#fafaf9" stroke="#a8a29e" stroke-width="1" vector-effect="non-scaling-stroke" d="M0 0H61V110H0Z"/><path class="ssr-rule" stroke="#d6d3d1" stroke-width="1" vector-effect="non-scaling-stroke" d="M9 14H52 M9 24H43 M9 34H52 M9 44H46 M9 54H52 M9 64H41 M9 74H52 M9 84H45 M9 94H52"/><path class="ssr-sheet" fill="#fafaf9" stroke="#a8a29e" stroke-width="1" vector-effect="non-scaling-stroke" d="M83 0H162V30H83Z"/><path class="ssr-fill" fill="#e7e5e4" d="M91 9H153V21H91Z"/><path class="ssr-edge" stroke="#a8a29e" stroke-width="1" vector-effect="non-scaling-stroke" d="M122 30V39 M94 39H166 M94 39V48 M118 39V48 M142 39V48 M166 39V48"/><path class="ssr-sheet" fill="#fafaf9" stroke="#a8a29e" stroke-width="1" vector-effect="non-scaling-stroke" d="M83 48H105V105H83Z M107 48H129V105H107Z M131 48H153V105H131Z M155 48H177V105H155Z"/><path class="ssr-fill" fill="#e7e5e4" d="M88 56H100V67H88Z M112 56H124V80H112Z M136 56H148V67H136Z M160 56H172V90H160Z"/><path class="ssr-rule" stroke="#d6d3d1" stroke-width="1" vector-effect="non-scaling-stroke" d="M88 74H100 M88 83H98 M88 92H100 M112 87H124 M112 96H122 M136 74H148 M136 83H146 M136 92H148 M160 97H172"/></g></svg>`;
   }
   function structure(){
-    const sources={codex:['State SQLite','Rollout JSONL'],gemini:['Summary SQLite','Trajectory JSONL'],claude:['Main + subagent transcripts','Saved tool outputs']};
-    const formats=report.claudeFormats;
-    return `<section class="ssr-structure mt-5" aria-labelledby="ssr-structure-title"><h3 id="ssr-structure-title" class="text-base font-medium">Record structure</h3><div class="ssr-vendors mt-2.5 mb-3.5 grid grid-cols-3 gap-0.5 rounded-[9px] bg-stone-200 p-[3px] sm:hidden" role="tablist" aria-label="Record structure vendor" data-no-swipe>${Object.keys(names).map(id=>`<button type="button" class="flex min-h-[38px] min-w-0 cursor-pointer items-center justify-center gap-1 rounded-[7px] px-1 py-0.5 text-stone-600 aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-[0_1px_3px_#0002] [@media(pointer:coarse)]:min-h-11" role="tab" id="ssr-vendor-${id}" data-storage-vendor="${id}" aria-controls="ssr-structure-${id}" aria-selected="${id===structureVendor}" tabindex="${id===structureVendor?0:-1}">${mark(id)}${names[id]}</button>`).join('')}</div><div class="ssr-lanes sm:mt-3 sm:grid sm:grid-cols-3 sm:grid-rows-[repeat(4,auto)] sm:gap-4">${Object.keys(names).map(id=>`<article id="ssr-structure-${id}" class="ssr-lane ${id===structureVendor?'grid':'hidden'} gap-2 sm:row-span-4 sm:row-start-1 sm:grid sm:grid-rows-subgrid" data-storage-lane="${id}" data-selected="${id===structureVendor}" role="tabpanel" aria-labelledby="ssr-vendor-${id}"><h4 class="ssr-vendor-heading hidden items-center gap-[5px] sm:flex">${mark(id)}${names[id]}</h4><div class="ssr-source grid grid-cols-[minmax(0,110px)_minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)] sm:content-start sm:gap-[5px]"><span class="ssr-label block text-xs text-stone-500">Source</span><div>${sources[id].map(value=>`<div>${value}</div>`).join('')}</div></div><figure class="ssr-layer m-0 grid grid-cols-[minmax(0,110px)_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[minmax(0,1fr)] sm:content-start sm:gap-[5px]">${sheet(id==='claude'?'rows':'native')}<figcaption class="grid min-w-0 gap-[3px] [overflow-wrap:anywhere]"><span class="ssr-label block text-xs text-stone-500">Record</span><span>${id==='claude'?'Selected rich evidence rows':'Native events + retained revisions'}</span><span class="ssr-secondary mt-[3px] block text-stone-500">Conversation · tools · context · usage</span>${id==='claude'?'<span class="ssr-secondary mt-[3px] block text-stone-500">Repeated text: <code>same_as</code></span>':''}</figcaption></figure><figure class="ssr-layer m-0 grid grid-cols-[minmax(0,110px)_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[minmax(0,1fr)] sm:content-start sm:gap-[5px]">${sheet(id==='claude'?'shards':'packed')}<figcaption class="grid min-w-0 gap-[3px] [overflow-wrap:anywhere]"><span class="ssr-label block text-xs text-stone-500">Storage</span>${id==='claude'?`<span>Whole JSON${formats?` · ${count(formats.wholeRecords)} records`:''}</span><span>Head + row shards${formats?` · ${count(formats.shardedRecords)} records`:''}</span><span class="ssr-secondary mt-[3px] block text-stone-500">Per-Stop deltas · shard compaction</span>`:'<span>Whole JSON record</span><span class="ssr-secondary mt-[3px] block text-stone-500">Complete record rewritten on change</span><span class="ssr-secondary mt-[3px] block text-stone-500">Large evidence: lossless gzip + chunks</span>'}</figcaption></figure></article>`).join('')}</div><div class="ssr-label block text-xs text-stone-500">Structure only · drawings are not proportional to byte size</div></section>`;
+    const source={codex:['State SQLite','Rollout JSONL'],gemini:['Summary SQLite','Trajectory JSONL'],claude:['Main + subagents','Tool outputs']};
+    const record={codex:['Native events','Retained revisions'],gemini:['Native events','Retained revisions'],claude:['Rich evidence rows','Text reuse: same_as']};
+    const storage={codex:['Whole JSON','gzip + chunks'],gemini:['Whole JSON','gzip + chunks'],claude:['Whole JSON, or','Head + row shards']};
+    const cells=(kind,labels)=>Object.keys(names).map(id=>`<div class="min-w-0" data-structure-cell="${kind}:${id}">${kind==='source'?'':sheet(id==='claude'?(kind==='record'?'rows':'shards'):(kind==='record'?'native':'packed'))}<div class="[overflow-wrap:anywhere]">${labels[id].map(label=>`<div>${esc(label)}</div>`).join('')}</div></div>`).join('');
+    return `<div class="ssr-structure py-3" aria-label="Archive structure comparison">
+      <div class="grid grid-cols-3 gap-3 border-b border-stone-200 pb-2">${Object.keys(names).map(id=>`<h3 class="flex min-w-0 items-center gap-1 font-medium" data-structure-vendor="${id}">${mark(id)}${names[id]}</h3>`).join('')}</div>
+      <section class="border-b border-stone-200 py-2" aria-label="Sources"><h4 class="mb-1 text-xs font-medium text-stone-500">Source</h4><div class="grid grid-cols-3 gap-3">${cells('source',source)}</div></section>
+      <section class="border-b border-stone-200 py-2" aria-label="Record anatomy"><h4 class="text-xs font-medium text-stone-500">Record</h4><div class="grid grid-cols-3 gap-3">${cells('record',record)}</div><div class="mt-1 text-xs text-stone-500">Conversation · tools · context · usage</div></section>
+      <section class="py-2" aria-label="Physical storage"><h4 class="text-xs font-medium text-stone-500">Storage</h4><div class="grid grid-cols-3 gap-3">${cells('storage',storage)}</div></section>
+      <p class="mt-2 text-xs text-stone-500">Structure only · drawings are not proportional to bytes</p>
+    </div>`;
   }
-  function chart(model){
-    const formatter=window.NowSessionStorageModel.formatBytes;
-    return `<section class="ssr-chart-section mt-5" aria-labelledby="ssr-chart-title"><h3 id="ssr-chart-title" class="text-base font-medium">${esc(model.title)}</h3><div class="ssr-segment mt-2.5 mb-3.5 grid grid-cols-3 gap-0.5 rounded-[9px] bg-stone-200 p-[3px]" role="tablist" aria-label="Storage measure" data-no-swipe>${Object.entries(metrics).map(([id,label])=>`<button type="button" class="flex min-h-[38px] min-w-0 cursor-pointer items-center justify-center gap-1 rounded-[7px] px-1 py-0.5 text-stone-600 aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-[0_1px_3px_#0002] [@media(pointer:coarse)]:min-h-11" role="tab" id="ssr-stat-${id}" data-storage-stat="${id}" aria-selected="${metric===id}" aria-controls="ssr-chart" tabindex="${metric===id?0:-1}">${label}</button>`).join('')}</div><div id="ssr-chart" role="tabpanel" aria-labelledby="ssr-stat-${metric}"><div class="ssr-axis flex items-baseline justify-between gap-2 text-xs text-stone-500" aria-hidden="true"><span>0</span><span>${esc(model.unitLabel)}</span><span>${esc(formatter(model.maxBytes))}</span></div><ol class="ssr-bars mt-2 mb-3.5 grid list-none gap-3.5 p-0" aria-label="Vendor record sizes">${model.rows.map(row=>`<li data-storage-row="${row.id}"><div class="ssr-bar-heading mb-1 flex items-center justify-between gap-3"><span class="ssr-brand flex items-center gap-[5px]">${mark(row.id)}${esc(row.name)}</span><strong class="ssr-value font-medium tabular-nums">${esc(row.valueLabel)}</strong></div><svg class="ssr-bar block h-3.5 w-full" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="ssr-track" fill="#e7e5e4" width="100" height="8" rx="1"/><rect class="ssr-measure" fill="#349181" width="${row.barPercent}" height="8" rx="1"/></svg><div class="ssr-row-source mt-[3px] text-xs text-stone-500">${count(row.count)} records · ${esc(row.sourceLabel)}</div></li>`).join('')}</ol></div><div class="ssr-measure-note mt-2.5" role="status" aria-live="polite">${esc(model.description)}</div><div class="ssr-secondary mt-[3px] block text-stone-500">Logical JSON bytes · not tokens or amount of work</div></section>`;
+  function sizes(model){
+    const rows=model.rows;
+    const grid=model.axis.ticks.map(tick=>`<line x1="${tick.xPercent*3}" x2="${tick.xPercent*3}" y1="0" y2="56" stroke="#d6d3d1" stroke-width=".6" vector-effect="non-scaling-stroke"/>`).join('');
+    const point=(x,kind,color)=>Number.isFinite(x)?`<line data-quantile="${kind}" x1="${x*3}" x2="${x*3}" y1="4" y2="56" stroke="${color}" stroke-width="${kind==='median'?2:1.5}" ${kind==='p90'?'stroke-dasharray="3 3"':''} vector-effect="non-scaling-stroke"/>`:'';
+    const plots=rows.map(row=>{
+      const summary=row.histogram?`<p class="sr-only" data-storage-bin-summary="${row.id}">Measured size bins for ${esc(row.name)}. Ranges include the lower bound and exclude the upper bound. ${row.histogram.bins.map(bin=>esc(`${bin.lowBytes} to ${bin.highBytes} bytes: ${bin.count} records (${new Intl.NumberFormat('en-US',{maximumSignificantDigits:4}).format(bin.percent)}%).`)).join(' ')}</p>`:'';
+      const area=row.histogram?`<polygon data-storage-distribution points="${row.histogram.points.map(p=>`${p.xPercent*3},${56*(1-p.yPercent/100)}`).join(' ')}" fill="${colors[row.id]}" fill-opacity=".28" stroke="${colors[row.id]}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`:'';
+      return `<li data-storage-row="${row.id}" class="min-w-0"><div class="flex items-baseline justify-between gap-2"><h3 class="flex items-center gap-1 font-medium">${mark(row.id)}${esc(row.name)}</h3><span class="text-xs text-stone-500">${esc(row.countLabel)} records</span></div><svg class="mt-1 block h-14 w-full" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true">${grid}<line x1="0" x2="300" y1="56" y2="56" stroke="#a8a29e" vector-effect="non-scaling-stroke"/>${area}${point(row.medianXPercent,'median',colors[row.id])}${point(row.p90XPercent,'p90',colors[row.id])}</svg>${summary}</li>`;
+    }).join('');
+    const ticks=model.axis.ticks.filter((_,index)=>index%2===0).map(tick=>`<text x="${tick.xPercent}%" y="14" text-anchor="${tick.xPercent<1?'start':tick.xPercent>99?'end':'middle'}">${esc(tick.label)}</text>`).join('');
+    return `<div class="ssr-sizes py-3" aria-label="Session record sizes">
+      <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><h3 class="font-medium">Record size</h3><span class="flex gap-3 text-xs text-stone-500"><span>│ Median</span><span>┊ 90th</span></span></div>
+      ${model.hasDistributions?`<div class="mb-2 text-xs text-stone-500">Records per bin · common 0–${esc(model.yScale.maxPercent)}% scale</div>`:''}
+      <ol class="grid list-none gap-3 p-0" aria-label="Three vendors on one logarithmic byte axis">${plots}</ol>
+      <svg class="ssr-axis mt-1 block h-5 w-full fill-stone-500 text-xs" aria-hidden="true">${ticks}</svg>
+      <div class="mt-1 text-xs text-stone-500">Logical JSON bytes per record · logarithmic scale</div>
+      <table class="mt-3 w-full table-fixed border-collapse text-left tabular-nums" aria-label="Measured record sizes and populations"><thead class="text-xs text-stone-500"><tr><th scope="col" class="py-1 font-normal">Vendor</th><th scope="col" class="py-1 text-right font-normal">Median</th><th scope="col" class="py-1 text-right font-normal">90th</th><th scope="col" class="py-1 text-right font-normal">Collection</th></tr></thead><tbody>${rows.map(row=>`<tr data-storage-values="${row.id}" class="border-t border-stone-200"><th scope="row" class="py-2 font-medium">${esc(row.name)}<span class="block text-xs font-normal text-stone-500">${esc(row.countLabel)} records</span></th><td class="py-2 pl-1 text-right">${esc(row.medianLabel)}</td><td class="py-2 pl-1 text-right">${esc(row.p90Label)}</td><td class="py-2 pl-1 text-right">${esc(row.totalLabel)}</td></tr>`).join('')}</tbody></table>
+    </div>`;
   }
-  function provenance(model){
-    return `<section class="ssr-scope mt-5" aria-labelledby="ssr-scope-title"><h3 id="ssr-scope-title" class="text-base font-medium">Scope and sources</h3><dl class="ssr-provenance my-3">${model.rows.map(row=>`<div class="grid grid-cols-[minmax(0,80px)_minmax(0,1fr)] gap-3 border-t border-stone-200 py-2"><dt>${esc(row.name)}</dt><dd class="m-0 [overflow-wrap:anywhere]">${count(row.count)} records · ${esc(row.sourceLabel)}<span class="ssr-secondary mt-[3px] block text-stone-500">Measured ${esc(date(row.source.measuredAt))}</span>${row.source.publishedTip?`<span class="ssr-secondary mt-[3px] block text-stone-500">Published revision <code>${esc(row.source.publishedTip.slice(0,12))}</code></span>`:''}</dd></div>`).join('')}</dl><ul class="ssr-scope-notes mt-3 mb-0 grid gap-[7px] pl-[18px] text-stone-600">${(model.notes||[]).map(note=>`<li>${esc(note)}</li>`).join('')}</ul></section>`;
+  function sources(model){
+    const formats=model.claudeFormats;
+    return `<div class="ssr-sources py-3" aria-label="Measurement sources and scope"><dl>${model.rows.map(row=>`<div data-storage-source="${row.id}" class="grid grid-cols-[minmax(0,72px)_minmax(0,1fr)] gap-3 border-b border-stone-200 py-2"><dt class="font-medium">${esc(row.name)}</dt><dd class="min-w-0 [overflow-wrap:anywhere]">${esc(row.countLabel)} records · ${esc(row.sourceLabel)}<span class="block text-xs text-stone-500">Measured ${esc(date(row.source.measuredAt))}</span>${row.source.publishedTip?`<span class="block text-xs text-stone-500">Published revision <code>${esc(row.source.publishedTip.slice(0,12))}</code></span>`:''}${row.count===0?'<span class="mt-1 block text-xs text-stone-500">No records in this measured population.</span>':!row.histogram?'<span class="mt-1 block text-xs text-stone-500">Binned distribution unavailable. Sizes shows measured median and 90th percentile.</span>':''}</dd></div>`).join('')}</dl>
+      <ul class="mt-3 grid list-disc gap-2 pl-4 text-stone-600">${model.notes.map(note=>`<li>${esc(note)}</li>`).join('')}</ul>
+      ${formats?`<p class="mt-3 text-xs text-stone-500">Claude storage: ${count(formats.wholeRecords)} whole records · ${count(formats.shardedRecords)} head + row-shard records</p>`:''}
+    </div>`;
   }
-  function render({focusStat=false,focusVendor=false}={}){
+  function render({focusPart=false}={}){
     const target=node();if(!target)return;
     const before=shown?scroll():null;
     const focused=target.contains(document.activeElement)?document.activeElement:null;
     const focusSelector=focused===target.querySelector('h2')?'h2'
       :focused?.hasAttribute('data-storage-back')?'[data-storage-back]'
       :focused?.hasAttribute('data-storage-reload')?'[data-storage-reload]'
-      :focused?.id&&/^ssr-(?:stat|vendor)-(?:median|p90|total|codex|gemini|claude)$/.test(focused.id)?'#'+focused.id:null;
-    const model=report&&window.NowSessionStorageModel?.model(report,metric);
+      :focused?.id==='ssr-panel'?'#ssr-panel'
+      :focused?.id&&/^ssr-part-(?:sizes|structure|sources)$/.test(focused.id)?'#'+focused.id:null;
+    const model=report&&window.NowSessionStorageModel?.overview(report);
     const failure=errorCode==='missing'?'No saved storage snapshot':errorCode==='denied'?'Storage snapshot access unavailable':'Saved storage snapshot could not be read';
-    target.innerHTML=`<div class="ssr px-3 pb-8 text-sm leading-normal text-stone-800 [&_button:disabled]:opacity-50 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-emerald-700 [&_button:focus-visible]:outline-offset-2"><header class="ssr-header sticky top-0 z-[2] flex min-h-11 items-center gap-2 border-b border-stone-200 bg-stone-100"><button type="button" data-storage-back class="ssr-back inline-flex min-h-11 cursor-pointer items-center justify-center gap-0.5 text-emerald-800" aria-label="Back to Usage">${icon('back')}<span>Usage</span></button><h2 tabindex="-1" class="m-0 flex-1 text-lg font-medium">Session storage</h2><button type="button" data-storage-reload class="ssr-reload inline-flex min-h-11 w-11 flex-none cursor-pointer items-center justify-center gap-0.5 text-emerald-800" aria-label="Read saved storage snapshot again" ${loading?'disabled':''}>${icon('refresh')}</button></header>${model?`<div class="ssr-date my-3 text-stone-600">Snapshot measured ${esc(date(report.measuredAt))}</div>${errorCode?'<div class="ssr-feedback py-3 text-stone-500" role="status">Showing the dated snapshot. The saved report could not be reread.</div>':''}${chart(model)}${structure()}${provenance(model)}`:`<div class="ssr-empty py-3 text-stone-500" role="status">${loading||status==='initial'?'Reading saved storage snapshot…':failure}</div>`}</div>`;
+    target.innerHTML=`<div class="ssr px-3 pb-6 text-sm leading-normal text-stone-800 [&_button:disabled]:opacity-50 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-emerald-700 [&_button:focus-visible]:outline-offset-1">
+      <header class="ssr-header sticky top-0 z-10 -mx-3 border-b border-stone-200 bg-stone-100 px-3 pb-1">
+        <div class="flex min-h-9 items-center gap-2"><button type="button" data-storage-back class="inline-flex min-h-9 cursor-pointer items-center gap-0.5 text-emerald-800" aria-label="Back to Usage">${icon('back')}<span>Usage</span></button><h2 tabindex="-1" class="min-w-0 flex-1 text-base font-medium">Session storage</h2><button type="button" data-storage-reload class="inline-flex size-9 flex-none cursor-pointer items-center justify-center text-emerald-800" aria-label="Read saved storage snapshot again" ${loading?'disabled':''}>${icon('refresh')}</button></div>
+        ${model?`<div class="ssr-date pb-1 text-xs text-stone-500">Snapshot measured ${esc(date(report.measuredAt))}</div><div role="tablist" aria-label="Session storage comparison" data-no-swipe class="ssr-tabs grid h-8 grid-cols-3 gap-0.5 rounded-lg bg-stone-200 p-0.5">${Object.entries(parts).map(([id,label])=>`<button type="button" id="ssr-part-${id}" data-storage-part="${id}" role="tab" aria-selected="${part===id}" aria-controls="ssr-panel" tabindex="${part===id?0:-1}" class="h-7 min-h-7 min-w-0 cursor-pointer rounded-md px-1 text-[13px] font-medium leading-5 whitespace-nowrap ${part===id?'bg-white text-stone-900 shadow-sm':'text-stone-600 hover:text-stone-900'}">${label}</button>`).join('')}</div>`:''}
+      </header>
+      ${errorCode&&model?'<div class="ssr-feedback py-2 text-xs text-stone-500" role="status">Showing the dated snapshot. The saved report could not be reread.</div>':''}
+      ${model?`<section id="ssr-panel" role="tabpanel" tabindex="0" aria-labelledby="ssr-part-${part}">${part==='sizes'?sizes(model):part==='structure'?structure():sources(model)}</section>`:`<div class="ssr-empty py-3 text-stone-500" role="status">${loading||status==='initial'?'Reading saved storage snapshot…':failure}</div>`}
+    </div>`;
     if(before!==null)scrollTo(before);
-    if(focusStat)target.querySelector(`[data-storage-stat="${metric}"]`)?.focus({preventScroll:true});
-    else if(focusVendor)target.querySelector(`[data-storage-vendor="${structureVendor}"]`)?.focus({preventScroll:true});
+    if(focusPart)target.querySelector(`[data-storage-part="${part}"]`)?.focus({preventScroll:true});
     else if(shown&&focusSelector)target.querySelector(focusSelector)?.focus({preventScroll:true});
   }
   async function readBody(response){
@@ -101,9 +137,9 @@
     if(openedHere){openedHere=false;history.back();}
     else{history.replaceState(history.state,'','#view=usage');syncRoute();window.NowViews?.setView?.('usage',false);}
   }
-  function choose(kind,value,focus=true){
-    if(kind==='stat'&&Object.hasOwn(metrics,value)){metric=value;render({focusStat:focus});}
-    if(kind==='vendor'&&Object.hasOwn(names,value)){structureVendor=value;render({focusVendor:focus});}
+  function choose(value){
+    if(!Object.hasOwn(parts,value))return;
+    partScroll[part]=scroll();part=value;render({focusPart:true});scrollTo(partScroll[part]);
   }
   document.addEventListener('click',event=>{
     const entry=event.target.closest('[data-session-storage-entry]');
@@ -111,17 +147,16 @@
     if(!event.target.closest('#session-storage-report'))return;
     if(event.target.closest('[data-storage-back]')){close();return;}
     if(event.target.closest('[data-storage-reload]')){refresh();return;}
-    const stat=event.target.closest('[data-storage-stat]'),vendor=event.target.closest('[data-storage-vendor]');
-    if(stat)choose('stat',stat.dataset.storageStat);else if(vendor)choose('vendor',vendor.dataset.storageVendor);
+    const tab=event.target.closest('[data-storage-part]');if(tab)choose(tab.dataset.storagePart);
   });
   document.addEventListener('keydown',event=>{
     const target=event.target.closest('#session-storage-report [role="tab"]');if(!target||event.metaKey||event.ctrlKey||event.altKey||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();event.stopPropagation();
-    const kind=target.hasAttribute('data-storage-stat')?'stat':'vendor',values=Object.keys(kind==='stat'?metrics:names),value=kind==='stat'?metric:structureVendor,index=values.indexOf(value);
+    const values=Object.keys(parts),index=values.indexOf(part);
     const next=event.key==='Home'?0:event.key==='End'?values.length-1:(index+(event.key==='ArrowRight'?1:-1)+values.length)%values.length;
-    choose(kind,values[next]);
+    choose(values[next]);
   });
   window.addEventListener('hashchange',syncRoute);window.addEventListener('popstate',syncRoute);window.addEventListener('nowviewchange',syncRoute);
-  window.NowSessionStorage={active:()=>shown,open,close,refresh,syncRoute,state:()=>({active:shown,metric,structureVendor,status,errorCode,measuredAt:report?.measuredAt??null,requestCount})};
+  window.NowSessionStorage={active:()=>shown,open,close,refresh,syncRoute,state:()=>({active:shown,part,status,errorCode,measuredAt:report?.measuredAt??null,requestCount})};
   syncRoute();
 })();
