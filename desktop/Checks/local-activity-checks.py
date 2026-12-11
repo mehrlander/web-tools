@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -82,6 +83,84 @@ class CaptureChecks(unittest.TestCase):
         self.git(path, 'add', 'keep.txt')
         self.git(path, 'commit', '-m', 'seed')
         return path
+
+    def probe_private_writer(self, repository, state):
+        source = '''
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+import workspace_writer as writer
+root, state, repository = map(Path, sys.argv[2:5])
+try:
+    with writer.mutation_lease(root, state, repository):
+        print('acquired')
+except writer.WriterBlocked as error:
+    print(error.reason)
+    sys.exit(3)
+'''
+        return subprocess.run([sys.executable, '-B', '-c', source, str(Path(activity.__file__).parent),
+                               str(self.root), str(state), str(repository)],
+                              capture_output=True, text=True, timeout=30)
+
+    def stage_fairness_records(self, state, count):
+        records = [sessions.record('codex', 'fairness-' + str(index), 'Fixture',
+                                   '2026-11-01T00:00:00Z', '2026-11-02T00:00:00Z',
+                                   [], [], {}, '', [], [], 'fixture', kind='user',
+                                   source_items=[{'id': str(index), 'data': {'text': 'Preserved evidence'}}])
+                   for index in range(count)]
+        activity.session_store.stage(records, state)
+
+    def test_publication_batches_yield_after_acknowledgement_with_private_store_unlocked(self):
+        repository = self.repo(self.root / 'web-tools-private')
+        self.git(repository, 'remote', 'add', 'origin', 'https://github.com/mehrlander/web-tools-private.git')
+        self.stage_fairness_records(self.state, 33)
+        snapshot = {'checkouts': [], 'sessions': [], 'observedAt': '2026-11-24T00:00:00Z'}
+        publications, remaining = [], []
+        def publish(path, files, branch, subject):
+            if not publications:
+                blocked = self.probe_private_writer(repository, self.state)
+                self.assertEqual((blocked.returncode, blocked.stdout.strip()), (3, 'updater-busy'), blocked.stderr)
+            publications.append((branch, len(files)))
+            return 'published' if len(publications) % 2 else 'unchanged'
+        def yield_turn(seconds):
+            self.assertGreater(seconds, 0)
+            self.assertLessEqual(seconds, .5, 'The cooperative yield must stay short and bounded')
+            available = self.probe_private_writer(repository, self.state)
+            self.assertEqual((available.returncode, available.stdout.strip()), (0, 'acquired'), available.stderr)
+            remaining.append(sum(len(batch) for batch in activity.session_store.pending(self.state)))
+        with patch.object(activity, 'build', return_value=(snapshot, [])), \
+             patch.object(activity, '_publish', side_effect=publish), \
+             patch.object(activity, 'time', SimpleNamespace(sleep=yield_turn)):
+            result = activity.run(self.root, self.state, self.profile, push=True)
+        self.assertEqual(publications, [('main', 16), ('main', 16), ('main', 1), ('background', 1)])
+        self.assertEqual(remaining, [17, 1, 0], 'Only acknowledged progress may yield to another publisher')
+        self.assertEqual(result['records'], 33)
+        self.assertEqual(list(activity.session_store.pending(self.state)), [])
+
+    def test_failed_or_empty_publication_makes_no_acknowledgement_or_progress_pause(self):
+        repository = self.repo(self.root / 'web-tools-private')
+        self.git(repository, 'remote', 'add', 'origin', 'https://github.com/mehrlander/web-tools-private.git')
+        snapshot = {'checkouts': [], 'sessions': [], 'observedAt': '2026-11-24T00:00:00Z'}
+        for name, outcome in [('empty', 'published'), ('superseded', 'superseded'),
+                              ('unavailable', 'unavailable'), ('failed', activity.inventory.InventoryError('fixture'))]:
+            with self.subTest(outcome=name):
+                state = self.state / name
+                self.stage_fairness_records(state, 0 if name == 'empty' else 1)
+                with patch.object(activity, 'build', return_value=(snapshot, [])), \
+                     patch.object(activity, '_publish', side_effect=outcome if isinstance(outcome, Exception) else None,
+                                  return_value=outcome), \
+                     patch.object(activity.session_store, 'acknowledge', wraps=activity.session_store.acknowledge) as ack, \
+                     patch.object(activity, 'time') as clock:
+                    if isinstance(outcome, Exception):
+                        with self.assertRaises(activity.inventory.InventoryError):
+                            activity.run(self.root, state, self.profile, push=True)
+                    else:
+                        result = activity.run(self.root, state, self.profile, push=True)
+                        self.assertEqual(result['records'], 0)
+                    ack.assert_not_called()
+                    clock.sleep.assert_not_called()
+                self.assertEqual(sum(len(batch) for batch in activity.session_store.pending(state)),
+                                 0 if name == 'empty' else 1)
 
     def test_worktrees_share_stash_store_and_failed_comparisons_stay_unknown(self):
         repo = self.repo(self.root / 'project')
