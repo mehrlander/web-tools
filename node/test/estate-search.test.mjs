@@ -740,3 +740,40 @@ test('contents: no manifest yet is "not indexed", not an empty answer', async ()
   const res = await ES.contents({ q: 'x', repos: ['me/tools'], registry: REGISTRY, token: 'tkn' });
   assert.equal(res.indexed, false); assert.deepEqual([...res.missing], ['me/tools']); assert.equal(res.hits.length, 0);
 });
+
+// files(): the Search view's and the floor panel's Search tab's one lane.
+test('files: every repo at its default branch reads the index; a single repo reads its tree', async () => {
+  ES.reset();
+  FILES['state/files.json'] = { repos: {
+    'me/wt': { sha: '1', dirs: { 'docs': ['plan.md'] } },
+    'me/other': { sha: '2', dirs: { '': ['plan.txt'] } },
+  } };
+  TREES = { 'me/wt@HEAD': ['docs/plan.md', 'docs/live-plan.md'] };
+  TREE_CALLS = [];
+  const wide = await ES.files({ q: 'plan', repos: ['me/wt', 'me/other'], registry: REGISTRY, token: 'tkn' });
+  assert.equal(wide.hits.map(h => h.repo + ':' + h.path).join(' '), 'me/other:plan.txt me/wt:docs/plan.md');
+  assert.equal(TREE_CALLS.length, 0, 'the index answers the estate-wide question');
+  assert.equal(wide.note, '');
+  const all = await ES.files({ q: 'plan', repos: null, registry: REGISTRY, token: 'tkn' });
+  assert.equal(all.total, 2, 'repos: null asks over every repo the index holds');
+  const one = await ES.files({ q: 'plan', repo: 'me/wt', repos: ['me/wt', 'me/other'], registry: REGISTRY, token: 'tkn' });
+  assert.equal(one.hits.map(h => h.path).join(' '), 'docs/live-plan.md docs/plan.md');
+  assert.ok(TREE_CALLS.length > 0, 'a chosen repo is a live tree read');
+  delete FILES['state/files.json'];
+});
+
+test('files: contents says what the index could not cover, and repos: null reads the manifest\'s list', async () => {
+  const CI = window.ContentIndex, X = window.SessionIndex;
+  const shard = (docs) => CI.buildShard(Object.fromEntries(Object.entries(docs).map(([p, t]) => [p, { blob: 'b', terms: X.tokens(t) }])));
+  ES.reset();
+  FILES = {
+    [CI.MANIFEST]: { repos: { 'me/tools': { sha: 's1', docs: 1, pending: 0, shards: ['state/content-index/me.tools.0.json'] } } },
+    'state/content-index/me.tools.0.json': shard({ 'notes.md': 'allotment note' }),
+  };
+  const all = await ES.files({ mode: 'contents', q: 'allotment', repos: null, registry: REGISTRY, token: 'tkn' });
+  assert.equal(all.hits.map(h => h.repo + ':' + h.path).join(' '), 'me/tools:notes.md');
+  assert.equal(all.note, '');
+  const gap = await ES.files({ mode: 'contents', q: 'allotment', repos: ['me/tools', 'me/absent'], registry: REGISTRY, token: 'tkn' });
+  assert.equal(gap.note, 'Not indexed yet: absent.');
+  FILES = {};
+});

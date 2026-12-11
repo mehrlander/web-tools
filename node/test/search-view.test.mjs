@@ -12,7 +12,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, loadKit } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="searchView()"></div></body></html>`,
@@ -22,7 +22,13 @@ window.TOKEN = 'tkn';
 let CALLS = [];
 let ANSWER = {};
 let LEVEL = { dirs: [], files: [], truncated: false };   // files are { path, size }
-window.EstateSearch = {
+// The real kit, with its lanes stubbed: EstateSearch.files, which chooses the
+// names reading and words what contents could not cover, is the kit's own
+// code, reached by the view as in the app.
+loadKit('estate-search', { window });
+Object.assign(window.EstateSearch, {
+  // No file index in these cases, so an estate-wide names run reads trees.
+  async indexNames() { return null; },
   clip: (t) => String(t || ''),
   reset() { CALLS.push(['reset']); },
   async names(a) { CALLS.push(['names', a]); if (ANSWER.throw) throw new Error(ANSWER.throw); return ANSWER; },
@@ -51,7 +57,7 @@ window.EstateSearch = {
     a.onProgress?.({ done: 1, total: 2 });
     return { missing: [], ...ANSWER };
   },
-};
+});
 // The chats lane loads its kit on first use rather than at boot, so the loader
 // has to be here and has to be observable.
 let LOADED = [];
