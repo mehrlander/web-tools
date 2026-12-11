@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "7446b96b4c3a1ace84783683f3c63d2a2dc83374",
-    "head_sha": "7446b96b4c3a1ace84783683f3c63d2a2dc83374",
+    "checkout_sha": "bd0eb842ef5ed6a050dc42342d531111891bf2b4",
+    "head_sha": "bd0eb842ef5ed6a050dc42342d531111891bf2b4",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-11T04:52:13.851Z",
+  "finished_at": "2026-12-11T05:00:29.995Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -28986,6 +28986,7 @@
         "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
         "lib/kits/csv.js",
+        "lib/kits/inquiry-records.js",
         "lib/kits/link-route.js",
         "lib/kits/notes.js",
         "lib/kits/panel-tip.js",
