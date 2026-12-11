@@ -241,7 +241,7 @@ node/render/scenarios/jumpover-coverage.mjs,the exact-file jump-overs rendered h
 node/render/scenarios/kind-labels-the-aim.mjs,the aim menu labelling itself from the declared kind,node/render/scenarios,53,driver,,no,no,no
 node/render/scenarios/list-filter.mjs,,node/render/scenarios,19,driver,,no,no,no
 node/render/scenarios/local-work.mjs,,node/render/scenarios,46,driver,,no,no,no
-node/render/scenarios/map-categories.mjs,,node/render/scenarios,160,driver,,no,no,no
+node/render/scenarios/map-categories.mjs,,node/render/scenarios,179,driver,,no,no,no
 node/render/scenarios/map-context.mjs,"Context grouping and list-detail flow: visible questions, source navigation, usage sorting and phone layout.",node/render/scenarios,143,driver,,no,no,no
 node/render/scenarios/map-data-census.mjs,,node/render/scenarios,64,driver,,no,no,yes
 node/render/scenarios/map-growth.mjs,"the Map's Growth tab with its corpus strip: a fixture config cache declaring two repos' growth payloads, so the federated selector renders and GROWTH_REPO switches the framed chart",node/render/scenarios,75,driver,,no,no,no
