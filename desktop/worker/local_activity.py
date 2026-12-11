@@ -27,6 +27,7 @@ import repository_cache
 import workspace_layout
 
 TARGET = 'state/local-work.json'
+PUBLICATION_YIELD_SECONDS = 0.25
 SKIP = {'.git', 'node_modules', '.pnpm-store', '.venv', 'venv', '__pycache__', 'test-temp', 'browser-temp', 'bin', 'obj'}
 
 
@@ -377,9 +378,12 @@ def _run(root, state, profile, push=False, legacy=False, limit=32, *, dispatch=N
         for batch in session_store.pending(state):
             outcome = publish(repository, {p: encode(r) for p, r, _ in batch}, 'main', 'Capture local conversations',
                               root=root, state=state, dispatch=dispatch)
-            if outcome in ('published', 'unchanged'):
+            if batch and outcome in ('published', 'unchanged'):
                 session_store.acknowledge(state, batch)
                 published += len(batch)
+                # publish() has released the private store lease. Give another
+                # publisher a turn before the next record batch or snapshot.
+                time.sleep(PUBLICATION_YIELD_SECONDS)
         result['records'] = published
         result['snapshot'] = publish(repository, {TARGET: encode(snapshot)}, 'background', 'Observe local work',
                                      root=root, state=state, dispatch=dispatch)
