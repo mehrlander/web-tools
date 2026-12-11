@@ -189,14 +189,23 @@ public partial class MainWindow : Window
         companionError = null;
         UpdateSelectedView();
         try {
-            // Keep the phone's storage and service workers separate from the hosted
-            // app and its GitHub login. The bearer stays in native request headers.
-            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(UserSettings.DataDirectory, "browser-companion"));
+            // Keep the phone's storage separate from the hosted app and its
+            // GitHub login. Reuse an initialized view when preparation is retried.
+            if (CompanionView.CoreWebView2 is null) {
+                var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(UserSettings.DataDirectory, "browser-companion"));
+                if (closing) return;
+                await CompanionView.EnsureCoreWebView2Async(environment);
+            }
             if (closing) return;
-            await CompanionView.EnsureCoreWebView2Async(environment);
-            if (closing) return;
-            var phone = CompanionView.CoreWebView2;
+            var phone = CompanionView.CoreWebView2 ?? throw new InvalidOperationException("Companion browser is not initialized.");
             phone.Settings.IsWebMessageEnabled = false;
+            // A persisted phone service worker can handle the first navigation
+            // before the native request broker is associated with that worker.
+            // Use direct network requests in this view, preserving saved browser
+            // data and the phone's own offline behavior at its Tailscale origin.
+            await phone.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
+            await phone.CallDevToolsProtocolMethodAsync("Network.setBypassServiceWorker", "{\"bypass\":true}");
+            if (closing) return;
             phone.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
             phone.WebResourceRequested += (_, a) => {
                 if (a.Request.Headers.Contains("Authorization")) a.Request.Headers.RemoveHeader("Authorization");
@@ -245,7 +254,7 @@ public partial class MainWindow : Window
             phone.Navigate(DesktopCompanionPolicy.LocalUrl);
         } catch {
             companionNavigating = false;
-            companionError = "The Companion browser could not initialize. Check that Microsoft Edge WebView2 Runtime is installed, then try again.";
+            companionError = "The local Companion interface could not initialize. Try again, or reopen Web Tools Desktop.";
             UpdateSelectedView();
             WriteDiagnostics();
         }
