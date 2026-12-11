@@ -7561,8 +7561,6 @@ function app(){ return {
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
     p.delete('shell'); // SUNSET(2027-02-01): the preset rewrites to the two above
-    this.dockParams(p);
-    this.floorParams(p);
     for (const k of this.VIEW_KEYS) p.delete(k);
     // The browsed ref rides beside the repo, not on a view. It was the Files
     // view's key while the Files view was the only thing that read it; the
@@ -7578,6 +7576,12 @@ function app(){ return {
       if (!self) p.set('view', r.key);
       r.stamp?.call(this, p, s);
     }
+    // The dock's and the floor panel's keys go last, so an address reads the
+    // view and its own keys first. Deleted, then set again, since set keeps a
+    // key where it already stands.
+    for (const k of [...p.keys()]) if (/^(dock|dockpct|dockat|floor)$|^(dock|floor)\./.test(k)) p.delete(k);
+    this.dockParams(p);
+    this.floorParams(p);
     return p;
   },
 
