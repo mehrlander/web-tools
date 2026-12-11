@@ -137,7 +137,7 @@ test('program and inquiry reads update context whichever arrives first, from the
     data.calls = [c];
     const p = data.loadCallPrograms(), r = data.loadInquiryTitles();
     const program = () => pending.get('.web-tools.json')({ text: JSON.stringify({ programs }) });
-    const inquiry = () => pending.get('tracker/inquiries/' + RID + '.md')({ text: `---\nid: ${RID}\ntitle: Current inquiry\nprogram: content\n---\n# Current inquiry\n\n## Questions\n1. One?\n2. Two?\n` });
+    const inquiry = () => pending.get('inquiries/' + RID + '.md')({ text: `---\nid: ${RID}\ntitle: Current inquiry\nprogram: content\n---\n# Current inquiry\n\n## Questions\n1. One?\n2. Two?\n` });
     if (programFirst) { program(); await p; assert.match(data.callContextHtml(c), /Loading inquiry/); inquiry(); await r; }
     else { inquiry(); await r; assert.match(data.callContextHtml(c), /Program context unavailable/); program(); await p; }
     assert.equal(data.callContext(c).issue, '');

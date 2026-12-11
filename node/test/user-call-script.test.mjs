@@ -303,7 +303,13 @@ test('add refuses a merge call before looking for a store', () => {
 
 test('add writes the call to main, whatever branch the checkout is on, and leaves the working tree alone', () => {
   const dir = store();
-  const r = run(dir, ['add'], JSON.stringify(FULL));
+  // FULL's task wait is a call from before tasks were retired; a new call
+  // may not name one, but one already on main keeps it when refiled.
+  const NEW = { ...FULL, depends_on: FULL.depends_on.filter((x) => !x.includes('/tracker/tasks/')) };
+  const retired = run(dir, ['add'], JSON.stringify(FULL));
+  assert.notEqual(retired.status, 0, 'a new call may not name a tracker task');
+  assert.match(retired.stderr, /tracker tasks are retired/);
+  const r = run(dir, ['add'], JSON.stringify(NEW));
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'user-calls/2708d02c-close-nine-prs.json');
   const c = JSON.parse(onMain(dir, '2708d02c-close-nine-prs.json'));
@@ -312,7 +318,7 @@ test('add writes the call to main, whatever branch the checkout is on, and leave
   assert.equal(git(dir, 'branch', '--show-current').trim(), 'claude/elsewhere');
   assert.equal(existsSync(path.join(dir, 'user-calls', '2708d02c-close-nine-prs.json')), false);
 
-  const taken = run(dir, ['add'], JSON.stringify({ ...FULL, slug: 'close-four-tasks' }));
+  const taken = run(dir, ['add'], JSON.stringify({ ...NEW, slug: 'close-four-tasks' }));
   assert.notEqual(taken.status, 0, 'a second open call may not take a name already in use');
   assert.match(taken.stderr, /2708d02c-close-nine-prs/);
   const again = run(dir, ['add'], JSON.stringify(FULL));

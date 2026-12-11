@@ -378,7 +378,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      a link dropped on it is taken without acting, so a missed drop never
      navigates the tab (wireAppDrop, missedLinkDrop). The owner, 2026-12-08:
      "have the docking reception panels respond and the fab respond and not
-     have the whole page respond" (tracker/inquiries/app-link-drop-jur75f.md).
+     have the whole page respond" (inquiries/app-link-drop-jur75f.md).
 
      THE DOCK BANDS (viewDragStart): shown while a header tab or a link is
      dragged over the app, and lit only while the pointer is over one. Beside
@@ -7267,7 +7267,7 @@ function app(){ return {
         if (this.docsSession) p.set('session', this.docsSession);
         for (const k of ['held', 'in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
       } },
-    // Inquiries: the inquiry records in tracker/inquiries/, `item` the open
+    // Inquiries: the inquiry records in inquiries/, `item` the open
     // one, `group` the list's grouping when it is not the default, and
     // `program` and `subject` the filter picks in force.
     { key: 'inquiries', open(u){ this.goInquiries({ item: u.item, group: u.group || '',
@@ -9160,7 +9160,7 @@ function app(){ return {
 
   // What a drop on the app does, and `how` the FAB said to take a link
   // (fabDropChoice). 'open', the default, is the link rules: a Web Tools
-  // address opens here (tracker/inquiries/app-link-drop-jur75f.md), anything
+  // address opens here (inquiries/app-link-drop-jur75f.md), anything
   // else stages. 'stage' skips the rules, so even a Web Tools link stages.
   // 'info', the launcher's disc, opens the FAB's reception card in the floor
   // panel with what the address alone says (LinkRoute.describe, over the
@@ -9325,7 +9325,7 @@ function app(){ return {
     return () => ctl.abort();
   },
 
-  // THE CUE GRAMMAR (tracker/inquiries/app-link-drop-jur75f.md, question 8).
+  // THE CUE GRAMMAR (inquiries/app-link-drop-jur75f.md, question 8).
   // A page zone that takes drops says which with `data-own-drop`: a
   // space-separated list of `files` (types include Files), `link`
   // (text/uri-list) and `text` (any text/* type, a link included). The zone
@@ -9401,7 +9401,7 @@ function app(){ return {
 
   // ── A LINK HANDED TO THE APP OPENS WHAT IT NAMES ─────────────────────────
   // Drop and paste read a link through one rule list, kits/link-route.js
-  // (tracker/inquiries/app-link-drop-jur75f.md, question 7), and open its
+  // (inquiries/app-link-drop-jur75f.md, question 7), and open its
   // answer here, the half only the shell can do. A link the rules do not
   // place resolves to null and stages, the safe direction for a guess.
   linkContext(gesture){
