@@ -35,6 +35,12 @@ jobs:
         run: dotnet run --project desktop/RuntimeChecks/WorkspaceRuntimeChecks.csproj
       - name: Build the Windows app
         run: ./desktop/build.ps1
+      - name: Check durable script queue and owned PowerShell processes
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet run --project desktop/ScriptRunnerChecks/ScriptRunnerChecks.csproj
+          dotnet run --project desktop/ScriptProcessChecks/ScriptProcessChecks.csproj
       - name: Check published provenance and installer preflight
         run: |
           $ErrorActionPreference = 'Stop'
@@ -58,6 +64,7 @@ jobs:
           node desktop/Checks/devices-ui-checks.mjs
           node desktop/Checks/files-ui-checks.mjs
           node desktop/Checks/file-content-ui-checks.mjs
+          node desktop/Checks/scripts-ui-checks.mjs
           node desktop/Checks/offline-checks.mjs
       - name: Check repository update details on the phone
         run: node desktop/Checks/repositories-ui-checks.mjs
