@@ -55,11 +55,20 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
     private static FeedHealth Begin(FeedHealth feed, DateTimeOffset now) => feed with { State = "refreshing", AttemptedAt = now, NextAttemptAt = null };
     private static FeedHealth Finish(FeedHealth feed, DateTimeOffset now, double elapsed, int interval, string? error = null) =>
         feed with { State = error is null ? "ok" : "error", SucceededAt = error is null ? now : feed.SucceededAt,
-            ErrorCode = error, NextAttemptAt = now.AddSeconds(error is null ? interval : 30), DurationMilliseconds = elapsed };
+            ErrorCode = error, NextAttemptAt = now.AddSeconds(error is null ? interval : 30), DurationMilliseconds = elapsed,
+            FirstFailedAt = error is null ? null : feed.FirstFailedAt ?? now,
+            ConsecutiveFailures = error is null ? 0 : (int)Math.Min((long)feed.ConsecutiveFailures + 1, int.MaxValue) };
     private static string Failure(Exception error, bool fetch = false) => error switch {
+        SyncFetchException blocked => blocked.Code,
         CommandFailureException { Kind: CommandFailureKind.TimedOut } => "timeout",
         JsonException => "invalid-data",
         _ => fetch ? "fetch-failed" : "read-failed"
+    };
+    private static string? LocalNotice(string code, string records) => code switch {
+        "local-busy" => $"The local activity repository is busy. Showing saved {records} until the next refresh.",
+        "local-maintenance" => $"Local repository maintenance is in progress. Showing saved {records} until the next refresh.",
+        "local-access-blocked" => $"The local activity repository could not be accessed. Showing saved {records}.",
+        _ => null
     };
 
     private static List<Errand> Project(List<Errand> items, DateTimeOffset seenThrough) => items.Select(item => item with {
@@ -165,9 +174,9 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                     }
                 } catch (Exception e) {
                     backgroundError = !Directory.Exists(repository) ? "repository-unavailable" : Failure(e, !backgroundFresh);
-                    var notice = backgroundError == "repository-unavailable" ? "The private activity repository was not found. Check the repositories folder in Settings."
+                    var notice = LocalNotice(backgroundError, "errands") ?? (backgroundError == "repository-unavailable" ? "The private activity repository was not found. Check the repositories folder in Settings."
                         : backgroundFresh ? "Activity could not be read. Keeping the previous snapshot until the next refresh."
-                        : "GitHub could not be reached. Showing the last available activity records.";
+                        : "GitHub could not be reached. Showing the last available activity records.");
                     remote = new(attempted, previous.SyncedAt, false, notice, watch.Elapsed.TotalMilliseconds);
                     lock (healthGate) { errandsHealth = Finish(errandsHealth, Now, watch.Elapsed.TotalMilliseconds, 5, backgroundError); errandsNotice = notice; }
                 }
@@ -194,7 +203,8 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                     var code = !Directory.Exists(repository) ? "repository-unavailable" : Failure(e, !fetched);
                     lock (healthGate) {
                         sessionsHealth = Finish(sessionsHealth, Now, watch.Elapsed.TotalMilliseconds, 30, code);
-                        sessionsNotice = sessionRecords.CapturedAt is null ? "Cloud session records unavailable." : "Cloud sync unavailable; showing saved session records.";
+                        sessionsNotice = LocalNotice(code, "cloud session records")
+                            ?? (sessionRecords.CapturedAt is null ? "Cloud session records unavailable." : "Cloud sync unavailable; showing saved session records.");
                     }
                 }
             }
@@ -250,7 +260,8 @@ public sealed class ErrandReader(string repository, Func<DateTimeOffset>? clock 
                     var code = !Directory.Exists(repository) ? "repository-unavailable" : backgroundError ?? Failure(e);
                     lock (healthGate) {
                         summariesHealth = Finish(summariesHealth, Now, watch.Elapsed.TotalMilliseconds, 30, code);
-                        summariesNotice = "Session summaries unavailable; showing recorded session activity.";
+                        summariesNotice = LocalNotice(code, "session summaries")
+                            ?? "Session summaries unavailable; showing recorded session activity.";
                     }
                 }
             }

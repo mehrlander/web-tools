@@ -304,16 +304,16 @@ test('projectGithubUrl points at the folder, at the ref a row tap would browse',
   });
   const p = { path: 'projects/budget-wa' };
   // A repo you are not browsing: no ref to name, so HEAD.
-  assert.equal(shell.projectGithubUrl('mehrlander/home', p),
-    'https://github.com/mehrlander/home/tree/HEAD/projects/budget-wa');
+  assert.equal(shell.projectGithubUrl('example/notes', p),
+    'https://github.com/example/notes/tree/HEAD/projects/budget-wa');
   // The open repo, off its default branch: the browsed ref is stamped.
   browserStore.ref = 'claude/some-branch';
   assert.equal(shell.projectGithubUrl('mehrlander/web-tools', p),
     'https://github.com/mehrlander/web-tools/tree/claude/some-branch/projects/budget-wa');
   // The browsed ref belongs to the open repo only; another repo's row still
   // names no ref.
-  assert.equal(shell.projectGithubUrl('mehrlander/home', p),
-    'https://github.com/mehrlander/home/tree/HEAD/projects/budget-wa');
+  assert.equal(shell.projectGithubUrl('example/notes', p),
+    'https://github.com/example/notes/tree/HEAD/projects/budget-wa');
 });
 
 test('a project deep-links as ?repo&view=project&project=', () => {
@@ -327,8 +327,9 @@ test('a project deep-links as ?repo&view=project&project=', () => {
   shell.goProject('projects/budget-wa');
   const last = stamped.at(-1);
   assert.match(last, /view=project/);
-  assert.match(last, /project=projects%2Fbudget-wa/);
-  assert.match(last, /repo=mehrlander%2Fhome/);
+  // `/` is written plain, as the address grammar's own separator (syncUrl).
+  assert.match(last, /project=projects\/budget-wa/);
+  assert.match(last, /repo=mehrlander\/home/);
   // Leaving the view drops both keys rather than stranding them on the next URL.
   shell.view = 'landing';
   shell.syncUrl();
@@ -486,7 +487,7 @@ test('the FAB busts out of a project landing embed', () => {
 
 test('projectPages is the workspace slice of the repo catalog, derived not declared', () => {
   const { shell, browserStore } = makeShell({
-    browserStore: { repo: 'mehrlander/home', ref: 'main', defaultRef: 'main' },
+    browserStore: { repo: 'example/notes', ref: 'main', defaultRef: 'main' },
   });
   browserStore.config = {
     projects: ['projects/budget-drs'],
@@ -506,14 +507,14 @@ test('projectPages is the workspace slice of the repo catalog, derived not decla
   // workspace's page and an unclaimed cross-repo page stay out.
   assert.deepEqual(items.map(i => i.label), ['Budget DRS', 'Claimed']);
   assert.equal(items[0].live,
-    '../pages/toss-render.html#gh=mehrlander/home:projects/budget-drs/app/view/app.html');
+    '../pages/toss-render.html#gh=example/notes:projects/budget-drs/app/view/app.html');
   assert.equal(items[0].code,
-    'https://github.com/mehrlander/home/blob/main/projects/budget-drs/app/view/app.html');
+    'https://github.com/example/notes/blob/main/projects/budget-drs/app/view/app.html');
   // Browsing off the default branch, the tiles follow the ref like the rest of
   // the project view.
   browserStore.ref = 'claude/branch';
   assert.equal(shell.projectPages[0].live,
-    '../pages/toss-render.html#gh=mehrlander/home@claude/branch:projects/budget-drs/app/view/app.html');
+    '../pages/toss-render.html#gh=example/notes@claude/branch:projects/budget-drs/app/view/app.html');
 });
 
 test('a route into the project\'s landing is a card that opens the App tab there, and the landing itself is not', () => {
@@ -1110,48 +1111,42 @@ test('the markup wires the project mark to the switcher', () => {
 // ── The sidebar's Programs, and the program mark's switcher ─────────────────
 // Programs sit after the repos and their projects (2026-11-18), read through
 // window.Programs (lib/alpineComponents/program.js) as the Map's list and the
-// Program view read them. Signed out the config cache is not read, so the
-// hub's own manifest stands in and web-tools' programs still show.
+// Program view read them. Every program is declared in web-tools-private
+// (Programs.HOME), which is private, so signed out the list is empty.
 const withPrograms = (win) => new Function('window', 'document',
   readFileSync(path.join(repoRoot, 'lib/alpineComponents/program.js'), 'utf8'))(win, { addEventListener(){} });
+const PRIV = 'mehrlander/web-tools-private';
 const hubManifest = { programs: [
   { name: 'sessions', label: 'Sessions', icon: 'ph-chats', path: 'programs/sessions' },
   { name: 'testing', label: 'Testing', path: 'programs/testing' }, { label: 'unnamed' }] };
 
-test('the sidebar lists the hub\'s programs signed out, and every estate repository\'s signed in', () => {
+test('the sidebar lists web-tools-private\'s programs alone, from the config cache or the open repo', () => {
   const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main', config: hubManifest } });
   assert.deepEqual(shell.sidebarPrograms, [], 'without window.Programs there is nothing to read them with');
   withPrograms(win);
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing'], 'the open hub\'s manifest, signed out');
-  shell.estateConfigs = { 'mehrlander/web-tools': hubManifest, 'mehrlander/home': { estate: true, programs: [{ name: 'budget', path: 'b' }] } };
-  shell.estateRepos = [{ repo: 'mehrlander/home' }, { repo: 'mehrlander/web-tools' }];
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.key),
-    ['mehrlander/web-tools:sessions', 'mehrlander/web-tools:testing', 'mehrlander/home:budget'], 'the hub first');
+  assert.deepEqual(shell.sidebarPrograms, [], 'a manifest outside web-tools-private declares no program');
+  shell.estateConfigs = { 'mehrlander/web-tools': hubManifest, [PRIV]: hubManifest,
+    'mehrlander/home': { estate: true, programs: [{ name: 'budget', path: 'b' }] } };
+  shell.estateRepos = [{ repo: 'mehrlander/home' }, { repo: 'mehrlander/web-tools' }, { repo: PRIV }];
+  assert.deepEqual(shell.sidebarPrograms.map(p => p.key), [PRIV + ':sessions', PRIV + ':testing'],
+    'the keys keep their repo:name form');
   assert.equal(shell.sidebarProgramKey, '', 'no program is open');
   shell.syncUrl = () => {};
   shell.goProgram('testing');
-  assert.equal(shell.sidebarProgramKey, 'mehrlander/web-tools:testing', 'the open program\'s row is marked');
+  assert.equal(shell.sidebarProgramKey, PRIV + ':testing', 'the open program\'s row is marked');
   assert.equal(shell.showSidebar, true);
-});
-
-test('signed out with another repo open, the sidebar reads the hub\'s manifest once', async () => {
-  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', config: {} } });
-  withPrograms(win);
-  const reads = [];
-  win.GH = class { constructor(o){ this.o = o; } async get(f){ reads.push([this.o.repo, f]); return { text: JSON.stringify(hubManifest) }; } };
-  assert.deepEqual(shell.sidebarPrograms, []);
-  assert.deepEqual(shell.sidebarPrograms, []);
-  await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(reads, [['mehrlander/web-tools', '.web-tools.json']], 'asked once, outside the render');
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing']);
+  shell.estateConfigs = {};
+  const open = makeShell({ browserStore: { repo: PRIV, ref: '', defaultRef: 'main', config: hubManifest } });
+  withPrograms(open.win);
+  assert.deepEqual(open.shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing'], 'the open web-tools-private\'s manifest');
 });
 
 test('the program mark opens every program in the shared menu, the open one marked', () => {
-  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main', config: hubManifest } });
+  const { shell, win } = makeShell({ browserStore: { repo: PRIV, ref: '', defaultRef: 'main', config: hubManifest } });
   withPrograms(win);
   shell.syncUrl = () => {};
   shell.goProgram('sessions', 'changes');
-  shell.menuRepo = 'mehrlander/web-tools'; shell.menuKind = 'programs';
+  shell.menuRepo = PRIV; shell.menuKind = 'programs';
   const items = shell.repoMenuItems;
   assert.deepEqual(items.map(i => i.label), ['Sessions', 'Testing'],
     'only the programs: no row for the Map\'s list, none for GitHub');

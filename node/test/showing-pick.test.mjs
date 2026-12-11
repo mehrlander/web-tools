@@ -192,7 +192,7 @@ test('--top opens any toss as the tab, and says so where it has nothing to add',
   assert.equal(lag.case, 'merge');
   assert.match(lag.links[0].url, new RegExp(`toss-render\\.html\\?top&refs=mehrlander/web-tools@${B12}&`));
   const app = runIn(framedRepo(), 'projects/budget-drs/submittal/submittal.html', ['--top']);
-  assert.match(app.links[0].url, /toss-render\.html\?top#gh=mehrlander\/home@/);
+  assert.match(app.links[0].url, /toss-render\.html\?top#gh=example\/home@/);
   const lib = run('lib/alpineComponents/estate.js,dist/web-tools.js', ['--top']);
   assert.equal(lib.case, 'page');
   assert.equal(lib.top, true, 'a lib change is a toss too, so --top applies to it');
@@ -369,12 +369,12 @@ test('a page in a repo without the renderer is tossed by web-tools\' renderer', 
   const dir = mkdtempSync(path.join(tmpdir(), 'showing-other-'));
   const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
-  git('remote', 'add', 'origin', 'https://github.com/mehrlander/budget-wa.git');
+  git('remote', 'add', 'origin', 'https://github.com/example/budget-wa.git');
   writeFileSync(path.join(dir, 'page.html'), '<!doctype html><title>t</title>');
   git('add', 'page.html');
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'page');
   const d = JSON.parse(execFileSync('python3', [SCRIPT, '--path', 'page.html', '--json'], { cwd: dir, encoding: 'utf8' }));
-  assert.match(d.links[0].url, /^https:\/\/mehrlander\.github\.io\/web-tools\/pages\/toss-render\.html#gh=mehrlander\/budget-wa@/);
+  assert.match(d.links[0].url, /^https:\/\/mehrlander\.github\.io\/web-tools\/pages\/toss-render\.html#gh=example\/budget-wa@/);
 });
 
 // ── the read itself, not the classifier ─────────────────────────────────────
@@ -466,7 +466,7 @@ test('a diff that FAILS is never reported as a diff that found nothing', () => {
 function framedRepo() {
   const dir = mkdtempSync(path.join(tmpdir(), 'showing-framed-'));
   execFileSync('git', ['init', '-q'], { cwd: dir });
-  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/mehrlander/home.git'], { cwd: dir });
+  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example/home.git'], { cwd: dir });
   writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify({ showing: {
     hosted: false,
     app: 'projects/budget-drs/app/view/app.html',
@@ -490,7 +490,7 @@ test('a framed page resolves to the app carrying its view, never to the page on 
   const [l] = d.links;
   assert.equal(l.page, 'projects/budget-drs/app/view/app.html');
   assert.equal(l.view, 'submittal');
-  assert.match(l.url, new RegExp(`#gh=mehrlander/home@${Z12}:projects/budget-drs/app/view/app\\.html\\?view=submittal$`));
+  assert.match(l.url, new RegExp(`#gh=example/home@${Z12}:projects/budget-drs/app/view/app\\.html\\?view=submittal$`));
   assert.doesNotMatch(l.url, /\?use=/, 'the renderer is web-tools main; the ref belongs to the framed repo');
   // The MCP body-cap warning fires exactly when the address reaches the cap,
   // and says where that matters rather than shortening it by hand. This one
@@ -514,14 +514,14 @@ test('an HTML file the manifest does not frame is tossed on its own and said to 
   const d = runIn(framedRepo(), 'created/thing.html,chron/2026/09/x.md');
   assert.equal(d.case, 'app');
   assert.equal(d.links[0].page, 'created/thing.html');
-  assert.match(d.links[0].url, /#gh=mehrlander\/home@0{12}:created\/thing\.html$/);
+  assert.match(d.links[0].url, /#gh=example\/home@0{12}:created\/thing\.html$/);
   assert.ok(d.warnings.some(w => /not declared under showing\.views/.test(w)));
 });
 
 test('a framed repo links its documents through the data route, and only those the app does not', () => {
   const d = runIn(framedRepo(), 'chron/2026/09/x.md,tools/x.py');
   assert.equal(d.case, 'data');
-  assert.match(d.links[0].url, /toss-render\.html#data=mehrlander\/home@0{12}:chron\/2026\/09\/x\.md$/);
+  assert.match(d.links[0].url, /toss-render\.html#data=example\/home@0{12}:chron\/2026\/09\/x\.md$/);
   // A document under a declared view is the view's to show, so it is not
   // listed a second time beside the app.
   const v = runIn(framedRepo(), 'projects/budget-drs/submittal/memo.md');
@@ -724,4 +724,38 @@ test('the cases the script emits are the toss row\'s, and its glyphs name rows',
   const d = run('pages/branch.html');
   assert.equal(d.mechanism, 'toss');
   assert.ok(cases.includes(d.case));
+});
+
+// THE APP ADDRESS (inquiries/full-app-address-q2zvuy.md, question 4):
+// a page the manifest declares as an app view or a full app is linked by
+// app/?app=, its query in the fragment; an undeclared page keeps the toss, as
+// does a link the app address cannot carry (--at, ?top, --refs).
+test('a declared page is linked by its app address; an undeclared one keeps the toss', () => {
+  const pin = ['--pin', 'yes', '--branch', 'claude/x'];
+  const d = run('pages/approve.html,pages/branch.html', pin);
+  const by = Object.fromEntries(d.links.map(l => [l.page, l.url]));
+  assert.equal(by['pages/approve.html'], `https://mehrlander.github.io/web-tools/app/?app=approve@claude/x@${Z12}`,
+    'a declared slug is the short form, its ref after it (question 3)');
+  assert.match(by['pages/branch.html'], /pages\/toss-render\.html#gh=/);
+  assert.equal(d.mechanism, 'toss', 'the app frames the same toss, so the row is unchanged');
+  assert.match(run('pages/approve.html', [...pin, '--at', 'tap=x']).links[0].url, /toss-render\.html#gh=/,
+    'a fragment of the page\'s own stays on the toss');
+  assert.match(run('pages/approve.html', [...pin, '--top']).links[0].url, /toss-render\.html\?top#gh=/);
+  assert.match(run('pages/approve.html', [...pin, '--refs', 'mehrlander/home@main']).links[0].url,
+    /toss-render\.html\?refs=/);
+});
+
+test('a framed full app\'s view rides the app address\'s fragment', () => {
+  const dir = framedRepo();
+  const m = JSON.parse(readFileSync(path.join(dir, '.web-tools.json'), 'utf8'));
+  m.pages = [{ path: 'projects/budget-drs/app/view/app.html', appView: true, fullApp: true, slug: 'budget' },
+             { path: 'me/hub:pages/news.html', appView: true }];
+  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify(m));
+  const d = runIn(dir, 'projects/budget-drs/submittal/data.js', ['--query', 'tab=filed']);
+  assert.equal(d.links[0].url, `https://mehrlander.github.io/web-tools/app/?app=budget@${Z12}#view=submittal&tab=filed`);
+  // Without a slug, the page's address.
+  m.pages[0].slug = undefined;
+  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify(m));
+  assert.equal(runIn(dir, 'projects/budget-drs/submittal/data.js').links[0].url,
+    `https://mehrlander.github.io/web-tools/app/?app=example/home@${Z12}:projects/budget-drs/app/view/app.html#view=submittal`);
 });

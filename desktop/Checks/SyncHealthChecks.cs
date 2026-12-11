@@ -149,9 +149,83 @@ static class SyncHealthChecks
             var queue=reader.Cached(default);
             check(queue.Connected&&queue.Notice is null&&queue.SyncNotices!.Count>0,
                 "An unrelated history failure stays in structured feed notices without making the healthy dedicated queue incomplete.");
+            await CheckFailureEpisodes(directory,check);
             var before=await reader.Read(default,synchronize:false);Directory.Delete(directory);
             var missing=await reader.Read(default,synchronize:false);
             check(missing.Errands.Count==before.Errands.Count&&missing.Revision==before.Revision&&missing.SyncedAt==before.SyncedAt&&missing.Sync?.Errands.ErrorCode=="repository-unavailable","A missing checkout retains cached queue identity and successful sync metadata.");
         }finally{if(Directory.Exists(directory))Directory.Delete(directory);}
+    }
+
+    private static async Task CheckFailureEpisodes(string directory, Action<bool,string> check)
+    {
+        var source = new Source();
+        string? failure = null;
+        TaskCompletionSource<bool>? release = null;
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task Fetch(string branch)
+        {
+            if (branch != "background") return;
+            if (release is not null) {
+                started.TrySetResult(true);
+                await release.Task;
+            }
+            if (failure is not null) throw new SyncFetchException(failure);
+        }
+        var reader = new ErrandReader(directory, () => source.Now, source.Run, Fetch);
+        await reader.Read(default,force:true);
+        var saved = reader.Cached(default);
+        source.Now = source.Now.AddSeconds(5);
+        failure = "local-busy";
+        await reader.Synchronize(force:true);
+        var first = source.Now;
+        check(reader.Health.Errands is { ErrorCode:"local-busy",ConsecutiveFailures:1 }
+            && reader.Health.Errands.FirstFailedAt == first
+            && reader.Health.Summaries.ErrorCode == "local-busy"
+            && reader.Health.Summaries.FirstFailedAt == first
+            && reader.Health.Sessions is { State:"ok",FirstFailedAt:null,ConsecutiveFailures:0 },
+            "A guarded local hold starts one failure episode and propagates only to its dependent summary feed.");
+        var held = reader.Cached(default);
+        check(!held.Connected && held.Revision == saved.Revision && held.Errands.Count == saved.Errands.Count
+            && held.SyncedAt == saved.SyncedAt
+            && held.SyncNotices!.All(note => !note.Contains("GitHub",StringComparison.Ordinal)),
+            "A local writer hold preserves saved queue data and freshness without claiming a GitHub outage.");
+        source.Now = source.Now.AddSeconds(30);
+        check(reader.RequestRetry().Status == 202
+            && reader.Health.Errands is { State:"refreshing",ConsecutiveFailures:1 }
+            && reader.Health.Errands.FirstFailedAt == first,
+            "A manual refresh request retains its existing failed episode while queuing work.");
+        failure = "local-maintenance";
+        release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var retry = reader.Synchronize();
+        try {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            check(reader.Health.Errands is { State:"refreshing",ErrorCode:"local-busy",ConsecutiveFailures:1 }
+                && reader.Health.Errands.FirstFailedAt == first,
+                "Beginning a retry retains the previous failed episode rather than restarting its warning grace.");
+        } finally {
+            source.Now = source.Now.AddSeconds(2);
+            release.TrySetResult(true);
+            await retry;
+            release = null;
+        }
+        check(reader.Health.Errands is { ErrorCode:"local-maintenance",ConsecutiveFailures:2 }
+            && reader.Health.Errands.FirstFailedAt == first
+            && reader.Health.Summaries.ConsecutiveFailures == 2
+            && reader.Health.Summaries.FirstFailedAt == first,
+            "Repeated failed retries preserve episode start even when the local hold reason changes.");
+        failure = null;
+        source.Now = source.Now.AddSeconds(30);
+        await reader.Synchronize();
+        check(reader.Health.Errands is { State:"ok",ErrorCode:null,FirstFailedAt:null,ConsecutiveFailures:0 }
+            && reader.Health.Summaries is { State:"ok",ErrorCode:null,FirstFailedAt:null,ConsecutiveFailures:0 },
+            "A successful automatic retry clears the failed episode for both the queue and dependent summaries.");
+        source.Now = source.Now.AddSeconds(5);
+        failure = "fetch-failed";
+        await reader.Synchronize(force:true);
+        check(reader.Health.Errands is { ErrorCode:"fetch-failed",ConsecutiveFailures:1 }
+            && reader.Health.Errands.FirstFailedAt == source.Now
+            && reader.Health.Errands.FirstFailedAt != first
+            && reader.Cached(default).SyncNotices!.Any(note => note.Contains("GitHub",StringComparison.Ordinal)),
+            "A later real download failure starts a new episode and remains distinct from local contention.");
     }
 }

@@ -485,3 +485,48 @@ test('forms mounted inside another scope keep their fields to themselves', async
   Alpine.destroyTree(outer);
   outer.remove();
 });
+
+// The Docs list's "Release all" on a branch releases each call without a
+// form (UserCallForm.releaseCall). It writes the line the form's Release
+// writes: every staged edit kept, any other standing kept as it stands, and
+// the kept edits as the patch, beside the call file.
+test('releaseCall records what the form\'s Release records, with no form mounted', async () => {
+  puts.length = 0;
+  const c = { ...CALL, open: true, _repo: STORE, _ref: 'main', _path: 'user-calls/c0ffee01-doc.json' };
+  const entry = await window.UserCallForm.releaseCall(c, { token: 't' });
+  assert.equal(puts.length, 1, 'one write');
+  const put = puts[0], line = JSON.parse(Buffer.from(put.body.content, 'base64').toString('utf8').trim().split('\n').pop());
+  assert.equal(put.repo, STORE);
+  assert.equal(put.path, 'contents/user-calls/c0ffee01-doc.answers.jsonl');
+  assert.equal(line.answer, '3 confirmed, 1 stale');
+  assert.deepEqual(line.decisions, [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'confirmed' },
+                                    { edit: 3, decision: 'stale' }, { edit: 4, decision: 'confirmed' }]);
+  assert.equal(line.call, STORE + ':user-calls/c0ffee01-doc.json');
+  assert.equal(line.file, 'me/widget:docs/x.md');
+  assert.equal(line.patch, 'PATCH docs/x.md ' + JSON.stringify('First.\n\nSecond.\n\nThird.\n\nFourth.\n'));
+  assert.equal(entry.answer, line.answer, 'it resolves to the line it wrote');
+  await assert.rejects(window.UserCallForm.releaseCall({ ...c, open: false }), /already answered/, 'an answered call is left alone');
+  assert.equal(puts.length, 1);
+});
+
+// The Docs view's Approve and a document reading's Record hand releaseCall the
+// chips' decisions (phase 1b of inquiry doc-release-u24wev), so they write the
+// line the form would: each staged edit as decided, one left out still open,
+// so no patch while one is, and an edit standing any other way as it stands.
+test('releaseCall takes the chips\' decisions in place of confirming every staged edit', async () => {
+  puts.length = 0;
+  const c = { ...CALL, open: true, _repo: STORE, _ref: 'main', _path: 'user-calls/c0ffee01-doc.json' };
+  await window.UserCallForm.releaseCall(c, { token: 't', decisions: ['confirmed', 'discarded', 'confirmed', 'confirmed'],
+                                             notes: ['', 'not this one', '', ''], note: 'As marked.', comment: false });
+  let line = JSON.parse(Buffer.from(puts[0].body.content, 'base64').toString('utf8').trim().split('\n').pop());
+  assert.deepEqual(line.decisions, [{ edit: 1, decision: 'confirmed' }, { edit: 2, decision: 'discarded', note: 'not this one' },
+                                    { edit: 3, decision: 'stale' }, { edit: 4, decision: 'confirmed' }],
+    'a staged edit as decided, a stale one as it stands');
+  assert.equal(line.note, 'As marked.');
+  assert.equal(line.patch, 'PATCH docs/x.md ' + JSON.stringify('First.\n\nTwo.\n\nThird.\n\nFourth.\n'), 'the discarded edit keeps main\'s text in the patch');
+  puts.length = 0;
+  await window.UserCallForm.releaseCall(c, { token: 't', decisions: ['confirmed'] });
+  line = JSON.parse(Buffer.from(puts[0].body.content, 'base64').toString('utf8').trim().split('\n').pop());
+  assert.deepEqual(line.decisions.map((d) => d.decision), ['confirmed', 'open', 'stale', 'open'], 'an edit left out stays open');
+  assert.equal(line.patch, undefined, 'and no patch is written while one is');
+});

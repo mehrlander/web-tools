@@ -3,7 +3,7 @@
 // A page a manifest flags `fullApp: true` brings a shell of its own (the
 // budget-drs app: its header and its rail of views). As an app view it frames
 // edge to edge at its ?app= address with this app's header and sidebar hidden
-// and its fab kept (the prototype for tracker/inquiries/full-app-address-q2zvuy.md,
+// and its fab kept (the prototype for inquiries/full-app-address-q2zvuy.md,
 // question 1 B); in a project's App pane the app still replaces its own
 // address with the page's. A promoted page without the flag (News, Links)
 // stays a hosted page.
@@ -95,8 +95,56 @@ test('a framed full app\'s route write lands in the fragment, beside the stage k
   shell.onSubjectRoute();
   assert.deepEqual(wrote, ['/app/?app=budget#stage=o/r:a.md&view=revenue&tab=fund-882']);
   shell.appView = shell.appViews.find(v => v.baseLabel === 'News');
+  location.search = '?app=news'; location.hash = '';
+  win.__tossSubjectRoute = { search: '?tab=today', hash: '' };
   shell.onSubjectRoute();
-  assert.equal(wrote.length, 1, 'a hosted page\'s writes stay its own in this prototype');
+  assert.deepEqual(wrote[1], '/app/?app=news#tab=today', 'a hosted page\'s route rides its fragment too');
+  shell.view = 'estate';
+  shell.onSubjectRoute();
+  assert.equal(wrote.length, 2, 'off the app view, nothing is written');
+});
+
+test('a framed full app\'s push is a push here, and a replace stays a replace', async () => {
+  const { shell, win, history, location } = shellOn(CACHE);
+  await shell.loadEstateSidebar();
+  shell.view = 'app';
+  shell.appView = shell.appViews.find(v => v.baseLabel === 'Budget');
+  location.pathname = '/app/'; location.search = '?app=budget'; location.hash = '#view=revenue';
+  const wrote = [];
+  history.replaceState = (_s, _t, href) => wrote.push(['replace', href]);
+  history.pushState = (_s, _t, href) => wrote.push(['push', href]);
+  win.__tossSubjectRoute = { search: '?view=spend', hash: '', push: true };
+  shell.onSubjectRoute();
+  win.__tossSubjectRoute = { search: '?view=spend&dock=data', hash: '', push: false };
+  shell.onSubjectRoute();
+  assert.deepEqual(wrote, [['push', '/app/?app=budget#view=spend'], ['replace', '/app/?app=budget#view=spend&dock=data']]);
+});
+
+test('Back onto the same full app takes the address\'s route, reloading where the src cannot', async () => {
+  const { shell, location } = shellOn(CACHE);
+  await shell.loadEstateSidebar();
+  const budget = shell.appViews.find(v => v.baseLabel === 'Budget');
+  shell.view = 'app';
+  shell.appView = budget;
+  budget.query = 'view=revenue';
+  shell._subjectRoute = undefined;
+  // The fragment reading is UrlParams.subject's, tested on its own; here it is the bare fragment.
+  shell.subjectParamsFor = () => String(location.hash || '').replace(/^#/, '');
+  const restore = (hash) => { shell._restoring = true; location.hash = hash;
+    try { return shell.followSubjectRoute(budget, {}); } finally { shell._restoring = false; } };
+  // The page moved to spend; Back names revenue, the query the frame loaded at.
+  shell._subjectRoute = 'view=spend';
+  assert.equal(restore('#view=revenue'), true, 'the src is unchanged, so the caller reloads');
+  assert.equal(budget.query, 'view=revenue');
+  // Forward names spend, a new query: the src changes and reloads on its own.
+  shell._subjectRoute = 'view=revenue';
+  assert.equal(restore('#view=spend'), false);
+  assert.equal(budget.query, 'view=spend');
+  // Not a restore: nothing moves.
+  budget.query = 'view=a';
+  location.hash = '#view=b';
+  assert.equal(shell.followSubjectRoute(budget, {}), false);
+  assert.equal(budget.query, 'view=a');
 });
 
 test('the browsed repo\'s own manifest is enough, before the estate cache has it', () => {
@@ -112,7 +160,32 @@ test('the header and sidebar say so, and both frames stand aside for a full app'
   const budget = shell.appViews.find(v => v.baseLabel === 'Budget');
   assert.match(shell.appViewTitle(budget), /opens full screen$/);
   assert.doesNotMatch(shell.appViewTitle(shell.appViews.find(v => v.baseLabel === 'News')), /full screen/);
-  assert.match(page, /<template x-if="appView && !fullAppExit">\s*<iframe :src="appViewUrl"/);
+  assert.match(page, /<template x-for="src in \(appView && !fullAppExit \? \[appViewUrl\] : \[\]\)" :key="src \+ ' ' \+ appFrameNonce">\s*<iframe :src="src"/);
   assert.match(page, /<template x-if="projectPane==='app' && !fullAppExit">\s*<iframe :src="projectLandingUrl"/);
   assert.match(page, /<main data-pattern="host" x-effect="leaveForFullApp\(\)"/);
+});
+
+// Question 3: a slug takes a ref the way an address does, and a pinned
+// address of a slugged page is written back in the slug form.
+test('a slug takes @<branch>@<commit>, and the stamp writes it back plain', async () => {
+  const { shell, location } = shellOn(CACHE);
+  await shell.loadEstateSidebar();
+  shell.appViewsReady = Promise.resolve();
+  const budget = shell.appViews.find(v => v.baseLabel === 'Budget');
+  const v = await shell.appViewFromUrl({ app: 'budget@claude/x@6167b67b' });
+  assert.equal(v.ref, '6167b67b');
+  assert.equal(v.branch, 'claude/x');
+  assert.equal(v.key, 'me/home@6167b67b:' + APP);
+  assert.equal(budget.ref, '', 'the declared entry stays unpinned');
+  assert.match(shell.appViewAddress(v, { hub: 'mehrlander/web-tools' }), /#gh=me\/home@claude\/x@6167b67b:projects\/budget\/app\.html$/);
+  assert.equal(await shell.appViewFromUrl({ app: 'nope@main' }), null);
+  const long = await shell.appViewFromUrl({ app: 'me/home@claude/x@6167b67b:' + APP });
+  assert.equal(long.slug, 'budget', 'a pinned address of a slugged page becomes the slug, pinned');
+  assert.equal(long.pinned, true);
+  shell.view = 'app';
+  shell.appView = v;
+  location.pathname = '/app/'; location.search = '?app=budget'; location.hash = '';
+  const qs = shell.deepLinkParams(new URLSearchParams()).toString()
+    .replace(/%2F/gi, '/').replace(/%40/g, '@').replace(/%3A/gi, ':');
+  assert.equal(qs, 'app=budget@claude/x@6167b67b');
 });

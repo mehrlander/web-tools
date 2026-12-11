@@ -1,25 +1,20 @@
-// fab-menu.test.mjs — the launcher's long-press menu, and the `menu` opt-in
-// contract a page fills it with.
+// fab-menu.test.mjs — what the launcher does besides open the ring: the long
+// press (and right-click) that shows or hides the page's header, the paths
+// that replaced the long-press menu's rows (the no-token badge's paste card,
+// the Probe view's bridge test, the ring's walkthrough circle), and the
+// `menu` contract's read, which still feeds the ring.
 //
-// The menu is the fab's third page contract, after `actions` (verbs in the
-// drawer's take grid) and `toggles` (state on the Render tab). It is the one
-// for a verb wanted BEFORE the drawer opens, which is what makes its timing
-// the whole subject here:
+//   THE LONG PRESS FLIPS THE PAGE'S HEADER TOGGLE. It reads the page's
+//   `toggles` contract for the entry keyed 'header' and calls its set(!on);
+//   a page that declares none gets nothing.
 //
-//   IT IS READ AT OPEN TIME, NOT AT SCAN TIME. The drawer's component scan is
-//   detect(), and detect() runs when the DRAWER opens. A menu sourced from it
-//   would be empty on the first long press of a page load, which is the press
-//   that matters. So openFabMenu does its own narrow read.
+//   THE PAGE IS READ AT GESTURE TIME, NOT AT SCAN TIME. The drawer's component
+//   scan is detect(), and detect() runs when the DRAWER opens, so the long
+//   press and the ring do their own narrow read (_scanPage).
 //
 //   IT READS EACH ELEMENT'S OWN SCOPE. Alpine's $data returns the merged data
 //   STACK, so every component nested inside a contributor answers for the
-//   contributor's properties too. detect() carries a long note about the day
-//   that shipped fourteen copies of the app's contract; this read must not
-//   reintroduce it one contract over.
-//
-//   A ROW THAT FAILS REPORTS. The menu closes before a row runs, so a throw or
-//   a rejected promise has nothing on screen to attach itself to and would
-//   otherwise be a tap that silently did nothing.
+//   contributor's properties too.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,6 +37,7 @@ const Alpine = await startAlpine(window, [
   // not actually write. src-doc first: md-doc declares through it. Loading them
   // costs nothing, since declare and declaredIn touch no marked, which md-doc
   // only reads inside the parsing paths.
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js',
   'lib/kits/src-doc.js', 'lib/kits/md-doc.js',
   'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
@@ -79,13 +75,11 @@ const clearPages = () => {
   });
 };
 
-test('with nothing declaring one, the menu is the built-in row alone', async () => {
+test('with nothing declaring one, the page contributes no rows', async () => {
   clearPages();
   const d = await mountFab();
-  d.openFabMenu();
-  assert.equal(d.fabMenu, true);
-  assert.equal(d.pageMenu.length, 0,
-    'a page that contributes nothing must not grow a divider under the aim rows');
+  d.readPageMenu();
+  assert.equal(d.pageMenu.length, 0, 'a page that contributes nothing adds no circle');
 });
 
 test('a page contributes its rows, and they carry the side they came from', async () => {
@@ -94,7 +88,7 @@ test('a page contributes its rows, and they carry the side they came from', asyn
   // A fixture, not the app's actual row: what this file guards is the fab's
   // READ of the contract, and the shell owns its own wording (shell-intake).
   await mountPage(`<div x-data="{ menu: [{ label: 'Do the thing', icon: 'ph-clipboard-text', run(){} }] }"></div>`);
-  d.openFabMenu();
+  d.readPageMenu();
   assert.equal(d.pageMenu.length, 1);
   assert.equal(d.pageMenu[0].label, 'Do the thing');
   assert.equal(d.pageMenu[0].icon, 'ph-clipboard-text');
@@ -104,10 +98,10 @@ test('a page contributes its rows, and they carry the side they came from', asyn
 test('the read happens on every open, so a component that mounts late still lands', async () => {
   clearPages();
   const d = await mountFab();
-  d.openFabMenu();
+  d.readPageMenu();
   assert.equal(d.pageMenu.length, 0, 'nothing to contribute yet');
   await mountPage(`<div x-data="{ menu: [{ label: 'Late', run(){} }] }"></div>`);
-  d.openFabMenu();
+  d.readPageMenu();
   assert.equal(d.pageMenu.length, 1,
     'a menu cached at boot would be permanently wrong on a lazily mounted view');
 });
@@ -118,7 +112,7 @@ test('a component nested inside a contributor does not contribute it a second ti
   await mountPage(`<div x-data="{ menu: [{ label: 'Once', run(){} }] }">
       <div x-data="{ other: 1 }"><div x-data="{ third: 2 }"></div></div>
     </div>`);
-  d.openFabMenu();
+  d.readPageMenu();
   assert.equal(d.pageMenu.length, 1,
     'reading $data instead of the element’s own scope is how one row became fourteen');
 });
@@ -126,7 +120,7 @@ test('a component nested inside a contributor does not contribute it a second ti
 test('the fab does not read its own subtree', async () => {
   clearPages();
   const d = await mountFab();
-  d.openFabMenu();
+  d.readPageMenu();
   assert.equal(d.pageMenu.length, 0,
     'the drawer is full of x-data; none of it is the page');
 });
@@ -135,7 +129,7 @@ test('a row with no label is dropped rather than painted blank', async () => {
   clearPages();
   const d = await mountFab();
   await mountPage(`<div x-data="{ menu: [{ icon: 'ph-dot', run(){} }, { label: 'Real', run(){} }] }"></div>`);
-  d.openFabMenu();
+  d.readPageMenu();
   // Joined rather than deep-equalled: pageMenu is built inside the jsdom realm,
   // so its Array is not this realm's and deepStrictEqual fails on the prototype
   // while reporting "same structure but not reference-equal".
@@ -147,9 +141,71 @@ test('a contributor whose menu getter throws is skipped, not fatal', async () =>
   const d = await mountFab();
   await mountPage(`<div x-data="{ get menu(){ throw new Error('nope') } }"></div>`);
   await mountPage(`<div x-data="{ menu: [{ label: 'Survivor', run(){} }] }"></div>`);
-  d.openFabMenu();
+  d.readPageMenu();
   assert.equal([...d.pageMenu].map(m => m.label).join(','), 'Survivor',
-    'one bad contributor must not take the whole menu down with it');
+    'one bad contributor must not take the whole read down with it');
+});
+
+// ── The long press shows or hides the header ─────────────────────────────
+//
+// The owner, 2026-12-10: "What if long press just brought the header chrome
+// in and out simple as that. Like full screen mode." The header is the page's,
+// declared through its toggles contract as the entry keyed 'header'.
+
+const headerPage = () => mountPage(`<div x-data="{ hdr: true, get toggles() { return [
+    { key: 'width', label: 'Width', on: false, set() { window.__widthSet = true; } },
+    { key: 'header', label: 'Header', on: this.hdr, set: v => { this.hdr = v; } }] } }"></div>`);
+
+test('a long press flips the page\'s header toggle, and only that', async () => {
+  clearPages();
+  window.__widthSet = false;
+  const d = await mountFab();
+  const host = await headerPage();
+  const page = window.Alpine.$data(host.firstElementChild);
+  d.open = false;
+  assert.equal(d.longPress(), true);
+  assert.equal(page.hdr, false, 'the header goes');
+  assert.equal(d.longPress(), true);
+  assert.equal(page.hdr, true, 'and comes back');
+  assert.equal(window.__widthSet, false, 'the other toggles are left alone');
+  assert.equal(d.open, false, 'no drawer');
+  assert.equal(d.radial, false, 'no ring');
+  assert.equal(d.bottom, '', 'no floor panel');
+});
+
+test('on a page that declares no header toggle, the long press does nothing', async () => {
+  clearPages();
+  const d = await mountFab();
+  await mountPage(`<div x-data="{ toggles: [{ key: 'width', label: 'Width', on: false, set() {} }] }"></div>`);
+  d.open = false;
+  assert.equal(d.longPress(), false);
+  assert.equal(d.open, false);
+  assert.equal(d.radial, false);
+});
+
+test('the long press puts an open ring away as it flips the header', async () => {
+  clearPages();
+  const d = await mountFab();
+  const host = await headerPage();
+  d.openRadial();
+  assert.equal(d.radial, true);
+  d.longPress();
+  assert.equal(d.radial, false);
+  assert.equal(window.Alpine.$data(host.firstElementChild).hdr, false);
+});
+
+test('the long-press timer fires the header toggle and spends the release', async () => {
+  clearPages();
+  const d = await mountFab();
+  const host = await headerPage();
+  const page = window.Alpine.$data(host.firstElementChild);
+  d.open = false;
+  d.onDown({ clientX: 0, clientY: 0, pointerId: 1, button: 0, currentTarget: { setPointerCapture(){} } });
+  await new Promise(r => setTimeout(r, d.LONG_PRESS + 30));
+  assert.equal(page.hdr, false, 'the hold flipped the header');
+  d.onUp({});
+  assert.equal(d.radial, false, 'the release behind it is not a tap');
+  assert.equal(d.open, false);
 });
 
 // ── The paste row ─────────────────────────────────────────────────────────
@@ -275,6 +331,22 @@ test('a re-pointed shell goes home to its own base', async () => {
     'writing the address out a second time is how the two copies part');
 });
 
+test('the opened drawer shows the bottom quick-links dock with Tools, Antigravity, and the AI trio', async () => {
+  clearPages();
+  const d = await mountFab();
+  d.toggle();
+  await tick(3);
+  const dock = doc.body.querySelector('[data-fab-dock]');
+  assert.ok(dock, 'bottom quick-links dock mounts inside the opened drawer');
+  const home = dock.querySelector('[data-fab-dock-home]');
+  assert.equal(home?.getAttribute('href'), d.homeUrl);
+  for (const url of ['https://antigravity.google.com/', 'https://claude.ai/code', 'https://chatgpt.com/codex', 'https://gemini.google.com']) {
+    const link = dock.querySelector(`a[href="${url}"]`);
+    assert.ok(link, `dock links to ${url}`);
+    assert.ok(link.querySelector('svg'), `dock link ${url} renders an SVG mark`);
+  }
+});
+
 test('running a row calls its run', async () => {
   const d = await mountFab();
   let ran = 0;
@@ -302,24 +374,23 @@ test('a malformed row is a no-op, not a crash', async () => {
   assert.doesNotThrow(() => { d.runMenuRow(null); d.runMenuRow({ label: 'x' }); });
 });
 
-// ── Raising the menu spends the gesture that raised it ───────────────────────
+// ── The right-click spends the gesture it raised ─────────────────────────────
 //
-// Both routes to the menu sit on the launcher, and the launcher's other job is
-// the drawer. A right-click still delivers pointerdown and pointerup around the
-// contextmenu event, so the menu opened and the pointerup behind it read an
-// ordinary tap: `fabMenu = false; toggle()`, which closed the menu it had just
-// raised and left the drawer open instead. The long press already set a flag
-// for exactly this; only the right-click did not.
+// A right-click delivers pointerdown and pointerup around the contextmenu
+// event, so without the flag the pointerup behind it reads as a tap and opens
+// the ring as well.
 
-test('a right-click raises the menu and does not also toggle the drawer', async () => {
+test('a right-click flips the header and does not also open the ring or the drawer', async () => {
+  clearPages();
   const d = await mountFab();
+  const host = await headerPage();
   d.open = false;
   d.onDown({ clientX: 0, clientY: 0, pointerId: 1, currentTarget: { setPointerCapture(){} } });
   d.onContextMenu();
-  assert.equal(d.fabMenu, true, 'the menu is up');
   d.onUp({});
-  assert.equal(d.fabMenu, true, 'and the pointerup behind it must not close it');
-  assert.equal(d.open, false, 'nor open the drawer under it');
+  assert.equal(window.Alpine.$data(host.firstElementChild).hdr, false, 'the header went');
+  assert.equal(d.radial, false, 'the pointerup behind it is not a tap');
+  assert.equal(d.open, false, 'nor opens the drawer');
 });
 
 test('the press it consumed does not eat the NEXT ordinary tap', async () => {
@@ -333,230 +404,24 @@ test('the press it consumed does not eat the NEXT ordinary tap', async () => {
   assert.equal(d._lpFired, false, 'a fresh press starts unspent');
   d._clearLongPress();
   d.onUp({});
-  assert.equal(d.open, true, 'so the next tap still opens the drawer');
+  assert.equal(d.tapWait, true, 'so the next tap still counts as a tap');
+  d.tap(null);
+  assert.equal(d.open, true, 'and a second tap the drawer');
 });
 
-// ── The aim rows ───────────────────────────────────────────────────────────
+// ── The annotator's document ─────────────────────────────────────────────
 //
-// The menu had one note destination and the card had four aims, so three of
-// them were two taps further in. Since 2026-09-03 the four aims are icon
-// buttons sharing one "Note" row rather than four full-width rows, so their
-// labels moved from a visible span to aria-label; rowLabels reads both, and
-// these tests check the one aim that is conditional, since the other three
-// are unconditional buttons and a template test would only be re-reading the
-// template.
-
-const rowLabels = (host) => [
-  ...[...host.querySelectorAll('button span')].map(e => e.textContent.trim()),
-  ...[...host.querySelectorAll('button[aria-label]')].map(e => e.getAttribute('aria-label')),
-].filter(Boolean);
-
-// A declared markdown render, made the way kits/md-doc.js makes one, so the
-// fab is reading a real declaration rather than a shape a stub agreed to.
-function declareMarkdown() {
-  const box = doc.createElement('div');
-  doc.body.appendChild(box);
-  window.mdDoc.declare(box, {
-    addr: { repo: 'mehrlander/web-tools', ref: 'main', path: 'docs/APP.md' },
-    sections: [{ index: 0, depth: 1, title: 'The Web Tools app', slug: 'the-web-tools-app' }],
-    source: '# The Web Tools app\n',
-  });
-  return box;
-}
-
-test('with nothing declared, the aim rows are the three that work anywhere', async () => {
-  clearPages();
-  const d = await mountFab();
-  d.openFabMenu();
-  await tick(2);
-  assert.equal(d.annKind, null, 'nothing declared, so no kind');
-  const labels = rowLabels(d.$root);
-  assert.ok(labels.includes('Note the page'));
-  assert.ok(labels.includes('Note an element'));
-  assert.ok(labels.includes('Note a region'));
-  assert.ok(!labels.some(l => l.startsWith('Note a markdown')),
-    'an aim that cannot hit anything must not be offered');
-});
-
-test('a declared render puts its own name on the row', async () => {
-  clearPages();
-  const box = declareMarkdown();
-  const d = await mountFab();
-  d.openFabMenu();
-  await tick(2);
-  assert.equal(d.annKind.kind, 'markdown');
-  // The label is the registry's, not this file's: docs/routes-kinds.csv owns
-  // aim_label and kits/md-doc.js carries it onto the declaration.
-  assert.equal(d.annKind.aimLabel, 'Markdown section');
-  assert.ok(rowLabels(d.$root).includes('Note a markdown section'));
-
-  // AND ITS OWN GLYPH, for the same reason and from the same row. This file
-  // wrote out ph-text-align-left until 2026-09-06, so the next kind to declare
-  // would have arrived wearing markdown's icon under its own name.
-  assert.equal(d.annKind.aimIcon, 'ph-file-md');
-  const btn = [...d.$root.querySelectorAll('button')]
-    .find(b => (b.getAttribute('aria-label') || '') === 'Note a markdown section');
-  assert.ok(btn, 'the declared aim has a button');
-  assert.match(btn.querySelector('i').className, /\bph-file-md\b/,
-    'the row draws the glyph the kind declared');
-  assert.doesNotMatch(btn.querySelector('i').className, /text-align-left/);
-  box.remove();
-});
-
-// ── The row raises the card, and it is the only thing that puts it down ─────
-//
-// The card had a collapsed state that read as putting it away and was not: it
-// stayed, smaller, still over the page. Nothing anywhere called disable(), so a
-// card raised by a long press could not be put down by one. With the collapsed
-// state gone (2026-09-06) this row owns both halves.
-
-test('the hide row appears only where there is a card, and puts it away', async () => {
-  clearPages();
-  const calls = [];
-  let live = false;
-  window.Annotate = {
-    get enabled() { return live; },
-    enable() { live = true; calls.push('enable'); },
-    disable() { live = false; calls.push('disable'); },
-    notePage() { calls.push('page'); },
-  };
-  const d = await mountFab();
-
-  d.openFabMenu();
-  await tick(2);
-  assert.equal(d.annOn, false, 'nothing running, so nothing to put away');
-  const off = () => [...d.$root.querySelectorAll('button')]
-    .find(b => (b.getAttribute('aria-label') || '') === 'Hide the note card');
-  assert.equal(off().style.display, 'none', 'and the row is not offered');
-
-  // ITS OWN ROW, not a fifth glyph on the aims. A fifth key overflowed the
-  // w-56 menu and was clipped away entirely, and an X at the end of four aims
-  // reads as a fifth aim.
-  const aims = d.$root.querySelector('[aria-label="Note the page"]').parentElement;
-  assert.ok(!aims.contains(off()), 'it does not ride the aims group');
-  assert.match(off().textContent, /Hide notes/, 'it is a labelled row like every other verb here');
-
-  await d.annAim('page');
-  assert.deepEqual(calls, ['enable', 'page']);
-
-  d.openFabMenu();
-  assert.equal(d.annOn, true, 'a card is up, read at open time');
-  // x-show applies on Alpine's own schedule, so this waits for the condition
-  // rather than for a fixed number of flushes: asserting after tick(2) passed
-  // and then did not, which is a gate that reports the scheduler rather than
-  // the behaviour.
-  await shown(off);
-  assert.notEqual(off().style.display, 'none');
-  off().click();
-  await tick(2);
-  assert.deepEqual(calls, ['enable', 'page', 'disable'], 'and the tap unmounts the card');
-  assert.equal(d.annOn, false);
-  delete window.Annotate;
-});
-
-// The three that are not declared are this component's own, and they have to
-// keep matching kits/annotate.js's AIM_ICON glyph for glyph: one aim, one mark,
-// whichever control starts it.
-test('the built-in aims wear the same glyphs the card does', async () => {
-  clearPages();
-  const d = await mountFab();
-  d.openFabMenu();
-  await tick(2);
-  const glyph = (label) => {
-    const b = [...d.$root.querySelectorAll('button')]
-      .find(x => (x.getAttribute('aria-label') || '') === label);
-    assert.ok(b, 'no row: ' + label);
-    return b.querySelector('i').className;
-  };
-  assert.match(glyph('Note the page'), /\bph-file\b/);
-  assert.match(glyph('Note an element'), /\bph-crosshair-simple\b/);
-  assert.match(glyph('Note a region'), /\bph-frame-corners\b/);
-
-  const card = readFileSync(path.join(repoRoot, 'lib/kits/annotate.js'), 'utf8');
-  const lit = card.match(/const AIM_ICON = \{([\s\S]*?)\};/);
-  assert.ok(lit, 'kits/annotate.js no longer carries AIM_ICON');
-  for (const [key, g] of [['page', 'ph-file'], ['pick', 'ph-crosshair-simple'],
-                          ['region', 'ph-frame-corners']]) {
-    assert.match(lit[1], new RegExp(key + ":\\s*'" + g + "'"),
-      'the card and the launcher disagree about the ' + key + ' aim');
-  }
-});
-
-test('a declaration with no sections offers no row', async () => {
-  clearPages();
-  const box = doc.createElement('div');
-  doc.body.appendChild(box);
-  window.mdDoc.declare(box, { addr: {}, sections: [], source: 'no headings here' });
-  const d = await mountFab();
-  d.openFabMenu();
-  await tick(2);
-  assert.equal(d.annKind, null,
-    'a heading-less markdown file declares, and there is still nothing to aim at');
-  box.remove();
-});
-
-test('each row arms its own aim on the kit, and turns the annotator on first', async () => {
-  clearPages();
-  const calls = [];
-  const hosts = [];
-  window.Annotate = {
-    enabled: false,
-    // Every aim goes through openAnnotate now, since the card lives in the
-    // bottom panel's Comment tab and an aim taken with it shut has to open it; the kit's
-    // enable is idempotent for one document and one host, as this one is.
-    enable(o) { hosts.push(o && o.host); if (!this.enabled) calls.push('enable'); this.enabled = true; },
-    notePage(o) { calls.push('page:' + JSON.stringify(o)); },
-    startPick(o) { calls.push('pick:' + (o && o.aim ? o.aim : 'el')); },
-    startRegion() { calls.push('region'); },
-    declaredKind: () => null,
-    items: [],
-  };
-  const d = await mountFab();
-  try {
-    await d.annAim('page');
-    // A page note is written with the panel up, in the Comment tab's dock.
-    assert.equal(d.bottom, 'comment', 'a page note opens the Comment tab');
-    assert.ok(hosts[0] && hosts[0].hasAttribute('data-fab-note-dock') && hosts[0].closest('[data-fab-bottom]'),
-      'the card is aimed at the panel\'s dock');
-    await d.annAim('pick');
-    // A pick covers the page, so the panel steps aside for it.
-    assert.equal(d.bottom, '', 'a pick puts the panel away');
-    await d.annAim('section');
-    await d.annAim('region');
-    assert.deepEqual(calls,
-      ['enable', 'page:{"listen":false}', 'pick:el', 'pick:section', 'region'],
-      'the first aim enables and the rest find it already on');
-  } finally {
-    delete window.Annotate;
-  }
-});
-
-// The toss case, and the bug the probe fixes. subjectReached is set inside
-// detect(), which runs when the DRAWER opens, so before a reader has opened the
-// drawer it is still false: a long press over a readable toss annotated the
-// shell. Measured in a browser 2026-08-31 (toss-render over data-view, the
-// frame holding a declared render, the fab reporting no kind), and held here.
+// The note dock annotates the page in view: inside a readable toss, the
+// subject frame, probed directly rather than taken on the drawer's scan flag,
+// since before the drawer has opened that flag is still false.
 test('over a toss, the subject frame is probed rather than taken on the scan flag', async () => {
   clearPages();
   const framed = doc.implementation.createHTMLDocument('subject');
-  const box = framed.createElement('div');
-  framed.body.appendChild(box);
-  window.mdDoc.declare(box, {
-    addr: { repo: 'mehrlander/web-tools', ref: 'main', path: 'docs/APP.md' },
-    sections: [{ index: 0, depth: 1, title: 'The Web Tools app', slug: 'the-web-tools-app' }],
-    source: '# The Web Tools app\n',
-  });
   window.__tossFrame = { contentDocument: framed, contentWindow: { document: framed } };
-
   const d = await mountFab();
   d.viaToss = true;
   assert.equal(d.subjectReached, false, 'the drawer has not been opened, so no scan has run');
   assert.equal(d._annDoc(), framed, 'the frame is readable now, whatever the scan flag says');
-  d.openFabMenu();
-  await tick(2);
-  assert.equal(d.annKind && d.annKind.kind, 'markdown',
-    'the kind is the subject frame\'s, not the shell\'s');
-
   delete window.__tossFrame;
 });
 
@@ -566,11 +431,10 @@ test('a sealed frame falls back to the shell rather than throwing', async () => 
   const d = await mountFab();
   d.viaToss = true;
   assert.equal(d._annDoc(), doc, 'an unreadable subject leaves the shell as all there is');
-  assert.equal(d._declaredKind(), null);
   delete window.__tossFrame;
 });
 
-test('the probe is standing equipment: the menu arms it into the panel, and the panel takes it off', async () => {
+test('the probe is standing equipment: the footer arms it into the panel, and the panel takes it off', async (t) => {
   // WHY THE FAB OWNS THIS AT ALL. kits/probe.js was reachable only through
   // `?probe=` on the address, so a reader already looking at the fault had to
   // retype the URL to instrument it, on the phone where that class of fault
@@ -578,10 +442,15 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   clearPages();
   const d = await mountFab();
   const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
-  let asked = null;
+  const previousGh = window.gh, previousFrame = window.requestAnimationFrame;
+  t.after(async () => {
+    try { d.probeOff(); d.closeRadial(); await tick(2); }
+    finally { window.gh = previousGh; window.requestAnimationFrame = previousFrame; }
+  });
+  const asked = [];
   window.gh = {
     load: async (p) => {
-      asked = p;
+      asked.push(p);
       if (p === 'kits/probe.js') new window.Function(kit)();
     },
   };
@@ -590,7 +459,9 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   assert.equal(d.probeOn, false);
   await d.openProbe();
   await tick(2);
-  assert.equal(asked, 'kits/probe.js');
+  // Opening the panel can also load page-report. Its timing must not replace
+  // the evidence that the button requested and actually armed the probe.
+  assert.deepEqual(asked.filter(p => p === 'kits/probe.js'), ['kits/probe.js']);
   assert.equal(d.probeOn, true, 'the button has to actually arm it, not only ask for the file');
   assert.equal(d.bottom, 'probe', 'and opens the panel on its tab');
   const box = doc.getElementById('wt-probe');
@@ -598,68 +469,85 @@ test('the probe is standing equipment: the menu arms it into the panel, and the 
   assert.equal(box.hasAttribute('data-corner'), false, 'not in a corner over the page');
 
   // THE MIRROR. `probeOn` reads across into another realm's window.Probe,
-  // which Alpine cannot track, so the menu's pressed state reads a mirror
-  // refreshed at menu-open, as annOn is.
-  d.openFabMenu();
+  // which Alpine cannot track, so the pressed state reads a mirror, refreshed
+  // when the ring opens.
+  d.openRadial();
   assert.equal(d.probeArmed, true);
-  d.fabMenu = false;
+  d.closeRadial();
 
   // A second tap shows the reading again rather than taking the probe off.
   await d.openProbe();
   assert.equal(d.probeOn, true);
 
-  // Put away, the panel hands the reading back to the corner, so an armed
-  // probe is never out of sight.
-  d.closeBottom(); await tick(2);
-  const corner = doc.getElementById('wt-probe');
-  assert.ok(corner && !corner.closest('[data-fab-probe-host]') && corner.hasAttribute('data-corner'),
-    'the reading is back in its corner overlay');
+  // Leaving the tab turns the probe off (fab-sidebar-state-y2oe6d question
+  // 7), since the tab is always there to turn it on again; a held trace is
+  // being read, so it stays on, in the Probe tab, while the panel is away.
+  d.closeFloor(); await tick(2);
+  assert.equal(d.probeOn, false, 'put away, an unheld probe goes off');
+  assert.equal(doc.getElementById('wt-probe'), null);
   await d.openProbe(); await tick(2);
-  assert.ok(doc.getElementById('wt-probe').closest('[data-fab-probe-host]'), 'and back in the panel on the next open');
+  assert.equal(d.probeOn, true, 'the tab arms it again');
+  d.probeVerb('hold'); await tick(2);
+  d.closeFloor(); await tick(2);
+  const kept = doc.getElementById('wt-probe');
+  assert.ok(kept && kept.closest('[data-fab-probe-host]') && !kept.hasAttribute('data-corner'),
+    'a held reading stays in the Probe tab, not the corner');
+  await d.openProbe(); await tick(2);
+  assert.ok(doc.getElementById('wt-probe').closest('[data-fab-probe-host]'), 'and shows there on the next open');
 
   d.probeOff(); await tick(2);
   assert.equal(d.probeOn, false);
   assert.equal(doc.getElementById('wt-probe'), null);
   assert.equal(d.bottom, '', 'the tab goes with it');
-  d.openFabMenu();
+  d.openRadial();
   assert.equal(d.probeArmed, false);
-  d.fabMenu = false;
+  d.closeRadial();
 });
 
-test('the launcher menu carries one Panel row, its three buttons wired to the methods that open each tab', () => {
-  // The row and the methods are two files apart in review and one tap apart in
+test('the long-press menu is gone: its rows live on the ring, the badge and the Probe view', () => {
+  // The rows and the methods are two files apart in review and one tap apart in
   // use: a renamed method leaves a button that looks right and does nothing.
   const src = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-  assert.match(src, /fabMenu = false; openPeek\(\)/, 'Peek opens its tab');
-  assert.match(src, /fabMenu = false; openProbe\(\)/, 'Probe opens its tab');
-  assert.match(src, /fabMenu = false; openComment\(\)/, 'Comment opens its tab');
-  assert.match(src, /fabMenu = false; openPanel\(\)/, 'and the label opens the panel');
+  const app = readFileSync(path.join(repoRoot, 'app/index.html'), 'utf8');
+  assert.doesNotMatch(src, /fabMenu|openFabMenu|menuRows|annAim/, 'no menu state, no menu rows, no aims');
+  assert.doesNotMatch(app, /get menu\(\)/, 'the app contributes no menu row');
+  assert.match(app, /key: 'header'[\s\S]*set: v => this\.setHeader\(v\)/, 'the app declares the header toggle the long press flips');
+  assert.match(src, /key: 'paste'[^\n]*run: \(\) => this\.pasteToStage\(\)/, 'the ring\'s Paste circle puts the clipboard on the Stage');
+  assert.match(src, /run: \(\) => this\.openNotes\(\) \}/, 'and its Note circle opens the page note');
+  assert.match(src, /click: "peekHosted \? \(bottom = 'peek'\) : openPeek\(\)"/, 'Peek is on the floor panel\'s footer');
+  assert.match(src, /key: 'probe',[^\n]*click: 'openProbe\(\)'[^\n]*data-fab-bottom-probe/, 'the floor footer\'s Probe button arms it');
+  const ring = src.slice(src.indexOf('_radialBuiltin() {'), src.indexOf('get radialItems()'));
+  assert.doesNotMatch(ring, /key: 'probe'|key: 'peek'/, 'the probe and Peek are not on the ring');
+  assert.match(ring, /key: 'floor'[\s\S]*run: \(\) => this\.bottom \? this\.closeFloor\(\) : this\.openPanel\(\)/, 'the ring\'s floor circle toggles the panel');
   assert.doesNotMatch(src, /x-text="probeOn|:class="probeOn/,
     'bound to the live cross-realm read, the pressed state renders once and then lies');
 });
 
-test('the probe\'s verbs sit in the panel beside its reading, and only while one is on', async () => {
+test('the probe\'s verbs sit in the panel beside its reading, and only while one is on', async (t) => {
   // Every one of the probe's verbs was a keyboard chord, which is no verb at
   // all on the device this instrument is aimed at. Reported 2026-09-10, from a
   // phone.
   clearPages();
   const d = await mountFab();
   const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
+  const previousGh = window.gh, previousFrame = window.requestAnimationFrame;
+  t.after(async () => {
+    try { d.probeOff(); await tick(2); }
+    finally { window.gh = previousGh; window.requestAnimationFrame = previousFrame; }
+  });
   window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
   window.requestAnimationFrame = (fn) => { fn(); return 0; };
   const verbs = () => [...doc.querySelectorAll('[data-fab-bottom] button[aria-label]')]
     .map((b) => b.getAttribute('aria-label'))
     .filter((l) => /capture|trace|edge|probe off/i.test(l));
 
-  d.openFabMenu();
   await tick(2);
   assert.deepEqual(verbs(), [], 'off, there is nothing to send and nothing to hold');
-  d.fabMenu = false;
 
   await d.openProbe();
   await tick(2);
   assert.deepEqual(verbs(),
-    ['Send the capture', 'Hold the trace', 'Move the panel to the other edge', 'Take the probe off']);
+    ['Snapshot the capture', 'Hold the trace'], 'Hold is on the footer, under the reading; Move and Off are gone: leaving the tab is off, the splitter is the way out of the way; filing is the Snapshot row\'s');
 
   // Hold, whose glyph is the state: a mirror again, since the kit's flag is a
   // cross-realm read Alpine cannot track.
@@ -669,13 +557,11 @@ test('the probe\'s verbs sit in the panel beside its reading, and only while one
   await d.probeVerb('hold');
   assert.equal(d.probeHeld, false);
 
-  // Move: in the panel there is no corner to hop to, so it is the panel that
-  // goes to the window's other edge, off whatever it covered.
-  assert.equal(d.bottomSide, 'bottom');
+  // Move is gone too: the panel stays anchored to the bottom (the owner,
+  // 2026-12-04), so the verb does nothing and the panel stays put.
   await d.probeVerb('move');
-  assert.equal(d.bottomSide, 'top');
-  await d.probeVerb('move');
-  assert.equal(d.bottomSide, 'bottom');
+  assert.equal(d.bottom, 'probe');
+  assert.match(d.$root.querySelector('[data-fab-bottom]').className, /\bbottom-0\b/);
 
   d.probeOff();
   await tick(2);
@@ -697,7 +583,6 @@ test('send files where there is a token and hands over the capture where there i
   window.PageReport = { watch() {}, send: async (doc) => { sent = doc; return { ok: true, path: 'logs/page/2026-09-10/x-1234.json' }; } };
   window.localStorage.setItem('ghToken', 'a-token');
   await d.openProbe();
-  d.openFabMenu();
   await tick(1);
   assert.equal(d.probeCanFile, true);
   await d.probeVerb('send');
@@ -709,7 +594,7 @@ test('send files where there is a token and hands over the capture where there i
   window.localStorage.removeItem('ghToken');
   let copied = null;
   window.navigator.clipboard = { writeText: async (t) => { copied = t; } };
-  d.openFabMenu();
+  await d.openProbe();
   await tick(1);
   assert.equal(d.probeCanFile, false);
   await d.probeVerb('send');
@@ -743,7 +628,8 @@ test('a probe that cannot load opens the drawer, since that is where the reason 
   await d.openProbe();
   assert.equal(d.probeArmed, false);
   assert.equal(d.open, true, 'a failure has to put its own explanation on screen');
-  assert.match(d.outMsg, /\?probe=/);
+  assert.match(d.outMsg, /cannot load/);
+  assert.doesNotMatch(d.outMsg, /\?probe=/, 'the address goes through the same load, so it is no way round');
 });
 
 // ── The gesture that raises the menu must not also toggle the drawer ────────
@@ -779,33 +665,35 @@ const sendPointer = (el, type, init) =>
     bubbles: true, cancelable: true, clientX: 10, clientY: 10, button: 0, ...init,
   }));
 
-test('right-click raises the menu without toggling the drawer, in either platform\'s event order', async () => {
+test('right-click flips the header without toggling the drawer, in either platform\'s event order', async () => {
   clearPages();
   const { d, surface } = await mountFabSurface();
+  const page = window.Alpine.$data((await headerPage()).firstElementChild);
 
   // macOS and Linux: the context menu is raised by the PRESS.
-  d.open = false; d.fabMenu = false;
+  d.open = false;
   sendPointer(surface, 'pointerdown', { button: 2, buttons: 2 });
   sendPointer(surface, 'contextmenu', { button: 2 });
   sendPointer(surface, 'pointerup', { button: 2, buttons: 0 });
   await tick(2);
-  assert.equal(d.fabMenu, true, 'the menu is what a right-click is for');
+  assert.equal(page.hdr, false, 'the header is what a right-click is for');
   assert.equal(d.open, false, 'and the drawer is not');
+  assert.equal(d.radial, false, 'nor the ring');
 
   // Windows: the context menu is raised by the RELEASE, so pointerup arrives
   // first. This is the order the 2026-09-08 fix did not cover.
-  d.open = false; d.fabMenu = false;
+  d.open = false;
   sendPointer(surface, 'pointerdown', { button: 2, buttons: 2 });
   sendPointer(surface, 'pointerup', { button: 2, buttons: 0 });
   sendPointer(surface, 'contextmenu', { button: 2 });
   await tick(2);
-  assert.equal(d.fabMenu, true);
-  assert.equal(d.open, false, 'the release must not toggle the drawer ahead of the menu');
+  assert.equal(page.hdr, true, 'flipped back');
+  assert.equal(d.open, false, 'the release must not toggle the drawer');
+  assert.equal(d.radial, false);
 
   // AND IT MUST NOT CLOSE ONE EITHER. toggle() is symmetric, so a right-click
-  // over an open drawer failed the same way in the other direction: the reader
-  // asked for a menu and lost the panel they were reading.
-  d.open = true; d.fabMenu = false;
+  // over an open drawer failed the same way in the other direction.
+  d.open = true;
   sendPointer(surface, 'pointerdown', { button: 2, buttons: 2 });
   sendPointer(surface, 'pointerup', { button: 2, buttons: 0 });
   sendPointer(surface, 'contextmenu', { button: 2 });
@@ -813,29 +701,35 @@ test('right-click raises the menu without toggling the drawer, in either platfor
   assert.equal(d.open, true, 'a right-click leaves the drawer exactly as it found it');
 });
 
-test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap still opens the drawer', async () => {
+test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap still opens the ring', async () => {
   clearPages();
   const { d, surface } = await mountFabSurface();
+  const page = window.Alpine.$data((await headerPage()).firstElementChild);
 
   // Safari on macOS reports button 0 for a ctrl+click and raises contextmenu
   // from it, so the button number says nothing and onContextMenu's flag is the
-  // only thing that stops the release from toggling. This is why that flag is
-  // kept rather than replaced by the button read.
-  d.open = false; d.fabMenu = false;
+  // only thing that stops the release from counting as a tap.
+  d.open = false;
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1, ctrlKey: true });
   sendPointer(surface, 'contextmenu', { button: 0, ctrlKey: true });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0, ctrlKey: true });
   await tick(2);
-  assert.equal(d.fabMenu, true);
+  assert.equal(page.hdr, false);
   assert.equal(d.open, false);
+  assert.equal(d.radial, false);
 
-  // The gesture the launcher exists for is untouched: press, release, drawer.
-  d.open = false; d.fabMenu = false;
+  // The gesture the launcher exists for is untouched: press, release, the
+  // tap's ring, and a second quick tap for the drawer.
+  d.open = false;
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
   await tick(2);
-  assert.equal(d.open, true, 'a left tap still opens the drawer');
-  assert.equal(d.fabMenu, false);
+  assert.equal(d.tapWait, true, 'a left tap waits to open the ring');
+  sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
+  sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
+  await tick(2);
+  assert.equal(d.open, true, 'and a second opens the drawer');
+  assert.equal(d.radial, false, 'with the ring never opened');
 });
 
 // ── The touch guard, and what it must not cancel ─────────────────────────────
@@ -853,17 +747,15 @@ test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap 
 // accepts. It was invisible from a desktop browser, which has no touchstart,
 // and invisible from the suite, which had nothing reading the two together.
 //
-// These read the RENDERED menu rather than the selector, so a row added in a
-// third element type fails here instead of on a phone.
+// These read the RENDERED launcher rather than the selector, so a control
+// added in a third element type fails here instead of on a phone.
 const sendTouch = (el, type = 'touchstart') => {
   const ev = new window.Event(type, { bubbles: true, cancelable: true });
   el.dispatchEvent(ev);
   return ev;
 };
 
-const menuOf = (root) => root.querySelector('.absolute.bottom-full');
-
-test('every tappable row in the launcher menu survives the touch guard', async () => {
+async function mountForTaps() {
   clearPages();
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
@@ -871,52 +763,73 @@ test('every tappable row in the launcher menu survives the touch guard', async (
   Alpine.initTree(host);
   await tick(3);
   const root = host.firstElementChild;
-  const d = Alpine.$data(root);
+  return { root, d: Alpine.$data(root) };
+}
 
-  d.hasToken = false;          // the credential section is gated on it
-  d.openFabMenu();
+test('every tappable control on the launcher survives the touch guard', async () => {
+  const { root, d } = await mountForTaps();
+  d.hasToken = false;          // the token badge is gated on it
+  d.pageWalks = ['Tour', 'Deep dive'];
+  d.walkChoice = true;         // the walkthrough choice's rows
   await tick(4);
 
-  const menu = menuOf(root);
-  assert.ok(menu, 'the menu container renders');
+  const wrap = root.querySelector('[data-fab-wrap]');
+  const badge = wrap.querySelector('[data-fab-token-badge]');
+  assert.ok(badge, 'the no-token badge renders');
+  const rows = [...wrap.querySelectorAll('[data-fab-walk-choice] [data-fab-walk]')];
+  assert.equal(rows.length, 2, 'one row per walkthrough');
 
   // Everything carrying a click handler is what a reader taps.
-  const clickable = [...menu.querySelectorAll('*')].filter(el =>
-    el.getAttributeNames().some(n => n === '@click' || n === 'x-on:click'));
-  assert.ok(clickable.length >= 4, 'the menu has rows to check: ' + clickable.length);
+  const clickable = [...wrap.querySelectorAll('*')].filter(el =>
+    el.getAttributeNames().some(n => n === '@click' || n === 'x-on:click' || n === '@click.stop'));
+  assert.ok(clickable.includes(badge) && rows.every(r => clickable.includes(r)), 'the badge and the rows are among them');
 
   for (const el of clickable) {
     const ev = sendTouch(el);
     assert.equal(ev.defaultPrevented, false,
-      'a tap on <' + el.tagName.toLowerCase() + '> row "'
-      + (el.textContent || '').trim().slice(0, 24)
+      'a tap on <' + el.tagName.toLowerCase() + '> "'
+      + (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24)
       + '" is cancelled by holdTouch, so on a phone it does nothing at all');
   }
 });
 
-test('and the row that hands a custom scheme to the system is an anchor', async () => {
-  clearPages();
-  const host = doc.createElement('div');
-  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
-  doc.body.appendChild(host);
-  Alpine.initTree(host);
-  await tick(3);
-  const root = host.firstElementChild;
-  const d = Alpine.$data(root);
+test('the two controls that hand a custom scheme to the system are anchors', async () => {
+  const { root, d } = await mountForTaps();
   d.hasToken = false;
-  d.openFabMenu();
+  d.openTokenCard();
+  d.bottomBuilt = true;
+  d.bottom = 'probe';
   await tick(4);
 
   // A click handler cannot navigate to a custom scheme reliably; the anchor's
-  // own href is what the system takes. Both rows that leave for Shortcuts are
-  // therefore anchors, and each is exempt from the guard above.
-  const schemed = [...menuOf(root).querySelectorAll('a')]
-    .filter(a => (a.getAttribute('href') || '').startsWith('shortcuts://'));
-  assert.ok(schemed.length >= 2,
-    'Get token and Test the bridge both carry a shortcuts:// href: ' + schemed.length);
-  for (const a of schemed) {
+  // own href is what the system takes. Get token (in the paste card) and Test
+  // the bridge (a verb on the Probe view's footer) both leave for Shortcuts.
+  const get = doc.querySelector('[data-fab-token-card] [data-fab-get-token]');
+  const bridge = root.querySelector('[data-fab-floor-footer] [data-fab-bridge]');
+  for (const [name, a] of [['Get token', get], ['Test the bridge', bridge]]) {
+    assert.ok(a, name + ' renders');
+    assert.equal(a.tagName, 'A', name + ' is an anchor');
+    assert.match(a.getAttribute('href') || '', /^shortcuts:\/\//, name + ' carries a shortcuts:// href');
     assert.equal(sendTouch(a).defaultPrevented, false);
   }
+  assert.notEqual(bridge.style.display, 'none', 'the bridge test shows on the Probe view');
+  // Alpine applies an x-show hide on a later task, not a microtask.
+  d.bottom = 'console'; await tick(2); await new Promise(r => window.setTimeout(r, 30));
+  assert.equal(bridge.style.display, 'none', 'and only there');
+});
+
+test('a tap on the no-token badge opens the paste card and is not a tap on the launcher', async () => {
+  const { root, d } = await mountForTaps();
+  d.hasToken = false;
+  await tick(2);
+  const badge = root.querySelector('[data-fab-token-badge]');
+  badge.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await tick(2);
+  assert.equal(d.tokenCard, true, 'the card is up');
+  assert.equal(d.radial, false, 'the ring is not');
+  d.tokenCard = false;
+  d.hasToken = true; await tick(2); await new Promise(r => window.setTimeout(r, 30));
+  assert.equal(badge.style.display, 'none', 'with a token saved there is no badge');
 });
 
 test('the launcher disc itself is still guarded, which is what the guard is for', async () => {
@@ -1043,45 +956,77 @@ test('web-tools:open-drawer opens the drawer on the tab it names', async () => {
 });
 
 // A page's declared walkthroughs (kits/look.js reads them from
-// #look-walkthroughs) are offered from the menu, and a row starts one there.
-test('the menu offers the walkthroughs a page declares, and a row starts one', async () => {
+// #look-walkthroughs) are one circle on the tap's ring: one walkthrough starts
+// at once, several open a choice, and a page that declares none has no circle.
+async function mountWalks(walks) {
   const decl = doc.createElement('script');
   decl.type = 'application/json';
   decl.id = 'look-walkthroughs';
-  decl.textContent = JSON.stringify({ tour: [{ say: 'Welcome' }, { at: 'main', say: 'The page' }], empty: [] });
+  decl.textContent = JSON.stringify(walks);
   doc.body.append(decl);
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
   doc.body.appendChild(host);
   Alpine.initTree(host);
   await tick(3);
-  const d = Alpine.$data(host.firstElementChild);
+  return { decl, host, d: Alpine.$data(host.firstElementChild) };
+}
+const walkCircle = (d) => [...d.radialItems].find(r => r.key === 'walk');
+
+test('one declared walkthrough is one circle on the ring, and a tap starts it', async () => {
+  clearPages();
+  const steps = [{ say: 'Welcome' }, { at: 'main', say: 'The page' }];
+  const { decl, host, d } = await mountWalks({ tour: steps, empty: [] });
   const was = window.Look;
   let started = null;
-  window.Look = { linkTo() {}, start: (steps) => { started = steps; } };
+  window.Look = { linkTo() {}, start: (st) => { started = st; } };
   try {
-    d.openFabMenu(); await tick(3);
+    d.openRadial(); await tick(3);
     assert.equal(JSON.stringify(d.pageWalks), '["tour"]', 'a declared walkthrough with steps, and not an empty one');
-    const rows = host.querySelectorAll('[data-fab-walk]');
-    assert.equal(rows.length, 1);
-    assert.match(rows[0].textContent, /Walkthrough/);
-    rows[0].click(); await tick(3);
-    assert.equal(d.fabMenu, false, 'the row closes the menu');
-    assert.equal(JSON.stringify(started), JSON.stringify([{ say: 'Welcome' }, { at: 'main', say: 'The page' }]), 'and starts that walkthrough');
-    decl.remove();
-    // The menu's closing transition runs out first: a reopen inside it has
-    // Alpine reject a promise it catches a tick late.
-    await new Promise(r => window.setTimeout(r, 200));
-    d.openFabMenu(); await tick(3);
-    assert.equal(host.querySelectorAll('[data-fab-walk]').length, 0, 'a page that declares none shows no row');
-    d.fabMenu = false;
+    const c = walkCircle(d);
+    assert.ok(c, 'the ring carries a walkthrough circle');
+    assert.ok(c.deg < d.radialArc.from, 'below the floor panel\'s circle, clear of the four built in');
+    const btn = host.querySelector('[data-fab-radial-item="walk"]');
+    assert.ok(btn, 'drawn on the ring');
+    btn.click(); await tick(3);
+    assert.equal(d.radial, false, 'the circle puts the ring away');
+    assert.equal(d.walkChoice, false, 'one walkthrough needs no choice');
+    assert.equal(JSON.stringify(started), JSON.stringify(steps), 'and starts that walkthrough');
   } finally { window.Look = was; decl.remove(); host.remove(); }
 });
 
+test('several walkthroughs open a choice, and a row starts the one it names', async () => {
+  clearPages();
+  const { decl, host, d } = await mountWalks({ tour: [{ say: 'A' }], deep: [{ say: 'B' }] });
+  const was = window.Look;
+  let started = null;
+  window.Look = { linkTo() {}, start: (st) => { started = st; } };
+  try {
+    d.openRadial(); await tick(3);
+    assert.equal(walkCircle(d).label, 'Walkthroughs');
+    d.runRadial(walkCircle(d)); await tick(3);
+    assert.equal(d.walkChoice, true, 'the choice is up');
+    assert.equal(started, null, 'nothing started yet');
+    const rows = [...host.querySelectorAll('[data-fab-walk-choice] [data-fab-walk]')];
+    assert.equal(rows.map(r => r.textContent.trim()).join(','), 'tour,deep');
+    rows[1].click(); await tick(3);
+    assert.equal(d.walkChoice, false, 'the row puts the choice away');
+    assert.equal(JSON.stringify(started), JSON.stringify([{ say: 'B' }]), 'and starts that walkthrough');
+  } finally { window.Look = was; decl.remove(); host.remove(); }
+});
+
+test('a page that declares no walkthrough has no walkthrough circle', async () => {
+  clearPages();
+  const d = await mountFab();
+  d.openRadial(); await tick(2);
+  assert.equal(walkCircle(d), undefined);
+  assert.equal(d.radialItems.length, 4, 'the four built-in circles alone');
+  d.closeRadial();
+});
+
 // A page that declares a walkthrough shows a badge on the launcher, top-left,
-// and a tap on it starts the first one; the Form row's Basic brings the
-// launcher back to rest from any other form.
-test('the walkthrough badge offers a declared walkthrough, and Basic returns the launcher to rest', async () => {
+// and a tap on it starts the first one.
+test('the walkthrough badge offers a declared walkthrough, hidden while the launcher wears the pad', async () => {
   const decl = doc.createElement('script');
   decl.type = 'application/json';
   decl.id = 'look-walkthroughs';
@@ -1108,20 +1053,60 @@ test('the walkthrough badge offers a declared walkthrough, and Basic returns the
     assert.equal(JSON.stringify(started), JSON.stringify([{ say: 'Welcome' }]), 'a tap starts it');
     d.raisePad(); await tick(2); await settle();
     assert.equal(badge.style.display, 'none', 'hidden while the launcher wears the pad');
-    d.fabMenu = true; await tick(2);
-    const basic = host.querySelector('[data-fab-basic]');
-    assert.equal(basic.getAttribute('aria-pressed'), 'false', 'Basic is not the form in force');
-    basic.click(); await tick(2);
-    assert.equal(d.padOn, false, 'Basic takes the pad off');
-    d._lookDoc = doc; d.lookSlot = { left: 10, top: 10 }; await tick(2);
-    d.basicForm(); await tick(2);
-    assert.equal(stopped, 1, 'and ends a walkthrough the launcher stands in');
-    d._lookDoc = null; d.lookSlot = null;
-    d.hide(); await tick(2);
-    d.basicForm(); await tick(2);
-    assert.equal(d.tuckNow, false, 'and brings it out of the corner');
+    d.tap(null); await tick(2);
+    assert.equal(d.padOn, false, 'a tap takes the pad off');
     decl.remove();
     d.readPageWalks(); await tick(2); await settle();
     assert.equal(badge.style.display, 'none', 'a page with no walkthrough shows no badge');
   } finally { window.Look = was; decl.remove(); host.remove(); }
+});
+
+test('armed from the Probe tab, the reading never draws in the corner, not for one frame', async () => {
+  // The owner saw the dark corner overlay flash before the reading moved into
+  // the panel (2026-12-03, on web-tools#1770): the kit was armed bare, drew
+  // its first frame in the corner, and only then was handed the panel. Every
+  // overlay inserted is recorded with where it went, on the first load and on
+  // a re-arm through the idle shape's arm().
+  clearPages();
+  const d = await mountFab();
+  const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
+  window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
+  window.requestAnimationFrame = (fn) => { fn(); return 0; };
+  const seen = [];
+  const mo = new window.MutationObserver((recs) => {
+    for (const r of recs) for (const n of r.addedNodes) {
+      if (n.nodeType === 1 && n.id === 'wt-probe') seen.push({ corner: n.hasAttribute('data-corner'), hosted: !!n.closest('[data-fab-probe-host]') });
+    }
+  });
+  mo.observe(doc.documentElement, { childList: true, subtree: true });
+  try {
+    for (const pass of ['first load', 're-arm']) {
+      seen.length = 0;
+      await d.openProbe(); await tick(3);
+      mo.takeRecords().forEach(() => {});
+      await tick(1);
+      assert.ok(seen.length, pass + ': the reading was drawn');
+      assert.deepEqual(seen.filter((s) => s.corner || !s.hosted), [], pass + ': no overlay ever went to the corner');
+      d.probeOff(); await tick(2);
+    }
+  } finally { mo.disconnect(); }
+});
+
+test('?probe=on or ?probe=1 opens the Probe tab armed; another value is the page\'s own and does nothing', async () => {
+  // The owner, 2026-12-03: every probe reading goes through the FAB's Probe
+  // tab, the address way in included. text-lab's ?probe=<id> and
+  // toss-top-probe's ?probe=<errand id> are their own parameters.
+  const was = window.location.href;
+  try {
+    for (const [v, opens] of [['on', true], ['1', true], ['p-123', false], ['off', false]]) {
+      clearPages();
+      window.history.replaceState(null, '', '/pages/index.html?probe=' + v);
+      const d = await mountFab();
+      let asked = 0;
+      d._probeAddressDone = false;
+      d.openProbe = () => { asked++; };
+      d._probeFromAddress();
+      assert.equal(asked, opens ? 1 : 0, '?probe=' + v);
+    }
+  } finally { window.history.replaceState(null, '', was); }
 });

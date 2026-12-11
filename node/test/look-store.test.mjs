@@ -1,5 +1,5 @@
 // A walkthrough stored once and opened by a short id: `#look=<id>` in
-// lib/kits/look.js, `save` in python/look-link.py, and the Walkthroughs list
+// lib/kits/look.js, `save` in python/look-link.py, and the Rendered view's Walkthroughs tab
 // (lib/alpineComponents/looks.js).
 //
 // The registry is stubbed: the kit reads through window.GH with the reader's
@@ -71,7 +71,8 @@ test('look=<id> reads the stored walkthrough with the reader\'s token and starts
     { files: { [PATH]: record(steps, 'What to look at') } });
   await loaded(w);
   await wait(40);
-  assert.equal(reads.length, 1);
+  // The dock's source line reads the registry afterwards; the record is read once.
+  assert.equal(reads.filter(r => r.path === PATH).length, 1);
   assert.deepEqual({ ...reads[0] }, { repo: 'mehrlander/web-tools-private', ref: 'main', token: 't0ken', path: PATH, cache: 'no-store' },
     'the registry on main, through the contents API, fresh');
   assert.equal(said(w), 'What to look at', 'the stored intro is a card of its own, as intro= makes it here');
@@ -194,22 +195,180 @@ test('look-link.py save keeps its module API and names the stored file by the id
   assert.equal(link, 'https://mehrlander.github.io/web-tools/app/?view=map#x=1&look=261201-zz99aa', 'a page with a fragment of its own keeps it');
 });
 
+test('a failed save emits no success URL, and names its embedded fallback as not stored', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+def fail(*args): raise RuntimeError('fixture write denied')
+m.commit = fail
+raise SystemExit(m.main(['save', '-', '--page', 'app/?view=map']))
+`], { cwd: repoRoot, input: '[{"at":"skill-strip"}]', encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /not stored: fixture write denied/);
+  assert.match(r.stderr, /Embedded fallback \(not stored\): https:.*steps=/);
+  assert.doesNotMatch(r.stderr, /#look=/);
+});
+
+test('registry discovery resolves migrated main and verifies the complete repository identity', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u, tempfile, pathlib, subprocess, os
+from unittest.mock import patch
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp)
+    hub = root / 'web-tools/main'; hub.mkdir(parents=True)
+    registry = root / 'web-tools-private/main'; registry.mkdir(parents=True)
+    for p, remote in [(hub, 'https://github.com/example/web-tools.git'),
+                      (registry, 'https://github.com/example/web-tools-private.git')]:
+        subprocess.run(['git', 'init', '-q', str(p)], check=True)
+        subprocess.run(['git', '-C', str(p), 'remote', 'add', 'origin', remote], check=True)
+    m.ROOT = hub
+    with patch.object(m.Path, 'cwd', return_value=hub):
+        assert m.checkout('example/web-tools-private') == registry
+        subprocess.run(['git', '-C', str(registry), 'remote', 'set-url', 'origin', 'https://github.com/other/web-tools-private.git'], check=True)
+        assert m.checkout('example/web-tools-private') is None, 'a repository with the same basename belongs to somebody else'
+    # A cloud worktree can live outside the workspace's container layout.
+    subprocess.run(['git', '-C', str(registry), 'remote', 'set-url', 'origin', 'https://github.com/example/web-tools-private.git'], check=True)
+    (hub / 'seed.txt').write_text('seed')
+    subprocess.run(['git', '-C', str(hub), 'add', 'seed.txt'], check=True)
+    subprocess.run(['git', '-C', str(hub), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'seed'], check=True)
+    scratch = root / 'scratch/task'; scratch.parent.mkdir()
+    subprocess.run(['git', '-C', str(hub), 'worktree', 'add', '-q', '-b', 'fixture-task', str(scratch)], check=True)
+    m.ROOT = scratch
+    with patch.object(m.Path, 'cwd', return_value=scratch):
+        assert m.checkout('example/web-tools-private') == registry, 'follow the common Git directory back to the workspace'
+`], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('publication preserves the checkout, bounds shallow fetches, retries a race and refuses overwriting an id', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u, tempfile, pathlib, subprocess
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp); bare = root / 'remote.git'; author = root / 'author'; registry = root / 'registry'
+    def run(*args):
+        return subprocess.check_output(['git', *map(str,args)], stderr=subprocess.STDOUT).decode().strip()
+    run('init', '-q', '--bare', '--initial-branch=main', bare)
+    run('clone', '-q', bare, author)
+    run('-C', author, 'config', 'user.name', 'Fixture')
+    run('-C', author, 'config', 'user.email', 'fixture@example.invalid')
+    for n in range(2):
+        (author / 'keep.txt').write_text(str(n))
+        run('-C', author, 'add', 'keep.txt'); run('-C', author, 'commit', '-qm', 'seed')
+    run('-C', author, 'push', '-q', 'origin', 'main')
+    run('clone', '-q', '--depth=1', bare.as_uri(), registry)
+    run('-C', registry, 'config', 'user.name', 'Fixture')
+    run('-C', registry, 'config', 'user.email', 'fixture@example.invalid')
+    before = run('-C', registry, 'rev-parse', 'HEAD')
+    (registry / 'local-only.txt').write_text('keep me')
+    status = run('-C', registry, 'status', '--porcelain')
+    real = m.git; calls = []; raced = False
+    def racing(repo, *args, **kw):
+        global raced
+        calls.append(args)
+        if args[0] == 'push' and not raced:
+            raced = True
+            (author / 'race.txt').write_text('other writer')
+            run('-C', author, 'add', 'race.txt'); run('-C', author, 'commit', '-qm', 'race')
+            run('-C', author, 'push', '-q', 'origin', 'main')
+        return real(repo, *args, **kw)
+    m.git = racing; m.time.sleep = lambda seconds: None
+    path = 'looks/2026/12/261210-abc123.json'; body = '{"id":"261210-abc123"}\\n'
+    m.push(registry, path, body, 'fixture walkthrough')
+    assert raced and len([a for a in calls if a[0] == 'push']) == 2
+    assert any(a[0] == 'fetch' and '--depth=50' in a for a in calls)
+    assert run('--git-dir', bare, 'show', 'main:' + path) == body.strip()
+    assert run('--git-dir', bare, 'show', 'main:race.txt') == 'other writer'
+    assert run('-C', registry, 'rev-parse', 'HEAD') == before
+    assert run('-C', registry, 'status', '--porcelain') == status
+    tip = run('--git-dir', bare, 'rev-parse', 'main')
+    m.push(registry, path, body, 'same walkthrough')
+    assert run('--git-dir', bare, 'rev-parse', 'main') == tip
+    try: m.push(registry, path, 'different', 'collision')
+    except RuntimeError as e: assert 'refusing to replace' in str(e)
+    else: raise AssertionError('collision was overwritten')
+`], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('publication subprocesses have timeouts and a permanent push denial is not retried', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u, subprocess
+from unittest.mock import patch
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+def timeout(*args, **kw):
+    assert kw['timeout'] == 120
+    raise subprocess.TimeoutExpired(args[0], kw['timeout'])
+with patch.object(m.subprocess, 'run', side_effect=timeout):
+    try: m.git('.', 'fetch', 'origin', 'main')
+    except RuntimeError as e: assert 'timed out' in str(e)
+    else: raise AssertionError('timeout escaped')
+calls = []
+def denied(repo, *args, **kw):
+    calls.append(args)
+    if args[0] == 'show': return subprocess.CompletedProcess(args, 1, '', 'missing')
+    if args[0] == 'push': return subprocess.CompletedProcess(args, 1, '', 'permission denied')
+    return subprocess.CompletedProcess(args, 0, 'false\\n' if args[0] == 'rev-parse' and '--is-shallow-repository' in args else 'abc\\n', '')
+with patch.object(m, 'git', side_effect=denied):
+    try: m.push('.', 'record.json', '{}', 'test')
+    except RuntimeError as e: assert 'permission denied' in str(e)
+    else: raise AssertionError('denial was accepted')
+assert len([a for a in calls if a[0] == 'push']) == 1
+`], { cwd: repoRoot, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
 test('the Walkthroughs list reads the folder newest first, each row opening its short link', async () => {
   const { window: w } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/app/' });
   new w.Function(LIST)();
   const L = w.Looks;
   const older = { id: '261130-aaaaaa', intro: '', steps: [{ say: 'Only a note' }], page: 'pages/branch.html', session: 'session_01Ug8CX8EkCAFrqStmn38YoP', made: '2026-11-30T08:00:00Z' };
-  const newer = { id: '261201-bbbbbb', intro: 'The new pill', steps: [{ at: 'a' }, { at: 'b' }], page: 'app/?view=looks', session: '39b6c9ca-9ea0', made: '2026-12-01T08:00:00Z' };
+  const newer = { id: '261201-bbbbbb', intro: 'The new pill', steps: [{ at: 'a' }, { at: 'b' }], page: 'app/?view=rendered', session: '39b6c9ca-9ea0', made: '2026-12-01T08:00:00Z' };
   const none = { id: '261201-cccccc', intro: 'No session', steps: [{ at: 'a' }], page: 'pages/x.html', session: '', made: '2026-12-01T07:00:00Z' };
   const rows = [older, none, newer].sort(L.order).map(L.row);
   assert.deepEqual(rows.map(r => r.id), ['261201-bbbbbb', '261201-cccccc', '261130-aaaaaa']);
   assert.equal(rows[0].title, 'The new pill');
-  assert.equal(rows[0].href, 'https://mehrlander.github.io/web-tools/app/?view=looks#look=261201-bbbbbb');
+  assert.equal(rows[0].href, 'https://mehrlander.github.io/web-tools/app/?view=rendered#look=261201-bbbbbb');
   assert.equal(rows[0].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=39b6c9ca');
   assert.equal(rows[0].day, '2026-12-01');
   assert.equal(rows[0].steps, 2);
   assert.equal(rows[1].session, '', 'no session, no link');
   assert.equal(rows[2].title, 'Only a note', 'no intro: the first message');
   assert.equal(rows[2].session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01Ug8CX8');
+  w.close();
+});
+
+test('Rendered\'s By page rows link each change to its PR, the target at the merge, its walkthrough there and its session', async () => {
+  const { window: w } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/app/' });
+  new w.Function(readFileSync(path.join(repoRoot, 'lib/kits/page-reach.js'), 'utf8'))();
+  new w.Function(readFileSync(path.join(repoRoot, 'lib/kits/repo-address.js'), 'utf8'))();
+  new w.Function(LIST)();
+  const L = w.Looks, R = w.PageReach;
+  const index = R.index([
+    { path: 'lib/alpineComponents/local-work.js', pages: 'web-tools:view/local', kits: '' },
+    { path: 'lib/alpineComponents/fab.js', pages: 'web-tools:view/local;web-tools:pages/branch.html', kits: '' },
+  ], []);
+  const body = '[//]: # (guide)\n## What this PR does\nLocal work reads cleaner.\nWalk: #look=261204-abc\n[//]: # (/guide)\nhttps://claude.ai/code/session_01AbCdEfGh';
+  const out = L.pageRows(R, index, [
+    { number: 9, title: 'Local', merged_at: '2026-12-04T10:00:00Z', merge_commit_sha: 'abcdef1234567890', body, files: ['lib/alpineComponents/local-work.js'] },
+    { number: 8, title: 'FAB', merged_at: '2026-12-03T10:00:00Z', merge_commit_sha: '1111111111112222', body: '', files: ['lib/alpineComponents/fab.js'] },
+  ], [{ id: '261204-zzz', page: 'pages/branch.html', made: '2026-12-02T00:00:00Z', href: 'x' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.rows.map(r => [r.id, r.label, r.view]))), [['view/local', '?view=local', true], ['pages/branch.html', 'branch.html', false]]);
+  const [local, branch] = out.rows;
+  const c = local.changes[0];
+  assert.equal(c.sentence, 'Local work reads cleaner.');
+  assert.equal(c.href, 'https://github.com/mehrlander/web-tools/pull/9');
+  assert.equal(c.pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@abcdef123456:app/index.html&view=local');
+  assert.equal(c.walk, c.pinned + '#look=261204-abc');
+  assert.equal(c.session, 'https://mehrlander.github.io/web-tools/pages/session.html#id=01AbCdEf');
+  assert.deepEqual([...local.shared.map(s => s.number)], [8], 'a shared change sits apart under a row that exists');
+  assert.equal(local.shared[0].pinned, 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@111111111111:app/index.html&view=local');
+  assert.equal(branch.changes.length, 0);
+  assert.equal(branch.looks.length, 1, 'a page with only a walkthrough still has its row');
+  assert.equal(L.pinnedHref('web-tools:pages/branch.html', 'abc'), 'https://mehrlander.github.io/web-tools/pages/toss-render.html?top&gh=mehrlander/web-tools@main@abc:pages/branch.html');
+  const card = L.cardHtml(local);
+  assert.ok(card.includes('data-part="own"') && card.includes('data-part="shared"') && !card.includes('data-part="looks"'));
   w.close();
 });

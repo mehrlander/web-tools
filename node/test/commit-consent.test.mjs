@@ -70,23 +70,30 @@ test('a modified documentation file is refused without a trailer, and passes wit
   assert.equal(yes.status, 0, yes.err);
 });
 
-test('on a branch, a modified document passes, with a reminder that the merge waits on approval', () => {
-  // The owner reviews wording as a commit and approves it before the merge, so
-  // the commit itself is not where the gate stands.
+test('on the folder branch, a modified document passes, with a reminder that the merge waits on approval; non-folder branches refuse without Doc-branch-approved', () => {
+  // The owner reviews wording as a commit on the folder branch and approves it
+  // before the merge. Non-folder branches refuse unless Doc-branch-approved is given.
   const seed = { [DOC]: '# Thing\n\nOne.\n' };
   const stage = { [DOC]: '# Thing\n\nTwo.\n' };
-  const out = gate(seed, stage, 'Revise the thing\n', 'claude/revise-thing');
+  const out = gate(seed, stage, 'Revise the thing\n', 'docs/docs');
   assert.equal(out.status, 0, out.err);
   assert.match(out.err, /documentation changed: docs\/thing\.md/);
-  assert.match(out.err, /doc-craft/);
+  assert.match(out.err, /documentation/);
   assert.match(out.err, /Merge only after the owner approves the wording/);
+
+  const wrongBranch = gate(seed, stage, 'Revise the thing\n', 'claude/revise-thing');
+  assert.equal(wrongBranch.status, 1, 'unstaged doc edit on a non-folder branch is refused');
+  assert.match(wrongBranch.err, /stage edits on the folder branch/);
+
+  const escaped = gate(seed, stage, 'Revise the thing\n\nDoc-branch-approved: "keep on work branch" -> docs/thing.md\n', 'claude/revise-thing');
+  assert.equal(escaped.status, 0, escaped.err);
 
   // A detached HEAD can be pushed straight to main, so it is held as main is.
   const loose = gate(seed, stage, 'Revise the thing\n', 'detached');
   assert.equal(loose.status, 1, 'a detached HEAD needs the approval on the commit');
 });
 
-test('a NEW documentation file is not refused: it retracts nothing', () => {
+test('a NEW documentation file passes on main and on its folder branch, and is refused elsewhere', () => {
   // The first false positive, on a contract written to spec by the session that
   // had just been asked to write it. There is no prior claim for a go-ahead to
   // have been stretched over, so the trigger is modified-only.
@@ -94,10 +101,15 @@ test('a NEW documentation file is not refused: it retracts nothing', () => {
   assert.equal(out.status, 0, out.err);
   assert.doesNotMatch(out.err, /documentation changed/, 'on main a new document passes silently');
 
-  // On a branch its wording still reaches the owner as a commit, so it gets the reminder.
-  const branch = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'claude/add-thing');
+  // On its folder branch its wording reaches the owner as a commit, so it gets the reminder.
+  const branch = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'docs/docs');
   assert.equal(branch.status, 0, branch.err);
   assert.match(branch.err, /documentation changed: docs\/thing\.md/);
+
+  // On a working branch it is refused: new documents go on their folder branch too.
+  const work = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'claude/add-thing');
+  assert.equal(work.status, 1, work.err);
+  assert.match(work.err, /stage edits on the folder branch for docs\/thing\.md/);
 });
 
 test('a list whose header says "edit": "propose" is held as a document, read from the index', () => {
@@ -167,17 +179,12 @@ test('research the repo declares is not documentation, and a sentence in the fil
   assert.equal(sentence.status, 1, 'a sentence in the document is not a declaration');
 });
 
-test('a new task file is refused without the field naming who asked for it', () => {
+test('a new task file is no longer gated, since tracker tasks are retired', () => {
   const out = gate({ 'README.md': 'x\n' },
                    { 'tracker/tasks/do-a-thing-abc123.md': '# Do a thing\n' },
                    'File a task\n');
-  assert.equal(out.status, 1);
-  assert.match(out.err, /Task-named-by-user/);
-
-  const ok = gate({ 'README.md': 'x\n' },
-                  { 'tracker/tasks/do-a-thing-abc123.md': '# Do a thing\n' },
-                  'File a task\n\nTask-named-by-user: "put that on the board" -> Do a thing\n');
-  assert.equal(ok.status, 0, ok.err);
+  assert.equal(out.status, 0, out.err);
+  assert.doesNotMatch(out.err, /Task-named-by-user/);
 });
 
 test('a merge or revert message is skipped, and so is the running log', () => {

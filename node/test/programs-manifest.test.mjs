@@ -22,7 +22,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
-import { privateRoot } from '../private-root.mjs';
+import { privateRoot, privateSkip } from '../private-root.mjs';
+import { findRepositoryCheckout } from '../workspace-paths.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
 import { loadKit } from '../build/kit-shim.mjs';
 
@@ -50,14 +51,29 @@ function declarations() {
 function checkoutOf(repo) {
   if (repo === 'mehrlander/web-tools') return repoRoot;
   if (repo === 'mehrlander/web-tools-private') return privateRoot;
-  const d = path.join(repoRoot, '..', repo.split('/').pop());
-  return existsSync(d) ? d : '';
+  const name = repo.split('/').pop();
+  return findRepositoryCheckout(repoRoot, name) || '';
 }
+
+// Every program is declared in web-tools-private (Programs.HOME in
+// lib/alpineComponents/program.js, HOME in skills/programs/program.py). The
+// app and program.py ignore a declaration anywhere else, so one here fails
+// rather than vanishing from the sidebar.
+test('only web-tools-private declares programs', () => {
+  const stray = declarations().filter(d => d.repo !== 'mehrlander/web-tools-private')
+    .map(d => `${d.repo}: ${d.e?.name || '(unnamed)'}`);
+  assert.deepEqual(stray, [], 'move these declarations to web-tools-private\'s .web-tools.json');
+});
 
 const agents = new Set(parseCsv(readFileSync(path.join(repoRoot, 'docs', 'agents.csv'), 'utf8')).map(r => r.id));
 
-test('the hub declares at least one program', () => {
-  assert.ok(declarations().some(d => d.repo === 'mehrlander/web-tools'));
+test('at least one program is declared across the estate', (t) => {
+  const found = declarations();
+  if (!found.length && !privateRoot) {
+    t.skip(privateSkip('.web-tools.json'));
+    return;
+  }
+  assert.ok(found.length > 0);
 });
 
 test('every program names itself, an icon and a folder whose README.md is its charter', () => {
@@ -123,10 +139,12 @@ test('reviewers are listed agents, measures are paths or locators, views are app
   assert.deepEqual(gaps, []);
 });
 
-// The Areas table's first column, as the Program view reads it (program.js,
-// mdSectionTable): the rows of the first table under `## Areas`.
+// The Plots table's first column, as the Program view reads it (program.js,
+// mdSectionTable): the rows of the first table under `## Plots`, or under
+// `## Areas` in a charter not yet recut to plots.
 const charterAreas = md => {
-  const lines = md.split('\n'), at = lines.findIndex(l => l.trim().toLowerCase() === '## areas');
+  const lines = md.split('\n'), find = h => lines.findIndex(l => l.trim().toLowerCase() === h);
+  const at = find('## plots') >= 0 ? find('## plots') : find('## areas');
   if (at < 0) return [];
   let i = at + 1;
   while (i < lines.length && !/^#{1,2}\s/.test(lines[i]) && !lines[i].trim().startsWith('|')) i++;
@@ -146,7 +164,7 @@ test('every declared area names a charter row, an icon the font carries, and pan
     const id = `${repo}: ${e.name}`, charter = path.join(root, e.path || '', 'README.md');
     const rows = existsSync(charter) ? charterAreas(readFileSync(charter, 'utf8')) : [];
     for (const a of e.areas) {
-      if (!rows.includes(a?.name)) gaps.push(`${id} declares area ${a?.name}, which its charter's Areas table does not name`);
+      if (!rows.includes(a?.name)) gaps.push(`${id} declares area ${a?.name}, which its charter's Plots table does not name`);
       const icons = [a?.icon, ...(a?.panels || []).flatMap(pn => Object.values(pn?.icons || {}))].filter(x => x !== undefined);
       for (const i of icons) if (typeof i !== 'string' || !i.startsWith('ph-') || (glyphs && !glyphs.has(i))) gaps.push(`${id}: ${a.name} names icon ${i}, which the font does not carry`);
       for (const pn of a?.panels || []) {
@@ -163,13 +181,8 @@ test('every declared area names a charter row, an icon the font carries, and pan
         if (!pn.registry || !/\.csv$/.test(pn.registry)) { gaps.push(`${id}: ${a.name} reads ${pn.registry}, which is not a CSV on disk`); continue; }
         let targetRoot = root;
         if (pn.repo && pn.repo !== repo) {
-          const parent = path.dirname(repoRoot);
-          const rName = pn.repo.split('/').pop();
-          const cands = pn.repo === 'mehrlander/web-tools-private'
-            ? [privateRoot].filter(Boolean)
-            : [path.join(parent, rName, 'main'), path.join(parent, `${rName}-main`), path.join(parent, rName)];
-          targetRoot = cands.find((d) => existsSync(path.join(d, pn.registry))) || '';
-          if (!targetRoot) { unread.push(`${id}: ${pn.repo}:${pn.registry}`); continue; }
+          targetRoot = checkoutOf(pn.repo);
+          if (!targetRoot || !existsSync(path.join(targetRoot, pn.registry))) { unread.push(`${id}: ${pn.repo}:${pn.registry}`); continue; }
         }
         const file = path.join(targetRoot, pn.registry);
         if (!existsSync(file)) { gaps.push(`${id}: ${a.name} reads ${pn.registry}, which is not a CSV on disk`); continue; }
@@ -220,18 +233,9 @@ function relativeLinks(md) {
   return targets;
 }
 
-// A charter's processes take one of two shapes. Where manager.md exists, its
-// `## ` headings match the Processes rows and the table links it. Where it does
-// not, the steps sit in the README itself, one `### ` subsection per row under
-// `## Processes`.
-// Moved tracker/ links in two docs currently held on open claude/docs/*
-// branches; remove once those branches repoint them to web-tools-private.
-const HELD_MOVED_TRACKER_LINKS = new Set([
-  'mehrlander/web-tools:programs/sessions/manager.md -> ../../tracker/board.csv',
-  'mehrlander/web-tools:programs/testing/README.md -> ../../tracker/tasks/test-selection-by-reach-p2xtc5.md',
-]);
-
-test('each charter Processes table matches its steps, in manager.md or under ## Processes, and relative links in charters and manager briefs resolve', () => {
+// A charter's processes sit in the README itself, one `### ` subsection per
+// row of the table under `## Processes`.
+test('each charter Processes table matches its ### steps, and relative links in charters resolve', () => {
   const gaps = [];
   for (const { repo, root, e } of declarations()) {
     if (e?.status === 'proposed' || typeof e?.path !== 'string') continue;
@@ -240,36 +244,64 @@ test('each charter Processes table matches its steps, in manager.md or under ## 
     if (!existsSync(charterPath)) continue;
     const charter = readFileSync(charterPath, 'utf8');
     for (const rel of relativeLinks(charter)) {
-      if (HELD_MOVED_TRACKER_LINKS.has(`${repo}:${e.path}/README.md -> ${rel}`)) continue;
       if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/README.md links missing ${rel}`);
     }
     const procSection = outsideFences(charter).match(/^## Processes\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
-    const managerPath = path.join(dir, 'manager.md');
-    const hasManager = existsSync(managerPath);
-    const manager = hasManager ? readFileSync(managerPath, 'utf8') : '';
-    if (hasManager) {
-      for (const rel of relativeLinks(manager)) {
-        if (HELD_MOVED_TRACKER_LINKS.has(`${repo}:${e.path}/manager.md -> ${rel}`)) continue;
-        if (!existsSync(path.resolve(dir, rel))) gaps.push(`${repo}:${e.path}/manager.md links missing ${rel}`);
-      }
-    }
-    if (!procSection) {
-      if (hasManager) gaps.push(`${repo}:${e.path}/README.md has manager.md without a ## Processes section`);
-      continue;
-    }
-    if (hasManager && !procSection[1].includes('(manager.md)')) {
-      gaps.push(`${repo}:${e.path}/README.md ## Processes does not link manager.md`);
-    }
+    if (!procSection) continue;
     const table = procSection[1].split(/^### /m)[0];
     const rows = [...table.matchAll(/^\| ([^|\n]+?) \|/gm)]
       .map(m => m[1].trim())
       .filter(cell => cell !== 'Process' && !/^-+$/.test(cell));
-    const where = hasManager ? 'manager.md ## headings' : 'README.md ### headings under ## Processes';
-    const headings = hasManager
-      ? [...outsideFences(manager).matchAll(/^## (.+)$/gm)].map(m => m[1].trim())
-      : [...procSection[1].matchAll(/^### (.+)$/gm)].map(m => m[1].trim());
+    const headings = [...procSection[1].matchAll(/^### (.+)$/gm)].map(m => m[1].trim());
     if (JSON.stringify(rows) !== JSON.stringify(headings)) {
-      gaps.push(`${repo}:${e.path} Processes rows ${JSON.stringify(rows)} != ${where} ${JSON.stringify(headings)}`);
+      gaps.push(`${repo}:${e.path} Processes rows ${JSON.stringify(rows)} != README.md ### headings under ## Processes ${JSON.stringify(headings)}`);
+    }
+  }
+  assert.deepEqual(gaps, []);
+});
+
+// A declared figure (programs[].figures) is a tab of the Program view drawn
+// from two CSVs of the declaring repository: its key does not shadow a
+// built-in tab, its icon is one the font carries, its nodes file has `id` and
+// `label` with every id once, and every edge joins two of those ids. With
+// `bands`, every node's `by` value is a declared band, and a `within` names
+// another node.
+test('every declared figure reads a nodes and an edges CSV whose edges join its nodes', () => {
+  const gaps = [], TABS = ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress'];
+  for (const { repo, root, e } of declarations()) {
+    for (const f of Array.isArray(e?.figures) ? e.figures : []) {
+      const id = `${repo}: ${e.name} figure ${f?.key}`;
+      if (!/^[a-z][a-z0-9-]*$/.test(f?.key || '') || TABS.includes(f.key)) gaps.push(`${id}: the key is not a free tab key`);
+      if (f.icon !== undefined && (!String(f.icon).startsWith('ph-') || (glyphs && !glyphs.has(f.icon)))) gaps.push(`${id}: icon ${f.icon} is not in the font`);
+      const read = (p, cols) => {
+        const file = path.join(root, String(p || ''));
+        if (!/\.csv$/.test(String(p)) || !existsSync(file)) { gaps.push(`${id}: ${p} is not a CSV on disk`); return []; }
+        const rows = parseCsv(readFileSync(file, 'utf8')), head = new Set(Object.keys(rows[0] || {}));
+        for (const c of cols) if (!head.has(c)) gaps.push(`${id}: ${p} has no column ${c}`);
+        return rows;
+      };
+      const nodes = read(f.nodes, ['id', 'label']), edges = read(f.edges, ['from', 'to']);
+      const ids = nodes.map(r => r.id), known = new Set(ids);
+      for (const k of ids.filter((k, i) => ids.indexOf(k) !== i)) gaps.push(`${id}: node ${k} is listed twice`);
+      for (const r of edges) for (const end of [r.from, r.to]) if (!known.has(end)) gaps.push(`${id}: an edge names ${end}, which ${f.nodes} does not`);
+      if (f.bands) {
+        const keys = new Set((f.bands.rows || []).map(b => b.key));
+        if (!f.bands.by || !keys.size) gaps.push(`${id}: bands need a column (by) and rows`);
+        for (const r of nodes) if (!keys.has(r[f.bands.by])) gaps.push(`${id}: node ${r.id} has ${f.bands.by} "${r[f.bands.by] ?? ''}", not a declared band`);
+      }
+      for (const r of nodes) if (r.within && (!known.has(r.within) || r.within === r.id)) gaps.push(`${id}: node ${r.id} is within ${r.within}, which is not another node`);
+      for (const r of nodes) {
+        const refs = [
+          ...(r.prompt ? [{ col: 'prompt', raw: r.prompt }] : []),
+          ...String(r.resources || '').split(';').map(s => s.trim()).filter(Boolean).map(raw => ({ col: 'resources', raw })),
+        ];
+        for (const { col, raw } of refs) {
+          const m = String(raw).trim().match(/^([\w.-]+\/[\w.-]+):(.+)$/);
+          if (!m) { gaps.push(`${id}: node ${r.id} ${col} "${raw}" is not owner/repo:path`); continue; }
+          const where = checkoutOf(m[1]);
+          if (where && !existsSync(path.join(where, m[2]))) gaps.push(`${id}: node ${r.id} ${col} points to missing ${raw}`);
+        }
+      }
     }
   }
   assert.deepEqual(gaps, []);

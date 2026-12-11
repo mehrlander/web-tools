@@ -12,7 +12,7 @@ The digest gathers, for that window:
 
   pull requests     opened or merged in web-tools and web-tools-private (gh api)
   tasks             tracker/tasks/*.md opened or closed, and their dated log lines
-  inquiries         tracker/inquiries/*.md opened or closed, and their dated log lines
+  inquiries         inquiries/*.md opened or closed, and their dated log lines
   user calls        user-calls/*.json filed (created) or answered (closed.at)
   notes             notes/notes.jsonl entries; a note about a program's README is a charter note
 
@@ -26,7 +26,10 @@ ATTRIBUTION to a program, from the `programs` in web-tools' and web-tools-privat
                     opening ask names that id (session records in web-tools-private
                     sessions/YYYY/MM/), as a commit's Claude-Session trailer, a task's
                     `session`, an inquiry's `lead`, or a user call's `session` short id;
-  a key             an inquiry's `program:`; a note author `claude/<program>-standing`.
+  a key             an inquiry's `program:`; a note author `claude/<program>-standing`;
+  a charter         a note's subject at an earlier address of the program's charter:
+                    under a folder `formerly` names, or in web-tools for a program
+                    declared in web-tools-private (watches.charters).
 An item may belong to several programs, or to none ("unattributed"). Each item
 lists the reasons it was attributed, so a reader can check the join.
 
@@ -143,7 +146,8 @@ def load_programs(hub, private=None):
                 pairs.append((repo, p['path'].rstrip('/') + '/'))
             out.append({'name': p['name'], 'label': p.get('label') or p['name'], 'emoji': p.get('emoji', ''),
                         'session': p.get('session', ''), 'paths': pairs, 'repo': repo,
-                        'charter': (p['path'].rstrip('/') + '/README.md') if p.get('path') else ''})
+                        'charter': (p['path'].rstrip('/') + '/README.md') if p.get('path') else '',
+                        'charters': watches.charters(p, repo)})
     return out
 
 
@@ -289,7 +293,7 @@ def short_text(s, n=220):
 
 
 def private_url(path):
-    return f'https://github.com/mehrlander/web-tools-private/blob/main/{path}'
+    return f'https://github.com/{PRIVATE}/blob/main/{path}'
 
 
 _JOINS = {}
@@ -316,8 +320,11 @@ def gather(w, hub, private, prs):
             add('pr-opened', pr['created_at'], pr['title'], pr['url'], hits, pr['repo'], ref=ref,
                 draft=pr.get('draft', False))
 
-    for folder, noun in (('tasks', 'task'), ('inquiries', 'inquiry')):
-        for f in sorted(glob.glob(os.path.join(private, 'tracker', folder, '*.md'))):
+    # Inquiries moved from tracker/inquiries/ to inquiries/ on 2026-12-09; the
+    # older folder is read only where the store has no inquiries/ yet.
+    inq = 'inquiries' if os.path.isdir(os.path.join(private, 'inquiries')) else os.path.join('tracker', 'inquiries')
+    for folder, noun in ((os.path.join('tracker', 'tasks'), 'task'), (inq, 'inquiry')):
+        for f in sorted(glob.glob(os.path.join(private, folder, '*.md'))):
             text = open(f).read()
             meta, rel = front(text), os.path.relpath(f, private)
             title = meta.get('title') or os.path.basename(f)
@@ -352,6 +359,9 @@ def gather(w, hub, private, prs):
 
     notes = os.path.join(private, 'notes', 'notes.jsonl')
     charters = {f"{p['repo']}:{p['charter']}": p['name'] for p in programs if p['charter']}
+    # A charter's earlier addresses (watches.charters): a former folder, or the
+    # repository its declaration moved from, which no watched path covers.
+    earlier = {a: p['name'] for p in programs for a in p['charters'] if a not in charters}
     for line in open(notes) if os.path.exists(notes) else []:
         try:
             n = json.loads(line)
@@ -362,9 +372,11 @@ def gather(w, hub, private, prs):
         about = str(n.get('about') or '')
         repo, _, path = about.partition(':')
         m = re.match(r'claude/([a-z0-9-]+)-standing$', str(n.get('author') or ''))
+        base = about.split('#')[0]
         hits = merge(at.paths([path], repo) if path else {}, at.key(m[1], 'author') if m else {},
+                     at.key(earlier.get(base, ''), f'charter {base}'),
                      at.sessions(SESSION_RE.findall(str(n.get('author') or ''))))
-        kind = 'charter-note' if about in charters else 'note'
+        kind = 'charter-note' if about in charters or about in earlier else 'note'
         add(kind, n['at'], about or '(no subject)', private_url('notes/notes.jsonl'), hits,
             'mehrlander/web-tools-private', author=n.get('author'), text=short_text(str(n.get('text') or '')), note=n.get('id'))
 
@@ -468,7 +480,7 @@ def write_index(private):
                 d = json.load(open(f))
             except ValueError:
                 continue
-            idx[kind].append({'label': d['window']['label'], 'path': os.path.relpath(f, private),
+            idx[kind].append({'label': d['window']['label'], 'path': os.path.relpath(f, private).replace(os.sep, '/'),
                               'generated': d.get('generated'),
                               'counts': {p: sum(c.values()) for p, c in d.get('counts', {}).items()}})
     with open(os.path.join(root, 'index.json'), 'w') as f:

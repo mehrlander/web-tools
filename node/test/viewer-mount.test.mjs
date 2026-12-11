@@ -326,7 +326,15 @@ test('a tap selects and the band reads the cell; rows, columns and ranges read a
     key('ArrowRight', { shiftKey: true }); key('ArrowDown', { shiftKey: true });
     assert.deepEqual(selected().sort(), ['A2', 'A3', 'B2', 'B3'], 'Shift grows the range');
     assert.ok(td('A2').hasAttribute('data-cur'), 'from the cell that stays active');
-    assert.equal(key('ArrowLeft', { ctrlKey: true }), false, 'Ctrl+arrow is not the sheet\'s');
+    assert.ok(root.hasAttribute('data-owns-arrows'), 'a selection says it holds the arrows, so a strip around it defers');
+    assert.equal(doc.activeElement, pane, 'and a press on a cell hands the pane the keys');
+    assert.equal(key('ArrowRight', { ctrlKey: true }), true, 'Ctrl+arrow is the sheet\'s');
+    assert.deepEqual(selected(), ['C2'], 'and jumps to the end of the filled run');
+    key('ArrowDown', { metaKey: true, shiftKey: true });
+    assert.deepEqual(selected().sort(), ['C2', 'C3'], 'Cmd+Shift+arrow grows the range to the edge');
+    key('ArrowUp', { ctrlKey: true });
+    assert.deepEqual(selected(), ['A1'], 'a filled merge is part of the run, and lands on its anchor');
+    assert.equal(key('ArrowLeft', { altKey: true }), false, 'Alt+arrow is not the sheet\'s');
 
     // The formulas toggle: the only computed cell is C3, and the tint is a
     // mark on the pane, so it outlives a redraw of the table inside it.
@@ -338,8 +346,24 @@ test('a tap selects and the band reads the cell; rows, columns and ranges read a
     assert.equal(text('at').hidden, true, 'a redraw clears the selection');
     assert.equal(heard.at(-1), null, 'and says so');
     assert.equal(key('ArrowRight'), false, 'with nothing selected, the arrows pass on to the deck');
+    assert.ok(!root.hasAttribute('data-owns-arrows'), 'and the claim is dropped');
     root.remove();
   } finally { Object.assign(kit, was); }
+});
+
+test('sheetEdge lands where Excel\'s Ctrl+arrow does', () => {
+  // A line of eight: filled at 1, 2, 3 and 6.
+  const on = new Set([1, 2, 3, 6]);
+  const edge = (i, d) => R.sheetEdge(8, i, d, (k) => on.has(k));
+  assert.equal(edge(1, 1), 3, 'inside a run, to its last filled cell');
+  assert.equal(edge(3, 1), 6, 'at a run\'s end, to the next filled cell');
+  assert.equal(edge(0, 1), 1, 'from an empty cell, to the first filled one');
+  assert.equal(edge(6, 1), 7, 'with nothing further, to the line\'s end');
+  assert.equal(edge(6, -1), 3, 'and the same backwards');
+  assert.equal(edge(2, -1), 1);
+  assert.equal(edge(1, -1), 0);
+  assert.equal(edge(7, 1), 7, 'at the end, a wall');
+  assert.equal(edge(0, -1), 0);
 });
 
 // ── links on the page render ─────────────────────────────────────────────────

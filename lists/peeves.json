@@ -755,8 +755,8 @@
     {
       "id": "P62",
       "text": "Links land on the item",
-      "note": "A link lands on the specific item it names, and its text says what that item is.",
-      "look_for": "a link that opens a tab or a document top instead of the item; the same generic link text repeated; a link whose text does not name its target",
+      "note": "A link lands on the specific item it names, and its text says what that item is (except bare citation glyphs under CONVERSATION.md).",
+      "look_for": "a link that opens a tab or a document top instead of the item; the same generic link text repeated; a link whose text does not name its target (excluding CONVERSATION.md bare citation glyphs)",
       "area": "page-design",
       "detector": "reader",
       "sessions": 5,

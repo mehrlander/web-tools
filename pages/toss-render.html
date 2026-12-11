@@ -1142,15 +1142,16 @@ document.addEventListener('click',function(e){
     // the mark's CustomEvent channel), since the failed write leaves nothing
     // anyone outside can read: the frame's location stays the bare blob: URL.
     // The renderer relays it one window up (relaySubjectRoute), where the app
-    // writes a framed full app's route into its own address. A hash-only
-    // write is not a route change and is not announced.
+    // writes a framed full app's route into its own address, pushing where
+    // the page pushed (`push`). A hash-only write is not a route change and is
+    // not announced.
     if (!top) prelude += '<script>(function(){var H=window.history;if(!H)return;' +
       'var rs=H.replaceState,ps=H.pushState;' +
-      'function ann(u){try{if(u==null||String(u).charAt(0)==="#"||parent===window)return;' +
-      'var t=new URL(String(u),document.baseURI);parent.__tossSubjectRoute={search:t.search,hash:t.hash};' +
+      'function ann(u,p){try{if(u==null||String(u).charAt(0)==="#"||parent===window)return;' +
+      'var t=new URL(String(u),document.baseURI);parent.__tossSubjectRoute={search:t.search,hash:t.hash,push:p};' +
       'parent.dispatchEvent(new parent.CustomEvent("toss-subject-route"))}catch(e){}}' +
-      'H.replaceState=function(){ann(arguments[2]);try{return rs.apply(H,arguments)}catch(e){}};' +
-      'H.pushState=function(){ann(arguments[2]);try{return ps.apply(H,arguments)}catch(e){}};' +
+      'H.replaceState=function(){ann(arguments[2],false);try{return rs.apply(H,arguments)}catch(e){}};' +
+      'H.pushState=function(){ann(arguments[2],true);try{return ps.apply(H,arguments)}catch(e){}};' +
       '})();<\/script>';
     else prelude += topHistoryShim();
     prelude += hashNavigationShim();
@@ -1775,20 +1776,37 @@ document.addEventListener('click',function(e){
   async function applyDataLook(fragment, loader, sequence, write) {
     const params = new URLSearchParams(fragment);
     if (!['show', 'tap', 'walkthrough', 'steps', 'intro', 'look'].some(key => params.get(key))) return;
-    for (const path of ['kits/land.js', 'kits/look.js']) await loader.load(path);
-    if (sequence !== dataSequence) return;
-    const steps = window.Look?.fromHash('#' + fragment);
-    if (!steps) return;
-    const moved = event => write('stop', String(event.detail.i + 1));
-    const stopped = () => write('stop', '');
-    window.addEventListener('look:step', moved);
-    window.addEventListener('look:stop', stopped);
-    dataLookOff = () => {
-      window.removeEventListener('look:step', moved);
-      window.removeEventListener('look:stop', stopped);
-    };
-    // The route owns its nested fragment; Look must not rewrite the source.
-    window.Look.start(steps, { from: Math.max(0, Number(params.get('stop') || 1) - 1), link: false });
+    try {
+      for (const path of ['kits/land.js', 'kits/look.js']) await loader.load(path);
+      if (sequence !== dataSequence) return;
+      const resolved = window.Look?.resolveHash
+        ? await window.Look.resolveHash('#' + fragment)
+        : { steps: window.Look?.fromHash('#' + fragment) };
+      if (sequence !== dataSequence) return;
+      if (!resolved?.steps?.length) throw new Error('The link holds no readable walkthrough steps.');
+      const moved = event => write('stop', String(event.detail.i + 1));
+      const stopped = () => write('stop', '');
+      window.addEventListener('look:step', moved);
+      window.addEventListener('look:stop', stopped);
+      dataLookOff = () => {
+        window.removeEventListener('look:step', moved);
+        window.removeEventListener('look:stop', stopped);
+      };
+      // The route owns its nested fragment; Look must not rewrite the source.
+      window.Look.start(resolved.steps, { from: Math.max(0, Number(params.get('stop') || 1) - 1), link: false, look: resolved.look, source: resolved.source });
+    } catch (error) {
+      if (sequence !== dataSequence) return;
+      const message = 'This walkthrough could not be opened: ' + (error?.message || String(error));
+      try {
+        if (window.Look?.start) { window.Look.start([{ miss: message }], { link: false }); return; }
+      } catch { /* equipment failed too: keep the file and show its status */ }
+      const notice = document.createElement('p');
+      notice.dataset.dataLookError = '';
+      notice.setAttribute('role', 'status');
+      notice.className = 'm-3 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-sm';
+      notice.textContent = message;
+      dataRoot.prepend(notice);
+    }
   }
 
   const dataRuntimes = new Map();
@@ -1806,7 +1824,9 @@ document.addEventListener('click',function(e){
         const at = refForIn(SELECTED, {}, DATA_VIEWER_REPO, full) || ref;
         return load.call(loader, 'https://raw.githubusercontent.com/' + DATA_VIEWER_REPO + '/' + at + '/' + full, opts);
       };
-      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
+      // kits/link-route.js again at the viewer's ref: entry.js booted main's, and
+      // the data view's Map link (mapLink, below) reads this ref's rule.
+      for (const path of ['kits/gz-payload.js', 'kits/url-params.js', 'kits/data-payload.js', 'kits/link-route.js', 'alpineComponents/viewer.js', 'alpineComponents/data-view.js']) await loader.load(path);
       return { loader, host: window.DataViewHost };
     })());
     return dataRuntimes.get(ref);
@@ -1866,6 +1886,18 @@ document.addEventListener('click',function(e){
       dataHost = runtime.host.mount(dataRoot, {
         src: address, text: options.text, gz, base: params.get('base') || '', item: params.get('item'), loader: runtime.loader,
         refFor: (repo, path) => refForIn(SELECTED, {}, repo, path),
+        // A file the app's Map holds links to its entry there, pinned or not:
+        // a pinned link keeps this page (kits/link-route.js, the document rule).
+        mapLink: spec => {
+          const search = window.LinkRoute?.mapSearch?.(spec.repo, spec.path, DATA_VIEWER_REPO);
+          if (!search) return null;
+          // Framed in the app, this page's location is about:srcdoc or a blob,
+          // so the app is found from the document's base, else the hosted one.
+          let href;
+          try { href = new URL('../app/' + search, document.baseURI).href; } catch (e) {}
+          if (!href || !/^https?:/.test(href)) href = 'https://mehrlander.github.io/web-tools/app/' + search;
+          return { href, label: window.LinkRoute.place(spec.path).label };
+        },
         onItem: stamp,
         onAddress: item => {
           fragment = window.UrlParams.withKey(fragment, 'item', item);
@@ -1885,7 +1917,7 @@ document.addEventListener('click',function(e){
         fragment = window.UrlParams.withKey(fragment, key, value);
         dataRequest.options.fragment = fragment;
         try { history.replaceState(null, '', location.pathname + location.search + routeHash()); } catch (e) {}
-      }).catch(() => {});
+      });
     } catch (e) {
       if (sequence === dataSequence) showEmpty('Could not read the file: ' + (e.message || e), /404|401|403/.test(String(e)));
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """inquiry_check.py: find related inquiry records and list where records disagree with GitHub.
 
-An inquiry record is a Markdown file in tracker/inquiries/ (the inquiries skill,
+An inquiry record is a Markdown file in inquiries/ (the inquiries skill,
 skills/inquiries/SKILL.md, states its format). This script reads those files and
 prints plain, sorted text, so two runs on the same tree and the same GitHub
 state print the same lines.
@@ -10,7 +10,8 @@ state print the same lines.
     inquiry_check.py state [--days N]         list each open record's problems
     inquiry_check.py state --offline          the same, without asking GitHub
     inquiry_check.py mint <slug>              print a new record id, <slug>-<6 random [a-z0-9]>
-    inquiry_check.py pending <session>        list the draft records whose lead is that session
+    inquiry_check.py pending <session>        list the drafts that session keeps and the Next: steps naming it
+    inquiry_check.py queue                    group open records' next steps by the actor each names
 
 A term with a "/" or a file extension is a path; a term of digits, optionally
 after "#", is a pull request number; anything else is a word. `related` scores a
@@ -27,21 +28,26 @@ section, and prints records with a score above 0, highest first.
              draft, merged, closed) disagrees with GitHub
   branch     a branch: value GitHub does not have, or whose pull request has
              merged or closed
-  link       a relative link to a record that is not in tracker/inquiries/
+  link       a relative link to a record that is not among the inquiry records
   reciprocal a record this one's Related names that never links back
   call       an open user call whose inquiry_record names this record, in
-             user-calls/ beside tracker/, that its Decisions section does not
+             user-calls/ beside inquiries/, that its Decisions section does not
              list by id
 --offline skips the pr and branch checks. After the open records, `state`
-lists each draft record with its lead and the date and age of its last log
+lists each draft record with its program and the date and age of its last log
 entry.
 
-`pending` takes a session id as `session_<id>`, `cse_<id>` or the bare `<id>`,
-and prints one line per draft record whose lead: is that session, for the
-inquiry-pending SessionStart hook. Exit status is 0 whatever it finds.
+A record's program: names a program in .web-tools.json; that program's
+`session`, its standing session, keeps the record. `pending` takes a session id
+as `session_<id>`, `cse_<id>` or the bare `<id>`, and prints one line per draft
+record whose program's standing session is that session, then one per open
+record whose current Next: names it: by id, or as "the <Program> standing
+session" for the program whose `session` it is. The inquiry-pending SessionStart
+hook prints the same set. Exit status is 0 whatever it finds.
 """
 import argparse
 import json
+import os
 import re
 import secrets
 import string
@@ -62,21 +68,65 @@ PATH = re.compile(r"`([\w./-]+/[\w.-]+)`|github\.com/mehrlander/[\w.-]+/blob/[^/
 DATE = re.compile(r"^- (\d{4}-\d{2}-\d{2})")
 
 
+def inquiry_dir(root):
+    """A store's inquiry folder: inquiries/ at its root, else tracker/inquiries/,
+    where records lived until the move out of tracker/ (2026-12-09)."""
+    root = Path(root)
+    new = root / "inquiries"
+    return new if new.is_dir() or not (root / "tracker" / "inquiries").is_dir() else root / "tracker" / "inquiries"
+
+
+def has_store(p):
+    return (p / "inquiries").is_dir() or (p / "tracker" / "inquiries").is_dir()
+
+
+def tracker_checkouts(root):
+    """Inquiry stores beside a checkout or under an estate, without walking its contents.
+
+    Git boundaries distinguish a container's main and worktrees/<task> from
+    folders with those names inside a checkout. Installed skills have no
+    dependency on the public repository's Python helpers.
+    """
+    root = Path(root).resolve()
+    boundary = next((p for p in (root, *root.parents) if (p / ".git").exists()), None)
+    estate = root
+    if boundary:
+        container = (boundary.parent.parent if boundary.parent.name == "worktrees"
+                     else boundary.parent if boundary.name == "main" else None)
+        if container and not any((p / ".git").exists() for p in (container, *container.parents)):
+            estate = container.parent
+        else:
+            estate = boundary.parent
+    # Select one private store by the estate's checkout order. Retained public
+    # trackers and independent legacy clones must not duplicate current work.
+    for parent in dict.fromkeys((estate, root.parent)):
+        private = parent / "web-tools-private"
+        choices = ([] if (private / ".git").exists() else [private / "main"])
+        choices.extend((parent / "web-tools-private-main", private))
+        for candidate in choices:
+            if has_store(candidate):
+                return [candidate.resolve()]
+    cands = [root]
+    try:
+        children = sorted(p for p in root.iterdir() if p.is_dir() and not p.is_symlink()
+                          and p.name not in ("_archive", "archive", "worktrees", "tracker")
+                          and not p.name.startswith(".workspace-migration-"))
+    except OSError:
+        children = []
+    for child in children:
+        if not (child / ".git").exists():
+            cands.append(child / "main")
+        cands.append(child)
+    return list(dict.fromkeys(p.resolve() for p in cands if has_store(p)))
+
+
 def root_dir(given):
     if given:
         return Path(given)
     r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     top = Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
-    if (top / "tracker" / "inquiries").is_dir():
-        return top
-    for cand in (
-        top.parent / "web-tools-private" / "main",
-        top.parent / "web-tools-private-main",
-        top.parent / "web-tools-private",
-    ):
-        if (cand / "tracker" / "inquiries").is_dir():
-            return cand
-    return top
+    found = tracker_checkouts(top)
+    return found[0] if found else top
 
 
 def parse(path):
@@ -122,7 +172,7 @@ def open_calls(root):
 
 
 def records(root):
-    d = root / "tracker" / "inquiries"
+    d = inquiry_dir(root)
     return [parse(p) for p in sorted(d.glob("*.md"))]
 
 
@@ -251,19 +301,168 @@ def last_logged(r, today):
     return None, None
 
 
-def drafts(recs, today, lead=None):
-    """Draft records, the longest unlogged first; with lead, only that session's."""
+def keeper(r, progs):
+    """The standing session of the record's program, or "" where none is declared."""
+    name = r["front"].get("program", "")
+    for p in progs or []:
+        if name and p.get("name") == name:
+            return str(p.get("session") or "")
+    return ""
+
+
+def drafts(recs, today, session=None, progs=None):
+    """Draft records, the longest unlogged first; with session, only those its program's
+    standing session keeps."""
     rows = []
     for r in recs:
         if r["front"].get("status") != "draft":
             continue
-        who = r["front"].get("lead", "")
-        if lead is not None and (not who or session_key(who) != session_key(lead)):
-            continue
+        if session is not None:
+            who = keeper(r, progs)
+            if not who or session_key(who) != session_key(session):
+                continue
         when, age = last_logged(r, today)
-        rows.append({"id": r["id"], "title": r["title"], "lead": who, "logged": when, "age": age})
+        rows.append({"id": r["id"], "title": r["title"], "program": r["front"].get("program", ""),
+                     "logged": when, "age": age})
     rows.sort(key=lambda x: (-(10**6 if x["age"] is None else x["age"]), x["id"]))
     return rows
+
+
+UNCHANGED = re.compile(r"^unchanged\b[^;:.]*[;:.,]?\s*", re.I)
+CONDITION = re.compile(r"^(?:then|until then|on take,|on a yes,|on \(?[a-z]\)?,)\s+", re.I)
+PROGRAMS = r"(Alignment|Content|Discovery|Domain|Search|Sessions|Testing)"
+ACTORS = [
+    (re.compile(r"^(?:the )?owner\b", re.I), lambda m, r: "the owner"),
+    (re.compile(r"^(?:the )?([A-Z][\w-]*) standing session\b"), lambda m, r: m.group(1) + " standing session"),
+    (re.compile(r"^(?:an? )?" + PROGRAMS + r"(?: worker)?\b"), lambda m, r: m.group(1) + " standing session"),
+    (re.compile(r"^the (?:name|record)\b", re.I), lambda m, r: "no one (a standing condition)"),
+    (re.compile(r"^questions?\b.*\bstay open\b", re.I), lambda m, r: "no one (a standing condition)"),
+    (re.compile(r"^(?:a|any|the) (?:worker|session)\b", re.I), lambda m, r: "any session"),
+]
+
+
+def next_step(r):
+    """The record's current Next: text, following "unchanged" back to the step it repeats."""
+    for line in reversed(r["log"]):
+        if "Next:" not in line:
+            continue
+        text = line.split("Next:", 1)[1].strip()
+        rest = UNCHANGED.sub("", text)
+        if rest == text:
+            return text
+        if rest and not re.match(r"^(?:from|as in) the entry above\.?$", rest, re.I):
+            return rest
+    return ""
+
+
+def steps(r, text):
+    """[(actor, step)] for each step a Next: text names, the actor read from the step's start."""
+    out = []
+    for step in [t.strip() for t in re.split(r";\s+|\.\s+(?=[A-Z])", text) if t.strip()] or ["(no Next:)"]:
+        step = CONDITION.sub("", step)
+        actor = "unnamed actor"
+        for rx, name in ACTORS:
+            m = rx.match(step)
+            if m:
+                actor = name(m, r); break
+        out.append((actor, step.rstrip(".")))
+    return out
+
+
+def queue(recs):
+    """{actor: [(record id, step)]} for open records, one row per step their Next: names."""
+    out = {}
+    for r in recs:
+        if r["front"].get("status") != "open":
+            continue
+        for actor, step in steps(r, next_step(r)):
+            out.setdefault(actor, []).append((r["id"], step))
+    return dict(sorted(out.items(), key=lambda kv: (-len(kv[1]), kv[0])))
+
+
+MARKETPLACE_PROGRAMS = Path("~/.claude/plugins/marketplaces/web-tools/.web-tools.json")
+SESSION_REF = re.compile(r"\b(?:session|cse)_([A-Za-z0-9]+)")
+
+
+def programs(environ=None, root=None):
+    """The first available program declarations, or [] where none can be read.
+    WEB_TOOLS_PROGRAMS is authoritative; otherwise prefer the canonical private
+    store, with record-root, public and plugin copies as legacy fallbacks."""
+    environ = environ if environ is not None else {}
+    given = environ.get("WEB_TOOLS_PROGRAMS")
+    paths = [Path(given).expanduser()] if given else [
+        *([Path(root) / ".web-tools.json"] if root else []),
+        Path(__file__).resolve().parent.parent.parent / ".web-tools.json",
+        MARKETPLACE_PROGRAMS.expanduser(),
+    ]
+    if not given:
+        base = root or environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()
+        # Programs moved to the private store. A stale plugin must not replace
+        # the current standing session with its older declaration.
+        paths = [repo / ".web-tools.json" for repo in tracker_checkouts(base)] + paths
+    for path in paths:
+        try:
+            found = json.loads(path.read_text(encoding="utf-8")).get("programs") or []
+        except (OSError, ValueError, AttributeError):
+            continue
+        found = [program for program in found if isinstance(program, dict)]
+        if found or given:
+            return found
+    return []
+
+
+def program_of(session, progs):
+    """The name of the program whose standing session is this session, or None."""
+    key = session_key(session)
+    for p in progs:
+        if key and session_key(str(p.get("session") or "")) == key and p.get("name"):
+            return str(p["name"])
+    return None
+
+
+def names_session(r, text, session, program=None):
+    """Whether a Next: text names the session: by id (session_, cse_, or a claude.ai/code
+    link), or as "the <Program> standing session" where the program is the session's."""
+    key = session_key(session)
+    if not key or not text:
+        return False
+    if key in SESSION_REF.findall(text):
+        return True
+    parts = steps(r, text)
+    if program:
+        name = re.escape(program)
+        if re.search(r"\b" + name + r" standing session\b", text, re.I):
+            return True
+        if any(re.match(r"(?:an? |the )?" + name + r"(?: worker)?\b", step, re.I) for _, step in parts):
+            return True
+    return False
+
+
+def shorten(text, n):
+    text = " ".join(text.split())
+    if len(text) <= n:
+        return text
+    cut = text[:n].rsplit(" ", 1)[0].rstrip(",;:")
+    return cut + "…"
+
+
+def nexts(recs, session, progs):
+    """Open records whose current Next: names the session, with each record's Goal and Next."""
+    program = program_of(session, progs)
+    rows = []
+    for r in recs:
+        if r["front"].get("status") != "open":
+            continue
+        text = next_step(r)
+        if names_session(r, text, session, program):
+            goal = re.sub(r"^Goal:\s*", "", r["goal"]).strip()
+            rows.append({"id": r["id"], "title": r["title"], "goal": goal, "next": text})
+    return rows
+
+
+def pending(recs, today, session, progs):
+    """What waits on the session: drafts its program keeps, then open records whose Next: names it."""
+    return {"drafts": drafts(recs, today, session=session, progs=progs), "next": nexts(recs, session, progs)}
 
 
 def age_text(row):
@@ -296,7 +495,7 @@ def state(recs, days, offline, today, calls=None):
         probs += heading_problems(r["order"])
         for target in sorted(links[r["id"]]):
             if target not in ids:
-                probs.append(f"link: {target}.md is not in tracker/inquiries/")
+                probs.append(f"link: {target}.md is not among the inquiry records")
             elif target in named[r["id"]] and r["id"] not in links[target]:
                 probs.append(f"reciprocal: {target} does not link back")
         listed = r["sections"].get("Decisions", "")
@@ -332,6 +531,7 @@ def main():
     s.add_argument("--offline", action="store_true"); s.add_argument("--today")
     s = sub.add_parser("mint"); s.add_argument("slug")
     s = sub.add_parser("pending"); s.add_argument("session"); s.add_argument("--today")
+    sub.add_parser("queue")
     a = ap.parse_args()
     root = root_dir(a.root)
     recs = records(root)
@@ -354,13 +554,24 @@ def main():
         if not rows:
             print("no record matches; check the terms, then consider opening one")
         return
-    today = date.fromisoformat(a.today) if a.today else date.today()
-    if a.cmd == "pending":
-        rows = drafts(recs, today, lead=a.session)
+    if a.cmd == "queue":
+        rows = queue(recs)
         if a.json:
             print(json.dumps(rows, indent=1)); return
-        for row in rows:
+        for actor, items in rows.items():
+            print(f"{actor} ({len(items)})")
+            for rid, step in items:
+                print(f"  {rid}: {step}")
+        return
+    today = date.fromisoformat(a.today) if a.today else date.today()
+    if a.cmd == "pending":
+        rows = pending(recs, today, a.session, programs(os.environ, root))
+        if a.json:
+            print(json.dumps(rows, indent=1)); return
+        for row in rows["drafts"]:
             print(f"{row['id']}: {row['title']} (draft, {age_text(row)})")
+        for row in rows["next"]:
+            print(f"{row['id']}: {row['title']} (open, Next: {row['next']})")
         return
     rep = state(recs, a.days, a.offline, today, open_calls(root))
     drafted = drafts(recs, today)
@@ -372,10 +583,10 @@ def main():
         print(rid)
         for p in probs:
             print("  " + p)
-    print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, sent to a lead and not yet taken up")
+    print(f"{len(drafted)} draft record{'' if len(drafted) == 1 else 's'}, not yet taken up by the program's standing session")
     for row in drafted:
         print(row["id"])
-        print(f"  lead: {row['lead'] or 'none'}; {age_text(row)}")
+        print(f"  program: {row['program'] or 'none'}; {age_text(row)}")
 
 
 if __name__ == "__main__":
