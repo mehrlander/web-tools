@@ -13,6 +13,11 @@ void Check(bool condition, string message) {
     if (!condition) throw new Exception(message);
     Console.WriteLine("PASS " + message); passed++;
 }
+if (args.Contains("--companion-navigation-only")) {
+    DesktopCompanionChecks.Run(Check);
+    Console.WriteLine($"{passed} focused Companion navigation checks passed.");
+    return;
+}
 if (args.Contains("--git-isolation-only")) {
     await GitIsolationChecks.Run(Check);
     Console.WriteLine($"{passed} focused Git environment checks passed.");
@@ -319,6 +324,7 @@ try {
     }
 }
 SessionChecks.Run(Check);
+DesktopCompanionChecks.Run(Check);
 WorkerProcessChecks.Run(Check);
 await CommandChecks.Run(Check);
 await GitIsolationChecks.Run(Check);

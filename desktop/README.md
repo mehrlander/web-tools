@@ -1,9 +1,7 @@
 # Web Tools Desktop
 
 A Windows desktop version of [Web Tools](https://mehrlander.github.io/web-tools/app/).
-The Web Tools tab loads the deployed app directly. The Now tab brings current
-assistant work, assistant errand queues and recent results together. An activity strip
-stays visible above either tab.
+The Web Tools tab loads the deployed app directly. The Now tab brings current assistant work, assistant errand queues and recent results together. The Companion tab opens the same interface served to the phone, including Usage, Errands, Files and Scripts. An activity strip stays visible above all three tabs.
 
 ## First version
 
@@ -45,6 +43,7 @@ npm run setup
 .\desktop\build.ps1
 .\desktop\run.ps1
 .\desktop\run.ps1 -Lenovo
+.\desktop\run.ps1 -Companion
 dotnet run --project .\desktop\Checks\DesktopChecks.csproj
 node .\desktop\Checks\ui-checks.mjs
 node .\desktop\Checks\phone-ui-checks.mjs
@@ -72,10 +71,13 @@ different folder, or launch with `--root C:\path\to\repositories`. The private
 checkout is its `web-tools-private` child. Window size and the Web Tools address
 persist under
 `%LOCALAPPDATA%\WebToolsDesktop\settings.json`. Browser storage lives beside
-that file. Ctrl+1 selects Web Tools; Ctrl+2 selects Now. The `--lenovo`
-launch option (with `--laptop` accepted as an alias) selects the Now tab.
-Alt+Left and Alt+Right navigate Web Tools history. A second launch focuses the
-existing window.
+that file.
+
+Ctrl+1 selects Web Tools; Ctrl+2 selects Now; Ctrl+3 selects Companion. Alt+Left and Alt+Right navigate the selected Web Tools or Companion tab's history.
+
+The `--lenovo` launch option (with `--laptop` accepted as an alias) selects Now; `--companion` selects Companion. A second launch focuses the existing window.
+
+The browser button opens Web Tools, or the selected Companion page at the configured private phone address.
 
 ## Reading activity
 
@@ -88,6 +90,10 @@ loading indicator appears only for a slow initial load or Web Tools navigation.
 Hover over Live to see scan and synchronization timings.
 
 ## Private phone view
+
+The phone interface's HTML, JavaScript and styles live in [`desktop/phone`](phone/), with shared presentation code in [`desktop/shared`](shared/). [`desktop/Companion/Program.cs`](Companion/Program.cs) serves the installed copies through `WebTools.Companion.exe`. Tailscale Serve forwards the phone's private HTTPS requests to that local service. The desktop's Companion tab loads the same service directly at `http://127.0.0.1:47831/`, so local access works without Tailscale. Each desktop tab retains its own navigation and reading position.
+
+The Companion tab supplies local authentication through the native request handler, without placing credentials in page scripts, links or diagnostics. The tab exposes the phone routes and leaves desktop-only snapshot and workspace-maintenance routes unavailable to the page.
 
 The assistant headers on phone and desktop have separate launch arrows for
 Codex, Antigravity and Claude Code. These work even when the assistant has no
