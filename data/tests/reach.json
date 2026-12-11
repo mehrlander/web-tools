@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "3c2921fc7186e9c32065312d126ed6b3e9524ced",
-    "head_sha": "3c2921fc7186e9c32065312d126ed6b3e9524ced",
+    "checkout_sha": "ae31fd6308689825fc02f31850cf04ccfd21fc64",
+    "head_sha": "ae31fd6308689825fc02f31850cf04ccfd21fc64",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-11T23:48:43.807Z",
+  "finished_at": "2026-12-11T23:50:39.925Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -19161,6 +19161,7 @@
         "desktop/Machine/WebTools.Desktop.Machine.csproj",
         "desktop/Machine/WorkspaceWriter.cs",
         "desktop/MachineChecks",
+        "desktop/MachineChecks/ActivityFetchRetryChecks.cs",
         "desktop/MachineChecks/FileRootsChecks.csproj",
         "desktop/MachineChecks/Program.cs",
         "desktop/README.md",
@@ -22634,6 +22635,7 @@
         "desktop/Machine/WebTools.Desktop.Machine.csproj",
         "desktop/Machine/WorkspaceWriter.cs",
         "desktop/MachineChecks",
+        "desktop/MachineChecks/ActivityFetchRetryChecks.cs",
         "desktop/MachineChecks/FileRootsChecks.csproj",
         "desktop/MachineChecks/Program.cs",
         "desktop/README.md",
@@ -31607,6 +31609,7 @@
         "desktop/Machine/UsageRunner.cs",
         "desktop/Machine/WebTools.Desktop.Machine.csproj",
         "desktop/Machine/WorkspaceWriter.cs",
+        "desktop/MachineChecks/ActivityFetchRetryChecks.cs",
         "desktop/MachineChecks/FileRootsChecks.csproj",
         "desktop/MachineChecks/Program.cs",
         "desktop/README.md",
@@ -37691,6 +37694,7 @@
         "desktop/Machine/UsageRunner.cs",
         "desktop/Machine/WebTools.Desktop.Machine.csproj",
         "desktop/Machine/WorkspaceWriter.cs",
+        "desktop/MachineChecks/ActivityFetchRetryChecks.cs",
         "desktop/MachineChecks/FileRootsChecks.csproj",
         "desktop/MachineChecks/Program.cs",
         "desktop/README.md",
