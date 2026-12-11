@@ -3,7 +3,7 @@
 // Map's Programs tab until 2026-11-18, and these checks moved with it from
 // map-research.test.mjs: the masthead, the tabs and which of them a program
 // gets, the count each carries as a badge, the charter's Areas table, the
-// commits joined by sha, the open tasks from board.csv, the notes on the
+// commits joined by sha, the open inquiries naming the program, the notes on the
 // charter, the measures drawn in their tab, and the signed-out read limits.
 // Also window.Programs, the one reading of a declaration that the Map's list,
 // this view and the shell's sidebar share, and the Areas tab drawn from the
@@ -18,7 +18,7 @@
 // commits matched by path, a row a week, in its top line. The views that display it open
 // from the masthead in the shell's anchored menu. On a wide pane the tiles stand
 // beside a side panel of the commits both reads found, by day and marked with
-// their areas, the open tasks and the notes; a picked tile narrows the commits
+// their areas, the open inquiries and the notes; a picked tile narrows the commits
 // and rides the address as &area=, and a commit and its tiles mark each other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,6 +29,11 @@ import { makeShell } from './shell.mjs';
 import { marked } from 'marked';
 
 const { window, problems } = makeWindow({ html: '<div id="program" x-data="program()"></div>' });
+// A declaration outside web-tools-private is ignored with one console warning
+// per repository (Programs.rows); the fixture holds some on purpose, so
+// those warnings are checked on their own and set aside here.
+const strayWarning = ([level, msg]) => level === 'warn' && /^Programs: \S+ declares programs/.test(msg);
+const unexpected = () => problems.filter(p => !strayWarning(p));
 const { default: Alpine } = await import('alpinejs/dist/module.esm.js');
 captureAlpineErrors(Alpine);
 window.Alpine = Alpine;
@@ -45,8 +50,11 @@ window.__app = Alpine.reactive({
 window.history.replaceState({}, '', '?view=program&program=surfacing&use=codex/program-preview');
 window.TOKEN = 'fixture-token';
 window.marked = marked;
-const hub = 'mehrlander/web-tools', home = 'mehrlander/home';
+// Every program is declared in web-tools-private (Programs.HOME); the site's
+// own manifest declares none.
+const hub = 'mehrlander/web-tools-private', site = 'mehrlander/web-tools', home = 'mehrlander/home';
 const manifests = {
+  [site]: { tracker: 'tracker/board.md' },
   [hub]: { tracker: 'tracker/board.md',
     programs: [{ name: 'surfacing', label: 'Surfacing', icon: 'ph-megaphone', path: 'programs/surfacing',
       scope: 'replies and render links', governs: ['docs/CONVERSATION.md', 'python/showing.py'],
@@ -59,7 +67,7 @@ const manifests = {
           { kind: 'gallery', registry: 'docs/showing-mechanisms.csv', label: 'label', glyph: 'glyph' },
           { kind: 'breakdown', registry: 'docs/harness.csv', by: 'invocation', split: ':', only: ['hook', 'ci', 'git'] },
           { kind: 'gallery', registry: 'docs/docs.csv', where: { path: '^docs/envelopes/(?!README)' }, label: 'path' },
-          { kind: 'gallery', registry: 'pages/pages.csv', label: 'label', thumb: 'thumb', href: 'href' },
+          { kind: 'gallery', registry: 'pages/pages.csv', label: 'label', thumb: 'thumb', href: 'href', repo: site },
           { kind: 'views', views: ['?view=waiting'] }] },
         { name: 'Resources', icon: 'ph-toolbox', panels: [
           { kind: 'groups', registry: 'skills/manifest.csv', by: 'group', label: 'name', text: 'description', file: 'skills/{name}/SKILL.md',
@@ -92,12 +100,12 @@ const commits = {
   'docs/a0.md': Array.from({ length: 130 }, (_, i) => commit('b' + String(i).padStart(9, '0'), ago(1 + i % 20), 'Busy ' + i)),
 };
 const charterAbout = hub + ':programs/surfacing/README.md';
-// A charter whose Areas table the page lists: links resolve from the charter's
+// A charter whose Plots table the page lists: links resolve from the charter's
 // folder, code stays code, and the table under Measures is not read.
-// Its Measures table attaches a row by the area's exact name, and a measure by
+// Its Measures table attaches a row by the plot's exact name, and a measure by
 // the file its Measure cell names.
-const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Areas', '',
-  '| Area | Covers |', '| --- | --- |',
+const charterMd = ['# Surfacing', '', 'The charter, *rendered*.', '', '## Plots', '',
+  '| Plot | Covers |', '| --- | --- |',
   '| Reply | what a reply hands over, in [`CONVERSATION.md`](../../docs/CONVERSATION.md), counted in [`portable.csv`](../../docs/portable.csv) and framed in [`portable.md`](../../docs/portable.md) |',
   '| Showing | the link, from `showing.py` and the [Map](https://example.com/?view=map) |',
   '| Forms | the forms in [`docs/forms/`](../../docs/forms/) and the [envelopes](../../docs/envelopes/README.md "Envelopes"), again [here](../../docs/forms/) |',
@@ -153,10 +161,15 @@ const csvs = {
   'docs/context-sources.csv': 'id,arrives\n' + ['hook', 'hook', 'hook', 'instructions', 'install', 'message', 'none', 'settings', 'skill', 'tool']
     .map((a, i) => 's' + i + ',' + a).join('\n') + '\n',
 };
+// The inquiry store's records: two of surfacing's open or draft, one closed,
+// one another program's.
+const inq = (id, title, status, program) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n\n# ${title}\n`;
+const inquiries = { 'a.md': inq('a', 'A', 'draft', 'surfacing'), 'b.md': inq('b', 'B', 'closed', 'surfacing'),
+  'c.md': inq('c', 'C', 'open', 'app'), 'e.md': inq('e', 'Draft the page', 'open', 'surfacing') };
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
-  static refFor(repo){ return repo === hub ? 'codex/program-preview' : 'main'; }
+  static refFor(repo){ return repo === hub || repo === site ? 'codex/program-preview' : 'main'; }
   constructor(opts){ this.opts = opts; }
   static toBase64(t){ return Buffer.from(t, 'utf8').toString('base64'); }
   async req(url, init){
@@ -176,12 +189,16 @@ window.GH = class {
     }
     return [];
   }
+  async ls(dir){
+    if (dir === 'inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
+      return Object.keys(inquiries).map(name => ({ type: 'file', name }));
+    const e = new Error('Not found'); e.status = 404; throw e;
+  }
   async get(file, opts){
     asked.push({ ...this.opts, file, cache: opts?.cache });
+    if (file.startsWith('inquiries/') && this.opts.repo === 'mehrlander/web-tools-private' && inquiries[file.slice(10)])
+      return { text: inquiries[file.slice(10)] };
     if (file === '.web-tools.json') return { text: JSON.stringify(manifests[this.opts.repo]) };
-    if (file === 'tracker/board.csv' && this.opts.repo === hub)
-      return { text: 'id,title,status,project,href\na,A,backlog,surfacing,tasks/a.md\nb,B,done,surfacing,tasks/b.md\n'
-        + 'c,C,in-progress,app,tasks/c.md\ne,Draft the page,in-progress,surfacing,tasks/e.md\n' };
     if (file === 'programs/surfacing/README.md') return { text: charterMd };
     if (csvs[file]) return { text: csvs[file] };
     if (file === 'programs/plain/README.md') return { text: '# Plain\n\nA charter with [no areas](../../docs/APP.md).\n\n## Measures\n\n| A | B |\n| --- | --- |\n| x | y |\n' };
@@ -191,13 +208,14 @@ window.GH = class {
     if (file.startsWith('progress/') && this.opts.repo === 'mehrlander/web-tools-private' && progressFiles[file])
       return { text: JSON.stringify(progressFiles[file]) };
     if (file === 'programs/marked/icon.svg') return { text: '<svg viewBox="0 0 32 32"><title>x</title><path fill="#0891b2" d="M0 0h32v32H0z"/></svg>' };
+    // A charter not yet recut to plots: its Areas table stands in.
     if (file === 'programs/wide/README.md') return { text: ['## Areas', '', '| Area | Covers |', '| --- | --- |',
       ...Array.from({ length: 5 }, (_, i) => `| A${i} | [one](../../docs/a${i}.md) and [two](../../docs/b${i}.md) |`)].join('\n') };
     const e = new Error('Not found'); e.status = 404; throw e;
   }
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/vanilla-bundle.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/inquiry-records.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
@@ -215,13 +233,14 @@ async function settled(){
 }
 await settled();
 
-test('Programs reads every named declaration, the hub first, as the list, the view and the sidebar do', () => {
+test('Programs reads every named declaration in web-tools-private alone, as the list, the view and the sidebar do', () => {
   const rows = window.Programs.rows([
     { repo: home, ref: 'main', config: manifests[home] },
     { repo: hub, ref: 'x', config: manifests[hub] },
     { repo: 'mehrlander/none', config: null },
   ]);
-  assert.deepEqual(rows.map(p => p.key), [hub + ':surfacing', hub + ':plain', home + ':budget'], 'a program without a name is not a row');
+  assert.deepEqual(rows.map(p => p.key), [hub + ':surfacing', hub + ':plain'],
+    'a program without a name is not a row, and another repository\'s declarations are not read');
   const p = rows[0];
   assert.equal(p.charter, 'programs/surfacing/README.md');
   assert.equal(p.path, 'programs/surfacing');
@@ -237,38 +256,39 @@ test('Programs reads every named declaration, the hub first, as the list, the vi
 });
 
 test('a program declared in web-tools-private keeps the talk at its charter\'s old web-tools address and its former folder', () => {
-  const priv = 'mehrlander/web-tools-private';
+  const priv = hub, old = site;
   const [p] = window.Programs.rows([{ repo: priv, ref: 'main', config: { programs: [
-    { name: 'sessions', path: 'programs/sessions', formerly: ['programs/surfacing/'], repo: hub }] } }]);
+    { name: 'sessions', path: 'programs/sessions', formerly: ['programs/surfacing/'], repo: old }] } }]);
   assert.deepEqual([...p.charters], [priv + ':programs/sessions/README.md', priv + ':programs/surfacing/README.md',
-    hub + ':programs/sessions/README.md', hub + ':programs/surfacing/README.md']);
+    old + ':programs/sessions/README.md', old + ':programs/surfacing/README.md']);
   assert.equal(data.charterAbout(p), priv + ':programs/sessions/README.md', 'a new note goes to the current address');
   const at = d => '2026-11-0' + d + 'T10:00:00Z';
   const shaped = data.shapeNotes(p, [
-    { id: 'a', at: at(1), author: 'owner', about: hub + ':programs/sessions/README.md', text: 'The old address' },
-    { id: 'b', at: at(2), author: 'owner', about: hub + ':programs/surfacing/README.md#scope', text: 'A former folder, at a section' },
+    { id: 'a', at: at(1), author: 'owner', about: old + ':programs/sessions/README.md', text: 'The old address' },
+    { id: 'b', at: at(2), author: 'owner', about: old + ':programs/surfacing/README.md#scope', text: 'A former folder, at a section' },
     { id: 'c', at: at(3), author: 'owner', about: priv + ':programs/sessions/README.md', text: 'The current address' },
-    { id: 'd', at: at(4), author: 'owner', about: hub + ':programs/sessions/README.mdx', text: 'Not the charter' },
-    { id: 'e', at: at(5), author: 'owner', about: hub + ':programs/testing/README.md', text: 'Another program' },
+    { id: 'd', at: at(4), author: 'owner', about: old + ':programs/sessions/README.mdx', text: 'Not the charter' },
+    { id: 'e', at: at(5), author: 'owner', about: old + ':programs/testing/README.md', text: 'Another program' },
   ]);
   assert.deepEqual([...shaped.rows].map(t => [t.id, t.fragment]), [['c', ''], ['b', 'scope'], ['a', '']]);
-  const [own] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 's', path: 'programs/s' }] } }]);
-  assert.deepEqual([...own.charters], [hub + ':programs/s/README.md'], 'a program declared in web-tools has no earlier address');
+  assert.deepEqual(window.Programs.rows([{ repo: old, config: { programs: [{ name: 's', path: 'programs/s' }] } }]), [],
+    'a declaration in web-tools is not read');
 });
 
-test('the hub is read at the selected revision, and the page opens on its masthead and Areas', async () => {
-  assert.deepEqual(problems, []);
+test('the hub is read at the selected revision, and the page opens on its masthead and Plots', async () => {
+  assert.deepEqual(unexpected(), []);
   assert.ok(asked.some(a => a.repo === hub && a.file === '.web-tools.json' && a.ref === 'codex/program-preview' && a.cache === 'no-store'));
   const page = el.querySelector('[data-program-page]');
   assert.equal(page.dataset.program, 'surfacing');
   assert.equal(page.querySelector('h1').textContent, 'Surfacing');
   assert.ok(page.querySelector('[data-program-charter-open]'), 'the charter opens from beside the name');
-  assert.equal(page.querySelector('[data-program-repo]').textContent, hub);
+  assert.equal(page.querySelector('[data-program-repo]'), null, 'the masthead does not repeat the declaring repository');
   assert.equal(page.querySelector('[data-program-scope]'), null, 'the scope is the Map list\'s, not repeated over the tiles');
   assert.doesNotMatch(page.querySelector('[data-program-body]').textContent, /replies and render links/);
   assert.deepEqual([...page.querySelectorAll('[data-program-tab]')].map(b => b.dataset.programTab),
     ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress']);
-  assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Areas');
+  assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Plots');
+  assert.match(page.querySelector('[data-program-tab="areas"]').textContent, /Plots/, 'the first tab is labelled Plots');
   assert.ok(shown('[data-program-areas]'));
   for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-talk]'])
     assert.equal(shown(sel), false, sel + ' waits for its tab');
@@ -276,7 +296,7 @@ test('the hub is read at the selected revision, and the page opens on its masthe
 
   const areas = [...page.querySelectorAll('[data-program-area]')];
   assert.deepEqual(areas.map(r => r.dataset.area), ['Reply', 'Showing', 'Forms', 'Resources'],
-    'the rows of the table under Areas only; a declared area the charter lacks gets no tile');
+    'the rows of the table under Plots only; a declared area the charter lacks gets no tile');
   assert.equal(page.querySelector('[data-part="summary"]'), null, 'what an area covers is not printed on its tile');
   // It opens from the icon beside the name, as the charter writes it.
   areas[0].querySelector('[data-area-covers]').click(); await tick(3);
@@ -573,7 +593,7 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.deepEqual(chips.map(c => c.textContent), ['approval', 'audit'], 'README left out by its pattern');
   const thumbs = [...galleries[2].querySelectorAll('[data-gallery-item]')];
   assert.equal(thumbs.length, 2, 'a tile one column wide shows one row of two');
-  assert.equal(thumbs[0].querySelector('img').getAttribute('src'), 'https://raw.githubusercontent.com/' + hub + '/codex/program-preview/pages/thumbs/p0.png');
+  assert.equal(thumbs[0].querySelector('img').getAttribute('src'), 'https://raw.githubusercontent.com/' + site + '/main/pages/thumbs/p0.png');
   assert.equal(thumbs[0].getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/p0.html');
   assert.equal(galleries[2].querySelector('[data-gallery-more]').textContent, '+3');
   assert.deepEqual([...tile('Showing').querySelectorAll('[data-area-view]')].map(a => a.textContent.trim()), ['Waiting']);
@@ -654,7 +674,7 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.equal(page.querySelector('[data-program-areas-read]').style.display, 'none', 'every linked path read');
   assert.ok(asked.some(a => a.file === 'docs/portable.csv' && a.ref === 'codex/program-preview'), 'a registry is read at the selected revision');
   assert.equal(asked.filter(a => a.file === 'docs/harness.csv').length, 1, 'once, however many panels read it');
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('a run of groups panels draws one row of chips that open their rows, and a folded breakdown one line that opens its groups', async () => {
@@ -726,7 +746,7 @@ test('a run of groups panels draws one row of chips that open their rows, and a 
     'every group, where a drawn breakdown sums past six');
   assert.ok(tip.querySelector('i.ph-lightning'), 'a group\'s icon beside its label');
   data.closeChartTip(); await tick();
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('Programs joins commits read under several sets of paths by sha, by local day, with the areas each touched', () => {
@@ -753,7 +773,7 @@ test('Programs joins commits read under several sets of paths by sha, by local d
   assert.deepEqual([none.days.length, none.count], [0, 0]);
 });
 
-test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open tasks and the notes', async () => {
+test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open inquiries and the notes', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   for (let i = 0; i < 30 && Object.values(data.registries).some(r => r.state === 'loading'); i++) await tick();
   await frame();
@@ -776,7 +796,7 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   rail.querySelector('[data-rail-tab="tasks"]').click(); await frame();
   assert.equal(window.__app.programTab, 'tasks');
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the tasks and talk leave');
+  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the inquiries and talk leave');
   assert.ok(['[data-rail-tasks]', '[data-rail-talk]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
 
   // The commits: both reads joined over the heat grids' four weeks, a day a
@@ -817,12 +837,12 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(file.getAttribute('x-blob'), 'peek(p, c.paths[0])', 'which peeks that file');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
-  // The tasks, in progress first, and the talk threads on the charter, as their tabs list them.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['in-progress Draft the page', 'backlog A']);
+  // The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open Draft the page', 'draft A']);
   assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
   assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('beside the panel a tile picks its area, which narrows the commits under a chip that clears it, and a commit and its tiles mark each other', async () => {
@@ -857,7 +877,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
     'its commits, as its heat grid counts them');
   assert.ok([...rail.querySelectorAll('[data-rail-commit]')].every(r => r.dataset.areas.split('|').includes('Forms')));
   assert.equal(rail.querySelector('[data-rail-head] .tabular-nums').textContent, String(forms3.count));
-  assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the tasks name no file, so they stay whole');
+  assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the inquiries name no file, so they stay whole');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'and so do the talk threads');
 
   rail.querySelector('[data-rail-clear]').click(); await frame();
@@ -889,7 +909,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
   forms.dispatchEvent(new window.Event('mouseleave')); await frame();
   assert.equal(rail.querySelectorAll('[data-rail-commit][data-hot]').length, 0);
   data.railOn = false; await frame();
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('a picked area rides the address on the Areas tab: a link reopens it, Back clears it, and a tab or another program leaves it', async () => {
@@ -936,7 +956,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
     const n = b.querySelector('[data-program-badge]');
     return [b.dataset.programTab, n && n.style.display !== 'none' ? n.textContent.trim() : null];
   }));
-  assert.equal(badges.tasks, '2', 'the open tasks');
+  assert.equal(badges.tasks, '2', 'the open inquiries');
   assert.equal(badges.changes, data.recent(p) ? String(data.recent(p)) : null, 'the commits of the last fortnight, none drawn at nought');
   assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
@@ -965,9 +985,10 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.ok(shown('[data-program-tasks]'));
   assert.equal(shown('[data-program-commits]'), false);
   const tasks = [...page.querySelectorAll('[data-program-task]')];
-  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, in progress first');
-  assert.deepEqual(tasks.map(t => t.dataset.status), ['in-progress', 'backlog']);
-  assert.deepEqual([...data.taskRows(p).map(t => t.path)], ['tracker/tasks/e.md', 'tracker/tasks/a.md']);
+  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, open first');
+  assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
+  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.md'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
+  assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'), '?view=inquiries');
 
   page.querySelector('[data-program-tab="talk"]').click(); await frame();
   assert.ok(shown('[data-program-talk]'));
@@ -998,16 +1019,16 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
 
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
   assert.equal(window.__app.programTab, '', 'Areas is the first tab, so the address leaves it out');
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
-test('a charter without an Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
+test('a charter without a Plots or Areas table gives its first paragraph, and a tab a program lacks falls back', async () => {
   const plain = data.rows.find(p => p.name === 'plain');
   await data.loadCharter(plain);
   const c = data.charterOf(plain);
   assert.equal(c.state, 'ok');
   assert.deepEqual([...c.areas], [], 'a table under another heading is not the areas');
-  assert.match(c.lead, /^A charter with <a href="https:\/\/github\.com\/mehrlander\/web-tools\/blob\/codex\/program-preview\/docs\/APP\.md"/);
+  assert.match(c.lead, /^A charter with <a href="https:\/\/github\.com\/mehrlander\/web-tools-private\/blob\/codex\/program-preview\/docs\/APP\.md"/);
   assert.equal([...data.tabs({ ...plain, charter: '' }).map(t => t.k)].includes('areas'), false,
     'a program without a charter has no Areas tab');
   assert.equal([...data.tabs(plain).map(t => t.k)].includes('measures'), false, 'nor Measures without measures');
@@ -1021,15 +1042,12 @@ test('signed in, the estate repositories add their programs, except a hidden one
     'mehrlander/outside': manifests['mehrlander/outside'], [hub]: { programs: [{ name: 'stale', label: 'Stale' }] } };
   window.__app.estateHidden = ['mehrlander/hidden'];
   await tick(3);
-  assert.deepEqual([...data.rows.map(p => p.key)], [hub + ':surfacing', hub + ':plain', home + ':budget'],
-    'the hub at its selected revision, not the cache\'s copy');
+  assert.deepEqual([...data.rows.map(p => p.key)], [hub + ':surfacing', hub + ':plain'],
+    'web-tools-private at its selected revision, not the cache\'s copy, and no other repository\'s declarations');
   window.__app.programName = 'budget';
   await frame();
-  assert.equal(el.querySelector('[data-program-page]').dataset.program, 'budget');
-  window.__app.programName = 'nothing';
-  await frame();
   assert.equal(el.querySelector('[data-program-page]'), null);
-  assert.ok(shown('[data-program-missing]'), 'a name no repository declares says so');
+  assert.ok(shown('[data-program-missing]'), 'a name web-tools-private does not declare says so, though another repository does');
   window.__app.programName = 'surfacing';
   window.__app.estateConfigs = {}; window.__app.estateHidden = [];
   await settled();
@@ -1044,13 +1062,13 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
   window.TOKEN = ''; window.__app._authState = 'public';
   try {
     await settled();
-    const p = data.page;
-    assert.ok(p, 'the hub program stays');
+    assert.equal(data.page, null, 'signed out, web-tools-private\'s declarations are not read');
+    // The page's reads, driven on the row web-tools-private declares.
+    const p = window.Programs.rows([{ repo: hub, ref: 'codex/program-preview', config: manifests[hub] }])[0];
+    data.loadCommits(p, true);
     for (let i = 0; i < 30 && !(data.commitsOf(p).state === 'ok' && data.commitsOf(p).authed === false); i++) await tick();
     assert.equal(data.commitsOf(p).authed, false, 'a sign-out reads the changes again, unauthenticated');
-    await frame();
-    assert.equal(el.querySelector('[data-program-talk]').style.display, 'none');
-    assert.equal(el.querySelector('[data-program-tab="talk"]'), null, 'signed out, no Talk tab');
+    assert.equal(data.tabs(p).some(t => t.k === 'talk'), false, 'signed out, no Talk tab');
     assert.equal(data.tabCount(p, 'talk'), 0, 'nor a count of threads');
     const big = { ...p, key: 'x:big', watches: Array.from({ length: 12 }, (_, i) => ({ repo: p.repo, path: 'docs/f' + i + '.md' })) };
     await data.loadCommits(big);
@@ -1068,9 +1086,13 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     assert.equal(data.areaDays(wide, areas[0]).count, 130, 'a busy file read past its first page');
     assert.ok(asked.some(a => a.file.includes('path=docs%2Fa0.md') && a.file.includes('&page=2')));
     assert.equal(data.areaDays(wide, areas[4]), null, 'one whose links were not is unread, not quiet');
-    for (let i = 0; i < 20 && Object.values(data.registries).some(r => r.state === 'loading' || r.authed); i++) await tick();
-    assert.ok(fetched.includes('https://raw.githubusercontent.com/' + hub + '/codex/program-preview/docs/portable.csv'));
-    assert.equal(data.regOf(p, 'docs/portable.csv').state, 'ok');
+    // A registry in web-tools-private is locked signed out; one in web-tools
+    // comes from raw.githubusercontent.
+    await data.readRegistry(p, 'docs/portable.csv', true);
+    assert.equal(data.regOf(p, 'docs/portable.csv').state, 'locked', 'a private registry needs a token');
+    await data.readRegistry(p, 'docs/portable.csv', true, site);
+    assert.ok(fetched.includes('https://raw.githubusercontent.com/' + site + '/main/docs/portable.csv'));
+    assert.equal(data.regOf(p, 'docs/portable.csv', site).state, 'ok');
     assert.equal(data.galleryOf(p, { source: 'repos' }).state, 'locked', 'the estate\'s repositories need a token');
     assert.equal(data.galleryOf(p, { source: 'research', repo: 'owner/unread' }).state, 'locked', 'another repository\'s research needs a token');
   } finally {
@@ -1078,7 +1100,7 @@ test("signed out, a program's page reads fewer paths and leaves out the notes", 
     window.TOKEN = 'fixture-token'; window.__app._authState = 'auth';
     await settled();
   }
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('Progress shows this program\'s items in the latest day\'s digest by kind, and a week or an earlier day on request', async () => {
@@ -1105,7 +1127,7 @@ test('Progress shows this program\'s items in the latest day\'s digest by kind, 
   data.pickProgress('weekly');
   assert.equal(data.progress.label, '2026-W49', 'a week opens on the latest');
   window.__app.programTab = ''; await frame();
-  assert.deepEqual(problems, []);
+  assert.deepEqual(unexpected(), []);
 });
 
 test('Talk posts a topic and a reply through the notes kit, and a write race keeps the other writer\'s note', async () => {
@@ -1114,7 +1136,7 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   page.querySelector('[data-talk-new]').click(); await frame();
   const form = page.querySelector('[data-talk-compose="new"]');
   assert.ok(form, 'New topic opens a composer');
-  assert.deepEqual([...form.querySelectorAll('option')].map(o => o.value), ['', 'areas', 'measures'], 'the whole charter, or a section of it');
+  assert.deepEqual([...form.querySelectorAll('option')].map(o => o.value), ['', 'plots', 'measures'], 'the whole charter, or a section of it');
   data.compose.text = 'Should this charter count page load?'; data.compose.section = 'measures';
   // Another writer appends after this one reads and before it writes.
   store.race = JSON.stringify({ id: 'nrace', at: '2026-11-08T10:00:00Z', author: 'claude:other', about: hub + ':docs/APP.md', text: 'Elsewhere' });
@@ -1144,7 +1166,7 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   await frame();
 });
 
-test('a cross-repo tracker and a panel repo read from the named repository', async () => {
+test('a panel repo reads from the named repository', async () => {
   const cross = {
     key: hub + ':cross', repo: hub, ref: 'codex/program-preview', name: 'surfacing', label: 'Cross',
     root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'example/private-repo:tracker/board.md' },
@@ -1160,14 +1182,10 @@ test('a cross-repo tracker and a panel repo read from the named repository', asy
     return origGet.call(this, file, opts);
   };
   try {
-    assert.equal(data.trackerUrl(cross), 'https://github.com/example/private-repo/blob/main/tracker/board.md');
     await data.loadPanels(cross, true);
     await tick(3);
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).state, 'ok');
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).total, 1);
-    data.boardOf(cross);
-    await tick(3);
-    assert.deepEqual(JSON.parse(JSON.stringify(data.taskRows(cross).map(t => [t.repo, t.path]))), [['example/private-repo', 'tracker/tasks/x.md']]);
   } finally {
     window.GH.prototype.get = origGet;
   }
@@ -1200,7 +1218,7 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
 // A figure tab (programs[].figures): parsed with the declaration, a tab of its
 // own after Measures, and its rows read as Diagram.flow takes them.
 test('a declared figure is a tab, and its rows become a flow with owners, tones and dashes', () => {
-  const [p] = window.Programs.rows([{ repo: 'mehrlander/x', config: { programs: [{ name: 'x', path: 'programs/x', icon: 'ph-gauge', figures: [
+  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', icon: 'ph-gauge', figures: [
     { key: 'gemini', label: 'Gemini', nodes: 'programs/x/jobs.csv', edges: 'programs/x/edges.csv', caption: 'One line.' },
     { key: 'areas', nodes: 'a.csv', edges: 'b.csv' }, { key: 'bad', nodes: '../up.csv', edges: 'b.csv' }] }] } }]);
   assert.deepEqual(p.figures.map(f => [f.key, f.label, f.icon]), [['gemini', 'Gemini', 'ph-flow-arrow']], 'a built-in key and a climbing path are dropped');
@@ -1212,4 +1230,66 @@ test('a declared figure is a tab, and its rows become a flow with owners, tones 
   assert.deepEqual(f.nodes.map(n => [n.key, n.sub, n.tone, n.lines.join('|')]),
     [['a', 'a.py', 'ghost', 'by hand'], ['b', 'b.py', 'primary', 'Owner: Discovery']], 'the owner is named only where it is another program');
   assert.equal(JSON.stringify(f.edges), JSON.stringify([{ from: 'a', to: 'b', dashed: true }]));
+});
+
+test('a program declared outside web-tools-private is ignored with one console warning per repository', () => {
+  const warned = problems.filter(strayWarning).map(([, msg]) => msg.split(' ')[1]);
+  assert.ok(warned.length > 0, 'the fixture\'s stray declarations are warned about');
+  assert.deepEqual([...new Set(warned)].sort(), ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].filter(r => warned.includes(r)).sort());
+  const before = problems.length;
+  window.Programs.rows([{ repo: 'mehrlander/home', config: { programs: [{ name: 'again' }] } }]);
+  assert.equal(problems.length, before, 'a repository already warned about is not warned about again');
+  assert.ok(warned.every(r => ['mehrlander/web-tools', 'mehrlander/home', 'mehrlander/hidden', 'mehrlander/outside'].includes(r)), 'only repositories other than web-tools-private');
+});
+
+// A figure's bands: parsed from the declaration, and with them each node
+// takes its band from the named column and its host from `within`.
+test('a figure with bands passes each node its band and host', () => {
+  const [p] = window.Programs.rows([{ repo: hub, config: { programs: [{ name: 'x', path: 'programs/x', figures: [
+    { key: 'gemini', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }, { label: 'no key' }] } },
+    { key: 'plain', nodes: 'j.csv', edges: 'e.csv', bands: { by: 'Bad Col', rows: [{ key: 'turn' }] } }] }] } }]);
+  assert.equal(JSON.stringify(p.figures.map(f => f.bands)), JSON.stringify([{ by: 'level', rows: [{ key: 'turn', label: 'One turn', note: 'n' }] }, null]), 'a row without a key and a malformed column are dropped');
+  const f = window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }, { id: 'b', label: 'B', level: 'turn', within: 'a' }], [], {}, '', p.figures[0].bands);
+  assert.equal(JSON.stringify(f.nodes.map(n => [n.key, n.band, n.within])), JSON.stringify([['a', 'turn', ''], ['b', 'turn', 'a']]));
+  assert.ok(!('band' in window.Programs.flowOf([{ id: 'a', label: 'A', level: 'turn' }], []).nodes[0]), 'without bands a node has none');
+});
+
+test('a figure carries agent, model, clickable prompt, told and resources details', () => {
+  const bands = { by: 'level', rows: [{ key: 'turn', label: 'One turn' }] };
+  const rows = [
+    { id: 'plumb', label: 'Poller', level: 'none', engine: 'none', agent: 'ignored', model: 'ignored' },
+    {
+      id: 'step1', label: 'Step 1', level: 'turn', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py',
+      trigger: 'poller pass', reads: 'exchanges', writes: 'turns', engine: 'gemini', owner: 'sessions', confirmed: 'yes',
+      agent: 'text-only worker (synthesize_text, no tools)', model: 'gemini-4-hydrogen-low',
+      prompt: 'mehrlander/web-tools-private:sessions/tools/turn_prompt.md',
+      told: 'Summarize each exchange into JSON.',
+      resources: 'mehrlander/web-tools-private:sessions/topics/README.md; inline note',
+    },
+    {
+      id: 'flags', label: 'Flags', level: 'turn', within: 'step1', engine: 'gemini',
+      agent: 'same call as Step 1', model: 'gemini-4-hydrogen-low',
+    },
+  ];
+  const f = window.Programs.flowOf(rows, [], { sessions: 'Sessions' }, 'sessions', bands);
+  const plain = x => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(plain(f.nodes.map(n => [n.key, n.lines])), [
+    ['plumb', []],
+    ['step1', ['text-only worker · 4-hydrogen-low', 'poller pass']],
+    ['flags', []],
+  ], 'only top-level model boxes show the short agent · model line');
+
+  const d = window.Programs.detailOf(rows[1], rows, [{ from: 'plumb', to: 'step1', via: 'tick', confirmed: 'yes' }], { sessions: 'Sessions' }, bands);
+  assert.equal(d.title, 'Step 1');
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Prompt')), {
+    k: 'Prompt', v: 'mehrlander/web-tools-private:sessions/tools/turn_prompt.md',
+    repo: 'mehrlander/web-tools-private', path: 'sessions/tools/turn_prompt.md',
+  });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Agent')), { k: 'Agent', v: 'text-only worker (synthesize_text, no tools)' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Model')), { k: 'Model', v: 'gemini-4-hydrogen-low' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Told')), { k: 'Told', v: 'Summarize each exchange into JSON.' });
+  assert.deepEqual(plain(d.rows.find(r => r.k === 'Resources')?.links), [
+    { v: 'mehrlander/web-tools-private:sessions/topics/README.md', repo: 'mehrlander/web-tools-private', path: 'sessions/topics/README.md' },
+    { v: 'inline note', repo: '', path: '' },
+  ]);
 });

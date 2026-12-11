@@ -1,7 +1,7 @@
 // lib/kits/link-route.js: the one rule list a dropped or pasted link is read
 // by. One table of example links to the route each resolves to, run under both
 // gestures unless a case names one, so drop and paste cannot drift apart again
-// (tracker/inquiries/app-link-drop-jur75f.md in web-tools-private, question 7).
+// (inquiries/app-link-drop-jur75f.md in web-tools-private, question 7).
 // The opening half (pushState, decks, the Stage) is the shell's, and
 // shell-intake.test.mjs and paste-session-branch.test.mjs hold it.
 //
@@ -215,7 +215,7 @@ test('every row of docs/routes-paste.csv names its gesture', () => {
 });
 
 // describe: what the reception card shows for a dropped link (the FAB's disc,
-// tracker/inquiries/drop-reception-ty6mwn.md, question 2 (A)). It reads the
+// inquiries/drop-reception-ty6mwn.md, question 2 (A)). It reads the
 // route resolve() gave, so the card says where Open here goes, and fetches
 // nothing.
 test('describe reads a link\'s kind, repository, ref and path from the address alone', () => {

@@ -1,6 +1,6 @@
 // A user call's inquiry_record, the inquiry record and questions it answers:
 // the form user-call.py's `check` holds it to, `add` refusing a record or a
-// question the store's tracker/inquiries/ does not hold, `brief` grouping open
+// question the store's inquiries/ does not hold, `brief` grouping open
 // calls by record with the caption hook's ✍️ figure, and inquiry_check.py
 // `state` naming an open call its record's Decisions section does not list.
 
@@ -32,6 +32,7 @@ const RECORD = `---
 id: ${RID}
 title: How a call is shaped
 status: open
+program: content
 opened: 2026-12-01
 ---
 # How a call is shaped
@@ -57,17 +58,18 @@ const call = (slug, extra = {}) => ({
   recommend: 'Take it', ...extra,
 });
 
-// A store repo: the record in tracker/inquiries/ and `calls` in user-calls/ on
-// main, its clone parked on another branch.
-function store(calls = {}) {
+// A store repo: the record in the older tracker/inquiries/ layout, which the
+// script still reads, and `calls` in user-calls/ on main, its clone parked on
+// another branch.
+function store(calls = {}, { record = RECORD, programs = [{ name: 'content' }, { name: 'alignment' }] } = {}) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'inquiry-record-'));
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
   git(tmp, 'clone', '-q', 'origin.git', 'store');
   const dir = path.join(tmp, 'store');
-  writeFileSync(path.join(dir, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
+  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify({ 'user-calls': 'user-calls', programs }) + '\n');
   mkdirSync(path.join(dir, 'user-calls'));
   mkdirSync(path.join(dir, 'tracker', 'inquiries'), { recursive: true });
-  writeFileSync(path.join(dir, 'tracker', 'inquiries', `${RID}.md`), RECORD);
+  writeFileSync(path.join(dir, 'tracker', 'inquiries', `${RID}.md`), record);
   for (const [slug, c] of Object.entries(calls)) {
     writeFileSync(path.join(dir, 'user-calls', `a710e806-${slug}.json`),
       JSON.stringify({ id: `a710e806-${slug}`, status: 'open', created: '2026-12-02T00:00:00Z', ...c }));
@@ -94,17 +96,100 @@ test('the questions are the numbered items at the margin of ## Questions', () =>
   assert.deepEqual(py('record_questions', '# No questions here\n\n1. A list item.\n'), []);
 });
 
+test('program references use the inquiry reader\'s literal frontmatter values', () => {
+  const linked = call('x', { inquiry_record: RID });
+  assert.deepEqual(py('grounding_errors', linked, RECORD.replace(/\n/g, '\r\n'), ['content']), []);
+  assert.deepEqual(py('grounding_errors', linked,
+    RECORD.replace('program: content', 'program: unknown\nprogram: content'), ['content']), []);
+  for (const value of ['"content"', 'content # a comment']) {
+    assert.ok(py('grounding_errors', linked, RECORD.replace('program: content', 'program: ' + value), ['content'])
+      .some((e) => e.includes('not a programs[] name')), value);
+  }
+});
+
 test('add refuses a record not on main or a question it does not hold, and files one it does', () => {
   const dir = store();
   let r = run(dir, ['add'], JSON.stringify(call('gone', { inquiry_record: 'call-shape-zzz999' })));
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /no record tracker\/inquiries\/call-shape-zzz999\.md on main/);
+  assert.match(r.stderr, /no record inquiries\/call-shape-zzz999\.md on main/);
   r = run(dir, ['add'], JSON.stringify(call('third', { inquiry_record: `${RID}#2,3` })));
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /has no question 3 under ## Questions/);
   r = run(dir, ['add'], JSON.stringify(call('fine', { inquiry_record: `${RID}#1,2` })));
   assert.equal(r.status, 0, r.stderr);
   assert.match(git(dir, 'show', 'origin/main:user-calls/a710e806-fine.json'), /"inquiry_record": "call-shape-abc123#1,2"/);
+  assert.equal('program' in JSON.parse(git(dir, 'show', 'origin/main:user-calls/a710e806-fine.json')), false,
+    'the inquiry program is derived, not copied into the call');
+});
+
+test('add requires a canonical program directly or through the inquiry', () => {
+  const dir = store();
+  const missing = run(dir, ['add'], JSON.stringify(call('ungrounded')));
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /needs an inquiry_record or an explicit program/);
+  for (const program of ['unknown', '', null, 7]) {
+    const bad = run(dir, ['add'], JSON.stringify(call('unknown', { program })));
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, /not a programs\[\] name/);
+  }
+  const direct = run(dir, ['add'], JSON.stringify(call('direct', { program: 'content' })));
+  assert.equal(direct.status, 0, direct.stderr);
+  assert.equal(JSON.parse(git(dir, 'show', 'origin/main:user-calls/a710e806-direct.json')).program, 'content');
+  const conflict = run(dir, ['add'], JSON.stringify(call('conflict', { inquiry_record: RID, program: 'alignment' })));
+  assert.notEqual(conflict.status, 0);
+  assert.match(conflict.stderr, /conflicts with inquiry_record.*whose program is 'content'/);
+  const agrees = run(dir, ['add'], JSON.stringify(call('agrees', { inquiry_record: RID, program: 'content' })));
+  assert.equal(agrees.status, 0, agrees.stderr);
+});
+
+test('add refuses a missing or undeclared inquiry program', () => {
+  for (const [record, error] of [
+    [RECORD.replace('program: content\n', ''), /record has no program/],
+    [RECORD.replace('program: content', 'program: unknown'), /program 'unknown' is not a programs\[\] name/],
+  ]) {
+    const dir = store({}, { record });
+    const r = run(dir, ['add'], JSON.stringify(call('inquiry', { inquiry_record: RID })));
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, error);
+  }
+});
+
+test('add reads program declarations from the store main, not the caller or working branch', () => {
+  const dir = store();
+  writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'unpublished' }] }));
+  const unknown = run(dir, ['add'], JSON.stringify(call('branch-program', { program: 'unpublished' })));
+  assert.notEqual(unknown.status, 0);
+  assert.match(unknown.stderr, /not a programs\[\] name/);
+  const current = run(dir, ['add'], JSON.stringify(call('main-program', { program: 'content' })));
+  assert.equal(current.status, 0, current.stderr);
+  const noPrograms = store({}, { programs: null });
+  const absent = run(noPrograms, ['add'], JSON.stringify(call('missing-registry', { program: 'content' })));
+  assert.notEqual(absent.status, 0);
+  assert.match(absent.stderr, /no program declarations.*store's .web-tools.json on main/);
+});
+
+test('pick filing uses the same grounding rule and documentation review is exempt', () => {
+  const dir = store();
+  const pick = { ...call('pick', { kind: 'pick', board: { q: ['gem'] } }), recommend: undefined };
+  const missing = run(dir, ['add'], JSON.stringify(pick));
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /needs an inquiry_record or an explicit program/);
+  const filed = run(dir, ['add'], JSON.stringify({ ...pick, program: 'content' }));
+  assert.equal(filed.status, 0, filed.stderr);
+  assert.deepEqual(py('grounding_errors', { kind: 'documentation' }, null, null), [],
+    'documentation creation needs no call program or canonical program read');
+});
+
+test('legacy ungrounded calls remain readable and can be closed without a new assignment', () => {
+  const dir = store({ legacy: call('legacy') }, { programs: null });
+  const listed = run(dir, ['list']);
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.match(listed.stdout, /a710e806-legacy: Settle legacy\?/);
+  const link = run(dir, ['link', 'a710e806-legacy']);
+  assert.equal(link.status, 0, link.stderr);
+  assert.match(link.stdout, /a710e806-legacy.json/);
+  const closed = run(dir, ['close', 'a710e806-legacy', 'Done']);
+  assert.equal(closed.status, 0, closed.stderr);
 });
 
 test('brief prints one block per record, then the calls naming none, after the ✍️ figure', () => {

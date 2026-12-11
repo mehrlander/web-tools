@@ -165,7 +165,7 @@ test('the ears stand symmetrically above a centred launcher, and into the page f
   } finally { host.remove(); }
 });
 
-// A page's own drop buttons (tracker/inquiries/drop-reception-ty6mwn.md,
+// A page's own drop buttons (inquiries/drop-reception-ty6mwn.md,
 // question 4 (C)): one shape, { id, label, icon }, declared on an element or
 // from a 'web-tools:drop-buttons' listener, read at the drag's start, and
 // handed the drop as a 'web-tools:drop-button' event.
@@ -285,7 +285,7 @@ test('a drop on the disc opens the reception card on the floor panel\'s Stage pa
     assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);
     assert.equal(c.dropCard, null);
     assert.equal(c.bottom, 'stage', 'the panel stays on the Stage page');
-    c.openFloor('calls');
+    c.openFloor('branches');
     await until(() => c.bottomLast === 'calls');
     c.receiveDrop({ uri: 'https://example.com/a' });
     await until(() => !!card());

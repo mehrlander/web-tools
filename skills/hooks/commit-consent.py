@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""commit-msg gate: a commit that files a task, or rewrites a governing
-document, has to say what it rests on.
+"""commit-msg gate: a commit that rewrites a governing document has to say
+what it rests on.
 
 WHAT THIS IS FOR. Twice a session did something it had permission-shaped
 reasons to believe it was allowed to do, and was wrong about the permission
@@ -11,9 +11,8 @@ lines, and requires one named field to be filled. A session that already knows
 the rule fills the field in its first message and never sees the prompt, which
 is the property that keeps it from becoming the thing everyone dismisses.
 
-THE THREE TRIGGERS, all narrow on purpose.
+THE TWO TRIGGERS, both narrow on purpose.
 
-  a new file under tracker/tasks/    -> Task-named-by-user, or Approved
   a MODIFIED documentation file, on main -> Doc-change-approved, or Approved
   a document off its holding branch  -> Doc-branch-approved
 
@@ -38,6 +37,10 @@ first draft of this gate fired on a new envelope contract written to spec by the
 session that had just been asked to build it, which is the false positive that
 sinks a gate before anyone has read its message twice.
 
+A third trigger, a new file under tracker/tasks/, asked for Task-named-by-user.
+It went when tracker tasks were retired in favor of inquiry records
+(2026-12-09); a task file committed now is not gated here.
+
 THE TWO WAYS THE FIELD IS FILLED, and they differ in what can be checked.
 
   Approved: <id>            cites a verdict at <id>.verdict.json, written by
@@ -47,15 +50,15 @@ THE TWO WAYS THE FIELD IS FILLED, and they differ in what can be checked.
                             approval, and that the paths it names cover what
                             this commit touches.
 
-  Task-named-by-user: "…"   quotes the words approval arrived in. Not
-  Doc-change-approved: "…"  resolvable against anything, and not pretending to
+  Doc-change-approved: "…"  quotes the words approval arrived in. Not
+                            resolvable against anything, and not pretending to
                             be: it is a receipt, permanent and greppable, so a
                             thin one is legible later rather than invisible.
 
 WHAT THE FIELD IS FOR. Both forms record that the prose in this commit was seen
 before it was approved. A citation carries the prose itself, so the verdict
 names what it saw. A quotation does not, so quote the words that answered the
-prose, not the words that authorized the task. If you have not shown the prose,
+prose, not the words that authorized the work. If you have not shown the prose,
 show it before you commit.
 
 Usage, from a repo's .githooks/commit-msg:
@@ -74,9 +77,9 @@ import sys
 # What counts as documentation is governing-docs.py beside this file, the one
 # test the edit-time warning and the session caption also ask, read here from
 # the index rather than the working tree. It already leaves out what has no
-# wording to approve: chron/, the dump trays, tracker/tasks/ (which has its own
-# trigger above), declared research, and a generated file, which this gate first
-# stopped on its own commit when docs/README.md had just been rewritten from
+# wording to approve: chron/, the dump trays, tracker/tasks/, declared
+# research, and a generated file, which this gate first stopped on its own
+# commit when docs/README.md had just been rewritten from
 # docs/docs.csv. A gate that stops a generator is the fastest way to teach a
 # session that the answer is --no-verify.
 def engine():
@@ -206,23 +209,6 @@ def check_citation(root, ident, paths):
     return None
 
 
-TASK_PROMPT = """Commit rejected: {what}.
-
-This commit requires the trailer  Task-named-by-user  (or Approved).
-
-Filing a task needs the user to name it. A general go-ahead is not sufficient,
-even where it says to use your judgment. Quote their words, and say which task
-they name:
-
-  Task-named-by-user: "<their words>" -> <task title>
-
-If you cannot quote words that name this task, do not commit it. Unstage the
-file and put it to the user instead. Ask plainly and quote whatever they answer;
-never tell them what words to use.
-
-When you share the task link in discussion, use the task marker
-(skills/tasks/SKILL.md, under the board: `🎫 [title](tasks/<file>.md)`)."""
-
 DOC_PROMPT = """Commit rejected: {what}.
 
 {route}
@@ -264,7 +250,6 @@ def main(argv):
         return 0
 
     rows = staged(root)
-    tasks = [p for st, p in rows if st == "A" and "/tracker/tasks/" in f"/{p}"]
     try:
         test, cache = engine().documentation, {}
     except (OSError, ImportError, SyntaxError):
@@ -278,23 +263,16 @@ def main(argv):
         print(f"Note: returns {p} to {base}'s copy; this branch stops holding it.", file=sys.stderr)
     docs = [p for st, p in rows if st == "M" and doc(p) and p not in restored]
     new_docs = [p for st, p in rows if st == "A" and doc(p) and p not in restored]
-    if not tasks and not docs and not new_docs:
+    if not docs and not new_docs:
         return 0
 
     cited = trailers(msg, "Approved")
     problems = []
     for ident in cited:
-        bad = check_citation(root, ident, tasks + docs)
+        bad = check_citation(root, ident, docs)
         if bad:
             problems.append(bad)
     approved = bool(cited) and not problems
-
-    if tasks and not approved and not trailers(msg, "Task-named-by-user"):
-        what = f"{len(tasks)} new task file(s): " + ", ".join(tasks[:3])
-        print(TASK_PROMPT.format(what=what), file=sys.stderr)
-        for p in problems:
-            print(f"\n  The Approved trailer did not settle it: {p}", file=sys.stderr)
-        return 1
 
     route, misplaced = routes(root, docs + new_docs)
     escaped = {t.rsplit("->", 1)[-1].strip() for t in trailers(msg, "Doc-branch-approved") if "->" in t}

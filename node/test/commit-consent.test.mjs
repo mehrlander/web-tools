@@ -179,17 +179,12 @@ test('research the repo declares is not documentation, and a sentence in the fil
   assert.equal(sentence.status, 1, 'a sentence in the document is not a declaration');
 });
 
-test('a new task file is refused without the field naming who asked for it', () => {
+test('a new task file is no longer gated, since tracker tasks are retired', () => {
   const out = gate({ 'README.md': 'x\n' },
                    { 'tracker/tasks/do-a-thing-abc123.md': '# Do a thing\n' },
                    'File a task\n');
-  assert.equal(out.status, 1);
-  assert.match(out.err, /Task-named-by-user/);
-
-  const ok = gate({ 'README.md': 'x\n' },
-                  { 'tracker/tasks/do-a-thing-abc123.md': '# Do a thing\n' },
-                  'File a task\n\nTask-named-by-user: "put that on the board" -> Do a thing\n');
-  assert.equal(ok.status, 0, ok.err);
+  assert.equal(out.status, 0, out.err);
+  assert.doesNotMatch(out.err, /Task-named-by-user/);
 });
 
 test('a merge or revert message is skipped, and so is the running log', () => {
