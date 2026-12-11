@@ -112,7 +112,6 @@ except writer.WriterBlocked as error:
 
     def test_publication_batches_yield_after_acknowledgement_with_private_store_unlocked(self):
         repository = self.repo(self.root / 'web-tools-private')
-        self.git(repository, 'remote', 'add', 'origin', 'https://github.com/mehrlander/web-tools-private.git')
         self.stage_fairness_records(self.state, 33)
         snapshot = {'checkouts': [], 'sessions': [], 'observedAt': '2026-11-24T00:00:00Z'}
         publications, remaining = [], []
@@ -139,7 +138,6 @@ except writer.WriterBlocked as error:
 
     def test_failed_or_empty_publication_makes_no_acknowledgement_or_progress_pause(self):
         repository = self.repo(self.root / 'web-tools-private')
-        self.git(repository, 'remote', 'add', 'origin', 'https://github.com/mehrlander/web-tools-private.git')
         snapshot = {'checkouts': [], 'sessions': [], 'observedAt': '2026-11-24T00:00:00Z'}
         for name, outcome in [('empty', 'published'), ('superseded', 'superseded'),
                               ('unavailable', 'unavailable'), ('failed', activity.inventory.InventoryError('fixture'))]:
