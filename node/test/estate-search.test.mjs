@@ -488,6 +488,17 @@ test('sessions: the rollup joins summaries, reaches sessions the cache dropped, 
   same(all.hits.find(h => h.id === 'dddd4444').where.map(w => w.in), ['said']);
   same([all.from, all.older], ['2026-06', true]);
 
+  // `recent: n` reads only the newest n of the cached rows' months.
+  ES.reset(); READ_CALLS = [];
+  FILES['state/sessions.json'].rows.push({ id: 'eeee5555', day: '2026-07-20', ask: 'July work' });
+  FILES['state/sessions-index/2026-07.json'] = X.buildShard({ eeee5555: X.tokens('viridian in july') });
+  const narrow = await ES.sessions({ ...args, recent: 1 });
+  assert.ok(!READ_CALLS.includes('state/sessions-index/2026-07.json'), 'the second-newest month is not read');
+  same([narrow.from, narrow.months], ['2026-08', 1]);
+  const wide = await ES.sessions(args);
+  same(wide.hits.map(h => h.id).includes('eeee5555'), true, 'without `recent`, every cached month is read');
+  FILES['state/sessions.json'].rows.pop(); delete FILES['state/sessions-index/2026-07.json'];
+
   ES.reset(); READ_CALLS = [];
   const plain = await ES.sessions({ ...args, summaries: false });
   same(plain.hits.map(h => h.id), ['aaaa1111'], 'without the rollup, only the cached rows answer');
