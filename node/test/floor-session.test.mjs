@@ -182,6 +182,11 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   let p = shell.deepLinkParams(new URLSearchParams());
   assert.equal(p.get('floor'), 'new', 'kept by the stamp before the launcher mounts');
   assert.equal(p.get('floor.session'), ID);
+  const routeFor = shell.routeFor;
+  shell.routeFor = () => ({ key: 'pages' });
+  const keys = [...shell.deepLinkParams(new URLSearchParams('floor=new&view=pages')).keys()];
+  shell.routeFor = routeFor;
+  assert.ok(keys.includes('view') && keys.indexOf('view') < keys.indexOf('floor'), 'the view comes before the floor keys: ' + keys.join('&'));
 
   const fab = { bottom: '', pagesSession: '', got: [], FLOOR_SUBJECTS: ['new', 'branches', 'topics', 'standing'],
                 floorAddress(spec) { this.got.push(spec); this.bottom = spec.tab; this.pagesSession = spec.session; } };
