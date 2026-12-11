@@ -77,7 +77,16 @@ class Checkout:
         self.commit = text(path, 'rev-parse', '--verify', 'HEAD', allowed=(0, 128))
         names = git(path, 'ls-files', '--cached', '-z').decode('utf-8').split('\0')
         self.tracked = {normalize(n) for n in names if n}
-        self.folders = {p for n in self.tracked for p in ancestors(n)}
+        folders = set()
+        for n in self.tracked:
+            idx = n.rfind('/')
+            while idx > 0:
+                parent = n[:idx]
+                if parent in folders:
+                    break
+                folders.add(parent)
+                idx = parent.rfind('/')
+        self.folders = folders
         ignored = git(path, 'ls-files', '--others', '--ignored', '--exclude-standard',
                       '--directory', '-z').decode('utf-8').split('\0')
         self.ignored_files = {normalize(n) for n in ignored if n and not n.endswith('/')}
@@ -160,7 +169,7 @@ def collect(root):
     root = Path(root).resolve(strict=True)
     if not root.is_dir():
         raise InventoryError('Repositories root unavailable')
-    rows, checkouts = [], []
+    rows = []
 
     def walk(path, checkout):
         info = lstat(path)
@@ -176,7 +185,6 @@ def collect(root):
                 # Without the index, descendants cannot be classified safely.
                 rows.append([relative, 'checkout', 'unavailable', None, None, '', ''])
                 return None, None
-            checkouts.append(checkout)
         kind = 'checkout' if directory and checkout and checkout.path == path else 'folder' if directory else 'file'
         state = checkout.classification(path) if checkout else 'none'
         branch, commit = (checkout.branch, checkout.commit) if kind == 'checkout' else ('', '')
@@ -218,11 +226,11 @@ def collect(root):
             row[3] = row[4] = None
         if row[3] == 0 and state == 'untracked' and checkout and kind != 'checkout':
             checkout.empty.append((path, row))
+        if kind == 'checkout' and checkout is not None:
+            checkout.classify_empty()
         return row[3], row[4]
 
     walk(root, None)
-    for checkout in checkouts:
-        checkout.classify_empty()
     rows.sort(key=lambda row: field(row[0]))
     body = (HEADER + ''.join('\t'.join(field(value) for value in row) + '\n' for row in rows)).encode('utf-8')
     counts = Counter('/'.join(row[0].split('/')[:3]) for row in rows if row[0] != '.')

@@ -1,6 +1,7 @@
 """Metadata-only traversal and real non-forced background publication."""
 import builtins
 import csv
+import gc
 import io
 import json
 import os
@@ -14,6 +15,7 @@ import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import weakref
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'worker'))
 import lenovo_inventory as inventory
@@ -137,6 +139,36 @@ class MetadataChecks(Fixture):
         self.assertEqual(rows['project/nested']['branch'], '(detached)')
         self.assertEqual(rows['project/nested']['commit'], head)
         self.assertTrue(all(not r['branch'] and not r['commit'] for r in rows.values() if r['kind'] != 'checkout'))
+
+    def test_checkout_metadata_released_per_checkout(self):
+        alpha = self.repo('alpha')
+        beta = self.repo('beta')
+        (alpha / 'empty-ignored').mkdir()
+        (alpha / 'empty-only').mkdir()
+        nested = self.repo('alpha/nested')
+        (nested / 'empty-ignored').mkdir()
+        refs = []
+        seen_second = False
+        first_dead_before_second_done = False
+        original = inventory.Checkout
+
+        def tracked_checkout(path):
+            nonlocal seen_second, first_dead_before_second_done
+            instance = original(path)
+            if Path(path).parent == self.root and refs:
+                gc.collect()
+                first_dead_before_second_done = all(ref() is None for ref in refs)
+                seen_second = True
+            refs.append(weakref.ref(instance))
+            return instance
+
+        with patch.object(inventory, 'Checkout', side_effect=tracked_checkout):
+            rows, _ = self.entries()
+        self.assertTrue(seen_second)
+        self.assertTrue(first_dead_before_second_done)
+        self.assertEqual(rows['alpha/empty-ignored']['git'], 'ignored')
+        self.assertEqual(rows['alpha/empty-only']['git'], 'untracked')
+        self.assertEqual(rows['alpha/nested/empty-ignored']['git'], 'ignored')
 
     def test_links_do_not_expose_external_names(self):
         outside = self.base / 'external'
@@ -479,6 +511,21 @@ except writer.WriterBlocked as error:
         self.assertEqual(self.git(self.remote, 'show', 'background:other.txt'), 'other worker')
         self.assertEqual(self.git(self.remote, 'show', 'background:' + inventory.TARGET), payload[0].decode().strip())
         self.assertNotIn(b'appeared-during-push.txt', payload[0])
+
+    def test_scan_does_not_hold_private_store_lock(self):
+        import workspace_writer
+        identity = workspace_writer.checkout_context(self.repo_path)['identity']
+        observed = []
+
+        def probe_during_build(root):
+            observed.append(workspace_writer.probe_locks(self.root, self.base / 'state', identity))
+            return inventory.collect(root)
+
+        result = inventory.publish(self.root, state=self.base / 'state', build=probe_during_build)
+        self.assertEqual(result['state'], 'published')
+        self.assertEqual(len(observed), 1)
+        self.assertEqual(observed[0]['dispatch'], 'available')
+        self.assertEqual(observed[0]['store'], 'available')
 
 
 if __name__ == '__main__':
