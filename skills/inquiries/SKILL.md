@@ -17,7 +17,7 @@ The Web Tools app's [Inquiries view](https://mehrlander.github.io/web-tools/app/
 
 1. **Look for a related record.** Run [`inquiry_check.py`](inquiry_check.py) `related <terms>` with the question's key words, the paths it touches and the pull requests involved. Where an open record's question contains the new one, add a position or a log entry there. Where two questions overlap and neither contains the other, open the new record and link the two both ways (step 6).
 2. **Decide whether an inquiry is needed.** Open an inquiry when two or more sessions take different positions on one question, when the question spans programs, when work outlasts one session, or when the owner asks for one. When one session owns the work, its pull request is the record. Opening an inquiry needs the owner's assent.
-3. **Mint the id.** [`inquiry_check.py`](inquiry_check.py) `mint <slug>` prints `<slug>-<6 random [a-z0-9]>`, checked against the ids in use. The slug names the question in two or three words. The file is `<id>.md`.
+3. **Mint the id.** [`inquiry_check.py`](inquiry_check.py) `mint <slug>` prints `<slug>-<6 random [a-z0-9]>`, checked against the ids in use. The slug names the question in two or three words.
 4. **Write the front matter.**
 
    | Key | When | Holds |
@@ -55,20 +55,20 @@ Sections in this order. Leave out an empty section, except `## Progress log`.
 | `## Related` | other records, tasks and files, each with one clause on how it bears |
 | `## Progress log` | dated entries, oldest first; always last |
 
-- Write `## Questions`, not `## Open questions`.
+- Write `## Questions`, not `## Open questions`. Give each question its route to an answer: *owner* (a preference or reserved decision no work would inform), *step* (the step and who takes it; using what it produces gives the answer) or *evidence* (what is measured or gathered, by whom).
 - The standing session's position answers the Questions one to one, numbered as they are.
 - End every log entry with `Next:` and the next step. Open the `Next:` text with the actor who takes that step: the owner, a session by id, or `the <Program> standing session` from [`.web-tools.json`](../../.web-tools.json). Repeat the step instead of writing "unchanged". Name the user call when the owner acts.
 - When the Goal is met or nearly met, log the close conditions: what remains and which actor owns each piece.
-- Close a record once the owner decides every question and only `documentation` user calls (wording approvals under [`user-calls`](../user-calls/SKILL.md)) remain open. Keep the record open while a `decision` user call or code work remains. To close the record, set `status: closed` and `closed:`, list each open `documentation` call and its pull request under `## Landing`, and log why the record closed.
-- Sessions with write access update, fix, and cross-link an open record directly in git. A lightweight read-only model pass (such as Haiku) appends a note via [`notes`](../notes/SKILL.md) instead of editing the file.
-- Prefix factual upkeep entries in `## Progress log` with `Tending:` to separate routine maintenance from milestones.
+- Close a record once the owner decides every question, no code work remains, and only `documentation` user calls (wording approvals under [`user-calls`](../user-calls/SKILL.md)) remain open. To close the record, set `status: closed` and `closed:`, list each open `documentation` call and its pull request under `## Landing`, and log why the record closed.
+- A session without write access, such as a read-only Haiku pass, leaves a [note](../notes/SKILL.md) instead of editing the record.
+- Prefix routine upkeep entries in `## Progress log` with `Tending:`.
 - Link a term's definition instead of repeating a definitions paragraph in each record.
 
 ## Tend
 
-The [`tend`](../tend/SKILL.md#inquiries) skill owns the pass over open and draft records in [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries).
+The [`tend`](../tend/SKILL.md#inquiries) skill owns the pass over open and draft records in [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries). On that pass, also flag a question with no route, or routed to the owner although a step or evidence would inform it.
 
 ## Bundled
 
-- [`inquiry_check.py`](inquiry_check.py): `related <term>...`, `state`, `mint <slug>`, `queue`, and `pending <session>`. `state` lists schema, link, pull request, and unlisted-call problems on open records, plus drafts with their program and age. `queue` groups open records by the actor named in `Next:`. `pending` lists draft records whose program's standing session is `<session>`. Run the script in a `web-tools-private` checkout, or in a `web-tools` checkout beside one. Pass `--offline` to skip GitHub checks. Pass `--json` for JSON output.
-- [`inquiry-pending.py`](../hooks/inquiry-pending.py): a SessionStart hook registered for start and resume in [`skills/hooks/hooks.json`](../hooks/hooks.json). For the starting cloud session, this hook prints one line per `draft` record from `inquiry_check.py pending`, naming its file path, title, and age.
+- [`inquiry_check.py`](inquiry_check.py): `related <term>...`, `state`, `mint <slug>`, `queue`, and `pending <session>`. `state` lists schema, link, pull request, and unlisted-call problems on open records, plus drafts with their program and age. `queue` groups open records by the actor named in `Next:`. `pending` lists draft records whose program's standing session is `<session>`. Run it in a `web-tools-private` checkout, or a `web-tools` checkout beside one; `--offline` skips GitHub checks and `--json` prints JSON.
+- [`inquiry-pending.py`](../hooks/inquiry-pending.py): a SessionStart hook, registered for start and resume in [`skills/hooks/hooks.json`](../hooks/hooks.json), that prints the path, title and age of each `draft` record `inquiry_check.py pending` lists for the starting cloud session.
