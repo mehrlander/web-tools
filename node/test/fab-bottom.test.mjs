@@ -158,11 +158,11 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     // retries until the track has a width (kits/swipe-deck.js, jump). Wait
     // for that jump to land, or on a slow runner it lands mid-swipe and
     // scrolls the track back to Branches.
-    await until(() => left === 390, 'the opening jump to Branches');
-    left = 2 * 390; await settle();
-    assert.equal(d.bottom, 'topics', 'a swipe that settles on the third page names Topics');
+    await until(() => left === 2 * 390, 'the opening jump to Branches');
+    left = 3 * 390; await settle();
+    assert.equal(d.bottom, 'topics', 'a swipe that settles on the fourth page names Topics');
     assert.equal(head(host).querySelector('[data-fab-bottom-topics]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
-    left = 3 * 390 - 40; await settle();
+    left = 4 * 390 - 40; await settle();
     assert.equal(d.bottom, 'standing', 'the page nearest the track\'s edge is the one named');
     d.openFloor('console'); await tick(2);
     await new Promise(r => window.setTimeout(r, 20));
