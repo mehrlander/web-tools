@@ -181,7 +181,7 @@ try {
         && reader.Health.Errands.State == "refreshing", "A manual retry queues real work once and coalesces concurrent requests.");
     await reader.Synchronize();
     Check(reader.Health.Errands.SucceededAt == healthClock && reader.Health.Sessions.SucceededAt == healthClock
-        && reader.Cloud.CapturedAt == publishedAt && reader.Health.Errands.NextAttemptAt == healthClock.AddSeconds(5),
+        && reader.Cloud.CapturedAt == publishedAt && reader.Health.Errands.NextAttemptAt == healthClock.AddSeconds(30),
         "An unchanged revision refresh advances successful sync time without rewriting the published capture time.");
     Check(reader.RequestRetry() is { Status: 429, RetryAfterSeconds: > 0 }, "Repeated manual sync requests respect a bounded cooldown.");
     Check(live.Errands.Single(j => j.Id == "test-1") is { State: "complete", HasOutput: true }, "Output presence and a result survive an old claim in Git.");
