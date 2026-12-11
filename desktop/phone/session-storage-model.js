@@ -70,6 +70,26 @@
             || value.wholeRecords + value.shardedRecords !== report.metrics.claude.count) return null;
         report.claudeFormats = Object.fromEntries(fields.map(key => [key,value[key]]));
       }
+      if (own(input,'distributions')) {
+        const value = input.distributions;
+        if (!object(value) || !Array.isArray(value.edgesBytes) || value.edgesBytes.length < 2 || value.edgesBytes.length > 65
+            || !exactProviders(value.counts)) return null;
+        const edges = value.edgesBytes;
+        if (![...edges].every((edge,index) => bytes(edge) && edge > 0 && (index === 0 || edge > edges[index - 1]))) return null;
+        const normalized = {edgesBytes:[...edges],counts:{}};
+        for (const id of providers) {
+          const bins = value.counts[id];
+          if (!Array.isArray(bins) || bins.length !== edges.length - 1 || !bins.every(count)) return null;
+          let sum = 0;
+          for (const bin of bins) {
+            sum += bin;
+            if (!Number.isSafeInteger(sum)) return null;
+          }
+          if (sum !== report.metrics[id].count) return null;
+          normalized.counts[id] = [...bins];
+        }
+        report.distributions = normalized;
+      }
       return freeze(report);
     } catch { return null; }
   }
@@ -117,5 +137,70 @@
       measuredAt:report.measuredAt,timeZone:report.timeZone,claudeFormats:report.claudeFormats || null};
   }
 
-  window.NowSessionStorageModel = Object.freeze({parse,validate:input => parse(input) !== null,model,formatBytes});
+  function overview(input) {
+    const report = parse(input);
+    if (!report) return null;
+    const base = model(report), distributions = report.distributions;
+    const positive = providers.flatMap(id => report.metrics[id].count > 0
+      ? [report.metrics[id].median,report.metrics[id].p90].filter(value => value > 0) : []);
+    if (distributions) positive.push(...distributions.edgesBytes);
+    let minBytes = positive.length ? Math.min(...positive) : 1;
+    let maxBytes = positive.length ? Math.max(...positive) : 1e6;
+    if (!distributions) {
+      minBytes = 10 ** Math.floor(Math.log10(minBytes)) || minBytes;
+      const roundedMax = 10 ** Math.ceil(Math.log10(maxBytes));
+      if (bytes(roundedMax)) maxBytes = roundedMax;
+    }
+    if (minBytes === maxBytes) {
+      if (minBytes / 10 > 0) minBytes /= 10;
+      else maxBytes *= 10;
+    }
+    const logMin = Math.log10(minBytes);
+    const logDistance = value => {
+      const relative = (value - minBytes) / minBytes;
+      return Number.isFinite(relative) ? Math.log1p(relative) / Math.LN10 : Math.log10(value) - logMin;
+    };
+    const logWidth = logDistance(maxBytes);
+    const position = value => Math.max(0,Math.min(100,logDistance(value) / logWidth * 100));
+    const ticks = [];
+    for (let index = 0; index <= 4; index++) {
+      const value = index === 0 ? minBytes : index === 4 ? maxBytes
+        : Math.max(minBytes,Math.min(maxBytes,10 ** (logMin + logWidth * index / 4)));
+      if (ticks.length && value <= ticks.at(-1).bytes) continue;
+      ticks.push({bytes:value,label:value < 1 ? value.toExponential(1) + ' B' : formatBytes(value),xPercent:position(value)});
+    }
+    const frequencies = distributions ? providers.flatMap(id => {
+      const population = report.metrics[id].count;
+      return population ? distributions.counts[id].map(value => value / population * 100) : [];
+    }) : [];
+    const maxFrequency = frequencies.length ? Math.max(...frequencies) : 0;
+    const maxPercent = maxFrequency ? Math.min(100,axisMaximum(maxFrequency)) : 100;
+    const rows = providers.map(id => {
+      const row = report.metrics[id], source = report.sources[id];
+      let histogram = null;
+      if (distributions && row.count) {
+        const bins = distributions.counts[id].map((value,index) => {
+          const percent = value / row.count * 100;
+          return {lowBytes:distributions.edgesBytes[index],highBytes:distributions.edgesBytes[index + 1],count:value,percent,
+            x0Percent:position(distributions.edgesBytes[index]),x1Percent:position(distributions.edgesBytes[index + 1]),
+            yPercent:percent / maxPercent * 100};
+        });
+        const points = [{xPercent:bins[0].x0Percent,yPercent:0}];
+        for (const bin of bins) points.push({xPercent:bin.x0Percent,yPercent:bin.yPercent},{xPercent:bin.x1Percent,yPercent:bin.yPercent});
+        points.push({xPercent:bins.at(-1).x1Percent,yPercent:0});
+        histogram = {bins,points,maxPercent:Math.max(...bins.map(bin => bin.percent))};
+      }
+      return {id,name:names[id],count:row.count,countLabel:row.count.toLocaleString('en-US'),source,sourceLabel:source.label,
+        median:row.median,p90:row.p90,total:row.total,medianLabel:formatBytes(row.median),p90Label:formatBytes(row.p90),totalLabel:formatBytes(row.total),
+        medianXPercent:row.count && row.median > 0 ? position(row.median) : null,
+        p90XPercent:row.count && row.p90 > 0 ? position(row.p90) : null,histogram};
+    });
+    const notes = [...base.notes];
+    if (!distributions) notes.push('Measured size bins are unavailable. Only the reported median and 90th percentile are shown.');
+    return {rows,axis:{minBytes,maxBytes,scale:'log10',ticks},
+      yScale:{maxPercent,label:'Percent of records per size bin',ticks:[0,maxPercent / 2,maxPercent].map(percent => ({percent,yPercent:percent / maxPercent * 100}))},
+      hasDistributions:!!distributions,notes,dateLabel:base.dateLabel,measuredAt:report.measuredAt,timeZone:report.timeZone,claudeFormats:base.claudeFormats};
+  }
+
+  window.NowSessionStorageModel = Object.freeze({parse,validate:input => parse(input) !== null,model,overview,formatBytes});
 })();
