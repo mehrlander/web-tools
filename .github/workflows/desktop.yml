@@ -101,8 +101,6 @@ jobs:
         run: python desktop/Checks/workspace-migration-checks.py
       - name: Check linked checkout family preflight and Git repair fixtures
         run: python desktop/Checks/workspace-family-checks.py
-      - name: Check family transactions and interrupted recovery
-        run: python desktop/Checks/workspace-family-migration-checks.py
       - name: Check shared writer protocol and runtime adoption
         run: |
           $ErrorActionPreference = 'Stop'
@@ -140,3 +138,23 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           node desktop/Checks/companion-checks.mjs
           node desktop/Checks/usage-archive-api-checks.mjs
+  family-recovery:
+    name: Family recovery (shard ${{ matrix.shard }})
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check recovery shard coverage and configuration
+        run: python desktop/Checks/workspace-family-shard-checks.py
+      - name: Check family transactions and interrupted recovery
+        env:
+          WEBTOOLS_FAMILY_CHECK_SHARD_INDEX: ${{ matrix.shard }}
+          WEBTOOLS_FAMILY_CHECK_SHARD_COUNT: '2'
+        run: python -u desktop/Checks/workspace-family-migration-checks.py -v
