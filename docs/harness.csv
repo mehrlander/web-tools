@@ -263,6 +263,7 @@ node/render/scenarios/md-diff-jump.mjs,,node/render/scenarios,74,driver,,no,no,n
 node/render/scenarios/md-diff-keys.mjs,,node/render/scenarios,90,driver,,no,no,no
 node/render/scenarios/md-diff-one-height.mjs,,node/render/scenarios,63,driver,,no,no,no
 node/render/scenarios/md-diff-one-stop.mjs,,node/render/scenarios,51,driver,,no,no,no
+node/render/scenarios/md-diff-start.mjs,,node/render/scenarios,86,driver,,no,no,yes
 node/render/scenarios/md-redline.mjs,,node/render/scenarios,170,driver,,no,no,yes
 node/render/scenarios/md-track.mjs,,node/render/scenarios,89,driver,,no,no,yes
 node/render/scenarios/mem-watch.mjs,,node/render/scenarios,56,driver,,no,no,no
