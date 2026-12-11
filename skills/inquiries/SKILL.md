@@ -9,7 +9,7 @@ description: "Open, keep and tend inquiry records, the files in web-tools-privat
 
 An inquiry record is a Markdown file at [`inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries) in `mehrlander/web-tools-private`, committed to `main`. Each record holds one question that two or more sessions take positions on, what the owner decided, the pull requests that implement the decisions, and a dated log.
 
-The standing session of the record's program (that program's `session` in [`.web-tools.json`](../../.web-tools.json)) keeps and closes the record. The owner decides the record's questions. Sessions picking up the question read the record. After a session, Gemini reads its record and lists the inquiries the session addressed, in the session's topics file (web-tools-private's `sessions/topics/README.md`). The Inquiries view shows those sessions on each record.
+The standing session of the record's program (that program's `session` in [`.web-tools.json`](../../.web-tools.json)) keeps and closes the record. The owner decides the record's questions. Sessions picking up the question read the record. After a session, Gemini reads the session's record and lists the inquiries the session addressed, in the session's topics file (web-tools-private's `sessions/topics/README.md`). The Inquiries view shows those sessions on each record.
 
 The Web Tools app's [Inquiries view](https://mehrlander.github.io/web-tools/app/?view=inquiries) lists open and closed records. [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks each record's front matter.
 
@@ -35,7 +35,7 @@ The Web Tools app's [Inquiries view](https://mehrlander.github.io/web-tools/app/
 
 5. **State the Goal.** The paragraph under the title opens with `Goal:` and one sentence naming the resulting capability or the decision the record ends with. The question and where it arose follow.
 6. **Link related records both ways.** Under `## Related`, name each record step 1 found, with one clause on how it bears. In the same commit, add the new record to each one's `## Related`. Adding a reciprocal link alone needs no `## Progress log` entry.
-7. **Hand off.** The opener may leave the record at `status: draft` for the program's standing session, which sets `status: open` when taking it up. To have another session work the question, brief it with the [`work-caster`](../work-caster/SKILL.md) skill, naming the record in part 8.
+7. **Hand off.** The opener may leave the record at `status: draft` for the program's standing session, which sets `status: open` when taking it up. To have another session work the question, brief it with the [`work-caster`](../work-caster/SKILL.md) skill, naming the record in part 8 of the brief.
 8. **Add positions.** A session adds its position to the record directly.
 
 ## Structure
