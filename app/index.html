@@ -8013,8 +8013,11 @@ function app(){ return {
   get listsFill(){ return this.view === 'lists' || this.view === 'inquiries' || (this.view === 'sessions' && SESSION_TAB_ITEM.includes(this.sessionTab)); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
-  // header reads "Repositories".
-  get estateCtx(){ return this.isEstate || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'search' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries'; },
+  // header reads "Repositories". Every estate-group route in
+  // docs/app-routes.csv must pass this test, or its sidebar falls back to the
+  // loaded repo's navigation (Calls and Docs did until 2026-12-11);
+  // node/test/app-routes.test.mjs holds the two together.
+  get estateCtx(){ return this.isEstate || this.view === 'calls' || this.view === 'docs' || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'search' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries'; },
   // Whether the pinned desktop sidebar has anything to show: always in a repo
   // (its views / pins / recents), and in the estate whenever it has repo-sourced
   // content — the Repos index or the app views (News). Both are token-gated, so
