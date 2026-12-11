@@ -77,7 +77,7 @@ export default async (page, ctx) => {
     }, id);
     await page.waitForFunction(id => {
       const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => /^map\(/.test(e.getAttribute('x-data'))));
-      return d.catCardNow?.id === id && d.catPage(d.catCardNow) > 0 && document.querySelectorAll('[data-cat-pills] [data-row]').length === d.catList.length;
+      return d.catCardNow?.id === id && d.catPage(d.catCardNow) > 0 && document.querySelectorAll('[data-cat-pills] [data-row]').length === Math.min(d.catList.length, 160);
     }, id, { timeout: 20000 });
     // The card turns to its files face before the count.
     await page.waitForTimeout(400);
@@ -87,7 +87,7 @@ export default async (page, ctx) => {
 
   // Every card's kinds sum to its count: a group card counts every file it
   // places when group-files.json is there, else its catalog files; a review
-  // card its list. Each kind's page shows that kind's pills, and the card
+  // card its list. Each kind's page shows that kind's first 160 pills, and the card
   // keeps one height on every page.
   const cards = await page.evaluate(() => {
     const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => /^map\(/.test(e.getAttribute('x-data'))));
@@ -108,7 +108,12 @@ export default async (page, ctx) => {
     const h0 = await height(c.id);
     for (let i = 1; i <= c.kinds.length; i++) {
       await turn(c.id, i);
-      await page.waitForFunction(n => document.querySelectorAll('[data-cat-pills] [data-row]').length === n, c.kinds[i - 1], { timeout: 20000 });
+      await page.waitForFunction(n => document.querySelectorAll('[data-cat-pills] [data-row]').length === n, Math.min(c.kinds[i - 1], 160), { timeout: 20000 });
+      // A kind past 160 files draws more pills as its box scrolls to the end.
+      if (c.kinds[i - 1] > 160) {
+        await page.locator('[data-cat-pills]').evaluate(e => { e.scrollTop = e.scrollHeight; e.dispatchEvent(new Event('scroll')); });
+        await page.waitForFunction(n => document.querySelectorAll('[data-cat-pills] [data-row]').length === n, Math.min(c.kinds[i - 1], 320), { timeout: 20000 });
+      }
       assert.equal(await page.locator(`[data-cat-card-id="${c.id}"]`).getAttribute('data-cat-page'), String(i), `${c.id}: the card is on page ${i}`);
       // A phone hides the cards while a picked card's list is open, so the
       // height is compared only where the card is laid out.
