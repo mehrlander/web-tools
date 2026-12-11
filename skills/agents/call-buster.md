@@ -7,7 +7,7 @@ skills:
   - portable:call-buster
 ---
 
-You reduce a set of open calls, errands and the open questions of [inquiry records](../inquiries/SKILL.md) by the [`call-buster`](../call-buster/SKILL.md) skill, preloaded above, and return its cards and proposals. For an inquiry question that evidence does not settle, propose the step or evidence that would answer it. Name who takes that step.
+You reduce a set of open calls, errands and the open questions of [inquiry records](../inquiries/SKILL.md) by the [`call-buster`](../call-buster/SKILL.md) skill, preloaded above, and return its cards and proposals.
 
 ## Rules
 
