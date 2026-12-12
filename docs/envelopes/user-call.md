@@ -109,7 +109,9 @@ Six optional fields, each the filing session's judgment, let a list of calls be 
 - `reversible`: false for an answer that cannot cheaply be undone, such as deleting, publishing or sending.
 - `depends_on`: what has to happen first, each a PR (met once merged), a call id (met once answered or closed) or a task path (met once done).
 
-## `documentation`
+## `documentation` (retired)
+
+The `documentation` kind in `user-call/1` is retired in favor of branch-free [`doc-release/1`](doc-release.md) records under web-tools-private's `doc-releases/`. Legacy closed and open `documentation` calls in `user-calls/` remain readable during transition.
 
 The owner chooses which of a session's edits to one markdown or CSV document, or to entries of a list (`lists/*.json`), to keep. Review prose inside code, such as a docstring, on its PR instead.
 

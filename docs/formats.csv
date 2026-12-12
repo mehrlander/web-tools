@@ -7,6 +7,7 @@ branch-review/1,docs/envelopes/surface.md,docs/envelopes/schemas/profiles/branch
 chat-results,docs/envelopes/chat-results.md,none,no,none,mehrlander/chat-histories:.claude/skills/search-chats/SKILL.md,yes,chat-results,"what a search over the chat archives found, with excerpts or whole transcripts and optional groupings"
 compaction/1,mehrlander/web-tools-private:sessions/tools/compactions.py,none,no,schema,mehrlander/web-tools-private:sessions/tools/compactions.py,no,,"one compaction of a session's context: its size before and after, and the summary that replaced it"
 data-view/1,docs/envelopes/data-view.md,none,no,kind,none,yes,data,"several data files at once, each with a default view and a note"
+doc-release/1,docs/envelopes/doc-release.md,none,no,schema,skills/documentation/doc-release.py,no,,"held documentation edits or a new document stored directly on web-tools-private main without a holding branch; owner decisions sit beside it"
 dictate/1,lib/kits/dictate-record.js,none,no,kind,lib/kits/dictate-record.js,no,,"an edit to one file: its changes, and notes anchored to the copy GitHub holds"
 dome/1,python/swarm/dome.py,none,no,kind,python/swarm/dome.py,yes,,"a dome run: bouts of edits landing on one paragraph, and the referee's check after each bout"
 errand,docs/manifest.md,none,no,none,lib/kits/errands.js,no,,"a request for work a session needs a browser or a person to do, and the record that closes it"

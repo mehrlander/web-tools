@@ -60,29 +60,42 @@ def store_slug(where):
             os.chdir(old)
     except (SystemExit, Exception):
         return None
-    url = (route.git(repo, "remote", "get-url", "origin") or "").strip()
+    url = (route.git(repo, "remote", "get-url", "origin") or "").strip().replace("\\", "/")
     m = re.search(r"([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
     return f"{m.group(1)}/{m.group(2)}:{path}" if m else None
 
 
 def held(root):
-    """(repo, {path: [call]}) for the checkout at `root`: this repo's open
-    documentation calls by the path their `file` names. None for the map when
-    no store is found."""
+    """(co, {path: [call_or_release]}) for the checkout at `root`: open
+    documentation calls and held doc-releases by target path. None when no store."""
     co = route.Checkout(root)
     calls = route.store_calls(root)
-    if calls is None:
+    rels = route.store_releases(root)
+    if calls is None and rels is None:
         return co, None
     out = {}
-    for c in calls:
+    for c in calls or []:
         f = route.call_file(c)
         if c.get("status") == "open" and f and f[0] == co.repo:
             c["_branch"] = f[1]
+            c["_source"] = "user-call"
             out.setdefault(f[2], []).append(c)
+    for rel_obj in rels or []:
+        f = route.call_file(rel_obj)
+        if rel_obj.get("status") == "held" and f and f[0] == co.repo:
+            rel_obj["_branch"] = f[1]
+            rel_obj["_source"] = "doc-release"
+            out.setdefault(f[2], []).append(rel_obj)
     return co, out
 
 
 def state(c):
+    if c.get("_source") == "doc-release":
+        d = c.get("_decision")
+        if isinstance(d, dict) and (d.get("answer") or d.get("decision")):
+            ans = d.get("answer") or d.get("decision")
+            return f"held, decision \"{ans}\" {str(d.get('at', ''))[:10]}".rstrip()
+        return "held, undecided"
     a = c.get("_answer")
     if isinstance(a, dict) and a.get("answer"):
         return f"open, answered \"{a['answer']}\" {str(a.get('at', ''))[:10]}".rstrip()
@@ -90,12 +103,16 @@ def state(c):
 
 
 def summary(c):
-    s = " ".join(str(c.get("brief") or c.get("question") or "").split())
+    s = " ".join(str(c.get("summary") or c.get("brief") or c.get("question") or "").split())
     return s if len(s) <= 160 else s[:157].rstrip() + "..."
 
 
 def links(repo, c, rel, slug):
     q = urllib.parse.quote
+    if c.get("_source") == "doc-release":
+        branch = (PAGES + f"branch.html#gh={repo}@{q(c['_branch'], safe='/')}&base={q(c.get('base') or 'main', safe='/')}&file={q(rel, safe='/')}") if c.get("_branch") else None
+        docs = "https://mehrlander.github.io/web-tools/app/?view=docs&item=" + q(c.get("id", ""))
+        return branch, docs
     branch = PAGES + f"branch.html#gh={repo}@{q(c['_branch'], safe='/')}&base={q(c.get('base') or 'main', safe='/')}&file={q(rel, safe='/')}"
     call = PAGES + f"user-call.html#src={slug}/{q(c.get('id', ''))}.json" if slug else None
     return branch, call
@@ -112,9 +129,14 @@ def report(root, rels, as_json=False):
     for rel in rels:
         for c in sorted(calls.get(rel, []), key=lambda c: (c["_branch"], c.get("id", ""))):
             branch_link, call_link = links(co.repo, c, rel, slug)
-            rows.append({"path": rel, "branch": c["_branch"], "this_branch": c["_branch"] == here,
-                         "call": c.get("id"), "state": state(c), "summary": summary(c),
-                         "pr": c.get("pr"), "branch_page": branch_link, "call_page": call_link})
+            row = {"path": rel, "branch": c["_branch"] or "doc-releases", "this_branch": bool(c["_branch"]) and c["_branch"] == here,
+                   "call": c.get("id"), "state": state(c), "summary": summary(c),
+                   "pr": c.get("pr"), "branch_page": branch_link, "source": c.get("_source", "user-call")}
+            if c.get("_source") == "doc-release":
+                row["docs_page"] = call_link
+            else:
+                row["call_page"] = call_link
+            rows.append(row)
     if as_json:
         print(json.dumps(rows, indent=1))
         return 0
@@ -129,8 +151,11 @@ def report(root, rels, as_json=False):
             last = r["path"]
         print(f"  {r['branch']}{' (this branch)' if r['this_branch'] else ''}  {r['call']} ({r['state']})")
         print(f"    {r['summary']}")
-        print(f"    branch: {r['branch_page']}")
-        if r["call_page"]:
+        if r.get("docs_page"):
+            print(f"    docs:   {r['docs_page']}")
+        if r.get("branch_page"):
+            print(f"    branch: {r['branch_page']}")
+        if r.get("call_page"):
             print(f"    call:   {r['call_page']}")
     return 0
 
@@ -161,7 +186,7 @@ def hook():
         if not root:
             return 0
         co, calls = held(root)
-        found = [c for c in (calls or {}).get(rel, []) if c["_branch"] != co.branch()]
+        found = [c for c in (calls or {}).get(rel, []) if not c["_branch"] or c["_branch"] != co.branch()]
         if not found:
             return 0
         session = str(data.get("session_id") or "nosession").replace(os.sep, "_")
@@ -171,8 +196,9 @@ def hook():
             return 0
         os.makedirs(os.path.dirname(mark), exist_ok=True)
         open(mark, "w").close()
-        where = ", ".join(f"{c['_branch']} (call {c.get('id')})" for c in found)
-        msg = (f"Held edits: {rel} has wording pending the owner's sign-off on {where}; it is a proposal, not "
+        where = ", ".join((f"doc-releases/ ({c.get('id')})" if not c["_branch"] else f"{c['_branch']} (call {c.get('id')})") for c in found)
+        prefix = "in " if all(not c["_branch"] for c in found) else "on "
+        msg = (f"Held edits: {rel} has wording pending the owner's sign-off {prefix}{where}; it is a proposal, not "
                f"adopted on main. Before editing or relying on this document, list them: "
                f"python3 {os.path.abspath(__file__)} {rel}")
     except Exception:
