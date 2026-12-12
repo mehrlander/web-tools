@@ -10013,7 +10013,7 @@ function app(){ return {
   // An app view that is a full app, framed with the shell's chrome hidden.
   // Read by the header and the sidebar.
   get fullAppFramed(){
-    if (this.view === 'app' && !this.appView) return this.fullAppPending;
+    if (this.fullAppPending && !this.appView) return true;
     const v = this.view === 'app' && this.appView;
     return !!v && this.isFullApp(v.repo, v.path);
   },
@@ -10022,7 +10022,19 @@ function app(){ return {
   // keeps the slugs and keys of the full apps it last saw and the boot reads
   // them before any request. A stale hint costs one frame of hidden chrome,
   // corrected when the route resolves.
-  fullAppPending: false,
+  // Read from the address as the component is created, not in init(), whose
+  // first awaits come after Alpine's first render.
+  fullAppPending: (() => {
+    try {
+      const p = new URLSearchParams(location.search);
+      const names = JSON.parse(localStorage.getItem('wt:fullApps') || '[]');
+      const app = p.get('app') || '';
+      const addr = app && window.RepoAddress && window.RepoAddress.parse(app);
+      const key = app ? (addr ? addr.repo + ':' + addr.path : app.split('@')[0])
+        : (p.get('appRepo') && p.get('appPath') ? p.get('appRepo') + ':' + p.get('appPath') : '');
+      return !!key && Array.isArray(names) && names.includes(key);
+    } catch { return false; }
+  })(),
   FULL_APP_HINT: 'wt:fullApps',
   saveFullAppHint(views){
     const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path].concat(v.slug ? [v.slug] : []));
