@@ -1,7 +1,9 @@
-// kits/recent-renders.js and the FAB bottom panel's Recent tab (inquiry
-// fab-sidebar-state-y2oe6d, question 10): rows from the activity cache's open
-// PRs, newest push first, pages before documents before data, generated files
-// left out; and a tap that hands the file to the showing rules.
+// kits/recent-renders.js and the open half of the FAB floor panel's New page
+// (inquiry fab-sidebar-state-y2oe6d, question 10, and PAGES_BODY in
+// lib/alpineComponents/fab.js since 2026-12-08): rows from the activity
+// cache's open PRs, newest push first, pages before documents before data,
+// generated files left out; pages() merging them with merged PRs' pages, one
+// row per page; and a tap that hands the file to the showing rules.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,7 +57,39 @@ test('every file docs/commit-rules.csv says the hook writes is a generated file 
   assert.ok(!R.GENERATED.test('docs/showing-mechanisms.csv'), 'a hand-kept registry still lists');
 });
 
-test('the Recent tab reads the cache on opening, and a tap opens the showing rule\'s target', async () => {
+test('pages() keeps one row per page under its newest change, a walkthrough for a change with no page, and counts the rest', () => {
+  const body = (walk) => '[//]: # (guide)\n\n## What this PR does\nX.\n' + (walk ? '👁️‍🗨️ [Walkthrough](' + walk + ')\n' : '') + '[//]: # (/guide)\n';
+  const open = {
+    'mehrlander/web-tools': { openPRs: [
+      { number: 5, head: 'claude/a', updatedAt: '2026-12-07T10:00:00Z', pages: ['pages/b.html'] },
+      { number: 6, head: 'claude/b', updatedAt: '2026-12-07T09:00:00Z', pages: [], body: body('https://mehrlander.github.io/web-tools/app/?view=map#look=m1') },
+      { number: 7, head: 'claude/c', updatedAt: '2026-12-07T08:00:00Z', pages: [], body: body('') },
+    ] },
+  };
+  const merged = [
+    { repo: 'mehrlander/web-tools', number: 3, at: '2026-12-05T10:00:00Z', line: 'Older.', hkey: 'headline W/old',
+      targets: [{ kind: 'page', id: 'page:pages/b.html', repo: 'mehrlander/web-tools', path: 'pages/b.html', label: 'Index' },
+                { kind: 'view', id: 'view:docs', label: 'Docs', url: 'u' }] },
+    { repo: 'mehrlander/web-tools', number: 4, at: '2026-12-08T10:00:00Z', targets: [], walk: '' },
+  ];
+  const { rows, left } = R.pages(open, { merged });
+  assert.deepEqual(rows.map(r => r.id + '@' + r.state + (r.number)),
+    ['mehrlander/web-tools:pages/b.html@open5', 'walk:mehrlander/web-tools#6@open6', 'view:docs@main3'],
+    'the page the open #5 changed after #3 merged is one row, the open one');
+  assert.equal(rows[1].url, 'https://mehrlander.github.io/web-tools/app/?view=map#look=m1');
+  assert.equal(rows[2].headline, 'Older.');
+  assert.equal(left, 2, '#7 (open) and #4 (merged) have neither a page nor a walkthrough');
+  assert.equal(R.walkthrough('no guide 👁️‍🗨️ [Walkthrough](pages/x.html#look=a1)'), 'pages/x.html#look=a1', 'without markers the whole body is read');
+  assert.equal(R.walkthrough(body('')), '');
+  assert.equal(R.walkthrough('[Walkthrough](pages/x.html)'), '', 'a link with no look id is no walkthrough');
+  assert.equal(R.summary('[//]: # (guide)\n\n## What this PR does\n\nThe **New** page lists `x` [y](z).\n👁️‍🗨️ [Walkthrough](a#look=b)\n## Why\n[//]: # (/guide)'),
+    'The New page lists x y.', 'the guide line, its emphasis, code and links read as text');
+  assert.equal(R.summary('## What this PR does\n👁️‍🗨️ [Walkthrough](a#look=b)\n\nLine two.'), 'Line two.', 'the Walkthrough line is not the summary');
+  assert.equal(R.summary('## What this PR does\n\n## Why\n'), '', 'an empty section has none');
+  assert.equal(R.summary('no guide'), '');
+});
+
+test('the New page reads the cache on opening, and a tap opens the showing rule\'s target', async () => {
   const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>', url: 'https://localhost/web-tools/app/' });
   window.localStorage.setItem('ghToken', 'test-token');
   window.RecentRenders = R;
@@ -76,7 +110,7 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   FakeGH.FRESH = { cache: 'no-store' };
   window.GH = FakeGH;
   const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js',
-    'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
+    'lib/kits/new-material.js', 'lib/kits/headlines.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js']);
   window.GH = FakeGH;
   const host = window.document.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
@@ -84,9 +118,9 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   Alpine.initTree(host);
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
-  d.openBottom('recent');
-  await until(() => d.recentAt, 'the Recent tab read the cache');
-  assert.equal(d.bottom, 'recent');
+  d.openFloor('recent');
+  await until(() => d.recentAt, 'the New page read the cache');
+  assert.equal(d.bottom, 'new', 'Recent, the Renders page\'s name, opens New');
   // One card per PR, newest push first; the fake lists docs/new.md for every PR.
   assert.deepEqual(d.recentCards.map(c => c.number + ':' + c.files.join(',')),
     ['2:pages/b.html,docs/new.md', '9:cem/x.html,docs/new.md', '1:docs/new.md']);
@@ -94,36 +128,84 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   assert.equal(calls.filter(c => c.includes('activity.json')).length, 1);
   assert.equal(calls.filter(c => c.includes('/files')).length, 3, 'one file list per PR, newest few only');
   await tick(3);
-  assert.equal(host.querySelectorAll('[data-fab-recent-up-next]').length, 1);
-  assert.equal(host.querySelectorAll('[data-fab-recent-card]').length, 2);
-  assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-recent]').textContent), 'no session id on screen');
+  // On screen, a row per page and no pull request card: no strip.
+  const rows = d.pageBands.flatMap(b => b.rows);
+  assert.equal(new Set(rows.map(r => r.id)).size, rows.length, 'a file changed on two branches is one row');
+  assert.equal(rows.map(r => r.at).join(), [...rows.map(r => r.at)].sort().reverse().join(), 'newest change first');
+  assert.equal(host.querySelectorAll('[data-fab-page-row]').length, rows.length);
+  assert.equal(host.querySelectorAll('[data-fab-recent-card], [data-fab-recent-strip], [data-fab-recent-up-next]').length, 0);
+  assert.ok(host.querySelector('[data-fab-pages-band] h3'), 'the rows sit under a band heading');
+  assert.ok(!/session_|01AbCdEf/.test(host.querySelector('[data-fab-pages]').textContent), 'no session id on screen');
+  const pr2 = [...host.querySelectorAll('[data-fab-page-row][data-state="open"] [data-fab-page-state]')].map(e => e.textContent.trim());
+  assert.ok(pr2.includes('#2') && pr2.includes('budget-drs#9'), 'an open row names its pull request: ' + pr2.join());
+  const pills = [...host.querySelectorAll('[data-fab-page-row] [data-fab-page-pill]')].map(e => e.textContent.trim());
+  assert.ok(pills.includes('budget-drs · cem/x.html'), 'another repo\'s file says its repo and path: ' + pills.join());
+  assert.ok(pills.includes('pages/b.html'), 'a file of this repo says its path: ' + pills.join());
+  assert.ok(!pills.includes('docs/new.md'), 'a document is not a row of New: renderables only');
 
   // The panel header's clock: the time, and the newest push's age, ticking
   // only while the panel is up.
   const clock = host.querySelector('[data-fab-panel-clock]');
   assert.ok(host.querySelector('[data-fab-clock-tick]'), 'the clock ticks while the panel is up');
-  assert.match(clock.textContent, /last push \d+ (min|h|d) ago/);
+  // The age is compact (the owner, 2026-12-08): 42m, 3h, 2d.
+  assert.match(clock.querySelector('[data-fab-push-age]').textContent.trim(), /^\d+(m|h|d)$/);
   assert.match(clock.textContent, /\d{1,2}:\d{2}/);
   // Under five minutes the age counts seconds, and the ring drains toward
   // the next read, which the tick starts once RECENT_EVERY has passed.
   d.recentCards = [...d.recentCards, { ...d.recentCards[0], number: 77, updatedAt: new Date(Date.now() - 134000).toISOString() }];
   d.clockNow = Date.now(); await tick(2);
-  assert.match(clock.textContent, /last push 2 min 1[34] s ago/);
+  assert.match(clock.querySelector('[data-fab-push-age]').textContent.trim(), /^2m 1[34]s$/);
+  // A hover tip says what the age is and that a tap opens more (the owner,
+  // 2026-12-08: the icon and age alone did not say).
+  const latest = d.recentCards.find(c => c.number === 77);
+  assert.match(clock.querySelector('[data-fab-push-age]').getAttribute('data-title-tip'),
+    new RegExp('^Newest push, 2 min 1[34] s ago: ' + latest.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\. Tap for details\\.$'));
   const ring = host.querySelector('[data-fab-recent-ring]');
-  assert.ok(ring && !ring.classList.contains('hidden'), 'the ring shows on the Recent tab');
+  assert.ok(ring && !ring.classList.contains('invisible'), 'the ring shows on the Recent view');
   assert.ok(+ring.querySelector('[role=progressbar]').getAttribute('aria-valuenow') > 90, 'nearly full just after a read');
-  assert.match(ring.getAttribute('data-title-tip'), /^Next read of the activity cache in \d min \d+ s$/);
+  // The ring is the refresh (the owner, 2026-12-08): a button whose tip
+  // names the read a tap makes and when the clock makes it on its own.
+  assert.equal(ring.tagName, 'BUTTON');
+  assert.match(ring.getAttribute('data-title-tip'), /^Read .+ again\. Next read in \d min \d+ s$/);
+  // The seconds dot turns a tenth of a turn a tick, forward only, so the ring
+  // visibly moves while the drain does not.
+  const dot = ring.querySelector('[data-fab-recent-seconds]');
+  d._clockFrom = d.clockNow - 3000; await tick(2);
+  assert.match(dot.getAttribute('style'), /rotate\(108deg\)/);
+  d._clockFrom = d.clockNow - 13000; await tick(2);
+  assert.match(dot.getAttribute('style'), /rotate\(468deg\)/, 'past a full turn it keeps going forward');
+  // A tap on the age pins a panel-tip on the newest push, from the cards
+  // already read: its title, number, repository, branch, summary, age and a
+  // link to its branch page.
+  d.recentCards = d.recentCards.map(c => c.number === 77 ? { ...c, summary: 'Ships the thing.' } : c);
+  new Function('window', 'document', readFileSync(path.join(repoRoot, 'lib/kits/panel-tip.js'), 'utf8'))(window, window.document);
+  const age = clock.querySelector('[data-fab-push-age]');
+  age.click(); await tick(4);
+  const tip = window.document.querySelector('[data-fab-push-tip]');
+  // x-show reveals the tip an animation frame after the tap; tick(4) covers
+  // it only while loading the panel-tip kit happens to take longer. Wait.
+  await until(() => tip && tip.style.display !== 'none', 'the push panel-tip');
+  assert.ok(tip && tip.style.display !== 'none', 'the panel-tip opens');
+  assert.equal(tip.querySelector('[data-part="pr"]').textContent.trim(), d.recentCards.find(c => c.number === 77).repo + '#77');
+  assert.equal(tip.querySelector('[data-part="summary"]').textContent, 'Ships the thing.');
+  assert.match(tip.querySelector('[data-part="ago"]').textContent, /^Pushed 2 min 1[34] s ago$/);
+  assert.match(tip.querySelector('[data-part="open"]').getAttribute('href'), /pages\/branch\.html#gh=.+&pr=77$/);
+  assert.ok(tip.querySelector('[data-wt-panel-tip-close]'), 'pinned, it carries the ✕');
+  age.click(); await tick(2);
+  assert.equal(d.pushTip, null, 'a second tap puts it away');
   const reads = calls.filter(c => c.includes('activity.json')).length;
   d.recentAt -= d.RECENT_EVERY; d.clockTick(); await tick(4);
   assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'a due read happens on the tick');
   d.clockTick(); await tick(2);
   assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1, 'and only once');
   d.recentCards = d.recentCards.filter(c => c.number !== 77);
-  d.closeBottom(); await tick(2);
-  assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops when it is put away');
+  d.closeFloor(); await tick(2);
+  assert.ok(host.querySelector('[data-fab-clock-tick]'), 'and keeps ticking in the standing footer when it is put away');
+  d.footerOn = false; d.panelClock(false); await tick(2);
+  assert.equal(host.querySelector('[data-fab-clock-tick]'), null, 'and stops with no footer');
 
   // A second open within the minute reads nothing.
-  d.closeBottom(); await tick(2); d.openBottom('recent'); await tick(3);
+  d.closeFloor(); await tick(2); d.openFloor('recent'); await tick(3);
   assert.equal(calls.filter(c => c.includes('activity.json')).length, reads + 1);
 
   // A tap renders through the showing rules, and marks its card seen, so up
@@ -154,13 +236,12 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
                    linkRoute(text, gesture) { return window.LinkRoute.resolve(text, { loc: window.location, hub: 'mehrlander/web-tools',
                      appViews: [], estate: [], branches: {}, gesture }); },
                    async openLinkRoute(r) { opened.push(r); return true; } };
-  const button = (f) => [...host.querySelectorAll('[data-fab-recent-render]')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
+  const button = (f) => [...host.querySelectorAll('[data-fab-page-row] button')].find(b => (b.getAttribute('data-title-tip') || '').endsWith(': ' + f));
   try {
     d.recentPlans = {}; await d._recentPlan(); await tick(3);
     const plan = (n, f) => d.recentPlans[card(n).key + ':' + f];
     // A document: the app's file view.
-    assert.equal(plan(2, 'docs/new.md').open, 'file');
-    assert.equal(button('docs/new.md').getAttribute('data-fab-stays'), 'yes');
+    assert.equal(plan(2, 'docs/new.md').open, 'file', 'a card\'s document still has a plan (the dock\'s Front lists it)');
     await d.openRecentFile(card(2), 'docs/new.md');
     assert.match(pushed[0], /\?ref=claude\/new&file=docs\/new\.md$/);
     // A page: framed in the page area at its branch.
@@ -186,17 +267,18 @@ test('the Recent tab reads the cache on opening, and a tap opens the showing rul
   const leaving = button('pages/b.html');
   assert.equal(leaving.getAttribute('data-fab-stays'), 'no');
   assert.ok(leaving.classList.contains('border-dashed'));
-  assert.notEqual(leaving.querySelector('[data-fab-recent-leaves]').style.display, 'none');
+  // x-show clears the arrow's display a tick after the attributes update, so
+  // wait for it rather than read it at once (this was intermittent).
+  await until(() => leaving.querySelector('[data-fab-recent-leaves]').style.display !== 'none', 'the arrow shows on a button that leaves');
   assert.match(leaving.getAttribute('data-title-tip'), /^Leaves for another page/);
   assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), false);
 
-  // The sidebar's footer carries a button for the tab, which a second tap puts away.
-  d.closeBottom(); d.toggle(); await tick(3);
-  const btn = host.querySelector('[data-fab-footer-recent]');
-  assert.ok(btn, 'the footer has a Recent button');
-  btn.click(); await tick(3);
-  assert.equal(d.bottom, 'recent');
-  btn.click(); await tick(3);
+  // The header's New pill opens the view; Renders has none of its own.
+  d.closeFloor(); await tick(2); d.openFloor('branches'); await tick(3);
+  assert.equal(host.querySelector('[data-fab-bottom-recent]'), null);
+  host.querySelector('[data-fab-bottom-new]').click(); await tick(3);
+  assert.equal(d.bottom, 'new');
+  d.closeFloor(); await tick(2);
   assert.equal(d.bottom, '');
   window.GH = Real;
 });
@@ -205,6 +287,38 @@ test('cards follow one session: only the PRs whose commits name it', () => {
   const { cards } = R.cards(repos, { follow: 'https://claude.ai/code/session_01AbCdEfGh' });
   assert.deepEqual(cards.map(c => c.number), [2]);
   assert.deepEqual(R.cards(repos, { follow: 'https://claude.ai/code/session_none' }).cards, []);
+});
+
+test('walkShape counts a walkthrough\'s steps by the kind of place each lands on', () => {
+  const steps = [
+    { at: 'files', say: 'start page' },
+    { at: 'pages/branch.html#gh=a/b@c!files' },
+    { at: 'app/?view=calls&call=x!', say: 'a view, with no anchor' },
+    { at: 'app/?repo=a/b&view=files&file=tracker/x.md!text:Y' },
+    { at: 'pages/data-view.html?src=a/b@main:data/x.csv!css:table' },
+    { at: 'app/?view=files&file=lib/x.js!line' },
+    { say: 'just words' },
+    null, {},
+  ];
+  const s = R.walkShape(steps, 'app/?view=repos&floor=new');
+  assert.equal(s.steps, 7, 'a step with neither a target nor words is not one');
+  assert.deepEqual(s.kinds.map(k => k.id + k.n), ['page1', 'view2', 'doc1', 'data1', 'code1', 'note1']);
+  assert.equal(R.walkWords(s), '7 steps: 1 page, 2 app views, 1 document, 1 data file, 1 source file, 1 note card');
+  assert.equal(R.walkWords(R.walkShape([{ at: 'x' }], 'https://mehrlander.github.io/web-tools/pages/x.html')), '1 step: 1 page');
+  assert.equal(R.walkWords(null), '');
+});
+
+test('walkRef reads a stored walkthrough\'s id or a carried one\'s steps from its link', () => {
+  assert.deepEqual(R.walkRef('https://mehrlander.github.io/web-tools/app/?view=repos#look=261208-abc123'), { page: 'app/?view=repos', id: '261208-abc123' });
+  assert.equal(R.walkPath('261208-abc123'), 'looks/2026/12/261208-abc123.json');
+  // gh-api.js owns base64 (base64-one-owner.test.mjs); a stand-in decodes here.
+  win.GH = { decode: v => Buffer.from(v, 'base64url').toString('utf8') };
+  const enc = Buffer.from(JSON.stringify([{ at: 'a' }, { say: 'b' }])).toString('base64url');
+  const ref = R.walkRef('pages/x.html#steps=' + enc);
+  assert.equal(ref.page, 'pages/x.html');
+  assert.equal(R.walkShape(ref.steps, ref.page).steps, 2);
+  assert.equal(R.walkRef('pages/x.html#walkthrough=tour'), null, 'a page\'s declared walkthrough is only the page\'s to count');
+  assert.equal(R.walkRef('pages/x.html#look=nope'), null);
 });
 
 test('label names SKILL.md and README.md by their folder, and anything else by its name', () => {

@@ -1,4 +1,4 @@
-// kits/watch-feed.js, the data behind the FAB bottom panel's Calls, Topics and Front
+// kits/watch-feed.js, the data behind the FAB floor panel's Calls, Topics and Front
 // tabs: open calls newest first; the companions the background branch's
 // commit messages name, newest first and each once; and a companion's
 // headlines, waiting lines, last closing state and flagged preferences.
@@ -64,6 +64,19 @@ test('session: newest headlines first, open topics only, the latest closing stat
   assert.equal(feed[0].title, 'A session');
   assert.equal(W.turnPage('aaaaaaaa', 2), 'pages/session.html#id=aaaaaaaa&turn=3');
   assert.equal(W.turnPage('aaaaaaaa'), 'pages/session.html#id=aaaaaaaa');
+});
+
+test('flagGroups: one quote leads once, its stances under it, in feed order', () => {
+  const q = 'catching process faults in testing, not cluttering the UI with flags';
+  const g = W.flagGroups([
+    { short: 'aaaaaaaa', title: 'A', turn: 4, at: '2026-12-07T10:00:00Z', quote: q, stance: 'like', about: 'catching process faults in testing' },
+    { short: 'aaaaaaaa', title: 'A', turn: 4, at: '2026-12-07T10:00:00Z', quote: q, stance: 'dislike', about: 'cluttering UI with process-fault flags' },
+    { short: 'aaaaaaaa', title: 'A', turn: 4, at: '2026-12-07T10:00:00Z', quote: q, stance: 'like', about: 'catching process faults in testing' },
+    { short: 'bbbbbbbb', title: 'B', turn: 1, at: '2026-12-06T10:00:00Z', quote: 'keep it short', stance: 'like', about: 'short rows' },
+  ]);
+  assert.equal(g.map(x => x.short + ':' + x.stances.map(s => s.stance).join('+')).join(), 'aaaaaaaa:like+dislike,bbbbbbbb:like');
+  assert.equal(g[0].quote, q);
+  assert.equal(g[0].turn, 4);
 });
 
 test('openCalls: open only, newest first', () => {

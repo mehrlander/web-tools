@@ -20,6 +20,31 @@ var writerFetch = WorkspaceWriter.Start("root", "state", "private/main", "activi
 Check(writerFetch.ArgumentList.Contains("--checkout") && writerFetch.ArgumentList.Contains("activity-fetch")
     && writerFetch.ArgumentList.Contains("background"), "Activity fetches use the shared Python mutation guard.");
 
+string BlockedCode(string reason)
+{
+    using var document = JsonDocument.Parse(JsonSerializer.Serialize(new { protocol = 1, state = "blocked", reason }));
+    try { WorkspaceWriter.RequireActivityFetchReady(document.RootElement); }
+    catch (SyncFetchException failure) { return failure.Code; }
+    throw new InvalidOperationException("A blocked activity fetch was accepted.");
+}
+Check(BlockedCode("updater-busy") == "local-busy" && BlockedCode("workspace-maintenance") == "local-maintenance",
+    "Activity fetches retain local contention and maintenance without inventing a GitHub failure.");
+Check(BlockedCode("fetch-failed") == "fetch-failed",
+    "A real download failure remains distinct from a local repository hold.");
+Check(BlockedCode("identity-changed") == "local-access-blocked"
+    && BlockedCode("workspace-layout-unavailable") == "local-access-blocked"
+    && BlockedCode("unrecognized private guard detail") == "local-access-blocked",
+    "Other guard holds and unrecognized reasons use a fixed access code without leaking raw details.");
+using (var ready = JsonDocument.Parse("""{"protocol":1,"state":"ready"}"""))
+    WorkspaceWriter.RequireActivityFetchReady(ready.RootElement);
+using (var malformed = JsonDocument.Parse("""{"protocol":1,"state":"blocked","reason":{"private":"detail"}}""")) {
+    var safe = false;
+    try { WorkspaceWriter.RequireActivityFetchReady(malformed.RootElement); }
+    catch (SyncFetchException failure) { safe = failure.Code == "local-access-blocked" && !failure.Message.Contains("private"); }
+    Check(safe, "An unexpected guard reason shape stays a local access failure with a fixed safe message.");
+}
+await ActivityFetchRetryChecks.Run(Check);
+
 var redirected = Path.Combine(Path.GetTempPath(), "redirected downloads", "résult with spaces");
 Check(FileRoots.TryGet("downloads", () => redirected, out var root)
     && root.Id == "downloads" && root.FullPath == Path.GetFullPath(redirected),

@@ -45,7 +45,12 @@ test('one floor, shared, and no per-cache interval left to drift', () => {
 
 test('every crawl reads the floor, and nothing else reads a clock', () => {
   const floors = shellSrc.match(/Date\.now\(\) - last < this\.CRAWL_FLOOR_MS/g) || [];
-  assert.equal(floors.length, 3, 'configs, activity and sessions each debounce');
+  // Two, not three: since 2026-12-07 the sessions crawl runs only on a forced
+  // Refresh (an arrival reads the daemon's committed cache), so it has no
+  // unforced pass left to debounce.
+  assert.equal(floors.length, 2, 'configs and activity each debounce');
+  assert.match(shellSrc, /if \(!force\)\{\n\s+try \{ localStorage\.setItem\(this\._sessionsCheckKey[^\n]*\n\s+return \{ skipped: true/,
+    'an unforced sessions pass stamps the check and returns without crawling');
 });
 
 test('the view names no schedule, since naming one is what went wrong', () => {

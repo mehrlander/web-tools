@@ -1,9 +1,10 @@
-// Drive the FAB's bottom panel through its three menu buttons: the launcher
-// menu with its Panel row, then Peek, Probe and Comment, each opened from that
-// row. FAB_SHOT picks where it stops: menu, peek, probe, all (Peek, then Probe)
-// or comment (default). Every probe or comment run checks that the panel
-// runs to the window's right edge, with the launcher drawn over it, above
-// the panel's layer and clear of the panel's header controls.
+// Drive the FAB's floor panel through the ways into it: the ring's floor
+// panel circle, then Peek and the probe from the panel's footer, and the Notes tab from the long-press Note
+// row's page aim. FAB_SHOT picks where it stops: ring, peek, probe, all (Peek,
+// then Probe) or notes (default; 'comment', its name before 2026-12-06, still
+// works). Every probe or notes run checks that the panel runs to the window's
+// right edge, with the launcher drawn over it, above the panel's layer and
+// clear of the panel's header controls.
 //
 //   FAB_SHOT=probe npm run shot -- pages/index.html --script node/render/scenarios/fab-bottom-tabs.mjs
 // The panel runs to the edge; the launcher is drawn over it and must not
@@ -24,34 +25,42 @@ async function checkGutter(page) {
 }
 
 export default async (page) => {
-  const stop = process.env.FAB_SHOT || 'comment';
+  let stop = process.env.FAB_SHOT || 'notes';
+  if (stop === 'comment') stop = 'notes';
   await page.waitForSelector('[data-fab-wrap] [role="button"]', { timeout: 20000 });
   const disc = page.locator('[data-fab-wrap] [role="button"]').first();
-  const menu = async () => {
-    await disc.click({ button: 'right' });
-    await page.waitForSelector('[data-fab-panel-row]', { state: 'visible', timeout: 5000 });
-    await page.waitForTimeout(500);
+  const ring = async () => {
+    await disc.click();
+    await page.waitForSelector('[data-fab-radial-item="floor"]', { state: 'visible', timeout: 5000 });
+    await page.waitForTimeout(400);
   };
-  await menu();
-  if (stop === 'menu') return;
+  // The panel's footer holds Peek and the probe; the ring's floor circle opens it.
+  // The panel slides up, so its footer takes taps only once it has risen.
+  const footer = async (sel) => {
+    const up = await page.evaluate(() => !!Alpine.$data(document.querySelector('[x-data*="fab()"]')).bottom);
+    if (!up) { await ring(); await page.click('[data-fab-radial-item="floor"]'); await page.waitForTimeout(1200); }
+    await tap(sel);
+  };
   const tap = async (sel) => { await page.click(sel); await page.waitForTimeout(600); };
+  if (stop === 'ring') { await ring(); return; }
   if (stop === 'peek') {
-    await tap('[data-fab-panel-peek]');
+    await footer('[data-fab-bottom-peek]');
     const box = await page.locator('h1, h2, main').first().boundingBox();
     if (box) await page.mouse.click(box.x + 20, box.y + 10);
     await page.waitForTimeout(500);
     return;
   }
   if (stop === 'probe' || stop === 'all') {
-    if (stop === 'all') { await tap('[data-fab-panel-peek]'); await menu(); }
-    await tap('[data-fab-panel-probe]');
+    if (stop === 'all') await footer('[data-fab-bottom-peek]');
+    await footer('[data-fab-bottom-probe]');
     await page.waitForSelector('[data-fab-probe-host] #wt-probe', { timeout: 8000 });
     await page.mouse.move(200, 200); await page.mouse.move(260, 240);
     await page.waitForTimeout(400);
     await checkGutter(page);
     return;
   }
-  await tap('[data-fab-panel-comment]');
+  await ring();
+  await tap('[data-fab-radial-item="note"]');
   await page.waitForSelector('[data-fab-bottom] [data-fab-note-ta]', { state: 'visible', timeout: 5000 });
   await page.fill('[data-fab-bottom] [data-fab-note-ta]', 'The header wraps at phone width; the second button drops below the first.');
   await page.waitForTimeout(300);

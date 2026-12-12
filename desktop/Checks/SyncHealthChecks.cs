@@ -10,7 +10,7 @@ static class SyncHealthChecks
         public string Index = "index", Rollup = "rollup", Tree = "tree";
         public string? SessionJson, RollupJson, CompanionJson;
         public bool Missing, Oversized, FailBackground;
-        public int BackgroundSeconds, BackgroundFetches, BlobReads;
+        public int BackgroundSeconds, BackgroundFetches, MainSeconds, MainFetches, BlobReads;
         public TaskCompletionSource<bool>? SummaryRelease;
         public TaskCompletionSource<bool> SummaryStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<bool>? BackgroundRelease, ReadRelease;
@@ -34,6 +34,7 @@ static class SyncHealthChecks
                         return BackgroundRelease.Task.ContinueWith(_=>Array.Empty<byte>(),TaskScheduler.Default);
                     }
                 }
+                else { MainFetches++; Now=Now.AddSeconds(MainSeconds); }
                 return Task.FromResult(Array.Empty<byte>());
             }
             string Value(string sha) => sha switch {
@@ -119,10 +120,11 @@ static class SyncHealthChecks
                 }finally{release.TrySetResult(true);await syncing;source.BackgroundRelease=null;source.ReadRelease=null;}
             }
             await CheckBlocked(true);await CheckBlocked(false);
-            source.Now=source.Now.AddSeconds(5);source.FailBackground=true;source.BackgroundSeconds=45;await reader.Synchronize();
+            source.Now=source.Now.AddSeconds(30);source.FailBackground=true;source.BackgroundSeconds=45;await reader.Synchronize();
             var attempts=source.BackgroundFetches;var due=reader.Health.Errands.NextAttemptAt;
             await reader.Synchronize();
-            check(source.BackgroundFetches==attempts&&reader.Health.Summaries.NextAttemptAt==due&&reader.Health.Sessions.State=="ok", "An overdue summary cannot bypass a background failure cooldown after a slow fetch.");
+            check(source.BackgroundFetches==attempts&&reader.Health.Summaries.NextAttemptAt==due&&reader.Health.Sessions.State=="ok"
+                &&reader.Health.Errands.ErrorCode=="timeout", "An overdue summary cannot bypass a background failure cooldown after a slow fetch.");
             source.Now=due!.Value;source.FailBackground=false;source.BackgroundSeconds=0;await reader.Synchronize();
             check(reader.Health.Errands.ErrorCode is null&&reader.Health.Summaries.ErrorCode is null,"Due automatic retries recover feed health.");
             async Task FailedSummary(string expected,string message){source.Tree+="x";await reader.Synchronize(force:true);check(reader.Health.Summaries.ErrorCode==expected&&reader.Cloud.Items.Single().Checkpoint?.Headline=="Saved checkpoint"&&reader.Health.Sessions.State=="ok",message);}
@@ -149,9 +151,138 @@ static class SyncHealthChecks
             var queue=reader.Cached(default);
             check(queue.Connected&&queue.Notice is null&&queue.SyncNotices!.Count>0,
                 "An unrelated history failure stays in structured feed notices without making the healthy dedicated queue incomplete.");
+            await CheckFailureEpisodes(directory,check);
+            await CheckRefreshCadence(directory,check);
             var before=await reader.Read(default,synchronize:false);Directory.Delete(directory);
             var missing=await reader.Read(default,synchronize:false);
             check(missing.Errands.Count==before.Errands.Count&&missing.Revision==before.Revision&&missing.SyncedAt==before.SyncedAt&&missing.Sync?.Errands.ErrorCode=="repository-unavailable","A missing checkout retains cached queue identity and successful sync metadata.");
         }finally{if(Directory.Exists(directory))Directory.Delete(directory);}
+    }
+
+    private static async Task CheckRefreshCadence(string directory, Action<bool,string> check)
+    {
+        var source = new Source();
+        var reader = new ErrandReader(directory, () => source.Now, source.Run);
+        await reader.Read(default, force:true);
+        var completed = source.Now;
+        var saved = reader.Cached(default);
+        var calls = source.Calls.Count;
+        foreach (var elapsed in new[] { 2.0, 5.0, 15.0, 29.999 }) {
+            source.Now = completed.AddSeconds(elapsed);
+            await reader.Synchronize();
+            var local = reader.Cached(default);
+            var phone = PhoneActivity.Create(new(local,new("unknown","",null),[],[],[],"Fixture",default,new([],[]),0,reader.Cloud,[]),source.Now);
+            check(source.Calls.Count == calls && source.BackgroundFetches == 1 && source.MainFetches == 1
+                && phone.ObservedAt == source.Now && phone.Sources.RecordsSyncedAt == saved.SyncedAt,
+                "Fresh local observations do not repeat remote reads before thirty seconds: " + elapsed + " seconds.");
+        }
+        source.Now = completed.AddSeconds(30);
+        await reader.Synchronize();
+        check(source.BackgroundFetches == 2 && source.MainFetches == 2
+            && reader.Health.Errands.NextAttemptAt == source.Now.AddSeconds(30)
+            && reader.Health.Sessions.NextAttemptAt == source.Now.AddSeconds(30),
+            "The successful errands and session feeds refresh when their thirty-second deadlines arrive.");
+
+        source.Now = source.Now.AddSeconds(1);
+        check(reader.RequestRetry().Status == 202 && reader.RequestRetry().Status == 409,
+            "A deliberate manual refresh queues one early network pass and coalesces repeated taps.");
+        await reader.Synchronize();
+        var afterManual = source.Calls.Count;
+        await reader.Synchronize();
+        check(source.BackgroundFetches == 3 && source.MainFetches == 3 && source.Calls.Count == afterManual
+            && reader.RequestRetry().Status == 429 && reader.Health.Errands.NextAttemptAt == source.Now.AddSeconds(30),
+            "A manual refresh completes once, resumes the normal cadence and retains its existing cooldown.");
+
+        // A slow main read offsets the summary deadline from the queue. After
+        // the next background fetch, an overdue summary must not force another
+        // fetch before the new successful queue deadline.
+        var skewed = new Source { BackgroundSeconds = 5, MainSeconds = 1 };
+        var offsetReader = new ErrandReader(directory, () => skewed.Now, skewed.Run);
+        await offsetReader.Read(default, force:true);
+        skewed.Now = offsetReader.Health.Errands.NextAttemptAt!.Value;
+        await offsetReader.Synchronize();
+        var backgroundFetches = skewed.BackgroundFetches;
+        var nextBackground = offsetReader.Health.Errands.NextAttemptAt;
+        await offsetReader.Synchronize();
+        check(skewed.BackgroundFetches == backgroundFetches && offsetReader.Health.Summaries.NextAttemptAt == nextBackground,
+            "An overdue healthy summary waits for the next background deadline instead of forcing an early fetch.");
+        skewed.Now = nextBackground!.Value;
+        await offsetReader.Synchronize();
+        check(skewed.BackgroundFetches == backgroundFetches + 1 && offsetReader.Health.Summaries.State == "ok"
+            && offsetReader.Health.Summaries.SucceededAt == skewed.Now,
+            "Deferred summaries refresh from the next successfully fetched background revision.");
+    }
+
+    private static async Task CheckFailureEpisodes(string directory, Action<bool,string> check)
+    {
+        var source = new Source();
+        string? failure = null;
+        TaskCompletionSource<bool>? release = null;
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task Fetch(string branch)
+        {
+            if (branch != "background") return;
+            if (release is not null) {
+                started.TrySetResult(true);
+                await release.Task;
+            }
+            if (failure is not null) throw new SyncFetchException(failure);
+        }
+        var reader = new ErrandReader(directory, () => source.Now, source.Run, Fetch);
+        await reader.Read(default,force:true);
+        var saved = reader.Cached(default);
+        source.Now = source.Now.AddSeconds(5);
+        failure = "local-busy";
+        await reader.Synchronize(force:true);
+        var first = source.Now;
+        check(reader.Health.Errands is { ErrorCode:"local-busy",ConsecutiveFailures:1 }
+            && reader.Health.Errands.FirstFailedAt == first
+            && reader.Health.Summaries.ErrorCode == "local-busy"
+            && reader.Health.Summaries.FirstFailedAt == first
+            && reader.Health.Sessions is { State:"ok",FirstFailedAt:null,ConsecutiveFailures:0 },
+            "A guarded local hold starts one failure episode and propagates only to its dependent summary feed.");
+        var held = reader.Cached(default);
+        check(!held.Connected && held.Revision == saved.Revision && held.Errands.Count == saved.Errands.Count
+            && held.SyncedAt == saved.SyncedAt
+            && held.SyncNotices!.All(note => !note.Contains("GitHub",StringComparison.Ordinal)),
+            "A local writer hold preserves saved queue data and freshness without claiming a GitHub outage.");
+        source.Now = source.Now.AddSeconds(30);
+        check(reader.RequestRetry().Status == 202
+            && reader.Health.Errands is { State:"refreshing",ConsecutiveFailures:1 }
+            && reader.Health.Errands.FirstFailedAt == first,
+            "A manual refresh request retains its existing failed episode while queuing work.");
+        failure = "local-maintenance";
+        release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var retry = reader.Synchronize();
+        try {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            check(reader.Health.Errands is { State:"refreshing",ErrorCode:"local-busy",ConsecutiveFailures:1 }
+                && reader.Health.Errands.FirstFailedAt == first,
+                "Beginning a retry retains the previous failed episode rather than restarting its warning grace.");
+        } finally {
+            source.Now = source.Now.AddSeconds(2);
+            release.TrySetResult(true);
+            await retry;
+            release = null;
+        }
+        check(reader.Health.Errands is { ErrorCode:"local-maintenance",ConsecutiveFailures:2 }
+            && reader.Health.Errands.FirstFailedAt == first
+            && reader.Health.Summaries.ConsecutiveFailures == 2
+            && reader.Health.Summaries.FirstFailedAt == first,
+            "Repeated failed retries preserve episode start even when the local hold reason changes.");
+        failure = null;
+        source.Now = source.Now.AddSeconds(30);
+        await reader.Synchronize();
+        check(reader.Health.Errands is { State:"ok",ErrorCode:null,FirstFailedAt:null,ConsecutiveFailures:0 }
+            && reader.Health.Summaries is { State:"ok",ErrorCode:null,FirstFailedAt:null,ConsecutiveFailures:0 },
+            "A successful automatic retry clears the failed episode for both the queue and dependent summaries.");
+        source.Now = source.Now.AddSeconds(5);
+        failure = "fetch-failed";
+        await reader.Synchronize(force:true);
+        check(reader.Health.Errands is { ErrorCode:"fetch-failed",ConsecutiveFailures:1 }
+            && reader.Health.Errands.FirstFailedAt == source.Now
+            && reader.Health.Errands.FirstFailedAt != first
+            && reader.Cached(default).SyncNotices!.Any(note => note.Contains("GitHub",StringComparison.Ordinal)),
+            "A later real download failure starts a new episode and remains distinct from local contention.");
     }
 }

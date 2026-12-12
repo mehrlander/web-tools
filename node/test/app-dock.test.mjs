@@ -1,7 +1,7 @@
 // The app's dock (app/index.html, DOCKS): a second view beside the primary
 // one, addressed by ?dock=<key> so a link reproduces the pair. Executed through
 // the shell harness, which has no DOM for the dock's body: these checks cover
-// the address (?dock.<key>= included), the orientation, the menu row, the
+// the address (?dock.<key>= included), the orientation, no Dock row in the menu, the
 // drop zones' reading of a drop, and the frame's moves. A headless screenshot of the app with
 // ?dock=recent (npm run shot) is the check on layout.
 
@@ -47,37 +47,26 @@ test('setDock calls history.replaceState and never pushState', () => {
   assert.doesNotMatch(calls[1][1], /dock=/);
 });
 
-test('the long-press Dock row docks Front, offers beside and below, and closes from its label or the pressed button', () => {
+test('the app contributes no launcher row: a dock opens by its address or a drag, and closes from its header', () => {
   const { shell } = makeShell();
-  shell._dockRoom = true;
-  const row = () => shell.menu.find(m => m.label === 'Dock' || m.label === 'Undock');
-  const btn = (label) => row().buttons.find(b => b.label === label);
-  assert.equal(shell.menu.filter(m => /Dock/i.test(m.label)).length, 1, 'one Dock row');
-  assert.deepEqual(row().buttons.map(b => b.label).join(','), 'Dock beside,Dock below');
-  row().run();
-  assert.equal(shell.dock, 'front', 'the label docks Front');
-  assert.equal(shell.dockAt, '', 'by the width rule');
-  assert.equal(row().label, 'Undock');
-  row().run();
-  assert.equal(shell.dock, '');
-  btn('Dock below').run();
-  assert.equal(shell.dock, 'front');
+  assert.equal(shell.menu, undefined, 'no menu contribution, so no Dock row');
+  assert.equal(shell.dockMenuRow, undefined);
+  assert.equal(shell.dockShowing, undefined);
+  shell.readDockParams(new URLSearchParams('dock=front&dockat=below'));
+  assert.equal(shell.dock, 'front', 'Front docks by its address');
   assert.equal(shell.dockAt, 'below');
-  assert.equal(btn('Dock below').pressed, true);
-  assert.equal(btn('Dock beside').pressed, false);
-  btn('Dock beside').run();
-  assert.equal(shell.dockAt, 'side', 'the other button moves the open dock');
-  assert.equal(shell.dock, 'front');
-  btn('Dock beside').run();
-  assert.equal(shell.dock, '', 'the pressed button closes the dock');
+  shell.setDock('');
+  shell.readDockParams(new URLSearchParams('dock=recent'));
+  assert.equal(shell.dock, 'recent', 'and the New page by ?dock=recent');
+  shell.setDock('');
+  assert.equal(shell.dock, '', 'the header\'s close is setDock(\'\')');
   assert.equal(shell.dockAt, '', 'and closing clears the orientation');
 });
 
-test('under sm the Dock row offers below only, and a dock addressed beside shows below', () => {
+test('under sm a dock addressed beside shows below', () => {
   const { shell } = makeShell();
   shell._dockRoom = false;
   shell._dockWide = false;
-  assert.equal(shell.dockMenuRow.buttons.map(b => b.label).join(','), 'Dock below');
   shell.setDock('recent', 'side');
   assert.equal(shell.dockAt, 'side', 'the address keeps the choice');
   assert.equal(shell.dockBeside, false, 'the layout shows it below');
@@ -164,7 +153,7 @@ test('?dock.<key>= carries the docked view\'s keys into the frame and back out o
   assert.equal(shell.deepLinkParams(new URLSearchParams()).has('dock.tab'), false);
 });
 
-test('the frame\'s own moves re-address the dock without reloading it, and the picker names the tab', () => {
+test('the frame\'s own moves re-address the dock without reloading it, and the header names the tab', () => {
   const { shell } = makeShell();
   shell.setDock('map', 'side', 'tab=overview');
   const src = shell._dockSrc;
@@ -175,7 +164,7 @@ test('the frame\'s own moves re-address the dock without reloading it, and the p
   shell.dockFrameMoved({ location: { search: '?view=app&app=x' } });
   assert.equal(shell.dock, 'map', 'a move to a view that cannot dock is not followed');
   shell.dockTabLabel = 'Reach';
-  assert.equal(shell.dockChoices.find(c => c.key === 'map').title, 'Map \u00b7 Reach');
+  assert.equal(shell.dockLabel, 'Map \u00b7 Reach');
   shell.setDock('lists');
   assert.equal(shell.dockQuery, '', 'a new key opens bare');
   assert.equal(shell.dockTabLabel, '');
@@ -190,7 +179,6 @@ test('an app view docks in a frame when ?view= alone opens it', () => {
   shell.setDock('map');
   assert.equal(shell.dock, 'map');
   assert.match(shell.dockFrameSrc, /\?view=map&header=0&sidebar=0$/);
-  assert.ok(shell.dockChoices.some(c => c.key === 'recent') && shell.dockChoices.some(c => c.key === 'front') && shell.dockChoices.some(c => c.key === 'map'));
-  assert.equal(shell.dockMenuRow.label, 'Undock');
-  assert.equal(shell.dockMenuRow.title, 'Close the Map dock');
+  assert.equal(shell.dockLabel, 'Map', 'the header names the docked view, and nothing else');
 });
+

@@ -13,9 +13,57 @@ public static class WorkspaceWriter
         string branch, CancellationToken stop = default)
     {
         if (branch is not ("main" or "background")) throw new ArgumentException("Unsupported activity branch.", nameof(branch));
-        var value = await Run(root, state, checkout, "activity-fetch", branch, stop);
-        if (value.GetProperty("state").GetString() != "ready")
-            throw new CommandFailureException(CommandFailureKind.ExitFailure, 2, 0, 60);
+        await FetchActivityWithRetry(token => Run(root, state, checkout, "activity-fetch", branch, token),
+            stop, TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(60));
+    }
+
+    // Brief publication batches release the same store between writes. Give the
+    // next guarded attempt a bounded chance to enter that gap without relaxing
+    // the helper's lease, identity or maintenance checks.
+    internal static async Task FetchActivityWithRetry(Func<CancellationToken, Task<JsonElement>> attempt,
+        CancellationToken stop, TimeSpan busyWait, TimeSpan totalTimeout, TimeProvider? clock = null,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
+    {
+        clock ??= TimeProvider.System;
+        delay ??= (wait, token) => Task.Delay(wait, clock, token);
+        using var deadline = new CancellationTokenSource(totalTimeout, clock);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(stop, deadline.Token);
+        var started = clock.GetTimestamp();
+        while (true) {
+            budget.Token.ThrowIfCancellationRequested();
+            // Transport failures and malformed responses are never busy retries.
+            var value = await attempt(budget.Token);
+            budget.Token.ThrowIfCancellationRequested();
+            try {
+                RequireActivityFetchReady(value);
+                return;
+            } catch (SyncFetchException failure) when (failure.Code == "local-busy") {
+                var remaining = busyWait - clock.GetElapsedTime(started);
+                if (remaining <= TimeSpan.Zero) throw;
+                var wait = TimeSpan.FromMilliseconds(250 + Random.Shared.NextDouble() * 750);
+                await delay(wait < remaining ? wait : remaining, budget.Token);
+                budget.Token.ThrowIfCancellationRequested();
+                if (clock.GetElapsedTime(started) >= busyWait) throw;
+            }
+        }
+    }
+
+    internal static void RequireActivityFetchReady(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("protocol", out var protocol)
+            || protocol.ValueKind != JsonValueKind.Number || !protocol.TryGetInt32(out var version) || version != 1
+            || !value.TryGetProperty("state", out var status) || status.ValueKind != JsonValueKind.String
+            || status.GetString() is not ("ready" or "blocked"))
+            throw new IOException("Workspace guard response unavailable.");
+        if (status.GetString() == "ready") return;
+        var reason = value.TryGetProperty("reason", out var detail) && detail.ValueKind == JsonValueKind.String
+            ? detail.GetString() : null;
+        throw new SyncFetchException(reason switch {
+            "updater-busy" => "local-busy",
+            "workspace-maintenance" => "local-maintenance",
+            "fetch-failed" => "fetch-failed",
+            _ => "local-access-blocked"
+        });
     }
 
     internal static ProcessStartInfo Start(string root, string state, string? checkout, string operation, string? branch,

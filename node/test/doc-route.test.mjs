@@ -138,6 +138,18 @@ test('a document no branch holds gets its folder branch, flattened so refs canno
   } finally { s.done(); }
 });
 
+test('a new document goes on its folder branch, not the working branch', () => {
+  const s = sandbox({ seed: { 'README.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    put(s.work, { 'docs/fresh.md': 'new\n' });
+    const r = s.run(['docs/fresh.md']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /It is new\. Add it on docs\/docs, its folder's branch, rather than on claude\/work/);
+    assert.equal(s.run(['docs/fresh.md', '--branch', 'docs/docs']).status, 0, 'its folder branch passes');
+  } finally { s.done(); }
+});
+
 test('on main the route names the branch to use and exits 1', () => {
   const s = sandbox({ seed: { [DOC]: 'x' } });
   try {
@@ -163,14 +175,12 @@ test('a staging ref that changes the document holds it: right there, wrong elsew
   } finally { s.done(); }
 });
 
-test('a legacy claude/docs/ staging ref still holds the document it changes', () => {
+test('a claude/docs/ branch, the retired prefix, holds nothing', () => {
   const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'claude/docs/docs': { [DOC]: 'y' } } });
   try {
-    const away = s.run([DOC, '--branch', 'claude/other']);
-    assert.equal(away.status, 1);
-    assert.match(away.out, /claude\/docs\/docs already holds it\. Edit it there, not on claude\/other/);
-    const there = s.run([DOC, '--branch', 'claude/docs/docs']);
-    assert.equal(there.status, 0, there.out);
+    const r = s.run([DOC, '--branch', 'claude/docs/docs']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /No branch holds it yet\. Stage the edit on docs\/docs/);
   } finally { s.done(); }
 });
 
@@ -274,33 +284,6 @@ test('two holders are flagged on every branch, theirs included', () => {
   } finally { s.done(); }
 });
 
-test('a new document stays on its work branch', () => {
-  const s = sandbox();
-  try {
-    s.git('checkout', '-q', '-b', 'claude/work');
-    const r = s.run(['docs/fresh.md']);
-    assert.equal(r.status, 0);
-    assert.match(r.out, /It is new, so it stays on claude\/work/);
-  } finally { s.done(); }
-});
-
-test('a same-folder coupling is named, and the folder branch carries both', () => {
-  const s = sandbox({ seed: { '.web-tools.json': JSON.stringify({ projects: [{ path: 'programs/p' }] }),
-                            'programs/p/README.md': 'x', 'programs/p/manager.md': 'x' } });
-  try {
-    assert.match(s.run(['programs/p/README.md', '--branch', 'claude/x']).out,
-                 /programs-manifest\.test\.mjs couples it with programs\/p\/manager\.md; the folder branch carries both/);
-  } finally { s.done(); }
-});
-
-test('a program without manager.md has no coupling', () => {
-  const s = sandbox({ seed: { '.web-tools.json': JSON.stringify({ projects: [{ path: 'programs/p' }] }),
-                            'programs/p/README.md': 'x' } });
-  try {
-    assert.doesNotMatch(s.run(['programs/p/README.md', '--branch', 'claude/x']).out, /couples it with/);
-  } finally { s.done(); }
-});
-
 test('the program whose watches list names the file is shown with its reviewers', () => {
   const manifest = JSON.stringify({ programs: [{ name: 'c', label: 'Content', watches: ['docs/'], reviewers: ['portable:peeves-critic'] },
                                                { name: 'd', label: 'Deep', governs: ['docs/guide.md'], reviewers: ['x'] }] });
@@ -358,6 +341,27 @@ test('the documentation test is governing-docs.py: research, generated files and
       assert.ok(!denied(rel), `${rel} is not documentation`);
     assert.match(s.run(['skills/x/SKILL.md']).out, /Follow documentation and skill-prefs for the wording/);
     assert.match(s.run(['lists/rules.json']).out, /a list the owner signs off/);
+  } finally { s.done(); }
+});
+
+// A content repository declares its own documentation in .web-tools.json's
+// docs list; a bundle README marked write-once stays exempt inside it.
+test('a docs declaration in .web-tools.json makes its matches documentation, write-once still exempt', () => {
+  const manifest = JSON.stringify({ docs: [{ path: 'data/**/README.md', note: 'folder guides' },
+                                           { path: 'data/design/*.md' }] });
+  const s = sandbox({ seed: { '.web-tools.json': manifest,
+                              '.gitattributes': 'data/source/*/README.md edit=write-once\n',
+                              'data/sets/a/README.md': 'x', 'data/design/x.md': 'x',
+                              'data/source/b/README.md': 'x', 'data/design/x.txt': 'x',
+                              'notes/guide/README.md': 'x' } });
+  try {
+    s.git('checkout', '-q', '-b', 'claude/work');
+    const denied = (rel) => s.hook(rel, rel).json?.permissionDecision === 'deny';
+    for (const rel of ['data/sets/a/README.md', 'data/design/x.md'])
+      assert.ok(denied(rel), `${rel} is documentation`);
+    for (const rel of ['notes/guide/README.md', 'data/source/b/README.md', 'data/design/x.txt'])
+      assert.ok(!denied(rel), `${rel} is not documentation`);
+    assert.match(s.run(['data/design/x.md']).out, /declared documentation \(data\/design\/\*\.md in \.web-tools\.json docs\)/);
   } finally { s.done(); }
 });
 
