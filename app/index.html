@@ -1593,7 +1593,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        after <main>, beside or below it as dockBeside says (?dockat=, else
        the width rule), sized by the drag-splitter between them. -->
   <div class="flex-1 min-w-0 min-h-0 flex" :class="dockBeside ? 'flex-row' : 'flex-col'" data-dock-wrap>
-  <main data-pattern="host" x-effect="leaveForFullApp()" class="@container flex-1 min-w-0 min-h-0"
+  <main data-pattern="host" x-effect="leaveForFullApp()" class="@container flex-1 min-w-0 min-h-0" :class="_bootRouted ? '' : 'invisible'"
         @touchstart.passive="onSwipeStart($event)" @touchmove="onSwipeMove($event)"
         @touchend.passive="onSwipeEnd($event)" @touchcancel.passive="onSwipeCancel()">
 
@@ -3098,6 +3098,11 @@ function app(){ return {
   _booted: false,         // boot routing has finished; an earlier auth failure waits for it (see init)
   _restoring: false,      // true while restoring state from a popstate (see syncUrl)
   _bootRouting: false,    // repo/ref watchers must not publish a provisional landing
+  // <main> stays invisible until the boot route settles, so the first view a
+  // reader sees is the one the address names, not the repo landing the store
+  // shows while the route waits on its reads (measured 2026-12-12: two
+  // landings, one saying "No README found", before Activity or an app).
+  _bootRouted: false,
   _routed: Promise.resolve(),   // settled once init has routed the address (see init)
   _routedResolve: () => {},
   DEFAULT_REPO: 'mehrlander/web-tools',
@@ -3364,7 +3369,7 @@ function app(){ return {
     // `view` (the auth watcher's) waits for the view to be the linked one.
     this._routed = new Promise(r => { this._routedResolve = r; });
     const ready = await waitFor(() => window.GH);
-    if (!ready) { this._routedResolve(); return notify('Boot timed out waiting for modules. Reload to retry.'); }
+    if (!ready) { this._bootRouted = true; this._routedResolve(); return notify('Boot timed out waiting for modules. Reload to retry.'); }
     const gh = new window.GH({ token: window.TOKEN });
     Alpine.store('browser').gh = gh;
 
@@ -3514,6 +3519,7 @@ function app(){ return {
       else if (!url) this.goDashboard();
     } finally {
       this._bootRouting = false;
+      this._bootRouted = true;
       // Loading an addressed view is one arrival. Replacing its address keeps
       // reload from inserting a temporary Overview between Search and Activity.
       const restoring = this._restoring;
