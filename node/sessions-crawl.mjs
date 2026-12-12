@@ -6,6 +6,12 @@
 //
 //   npm run sessions-refresh [-- --dry-run]
 //   node node/sessions-crawl.mjs --git <checkout> --out <files> --result <report> --max-fetch <records>
+//   node node/sessions-crawl.mjs --git <checkout> --out <files> --reindex
+//
+// --reindex rebuilds every search shard and state/search-reach.json from the
+// records (SessionsCrawl.reindex) and touches nothing else. It is how the
+// shards moved to filing by turn month, and how they are rebuilt after any
+// change to what a shard holds.
 //
 // The crawl is lib/kits/sessions-crawl.js, the same file the app loads, so this
 // is a second CALLER and not a second crawler. What is local to this file is
@@ -32,6 +38,7 @@ const REGISTRY = 'mehrlander/web-tools-private';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
+const reindexAll = args.includes('--reindex');
 
 function getArg(flag) {
   const prefix = flag + '=';
@@ -57,7 +64,7 @@ if (resultPath) {
   // A failed invocation must not leave an earlier completion signal behind.
   rmSync(resultPath, { force: true });
 }
-const CACHE_OUTPUT = /^state\/(?:sessions\.json|session-menu\.json|reply-prints\.json|sessions-index\/\d{4}-(?:0[1-9]|1[0-2])\.json)$/;
+const CACHE_OUTPUT = /^state\/(?:sessions\.json|session-menu\.json|reply-prints\.json|search-reach\.json|sessions-index\/\d{4}-(?:0[1-9]|1[0-2])\.json)$/;
 const maxFetchArg = getArg('--max-fetch');
 const hasMaxFetch = args.some(arg => arg === '--max-fetch' || arg.startsWith('--max-fetch='));
 if (hasMaxFetch && (!/^[1-9]\d*$/.test(maxFetchArg || '') || !Number.isSafeInteger(Number(maxFetchArg))))
@@ -240,7 +247,8 @@ const { RepoSessionsCache: S, SessionIndex: X, CrawlRuns, SessionsCrawl: C } = w
 const reg = gitPath ? {
   req: async (p) => {
     if (p.startsWith('git/trees/')) {
-      const out = git(['ls-tree', '-r', '-z', 'origin/main']);
+      // -l for sizes: the reach summary states each lane's bytes from them.
+      const out = git(['ls-tree', '-r', '-l', '-z', 'origin/main']);
       const tree = [];
       for (const entry of out.split('\0')) {
         if (!entry) continue;
@@ -248,8 +256,8 @@ const reg = gitPath ? {
         if (tab === -1) continue;
         const meta = entry.slice(0, tab);
         const pth = entry.slice(tab + 1);
-        const [, type, sha] = meta.split(' ');
-        tree.push({ path: pth, sha, type });
+        const [, type, sha, size] = meta.split(/ +/);
+        tree.push({ path: pth, sha, type, ...(type === 'blob' ? { size: Number(size) } : {}) });
       }
       return { tree };
     }
@@ -312,7 +320,8 @@ async function main() {
     if (outDir) {
       const target = path.join(outDir, p);
       mkdirSync(path.dirname(target), { recursive: true });
-      writeFileSync(target, JSON.stringify(doc, null, 2) + '\n');
+      // A shard arrives as the compact text it is committed as.
+      writeFileSync(target, typeof doc === 'string' ? doc : JSON.stringify(doc, null, 2) + '\n');
       written.push(p);
       return { content: { sha: '' } };
     }
@@ -325,7 +334,23 @@ async function main() {
   }
 
   const failedOutputs = new Set();
+  // The reach summary's chats lane, read with the token that reads the
+  // titles export in the same archive repo.
+  const readChats = token ? (prev) => C.readChatReach(new GH({ token, repo: S.TITLES_REPO }), prev) : null;
+  if (reindexAll) {
+    const ri = await C.reindex({
+      reg, listing, readFold, saveFold, readChats,
+      loadIndex: async () => X,
+      onFailure: ({ phase }) => failedOutputs.add(phase),
+    });
+    if (failedOutputs.size) throw new Error('Reindex outputs failed: ' + [...failedOutputs].sort().join(', '));
+    console.log(`${ri.total} records reindexed into ${ri.months.length} months (${ri.months[0]} to ${ri.months.at(-1)}).`);
+    if (ri.stale.length) console.log('Shards with no talk under the new filing, left in place: ' + ri.stale.join(', '));
+    console.log((dryRun ? 'Dry run, would write: ' : outDir ? 'Wrote: ' : 'Committed: ') + (written.join(', ') || 'nothing'));
+    return;
+  }
   const r = await C.fold({
+    readChats,
     reg, S, listing, readFold, saveFold,
     readTitles: () => token ? C.readTitles(new GH({ token, repo: S.TITLES_REPO }), S) : null,
     loadIndex: async () => X,

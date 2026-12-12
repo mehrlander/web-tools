@@ -18,6 +18,10 @@ spec = importlib.util.spec_from_file_location("call_buster", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 fx = json.loads(sys.argv[2])
+# Exercise Windows path semantics even when this test runs on a Linux runner.
+if fx.get("windowsPaths"):
+    import ntpath
+    m.os.path = ntpath
 
 class Fake:
     def calls(self): return {c["id"]: c for c in fx.get("store", [])}
@@ -144,6 +148,19 @@ test('an edit that drops a link to a path main no longer has follows the code', 
   assert.deepEqual(out['gggggggg-gone'], { verdict: 'reducible', pattern: 'document follows code', read: false });
   assert.equal(out['gggggggg-kept'].verdict, "owner's");
   assert.notEqual(out['gggggggg-placeholder'].pattern, 'document follows code');
+});
+
+test('repository links keep POSIX separators when the host uses Windows paths', () => {
+  const out = sweep({
+    windowsPaths: true,
+    store: [
+      doc('wwwwwwww-live', [{ from: 'See [p](../pages/chapter/../live.html).', to: 'See the page.' }]),
+      doc('wwwwwwww-gone', [{ from: 'See [p](../pages/old.html).', to: 'See the page.' }]),
+    ],
+    files: { 'o/r@main:pages/live.html': 'x', 'o/r@main:docs/a.md': 'See [p](../pages/chapter/../live.html).' },
+  });
+  assert.equal(out['wwwwwwww-live'].verdict, "owner's", 'a live repository path is not missing on Windows');
+  assert.deepEqual(out['wwwwwwww-gone'], { verdict: 'reducible', pattern: 'document follows code', read: false });
 });
 
 const news = (id, at, source, reason, url) => ({

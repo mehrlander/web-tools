@@ -948,29 +948,28 @@
       },
 
       // The details and the notes open as a pinned panel-tip beside the
-      // button, clamped to the screen and flipped above when there is no
-      // room below.
+      // button, its right edge on the button's, under it where it fits, else
+      // on the roomier side, inside the screen (PanelTip.place).
+      tipAt(el) {
+        const p = window.PanelTip?.place(this._tipRect, el, { width: 320, maxHeight: Math.round(innerHeight * 0.6), align: 'end', gutter: 8, gap: 6 });
+        return p ? { x: p.left, y: p.top, w: p.width, mh: p.maxHeight } : {};
+      },
       openTip(kind, v, btn) {
         if (this.tip && this.tip.kind === kind && this.tip.v.id === v.id) return this.closeTip();
-        const r = btn.getBoundingClientRect();
-        const w = Math.min(320, innerWidth - 16);
+        if (!window.PanelTip) return;
+        this._tipRect = btn.getBoundingClientRect();
         this.noteDraft = '';
-        this.tip = { kind, v, x: Math.max(8, Math.min(r.right - w, innerWidth - w - 8)), y: r.bottom + 6, w };
-        this._tipRect = r;
+        this.tip = { kind, v, ...this.tipAt(null) };
         if (kind === 'note') this.$nextTick(() => this.$refs.tip?.querySelector('textarea')?.focus({ preventScroll: true }));
       },
 
-      // Below the button when it fits, above when it does not, and inside the
-      // screen either way. Run by a ResizeObserver, since the panel's body
-      // arrives after the open and its height is not known until it has.
+      // Placed again by a ResizeObserver, since the panel's body arrives
+      // after the open and its height is not known until it has.
       placeTip() {
-        const el = this.$refs.tip, r = this._tipRect;
-        if (!el || !this.tip || !r) return;
-        const hgt = el.offsetHeight;
-        const below = r.bottom + 6;
-        const y = below + hgt <= innerHeight - 8 ? below
-          : r.top - 6 - hgt >= 8 ? r.top - 6 - hgt : Math.max(8, innerHeight - hgt - 8);
-        if (y !== this.tip.y) this.tip.y = y;
+        const el = this.$refs.tip;
+        if (!el || !this.tip || !this._tipRect) return;
+        const p = this.tipAt(el);
+        if (p.y !== this.tip.y || p.mh !== this.tip.mh) Object.assign(this.tip, p);
       },
       closeTip() { this.tip = null; this.noteDraft = ''; },
 
@@ -1601,7 +1600,7 @@
        one. Pinned by the click that opens it; panel-tip.js owns the ways out. -->
   <div x-ref="tip" x-show="tip" x-cloak role="dialog" aria-label="Variant"
        class="fixed z-[1000] rounded-xl border border-base-300 bg-base-100 shadow-lg px-4 py-3 text-base leading-6 max-h-[60vh] overflow-y-auto"
-       :style="tip ? `left:${tip.x}px;top:${tip.y}px;width:${tip.w}px` : ''">
+       :style="tip ? `left:${tip.x}px;top:${tip.y}px;width:${tip.w}px;max-height:${tip.mh}px` : ''">
     <div x-html="tipClose"></div>
     <template x-if="tip && tip.kind === 'info'">
       <div class="pr-6 grid gap-1.5">

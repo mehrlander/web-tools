@@ -593,13 +593,18 @@ document.addEventListener('alpine:init', () => {
       const close = () => { clearTimeout(fade); wired?.detach?.(); if (panel) panel.parentNode?.removeChild(panel); panel = null; };
       const open = hover => {
         if (panel) { clearTimeout(fade); if (!hover && !panel._hover) close(); else if (!hover) panel._hover = false; return; }
-        panel = h('div', 'absolute left-0 top-full mt-1 z-30 w-80 max-w-[calc(100vw-2rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
+        // Fixed and placed by the kit (PanelTip.place) under the mark, or
+        // over it where there is more room, inside the window.
+        panel = h('div', 'fixed z-30 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
         panel._hover = hover;
         panel.append(inline(h('p'), text));
         panel.addEventListener('click', ev => { ev.stopPropagation(); close(); });
         panel.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && panel?._hover) fade = setTimeout(close, 220); });
         host.append(panel);
-        if (window.PanelTip) wired = window.PanelTip.wire(panel, { onClose: close, except: ['[data-flow-tip]'], stale: 'geometry' });
+        if (window.PanelTip) {
+          window.PanelTip.place(b, panel, { apply: true });
+          wired = window.PanelTip.wire(panel, { onClose: close, except: ['[data-flow-tip]'], stale: 'geometry' });
+        }
       };
       b.addEventListener('click', ev => { ev.stopPropagation(); open(false); });
       b.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') open(true); });
