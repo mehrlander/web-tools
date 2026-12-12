@@ -9,7 +9,7 @@ description: "Open, keep and tend inquiry records, the files in web-tools-privat
 
 An inquiry record is a Markdown file at [`inquiries/<id>.md`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries) in `mehrlander/web-tools-private`, committed to `main`. Each record holds one question that two or more sessions take positions on, what the owner decided, the pull requests that implement the decisions, and a dated log.
 
-The standing session of the record's program (that program's `session` in [`.web-tools.json`](../../.web-tools.json)) keeps and closes the record. The owner decides the record's questions. Sessions picking up the question read the record. After a session, Gemini reads the session's transcript and lists the inquiries the session addressed, in the session's topics file (web-tools-private's `sessions/topics/README.md`). The Inquiries view shows those sessions on each record.
+The standing session of the record's program (that program's `session` in [`.web-tools.json`](../../.web-tools.json)) keeps and closes the record. The owner decides the record's questions. Sessions picking up the question read the record.
 
 The Web Tools app's [Inquiries view](https://mehrlander.github.io/web-tools/app/?view=inquiries) lists open and closed records. [`node/test/tracker-inquiries.test.mjs`](../../node/test/tracker-inquiries.test.mjs) checks each record's front matter.
 
