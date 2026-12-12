@@ -198,6 +198,14 @@ subjects,carrier,recorded,,value,column,yes,,,locator,"the page or mode that dra
 subjects,detect,recorded,,value,column,yes,,,value,"the rule that recognizes this type from an address, as the FAB's readLayers applies it; routes-kinds refines page, file, data and fileset one level down"
 subjects,icon,recorded,,value,column,yes,,,value,the phosphor glyph the FAB's layer row wears for this type; owner of fab.js's SUBJECT_ICON literal
 subjects,gloss,recorded,,value,column,yes,,,value,what an object of this type is
+cite-kinds,glyph,recorded,,none,column,yes,,,label,the emoji that is the link text in a sentence; blank where the kind keeps a name instead
+cite-kinds,text,recorded,,none,column,yes,,,value,"the link text template where the kind keeps a name ({name}#{n} for a pull request), or wraps a caption ({label}); blank means the glyph"
+cite-kinds,subject,recorded,,none,column,yes,,subjects,label,"the object type a link of this kind opens, a key into docs/subjects.csv; blank where the target is no on-screen type"
+cite-kinds,id_form,recorded,,value,column,yes,,,value,"the ids the kind accepts, as a Python regular expression matched whole whose named groups fill the template"
+cite-kinds,defaults,recorded,,none,column,yes,,,value,"values for groups an id may leave out, as name=value pairs separated by semicolons"
+cite-kinds,template,recorded,,value,column,yes,,,value,"the URL, {name} filled from the id's fields and a [segment] dropped whole when a field in it is empty"
+cite-kinds,example,recorded,,value,column,yes,,,value,"an id in one of the kind's forms, which the gate fills and compares with what cite.py prints"
+cite-kinds,gloss,recorded,,value,column,yes,,,value,what the kind cites and how its id is written
 run-methods,machines,recorded,,none,list,no,,machines,value,"the machines this method's script runs on, docs/machines.csv keys, where the machine decides what the script reaches; none for a script run in a browser page. An errand's run.venue must be one when the method lists any"
 run-methods,filed_by,recorded,,value,list,no,,writers,value,"the writers that file an errand of this method, docs/writers.csv keys: a Claude session for most methods, Codex or Gemini on the Lenovo for claude-errand. The harness map draws each errand route from a filer's machine to a machine the method runs on"
 run-methods,output_return,recorded,,value,column,yes,direct-to-clipboard;courier-message;report-pasted;job-log;self-filed,,value,how the script's output comes back; filled into run.outputReturn when a record omits it
