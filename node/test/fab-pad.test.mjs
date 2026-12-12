@@ -187,7 +187,12 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     d.onDown(ev('pointerdown', 162, 670));
     assert.equal(d.docked, true, 'a press alone leaves the launcher in the slot');
     d.onUp(ev('pointerup', 162, 670)); await tick(2);
-    assert.equal(d.radial, true, 'a tap opens the ring, as anywhere');
+    assert.equal(d.radial, false, 'a tap waits for a second one');
+    await new Promise(r => window.setTimeout(r, d.DOUBLE_TAP_MS + 20));
+    assert.equal(d.radial, true, 'then opens the ring, as anywhere');
+    d.closeRadial(); d._tapAt = 0;
+    d.onDown(ev('pointerdown', 162, 670));
+    d.onUp(ev('pointerup', 162, 670)); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
     d.onUp(ev('pointerup', 162, 670)); await tick(2);
     assert.equal(d.open, true, 'and a second the sidebar');

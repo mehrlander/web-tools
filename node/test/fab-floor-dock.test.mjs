@@ -22,7 +22,7 @@ const mount = async () => {
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
   // No network: every subject's reader is a no-op here.
-  for (const k of ['loadPages', 'loadCalls', 'loadTopics', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches', 'loadFront']) d[k] = async () => {};
+  for (const k of ['loadPages', 'loadTopics', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches', 'loadFront']) d[k] = async () => {};
   return { host, d };
 };
 const pointer = (type, y, x = 100) => {
@@ -41,42 +41,42 @@ test('a pill pulled down into the body docks its page beside the track, and the 
     head.getBoundingClientRect = () => ({ top: 500, bottom: 522, left: 0, right: 400, width: 400, height: 22 });
     const track = host.querySelector('[data-fab-floor-track]');
     const dockHost = host.querySelector('[data-fab-floor-dock-host]');
-    const calls = head.querySelector('[data-floor-key="calls"]');
-    const callsPage = host.querySelector('[data-fab-floor-page="calls"]');
-    callsPage.dataset.marker = 'same-element';
+    const branches = head.querySelector('[data-floor-key="branches"]');
+    const branchesPage = host.querySelector('[data-fab-floor-page="branches"]');
+    branchesPage.dataset.marker = 'same-element';
     // Pulled down but released on the header: no dock, and the cue goes.
-    calls.dispatchEvent(pointer('pointerdown', 510));
-    calls.dispatchEvent(pointer('pointermove', 518));
+    branches.dispatchEvent(pointer('pointerdown', 510));
+    branches.dispatchEvent(pointer('pointermove', 518));
     await tick(2);
-    assert.equal(d.floorDockDrag?.key, 'calls', 'the drag carries the pill');
+    assert.equal(d.floorDockDrag?.key, 'branches', 'the drag carries the pill');
     assert.equal(d.floorDockDrag.over, false);
     assert.ok(host.querySelector('[data-fab-floor-dock-zone]'), 'the body is drawn as the drop zone');
     assert.equal(d.floorDragging, false, 'a pill pulled down is not a resize');
-    calls.dispatchEvent(pointer('pointerup', 518)); await tick(2);
+    branches.dispatchEvent(pointer('pointerup', 518)); await tick(2);
     assert.equal(d.floorDock, '');
     assert.equal(d.floorDockDrag, null);
     // Pulled down into the body and released: docked.
-    calls.dispatchEvent(pointer('pointerdown', 510));
-    calls.dispatchEvent(pointer('pointermove', 530));
-    calls.dispatchEvent(pointer('pointermove', 700));
+    branches.dispatchEvent(pointer('pointerdown', 510));
+    branches.dispatchEvent(pointer('pointermove', 530));
+    branches.dispatchEvent(pointer('pointermove', 700));
     assert.equal(d.floorDockDrag.over, true);
-    calls.dispatchEvent(pointer('pointerup', 700));
-    calls.click(); await tick(4);
+    branches.dispatchEvent(pointer('pointerup', 700));
+    branches.click(); await tick(4);
     assert.equal(d.bottom, 'new', 'the click the drag ends with does not switch views');
-    assert.equal(d.floorDock, 'calls');
-    assert.equal(window.localStorage.getItem('fab-floor-dock'), 'calls', 'kept in this browser');
-    assert.deepEqual(keysOn(dockHost), ['calls'], 'the page moved into the column');
+    assert.equal(d.floorDock, 'branches');
+    assert.equal(window.localStorage.getItem('fab-floor-dock'), 'branches', 'kept in this browser');
+    assert.deepEqual(keysOn(dockHost), ['branches'], 'the page moved into the column');
     assert.equal(dockHost.firstElementChild.dataset.marker, 'same-element', 'the same element, not a copy');
-    assert.ok(!keysOn(track).includes('calls'), 'and off the track');
+    assert.ok(!keysOn(track).includes('branches'), 'and off the track');
     assert.deepEqual([...d._floorKeys()], keysOn(track), 'the strip reads the track it has');
-    assert.equal(host.querySelector('[data-fab-floor-dock-label]').textContent, 'Calls');
-    assert.match(calls.getAttribute('class'), /ring-blue-200/, 'the docked pill is marked');
+    assert.equal(host.querySelector('[data-fab-floor-dock-label]').textContent, 'Branches');
+    assert.match(branches.getAttribute('class'), /ring-blue-200/, 'the docked pill is marked');
     // Docking the page in view puts the track on its neighbour.
     d.floorDockSet('new'); await tick(4);
     assert.equal(d.floorDock, 'new');
     assert.notEqual(d.bottom, 'new');
     assert.deepEqual(keysOn(dockHost), ['new'], 'one page docks at a time');
-    assert.equal(keysOn(track).indexOf('calls'), d.FLOOR_SUBJECTS.filter(k => k !== 'new').indexOf('calls'), 'calls went back in order');
+    assert.equal(keysOn(track).indexOf('branches'), d.FLOOR_SUBJECTS.filter(k => k !== 'new').indexOf('branches'), 'branches went back in order');
     // A tap on the docked page's pill brings it back to the track.
     d.openFloor('new'); await tick(4);
     assert.equal(d.floorDock, '');
@@ -100,7 +100,8 @@ test('a pill tap lands the track at once, and the ring is the refresh', async ()
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 });
     [...track.children].forEach((k, i) => { k.getBoundingClientRect = () => ({ left: i * 400, top: 0, width: 400, height: 300, right: (i + 1) * 400, bottom: 300 }); });
     d.openFloor('topics'); await tick(6);
-    assert.deepEqual(asked, ['instant'], 'no smooth travel across the track');
+    assert.ok(asked.length, 'the pill moves the track');
+    assert.ok(asked.every(behavior => behavior === 'instant'), 'initial jump retries and the pill both avoid smooth travel');
     assert.ok(!host.querySelector('[data-fab-bottom-head] .ph-arrow-clockwise'), 'no refresh button on the header');
     let reads = 0;
     d.loadTopics = async (force) => { if (force) reads++; };
