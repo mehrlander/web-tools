@@ -269,3 +269,28 @@ test('a row marks its document\'s kind and goes by its bare name, the file name 
   data.setGroup('folder');
   await tick();
 });
+
+test('branch-free doc-release/1 records load as kind "release" with ref "" and group under "Held (no branch)"', async () => {
+  CALLS.push({
+    schema: 'doc-release/1', id: 'rel-bf', status: 'held', open: true,
+    _source: 'doc-release', kind: 'documentation', question: 'Branch-free guide edit',
+    created: '2026-12-12T10:00:00Z',
+    file: 'mehrlander/web-tools:docs/bf.md',
+    edits: [{ from: 'old', to: 'new' }],
+  });
+  try {
+    await data.load(true);
+    const row = data.heldRows.find((r) => r.id === 'rel-bf');
+    assert.ok(row, 'branch-free doc-release is in heldRows');
+    assert.equal(row.kind, 'release');
+    assert.equal(row.ref, '');
+    assert.equal(row.off, false);
+    data.setGroup('branch');
+    await tick();
+    assert.ok(data.groups.some((g) => g.label === 'Held (no branch)' && g.rows.some((r) => r.id === 'rel-bf')));
+  } finally {
+    CALLS.pop();
+    data.setGroup('folder');
+    await data.load(true);
+  }
+});

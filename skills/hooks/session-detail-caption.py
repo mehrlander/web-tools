@@ -603,32 +603,39 @@ def engine():
     return module
 
 
-def awaiting(repos, names, store, short):
-    """The count of documents still waiting on the owner's sign-off, and the
-    slug of the session's first open documentation call, or ""."""
-    folder = os.path.join(store, "user-calls")
+def _read_folder_json(folder, short):
     try:
         files = sorted(n for n in os.listdir(folder) if n.startswith(short + "-") and n.endswith(".json"))
     except OSError:
-        files = []
-    calls = []
+        return []
+    out = []
     for name in files:
         try:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                call = json.load(fh)
+                obj = json.load(fh)
         except (OSError, ValueError):
             continue
-        if isinstance(call, dict):
-            calls.append({"slug": name[len(short) + 1:-5], **call})
-    return waiting(calls, repos, names, short)
+        if isinstance(obj, dict):
+            out.append({"slug": name[len(short) + 1:-5], **obj})
+    return out
 
 
-def waiting(calls, repos, names, short):
-    """awaiting's count and slug from the session's calls as parsed JSON, so
-    user-call.py's `brief` counts ✍️ the way this line does."""
+def awaiting(repos, names, store, short):
+    """The count of documents still waiting on the owner's sign-off, and the
+    slug of the session's first open documentation call or held release, or ""."""
+    calls = _read_folder_json(os.path.join(store, "user-calls"), short)
+    releases = _read_folder_json(os.path.join(store, "doc-releases"), short)
+    return waiting(calls, repos, names, short, releases=releases)
+
+
+def waiting(calls, repos, names, short, releases=None):
+    """awaiting's count and slug from the session's calls and doc-releases as parsed
+    JSON, so user-call.py's `brief` counts ✍️ the way this line does."""
     latest = {}
-    for call in calls:
-        if not isinstance(call, dict) or call.get("kind") != "documentation":
+    items = [(c, c.get("kind") == "documentation", c.get("status") == "open") for c in (calls or []) if isinstance(c, dict)]
+    items += [(r, True, r.get("status") == "held") for r in (releases or []) if isinstance(r, dict)]
+    for call, is_doc, is_open in items:
+        if not is_doc:
             continue
         if not str(call.get("id") or short + "-").startswith(short + "-"):
             continue
@@ -637,11 +644,11 @@ def waiting(calls, repos, names, short):
             continue
         key, when = (named.group(1).lower(), named.group(2)), str(call.get("created") or "")
         if key not in latest or when >= latest[key][0]:
-            latest[key] = (when, call.get("status"), str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
-    open_calls = sorted((when, slug) for when, status, slug in latest.values() if status == "open")
-    # A changed document that no call names waits too. Documents with the same
-    # text in one checkout are one document: a copy the commit hook writes from
-    # its source (skills/default/ from docs/) is signed off with it.
+            latest[key] = (when, is_open, str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
+    open_calls = sorted((when, slug) for when, is_open, slug in latest.values() if is_open)
+    # A changed document that no call or release names waits too. Documents with
+    # the same text in one checkout are one document: a copy the commit hook
+    # writes from its source (skills/default/ from docs/) is signed off with it.
     uncalled = set()
     test = None
     for repo, found in zip(repos, names):
@@ -667,38 +674,33 @@ HEARD_EVERY = 120  # seconds between background fetches of the archive
 
 
 def heard(store, short, state, now):
-    """One line naming this session's calls that gained an answer or a comment
-    since the last prompt, or "".
-
-    The owner answers and comments in the app, which commits to the archive's
-    GitHub main, and nothing pulls this checkout during a session. So each run
-    reads `origin/main` as last fetched and starts a detached fetch for the
-    next run, at most once in HEARD_EVERY seconds: news lags one prompt at
-    most. A call's count is its answer lines, in
-    `user-calls/<name>.answers.jsonl`, plus the notes about its file whose
-    author is not this session. The first sight of a call sets its count and
-    says nothing, so a new session or a cleared state reports no backlog."""
+    """One line naming this session's calls or doc-releases that gained an answer,
+    decision, or comment since the last prompt, or ""."""
     def git(*args, data=None):
         try:
-            return subprocess.run(["git", "-C", store, *args], input=data, capture_output=True,
+            return subprocess.run(["git", "-c", "gc.auto=0", "-C", store, *args], input=data, capture_output=True,
                                   timeout=5, check=False).stdout
         except (OSError, subprocess.SubprocessError):
             return b""
     if now - float(state.get("heard_fetch") or 0) >= HEARD_EVERY:
         state["heard_fetch"] = now
         try:
-            subprocess.Popen(["timeout", "90", "git", "-C", store, "fetch", "-q", "origin", "main"],
+            subprocess.Popen(["timeout", "90", "git", "-c", "gc.auto=0", "-C", store, "fetch", "-q", "origin", "main"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
         except OSError:
             pass
-    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/").decode("utf-8", "replace").split()
-    mine = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
-            and not p.endswith(".answers.json")]
-    if not mine:
+    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/", "doc-releases/").decode("utf-8", "replace").split()
+    mine_calls = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
+                  and not p.endswith(".answers.json")]
+    mine_rels = [p[len("doc-releases/"):-5] for p in listed if p.startswith(f"doc-releases/{short}-") and p.endswith(".json")]
+    if not mine_calls and not mine_rels:
         return ""
-    answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.endswith(".answers.jsonl")}
-    want = [f"origin/main:user-calls/{n}.answers.jsonl" for n in mine if n in answers] + ["origin/main:notes/notes.jsonl"]
+    answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.startswith("user-calls/") and p.endswith(".answers.jsonl")}
+    decisions = {p[len("doc-releases/"):-len(".decisions.jsonl")] for p in listed if p.startswith("doc-releases/") and p.endswith(".decisions.jsonl")}
+    want = ([f"origin/main:user-calls/{n}.answers.jsonl" for n in mine_calls if n in answers]
+            + [f"origin/main:doc-releases/{n}.decisions.jsonl" for n in mine_rels if n in decisions]
+            + ["origin/main:notes/notes.jsonl"])
     out, blobs, at = git("cat-file", "--batch", data="\n".join(want).encode() + b"\n"), {}, 0
     for spec in want:
         nl = out.find(b"\n", at)
@@ -712,25 +714,41 @@ def heard(store, short, state, now):
         else:
             at = nl + 1
     counts = {n: [sum(1 for l in blobs.get(f"origin/main:user-calls/{n}.answers.jsonl", "").splitlines() if l.strip()), 0]
-              for n in mine}
+              for n in mine_calls}
+    rel_counts = {n: [sum(1 for l in blobs.get(f"origin/main:doc-releases/{n}.decisions.jsonl", "").splitlines() if l.strip()), 0]
+                  for n in mine_rels}
     for line in blobs.get("origin/main:notes/notes.jsonl", "").splitlines():
-        about = re.search(r'"about":\s*"[^"]*:user-calls/(' + re.escape(short) + r'-[^"]+)\.json"', line)
-        if about and about.group(1) in counts and short not in (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]:
-            counts[about.group(1)][1] += 1
-    seen, news = state.get("heard") if isinstance(state.get("heard"), dict) else {}, []
-    for n, (a, c) in sorted(counts.items()):
-        was = seen.get(n)
-        if isinstance(was, list) and len(was) == 2:
-            more = [f"{a - was[0]} new answer" + ("s" if a - was[0] > 1 else "")] if a > was[0] else []
-            more += [f"{c - was[1]} new comment" + ("s" if c - was[1] > 1 else "")] if c > was[1] else []
-            if more:
-                news.append(f"{n} ({', '.join(more)})")
-        seen[n] = [a, c]
+        about = re.search(r'"about":\s*"[^"]*:(user-calls|doc-releases)/(' + re.escape(short) + r'-[^"]+)\.json"', line)
+        if not about:
+            continue
+        author = (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]
+        if short in author:
+            continue
+        target = counts if about.group(1) == "user-calls" else rel_counts
+        if about.group(2) in target:
+            target[about.group(2)][1] += 1
+    seen = state.get("heard") if isinstance(state.get("heard"), dict) else {}
+    news, rel_news = [], []
+    for bucket, dst, key_pre in ((counts, news, ""), (rel_counts, rel_news, "release:")):
+        for n, (a, c) in sorted(bucket.items()):
+            sk = key_pre + n
+            was = seen.get(sk)
+            if isinstance(was, list) and len(was) == 2:
+                kind = "decision" if key_pre else "answer"
+                more = [f"{a - was[0]} new {kind}" + ("s" if a - was[0] > 1 else "")] if a > was[0] else []
+                more += [f"{c - was[1]} new comment" + ("s" if c - was[1] > 1 else "")] if c > was[1] else []
+                if more:
+                    dst.append(f"{n} ({', '.join(more)})")
+            seen[sk] = [a, c]
     state["heard"] = seen
-    if not news:
-        return ""
-    return ("Your user calls changed since the last prompt: " + "; ".join(news)
-            + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
+    msgs = []
+    if news:
+        msgs.append("Your user calls changed since the last prompt: " + "; ".join(news)
+                    + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
+    if rel_news:
+        msgs.append("Your doc releases changed since the last prompt: " + "; ".join(rel_news)
+                    + ". Read them with doc-release.py decisions <id>.")
+    return " ".join(msgs)
 
 
 def branch_page(repos, counts, cwd):

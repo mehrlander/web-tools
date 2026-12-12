@@ -100,3 +100,26 @@ test('the number drops a panel under the edit, with its reasons, and a note kept
   delete CALLS[0].edits[0].why;
   box.remove();
 });
+
+test('branch-free doc-release/1 records mark on main and pass opts.record directly', async () => {
+  const rel = {
+    schema: 'doc-release/1', id: 'rel-x', open: true, status: 'held',
+    kind: 'documentation', question: 'Rel X', _source: 'doc-release',
+    file: 'me/widget:docs/x.md', edits: [{ from: 'Two.', to: '2.' }],
+  };
+  window.DocReleases = {
+    listAll: async () => [rel],
+    href: (c) => '?view=docs&item=' + c.id,
+  };
+  const box = render();
+  try {
+    const r = await H.mark(box, DOC, { file, call: 'rel-x', record: rel });
+    assert.equal(r.count, 1);
+    const head = box.querySelector('[data-held-edits-head]');
+    assert.match(head.textContent, /1 held edit.*in doc-releases\//);
+    assert.equal(head.querySelector('a').getAttribute('href'), '?view=docs&item=rel-x');
+  } finally {
+    delete window.DocReleases;
+    box.remove();
+  }
+});
