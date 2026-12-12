@@ -15,7 +15,7 @@ The app's [Map view](https://mehrlander.github.io/web-tools/app/?view=map) shows
 
 Shared rules live once, in the hub, and reach each repository as a Claude Code plugin, `portable`. The plugin loads the hub's rules and skills into every session ([MARKETPLACE.md](MARKETPLACE.md)). A repository subscribes with one block in its `.claude/settings.json`. The same block keeps it current. [`portable.csv`](portable.csv) indexes what the plugin contains.
 
-Each repository holds its own work and a `CLAUDE.md` for rules that apply only there. Its `.web-tools.json` file declares its scope, projects and research; [manifest.md](manifest.md) defines each field. Each repository writes its own; the hub reads and combines them. [estate-span.md](estate-span.md) lists which records reach across repositories.
+Each repository holds its own work and a `CLAUDE.md` for rules that apply only there. Its `.web-tools.json` file declares its scope, projects and research; [manifest.md](manifest.md) defines each field. Each repository writes its own `.web-tools.json`; the hub reads and combines those files. [estate-span.md](estate-span.md) lists which records reach across repositories.
 
 ## Why: the fresh clone
 
@@ -44,6 +44,6 @@ A process organizes recurring work: what starts or paces it, the steps it follow
 
 A program is a process with its own folder, declared under `programs` in web-tools-private's `.web-tools.json`. Its `README.md` is the charter: governed files, Processes table, and each sub-process's steps (as in the [Sessions charter](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)). One standing session runs the program. A sub-process that accumulates material can take its own subfolder.
 
-The charter's Plots table lists the program's plots, one level under the program. Each plot is a row naming one part of the program's work and the files that part covers, such as Coverage and Venues in the [Testing charter](https://mehrlander.github.io/web-tools/app/?view=program&program=testing). A process, listed in the Processes table, is recurring work that serves the plots.
+The charter's Plots table divides the program's work into plots, which do not nest. Each row names one part of the work and the files it covers, such as Coverage and Venues in the [Testing charter](https://mehrlander.github.io/web-tools/app/?view=program&program=testing). The program's processes serve its plots.
 
 Research lives outside `docs/`: in web-tools-private's [`research/`](https://github.com/mehrlander/web-tools-private/tree/main/research) folder, or inside the project it serves.
