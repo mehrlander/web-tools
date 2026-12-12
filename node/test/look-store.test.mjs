@@ -242,7 +242,7 @@ with tempfile.TemporaryDirectory() as tmp:
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('publication preserves the checkout, bounds shallow fetches, retries a race and refuses overwriting an id', () => {
+test('publication preserves the checkout, clones one commit instead of fetching into it, retries a race and refuses overwriting an id', () => {
   const r = spawnSync('python3', ['-c', `
 import importlib.util as u, tempfile, pathlib, subprocess
 s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
@@ -264,10 +264,11 @@ with tempfile.TemporaryDirectory() as tmp:
     before = run('-C', registry, 'rev-parse', 'HEAD')
     (registry / 'local-only.txt').write_text('keep me')
     status = run('-C', registry, 'status', '--porcelain')
-    real = m.git; calls = []; raced = False
+    real = m.git; calls = []; seen = []; raced = False
+    shallow = (registry / '.git' / 'shallow').read_text()
     def racing(repo, *args, **kw):
         global raced
-        calls.append(args)
+        calls.append(args); seen.append((repo, args))
         if args[0] == 'push' and not raced:
             raced = True
             (author / 'race.txt').write_text('other writer')
@@ -278,11 +279,14 @@ with tempfile.TemporaryDirectory() as tmp:
     path = 'looks/2026/12/261210-abc123.json'; body = '{"id":"261210-abc123"}\\n'
     m.push(registry, path, body, 'fixture walkthrough')
     assert raced and len([a for a in calls if a[0] == 'push']) == 2
-    assert any(a[0] == 'fetch' and '--depth=50' in a for a in calls)
+    assert any(a[0] == 'clone' and '--depth=1' in a for a in calls), 'publication should clone one commit'
+    assert not any(a[0] == 'fetch' and str(repo) == str(registry) for repo, a in seen), 'the checkout was fetched into'
+    assert not (registry / '.git' / 'shallow.lock').exists()
     assert run('--git-dir', bare, 'show', 'main:' + path) == body.strip()
     assert run('--git-dir', bare, 'show', 'main:race.txt') == 'other writer'
     assert run('-C', registry, 'rev-parse', 'HEAD') == before
     assert run('-C', registry, 'status', '--porcelain') == status
+    assert (registry / '.git' / 'shallow').read_text() == shallow, 'the checkout lost history'
     tip = run('--git-dir', bare, 'rev-parse', 'main')
     m.push(registry, path, body, 'same walkthrough')
     assert run('--git-dir', bare, 'rev-parse', 'main') == tip
@@ -309,6 +313,7 @@ calls = []
 def denied(repo, *args, **kw):
     calls.append(args)
     if args[0] == 'show': return subprocess.CompletedProcess(args, 1, '', 'missing')
+    if args[0] == 'ls-tree': return subprocess.CompletedProcess(args, 0, '', '')
     if args[0] == 'push': return subprocess.CompletedProcess(args, 1, '', 'permission denied')
     return subprocess.CompletedProcess(args, 0, 'false\\n' if args[0] == 'rev-parse' and '--is-shallow-repository' in args else 'abc\\n', '')
 with patch.object(m, 'git', side_effect=denied):
