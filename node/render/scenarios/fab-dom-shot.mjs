@@ -79,10 +79,10 @@ export default async function (page, { repoRoot }) {
   await page.evaluate(async () => {
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('fab'));
-    await window.Alpine.$data(host).openShotPicker();
+    await window.Alpine.$data(host).openPeek();
     window.Peek.select(document.querySelector('h1'));
   });
-  await page.locator('[data-peek-act="take"]').click();
+  await page.locator('[data-peek-verb]', { hasText: 'PNG' }).click();
   await page.locator('.sd-overlay').waitFor({ state: 'visible' });
   const regionReady = page.waitForEvent('download', { timeout: 30000 });
   await page.getByRole('button', { name: 'Download PNG' }).click();

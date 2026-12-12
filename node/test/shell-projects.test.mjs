@@ -1111,48 +1111,42 @@ test('the markup wires the project mark to the switcher', () => {
 // ── The sidebar's Programs, and the program mark's switcher ─────────────────
 // Programs sit after the repos and their projects (2026-11-18), read through
 // window.Programs (lib/alpineComponents/program.js) as the Map's list and the
-// Program view read them. Signed out the config cache is not read, so the
-// hub's own manifest stands in and web-tools' programs still show.
+// Program view read them. Every program is declared in web-tools-private
+// (Programs.HOME), which is private, so signed out the list is empty.
 const withPrograms = (win) => new Function('window', 'document',
   readFileSync(path.join(repoRoot, 'lib/alpineComponents/program.js'), 'utf8'))(win, { addEventListener(){} });
+const PRIV = 'mehrlander/web-tools-private';
 const hubManifest = { programs: [
   { name: 'sessions', label: 'Sessions', icon: 'ph-chats', path: 'programs/sessions' },
   { name: 'testing', label: 'Testing', path: 'programs/testing' }, { label: 'unnamed' }] };
 
-test('the sidebar lists the hub\'s programs signed out, and every estate repository\'s signed in', () => {
+test('the sidebar lists web-tools-private\'s programs alone, from the config cache or the open repo', () => {
   const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main', config: hubManifest } });
   assert.deepEqual(shell.sidebarPrograms, [], 'without window.Programs there is nothing to read them with');
   withPrograms(win);
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing'], 'the open hub\'s manifest, signed out');
-  shell.estateConfigs = { 'mehrlander/web-tools': hubManifest, 'mehrlander/home': { estate: true, programs: [{ name: 'budget', path: 'b' }] } };
-  shell.estateRepos = [{ repo: 'mehrlander/home' }, { repo: 'mehrlander/web-tools' }];
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.key),
-    ['mehrlander/web-tools:sessions', 'mehrlander/web-tools:testing', 'mehrlander/home:budget'], 'the hub first');
+  assert.deepEqual(shell.sidebarPrograms, [], 'a manifest outside web-tools-private declares no program');
+  shell.estateConfigs = { 'mehrlander/web-tools': hubManifest, [PRIV]: hubManifest,
+    'mehrlander/home': { estate: true, programs: [{ name: 'budget', path: 'b' }] } };
+  shell.estateRepos = [{ repo: 'mehrlander/home' }, { repo: 'mehrlander/web-tools' }, { repo: PRIV }];
+  assert.deepEqual(shell.sidebarPrograms.map(p => p.key), [PRIV + ':sessions', PRIV + ':testing'],
+    'the keys keep their repo:name form');
   assert.equal(shell.sidebarProgramKey, '', 'no program is open');
   shell.syncUrl = () => {};
   shell.goProgram('testing');
-  assert.equal(shell.sidebarProgramKey, 'mehrlander/web-tools:testing', 'the open program\'s row is marked');
+  assert.equal(shell.sidebarProgramKey, PRIV + ':testing', 'the open program\'s row is marked');
   assert.equal(shell.showSidebar, true);
-});
-
-test('signed out with another repo open, the sidebar reads the hub\'s manifest once', async () => {
-  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', config: {} } });
-  withPrograms(win);
-  const reads = [];
-  win.GH = class { constructor(o){ this.o = o; } async get(f){ reads.push([this.o.repo, f]); return { text: JSON.stringify(hubManifest) }; } };
-  assert.deepEqual(shell.sidebarPrograms, []);
-  assert.deepEqual(shell.sidebarPrograms, []);
-  await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(reads, [['mehrlander/web-tools', '.web-tools.json']], 'asked once, outside the render');
-  assert.deepEqual(shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing']);
+  shell.estateConfigs = {};
+  const open = makeShell({ browserStore: { repo: PRIV, ref: '', defaultRef: 'main', config: hubManifest } });
+  withPrograms(open.win);
+  assert.deepEqual(open.shell.sidebarPrograms.map(p => p.name), ['sessions', 'testing'], 'the open web-tools-private\'s manifest');
 });
 
 test('the program mark opens every program in the shared menu, the open one marked', () => {
-  const { shell, win } = makeShell({ browserStore: { repo: 'mehrlander/web-tools', ref: '', defaultRef: 'main', config: hubManifest } });
+  const { shell, win } = makeShell({ browserStore: { repo: PRIV, ref: '', defaultRef: 'main', config: hubManifest } });
   withPrograms(win);
   shell.syncUrl = () => {};
   shell.goProgram('sessions', 'changes');
-  shell.menuRepo = 'mehrlander/web-tools'; shell.menuKind = 'programs';
+  shell.menuRepo = PRIV; shell.menuKind = 'programs';
   const items = shell.repoMenuItems;
   assert.deepEqual(items.map(i => i.label), ['Sessions', 'Testing'],
     'only the programs: no row for the Map\'s list, none for GitHub');
