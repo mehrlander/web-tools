@@ -64,8 +64,8 @@ test('by folder alone, until the reader picks branch', () => {
   assert.equal(data.group, 'folder');
   assert.deepEqual(Array.from(data.groups, (g) => g.label).sort(), ['/', '/', 'docs/forms/', 'skills/x/'], 'each repo\'s root its own group');
   assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb]'), (b) => b.dataset.crumb), ['folder'], 'the grouping line shows only the level in force');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['held', 'repo', 'program', 'branch', 'top'], 'the add menu offers the rest');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['held', 'repo', 'program', 'branch', 'top'], 'a level\'s menu swaps it for another facet');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['held', 'repo', 'program', 'author', 'branch', 'top'], 'the add menu offers the rest');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['held', 'repo', 'program', 'author', 'branch', 'top'], 'a level\'s menu swaps it for another facet');
   assert.equal(el.querySelector('[data-docs-release-all]'), null, 'a folder head offers no release: its calls sit on several branches');
   const forms = data.groups.find((g) => g.label === 'docs/forms/');
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2'], 'a folder holds its calls from every branch');
@@ -166,7 +166,7 @@ test('two levels: branch then folder, inner heads indented, a third facet replac
 
 test('the filter rows are drawn from the facet declaration, narrow the list, and their labels group', async () => {
   const rows = data.filterRows;
-  assert.deepEqual(Array.from(rows, (f) => f.key), ['held', 'repo'], 'Held, picked by default, keeps its row; Program has one value, so none');
+  assert.deepEqual(Array.from(rows, (f) => f.key), ['held', 'repo', 'author'], 'Author always shows; Program has one value, so none');
   assert.equal(data.picks.held, 'held', 'Held is on while anything is held');
   assert.deepEqual(Array.from(rows[1].options, (o) => o.label + ' ' + o.n), ['web-tools 7', 'other 1']);
   data.setPick('repo', 'acme/other');

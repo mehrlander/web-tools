@@ -30,16 +30,17 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - ⌨️ a link that opens the code or text given, with a Copy button;
   - ⚖️ the user call's page, `…/pages/user-call.html#src=…`, when the choice is filed as a user call.
 
-  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix its kind of link anywhere else in a reply. ✍️ may prefix a link to a [documentation user call](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#documentation) in the app's calls view, `…/app/?view=calls&tab=docs&session=<short>&call=<short>-<slug>`.
+  Each of 👁️‍🗨️, ⌨️ and ⚖️ may also prefix its kind of link anywhere else in a reply.
 
 * **Wakes.** A wake is a turn the reader did not start. Reply to one only when it brings news. Otherwise end the turn without text or, where the harness requires output, with one line naming the wake, such as `Stop hook:`. A reply to a wake ends on a state only if the state changed.
 
 * **Session detail caption.** Copy the latest line the [`session-detail-caption`](https://github.com/mehrlander/web-tools/blob/main/skills/hooks/session-detail-caption.py) hook supplied, unchanged; omit the caption when absent.
 
 * **Reference is a link.** Link anything the reader can open:
-  - **In prose sentences,** cite files, commits, branches, pull requests, sessions, chats, inquiries, tasks, and rendered pages with a bare glyph as the link text: after the period for a sentence, before any comma for a clause, separated by spaces with no brackets or semicolons. When a note helps (to distinguish targets or mark *new*, *main*, or *diff*), put it in italics directly after the glyph with no dash.
-  - **Glyphs:** 🏷️ chat, 💬 session, 🎫 inquiry or task, 🌿 branch, 📄 file or line, 🎞️ commit, 🔀 pull request; render links use 🥏 (`toss-render.html`), 🔷 (deployed page), or 📦 (Claude artifact).
-  - **Outside a sentence** (standalone lines, lists, tables), use `[caption](url)`, labeling touched source `[new]`, unchanged `[main]`, and changes `[diff]`. Cite a pull request as `[web-tools#997](…/pull/997) [🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>` (omit the session link to the present session; repeat a PR as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip).
+  - **In prose sentences,** cite files, branches, sessions, chats, inquiries, tasks, and rendered pages with a bare glyph as the link text: after the period for a sentence, before any comma for a clause, separated by spaces with no brackets or semicolons. When a note helps (to distinguish targets or mark *new*, *main*, or *diff*), put it in italics directly after the glyph with no dash.
+  - **Glyphs:** 🏷️ chat, 💬 session, 🎫 inquiry or task, 🌿 branch, 📄 file or line; render links use 🥏 (`toss-render.html`), 🔷 (deployed page), or 📦 (Claude artifact).
+  - **Pull requests** keep their name. In a sentence, cite one as `[web-tools#997](…/pull/997)`. On a standalone line, follow that with `[🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`, omitting the session link to the present session. Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
+  - **Outside a sentence** (standalone lines, lists, tables), use `[caption](url)`, labeling touched source `[new]`, unchanged `[main]`, and changes `[diff]`.
   - **Named forms** (inside or outside sentences): cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
   - Reserve `file:line` for grep and debugging.
 

@@ -68,14 +68,6 @@ test('a pinned toss behind its branch wears the badge, and a tap redraws at the 
   badge().click();
   await until(() => navs.length);
   assert.deepEqual(navs, ['me/r@claude/x@cccccccccccc:pages/a.html'], 'redrawn at the tip, pinned');
-  // The long-press row offers the same redraw, named in full.
-  d.fabMenu = true;
-  await until(() => el.querySelector('[data-fab-newer-row]'));
-  const row = el.querySelector('[data-fab-newer-row]');
-  assert.ok(row, 'the menu carries the row');
-  assert.match(row.textContent, /Latest version/);
-  assert.equal(row.dataset.titleTip, 'Commit cccccccccccc, the latest on claude/x', 'the commit and branch ride in the tip');
-  assert.match(row.textContent, /2 newer/);
 });
 
 test('a tap before the guide kit has loaded waits for it, rather than redrawing nothing', async () => {

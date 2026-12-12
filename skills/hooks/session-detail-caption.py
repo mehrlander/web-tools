@@ -3,8 +3,8 @@
 the line a reply closes with (docs/CONVERSATION.md, "Session detail caption"),
 so that no session works it out by hand.
 
-    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 2h` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
-    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` `1d 3h` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 10:14am` 💬[22](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [✍️1](https://mehrlander.github.io/web-tools/app/?view=docs&session=f701fa79) [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
+    `11/14 11:12am` 💬[22 ◷](https://mehrlander.github.io/web-tools/pages/turn.html#id=f701fa79&at=2026-11-14T18:14:02.118Z) `816k` [🎙️](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)
 
 THE PARTS. The line opens with when this run printed it, as a code span, in
 the owner's time zone (OWNER_TZ below): month/day, then 12-hour time with a
@@ -24,11 +24,9 @@ owner did not start names what started it next (WHAT STARTED THE TURN, below),
 as the second line does. 816k is the
 context in thousands of tokens, read the way context-size-hint.py reads it:
 input_tokens + cache_read_input_tokens + cache_creation_input_tokens of the
-last main-conversation response in the transcript's tail. The context and the
-age are each a code span of their own, with plain unit letters. A zone that
-cannot be loaded gives UTC in 24-hour time and a plain Z, as 11/14 18:14Z.
-1d 2h is the time since the first of the owner's messages: 45m under an hour,
-7h under a day, 1d 2h after. ✍️1 counts the documents whose wording waits on
+last main-conversation response in the transcript's tail, a code span of its
+own with a plain k. A zone that cannot be loaded gives UTC in 24-hour time and
+a plain Z, as 11/14 18:14Z. ✍️1 counts the documents whose wording waits on
 the owner's sign-off (THE SIGN-OFF, below), linked to the app's Calls view
 holding the session's calls. The changed ones are the files changed against main
 (`git diff origin/main...HEAD --name-only`) in the session's checkouts, which
@@ -853,6 +851,8 @@ KILO, DAY, HOUR, MINUTE = "k", "d", "h", "m"
 
 
 def elapsed(seconds):
+    """A span as 45m under an hour, 7h under a day, 1d 2h after; the caption
+    no longer shows one, but topic-context.py beside this file reads it."""
     minutes = max(0, int(seconds)) // 60
     if minutes < 60:
         return f"{minutes}{MINUTE}"
@@ -880,15 +880,6 @@ def iso(now):
     """An epoch time as the transcript writes one: UTC, to the millisecond."""
     from datetime import datetime, timezone
     return datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{int(now * 1000) % 1000:03d}Z"
-
-
-def since(first, now):
-    """Seconds from an entry's ISO timestamp to now, or None."""
-    from datetime import datetime
-    try:
-        return now - datetime.fromisoformat(first.replace("Z", "+00:00")).timestamp()
-    except (AttributeError, TypeError, ValueError):
-        return None
 
 
 def joined(parts):
@@ -934,11 +925,8 @@ def main():
         context, unanswered = tail_facts(transcript)
     count = state.get("owner") if isinstance(state.get("owner"), int) else 0
     now = float(os.environ.get("SESSION_CAPTION_NOW") or time.time())  # a fixed clock, for the tests
-    age = since(state.get("first"), now)
     if submitting(event, payload, unanswered):
         count += 1
-        if age is None:
-            age = 0
 
     glyph, url = "💬", ""
     if store:
@@ -953,8 +941,6 @@ def main():
     parts = [f"{glyph}[{shown}]({url})" if url else f"{glyph}{shown}"]
     if context:
         parts.append(f"`{(context + 500) // 1000}{KILO}`")
-    if age is not None:
-        parts.append(f"`{elapsed(age)}`")
     if waiting:
         short = session[:8]
         calls = f"{CALLS}&session={short}" + (f"&item={short}-{call}" if call else "")
