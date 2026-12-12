@@ -49,6 +49,7 @@ python3 user-call.py closure <id or call.json> <matter>     # the edits a matter
 ## Key insights
 
 - **File a call only for a decision that is the owner's to make.** Tidy a PR, split work or rename a thing within the task, then report it. A call that offers a choice the session could have made is not ready.
+- **Name the program.** Set the call's [program or inquiry reference](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#the-file) before filing a non-documentation call.
 - **Set the kind by the owner's act on the page.** Approving or revising wording is a `documentation` call; choosing a direction among options is a `decision` call. When the answer to a decision call is drafted as an edit, replace the decision call with a documentation call whose `why` names the decision.
 - **Write for a glance:** one plain question, and answers short enough for a button. Fill the contract's [summary fields](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#summary-fields), `addresses` among them. Put the reasoning and evidence in the call's `materials`.
 - **One open documentation call per document.** `add` refuses a second one on the same document, on any branch. File one call that holds every pending edit to the document, against main, with `--replaces <old id>`.
@@ -56,3 +57,4 @@ python3 user-call.py closure <id or call.json> <matter>     # the edits a matter
 ## Bundled
 
 - [`user-call.py`](user-call.py): the commands under Process. Run it with no arguments to print them.
+
