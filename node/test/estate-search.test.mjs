@@ -449,8 +449,8 @@ test('sessions: joined Activity matches apply only to the requested call and kno
   assert.equal(included.hits[0].onDiscussion, false);
   assert.equal(included.hits[0].matchNote, 'Activity details match');
   assert.equal((await ES.sessions(args)).hits.length, 0, 'the included match never enters the ordinary cache');
-  assert.deepEqual(READ_CALLS, ['state/sessions.json', 'state/session-topics.json', 'state/sessions-index/2026-08.json'],
-    'all three calls share the row, rollup and shard reads, with no full-record fetch');
+  assert.deepEqual(READ_CALLS, ['state/sessions.json', 'state/session-topics.json', 'state/search-reach.json', 'state/sessions-index/2026-08.json'],
+    'all three calls share the row, rollup, reach and shard reads, with no full-record fetch');
 });
 
 test('sessions: the rollup joins summaries, reaches sessions the cache dropped, and says where each matched', async () => {
@@ -488,10 +488,46 @@ test('sessions: the rollup joins summaries, reaches sessions the cache dropped, 
   same(all.hits.find(h => h.id === 'dddd4444').where.map(w => w.in), ['said']);
   same([all.from, all.older], ['2026-06', true]);
 
+  // `recent: n` reads only the newest n of the cached rows' months.
+  ES.reset(); READ_CALLS = [];
+  FILES['state/sessions.json'].rows.push({ id: 'eeee5555', day: '2026-07-20', ask: 'July work' });
+  FILES['state/sessions-index/2026-07.json'] = X.buildShard({ eeee5555: X.tokens('viridian in july') });
+  const narrow = await ES.sessions({ ...args, recent: 1 });
+  assert.ok(!READ_CALLS.includes('state/sessions-index/2026-07.json'), 'the second-newest month is not read');
+  same([narrow.from, narrow.months], ['2026-08', 1]);
+  const wide = await ES.sessions(args);
+  same(wide.hits.map(h => h.id).includes('eeee5555'), true, 'without `recent`, every cached month is read');
+  FILES['state/sessions.json'].rows.pop(); delete FILES['state/sessions-index/2026-07.json'];
+
   ES.reset(); READ_CALLS = [];
   const plain = await ES.sessions({ ...args, summaries: false });
   same(plain.hits.map(h => h.id), ['aaaa1111'], 'without the rollup, only the cached rows answer');
   assert.ok(!READ_CALLS.includes('state/session-topics.json'), 'a consumer with joined rows of its own declines the read');
+});
+
+test('sessions: with a reach summary, "recent" means the newest month of talk, not of starts', async () => {
+  // A standing session began in July and talked in August; no row began in
+  // August. Filed by turn month, August holds that talk, and the summary
+  // names August, so the newest-month default reads it.
+  ES.reset(); READ_CALLS = [];
+  const X = window.SessionIndex;
+  const july = X.buildShard({ aaaa1111: X.tokens('opening words') }, { aaaa1111: [1, 0, 2] });
+  const aug = X.buildShard({ aaaa1111: X.tokens('a tangerine decision') }, { aaaa1111: [1, 1, 3] });
+  FILES = {
+    'state/sessions.json': { rows: [{ id: 'aaaa1111', day: '2026-07-30', title: 'Standing work' }] },
+    'state/sessions-index/2026-07.json': july,
+    'state/sessions-index/2026-08.json': aug,
+    'state/search-reach.json': X.buildReach(null, { sessions: { months: {
+      '2026-07': X.reachMonth(july, 1000), '2026-08': X.reachMonth(aug, 2000) } } }, '2026-08-05T00:00:00Z'),
+  };
+  const same = (got, want, note) => assert.deepEqual(JSON.parse(JSON.stringify(got)), want, note);
+  const res = await ES.sessions({ q: 'tangerine', registry: REGISTRY, token: 'tkn', recent: 1 });
+  same(res.hits.map(h => h.id), ['aaaa1111'], 'the August talk is found');
+  same([res.from, res.fromAll, res.read], ['2026-08', '2026-07', ['2026-08']]);
+  same(res.bytes, { '2026-08': 2000, '2026-07': 1000 }, 'the cost of every month is stated');
+  assert.ok(!READ_CALLS.includes('state/sessions-index/2026-07.json'), 'July is not read');
+  const all = await ES.sessions({ q: 'tangerine', registry: REGISTRY, token: 'tkn' });
+  same(all.read, ['2026-08', '2026-07'], 'the default spans the cached rows from their oldest start on');
 });
 
 test('clip: one line of context around the first case-insensitive hit', () => {
