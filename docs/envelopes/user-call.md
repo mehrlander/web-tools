@@ -111,7 +111,7 @@ Six optional fields, each the filing session's judgment, let a list of calls be 
 
 ## `documentation` (retired)
 
-The `documentation` kind in `user-call/1` is retired in favor of branch-free [`doc-release/1`](doc-release.md) records under web-tools-private's `doc-releases/`. Legacy closed and open `documentation` calls in `user-calls/` remain readable during transition.
+The `documentation` kind in `user-call/1` is retired in favor of branch-free [`doc-release/1`](doc-release.md) records under web-tools-private's `doc-releases/`. Legacy closed and open `documentation` calls in `user-calls/` remain readable during transition. A `doc-release/1` record uses the fields this section defines for edits, needs, matters and review.
 
 The owner chooses which of a session's edits to one markdown or CSV document, or to entries of a list (`lists/*.json`), to keep. Review prose inside code, such as a docstring, on its PR instead.
 
