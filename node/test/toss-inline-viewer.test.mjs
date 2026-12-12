@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { makeWindow, withBase64 } from './bootstrap.mjs';
 
 const source = readFileSync(new URL('../../pages/toss-render.html', import.meta.url), 'utf8');
 const lift = name => {
@@ -188,4 +189,84 @@ test('direct Inspect links merge nested keys without losing payload or item stat
   assert.equal(build(URLSearchParams, null, base)({ show: 'x' }), '');
   request.src = 'other/repo@branch@abc1234:docs/readme.md';
   assert.match(build(URLSearchParams, request, base)({ show: 'x' }), /#data=other\/repo@branch@abc1234:docs\/readme.md%23/);
+});
+
+
+// Use the real Look resolver and the same private contents API boundary as
+// a saved walkthrough. Only file loading and layout are fixture equipment.
+function storedFileLook({missing=false, delayed=false}={}) {
+  const id='261211-abc123',path='looks/2026/12/'+id+'.json';
+  const {window:win}=makeWindow({html:'<main id="toss-data"><h2>File heading</h2></main>',url:'https://example.test/pages/toss-render.html#data=other/repo@abc:readme.md%23look='+id});
+  win.Element.prototype.getClientRects=function(){return [{}]};
+  win.Element.prototype.animate=()=>({cancel(){}});win.scrollTo=()=>{};
+  const style=win.getComputedStyle.bind(win);win.getComputedStyle=el=>style(el);
+  const reads=[],writes=[],loads=[];let release;
+  const record={id,intro:'Saved file review',session:'abcdef12-3456',made:'2026-12-11T03:00:00Z',steps:[{at:'text:File heading',say:'Read this section.'}]};
+  function GH(conf){Object.assign(this,conf)}
+  GH.prototype.get=async function(p,opts){
+    reads.push({path:p,repo:this.repo,ref:this.ref,cache:opts?.cache});
+    if(p!==path||missing){const error=Error('Fixture not found');error.status=404;throw error;}
+    if(delayed)await new Promise(resolve=>{release=resolve});
+    return {text:JSON.stringify(record)};
+  };
+  GH.prototype.load=async()=>{};
+  win.GH=withBase64(GH);win.TOKEN='fixture';
+  win.eval(readFileSync(new URL('../../lib/kits/look.js',import.meta.url),'utf8'));
+  const build=new Function('window','document','URLSearchParams',`let dataSequence=3,dataLookOff=null;const dataRoot=document.getElementById('toss-data');${lift('applyDataLook')};return {applyDataLook,setSequence:n=>{dataSequence=n;},off:()=>dataLookOff?.()};`);
+  const h=build(win,win.document,URLSearchParams);
+  return {win,id,path,reads,writes,loads,...h,loader:{load:async p=>loads.push(p)},release:()=>release?.(),close(){h.off();win.Look.stop();win.close();}};
+}
+const pause=()=>new Promise(resolve=>setTimeout(resolve,20));
+
+test('saved file walkthroughs resolve the private record and retain intro, source and nested route ownership',async()=>{
+  const h=storedFileLook(),before=h.win.location.hash;
+  try{
+    const starts=[],start=h.win.Look.start;h.win.Look.start=(steps,opts)=>{starts.push(opts);return start(steps,opts)};
+    await h.applyDataLook('look='+h.id,h.loader,3,(key,value)=>h.writes.push({key,value}));
+    await pause();
+    assert.equal(h.reads.filter(r=>r.path===h.path).length,1);
+    assert.deepEqual(h.reads[0],{path:h.path,repo:'mehrlander/web-tools-private',ref:'main',cache:'no-store'});
+    assert.equal(h.win.document.querySelector('[data-look="dock"] [data-say]').textContent,'Saved file review');
+    assert.equal(starts[0].source.short,'abcdef12');assert.equal(starts[0].look,h.id);assert.equal(starts[0].link,false);
+    h.win.Look.go(1);await pause();
+    assert.equal(h.win.document.querySelector('[data-look="dock"] [data-say]').textContent,'Read this section.');
+    assert.equal(h.win.location.hash,before,'the file route remains the owner of its source and nested keys');
+    assert.ok(h.writes.some(w=>w.key==='stop'&&w.value==='2'));
+  }finally{h.close();}
+});
+
+test('a missing saved file walkthrough reports the failed lookup in the visible dock',async()=>{
+  const h=storedFileLook({missing:true});
+  try{await h.applyDataLook('look='+h.id,h.loader,3,()=>{});await pause();
+    assert.match(h.win.document.querySelector('[data-look="dock"]').textContent,/This walkthrough could not be loaded/);
+    assert.ok(h.win.document.querySelector('#toss-data h2'),'the file stays rendered');
+  }finally{h.close();}
+});
+
+test('a late saved walkthrough response cannot start over a replacement file',async()=>{
+  const h=storedFileLook({delayed:true});
+  try{
+    const pending=h.applyDataLook('look='+h.id,h.loader,3,(key,value)=>h.writes.push({key,value}));
+    for(let i=0;i<50&&!h.reads.some(r=>r.path===h.path);i++)await pause();
+    assert.ok(h.reads.some(r=>r.path===h.path));
+    h.setSequence(4);h.release();await pending;await pause();
+    assert.equal(h.win.document.querySelector('[data-look="dock"]'),null);assert.deepEqual(h.writes,[]);
+  }finally{h.close();}
+});
+
+test('carried file steps still resolve synchronously authored anchors without reading a saved record',async()=>{
+  const h=storedFileLook();
+  try{await h.applyDataLook('steps='+h.win.Look.encode([{at:'text:File heading',say:'Carried review'}]),h.loader,3,()=>{});await pause();
+    assert.equal(h.win.document.querySelector('[data-look="dock"] [data-say]').textContent,'Carried review');
+    assert.equal(h.reads.filter(r=>r.path===h.path).length,0);
+  }finally{h.close();}
+});
+
+test('a file keeps a visible walkthrough status when equipment cannot load',async()=>{
+  const h=storedFileLook();
+  try{h.win.Look=undefined;
+    await h.applyDataLook('look='+h.id,{load:async()=>{throw Error('Fixture equipment unavailable')}},3,()=>{});
+    assert.match(h.win.document.querySelector('[data-data-look-error]').textContent,/walkthrough could not be opened.*equipment unavailable/);
+    assert.ok(h.win.document.querySelector('#toss-data h2'));
+  }finally{h.off();h.win.close();}
 });

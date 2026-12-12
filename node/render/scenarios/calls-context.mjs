@@ -38,7 +38,7 @@ export default async (page) => {
     const b = p.startsWith(STORE + 'git/blobs/') && blobs.get(p.slice((STORE + 'git/blobs/').length));
     if (b) return route.fulfill({ status: 200, contentType: 'text/plain', body: b });
     const text = p === STORE + 'contents/.web-tools.json' ? JSON.stringify({ programs })
-      : p === STORE + 'contents/tracker/inquiries/' + ID + '.md' ? inquiry : null;
+      : p === STORE + 'contents/inquiries/' + ID + '.md' ? inquiry : null;
     if (text != null) return json({ sha: 'fixture-context', encoding: 'base64', content: Buffer.from(text).toString('base64') });
     // A fixture must not depend on live private data or spend an API allowance.
     if (p.startsWith(STORE) || /\/repos\/[^/]+\/[^/]+\/(pulls|compare|issues|commits)\//.test(p))
