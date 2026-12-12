@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-29 by a skill, 44 by a page or component. The remaining 52 are
+30 by a skill, 44 by a page or component. The remaining 52 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -113,6 +113,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`audit.md`](envelopes/audit.md) — the audit envelope contract: a document's units, each with a label from a declared vocabulary and a verdict
 - [`inspection.md`](envelopes/inspection.md) *(orphan)* — the inspection envelope contract: what an AI process made from an input, each item anchored in it, for a note or a verdict apiece
 - [`user-call.md`](envelopes/user-call.md) — the user-call envelope contract: a question for the owner, its kinds, answers and a documentation call's critic review
+- [`doc-release.md`](envelopes/doc-release.md) — the doc-release/1 contract: branch-free held documentation edits and new documents on web-tools-private main
 
 ## docs/envelopes/schemas/
 
