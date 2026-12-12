@@ -57,7 +57,6 @@ skills/default/SKILL.md,skills/documentation/SKILL.md,5,,https github com mehrla
 skills/agents/house-style-critic.md,skills/screenshot-review/SKILL.md,5,,a style verdict on a broken render grades the failure as a design choice,10,237
 docs/environment/capabilities.md,docs/environment/extending.md,5,,sessionstart hooks a per hook size ceiling and where the cut lands;https mehrlander github io web tools app view map tab tools,10,237
 docs/envelopes/audit.md,docs/envelopes/shorter.md,5,,pages audit render html https mehrlander github io web tools pages audit render html,10,237
-docs/CONVERSATION.md,skills/documentation/SKILL.md,5,,https github com mehrlander web tools blob main docs envelopes user call md;https github com mehrlander web tools blob main skills hooks,10,237
 README.md,lib/kits/README.md,5,,the kits tab https mehrlander github io web tools app view map tab kits,10,237
 skills/tree/SKILL.md,skills/work-caster/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/load-skill/SKILL.md,skills/web-tools-app/SKILL.md,4,,mcp github get file contents with owner mehrlander repo web tools path;invocable in sessions started from a branch that contains it,10,237
@@ -68,7 +67,6 @@ lib/kits/README.md,node/README.md,4,,load and build are one contract in docs loa
 docs/house-policies.md,skills/tree/SKILL.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 docs/house-policies.md,skills/agents/work-caster.md,4,,conversation md https github com mehrlander web tools blob main docs conversation md,10,237
 docs/environment/README.md,docs/environment/extending.md,4,,events https mehrlander github io web tools app view map tab tools;mehrlander github io web tools app view map tab events,10,237
-docs/CONVERSATION.md,skills/user-calls/SKILL.md,4,,https github com mehrlander web tools blob main docs envelopes user call md,10,237
 courier/README.md,sites/wsldocs.sos.wa.gov/README.md,4,,which route reaches a page bookmarklets readme md which route reaches a page,10,237
 skills/tend/SKILL.md,skills/work-caster/SKILL.md,3,,md https github com mehrlander web tools blob main docs conversation md,10,237
 skills/tend/SKILL.md,skills/user-calls/SKILL.md,3,,https github com mehrlander web tools private tree main user calls;md https github com mehrlander web tools blob main docs,10,237
