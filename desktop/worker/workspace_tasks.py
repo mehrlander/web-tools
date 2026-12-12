@@ -1,8 +1,9 @@
-"""Register or create one canonical task in an already converted repository.
+"""Register, create, or remove one canonical task in an already converted repository.
 
 Refresh through normal repository sync before selecting a full local commit, or
-intentionally select a known commit. This helper never fetches, removes a task,
-switches an existing checkout, or reuses a retained task-name/history slot.
+intentionally select a known commit. This helper never fetches, switches an
+existing checkout, reuses a retained task-name/history slot, or removes
+logical-default-main or protected-original-anchor members.
 """
 from contextlib import ExitStack
 from copy import deepcopy
@@ -18,6 +19,7 @@ import uuid
 
 from repository_process import GIT_EXECUTABLE, run_bounded
 import repository_sync
+import workspace_activity
 import workspace_family as family
 import workspace_family_migration as family_migration
 import workspace_layout as layout
@@ -364,6 +366,278 @@ def create_task(root, state, repository, task, *, commit, branch, checkpoint=Non
     return _operate(root, state, repository, task, commit=commit, branch=branch, checkpoint=checkpoint)
 
 
+def _worktree_entries(main):
+    """Parse git worktree list --porcelain -z output without requiring >=2 entries."""
+    text = _git(main, 'worktree', 'list', '--porcelain', '-z', strip=False)
+    if not isinstance(text, str) or len(text.encode('utf-8')) > family.MAX_METADATA_BYTES:
+        raise TaskError('git-unavailable')
+    result = []
+    for group in text.split('\0\0'):
+        if not group:
+            continue
+        row = {}
+        for field in group.split('\0'):
+            if not field:
+                continue
+            key, separator, value = field.partition(' ')
+            if key in row:
+                raise TaskError('git-unavailable')
+            row[key] = value if separator else True
+        if 'worktree' not in row or not isinstance(row['worktree'], str):
+            raise TaskError('git-unavailable')
+        result.append(row)
+    return result
+
+
+def _registered_member(record, relative):
+    """Resolve and validate the registered task-worktree member entry."""
+    if record.get('_ordinary'):
+        return None
+    matches = [value for value in record['members'] if value['path'].casefold() == relative.casefold()]
+    if not matches:
+        raise TaskError('task-not-registered')
+    member = matches[0]
+    if member['role'] != 'task-worktree' or member['administrativeId'] is None:
+        raise TaskError('protected-member')
+    return member
+
+
+def _prepare_removal_patch(root, document, record, relative):
+    """Build the layout patch removing the task member while retaining aliases."""
+    if record.get('_ordinary'):
+        return None, None, False
+    remaining = [deepcopy(value) for value in record['members'] if value['path'].casefold() != relative.casefold()]
+    aliases = {value['path']: document['aliases'][value['path']] for value in record['members']
+               if value['role'] != 'protected-original-anchor'}
+    if len(remaining) >= 2:
+        candidate = deepcopy(record)
+        candidate['members'] = remaining
+        demoted = False
+    elif (len(remaining) == 1 and remaining[0]['role'] == 'logical-default-main'
+          and remaining[0]['administrativeId'] is None):
+        candidate = None
+        demoted = True
+    else:
+        raise TaskError('protected-member')
+    owner = 'task-' + uuid.uuid4().hex
+    patch = layout.prepare_family_layout_patch(root, document, candidate, aliases,
+                                               store_identity=record['storeIdentity'], owner=owner)
+    return patch, owner, demoted
+
+
+def _check_clean_worktree(destination):
+    """Verify the worktree is not the current directory and has no local edits or index flags."""
+    try:
+        cwd = Path.cwd().resolve()
+    except OSError:
+        cwd = None
+    if cwd is not None and (cwd == destination or destination in cwd.parents):
+        raise TaskError('current-working-directory')
+    status = _git(destination, 'status', '--porcelain=v2', '--untracked-files=all', '--ignore-submodules=none', strip=False)
+    if status:
+        raise TaskError('local-changes')
+    sparse = _run(destination, 'config', '--bool', 'core.sparseCheckout')
+    if sparse is None or sparse.returncode not in (0, 1):
+        raise TaskError('git-unavailable')
+    if sparse.returncode == 0 and sparse.stdout.strip().casefold() == 'true':
+        raise TaskError('sparse-checkout')
+    flags = _git(destination, 'ls-files', '-v', '-z', strip=False)
+    if any(row and (row[0] == 'S' or row[0].islower()) for row in flags.split('\0')):
+        raise TaskError('index-flags')
+    ignored = _git(destination, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z', strip=False)
+    return sum(1 for entry in ignored.split('\0') if entry)
+
+
+def _is_commit_ref(main, ref):
+    result = _run(main, 'rev-parse', '--verify', '--quiet', ref + '^{commit}')
+    if result is None or result.returncode not in (0, 1):
+        raise TaskError('git-unavailable')
+    return result.returncode == 0
+
+
+def _is_ancestor(main, commit, target_ref):
+    result = _run(main, 'merge-base', '--is-ancestor', commit, target_ref)
+    if result is None or result.returncode not in (0, 1):
+        raise TaskError('git-unavailable')
+    return result.returncode == 0
+
+
+def _resolve_default_ref(main):
+    """Resolve the remote default branch ref without performing network fetches."""
+    symbolic = _run(main, 'symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD')
+    if symbolic is None or symbolic.returncode not in (0, 1):
+        raise TaskError('git-unavailable')
+    if symbolic.returncode == 0:
+        ref = symbolic.stdout.strip()
+        if ref.startswith('refs/remotes/origin/') and _is_commit_ref(main, ref):
+            return ref
+    for candidate in ('refs/remotes/origin/main', 'refs/remotes/origin/master'):
+        if _is_commit_ref(main, candidate):
+            return candidate
+    raise TaskError('inclusion-unverified')
+
+
+def _check_inclusion(main, destination, *, allow_unmerged):
+    """Verify HEAD is reachable from the remote default branch or (when allowed) a remote branch."""
+    head = _git(destination, 'rev-parse', '--verify', 'HEAD^{commit}')
+    if not SHA.fullmatch(head):
+        raise TaskError('git-unavailable')
+    symbolic = _run(destination, 'symbolic-ref', '--quiet', '--short', 'HEAD')
+    if symbolic is None or symbolic.returncode not in (0, 1):
+        raise TaskError('git-unavailable')
+    branch = symbolic.stdout.strip() if symbolic.returncode == 0 else None
+    default_ref = _resolve_default_ref(main)
+    if _is_ancestor(main, head, default_ref):
+        return {'head': head, 'branch': branch, 'inclusion': 'default-branch', 'verifiedRef': default_ref}
+    if not allow_unmerged:
+        raise TaskError('unmerged-commits')
+    candidates = []
+    if branch:
+        specific = 'refs/remotes/origin/' + branch
+        if _is_commit_ref(main, specific):
+            candidates.append(specific)
+    refs_text = _git(main, 'for-each-ref', '--format=%(refname)', 'refs/remotes/origin', strip=False)
+    for ref in refs_text.splitlines():
+        if ref and ref != 'refs/remotes/origin/HEAD' and ref not in candidates:
+            if _is_commit_ref(main, ref):
+                candidates.append(ref)
+    for ref in candidates:
+        if _is_ancestor(main, head, ref):
+            return {'head': head, 'branch': branch, 'inclusion': 'remote-branch', 'verifiedRef': ref}
+    raise TaskError('unpushed-commits')
+
+
+def _check_activity(destination, state, profile, activity_probe):
+    """Refuse removal if local provider or process evidence shows active or uncertain work."""
+    try:
+        result = activity_probe(destination, profile) if activity_probe is not None else workspace_activity.probe(destination, profile, state=state)
+    except Exception:
+        raise TaskError('activity-unavailable') from None
+    if not isinstance(result, dict) or result.get('allow') is not True:
+        reason = result.get('reason') if isinstance(result, dict) else None
+        raise TaskError(reason if reason in workspace_activity.REASONS else 'activity-uncertain')
+
+
+def remove_task(root, state, repository, task, *, dry_run=False, allow_unmerged=False, delete_branch=False,
+                profile=None, activity_probe=None, checkpoint=None):
+    """Safely remove one canonical task worktree and update workspace-layout.json."""
+    receipt = receipt_path = None
+    destination = None
+    try:
+        family_migration._unsafe_environment()
+        root, state, document, key, record, main, common, destination = _context(root, state, repository, task)
+        _checkpoint(checkpoint, 'validate', root, state)
+        with ExitStack() as stack:
+            stack.enter_context(migration._transaction(state))
+            dispatch = stack.enter_context(writer.dispatch_lease(root, state))
+            lease = stack.enter_context(writer.family_writer_lock(state, record['storeIdentity'], dispatch=dispatch))
+            stack.enter_context(repository_sync._lock(state, common))
+            fresh = _context(root, state, repository, task)
+            if fresh[:7] != (root, state, document, key, record, main, common):
+                raise TaskError('family-changed')
+            writer.check_mutation(root, state, writer.checkout_context(main, git=_git), lease)
+            name = record['repository'].split('/')[-1]
+            relative = destination.relative_to(root).as_posix()
+            if destination == main or relative != name + '/worktrees/' + task:
+                raise TaskError('protected-member')
+            registered = _registered_member(record, relative)
+            listing = _worktree_entries(main)
+            matches = [row for row in listing
+                       if _native_reference(row['worktree'], main, missing=True) == destination]
+            if registered is not None and not os.path.lexists(destination):
+                admin_dir = common / 'worktrees' / registered['administrativeId']
+                if not os.path.lexists(admin_dir) and not matches:
+                    patch, owner, demoted = _prepare_removal_patch(root, document, record, relative)
+                    if dry_run:
+                        return {'state': 'ready', 'outcome': 'dry-run-reconcile', 'path': relative,
+                                'repository': record['repository'], 'familyDemoted': demoted, 'receipt': None}
+                    if patch is not None:
+                        current = layout.load_layout_document(root, state)
+                        updated = layout.apply_family_layout_patch(root, current, patch, owner=owner)
+                        migration._atomic_json(state / 'workspace-layout.json', updated)
+                    return {'state': 'ready', 'outcome': 'reconciled', 'path': relative,
+                            'repository': record['repository'], 'familyDemoted': demoted, 'receipt': None}
+                raise TaskError('worktree-prunable')
+            if not os.path.lexists(destination):
+                raise TaskError('task-not-found')
+            if len(matches) != 1:
+                raise TaskError('task-registration-unavailable')
+            if 'locked' in matches[0]:
+                raise TaskError('worktree-locked')
+            if 'prunable' in matches[0]:
+                raise TaskError('worktree-prunable')
+            observed = _member(root, record, common, destination)
+            if registered is not None:
+                writer.check_mutation(root, state, writer.checkout_context(destination, git=_git), lease)
+                if observed['administrativeId'].casefold() != registered['administrativeId'].casefold():
+                    raise TaskError('task-identity-changed')
+                if ('taskRegistration' in registered
+                        and registered['taskRegistration'] != observed['taskRegistration']):
+                    raise TaskError('task-identity-changed')
+            ignored_count = _check_clean_worktree(destination)
+            info = _check_inclusion(main, destination, allow_unmerged=allow_unmerged)
+            _check_activity(destination, state, profile, activity_probe)
+            patch, owner, demoted = _prepare_removal_patch(root, document, record, relative)
+            if dry_run:
+                return {'state': 'ready', 'outcome': 'dry-run', 'path': relative,
+                        'repository': record['repository'], 'head': info['head'], 'branch': info['branch'],
+                        'inclusion': info['inclusion'], 'verifiedRef': info['verifiedRef'],
+                        'ignoredEntries': ignored_count, 'familyDemoted': demoted, 'receipt': None}
+            receipts = state / 'workspace-task-receipts'
+            receipts.mkdir(exist_ok=True)
+            migration._plain_directory(receipts)
+            identifier = uuid.uuid4().hex
+            receipt_path = receipts / (identifier + '.json')
+            hooks = receipts / (identifier + '.hooks')
+            hooks.mkdir()
+            receipt = {'schemaVersion': 1, 'kind': 'workspace-task-removal', 'phase': 'intent',
+                       'recordedAt': datetime.now(timezone.utc).isoformat(), 'repository': record['repository'],
+                       'root': str(root), 'rootIdentity': writer.store_identity(root), 'storeIdentity': record['storeIdentity'],
+                       'path': relative, 'branch': info['branch'], 'head': info['head'],
+                       'inclusion': info['inclusion'], 'verifiedRef': info['verifiedRef'],
+                       'hooksDirectory': str(hooks)}
+            migration._atomic_json(receipt_path, receipt)
+            _checkpoint(checkpoint, 'before-remove', root, state)
+            writer.check_mutation(root, state, writer.checkout_context(main, git=_git), lease)
+            if any(hooks.iterdir()):
+                raise TaskError('removal-hooks-unavailable')
+            result = _run(main, '-c', 'core.hooksPath=' + str(hooks), 'worktree', 'remove', '--', str(destination))
+            if result is None or result.returncode != 0 or os.path.lexists(destination):
+                raise TaskError('removal-unconfirmed-retained')
+            receipt['phase'] = 'removed-unupdated'
+            migration._atomic_json(receipt_path, receipt)
+            _checkpoint(checkpoint, 'removed', root, state)
+            if patch is not None:
+                current = layout.load_layout_document(root, state)
+                updated = layout.apply_family_layout_patch(root, current, patch, owner=owner)
+                migration._atomic_json(state / 'workspace-layout.json', updated)
+            branch_deleted = False
+            if (delete_branch and info['branch'] and BRANCH.fullmatch(info['branch'])
+                    and info['inclusion'] == 'default-branch'):
+                branch_result = _run(main, 'branch', '-d', '--', info['branch'])
+                branch_deleted = bool(branch_result is not None and branch_result.returncode == 0)
+            receipt['phase'] = 'completed'
+            receipt['branchDeleted'] = branch_deleted
+            migration._atomic_json(receipt_path, receipt)
+            return {'state': 'ready', 'outcome': 'removed', 'path': relative,
+                    'repository': record['repository'], 'head': info['head'], 'branch': info['branch'],
+                    'branchDeleted': branch_deleted, 'inclusion': info['inclusion'],
+                    'verifiedRef': info['verifiedRef'], 'ignoredEntries': ignored_count,
+                    'familyDemoted': demoted, 'receipt': str(receipt_path)}
+    except (TaskError, writer.WriterBlocked, layout.LayoutError, migration.MigrationError,
+            repository_sync.Blocked, OSError, ValueError, TypeError, KeyError, StopIteration) as error:
+        reason = getattr(error, 'reason', None) or ('workspace-layout-unavailable' if isinstance(error, layout.LayoutError)
+                                                  else 'task-operation-unavailable')
+        answer = {'state': 'blocked', 'reason': reason}
+        if receipt is not None:
+            answer['receipt'] = str(receipt_path)
+            if receipt.get('phase') == 'removed-unupdated':
+                answer['retry'] = {'operation': 'remove', 'repository': repository, 'task': task}
+            elif destination is not None:
+                answer['retainedPath'] = str(destination)
+        return answer
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, required=True)
@@ -375,9 +649,16 @@ def main(argv=None):
     create = commands.add_parser('create', help='Use a full local commit after normal repository sync; never fetches.')
     create.add_argument('--commit', required=True)
     create.add_argument('--branch', required=True, help='A new codex/, gemini/, claude/ or grok/ branch with one name.')
+    remove = commands.add_parser('remove', help='Safely remove a clean, idle, merged task worktree and update layout.')
+    remove.add_argument('--dry-run', action='store_true', help='Verify safety checks and layout patch without mutating Git or disk.')
+    remove.add_argument('--allow-unmerged', action='store_true', help='Allow removal when HEAD is pushed to a remote branch on origin.')
+    remove.add_argument('--delete-branch', action='store_true', help='Delete the merged local assistant branch with git branch -d.')
     args = parser.parse_args(argv)
     if args.operation == 'create':
         value = create_task(args.root, args.state, args.repository, args.task, commit=args.commit, branch=args.branch)
+    elif args.operation == 'remove':
+        value = remove_task(args.root, args.state, args.repository, args.task,
+                            dry_run=args.dry_run, allow_unmerged=args.allow_unmerged, delete_branch=args.delete_branch)
     else:
         value = register_task(args.root, args.state, args.repository, args.task)
     print(json.dumps(value, sort_keys=True))
