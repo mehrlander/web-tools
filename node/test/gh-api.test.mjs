@@ -308,6 +308,31 @@ test('a file over the contents cap comes back through its blob, raw', async () =
   assert.equal(asked.length, 2);
 });
 
+// ── rawText(): a file's text in one read, at any size ──────────────────────
+test('rawText reads the raw media type in one call, at a URL of its own', async () => {
+  const gh = new GH({ repo: 'o/r', ref: 'main' });
+  const asked = [];
+  const text = await withFetch(async (url, init) => {
+    asked.push([url.replace('https://api.github.com/repos/o/r/', ''), init.headers.Accept]);
+    return typed('application/vnd.github.raw; charset=utf-8', BIG);
+  }, () => gh.rawText('state/big.json'));
+  assert.equal(text, BIG);
+  assert.deepEqual(asked, [['contents/state/big.json?ref=main&media=raw', 'application/vnd.github.raw']],
+    'one read, never the contents envelope and then the blob');
+});
+
+test('rawText falls back to get() when the raw read fails, so errors read as before', async () => {
+  const gh = new GH({ repo: 'o/r', ref: 'main' });
+  const asked = [];
+  const text = await withFetch(async (url) => {
+    asked.push(url.replace('https://api.github.com/repos/o/r/', ''));
+    if (url.includes('media=raw') && !url.includes('git/blobs/')) return { ok: false, status: 502, headers: new Map(), text: async () => '' };
+    return url.includes('git/blobs/') ? rawBody('application/vnd.github.raw+json; charset=utf-8', BIG) : bigMeta();
+  }, () => gh.rawText('state/big.json'));
+  assert.equal(text, BIG);
+  assert.equal(asked.length, 3, 'the raw read, then the envelope and its blob');
+});
+
 test('a blob answered from a cached JSON copy is decoded from its envelope', async () => {
   const gh = new GH({ repo: 'o/r' });
   const env = JSON.stringify({ sha: 'b1g', size: 2_000_000, encoding: 'base64',
