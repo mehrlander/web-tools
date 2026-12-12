@@ -1,5 +1,5 @@
 // The inquiry record's contract in skills/inquiries/SKILL.md, made
-// checkable. No generator reads tracker/inquiries/, so nothing else would
+// checkable. No generator reads inquiries/, so nothing else would
 // notice a file whose id drifts from its name, a status outside the set, a
 // missing program, or the retired lead: key. A record's program names a
 // programs[] entry in web-tools-private's .web-tools.json, whose standing
@@ -12,8 +12,9 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateDir, privateRoot, privateSkip } from '../private-root.mjs';
 
-const dir = privateDir('tracker/inquiries');
-const skip = !dir && privateSkip('tracker/inquiries');
+// inquiries/ at the store's root; tracker/inquiries/ until that move lands.
+const dir = privateDir('inquiries') || privateDir('tracker/inquiries');
+const skip = !dir && privateSkip('inquiries');
 const files = dir ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
 const STATUS = new Set(['draft', 'open', 'closed', 'dropped']);
 const PROGRAMS = (() => {

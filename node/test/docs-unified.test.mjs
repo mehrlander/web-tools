@@ -22,6 +22,13 @@ window.TOKEN = 'tkn';
 let selected = '';
 window.cfg = { activity: () => ({}), registry: () => 'me/store', selected: () => selected };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+// A resolver fixture: these contributors come from indexed file evidence,
+// independently of the open call and its filing session.
+window.DocAuthors = { resolve: (_index, repo, path) => {
+  const authors = repo === 'mehrlander/web-tools' && path === 'docs/APP.md' ? ['codex', 'gemini']
+    : repo === 'mehrlander/web-tools' && path === 'docs/forms/README.md' ? ['claude'] : ['unknown'];
+  return { authors, complete: !authors.includes('unknown'), tip: 'Indexed file contributors: ' + authors.join(', ') };
+} };
 window.GH = class {
   static FRESH = {};
   constructor(o) { this.repo = o.repo; }
@@ -33,7 +40,8 @@ window.GH = class {
   async req() { throw new Error('no'); }
 };
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'https://github.com/' + r + '/blob/' + ref + '/' + p } };
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/alpineComponents/docs-held.js']);
+const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
+  'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -76,11 +84,54 @@ test('All shows every document a page at a time, unheld rows by name and word co
 
 test('a document an address selects opens its repo\'s documents and is drawn', async () => {
   data.setPick('held', 'held');
+  data.setPick('author', 'codex');
   await tick();
   selected = 'doc:mehrlander/home:notes/n249.md';
   data.reveal();
   await tick();
   assert.equal(data.picks.held, '');
   assert.equal(data.picks.repo, 'mehrlander/home');
+  assert.equal(data.picks.author, '', 'a conflicting contributor pick cannot hide the addressed document');
   assert.ok(data.visible.some((r) => r.id === selected), 'the selected row is drawn past the page');
+});
+
+test('Author is independent of holders, counts overlapping membership once, and combines with the other filters', async () => {
+  selected = '';
+  data.setPick('held', ''); data.setPick('repo', ''); data.setPick('author', '');
+  await tick();
+  const author = data.filterRows.find((f) => f.key === 'author');
+  assert.equal(author.total, 253, 'All counts rows, not the 254 contributor memberships');
+  assert.deepEqual(Array.from(author.options, (o) => [o.label, o.n]).sort(),
+    [['ChatGPT', 1], ['Claude Code', 1], ['Gemini', 1], ['Unknown', 251]]);
+  const doc = data.rows.find((r) => r.path === 'docs/APP.md');
+  assert.equal(doc.held, false);
+  assert.equal(doc.sessions.length, 0);
+  const marks = el.querySelector('[data-docs-row="' + doc.id + '"] [data-docs-authors]');
+  assert.equal(marks.querySelectorAll('svg').length, 2, 'a holderless document keeps both contributor marks');
+  assert.match(marks.getAttribute('aria-label'), /Indexed file contributors/);
+  assert.equal(marks.parentElement.querySelector('[data-docs-name]') != null, true, 'contributor marks are on the document line');
+  data.setPick('author', 'codex');
+  await tick();
+  assert.deepEqual(Array.from(data.shown, (r) => r.id), [doc.id]);
+  assert.equal(data.barMax, 1694, 'the size scale follows the author-filtered rows');
+  data.setPick('author', 'gemini');
+  assert.deepEqual(Array.from(data.shown, (r) => r.id), [doc.id], 'the same document belongs to each contributor');
+  data.setPick('repo', 'mehrlander/home');
+  assert.equal(data.shown.length, 0);
+  const narrowed = data.filterRows.find((f) => f.key === 'author');
+  assert.equal(narrowed.total, 251);
+  assert.equal(narrowed.options.find((o) => o.value === 'gemini').n, 0, 'a picked value survives with zero matches');
+  data.setPick('repo', ''); data.setPick('author', ''); data.setPick('held', 'held');
+  assert.ok(data.filterRows.some((f) => f.key === 'author'), 'Author stays visible with one contributor value');
+  data.setPick('held', '');
+});
+
+test('multi-contributor grouping repeats membership but the review strip visits every row only once', () => {
+  data.setBy(['author']);
+  const app = data.rows.find((r) => r.path === 'docs/APP.md');
+  const groups = data.groups.filter((g) => g.rows.some((r) => r.id === app.id));
+  assert.deepEqual(Array.from(groups, (g) => g.label), ['ChatGPT', 'Gemini']);
+  assert.equal(data.order.filter((id) => id === app.id).length, 1);
+  assert.equal(data.order.length, new Set(data.visible.map((r) => r.id)).size);
+  data.setBy(['repo', 'folder']);
 });

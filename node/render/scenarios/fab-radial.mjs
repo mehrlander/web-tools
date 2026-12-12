@@ -1,4 +1,4 @@
-// The FAB's tap ring, its edge bops and the shortened long-press menu, at
+// The FAB's tap ring, its edge bops and the long press's header switch, at
 // phone width. Real pointer gestures throughout, since what these shots are
 // for is what a finger gets: a tap, a drag held against an edge, a hold.
 //
@@ -10,8 +10,8 @@
 // (entered short of the edge), zone-bottom-rest.png (left resting there),
 // tap-floor-before.png and tap-floor-after.png (a tap closes the floor panel),
 // zone-right-entry.png and zone-right-reentry.png (entry opens the sidebar,
-// re-entry closes it), then menu.png (the long press, no Look row),
-// notes-tab.png (the Note row's page aim on the Notes tab) and ring.png. The
+// re-entry closes it), then header-off.png (the long press hides the app's
+// header) and ring.png. The
 // ring step throws if a circle leaves the window or lands on another, so a
 // run at --width 1280 checks the app's wide ring (Dock beside and below). The script logs what each state read, and throws where a
 // state did not arrive.
@@ -24,7 +24,7 @@ export default async function (page) {
   const shot = async (name) => { if (dir) await page.screenshot({ path: path.join(dir, name) }); };
   const state = () => page.evaluate(() => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
-    return { radial: d.radial, open: d.open, bottom: d.bottom, fabMenu: d.fabMenu, bopAim: d.bopAim, x: d.x, y: d.y };
+    return { radial: d.radial, open: d.open, bottom: d.bottom, bopAim: d.bopAim, x: d.x, y: d.y };
   });
   const disc = async () => {
     const r = await page.locator('[data-fab-wrap] > [role=button]').boundingBox();
@@ -32,7 +32,7 @@ export default async function (page) {
   };
   const reset = () => page.evaluate(() => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
-    d.closeRadial(); d.fabMenu = false; if (d.open) d.close(); d.closeFloor(); d.x = 0; d.y = 0;
+    d.closeRadial(); if (d.open) d.close(); d.closeFloor(); d.x = 0; d.y = 0;
   }).then(() => page.waitForTimeout(400));
   const { width: W, height: H } = page.viewportSize();
 
@@ -88,32 +88,25 @@ export default async function (page) {
   if (again.open) throw new Error('entering the right zone again did not close the sidebar');
   await reset();
 
-  // 3. The long press, held past LONG_PRESS.
-  let c = await disc();
-  await page.mouse.move(c.x, c.y);
-  await page.mouse.down();
-  await page.waitForTimeout(1000);
-  await page.mouse.up();
-  await page.waitForTimeout(400);
-  const menu = await page.evaluate(() => [...document.querySelectorAll('[x-show="fabMenu"] > button span, [x-show="fabMenu"] > a span, [x-show="fabMenu"] > div > span, [x-show="fabMenu"] [data-fab-page-row] span')]
-    .filter(s => s.offsetParent).map(s => s.textContent.trim()).filter(Boolean));
-  console.log('long-press rows:', JSON.stringify(menu));
-  if (!(await state()).fabMenu) throw new Error('the long press did not raise the menu');
-  if (await page.locator('[data-fab-panel-row]').count()) throw new Error('the Look row is still in the long press');
-  await shot('menu.png');
-
-  // The Note row's page aim opens the Notes tab on the plain composer.
-  await page.click('[x-show="fabMenu"] [aria-label="Note the page"]');
-  await page.waitForSelector('[data-fab-bottom] [data-fab-note-ta]', { state: 'visible', timeout: 5000 });
-  await page.waitForTimeout(400);
-  const notes = await page.evaluate(() => {
-    const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
-    const pill = document.querySelector('[data-fab-floor-tools] [aria-selected="true"]');
-    return { bottom: d.bottom, view: d.notesView, pill: pill && pill.getAttribute('aria-label') };
+  // 3. The long press, held past LONG_PRESS: it hides the app's header, and
+  // a second hold brings it back. Nothing else opens.
+  const headerShown = () => page.evaluate(() => {
+    const h = document.querySelector('header'); return !!(h && h.offsetParent);
   });
-  console.log('notes tab:', JSON.stringify(notes));
-  if (notes.bottom !== 'notes' || notes.view !== 'compose' || !/^Notes/.test(notes.pill || '')) throw new Error('the page aim did not open the Notes tab on its composer: ' + JSON.stringify(notes));
-  await shot('notes-tab.png');
+  const hold = async () => {
+    const c = await disc();
+    await page.mouse.move(c.x, c.y); await page.mouse.down();
+    await page.waitForTimeout(1000); await page.mouse.up(); await page.waitForTimeout(500);
+  };
+  const before = await headerShown();
+  await hold();
+  const held = { header: await headerShown(), ...(await state()) };
+  console.log('after a long press:', JSON.stringify(held));
+  if (held.header === before) throw new Error('the long press did not flip the header');
+  if (held.radial || held.open || held.bottom) throw new Error('the long press opened something besides the header switch');
+  await shot('header-off.png');
+  await hold();
+  if ((await headerShown()) !== before) throw new Error('a second long press did not bring the header back');
   await reset();
 
   // 4. The ring: one tap. Left up for the harness's own shot.

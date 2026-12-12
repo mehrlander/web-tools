@@ -41,6 +41,10 @@ const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-
 window.TOKEN = 'tkn';
 window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', sessions: () => SESSIONS };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+window.DocAuthors = { resolve: (_index, _repo, path, ref) => ({
+  authors: path === 'docs/code-layers.md' ? ['claude', 'codex', 'gemini'] : ['gemini', 'unknown'],
+  complete: path === 'docs/code-layers.md', tip: 'File contributions indexed at ' + ref,
+}) };
 window.GH = class {
   static FRESH = {};
   constructor(o) { this.repo = o.repo; this.ref = o.ref; }
@@ -113,12 +117,13 @@ test('the sessions mark: each session holding the document, its assistant read, 
   assert.ok(s[0].calls[0].own && s[0].calls[0].id === 'c1', 'the row\'s own call leads');
   const btn = rowEl('c1').querySelector('[data-docs-sessions]');
   assert.equal(btn.dataset.n, '3');
-  assert.equal(btn.querySelectorAll('svg').length, 3, 'one mark per session, side by side');
+  assert.equal(btn.querySelectorAll('svg').length, 0, 'holder counts do not impersonate file contributor marks');
+  assert.ok(btn.querySelector('.ph-users'), 'holding sessions use a quieter people icon');
   assert.match(btn.textContent, /3/);
   assert.match(btn.getAttribute('data-title-tip'), /^Held by 3 sessions: Claude Code 11111111, ChatGPT 22222222, Unknown assistant 33333333$/);
   assert.equal(row('c4').sessions.length, 1);
   const count = rowEl('c4').querySelector('[data-docs-sessions] > span:last-child');
-  assert.equal(count.style.display, 'none', 'one session: the mark alone');
+  assert.equal(count.textContent, '1', 'one holding session still has a count');
 });
 
 test('a tap on the mark opens the sessions under the row, covering nothing; a call in it selects that call', async () => {
@@ -181,5 +186,7 @@ test('every row draws the same marks once: one size bar, one sessions mark, the 
   }
   const c1 = el.querySelector('[data-docs-row="c1"]');
   assert.equal(c1.querySelector('[data-docs-landed]').textContent.trim(), '2', 'the landed count');
-  assert.equal(c1.querySelectorAll('[data-docs-sessions] svg').length, 3, 'one mark per assistant');
+  assert.equal(c1.querySelectorAll('[data-docs-authors] svg').length, 3, 'one actual file contribution mark per assistant');
+  assert.match(c1.querySelector('[data-docs-authors]').getAttribute('aria-label'), /File contributions indexed at docs\/docs/);
+  assert.deepEqual(Array.from(row('c4').authors), ['gemini', 'unknown'], 'the Claude holder does not become the file author; partial coverage remains unknown');
 });
