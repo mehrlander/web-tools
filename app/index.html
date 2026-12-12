@@ -1593,7 +1593,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
        after <main>, beside or below it as dockBeside says (?dockat=, else
        the width rule), sized by the drag-splitter between them. -->
   <div class="flex-1 min-w-0 min-h-0 flex" :class="dockBeside ? 'flex-row' : 'flex-col'" data-dock-wrap>
-  <main data-pattern="host" x-effect="leaveForFullApp()" class="@container flex-1 min-w-0 min-h-0"
+  <main data-pattern="host" x-effect="leaveForFullApp()" class="@container flex-1 min-w-0 min-h-0" :class="_bootRouted ? '' : 'invisible'"
         @touchstart.passive="onSwipeStart($event)" @touchmove="onSwipeMove($event)"
         @touchend.passive="onSwipeEnd($event)" @touchcancel.passive="onSwipeCancel()">
 
@@ -3098,6 +3098,11 @@ function app(){ return {
   _booted: false,         // boot routing has finished; an earlier auth failure waits for it (see init)
   _restoring: false,      // true while restoring state from a popstate (see syncUrl)
   _bootRouting: false,    // repo/ref watchers must not publish a provisional landing
+  // <main> stays invisible until the boot route settles, so the first view a
+  // reader sees is the one the address names, not the repo landing the store
+  // shows while the route waits on its reads (measured 2026-12-12: two
+  // landings, one saying "No README found", before Activity or an app).
+  _bootRouted: false,
   _routed: Promise.resolve(),   // settled once init has routed the address (see init)
   _routedResolve: () => {},
   DEFAULT_REPO: 'mehrlander/web-tools',
@@ -3364,7 +3369,7 @@ function app(){ return {
     // `view` (the auth watcher's) waits for the view to be the linked one.
     this._routed = new Promise(r => { this._routedResolve = r; });
     const ready = await waitFor(() => window.GH);
-    if (!ready) { this._routedResolve(); return notify('Boot timed out waiting for modules. Reload to retry.'); }
+    if (!ready) { this._bootRouted = true; this._routedResolve(); return notify('Boot timed out waiting for modules. Reload to retry.'); }
     const gh = new window.GH({ token: window.TOKEN });
     Alpine.store('browser').gh = gh;
 
@@ -3488,10 +3493,15 @@ function app(){ return {
     // point of such a link, so it is read after the route and overrides it.
     const url = this.parseUrl();
     this._bootRouting = true;
+    // An app link routes after the estate crawl that resolves its slug. Until
+    // then the default view (a repo landing) would paint and be replaced, so
+    // the app view takes the screen at once, empty, and a remembered full app
+    // hides this shell's chrome from the first paint (fullAppPending).
+    if (url && url.view === 'app') { this.view = 'app'; this.fullAppPending = this.fullAppHinted(url); }
     try {
       if (url && url.window) this.branchWindow = url.window;
       await this.ensureBrowser(url?.repo, url?.ref);
-      try { await this.routeFromUrl(url); } finally { this._routedResolve(); }
+      try { await this.routeFromUrl(url); } finally { this.fullAppPending = false; this._routedResolve(); }
       const link = window.StageLink ? window.StageLink.read(location) : null;
       const staged = link ? link.items : [];
       if (staged.length) Alpine.store('browser').stage = staged;
@@ -3509,6 +3519,7 @@ function app(){ return {
       else if (!url) this.goDashboard();
     } finally {
       this._bootRouting = false;
+      this._bootRouted = true;
       // Loading an addressed view is one arrival. Replacing its address keeps
       // reload from inserting a temporary Overview between Search and Activity.
       const restoring = this._restoring;
@@ -3860,6 +3871,7 @@ function app(){ return {
       for (const v of views) v.fullApp = fullApps.includes(v.repo + ':' + v.path);
       this.fullAppKeys = fullApps;
       this.appViews = views;
+      this.saveFullAppHint(views);
       this.estateRepos = repos;
       this.estateConfigs = configs;
       this.accountRepoNames = names;
@@ -10001,8 +10013,42 @@ function app(){ return {
   // An app view that is a full app, framed with the shell's chrome hidden.
   // Read by the header and the sidebar.
   get fullAppFramed(){
+    if (this.fullAppPending && !this.appView) return true;
     const v = this.view === 'app' && this.appView;
     return !!v && this.isFullApp(v.repo, v.path);
+  },
+  // WHICH APP LINKS NAME A FULL APP, REMEMBERED. The flag comes from the
+  // estate crawl, which a cold `?app=` link must wait for, so this browser
+  // keeps the slugs and keys of the full apps it last saw and the boot reads
+  // them before any request. A stale hint costs one frame of hidden chrome,
+  // corrected when the route resolves.
+  // Read from the address as the component is created, not in init(), whose
+  // first awaits come after Alpine's first render.
+  fullAppPending: (() => {
+    try {
+      const p = new URLSearchParams(location.search);
+      const names = JSON.parse(localStorage.getItem('wt:fullApps') || '[]');
+      const app = p.get('app') || '';
+      const addr = app && window.RepoAddress && window.RepoAddress.parse(app);
+      const key = app ? (addr ? addr.repo + ':' + addr.path : app.slice(0, (app + '@').indexOf('@')))
+        : (p.get('appRepo') && p.get('appPath') ? p.get('appRepo') + ':' + p.get('appPath') : '');
+      return !!key && Array.isArray(names) && names.includes(key);
+    } catch { return false; }
+  })(),
+  FULL_APP_HINT: 'wt:fullApps',
+  saveFullAppHint(views){
+    const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path].concat(v.slug ? [v.slug] : []));
+    try { localStorage.setItem(this.FULL_APP_HINT, JSON.stringify(names)); } catch {}
+  },
+  fullAppHinted(url){
+    let names = [];
+    try { names = JSON.parse(localStorage.getItem(this.FULL_APP_HINT) || '[]'); } catch {}
+    if (!Array.isArray(names) || !names.length) return false;
+    if (url.app) {
+      const addr = window.RepoAddress && window.RepoAddress.parse(url.app);
+      return names.includes(addr ? addr.repo + ':' + addr.path : url.app.slice(0, (url.app + '@').indexOf('@')));
+    }
+    return !!(url.appRepo && url.appPath) && names.includes(url.appRepo + ':' + url.appPath);
   },
   // AN APP VIEW'S OWN ROUTE, BACK OUT. The address going in already works: the
   // fragment rides to the page as its ?query (subjectParamsFor). Coming back
