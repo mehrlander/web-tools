@@ -1,9 +1,7 @@
 # Web Tools Desktop
 
 A Windows desktop version of [Web Tools](https://mehrlander.github.io/web-tools/app/).
-The Web Tools tab loads the deployed app directly. The Now tab brings current
-assistant work, assistant errand queues and recent results together. An activity strip
-stays visible above either tab.
+The Web Tools tab loads the deployed app directly. The Now tab brings current assistant work, assistant errand queues and recent results together. The Companion tab opens the same interface served to the phone, including Usage, Errands, Files and Scripts. An activity strip stays visible above all three tabs.
 
 ## First version
 
@@ -45,10 +43,13 @@ npm run setup
 .\desktop\build.ps1
 .\desktop\run.ps1
 .\desktop\run.ps1 -Lenovo
+.\desktop\run.ps1 -Companion
 dotnet run --project .\desktop\Checks\DesktopChecks.csproj
 node .\desktop\Checks\ui-checks.mjs
 node .\desktop\Checks\phone-ui-checks.mjs
 node .\desktop\Checks\computer-ui-checks.mjs
+node .\desktop\Checks\session-storage-model-checks.mjs
+node .\desktop\Checks\session-storage-ui-checks.mjs
 node .\desktop\Checks\offline-checks.mjs
 node .\desktop\Checks\companion-checks.mjs
 ```
@@ -70,22 +71,23 @@ different folder, or launch with `--root C:\path\to\repositories`. The private
 checkout is its `web-tools-private` child. Window size and the Web Tools address
 persist under
 `%LOCALAPPDATA%\WebToolsDesktop\settings.json`. Browser storage lives beside
-that file. Ctrl+1 selects Web Tools; Ctrl+2 selects Now. The `--lenovo`
-launch option (with `--laptop` accepted as an alias) selects the Now tab.
-Alt+Left and Alt+Right navigate Web Tools history. A second launch focuses the
-existing window.
+that file.
+
+Ctrl+1 selects Web Tools; Ctrl+2 selects Now; Ctrl+3 selects Companion. Alt+Left and Alt+Right navigate the selected Web Tools or Companion tab's history.
+
+The `--lenovo` launch option (with `--laptop` accepted as an alias) selects Now; `--companion` selects Companion. A second launch focuses the existing window.
+
+The browser button opens Web Tools, or the selected Companion page at the configured private phone address.
 
 ## Reading activity
 
-Local activity updates every two seconds. Remote activity fetches run separately
-every five seconds, so a slow network request does not stall local sessions.
-Cloud session records synchronize every thirty seconds.
-App process detection runs every ten seconds. Updates preserve selected errands
-and scroll position. The status stays steady during background polling; a thin
-loading indicator appears only for a slow initial load or Web Tools navigation.
-Hover over Live to see scan and synchronization timings.
+Local activity updates every two seconds. Errands and cloud session records fetch separately every thirty seconds, so a slow network request does not stall local sessions. App process detection runs every ten seconds. Updates preserve selected errands and scroll position. The status stays steady during background polling; a thin loading indicator appears only for a slow initial load or Web Tools navigation. Hover over Live to see scan and synchronization timings.
 
 ## Private phone view
+
+The phone interface's HTML, JavaScript and styles live in [`desktop/phone`](phone/), with shared presentation code in [`desktop/shared`](shared/). [`desktop/Companion/Program.cs`](Companion/Program.cs) serves the installed copies through `WebTools.Companion.exe`. Tailscale Serve forwards the phone's private HTTPS requests to that local service. The desktop's Companion tab loads the same service directly at `http://127.0.0.1:47831/`, so local access works without Tailscale. Each desktop tab retains its own navigation and reading position.
+
+The Companion tab supplies local authentication through the native request handler, without placing credentials in page scripts, links or diagnostics. The tab exposes the phone routes and leaves desktop-only snapshot and workspace-maintenance routes unavailable to the page.
 
 The assistant headers on phone and desktop have separate launch arrows for
 Codex, Antigravity and Claude Code. These work even when the assistant has no
@@ -95,20 +97,11 @@ which includes Codex on mobile. Claude's Code URL also
 supports its installed mobile app through universal links. Browser and app
 handoff follows the device's link settings.
 
-The phone opens on one Now feed: current work, waiting errands and all recent items
-in the current snapshot, with assistant filters, inline details and short observed
-history. The assistant headers keep compact usage bars visible above the feed;
-the full Usage view remains available on desktop. Now and Computer are read-only;
-Devices offers Stereo Bridge's media controls. The Lenovo must
-be awake and online; waking the Lenovo through Windows App can restore access.
-The last received snapshot remains in that browser's local storage, labeled with
-its observation time when contact is lost. After a successful online visit, a
-service worker saves only the interface assets for offline reloads. API responses
-never enter Cache Storage; a network or server failure uses the saved interface, while an
-HTTP access denial is returned directly. The interface can therefore still offer
-Windows App when the Lenovo is unreachable. A responding server with an observation
-older than fifteen seconds also loses its Live status. Closing the phone browser
-stops polling and does not stop collection.
+The phone opens on one Now feed: current work, waiting errands and all recent items in the current snapshot, with assistant filters, inline details and short observed history. Usage has its own view with weekly allowances, the usage calendar and the Claude one-hour cache window. Usage's Session storage entry opens the native archive comparison at `#view=usage&report=session-storage`, with separate reading space and a return to the previous Usage position. Now and Computer are read-only; Devices offers Stereo Bridge's media controls. The Lenovo must be awake and online; waking the Lenovo through Windows App can restore access. The last received snapshot remains in that browser's local storage, labeled with its observation time when contact is lost. After a successful online visit, a service worker saves only the interface assets for offline reloads. API responses never enter Cache Storage; a network or server failure uses the saved interface, while an HTTP access denial is returned directly. The interface can therefore still offer Windows App when the Lenovo is unreachable. A responding server with an observation older than fifteen seconds also loses its Live status. Closing the phone browser stops polling and does not stop collection.
+
+Session storage has one compact tab row for Sizes, Structure and Sources. Each view compares all three vendors without nested tabs or inner scroll panes. Sizes shows measured size distributions on a shared logarithmic byte axis, with heights expressed as a percentage of each source's records. Median, 90th percentile and collection totals remain visible together. Reports without measured histogram bins show quantile markers instead of an inferred distribution. Structure aligns the source, record and storage stages for all three vendors; Sources explains the populations and their separate measurement dates.
+
+Session storage reads a dated aggregate report from Assistant outputs at `reports/session-storage-comparison.json`, through the existing authenticated file-content endpoint. The interface bounds that read to 64 KiB and shows logical JSON units. Reading the report does not scan conversation archives. Its refresh control rereads the saved report. The interface works offline, while the report's private API response bypasses the interface cache; an absent or unreadable report has an explicit unavailable state. Personal measurements are not part of the public app assets.
 
 Tapping a main-list item toggles its compact inline details. Each item's launch
 arrow opens compact choices for the provider session and its Web Tools record,
@@ -142,6 +135,28 @@ with a deliberate-action header and a same-origin browser request. Other Tailsca
 denied. The desktop-only route requires the local bearer even through Serve.
 Access settings, including the bearer, live in `companion-access.json` beside
 desktop settings; those settings never enter API responses or tracked files.
+
+### Scripts on Lenovo
+
+Choose **Scripts** in the phone's title menu to save and run PowerShell code, or open a `.ps1` file in Files and choose **Review and run**. The file action copies the reviewed contents into an editor. Opening a file, script or history record leaves execution idle. Saving a script also leaves execution idle. Choose **Run** after reviewing the source and working folder.
+
+The companion runs Windows PowerShell 5.1 as the signed-in Windows account, without Gemini, an interactive terminal or an elevation prompt. A working folder sets relative-path context; the working folder does not restrict the script's Windows account permissions. The reviewed source runs as command input, without changing execution-policy settings. Managed policy restrictions disable the runner; restricted PowerShell language modes fail explicitly. Command input leaves `$PSScriptRoot` and `$PSCommandPath` empty. Use the selected working folder for relative paths. Code requiring input, a visible window or administrator approval must be adapted for unattended execution or run directly on the computer.
+
+A run shows queued/running state, start and finish times, elapsed time, separate output and errors, and the process exit code. Active run details refresh every two seconds; idle lists and history refresh every ten seconds. Closing the phone page stops polling while the companion continues the run. Cancel and the configured timeout stop that run's owned process tree. One run executes at a time, with up to four more waiting.
+
+Saved scripts, immutable run sources and history live under `%LOCALAPPDATA%\WebToolsDesktop\script-runs`. The feature keeps source and output local. History lists the latest hundred runs while retaining older records locally. Each output stream retains up to 256 KiB and labels truncation; the runner continues draining later output. Scripts are limited to 64 KiB UTF-8 and a timeout of one hour. Treat output as private because code can print personal information or credentials.
+
+Each submission has a stable request ID. If a response is lost, checking that ID recovers the same run instead of executing twice. Editing a saved script preserves queued and historical source snapshots. A companion restart marks unfinished records interrupted and leaves those runs stopped. Cancellation cannot undo file or network changes a script already made.
+
+Script routes use the existing owner-only Tailscale/local-bearer boundary. Mutations additionally require the deliberate-action header and same-origin browser request. Script save/start routes accept bounded JSON bodies; existing device, repository-fetch and sync actions still reject bodies. A local updater can reserve an idle runner with an expiring admission lease before replacing the companion. The service worker caches the Scripts interface; script API responses and execution requests bypass caching and offline replay.
+
+- `GET /api/v1/scripts` and `GET /api/v1/scripts/<id>`: saved scripts and reviewed source.
+- `POST /api/v1/scripts`: create or revise a saved script, using the expected revision for edits.
+- `POST /api/v1/scripts/<id>/runs`: queue that exact revision with a client request ID.
+- `GET /api/v1/script-runs` and `GET /api/v1/script-runs/<id>`: history and a run's source/output.
+- `POST /api/v1/script-runs/<id>/cancel`: cancel that run, with no request body.
+
+### Companion API
 
 - `GET /api/v1/now`: versioned phone projection, observation time, source freshness,
   assistant work, queue, recent results, checkpoints, changes and the last fifty
@@ -311,18 +326,7 @@ A tool event can report an ongoing turn when the store is attached after its
 first prompt; the hook recovers prompt text from a bounded transcript tail when
 available. An old record alone never establishes working status.
 
-Signals live on the private `background` branch at
-`sessions/activity/YYYY-MM-DD/<short>.json`, with schema version 1, provider,
-location, session URL, state, start/update times, title, last tool name, prompt
-(up to 2,000 characters) and response (up to 4,000 characters). Raw tool inputs,
-paths and API error bodies are omitted. A later timestamp wins if concurrent
-publishers race; failed pushes retry three times without interrupting Claude.
-The existing recorder remains the owner of full transcripts. The reader takes
-up to 256 signal files from the last two UTC dates and expires signals after a day.
-These signals synchronize with errands every five seconds. An unfinished turn
-with no report for three minutes becomes quiet; a response or failure ends its
-working state. Published topic checkpoints keep their separate provenance and time.
-Tool heartbeats update live activity without creating a new change record.
+Signals live on the private `background` branch at `sessions/activity/YYYY-MM-DD/<short>.json`, with schema version 1, provider, location, session URL, state, start/update times, title, last tool name, prompt (up to 2,000 characters) and response (up to 4,000 characters). Raw tool inputs, paths and API error bodies are omitted. A later timestamp wins if concurrent publishers race; failed pushes retry three times without interrupting Claude. The existing recorder remains the owner of full transcripts. The reader takes up to 256 signal files from the last two UTC dates and expires signals after a day. These signals synchronize with errands every thirty seconds. An unfinished turn with no report for three minutes becomes quiet; a response or failure ends its working state. Published topic checkpoints keep their separate provenance and time. Tool heartbeats update live activity without creating a new change record.
 
 Remove `Web Tools Companion.lnk` from the current user's Startup folder to disable
 sign-in startup. Stop `WebTools.Companion` to stop collection. Disable the private

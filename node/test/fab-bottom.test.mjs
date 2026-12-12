@@ -1,5 +1,5 @@
 // fab-bottom.test.mjs — the FAB's floor panel: a band along the foot of the
-// window that holds the subjects (Calls, Topics, Recent, Standing), the tools
+// window that holds the subjects (New, Branches, Topics, Standing), the tools
 // (the console, the probe, notes) and Peek's readings when the
 // menu's Peek starts it, opened on Front from the sidebar's one footer
 // button. It takes turns with the sidebar on a phone, its header is the
@@ -59,7 +59,7 @@ test('the New pill carries no New-badge review chip and no count of waiting head
   window.__app = { newMark: () => 'new', newShow() {} };
   const { d, host } = await mountFab();
   try {
-    d.openFloor('calls'); await tick(3);
+    d.openFloor('branches'); await tick(3);
     const pill = host.querySelector('[data-fab-bottom-new]');
     assert.ok(pill);
     assert.equal(pill.querySelector('[data-new-chip]'), null, 'no New chip on the New pill');
@@ -72,12 +72,12 @@ test('the New pill carries no New-badge review chip and no count of waiting head
 test('the bar names the subjects as pills, and the footer carries the tools, Peek always among them', async () => {
   const { d, host } = await mountFab();
   try {
-    d.openFloor('calls'); await tick(3);
+    d.openFloor('branches'); await tick(3);
     const head = host.querySelector('[data-fab-bottom-head]');
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Branches,Calls,Topics,Standing,Finds,Questions,Stage', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Topics,Standing,Finds,Questions,Stage', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -131,12 +131,12 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
 test('the subjects are pages of one sideways snap track, each scrolling on its own, and a settled swipe names its page', async () => {
   const { d, host } = await mountFab();
   try {
-    d.openFloor('calls'); await tick(3);
+    d.openFloor('branches'); await tick(3);
     const track = host.querySelector('[data-fab-floor-track]');
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,branches,calls,topics,standing,finds,questions,stage', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,topics,standing,finds,questions,stage', 'one page per pill, in the bar\'s order');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -154,11 +154,11 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
     pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
     const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
-    // Opening Calls asked the strip to jump to its page, and the strip
+    // Opening Branches asked the strip to jump to its page, and the strip
     // retries until the track has a width (kits/swipe-deck.js, jump). Wait
     // for that jump to land, or on a slow runner it lands mid-swipe and
-    // scrolls the track back to Calls.
-    await until(() => left === 2 * 390, 'the opening jump to Calls');
+    // scrolls the track back to Branches.
+    await until(() => left === 2 * 390, 'the opening jump to Branches');
     left = 3 * 390; await settle();
     assert.equal(d.bottom, 'topics', 'a swipe that settles on the fourth page names Topics');
     assert.equal(head(host).querySelector('[data-fab-bottom-topics]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
@@ -246,11 +246,11 @@ const pointer = (type, y, x = 100) => {
   return e;
 };
 
-test('the header is the handle: a vertical drag sets the height and keeps it, a tap on a pill stays a tap', async () => {
+test('the header is the handle: a vertical drag sets the height and keeps it, a tap on a pill stays a tap, a tap on bare ground closes', async () => {
   const { d, host } = await mountFab();
   try {
     try { window.localStorage.clear(); } catch (e) {}
-    d.openFloor('calls'); await tick(3);
+    d.openFloor('branches'); await tick(3);
     assert.ok(!host.querySelector('[data-fab-bottom-splitter]'), 'no separate drag-splitter');
     const head = host.querySelector('[data-fab-bottom-head]');
     const vp = host.querySelector('[data-fab-bottom-viewport]');
@@ -265,7 +265,7 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.equal(d.floorDragging, false, 'sideways is the pills\' scroll');
     topics.dispatchEvent(pointer('pointerup', 603, 160));
     // A drag up by 200px of a 1000px layer adds 20 points.
-    const front = head.querySelector('[data-fab-bottom-calls]');
+    const front = head.querySelector('[data-fab-bottom-branches]');
     front.dispatchEvent(pointer('pointerdown', 600));
     front.dispatchEvent(pointer('pointermove', 590));
     front.dispatchEvent(pointer('pointermove', 400));
@@ -280,7 +280,7 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     head.dispatchEvent(pointer('pointermove', 950));
     head.dispatchEvent(pointer('pointerup', 950)); await tick(2);
     assert.equal(d.bottom, '', 'a drag to the floor puts it away');
-    d.openFloor('calls'); await tick(2);
+    d.openFloor('branches'); await tick(2);
     assert.equal(d.bottomPct, 58, 'and it comes back at the kept height');
     // The grip takes the arrow keys, and draws nothing until keyboard focus.
     const grip = head.querySelector('[data-fab-floor-grip]');
@@ -288,10 +288,73 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.match(grip.className, /\bfocus-visible:opacity-100\b/);
     grip.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     assert.equal(d.bottomPct, 60);
-    // A double-click on the header's ground goes back to the default.
-    head.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
-    assert.equal(d.bottomPct, 38);
+    // A tap on the time keeps the panel up; a tap on the header's bare
+    // ground puts it away (the owner, 2026-12-08).
+    head.querySelector('[data-fab-floor-time]').click(); await tick(2);
+    assert.equal(d.bottom, 'branches', 'the time keeps its own tap');
+    head.click(); await tick(2);
+    assert.equal(d.bottom, '', 'a tap on the bare header closes the panel');
   } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
+});
+
+// THE STANDING FOOTER (inquiry floor-footer-xquzyv): put away, the panel
+// keeps its header in view, a tap on its bare ground or a drag up opens the
+// panel, the page is padded so no row sits under it, and ?footer=0 hides it.
+test('put away, the header stands as the footer: a tap or a drag up opens the panel, and the page makes room', async () => {
+  const { d, host } = await mountFab();
+  try {
+    try { window.localStorage.clear(); } catch (e) {}
+    await tick(3);
+    const panel = host.querySelector('[data-fab-bottom]');
+    const head = host.querySelector('[data-fab-bottom-head]');
+    assert.equal(d.footerOn, true, 'the footer stands by default');
+    assert.equal(d.bottom, '');
+    assert.ok(panel.hasAttribute('data-fab-standing-footer'), 'the put-away panel is the footer');
+    assert.doesNotMatch(panel.className, /(^|\s)translate-y-full(\s|$)/, 'it does not slide out of view');
+    assert.match(panel.className, /pointer-events-auto/, 'and takes taps');
+    assert.equal(panel.getAttribute('aria-hidden'), 'false');
+    assert.match(doc.body.style.paddingBottom, /safe-area-inset-bottom/, 'the page is padded by the footer and the safe area');
+    assert.ok(d.footerLift > 0, 'and the launcher rests above it');
+    assert.equal(d.clockOn, true, 'the clock runs in the footer');
+    assert.ok(head.querySelector('[data-fab-footer-tool="console"]'), 'the console tool stands at the right');
+    assert.ok(head.querySelector('[data-fab-footer-tool="notes"]'), 'as does notes');
+    head.click(); await tick(2);
+    assert.equal(d.bottom, 'new', 'a tap on the bare footer opens the panel on its first subject');
+    assert.equal(panel.hasAttribute('data-fab-standing-footer'), false);
+    head.click(); await tick(2);
+    assert.equal(d.bottom, '', 'and a tap on the open header puts it away, as #1971 made it');
+    assert.equal(d.clockOn, true, 'the clock keeps running');
+    head.querySelector('[data-fab-bottom-branches]').click(); await tick(2);
+    assert.equal(d.bottom, 'branches', 'a pill on the footer opens the panel on its view');
+    d.closeFloor(); await tick(2);
+    // A drag up pulls it open from the footer's height; a drag down does nothing.
+    const vp = host.querySelector('[data-fab-bottom-viewport]');
+    vp.getBoundingClientRect = () => ({ top: 0, left: 0, width: 400, height: 1000, right: 400, bottom: 1000 });
+    head.dispatchEvent(pointer('pointerdown', 990)); head.dispatchEvent(pointer('pointermove', 1000)); head.dispatchEvent(pointer('pointerup', 1000));
+    await tick(2);
+    assert.equal(d.bottom, '', 'a drag down on the footer opens nothing');
+    head.dispatchEvent(pointer('pointerdown', 990));
+    head.dispatchEvent(pointer('pointermove', 980));
+    head.dispatchEvent(pointer('pointermove', 600));
+    assert.equal(d.bottom, 'branches', 'a drag up opens the panel on the view it showed last');
+    assert.equal(Math.round(d.bottomPct), 39, 'at the height the pointer reached');
+    head.dispatchEvent(pointer('pointerup', 600)); await tick(2);
+    assert.equal(window.localStorage.getItem('wt:fab-bottom-height:narrow'), '39', 'and keeps it');
+    d.closeFloor(); await tick(2);
+    d._footerPad(false);
+    assert.equal(doc.body.style.paddingBottom, '', 'going, the footer gives the page its padding back');
+    assert.equal(d.footerLift, 0);
+  } finally { try { window.localStorage.clear(); } catch (e) {} host.remove(); }
+});
+
+test('?footer=0 on the address hides the footer for that load', async () => {
+  window.history.replaceState(null, '', '?footer=0');
+  const { d, host } = await mountFab();
+  try {
+    await tick(3);
+    assert.equal(d.footerOn, false);
+    assert.match(host.querySelector('[data-fab-bottom]').className, /(^|\s)translate-y-full(\s|$)/, 'the put-away panel leaves the window');
+  } finally { window.history.replaceState(null, '', window.location.pathname); host.remove(); }
 });
 
 test('the menu\'s Peek reads into the panel, which stays on the bottom edge whatever Peek asks, and putting the panel away ends it', async () => {
@@ -347,4 +410,30 @@ test('leaving the Probe tab turns the probe off, unless its trace is held', asyn
     d.closeFloor(); await tick(2);
     assert.equal(offs, 1, 'a held trace stays on');
   } finally { d.probeOff = off; d.probeArmed = false; d.probeHeld = false; host.remove(); }
+});
+
+
+test('retired floor Calls links and saved state recover on New without a Calls page', async () => {
+  const { d, host } = await mountFab();
+  const session = '01Ug8CXAtTdCAqhzUhcYETSa';
+  try {
+    window.localStorage.setItem('fab-floor-dock', 'calls');
+    d.floorAddress({ tab: 'calls', session }); await tick(4);
+    assert.equal(d.bottom, 'new', 'old floor Calls addresses open New');
+    assert.equal(d.pagesSession, session, 'the New session filter survives the alias');
+    assert.equal(d.floorDock, '', 'a retired page cannot remain docked');
+    assert.equal(window.localStorage.getItem('fab-floor-dock'), null, 'and its saved dock is removed');
+    assert.equal(host.querySelector('[data-fab-bottom-calls]'), null, 'no Calls pill');
+    assert.equal(host.querySelector('[data-fab-floor-page="calls"]'), null, 'and no swipe-reachable Calls page');
+    assert.equal(host.querySelector('[data-fab-call-section="released"]'), null, 'released document history left with the retired pane');
+    assert.ok(!d._floorKeys().includes('calls'));
+    assert.ok(!window.FabParts.floorViews.some(v => v.key === 'calls'), 'the structure model matches the visible pages');
+    assert.equal(d.loadCalls, undefined, 'the floor no longer reads its own Calls preview');
+    d.closeFloor(); await tick(2); d.bottomLast = 'calls';
+    d.openPanel(); await tick(2);
+    assert.equal(d.bottom, 'new', 'the last-page alias also recovers');
+    d.closeFloor(); await tick(2); d.bottomLast = 'missing-page';
+    d.openPanel(); await tick(2);
+    assert.equal(d.bottom, 'new', 'an unavailable last page has the same fallback');
+  } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
 });

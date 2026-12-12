@@ -77,7 +77,16 @@ class Checkout:
         self.commit = text(path, 'rev-parse', '--verify', 'HEAD', allowed=(0, 128))
         names = git(path, 'ls-files', '--cached', '-z').decode('utf-8').split('\0')
         self.tracked = {normalize(n) for n in names if n}
-        self.folders = {p for n in self.tracked for p in ancestors(n)}
+        folders = set()
+        for n in self.tracked:
+            idx = n.rfind('/')
+            while idx > 0:
+                parent = n[:idx]
+                if parent in folders:
+                    break
+                folders.add(parent)
+                idx = parent.rfind('/')
+        self.folders = folders
         ignored = git(path, 'ls-files', '--others', '--ignored', '--exclude-standard',
                       '--directory', '-z').decode('utf-8').split('\0')
         self.ignored_files = {normalize(n) for n in ignored if n and not n.endswith('/')}
@@ -160,7 +169,7 @@ def collect(root):
     root = Path(root).resolve(strict=True)
     if not root.is_dir():
         raise InventoryError('Repositories root unavailable')
-    rows, checkouts = [], []
+    rows = []
 
     def walk(path, checkout):
         info = lstat(path)
@@ -176,7 +185,6 @@ def collect(root):
                 # Without the index, descendants cannot be classified safely.
                 rows.append([relative, 'checkout', 'unavailable', None, None, '', ''])
                 return None, None
-            checkouts.append(checkout)
         kind = 'checkout' if directory and checkout and checkout.path == path else 'folder' if directory else 'file'
         state = checkout.classification(path) if checkout else 'none'
         branch, commit = (checkout.branch, checkout.commit) if kind == 'checkout' else ('', '')
@@ -218,11 +226,11 @@ def collect(root):
             row[3] = row[4] = None
         if row[3] == 0 and state == 'untracked' and checkout and kind != 'checkout':
             checkout.empty.append((path, row))
+        if kind == 'checkout' and checkout is not None:
+            checkout.classify_empty()
         return row[3], row[4]
 
     walk(root, None)
-    for checkout in checkouts:
-        checkout.classify_empty()
     rows.sort(key=lambda row: field(row[0]))
     body = (HEADER + ''.join('\t'.join(field(value) for value in row) + '\n' for row in rows)).encode('utf-8')
     counts = Counter('/'.join(row[0].split('/')[:3]) for row in rows if row[0] != '.')
@@ -264,8 +272,10 @@ def replace_file(repository, base, blob):
     return text(repository, 'mktree', '-z', data=b'\0'.join(root.values()) + b'\0')
 
 
-def _publish(root, repository=None, build=collect, clock=time.time, *, state=None):
+def _publish(root, repository=None, build=collect, clock=time.time, *, state=None, dispatch=None):
     from workspace_layout import resolve_repository, maintenance_reason, load_layout
+    from workspace_writer import mutation_lease, require_dispatch, WriterBlocked
+    require_dispatch(dispatch, root, state)
     def available():
         # Avoid committing a partial folder census while any family is moving.
         layout = load_layout(root, state)
@@ -275,51 +285,86 @@ def _publish(root, repository=None, build=collect, clock=time.time, *, state=Non
     repository = Path(repository) if repository else resolve_repository(root, 'web-tools-private')
     if repository is None:
         raise InventoryError('Private inventory destination unavailable')
-    if not approved_origin(repository):
-        raise InventoryError('Private inventory destination unavailable')
-    body = summary = None
-    for attempt in range(4):
-        if not available():
-            return {**(summary or {}), 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
-        try:
-            git(repository, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-auto-maintenance',
-                '--no-write-fetch-head', 'origin', '+refs/heads/background:refs/remotes/origin/background')
-        except InventoryError:
-            time.sleep(0.25 * (attempt + 1))
-            continue
+    def parent():
+        git(repository, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-auto-maintenance',
+            '--no-write-fetch-head', 'origin', '+refs/heads/background:refs/remotes/origin/background')
         base = text(repository, 'rev-parse', '--verify', 'refs/remotes/origin/background^{commit}')
         old = text(repository, 'rev-parse', '--verify', base + ':' + TARGET, allowed=(0, 128))
         if old:
             changed = text(repository, 'log', '-1', '--format=%ct', base, '--', TARGET)
             if changed and clock() < int(changed) + INTERVAL:
-                return {'state': 'throttled', 'path': TARGET, 'retryAt': int(changed) + INTERVAL}
-        if body is None:
-            body, summary = build(root)
-        if not available():
-            return {**(summary or {}), 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
-        blob = text(repository, 'hash-object', '--stdin', data=body)
-        if blob == old:
-            return {**summary, 'state': 'unchanged', 'path': TARGET}
-        blob = text(repository, 'hash-object', '-w', '--stdin', data=body)
-        new_tree = replace_file(repository, base, blob)
-        commit = text(repository, 'commit-tree', new_tree, '-p', base,
-                      data=b'Update Lenovo folder inventory\n\nCo-Authored-By: Codex <codex@openai.com>\n')
-        if not re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', commit):
-            raise InventoryError('Inventory commit unavailable')
+                return base, old, int(changed) + INTERVAL
+        return base, old, None
+
+    # Check the remote timestamp before measuring, then release the private
+    # store so other publishers can use it during the metadata-only traversal.
+    for attempt in range(4):
         try:
-            if not available():
-                return {**summary, 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
-            git(repository, 'push', '--quiet', 'origin', commit + ':refs/heads/background')
-            return {**summary, 'state': 'published', 'path': TARGET, 'commit': commit}
-        except InventoryError:
-            # Rebuild on the new parent without force-pushing or resetting a working branch.
-            continue
-    return {**(summary or {}), 'state': 'unavailable', 'path': TARGET}
+            with mutation_lease(root, state, repository, dispatch=dispatch):
+                if not available():
+                    return {'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
+                if not approved_origin(repository):
+                    raise InventoryError('Private inventory destination unavailable')
+                try:
+                    _, _, retry_at = parent()
+                except InventoryError:
+                    pass
+                else:
+                    if retry_at is not None:
+                        return {'state': 'throttled', 'path': TARGET, 'retryAt': retry_at}
+                    break
+        except WriterBlocked as error:
+            if error.reason != 'updater-busy':
+                raise
+        time.sleep(0.25 * (attempt + 1))
+    else:
+        return {'state': 'unavailable', 'path': TARGET}
+
+    # The caller's shared dispatch lease still prevents checkout-family moves.
+    # Reuse these exact bytes even when another writer advances the remote.
+    body, summary = build(root)
+    for attempt in range(4):
+        try:
+            with mutation_lease(root, state, repository, dispatch=dispatch):
+                if not available():
+                    return {**summary, 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
+                if not approved_origin(repository):
+                    raise InventoryError('Private inventory destination unavailable')
+                try:
+                    base, old, retry_at = parent()
+                except InventoryError:
+                    pass
+                else:
+                    if retry_at is not None:
+                        return {'state': 'throttled', 'path': TARGET, 'retryAt': retry_at}
+                    blob = text(repository, 'hash-object', '--stdin', data=body)
+                    if blob == old:
+                        return {**summary, 'state': 'unchanged', 'path': TARGET}
+                    blob = text(repository, 'hash-object', '-w', '--stdin', data=body)
+                    new_tree = replace_file(repository, base, blob)
+                    commit = text(repository, 'commit-tree', new_tree, '-p', base,
+                                  data=b'Update Lenovo folder inventory\n\nCo-Authored-By: Codex <codex@openai.com>\n')
+                    if not re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', commit):
+                        raise InventoryError('Inventory commit unavailable')
+                    if not available():
+                        return {**summary, 'state': 'unavailable', 'path': TARGET, 'reason': 'workspace-maintenance'}
+                    try:
+                        git(repository, 'push', '--quiet', 'origin', commit + ':refs/heads/background')
+                        return {**summary, 'state': 'published', 'path': TARGET, 'commit': commit}
+                    except InventoryError:
+                        # Rebuild the commit on the next fetched parent, using the
+                        # existing payload and a normal non-forced push.
+                        pass
+        except WriterBlocked as error:
+            if error.reason != 'updater-busy':
+                raise
+        time.sleep(0.25 * (attempt + 1))
+    return {**summary, 'state': 'unavailable', 'path': TARGET}
 
 
 def publish(root, repository=None, build=collect, clock=time.time, *, state=None):
     from workspace_layout import resolve_repository
-    from workspace_writer import mutation_lease, dispatch_lease, WriterBlocked
+    from workspace_writer import dispatch_lease, WriterBlocked
     if state is None:
         raise InventoryError('Workspace writer state unavailable')
     try:
@@ -327,7 +372,6 @@ def publish(root, repository=None, build=collect, clock=time.time, *, state=None
             selected = Path(repository) if repository is not None else resolve_repository(root, 'web-tools-private')
             if selected is None:
                 raise InventoryError('Private inventory destination unavailable')
-            with mutation_lease(root, state, selected, dispatch=dispatch):
-                return _publish(root, selected, build, clock, state=state)
+            return _publish(root, selected, build, clock, state=state, dispatch=dispatch)
     except WriterBlocked as error:
         return {'state': 'unavailable', 'path': TARGET, 'reason': error.reason}

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A link dropped on the FAB's Open here ear opens in the app, even over a page
+// A link dropped on the FAB's Go ear opens in the app, even over a page
 // that keeps its own drops (the inquiry app-link-drop-jur75f in web-tools-private, question
 // 6 (A)).
 //
@@ -104,11 +104,11 @@ try {
   const over = await page.evaluate(() => document.querySelector('[data-link-drop]')?.getAttribute('data-link-drop') || '');
   ok('the launcher marks the pointer over it', over === 'over', over);
   ok('the app accepts the drag over the FAB', res.accepted === true);
-  // The ears are up now; the drop lands on Open here, the element at its
+  // The ears are up now; the drop lands on Go, the element at its
   // own centre above the frame, as a pointer there would hit it. (The disc
   // itself opens the reception card: app-link-drop.mjs.)
   const ear = await page.evaluate((url) => {
-    const g = document.querySelector('[data-fab-drop-wheel] [data-fab-drop="open"]');
+    const g = document.querySelector('[data-fab-drop-wheel] [data-fab-drop="go"]');
     if (!g) return { found: false };
     const r = g.getBoundingClientRect();
     const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -118,7 +118,7 @@ try {
     g.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     return { found: true, on: !!at && (at === g || g.contains(at)) };
   }, target);
-  ok('the Open here ear is the element at its own centre, above the frame', ear.found && ear.on, JSON.stringify(ear));
+  ok('the Go ear is the element at its own centre, above the frame', ear.found && ear.on, JSON.stringify(ear));
   await page.waitForFunction(() => window.__app.view === 'sessions', { timeout: 10000 }).catch(() => {});
   const s = await page.evaluate(() => ({ view: window.__app.view, len: history.length,
     cue: document.querySelector('[role="button"][data-link-drop]') ? 'still lit' : 'cleared' }));
