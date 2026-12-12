@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+
+<!--
+  open.html — one door for any document of a format in docs/formats.csv.
+
+    #src=owner/repo[@ref]:path      also read from ?src=
+
+  The page reads the file through the viewer's stored token, asks
+  kits/format-id.js what the document says it is, and replaces itself with the
+  page the format's row names: its toss route, else its `opens` page. A link
+  therefore names only the document, never the renderer. What it cannot place
+  it shows: the address, every id the document writes and under which key, and
+  a link to the file in Toss Render. ?use=<ref> pins this page's code and the
+  registry it reads, and travels on to the page it opens.
+-->
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const use = q.get('use');
+  const box = (cls, text) => Object.assign(document.createElement('div'), { className: cls, textContent: text });
+  const show = (title, rows, href) => {
+    const main = document.getElementById('main');
+    main.replaceChildren(box('text-lg font-semibold', title));
+    for (const [k, v] of rows) {
+      const r = document.createElement('div');
+      r.className = 'flex gap-3 items-baseline min-w-0';
+      r.append(box('text-xs font-mono opacity-60 w-16 shrink-0', k), box('font-mono text-sm break-all min-w-0', v));
+      main.append(r);
+    }
+    if (href) {
+      const a = Object.assign(document.createElement('a'), { href, className: 'link link-primary inline-flex items-center gap-1 w-fit' });
+      a.innerHTML = '<i class="ph ph-file-code"></i> Toss Render';
+      main.append(a);
+    }
+  };
+  try {
+    if (use) {
+      const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${use}/dist/web-tools.js`, { cache: 'no-store' });
+      if (!src.ok) throw new Error(`?use=${use}: could not fetch the bundle (HTTP ${src.status})`);
+      const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
+      try { await import(url); } finally { URL.revokeObjectURL(url); }
+    } else {
+      await import('../dist/web-tools.js');
+    }
+    for (const k of ['kits/repo-address.js', 'kits/csv.js', 'kits/format-id.js']) await gh.load(k);
+
+    const addr = new URLSearchParams(location.hash.slice(1)).get('src') || q.get('src') || '';
+    if (!addr) { show('#src=owner/repo[@ref]:path', []); throw null; }
+    const raw = '../pages/toss-render.html#gh=' + addr;
+    const a = RepoAddress.parse(addr);
+    if (!a) { show('Not an address', [['src', addr]]); throw null; }
+
+    const read = (repo, ref, path) => new GH({ token: window.TOKEN, repo, ref }).get(path).then((f) => f.text);
+    const [text, registry] = await Promise.all([
+      read(a.repo, a.ref || 'main', a.path),
+      read('mehrlander/web-tools', use || 'main', 'docs/formats.csv'),
+    ]);
+    let doc;
+    try { doc = JSON.parse(text); } catch { show('Not JSON', [['src', addr]], raw); throw null; }
+
+    const hit = FormatId.pick(doc, Csv.rows(registry));
+    const t = hit && FormatId.target(hit.row, addr);
+    if (!t) {
+      const claims = FormatId.identify(doc).map((c) => [c.key, c.id]);
+      show(hit ? `${hit.id}: no page opens it` : 'Unknown format', [['src', addr], ...claims], raw);
+      throw null;
+    }
+    const next = new URL('../' + t, location.href);
+    if (use && !t.includes('toss-render')) next.searchParams.set('use', use);
+    location.replace(next.href);
+  } catch (e) {
+    if (e) show('Could not open', [['error', e.message || String(e)]]);
+  }
+</script>
+</head>
+<body class="min-h-dvh bg-base-100 text-base-content">
+<main id="main" class="p-4 flex flex-col gap-3">
+  <span class="loading loading-dots loading-md opacity-50"></span>
+</main>
+</body>
+</html>

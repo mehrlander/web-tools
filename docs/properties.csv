@@ -373,6 +373,7 @@ formats,id_key,recorded,,value,column,yes,schema;kind;format;profile;envelope;no
 formats,producer,recorded,,value,column,yes,,,locator,"the script or skill that writes the format's documents: a path here, or owner/repo:path; none where no single one does"
 formats,envelope,recorded,,value,column,yes,yes;no,,label,"whether the format belongs to the envelope family, by the membership test in docs/envelopes/README.md"
 formats,route,recorded,,none,column,yes,,routes-routes,locator,the toss route that renders the format; blank where none does
+formats,opens,recorded,,none,column,yes,,,locator,"the page that opens the format's documents and the parameter it reads the address from, as pages/x.html#src or pages/x.html?src; blank where the format has a route or no page"
 formats,gloss,recorded,,value,column,yes,,,value,what one document of the format carries
 pages-map,visibility,computed,programs/alignment/current/pages-map.mjs,value,column,yes,public;private,,label,"whether the page's repository is public, from GitHub's repository search"
 pages-map,catalogues,computed,programs/alignment/current/pages-map.mjs,counted,list,no,gallery;manifest;landing;utilities;units;forms,,label,the catalogues that name the page; blank for none

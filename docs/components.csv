@@ -72,7 +72,7 @@ pages/doc-growth.html,growth,page,,296,0,,,0,1,pages/doc-growth.html,web-tools:p
 pages/entities.html,entities,page,,418,0,,,0,1,pages/entities.html,web-tools:pages/entities.html,0,,,,,,,0,,,yes
 pages/flow.html,flow,page,,839,0,,,0,1,pages/flow.html,,0,call-marks;dock-split;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,no
 pages/gist-editor.html,gistApp,page,Browse and edit GitHub gists in the browser.,242,0,,,0,1,pages/gist-editor.html,web-tools:pages/gist-editor.html,0,,,,,,,0,,,no
-pages/index.html,index,page,,1407,0,,,0,1,pages/index.html,web-tools:pages/index.html,0,,,,,,,0,,,yes
+pages/index.html,index,page,,1415,0,,,0,1,pages/index.html,web-tools:pages/index.html,0,,,,,,,0,,,yes
 pages/inquiry.html,inquiryPage,page,,193,0,,,0,1,pages/inquiry.html,web-tools:pages/inquiry.html,0,gz-payload;inquiry-records;title-tip,,,,,,0,,,yes
 pages/launcher.html,launcherSetup,page,"Popup launcher setup — paste a token, copy out the bookmarklet.",238,0,,,0,1,pages/launcher.html,web-tools:pages/launcher.html,0,,,,,,,0,,,yes
 pages/links.html,links,page,"home's bookmarks board: a pinned rail, areas of links, and an area's markdown dossier, all editable in place.",490,0,,,0,1,pages/links.html,web-tools:pages/links.html,1,,,,,list:1,group;item;links;list;meta;title,0,,,yes
@@ -94,7 +94,7 @@ pages/sidecar.html,sidecar,page,,324,0,,,0,1,pages/sidecar.html,,0,closing-state
 pages/skill-lab.html,skillLab,page,,1113,0,,,0,1,pages/skill-lab.html,,1,guide-render;linked-swiper;mark-pad;md-diff;read-aloud;standoff;swipe-deck,,,,list-detail:1,detail;group;item;list;meta;title,0,,,yes
 pages/standing.html,standingPage,page,,402,0,,,0,1,pages/standing.html,,0,chat-render;closing-state;gz-payload;proof;session-export;session-render;swipe-deck,,,,,,0,,,yes
 pages/stepwise.html,stepwise,page,,866,0,,,0,1,pages/stepwise.html,,0,csv;dock-split;guide-render;gz-payload;linked-swiper;md-diff;swipe-deck;title-tip,,,,,,0,,,no
-pages/swarm.html,swarmView,page,,789,0,,,0,1,pages/swarm.html,web-tools:pages/swarm.html,0,drag-splitter;guide-render;gz-payload;linked-swiper;repo-address;swipe-deck;url-params,,,,,,0,,,no
+pages/swarm.html,swarmView,page,,789,0,,,0,1,pages/swarm.html,web-tools:pages/swarm.html,0,drag-splitter;guide-render;gz-payload;linked-swiper;repo-address;swipe-deck;url-params,,,,,,0,,,yes
 pages/text-lab.html,textInstruments,page,,1645,0,,,0,1,pages/text-lab.html,web-tools:pages/text-lab.html,1,csv;guide-render;linked-swiper;md-diff;md-variants;panel-tip;source-peek;swipe-deck;text-collection,,,,list-detail:1,detail;group;item;list;meta;title,0,,,yes
 pages/toss-render.html,tossRender,page,"Full-viewport renderer for tossed HTML, URLs, and GitHub files",2129,1,app,,0,1,pages/toss-render.html,web-tools:pages/toss-render.html,0,data-payload;gz-payload;land;link-route;look;url-params,toss-subject,,look:step;look:stop;toss-subject-route,,,0,,,yes
 pages/turn.html,turnPage,page,,346,0,,,0,1,pages/turn.html,,0,chat-render;closing-state;guide-render;linked-swiper;proof;repo-address;session-render;swipe-deck;title-tip;turn-view;turn-views,,,,,,0,,,yes
