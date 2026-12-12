@@ -51,7 +51,8 @@ minutes, so a merge made on GitHub reaches a later count. A
 zero count is left off, and so is a part the transcript cannot supply: the time
 before any owner message, the context before any response. The line closes,
 after those, with the Sessions program's emoji (🎙️, its `emoji` in the
-declarations below) linking PROGRAM below, so that every line ends on the
+declarations below) linking that program's view (the `program` row of
+cite-kinds.csv), so that every line ends on the
 same mark; ‹⋯› as a code span stands in where the program has no emoji.
 
 THE PROGRAM SESSION. A program's standing session, the one whose cloud id a
@@ -163,11 +164,10 @@ import time
 
 # The owner's time zone, the one setting the printed time reads.
 OWNER_TZ = os.environ.get("OWNER_TZ") or "America/Los_Angeles"
-PAGES = "https://mehrlander.github.io/web-tools/pages/"
-PROGRAM = "https://mehrlander.github.io/web-tools/app/?view=program&program=sessions"
-CALLS = "https://mehrlander.github.io/web-tools/app/?view=docs"
-# The 📄 link: the floor panel's Pages list, narrowed to this session's work.
-FLOOR = "https://mehrlander.github.io/web-tools/app/?floor=new&floor.session={id}"
+# Every URL the line carries is a row of skills/default/cite-kinds.csv, filled
+# through cite_kinds.py beside it in the plugin: session, turn, branch,
+# session-calls (✍️), session-pages (📄, the floor panel's Pages list narrowed
+# to this session's work) and program (the closing link).
 # How far back a session's landed commits are looked for, and how often the
 # checkouts' origin/main is fetched for them in the background.
 LANDED_SINCE = "30.days.ago"
@@ -178,6 +178,21 @@ TAIL = 400_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 NOT_OWNER = ("<task-notification", "<agent-message", "<cross-session-message", "<channel",
              "[SYSTEM", "<system", "Another Claude")
+
+
+_CITE = []
+
+
+def cite(kind, **fields):
+    """The URL of a cite-kinds.csv row, the module loaded once."""
+    if not _CITE:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "default", "cite_kinds.py")
+        spec = importlib.util.spec_from_file_location("cite_kinds", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CITE.append(module)
+    return _CITE[0].url(kind, **fields)
 
 
 def temp_dir():
@@ -259,7 +274,7 @@ def closing(environ):
     if not program:
         program = next((p for p in declarations(environ) if p.get("name") == name), {})
     emoji = str(program.get("emoji") or "").strip()
-    return f"[{emoji or '`‹⋯›`'}]({PROGRAM.rsplit('=', 1)[0]}={name})"
+    return f"[{emoji or '`‹⋯›`'}]({cite('program', name=name)})"
 
 
 # ── The checkouts, and what moved in them ───────────────────────────────────
@@ -734,7 +749,7 @@ def branch_page(repos, counts, cwd):
     if not slug:
         return ""
     branch = git("symbolic-ref", "--short", "-q", "HEAD")
-    return f"{PAGES}branch.html#gh={slug.group(1)}/{slug.group(2)}" + (f"@{branch}" if branch else "")
+    return cite("branch", repo=f"{slug.group(1)}/{slug.group(2)}", branch=branch)
 
 
 def cloud_id(environ):
@@ -815,7 +830,7 @@ def pages_mark(repos, environ):
     panel's Pages list narrowed to the session's work; or ""."""
     cloud = cloud_id(environ)
     count = len(landed(repos, cloud))
-    return f"[📄{count}]({FLOOR.format(id=cloud)})" if count else ""
+    return f"[📄{count}]({cite('session-pages', cloud=cloud)})" if count else ""
 
 
 def render_links_script(root):
@@ -931,8 +946,8 @@ def main():
     glyph, url = "💬", ""
     if store:
         ask = iso(now) if submitting(event, payload, unanswered) else state.get("last")
-        url = (f"{PAGES}turn.html#id={session[:8]}&at={ask}" if isinstance(ask, str) and ask
-               else f"{PAGES}session.html#id={session[:8]}")
+        url = (cite("turn", short=session[:8], at=ask) if isinstance(ask, str) and ask
+               else cite("session", short=session[:8]))
     else:
         url = branch_page(repos, counts, str(payload.get("cwd") or root))
         if url:
@@ -943,7 +958,7 @@ def main():
         parts.append(f"`{(context + 500) // 1000}{KILO}`")
     if waiting:
         short = session[:8]
-        calls = f"{CALLS}&session={short}" + (f"&item={short}-{call}" if call else "")
+        calls = cite("session-calls", short=short, call=call)
         parts.append(f"[✍️{waiting}]({calls})")
     deck = branch_mark(root)
     if deck:

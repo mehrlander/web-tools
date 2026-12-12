@@ -42,6 +42,7 @@ Claude, Codex and Gemini sessions should each follow these conventions.
   - **Pull requests** keep their name. In a sentence, cite one as `[web-tools#997](…/pull/997)`. On a standalone line, follow that with `[🌿](…#gh=owner/repo&pr=997) [💬](…/pages/session.html#id=<short>) https://claude.ai/code/<session-id>`, omitting the session link to the present session. Repeat a pull request as `` `#997` `` so GitHub does not expand it into an `owner/repo#997` chip.
   - **Outside a sentence** (standalone lines, lists, tables), use `[caption](url)`, labeling touched source `[new]`, unchanged `[main]`, and changes `[diff]`.
   - **Named forms** (inside or outside sentences): cite a house policy as `[h:show](…/app/?view=map&tab=policy&h=show)` and a user call as `[⚖️ <question>](…/pages/user-call.html#src=…)`.
+  - **Making a link:** Run [`python/cite.py`](https://github.com/mehrlander/web-tools/blob/main/python/cite.py) `<kind> <id>` from a web-tools checkout. [`cite-kinds.csv`](https://github.com/mehrlander/web-tools/blob/main/skills/default/cite-kinds.csv) lists each kind the script covers and holds its URL template.
   - Reserve `file:line` for grep and debugging.
 
 * **Walkthrough.** When a reply changes or shows a page or Markdown document, include one 👁️‍🗨️ look link stepping through each in discussion order (see [look-markers](https://github.com/mehrlander/web-tools/blob/main/skills/look-markers/SKILL.md#where-it-works)).
