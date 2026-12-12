@@ -2,17 +2,18 @@
 name: user-calls
 description: >-
   File, read or close a user call, one question for the owner kept as a JSON
-  file in web-tools-private and answered on its page in the Web Tools app: documentation edits to keep or discard, a pick among found images or
-  concepts, or a recommendation to take or adjust. Use when another skill says
-  to file a user call, when reading or applying the owner's answer to one,
-  when closing one, or when changing the call format.
+  file in web-tools-private and answered on its page in the Web Tools app: a
+  pick among found images or concepts, or a recommendation to take or adjust.
+  Use when another skill says to file a direction call, when reading the owner's
+  answer to one, when closing one, or when changing the call format. For
+  documentation wording proposals, use the documentation skill's doc-release.py.
 ---
 
 # user-calls
 
 ## Premise
 
-Complex decisions can benefit from rich supporting context. A user call puts a question on a page in the Web Tools app, with the files it concerns rendered beside it. The owner answers there, in the page's form or in a note from its FAB sidebar. The form saves the answer next to the call, and the session reads both with `answers`. [documentation](../documentation/SKILL.md) files a user call for each changed document, and [design-sprint](../design-sprint/SKILL.md) one for each idea board.
+Complex decisions can benefit from rich supporting context. A user call puts a question on a page in the Web Tools app, with the files it concerns rendered beside it. The owner answers there, in the page's form or in a note from its FAB sidebar. The form saves the answer next to the call, and the session reads both with `answers`. [design-sprint](../design-sprint/SKILL.md) files one for each idea board; [documentation](../documentation/SKILL.md) now holds wording proposals as `doc-release/1` records via `doc-release.py` instead of filing `documentation` user calls.
 
 ## Goal and output
 
@@ -30,7 +31,7 @@ python3 user-call.py answers <id>                # what the owner answered, with
 python3 user-call.py patch <id> | git apply      # a documentation answer's patch, in a checkout of the file's repo
 python3 user-call.py close <id> <answer> [note]
 python3 user-call.py list [session]              # open calls, newest first
-python3 user-call.py held                        # open documentation calls whose edits wait on a claude/docs-<topic> or docs/<folder> branch, by branch
+python3 user-call.py held                        # legacy open documentation calls still waiting on docs/<folder> branches (deprecated)
 python3 user-call.py brief [session]             # open calls, grouped by the inquiry each one names in inquiry_record; with a session, also its count of documents awaiting sign-off
 python3 user-call.py edits --base REF FILE       # a documentation call's edits, FILE against its text at REF
 python3 user-call.py edits --old A --new B       # the same, from two copies
@@ -50,9 +51,9 @@ python3 user-call.py closure <id or call.json> <matter>     # the edits a matter
 
 - **File a call only for a decision that is the owner's to make.** Tidy a PR, split work or rename a thing within the task, then report it. A call that offers a choice the session could have made is not ready.
 - **Name the program.** Set the call's [program or inquiry reference](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#the-file) before filing a non-documentation call.
-- **Set the kind by the owner's act on the page.** Approving or revising wording is a `documentation` call; choosing a direction among options is a `decision` call. When the answer to a decision call is drafted as an edit, replace the decision call with a documentation call whose `why` names the decision.
+- **Direction calls (`decision`, `pick`) belong here; wording changes use `doc-release/1`.** Do not file new `kind: documentation` calls; use [documentation](../documentation/SKILL.md) `doc-release.py` to hold wording changes in `doc-releases/`. When the answer to a `decision` call is drafted as a documentation edit, close the decision call and hold the wording via `doc-release.py`.
 - **Write for a glance:** one plain question, and answers short enough for a button. Fill the contract's [summary fields](https://github.com/mehrlander/web-tools/blob/main/docs/envelopes/user-call.md#summary-fields), `addresses` among them. Put the reasoning and evidence in the call's `materials`.
-- **One open documentation call per document.** `add` refuses a second one on the same document, on any branch. File one call that holds every pending edit to the document, against main, with `--replaces <old id>`.
+- **Legacy cleanup:** Existing open `documentation` calls can still be read with `answers` and closed with `close` during transition.
 
 ## Bundled
 
