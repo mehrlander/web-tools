@@ -62,6 +62,10 @@ node/new-material.mjs,,node,87,npm:new-material,node/test/,no,no,yes
 node/powershell-units.mjs,Emit PowerShell statement inventories or before/after review units without executing the input,node,50,argv,,yes,no,no
 node/private-root.mjs,,node,22,imported,node/test/,no,no,yes
 node/reception-link.mjs,,node,63,npm:reception-link,,no,yes,yes
+node/render/boot/capture.mjs,"filmstrip and request log of a page load, cold then warm in one profile, with GitHub reads relayed and an emulated HTTP cache; with VIEWS, each app view after the shell has booted",node/render/boot,285,none found,,yes,no,no
+node/render/boot/filmstrip.py,"one contact sheet of a capture run's visually distinct frames, labeled in seconds",node/render/boot,22,none found,,no,no,no
+node/render/boot/milestones.py,"first paint, visually complete and request totals of a capture run",node/render/boot,34,none found,,no,no,no
+node/render/boot/views.py,"per-view readings of a capture run: time to visually complete, requests, duplicate reads and the longest serial chain",node/render/boot,71,none found,,no,no,no
 node/render/cdn.mjs,the CDN URL to local-file resolver both renderers share,node/render,892,imported,node/build/repo-pages-shots.mjs;node/render/net-harness.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
 node/render/chromium.mjs,,node/render,29,imported,node/build/component-shots.mjs;node/build/repo-pages-shots.mjs;node/build/ui-shots.mjs;node/render/hops.mjs;node/render/netlog.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
 node/render/hops.mjs,,node/render,126,npm:hops,node/test/,no,no,yes
