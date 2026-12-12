@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """inquiry_check.py: find related inquiry records and list where records disagree with GitHub.
 
-An inquiry record is a Markdown file in tracker/inquiries/ (the inquiries skill,
+An inquiry record is a Markdown file in inquiries/ (the inquiries skill,
 skills/inquiries/SKILL.md, states its format). This script reads those files and
 prints plain, sorted text, so two runs on the same tree and the same GitHub
 state print the same lines.
@@ -28,10 +28,10 @@ section, and prints records with a score above 0, highest first.
              draft, merged, closed) disagrees with GitHub
   branch     a branch: value GitHub does not have, or whose pull request has
              merged or closed
-  link       a relative link to a record that is not in tracker/inquiries/
+  link       a relative link to a record that is not among the inquiry records
   reciprocal a record this one's Related names that never links back
   call       an open user call whose inquiry_record names this record, in
-             user-calls/ beside tracker/, that its Decisions section does not
+             user-calls/ beside inquiries/, that its Decisions section does not
              list by id
 --offline skips the pr and branch checks. After the open records, `state`
 lists each draft record with its program and the date and age of its last log
@@ -68,6 +68,18 @@ PATH = re.compile(r"`([\w./-]+/[\w.-]+)`|github\.com/mehrlander/[\w.-]+/blob/[^/
 DATE = re.compile(r"^- (\d{4}-\d{2}-\d{2})")
 
 
+def inquiry_dir(root):
+    """A store's inquiry folder: inquiries/ at its root, else tracker/inquiries/,
+    where records lived until the move out of tracker/ (2026-12-09)."""
+    root = Path(root)
+    new = root / "inquiries"
+    return new if new.is_dir() or not (root / "tracker" / "inquiries").is_dir() else root / "tracker" / "inquiries"
+
+
+def has_store(p):
+    return (p / "inquiries").is_dir() or (p / "tracker" / "inquiries").is_dir()
+
+
 def tracker_checkouts(root):
     """Inquiry stores beside a checkout or under an estate, without walking its contents.
 
@@ -92,12 +104,12 @@ def tracker_checkouts(root):
         choices = ([] if (private / ".git").exists() else [private / "main"])
         choices.extend((parent / "web-tools-private-main", private))
         for candidate in choices:
-            if (candidate / "tracker" / "inquiries").is_dir():
+            if has_store(candidate):
                 return [candidate.resolve()]
     cands = [root]
     try:
         children = sorted(p for p in root.iterdir() if p.is_dir() and not p.is_symlink()
-                          and p.name not in ("_archive", "archive", "worktrees")
+                          and p.name not in ("_archive", "archive", "worktrees", "tracker")
                           and not p.name.startswith(".workspace-migration-"))
     except OSError:
         children = []
@@ -105,7 +117,7 @@ def tracker_checkouts(root):
         if not (child / ".git").exists():
             cands.append(child / "main")
         cands.append(child)
-    return list(dict.fromkeys(p.resolve() for p in cands if (p / "tracker" / "inquiries").is_dir()))
+    return list(dict.fromkeys(p.resolve() for p in cands if has_store(p)))
 
 
 def root_dir(given):
@@ -160,7 +172,7 @@ def open_calls(root):
 
 
 def records(root):
-    d = root / "tracker" / "inquiries"
+    d = inquiry_dir(root)
     return [parse(p) for p in sorted(d.glob("*.md"))]
 
 
@@ -483,7 +495,7 @@ def state(recs, days, offline, today, calls=None):
         probs += heading_problems(r["order"])
         for target in sorted(links[r["id"]]):
             if target not in ids:
-                probs.append(f"link: {target}.md is not in tracker/inquiries/")
+                probs.append(f"link: {target}.md is not among the inquiry records")
             elif target in named[r["id"]] and r["id"] not in links[target]:
                 probs.append(f"reciprocal: {target} does not link back")
         listed = r["sections"].get("Decisions", "")

@@ -139,6 +139,7 @@ test('the second key rides along, for the views that carry one', () => {
     ['docs', (s) => { s.docsPicks = { held: 'all', in: '', watch: '' }; }, 'held', 'all'],
     ['docs', (s) => { s.docsPicks = { held: '', in: 'mehrlander/budget-drs', watch: '' }; }, 'in', 'mehrlander/budget-drs'],
     ['docs', (s) => { s.docsPicks = { held: 'unheld', in: '', watch: 'content' }; }, 'watch', 'content'],
+    ['docs', (s) => { s.docsPicks = { held: 'all', in: '', watch: '', author: 'codex' }; }, 'author', 'codex'],
     ['docs', (s) => { s.docsCall = 'doc:mehrlander/web-tools:docs/APP.md'; }, 'item', 'doc:mehrlander/web-tools:docs/APP.md', (r) => r.docsCall],
     ['program', (s) => { s.programName = 'sessions'; }, 'program', 'sessions'],
     ['program', (s) => { s.programName = 'sessions'; s.programTab = 'measures'; }, 'tab', 'measures'],
@@ -157,6 +158,24 @@ test('the second key rides along, for the views that carry one', () => {
     const got = read ? read(reopened) : key === 'branches' ? reopened.deckSpec : reopened.parseUrl()[key];
     assert.equal(got, want, `?view=${view}&${key}= did not survive the round trip`);
   }
+});
+
+test('Docs author selection restores with the other picks and stays out of section addresses', () => {
+  const { shell: s, location: loc } = makeShell({ search: '?view=docs&held=all&author=gemini&in=mehrlander/web-tools&watch=content', browserStore: { repo: '' } });
+  s.syncUrl = () => {};
+  const u = s.parseUrl();
+  s.VIEWS.find((v) => v.key === 'docs').open.call(s, u);
+  assert.deepEqual(s.docsPicks, { held: 'all', in: 'mehrlander/web-tools', watch: 'content', author: 'gemini' });
+  s.goDocs('policy');
+  assert.equal(s.deepLinkParams(new URLSearchParams()).has('author'), false);
+  s.goDocs('list');
+  assert.equal(s.deepLinkParams(new URLSearchParams()).get('author'), 'gemini');
+  s.goDocs('list', { picks: { author: 'not-an-assistant' } });
+  assert.equal(s.docsPicks.author, '');
+  s.goDocs('list', { picks: { author: 'codex' } });
+  loc.search = '?view=docs&held=all';
+  s.VIEWS.find((v) => v.key === 'docs').open.call(s, s.parseUrl());
+  assert.equal(s.docsPicks.author, '', 'a restored address without Author clears the previous choice');
 });
 
 // ── The Program view, and the Map address it replaced ───────────────────────
@@ -218,6 +237,37 @@ test("the Map's old program address opens the Program view and stamps the new on
   m.routeFor('map').open.call(m, m.parseUrl());
   assert.equal(m.view, 'map');
   assert.equal(m.mapTab, 'programs');
+});
+
+// Local work and Compactions left Activity's row on 2026-12-09 (owner). Each
+// old address opens its new home and is stamped as that home, the item kept.
+test('?view=compactions opens the Sessions view\'s Compactions tab, keeping the summary', () => {
+  const { shell: s } = makeShell({ search: '?view=compactions&item=2026-11-01-aaaa0001-20261101T104500Z', browserStore: { repo: '' } });
+  s.syncUrl = () => {}; s.ensureFresh = () => {};
+  const url = s.parseUrl();
+  assert.equal(url.view, 'sessions');
+  assert.equal(url.tab, 'compactions');
+  s.routeFor(url.view).open.call(s, url);
+  assert.equal(s.view, 'sessions');
+  assert.equal(s.sessionTab, 'compactions');
+  assert.equal(s.compactionsItem, '2026-11-01-aaaa0001-20261101T104500Z');
+  assert.equal(s.sessionSpec, '', 'the summary is not read as an open session');
+  const p = s.deepLinkParams(new URLSearchParams());
+  assert.equal(p.get('view'), 'sessions');
+  assert.equal(p.get('tab'), 'compactions');
+  assert.equal(p.get('item'), '2026-11-01-aaaa0001-20261101T104500Z');
+});
+
+test('?view=local opens the Map\'s Checkouts tab', () => {
+  const { shell: s } = makeShell({ search: '?view=local', browserStore: { repo: '' } });
+  s.syncUrl = () => {};
+  const url = s.parseUrl();
+  assert.equal(url.view, 'map');
+  s.routeFor(url.view).open.call(s, url);
+  assert.equal(s.view, 'map');
+  assert.equal(s.mapTab, 'checkouts');
+  assert.equal(s.routeFor('local'), undefined, 'the old key has no row of its own');
+  assert.equal(s.routeFor('compactions'), undefined, 'the old key has no row of its own');
 });
 
 // ── ?header= and ?sidebar=, READING parameters beside the view table ────────
