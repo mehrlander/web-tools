@@ -404,7 +404,7 @@ test('the press it consumed does not eat the NEXT ordinary tap', async () => {
   assert.equal(d._lpFired, false, 'a fresh press starts unspent');
   d._clearLongPress();
   d.onUp({});
-  assert.equal(d.radial, true, 'so the next tap still opens the ring');
+  assert.equal(d.tapWait, true, 'so the next tap still counts as a tap');
   d.tap(null);
   assert.equal(d.open, true, 'and a second tap the drawer');
 });
@@ -434,7 +434,7 @@ test('a sealed frame falls back to the shell rather than throwing', async () => 
   delete window.__tossFrame;
 });
 
-test('the probe is standing equipment: the footer arms it into the panel, and the panel takes it off', async () => {
+test('the probe is standing equipment: the footer arms it into the panel, and the panel takes it off', async (t) => {
   // WHY THE FAB OWNS THIS AT ALL. kits/probe.js was reachable only through
   // `?probe=` on the address, so a reader already looking at the fault had to
   // retype the URL to instrument it, on the phone where that class of fault
@@ -442,10 +442,15 @@ test('the probe is standing equipment: the footer arms it into the panel, and th
   clearPages();
   const d = await mountFab();
   const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
-  let asked = null;
+  const previousGh = window.gh, previousFrame = window.requestAnimationFrame;
+  t.after(async () => {
+    try { d.probeOff(); d.closeRadial(); await tick(2); }
+    finally { window.gh = previousGh; window.requestAnimationFrame = previousFrame; }
+  });
+  const asked = [];
   window.gh = {
     load: async (p) => {
-      asked = p;
+      asked.push(p);
       if (p === 'kits/probe.js') new window.Function(kit)();
     },
   };
@@ -454,7 +459,9 @@ test('the probe is standing equipment: the footer arms it into the panel, and th
   assert.equal(d.probeOn, false);
   await d.openProbe();
   await tick(2);
-  assert.equal(asked, 'kits/probe.js');
+  // Opening the panel can also load page-report. Its timing must not replace
+  // the evidence that the button requested and actually armed the probe.
+  assert.deepEqual(asked.filter(p => p === 'kits/probe.js'), ['kits/probe.js']);
   assert.equal(d.probeOn, true, 'the button has to actually arm it, not only ask for the file');
   assert.equal(d.bottom, 'probe', 'and opens the panel on its tab');
   const box = doc.getElementById('wt-probe');
@@ -516,13 +523,18 @@ test('the long-press menu is gone: its rows live on the ring, the badge and the 
     'bound to the live cross-realm read, the pressed state renders once and then lies');
 });
 
-test('the probe\'s verbs sit in the panel beside its reading, and only while one is on', async () => {
+test('the probe\'s verbs sit in the panel beside its reading, and only while one is on', async (t) => {
   // Every one of the probe's verbs was a keyboard chord, which is no verb at
   // all on the device this instrument is aimed at. Reported 2026-09-10, from a
   // phone.
   clearPages();
   const d = await mountFab();
   const kit = readFileSync(path.join(repoRoot, 'lib/kits/probe.js'), 'utf8');
+  const previousGh = window.gh, previousFrame = window.requestAnimationFrame;
+  t.after(async () => {
+    try { d.probeOff(); await tick(2); }
+    finally { window.gh = previousGh; window.requestAnimationFrame = previousFrame; }
+  });
   window.gh = { load: async (p) => { if (p === 'kits/probe.js') new window.Function(kit)(); } };
   window.requestAnimationFrame = (fn) => { fn(); return 0; };
   const verbs = () => [...doc.querySelectorAll('[data-fab-bottom] button[aria-label]')]
@@ -712,12 +724,12 @@ test('a ctrl+click reporting button 0 still spends its gesture, and a plain tap 
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
   await tick(2);
-  assert.equal(d.radial, true, 'a left tap opens the ring');
+  assert.equal(d.tapWait, true, 'a left tap waits to open the ring');
   sendPointer(surface, 'pointerdown', { button: 0, buttons: 1 });
   sendPointer(surface, 'pointerup', { button: 0, buttons: 0 });
   await tick(2);
-  assert.equal(d.open, true, 'and a second the drawer');
-  assert.equal(d.radial, false, 'the ring the first tap opened is put away');
+  assert.equal(d.open, true, 'and a second opens the drawer');
+  assert.equal(d.radial, false, 'with the ring never opened');
 });
 
 // ── The touch guard, and what it must not cancel ─────────────────────────────
