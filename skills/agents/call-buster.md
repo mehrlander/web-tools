@@ -1,6 +1,6 @@
 ---
 name: call-buster
-description: Finds which open user calls and errands evidence already settles or shrinks. For an open inquiry question that evidence does not settle, names the step or evidence that would answer it. Returns a proposal per item with its evidence. Summon on the whole queue for a sweep, on one session's calls before they go to the owner, or on one call.
+description: Reduces open user calls, errands and stalled inquiry questions to what only the owner can answer, naming the step or evidence that would settle each.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 skills:
