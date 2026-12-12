@@ -581,7 +581,23 @@ class GH {
   // A JSON body here all the same is a copy in the other shape, recognised by
   // its envelope, the sha it names included, and decoded. Anything not ok
   // goes back through req(), so a failure reads exactly as it always has.
+  //
+  // TWO READERS OF ONE BLOB AT ONCE SHARE ONE DOWNLOAD. req() shares a read
+  // through its memo; this path bypasses req, and the HTTP cache serves only a
+  // read that starts after the first one ends. The State view starts two
+  // reads of activity.json (2.5 MB) and two of sessions.json (1.9 MB) within
+  // a millisecond of each other (measured 2026-12-12). A blob under a sha never
+  // changes, so a read in flight answers every caller for that sha; each
+  // joiner gets its own copy of the bytes.
   async _blobBytes(sha, opts = {}) {
+    const key = this.repo + '@' + sha, live = GH._blobsLive.get(key);
+    if (live) return (await live).slice();
+    const p = this._blobBytesOnce(sha, opts);
+    GH._blobsLive.set(key, p);
+    try { return await p; } finally { GH._blobsLive.delete(key); }
+  }
+  static _blobsLive = new Map();
+  async _blobBytesOnce(sha, opts) {
     const path = `git/blobs/${sha}`;
     const res = await this._send(`https://api.github.com/repos/${this.repo}/${path}?media=raw`, path, 'GET',
       { ...opts, headers: { ...this.headers, Accept: 'application/vnd.github.raw+json' } }, true);
