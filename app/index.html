@@ -450,13 +450,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
      repo's config is the sidebar's Config view, and "Refresh views" is the
      State view's config row.
 
-     THE MARK LEADS THE ROW, and its job is to switch apps. A tap opens the
-     switcher (alpineComponents/app-switch.js): one row per app in
-     docs/apps.csv, each its mark and name, this one checked, and a tap on
-     another opens that app at its home. The Budget DRS app's mark opens the
-     same switcher. The mark once routed to the dashboard, which the nav's first
-     item already does, and was dropped for that; switching apps is a job no
-     other control here does. On a phone it costs one 36px button.
+     THE MARK SWITCHES APPS. A tap opens the switcher
+     (alpineComponents/app-switch.js): one row per app in docs/apps.csv, each
+     its mark and name, this one checked; a tap on another opens that app at
+     its home, and on this one goes to the dashboard. Its home is the sidebar's
+     top bar, at every width, as the Budget DRS app keeps its mark in its
+     sidebar. The header shows it too on a desktop while the sidebar is shut,
+     so it is never out of reach there; on a phone the header spends no width
+     on it (the owner, 2026-12-12: "on mobile at least we can keep it so you
+     only see it in the sidebar").
 
      THE WHOLE HEADER IS CONDITIONAL under ?header=0, which is what makes an
      unframed link possible at all: every other view here is the shell's own,
@@ -501,9 +503,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            controller and hosts the shared dialog, but renders nothing (the old repo-
            list dropdown and the auth shield are both gone). THE MARK is the app
            switcher (appSwitch, at the row's left edge): it lists the owner's apps
-           (docs/apps.csv) and opens another at its home. It is the one copy of the
-           mark in the chrome; the sidebar crumb trail leads with a house, which
-           goes to the dashboard. The
+           (docs/apps.csv) and opens another at its home. It shows on a desktop
+           while the sidebar is shut; the sidebar's top bar carries it otherwise. The
            sidebar toggle is its own hamburger, on every viewport since the sidebar
            became closable on all of them, and it is the one button at the far end
            of the row outside the rail. AUTH left the chrome entirely: the
@@ -517,7 +518,10 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            quick-links row: REPO SELECTION HAPPENS ON THE REPOS DASHBOARD (tap a card)
            or from the sidebar Repos index. Repos reach the header through their
            published VIEWS, not through a list of themselves. -->
-      <div x-data="appSwitch({ self: 'web-tools', mark: '../lib/favicon.svg', name: 'Web Tools' })" class="-ml-1.5 mr-0.5 shrink-0"></div>
+      <!-- Desktop only, and only while the sidebar is shut: the sidebar's top
+           bar carries the same switcher, and one mark on screen is enough. -->
+      <div x-data="appSwitch({ self: 'web-tools', mark: '../lib/favicon.svg', name: 'Web Tools', home: () => window.__app.goDashboard() })"
+           class="-ml-1.5 mr-0.5 shrink-0" :class="sidebarOpen && showSidebar ? 'hidden' : 'max-lg:hidden'"></div>
       <!-- data-slot names the unit slot an element fills (data/ui-units/
            codebook.md, "Slots"): these view buttons are the shell's Tabs. -->
       <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]" data-slot="frame:tabs">
@@ -839,29 +843,27 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
   <aside class="fixed inset-y-0 left-0 w-72 max-w-[85vw] z-50 bg-base-100 border-r border-base-300 shadow-xl flex flex-col transition-transform duration-200 ease-out lg:static lg:z-auto lg:shadow-none lg:w-80 xl:w-[22rem] lg:shrink-0"
          data-at-open="sidebar-open"
          :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', (!showSidebar || !sidebarOpen) && 'lg:hidden', fullAppFramed && '!hidden']">
-    <!-- Sidebar top bar: in a repo, a CRUMB TRAIL (crumbBar, sidebarCrumbs).
-         Two crumbs earn the bar back. The house is the route to the dashboard;
-         the mark it replaced now leads the header as the app switcher, and one
-         glyph should open one thing. The repo crumb drops the owner prefix
-         (always the same account), and that saved width is what pays for the
-         house; the full owner/name stays in its tooltip. Tapping the repo crumb
+    <!-- Sidebar top bar: the app's mark, which opens the app switcher, then
+         in a repo a CRUMB TRAIL (crumbBar, sidebarCrumbs). The repo crumb
+         drops the owner prefix (always the same account); the full owner/name
+         stays in its tooltip. Tapping the repo crumb
          opens the repo menu, the same sheet a Repos row opens, so the trailing
          icon cluster that used to live here has nothing left to carry. A third
          crumb appears only when the ref is off the default, since browsing a
          branch is state worth keeping in front of you. -->
     <div class="relative h-14 flex items-center gap-1 px-3 border-b border-base-300 shrink-0"
          @click.outside="closeCrumbMenu()">
-      <!-- One trail in both contexts. At the app level it is the house alone,
-           labelled Home; in a repo the same house leads the path. -->
+      <!-- One trail in both contexts. At the app level it names the app; in a
+           repo it is the repo and, off the default, the ref. -->
       <!-- ── Why the crumb trail replaced the top bar label, in both contexts ──────
            THE SIDEBAR CRUMB TRAIL (crumbBar, sidebarCrumbs) replaced the top bar's
-           dead label in BOTH contexts. At the app level it is the HOUSE ALONE; in a
-           repo it is the house, the repo, and the ref only when off-default. The
-           house is the route to the dashboard. It was the app's mark, which opened a
-           menu of Dashboard, Home on main and the Visited list until 2026-12-12; the
-           mark moved to the header as the app switcher, Home on main and Visited
-           moved to the fab (its Visited floor page), and Dashboard was the nav's
-           first item already. Dropping the owner prefix (always this account) pays
+           dead label in BOTH contexts. At the app level it is the app's name, a route
+           to the dashboard; in a repo it is the repo, and the ref only when
+           off-default. The mark before it led the trail and opened a menu of
+           Dashboard, Home on main and the Visited list until 2026-12-12; the mark
+           is now the app switcher, Home on main and Visited moved to the fab (its
+           Visited floor page), and Dashboard is the switcher's own row and the
+           nav's first item. Dropping the owner prefix (always this account) pays
            for the repo crumb, and the full owner/name stays in the tooltip. crumbHome is the one
            navigation here that LEAVES THE DRAWER OPEN: the others swap the main area,
            where the drawer is in the way, but this one swaps what the drawer itself
@@ -873,6 +875,11 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            earns is the set of other places that slot could hold; acting on a repo
            lives in the row menu above. The caret only appears when there is somewhere
            to switch to. -->
+      <!-- THE MARK, the app switcher (alpineComponents/app-switch.js), here at
+           every width; the header repeats it only on a desktop with this
+           sidebar shut. Its own row, Web Tools, goes to the dashboard. -->
+      <div x-data="appSwitch({ self: 'web-tools', mark: '../lib/favicon.svg', name: 'Web Tools', home: () => window.__app.crumbHome() })"
+           class="-ml-1 shrink-0"></div>
       <nav id="sidebarCrumbs" class="min-w-0 flex-1"
            x-data="crumbBar({ items: () => window.__app.sidebarCrumbs })"></nav>
       <!-- Every width, now that every width can close it. It was lg:hidden
@@ -6257,24 +6264,20 @@ function app(){ return {
   _authUser: '',
 
   // ── The sidebar crumb trail (rendered by crumbBar) ──────────────────────
-  // A house, the repo, then the ref only when it is off the default. The owner
-  // prefix is dropped from the label and kept in the tooltip: it is the same
-  // account on every repo, so it costs width and says nothing.
+  // The repo, then the ref only when it is off the default, behind the app's
+  // mark (the app switcher, which sits before the trail in the top bar, not in
+  // it). The owner prefix is dropped from the label and kept in the tooltip:
+  // it is the same account on every repo, so it costs width and says nothing.
   get sidebarCrumbs(){
     const s = Alpine.store('browser');
-    // THE HOUSE GOES TO THE DASHBOARD, one tap, no menu. The app's mark led the
-    // trail until 2026-12-12 and opened a menu (Dashboard, Home on main,
-    // Visited); the mark now leads the header as the app switcher
-    // (alpineComponents/app-switch.js), and a glyph that opened two different
-    // things in two places would teach neither. Home on main and Visited are
-    // the fab's Visited floor page, which every page carries, not only this one.
-    // At the app level the trail is the house alone, labelled, since there is
-    // no repo to name.
-    const home = { key: 'home', icon: 'ph-house', title: 'Dashboard',
-                   action: () => this.crumbHome() };
-    if (this.estateCtx || !s.repo) return [{ ...home, label: 'Home' }];
+    // At the app level the trail names the app, and a tap on it goes to the
+    // dashboard, as the switcher's own Web Tools row does. The mark led this
+    // trail and opened a menu (Dashboard, Home on main, Visited) until
+    // 2026-12-12; Home on main and Visited are now the fab's Visited floor
+    // page, which every page carries, and the mark is the app switcher.
+    if (this.estateCtx || !s.repo)
+      return [{ key: 'home', label: 'Web Tools', title: 'Dashboard', action: () => this.crumbHome() }];
     const out = [
-      home,
       { key: 'repo', label: s.repo.split('/')[1] || s.repo, title: s.repo, mono: true,
         // No caret when the switcher would have nothing to offer (no token, so
         // no estate list). The crumb is then just a label.

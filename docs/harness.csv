@@ -109,7 +109,7 @@ node/render/scenarios/app-dock-tab-drag.mjs,,node/render/scenarios,51,driver,,no
 node/render/scenarios/app-program-figure.mjs,,node/render/scenarios,76,driver,,no,no,no
 node/render/scenarios/app-program-search.mjs,,node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/app-program-talk.mjs,,node/render/scenarios,35,driver,,no,no,no
-node/render/scenarios/app-switch-open.mjs,,node/render/scenarios,9,driver,,no,no,no
+node/render/scenarios/app-switch-open.mjs,,node/render/scenarios,16,driver,,no,no,no
 node/render/scenarios/app-waiting.mjs,,node/render/scenarios,91,driver,,no,no,no
 node/render/scenarios/approve-app-view.mjs,"approve.html as a promoted app view, with the shell drawn around it: stages the estate config a headless run has no token to read",node/render/scenarios,73,driver,,no,no,no
 node/render/scenarios/approve-header.mjs,,node/render/scenarios,291,driver,,no,no,no

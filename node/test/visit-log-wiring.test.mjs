@@ -207,22 +207,30 @@ test('a storage that refuses costs nothing', () => {
   } finally { win.localStorage = ls; }
 });
 
-test('the crumb trail leads with a house that goes to the dashboard, and opens no menu', () => {
+test('the sidebar leads with the app switcher, and the trail behind it opens no mark menu', () => {
   // The app's mark led the trail and opened a menu (Dashboard, Home on main,
-  // Visited) until 2026-12-12. The mark now leads the header as the app
-  // switcher, and Home on main and Visited are the fab's Visited floor page.
+  // Visited) until 2026-12-12. The mark is now the app switcher, which sits
+  // before the trail in the sidebar's top bar at every width; Home on main
+  // and Visited are the fab's Visited floor page.
   const { shell } = shellWith();
-  const home = shell.sidebarCrumbs[0];
-  assert.equal(home.key, 'home');
-  assert.equal(home.icon, 'ph-house');
-  assert.ok(!home.img, 'the mark is back on the trail; it belongs to the header switcher now');
-  assert.ok(!home.menu, 'the house draws a caret, so it claims to open a menu');
-  let went = 0;
-  shell.goDashboard = () => { went++; };
-  home.action();
-  assert.equal(went, 1, 'the house did not go to the dashboard');
+  const crumbs = shell.sidebarCrumbs;
+  assert.equal(crumbs[0].key, 'repo', 'a repo trail starts at the repo; the mark is outside it');
+  assert.ok(!crumbs.some(c => c.img), 'a mark is back on the trail');
   assert.ok(!/x-show="markMenu"/.test(page), 'the mark menu panel is still in the page');
-  assert.match(page, /x-data="appSwitch\(\{ self: 'web-tools'/, 'the header lost its app switcher');
+  const hosts = [...page.matchAll(/x-data="appSwitch\(\{ self: 'web-tools'[^"]*"/g)];
+  assert.equal(hosts.length, 2, 'the switcher should sit in the header and in the sidebar top bar');
+  const bar = page.slice(page.indexOf('<!-- Sidebar top bar'), page.indexOf('id="sidebarCrumbs"'));
+  assert.match(bar, /x-data="appSwitch\(/, 'the sidebar top bar lost its switcher');
+  for (const h of hosts) assert.match(h[0], /home: \(\) =>/, 'the Web Tools row has no route home');
+
+  // At the app level the trail names the app and goes to the dashboard.
+  const top = makeShell({ browserStore: { repo: '' }, win }).shell;
+  let went = 0;
+  top.goDashboard = () => { went++; };
+  const [home] = top.sidebarCrumbs;
+  assert.equal(home.label, 'Web Tools');
+  home.action();
+  assert.equal(went, 1, 'the app-level crumb did not go to the dashboard');
 });
 
 // THE SHELL MUST ALREADY HAVE WHAT THESE TESTS STUB, and this guard exists
