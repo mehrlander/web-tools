@@ -108,7 +108,7 @@ test('groups collapse secondary worktrees by default, expand on toggle or filter
   const host = browser.document.getElementById('local');
   const data = Alpine.$data(host);
 
-  assert.deepEqual(Array.from(data.panes, p => p.key), ['checkouts', 'conversations'], 'Standalone files tab is removed');
+  assert.equal(data.pane, 'checkouts', 'with no argument the component draws the checkouts pane');
   assert.deepEqual(Array.from(data.groups, g => g.name), ['fixture/alpha', 'fixture/zeta'], 'groups sort alphabetically');
   assert.equal(data.groups[0].primary.path, 'alpha/main', 'main checkout is selected as primary');
   assert.deepEqual(Array.from(data.groups[0].others, r => r.path), ['alpha/worktrees/feat', 'alpha/worktrees/other'], 'dirty worktree sorts before clean worktree');
@@ -143,5 +143,21 @@ test('groups collapse secondary worktrees by default, expand on toggle or filter
   data.activityQuery = '';
   await tick(2);
   assert.equal(worktreesContainer.style.display, 'none', 'clearing query restores collapsed state');
+  browser.close();
+});
+
+test('a host names the pane: the Sessions view mounts the conversations, with no checkout rows', async () => {
+  const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork(\'conversations\')"></div>'});
+  browser.GH = class { async get() { return {text:JSON.stringify({schema:1,observedAt:'2026-12-09T12:00:00Z',coverage:{complete:true,sessions:[]},
+    stores:[],standalone:[],checkouts:[{id:'c',path:'p',repo:'fixture/p',publication:'pushed',changed:0,untracked:0,ignored:0,state:'ready'}],
+    sessions:[{id:'aa11bb22',title:'Captured talk',provider:'Codex',ended:'2026-12-09',capture:{state:'complete',source:'log'}}]})}; } };
+  browser.__app = {REGISTRY_REPO:'fixture/private'};
+  const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js','lib/kits/local-work.js','lib/alpineComponents/local-work.js']);
+  await tick(5);
+  const host = browser.document.getElementById('local'), data = Alpine.$data(host);
+  assert.equal(data.pane, 'conversations');
+  assert.equal(host.querySelector('section').getAttribute('aria-label'), 'Local conversations');
+  assert.ok(!host.querySelector('[role=tablist]'), 'the pane draws no tab row of its own');
+  assert.match(host.textContent, /Captured talk/);
   browser.close();
 });
