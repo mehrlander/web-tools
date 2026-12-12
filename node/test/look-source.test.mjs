@@ -8,6 +8,13 @@
 // id), the topic it was on at `made`, a link to that turn, and a link to the
 // work. A record without a session draws no line.
 //
+// The session shows as a mark, not its id or title (the owner, 2026-12-10):
+// a program's standing session as its seat's emoji, any other as
+// Lists.sessionEmoji's. The mark's tooltip carries the title, the seat, the
+// topic and the date saved. A record holding a claude.ai id in place of the
+// local one is resolved to its short through the sessions cache rows, else
+// linked on claude.ai.
+//
 // The registry is stubbed as in look-store.test.mjs, with req() added for
 // the directory listing that finds the session's topics companion.
 
@@ -20,6 +27,7 @@ import path from 'node:path';
 import { makeWindow, repoRoot, withBase64 } from './bootstrap.mjs';
 
 const KIT = readFileSync(path.join(repoRoot, 'lib/kits/look.js'), 'utf8');
+const LISTS = readFileSync(path.join(repoRoot, 'lib/kits/lists.js'), 'utf8');
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 const open = [];
 afterEach(() => { for (const w of open.splice(0)) { try { w.Look?.stop(); } catch {} w.close(); } });
@@ -45,7 +53,7 @@ function fakeGH(files, dirs) {
   return withBase64(GH);
 }
 
-function realm(files, dirs = {}) {
+function realm(files, dirs = {}, { tips = false } = {}) {
   const { window } = makeWindow({
     html: '<!doctype html><html><head></head><body><p data-at="a">A</p></body></html>',
     url: 'https://localhost/test/#look=' + ID,
@@ -57,6 +65,8 @@ function realm(files, dirs = {}) {
   window.TextDecoder = TextDecoder;
   window.GH = fakeGH(files, dirs);
   window.TOKEN = 't0ken';
+  new window.Function(LISTS)();
+  if (tips) window.TitleTip = {};
   new window.Function(KIT)();
   open.push(window);
   return window;
@@ -74,7 +84,7 @@ test('the dock names the session, the turn and the work a stored walkthrough cam
   const l = line(w);
   assert.ok(l, 'one source line');
   assert.equal(l.querySelector('[data-source-session]').href, SITE + 'session.html#id=32929c1e');
-  assert.equal(l.querySelector('[data-source-session]').textContent, '32929c1e', 'the short id until a title is read');
+  assert.equal(l.querySelector('[data-source-session]').textContent, w.Lists.sessionEmoji('32929c1e'), 'the session\'s emoji, not its id');
   assert.equal(l.querySelector('[data-source-turn]').href, SITE + 'turn.html#id=32929c1e&at=2026-12-08T21%3A20%3A00Z');
   assert.equal(l.querySelector('[data-source-work]').href, SITE + 'branch.html#gh=mehrlander/web-tools&pr=1962', 'a PR wins over the branch');
   assert.equal(l.querySelector('[data-source-turn]').textContent, '', 'the turn and the work are icons');
@@ -91,9 +101,61 @@ test('the session\'s title and its topic at the save come from the topics compan
   await loaded(w);
   await wait(80);
   const l = line(w);
-  assert.equal(l.querySelector('[data-source-session]').textContent, 'Walkthrough dock above the floor');
+  const tip = l.querySelector('[data-source-session]').title.split('\n');
+  assert.equal(tip[0], 'Walkthrough dock above the floor', 'the title is in the tooltip');
+  assert.equal(tip[1], 'Topic: Source line on the dock');
+  assert.match(tip[2], /^Saved Dec [89], 2026/);
+  assert.ok(!l.textContent.includes('Walkthrough dock above the floor'), 'and not on the line');
   assert.equal(l.querySelector('[data-source-topic]').textContent, 'Source line on the dock', 'the last topic begun before the save');
   assert.equal(l.querySelector('[data-source-work]').href, SITE + 'branch.html#gh=mehrlander/web-tools@claude%2Fx');
+});
+
+const MENU = 'state/session-menu.json';
+const CONFIG = '.web-tools.json';
+const programs = { programs: [{ name: 'testing', label: 'Testing', emoji: '🛡️', session: 'session_01Ug8CX8pNWnUqVDjwo1PrRi' }] };
+
+test('a claude.ai id is resolved to its record short through the sessions cache rows', async () => {
+  const rec = { ...base, session: 'session_01Ug8CXB2xMHRLg67AMvi4ic' };
+  const menu = { recent: [], branches: { 'claude/x': ['d2c10576', '2026-12-08T22:00:00Z', 'ask', 'session_01Ug8CXB2xMHRLg67AMvi4ic'] } };
+  const w = realm({ [PATH]: rec, [MENU]: menu });
+  await loaded(w);
+  await wait(80);
+  const l = line(w);
+  assert.equal(l.querySelector('[data-source-session]').href, SITE + 'session.html#id=d2c10576', 'not #id=01Ug8CXB');
+  assert.equal(l.querySelector('[data-source-turn]').href, SITE + 'turn.html#id=d2c10576&at=2026-12-08T21%3A20%3A00Z');
+  assert.equal(l.querySelector('[data-source-session]').textContent, w.Lists.sessionEmoji('d2c10576'), 'keyed by the short, as lists.js keys it');
+});
+
+test('the whole cache answers when the phone\'s copy does not, and a bare claude.ai id is read too', async () => {
+  const rec = { ...base, session: '01Ug8CX9BPJnvJay1vQHeMLF' };
+  const cache = { rows: [{ id: 'aaaa1111', agent: 'https://claude.ai/code/session_01Ug8CX9BPJnvJay1vQHeMLF' }] };
+  const w = realm({ [PATH]: rec, [MENU]: { recent: [], branches: {} }, 'state/sessions.json': cache });
+  await loaded(w);
+  await wait(80);
+  assert.equal(line(w).querySelector('[data-source-session]').href, SITE + 'session.html#id=aaaa1111');
+});
+
+test('a claude.ai id no cache row names links the session on claude.ai, with no turn', async () => {
+  const rec = { ...base, session: 'session_01Ug8CXADM9gNAysPyjTAzMs' };
+  const w = realm({ [PATH]: rec });
+  await loaded(w);
+  await wait(80);
+  const l = line(w);
+  assert.equal(l.querySelector('[data-source-session]').href, 'https://claude.ai/code/session_01Ug8CXADM9gNAysPyjTAzMs');
+  assert.equal(l.querySelector('[data-source-turn]'), null);
+  assert.equal(l.querySelector('[data-source-session]').textContent, w.Lists.sessionEmoji('session_01Ug8CXADM9gNAysPyjTAzMs'));
+});
+
+test('a standing session shows its seat\'s emoji, and the tooltip says whose seat, as a title-tip where the kit is loaded', async () => {
+  const rec = { ...base, session: '537f7a2a-0276-593e-8473-30334e52eba9', agent: 'session_01Ug8CX8pNWnUqVDjwo1PrRi' };
+  const w = realm({ [PATH]: rec, [CONFIG]: programs }, {}, { tips: true });
+  await loaded(w);
+  await wait(80);
+  const a = line(w).querySelector('[data-source-session]');
+  assert.equal(a.href, SITE + 'session.html#id=537f7a2a');
+  assert.equal(a.textContent, '🛡️');
+  assert.equal(a.getAttribute('title'), null, 'no native title beside the title-tip');
+  assert.match(a.dataset.titleTip, /^Standing session of the Testing program\nSaved Dec [89], 2026/);
 });
 
 test('a walkthrough saved without a session draws no source line', async () => {
@@ -116,4 +178,21 @@ print(json.dumps(m.record([{"at": "a"}], "p", session="s", look_id="261208-zz99a
   const full = JSON.parse(py('repo="mehrlander/web-tools", branch="claude/x", pr=7').stdout);
   assert.deepEqual([full.repo, full.branch, full.pr, full.made], ['mehrlander/web-tools', 'claude/x', 7, '2026-12-08T21:20:00Z']);
   assert.equal(JSON.parse(py('branch="claude/x"').stdout).branch, undefined, 'no repo, no work named');
+  assert.equal(JSON.parse(py('agent="session_01Ug8CX8pNWnUqVDjwo1PrRi"').stdout).agent, 'session_01Ug8CX8pNWnUqVDjwo1PrRi');
+});
+
+test('save takes a local or a claude.ai id, and keeps this session\'s local id beside its claude.ai one', () => {
+  const r = spawnSync('python3', ['-c', `
+import importlib.util as u, json
+s = u.spec_from_file_location('m', 'python/look-link.py'); m = u.module_from_spec(s); s.loader.exec_module(m)
+env = {"CLAUDE_CODE_SESSION_ID": "94f4c24e-8609", "CLAUDE_CODE_REMOTE_SESSION_ID": "cse_01Ug8CX7fiLgcyaKQnYUw6v3"}
+print(json.dumps([m.session_ids(g, env) for g in [None, "session_01Ug8CX7fiLgcyaKQnYUw6v3", "01Ug8CX7fiLgcyaKQnYUw6v3",
+  "session_01Ug8CX8pNWnUqVDjwo1PrRi", "32929c1e-2eb6"]]))`], { cwd: repoRoot, encoding: 'utf8' });
+  const [dflt, own, bare, other, local] = JSON.parse(r.stdout);
+  const here = ['94f4c24e-8609', 'session_01Ug8CX7fiLgcyaKQnYUw6v3'];
+  assert.deepEqual(dflt, here, 'by default, both of this session\'s ids');
+  assert.deepEqual(own, here, 'its own claude.ai id brings its local id');
+  assert.deepEqual(bare, here, 'the bare form too');
+  assert.deepEqual(other, ['session_01Ug8CX8pNWnUqVDjwo1PrRi', 'session_01Ug8CX8pNWnUqVDjwo1PrRi'], 'another session\'s stays as given');
+  assert.deepEqual(local, ['32929c1e-2eb6', ''], 'another session\'s local id has no claude.ai id here');
 });

@@ -42,12 +42,11 @@ Don't hand-edit a file the hook writes; edit the source and let the hook refresh
 
 [`.github/workflows/test.yml`](.github/workflows/test.yml) runs `npm test` on every pull request and reports it as a check on the PR, so the test speaks even when no session runs the suite. `page-measures.yml` also runs on pull requests that touch a page and gives advisory output only, so a red result is not expected or intended. The suite is browser-free by construction (`node --test` globs `node/test/**/*.test.mjs`, and every Playwright-driven check is named without `.test.`), so keep it that way or the runner grows a browser install. `package-lock.json` is gitignored, so CI resolves dependency ranges fresh on each run and a green check is not a claim about a pinned tree.
 
-## Project tracker
+## Inquiries
 
-The tracker for repo-wide work (conventions, build tooling, docs, environment) lives in web-tools-private, at [`tracker/`](https://github.com/mehrlander/web-tools-private/tree/main/tracker): tasks, board, assessments and inquiry records. Follows [`docs/TRACKER.md`](docs/TRACKER.md).
+Cross-session work for the repo (conventions, build tooling, docs, environment) is kept as inquiry records in web-tools-private, at [`inquiries/`](https://github.com/mehrlander/web-tools-private/tree/main/inquiries), by the [`inquiries`](skills/inquiries/SKILL.md) skill.
 
-- **Placement:** a single tracker, no registry. Commit tracker changes to web-tools-private's `main`. Do not create `tracker/` in this repo.
-- **Board generator:** the [`build-board.py`](skills/tasks/build-board.py) call in the [`tasks`](skills/tasks/SKILL.md) skill's commit recipe, run in the web-tools-private checkout.
+- **Placement:** a single store, no registry. Commit inquiry records to web-tools-private's `main`. Do not create `inquiries/` or `tracker/` in this repo.
 
 ## Registries
 

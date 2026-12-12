@@ -32,9 +32,11 @@ const rows = [
 
 // The component as Alpine would hold it, with the list a plain element and
 // $refs empty, as it is for a handler running on a detached pill.
-function mount(by) {
+// Every group open unless `shut` says otherwise; the view's own default,
+// closed and dropped collapsed, is read when `shut` is 'default'.
+function mount(by, shut = {}) {
   const list = { innerHTML: '' };
-  const c = Object.assign(factory(), { rows, by, loading: false });
+  const c = Object.assign(factory(), { rows, by, loading: false }, shut === 'default' ? {} : { shut });
   Object.assign(c, { $refs: {}, $nextTick: (f) => f(), _swiper: { mount() {} },
     _host: { querySelector: (q) => (q === '[x-ref="list"]' ? list : null) } });
   window.__app = { setInquiriesGroup: (v) => { window.__app.inquiriesGroup = v; } };
@@ -132,4 +134,49 @@ test('the question card lists each question: number, bold title, state', () => {
   assert.match(html, /data-card-head[\s\S]*?>2<\/span>[\s\S]*?questions/, 'the head counts them');
   assert.match(html, /data-card-q="1"[\s\S]*?>1<\/span>[\s\S]*?<span class="font-semibold">The gesture<\/span>[\s\S]*?>positioned</, 'number, bold title, and positioned');
   assert.match(html, /data-card-q="2"[\s\S]*?Plain question with no title[\s\S]*?>open</, 'an untitled question by its text, open');
+});
+
+test('by default the closed group draws its heading and count alone, and its records are not in the strip', () => {
+  const { c } = mount(['status'], 'default');
+  const html = c.listHtml(), hs = heads(html);
+  assert.deepEqual(hs.map((h) => h.key), ['status', 'status'], 'both headings draw');
+  assert.match(html, /data-group-toggle="closed" role="button" tabindex="0" aria-expanded="false"/, 'the closed heading is a shut toggle');
+  assert.match(html, /data-group-toggle="open" role="button" tabindex="0" aria-expanded="true"/, 'the open one is open');
+  assert.match(html, /Closed<span class="font-mono tabular-nums opacity-60" data-part="meta">1<\/span>/, 'with its count');
+  assert.doesNotMatch(html, /data-inq="c"/, 'no closed row drawn');
+  assert.deepEqual(c.ids, ['a', 'b'], 'and no card for it in the strip');
+});
+
+test('a tap on the closed heading opens it, and the choice is kept for the next visit', () => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  try {
+    const { c, list } = mount(['status'], 'default');
+    c.redraw();
+    // The heading tapped, as the delegated handler sees it.
+    globalThis.Element ??= class {};
+    const target = Object.assign(new globalThis.Element(), { closest: (q) => (q === '[data-group-toggle]' ? { dataset: { groupToggle: 'closed' } } : null) });
+    c.onGroupHead({ target, preventDefault() {} });
+    assert.match(list.innerHTML, /data-inq="c"/, 'the closed row draws');
+    assert.deepEqual(c.ids, ['a', 'b', 'c']);
+    assert.equal(JSON.parse(store.get('inquiries:shut')).closed, false, 'kept under inquiries:shut');
+    assert.equal(mount(['status'], 'default').c.shut.closed, false, 'and read back by the next view');
+  } finally { delete globalThis.localStorage; }
+});
+
+test('an address naming a closed record opens its group, without changing the kept choice', () => {
+  const { c, list } = mount(['status'], 'default');
+  window.__app.inquiriesItem = 'c';
+  c.redraw();
+  assert.equal(c.sel, 'c');
+  assert.match(list.innerHTML, /data-inq="c"/);
+  delete window.__app.inquiriesItem;
+});
+
+test('grouped by program then status, a closed group inside a program collapses too', () => {
+  const { c } = mount(['program', 'status'], 'default');
+  const html = c.listHtml();
+  assert.match(html, /data-group-level="1"[^>]*data-group-toggle="closed"[^>]*aria-expanded="false"/);
+  assert.doesNotMatch(html, /data-inq="c"/);
+  assert.deepEqual(c.ids.sort(), ['a', 'b']);
 });
