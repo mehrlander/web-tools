@@ -106,10 +106,12 @@ await ctx.route(/^https?:\/\//, async (route) => {
   const rec = { url: u, method: r.method(), type: r.resourceType(), start: now(), frame: r.frame()?.url?.().slice(0, 40) || '' };
   reqs.push(rec); inflight++; lastActivity = Date.now();
   // A capture reads; it never writes. Any GitHub API write (a crawl's commit,
-  // a log append) is refused before it leaves, GraphQL queries excepted.
+  // a log append) is dropped before it leaves, GraphQL queries excepted, as a
+  // failed connection: a 403 would send the shell to This browser (?view=here)
+  // and take the view being measured with it.
   if (isGh && !['GET', 'HEAD', 'OPTIONS'].includes(r.method()) && !/\/graphql$/.test(u)) {
-    rec.status = 403; rec.blockedWrite = true; rec.end = now(); inflight--;
-    return route.fulfill({ status: 403, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: '{"message":"capture: writes refused"}' }).catch(() => {});
+    rec.status = 0; rec.blockedWrite = true; rec.end = now(); inflight--;
+    return route.abort('failed').catch(() => {});
   }
   const finish = async (status, headers, body, how) => {
     rec.status = status; rec.bytes = how === 'cache' ? 0 : (rec.bytes ?? body.length); rec.size = body.length; rec.how = how; rec.end = now();
