@@ -1858,6 +1858,22 @@ def caption_hook():
     return module
 
 
+_CITE = []
+
+
+def cite(kind, **fields):
+    """The URL of a row of skills/default/cite-kinds.csv, the plugin's
+    citation registry, through cite_kinds.py beside it, loaded once."""
+    if not _CITE:
+        import importlib.util
+        path = Path(__file__).resolve().parent.parent / "default" / "cite_kinds.py"
+        spec = importlib.util.spec_from_file_location("cite_kinds", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CITE.append(module)
+    return _CITE[0].url(kind, **fields)
+
+
 def brief_lines(calls, titles, page, waiting=None):
     """The chat blocks for `brief`: the ✍️ figure when given, then one block per
     inquiry record the open calls name, by id, and last the calls naming none.
@@ -2268,8 +2284,10 @@ def main(argv):
         if c.get("kind") == "pick" and "ideas" in board:
             print("https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick=" + where + ":" + rel)
             return
-        page = "user-call.html#src=" if c.get("kind") != "pick" else "image-board.html#user-call="
-        print("https://mehrlander.github.io/web-tools/pages/" + page + where + ":" + rel)
+        if c.get("kind") != "pick":
+            print(cite("user-call", repo=where, path=rel))
+            return
+        print("https://mehrlander.github.io/web-tools/pages/image-board.html#user-call=" + where + ":" + rel)
         return
     if cmd == "add":
         argv, replaces = flag(argv, "--replaces")
@@ -2386,8 +2404,7 @@ def main(argv):
             mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
             names = hook.changed(repos) if mine else [[] for _ in repos]
             waiting = hook.waiting(calls, repos, names, short)[0]
-        page = lambda cid: (f"https://mehrlander.github.io/web-tools/pages/user-call.html"
-                            f"#src=mehrlander/web-tools-private:{store.path}/{cid}.json")
+        page = lambda cid: cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{cid}.json")
         print("\n".join(brief_lines(calls, titles, page, waiting)))
     elif cmd == "held":
         store = Store(at_store)
@@ -2399,10 +2416,11 @@ def main(argv):
             if c.get("status") == "open" and c.get("kind") == "documentation" and m:
                 held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
         for where in sorted(held):
-            print(f"{where}  https://mehrlander.github.io/web-tools/pages/branch.html#gh={where}&base=main")
+            repo, branch = where.split("@", 1)
+            print(f"{where}  {cite('branch', repo=repo, branch=branch, base='main')}")
             for c in sorted(held[where], key=lambda c: c["id"]):
-                print(f"  {c['id']}: {c['question']}  https://mehrlander.github.io/web-tools/pages/user-call.html"
-                      f"#src=mehrlander/web-tools-private:{store.path}/{c['id']}.json")
+                print(f"  {c['id']}: {c['question']}  "
+                      + cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{c['id']}.json"))
 
 
 if __name__ == "__main__":

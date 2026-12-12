@@ -11,6 +11,7 @@
     "test:diff": "node node/testing/run.mjs",
     "preview": "node node/render/preview.mjs",
     "shot": "node node/render/screenshot.mjs",
+    "cite": "python3 python/cite.py",
     "hops": "node node/render/hops.mjs",
     "page-measures": "node node/render/page-measures.mjs",
     "activity-refresh": "node node/activity-crawl.mjs",

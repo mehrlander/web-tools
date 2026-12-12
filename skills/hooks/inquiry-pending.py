@@ -53,8 +53,24 @@ def checker():
     return mod
 
 
-# The record's inquiry page, which shows where it stands and who holds its next step.
-PAGE = "https://mehrlander.github.io/web-tools/pages/inquiry.html#id="
+def page(rid):
+    """The record's inquiry page, which shows where it stands and who holds its
+    next step: the `inquiry` row of skills/default/cite-kinds.csv."""
+    return cite_kinds().url("inquiry", id=rid)
+
+
+_CITE = []
+
+
+def cite_kinds():
+    """The plugin's citation module, loaded once."""
+    if not _CITE:
+        path = Path(__file__).resolve().parent.parent / "default" / "cite_kinds.py"
+        spec = importlib.util.spec_from_file_location("cite_kinds", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _CITE.append(mod)
+    return _CITE[0]
 
 
 def lines(environ, today=None):
@@ -74,12 +90,12 @@ def lines(environ, today=None):
         for row in rows["drafts"]:
             out.append(f"Draft inquiry your program keeps, not yet taken up: {where}/{row['id']}.md, "
                        f"\"{row['title']}\" ({ic.age_text(row)}). Take it up and set status: open, "
-                       f"per the inquiries skill. Page: {PAGE}{row['id']}")
+                       f"per the inquiries skill. Page: {page(row['id'])}")
         for row in rows["next"]:
             out.append(f"Inquiry step naming you: {where}/{row['id']}.md, \"{row['title']}\". "
                        f"Goal: {ic.shorten(row['goal'], GOAL_CHARS)} "
                        f"Next: {ic.shorten(row['next'], NEXT_CHARS)} "
-                       f"Take the step, or a better one toward the Goal. Page: {PAGE}{row['id']}")
+                       f"Take the step, or a better one toward the Goal. Page: {page(row['id'])}")
     out = list(dict.fromkeys(out))
     if len(out) > MAX:
         more = len(out) - (MAX - 1)

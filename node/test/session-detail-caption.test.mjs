@@ -492,11 +492,14 @@ test('📄 counts the pages this session\'s commits put on main and are still th
 
 // The installed plugin is a copy of skills/ alone, so python/ is not beside
 // the hook there; the mark comes from a session checkout that holds the script.
+// skills/default/ travels with it, since the hook fills its URLs from
+// cite-kinds.csv there.
 test('🌿 in the installed plugin layout reads session-render-links.py from a checkout', () => {
   const s = scratch();
   try {
     const plugin = path.join(s.dir, 'plugin', 'hooks');
     cpSync(path.dirname(HOOK), plugin, { recursive: true });
+    cpSync(path.join(path.dirname(HOOK), '..', 'default'), path.join(s.dir, 'plugin', 'default'), { recursive: true });
     const hook = path.join(plugin, path.basename(HOOK));
     const entries = [typed('one'), reply(50_000)];
     const deck = (i) => caption(s.run(entries, { session_id: 'plugin-' + i }, {}, hook)).match(/\[🌿\d+\]\([^)]*\)/)?.[0];
