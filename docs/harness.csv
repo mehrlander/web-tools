@@ -62,6 +62,9 @@ node/new-material.mjs,,node,87,npm:new-material,node/test/,no,no,yes
 node/powershell-units.mjs,Emit PowerShell statement inventories or before/after review units without executing the input,node,50,argv,,yes,no,no
 node/private-root.mjs,,node,22,imported,node/test/,no,no,yes
 node/reception-link.mjs,,node,63,npm:reception-link,,no,yes,yes
+node/render/boot/capture.mjs,,node/render/boot,198,none found,,yes,no,no
+node/render/boot/filmstrip.py,,node/render/boot,22,none found,,no,no,no
+node/render/boot/milestones.py,,node/render/boot,34,none found,,no,no,no
 node/render/cdn.mjs,the CDN URL to local-file resolver both renderers share,node/render,892,imported,node/build/repo-pages-shots.mjs;node/render/net-harness.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
 node/render/chromium.mjs,,node/render,29,imported,node/build/component-shots.mjs;node/build/repo-pages-shots.mjs;node/build/ui-shots.mjs;node/render/hops.mjs;node/render/netlog.mjs;node/render/screenshot.mjs;node/test/,no,yes,yes
 node/render/hops.mjs,,node/render,126,npm:hops,node/test/,no,no,yes
