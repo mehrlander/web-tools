@@ -521,7 +521,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <!-- Desktop only, and only while the sidebar is shut: the sidebar's top
            bar carries the same switcher, and one mark on screen is enough. -->
       <div x-data="appSwitch({ self: 'web-tools', mark: '../lib/favicon.svg', name: 'Web Tools', home: () => window.__app.goDashboard() })"
-           class="-ml-1.5 mr-0.5 shrink-0" :class="sidebarOpen && showSidebar ? 'hidden' : 'max-lg:hidden'"></div>
+           class="mr-2 shrink-0" :class="sidebarOpen && showSidebar ? 'hidden' : 'max-lg:hidden'"></div>
       <!-- data-slot names the unit slot an element fills (data/ui-units/
            codebook.md, "Slots"): these view buttons are the shell's Tabs. -->
       <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]" data-slot="frame:tabs">
@@ -879,7 +879,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            every width; the header repeats it only on a desktop with this
            sidebar shut. Its own row, Web Tools, goes to the dashboard. -->
       <div x-data="appSwitch({ self: 'web-tools', mark: '../lib/favicon.svg', name: 'Web Tools', home: () => window.__app.crumbHome() })"
-           class="-ml-1 shrink-0"></div>
+           class="shrink-0"></div>
       <nav id="sidebarCrumbs" class="min-w-0 flex-1"
            x-data="crumbBar({ items: () => window.__app.sidebarCrumbs })"></nav>
       <!-- Every width, now that every width can close it. It was lg:hidden
