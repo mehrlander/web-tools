@@ -441,3 +441,6 @@ figures,gloss,recorded,,value,column,yes,,,value,"what the figure's marks stand 
 figures,source,recorded,,value,column,yes,,,value,"what the figure reads: registry or cache paths, semicolon-separated, or literal for constants in the code"
 figures,layout,recorded,,value,column,yes,,,label,"the figure's arrangement, such as scatter, bars, tree, layered, swimlane or overlay-edges; open while the inventory grows"
 figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or hover on a mark navigates, selects or highlights a linked element; no where marks only carry a tooltip or nothing"
+apps,name,recorded,,value,column,yes,,,label,"the app's name, as the switcher's row shows it"
+apps,mark,recorded,,value,column,yes,,,locator,"the app's mark, an SVG path in this repository, which the switcher draws from the deployed site"
+apps,address,recorded,,value,column,yes,,,locator,"the absolute address of the app's home, which the switcher's row opens"
