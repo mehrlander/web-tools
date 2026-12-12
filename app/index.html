@@ -7561,8 +7561,6 @@ function app(){ return {
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
     p.delete('shell'); // SUNSET(2027-02-01): the preset rewrites to the two above
-    this.dockParams(p);
-    this.floorParams(p);
     for (const k of this.VIEW_KEYS) p.delete(k);
     // The browsed ref rides beside the repo, not on a view. It was the Files
     // view's key while the Files view was the only thing that read it; the
@@ -7578,6 +7576,12 @@ function app(){ return {
       if (!self) p.set('view', r.key);
       r.stamp?.call(this, p, s);
     }
+    // The dock's and the floor panel's keys go last, so an address reads the
+    // view and its own keys first. Deleted, then set again, since set keeps a
+    // key where it already stands.
+    for (const k of [...p.keys()]) if (/^(dock|dockpct|dockat|floor)$|^(dock|floor)\./.test(k)) p.delete(k);
+    this.dockParams(p);
+    this.floorParams(p);
     return p;
   },
 
@@ -8013,8 +8017,11 @@ function app(){ return {
   get listsFill(){ return this.view === 'lists' || this.view === 'inquiries' || (this.view === 'sessions' && SESSION_TAB_ITEM.includes(this.sessionTab)); },
   // App views are estate-level (peers of Repos/Stage), so they share
   // the estate sidebar context: the per-repo view list stays hidden and the
-  // header reads "Repositories".
-  get estateCtx(){ return this.isEstate || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'search' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries'; },
+  // header reads "Repositories". Every estate-group route in
+  // docs/app-routes.csv must pass this test, or its sidebar falls back to the
+  // loaded repo's navigation (Calls and Docs did until 2026-12-11);
+  // node/test/app-routes.test.mjs holds the two together.
+  get estateCtx(){ return this.isEstate || this.view === 'calls' || this.view === 'docs' || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'search' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries'; },
   // Whether the pinned desktop sidebar has anything to show: always in a repo
   // (its views / pins / recents), and in the estate whenever it has repo-sourced
   // content — the Repos index or the app views (News). Both are token-gated, so
@@ -9153,33 +9160,37 @@ function app(){ return {
       }
       // A file or dragged text let go over the launcher stages onto the
       // floor panel's Stage page rather than leaving for the Stage view.
-      await this.takeAppDrop(e.dataTransfer, 'open', { floor: !!e.target?.closest?.('[data-fab-wrap]') });
+      await this.takeAppDrop(e.dataTransfer, 'go', { floor: !!e.target?.closest?.('[data-fab-wrap]') });
     });
     this.wireFrames();
   },
 
   // What a drop on the app does, and `how` the FAB said to take a link
-  // (fabDropChoice). 'open', the default, is the link rules: a Web Tools
+  // (fabDropChoice). 'go', the default, is the link rules: a Web Tools
   // address opens here (inquiries/app-link-drop-jur75f.md), anything
   // else stages. 'stage' skips the rules, so even a Web Tools link stages.
-  // 'info', the launcher's disc, opens the FAB's reception card in the floor
-  // panel with what the address alone says (LinkRoute.describe, over the
-  // same route 'open' would take), and the card's buttons come back here
+  // 'open' leaves the app for the link itself (navigateAway). 'info', the
+  // launcher's disc, opens the FAB's reception card in the floor panel with
+  // what the address alone says (LinkRoute.describe, over the same route
+  // 'go' would take) and what the estate holds for it (dropLookup), and the
+  // card's buttons come back here
   // through takeDropped. 'page:<id>' hands the link to the page that
   // declared that button (fab.js, deliverDrop). Both read the drop before
   // any await, since a DataTransfer empties once its event ends. `floor`,
   // set for a drop on the FAB, lands what stages on the floor panel's Stage
   // page (fab.js, showStaged) and leaves the view where it is.
-  async takeAppDrop(dt, how = 'open', { floor = false } = {}){
+  async takeAppDrop(dt, how = 'go', { floor = false } = {}){
+    if (how === 'open') { this.navigateAway(this.dropRead(dt).uri); return; }
     if (how === 'info' || how.startsWith('page:')) {
       const drop = this.dropRead(dt), fab = this._fabData();
       if (how.startsWith('page:')) { if (!fab?.deliverDrop?.(how.slice(5), drop)) this.missedLinkDrop(); return; }
       if (fab?.receiveDrop) {
         const route = this.linkRoute(drop.uri, 'drop');
-        fab.receiveDrop({ ...drop, reading: window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null });
+        const reading = window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null;
+        fab.receiveDrop({ ...drop, reading, lookup: this.dropLookup(route, reading) });
         return;
       }
-      how = 'open';
+      how = 'go';
     }
     const route = how === 'stage' ? null : this.droppedRoute(dt);
     if (route) { await this.openLinkRoute(route); return; }
@@ -9383,13 +9394,13 @@ function app(){ return {
     window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
   // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
-  // `data-fab-drop` 'info', its ears 'open' and 'stage', and a page's own
+  // `data-fab-drop` 'info', its ears 'stage', 'go' and 'open', and a page's own
   // ear 'page:<id>'; the hit area between the ears carries it empty, a miss.
   // Null off the FAB.
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
     const how = el?.getAttribute?.('data-fab-drop') || '';
-    return ['info', 'open', 'stage'].includes(how) || /^page:[\w.-]{1,40}$/.test(how) ? how : null;
+    return ['info', 'go', 'open', 'stage'].includes(how) || /^page:[\w.-]{1,40}$/.test(how) ? how : null;
   },
   missedLinkDrop(){
     notify('Drop a link on the button to open or stage it', 'alert-info', 'arrow-square-in');
@@ -9419,13 +9430,73 @@ function app(){ return {
     try { text = dt?.getData('text/plain') || ''; } catch (e) {}
     return { uri, text: text || uri };
   },
-  // The reception card's Open here and Stage (fab.js, dropCardDo): the drop
+  // The reception card's Stage, Go and Open (fab.js, dropCardDo): the drop
   // it holds, read at release, taken as a drop on that ear would have been,
   // so what stages lands on the floor panel's Stage page.
-  async takeDropped({ uri = '', text = '' } = {}, how = 'open'){
+  async takeDropped({ uri = '', text = '' } = {}, how = 'go'){
     const dt = { types: ['text/uri-list', 'text/plain'], files: [], items: [],
       getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
-    await this.takeAppDrop(dt, how === 'stage' ? 'stage' : 'open', { floor: true });
+    await this.takeAppDrop(dt, ['stage', 'open'].includes(how) ? how : 'go', { floor: true });
+  },
+  // OPEN: the browser goes to the dropped link itself, in this tab, so Back
+  // returns to the app. Only a web address goes; a drop is not a user
+  // activation, so a new tab would meet the popup blocker.
+  navigateAway(uri){
+    if (/^https?:\/\//i.test(uri || '')) { location.assign(uri); return true; }
+    notify('Only a web address can be opened', 'alert-warning', 'warning');
+    return false;
+  },
+  // WHAT THE ESTATE HOLDS FOR A DROPPED LINK, for the reception card
+  // (fab.js, receiveDrop, which documents the answer's shape). The route is
+  // resolve()'s and the reading describe()'s for the same text. A session
+  // is looked up in the sessions cache; a branch among the names the
+  // activity cache lists for its repo. Other kinds have no lookup that
+  // needs no fetch beyond the caches the app already reads, so they say so.
+  async dropLookup(route, reading){
+    const agent = route?.kind === 'session' ? route.agent : '';
+    let short = route?.kind === 'session-short' ? route.id : '';
+    if (!agent && !short && reading?.kind === 'session' && route?.kind === 'app') {
+      try { short = new URL(route.href, location.href).searchParams.get('item') || ''; } catch (e) {}
+    }
+    if (agent || short) {
+      const es = document.querySelector('[x-data^="estate"]');
+      const loaded = !!window.Alpine && !!es && !!window.Alpine.$data(es)?.allSessionRows?.length;
+      if (!loaded && !(this.hasToken() && window.GH))
+        return { state: 'unchecked', note: 'The sessions cache needs a GitHub token to read', ...this.sessionElsewhere(agent) };
+      const row = await this.findSessionRow(agent ? (r => r.agent && r.agent.includes(agent)) : (r => r.id === short));
+      if (row) return { state: 'found', source: 'the sessions cache', rows: this.sessionFacts(row) };
+      return this.sessionUnpublished(agent || short);
+    }
+    if (route?.kind === 'branch') {
+      const b = this.placeBranch(route), names = b && (this.branchNames || {})[b.repo];
+      if (!b || !Array.isArray(names)) return { state: 'none' };
+      return names.includes(b.name)
+        ? { state: 'found', source: 'the activity cache, ' + b.repo, rows: [['Branch', b.name]] }
+        : { state: 'missing', note: 'Not among the branches the activity cache lists for ' + b.repo };
+    }
+    return { state: 'none' };
+  },
+  // A session's claude.ai address, when the id is the full one.
+  sessionElsewhere(id){
+    return /^session_/i.test(id || '') ? { link: 'https://claude.ai/code/' + id, linkLabel: 'Open on claude.ai' } : {};
+  },
+  sessionUnpublished(id){
+    return { state: 'missing', note: 'No published record yet; records appear when a session stops.', ...this.sessionElsewhere(id) };
+  },
+  // A sessions-cache row as the card's rows (kits/repo-sessions-cache.js
+  // writes the row): title, record id, dates, length, state and repos.
+  sessionFacts(row){
+    const when = (t) => String(t || '').replace('T', ' ').replace(/:\d\d(\.\d+)?Z$/, 'Z');
+    const m = Number(row.mins) || 0;
+    const span = m >= 1440 ? Math.floor(m / 1440) + ' d ' + Math.floor(m % 1440 / 60) + ' h'
+      : m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m ? m + ' min' : '';
+    // A record carries a title once the dated export names it; until then
+    // the opening ask's first line says what the session was for.
+    return [
+      row.title ? ['Title', row.title] : ['Ask', String(row.ask || '').split('\n')[0].slice(0, 120)],
+      ['Record', row.id], ['Started', when(row.started)], ['Ended', when(row.ended)], ['Length', span],
+      ['State', row.state || ''], ['Repos', (row.attached || []).join(', ')],
+    ].filter(([, v]) => v);
   },
   // Open a route the way look:route opens a walkthrough's next stop: push the
   // entry, so Back returns to where the link was handed over, then route
@@ -9684,8 +9755,22 @@ function app(){ return {
     const row = await this.findSessionRow(r => r.agent && r.agent.includes(sessId));
     if (row && row.id) return this.openSessionRow(row);
 
+    if (this.receiveUnpublished(sessId)) return true;
     const toast = Alpine.store('toast');
     toast?.('warning', 'Session ' + sessId + ' not found in sessions cache. A record is published when the session stops and crawls run periodically.', 'alert-warning', 6000);
+    return true;
+  },
+  // A SESSION WITH NO RECORD, reached by Go, a paste or a link: the floor
+  // panel's reception card says it is not published yet and offers it on
+  // claude.ai, in place of an error banner (the owner, 2026-12-11). The toast
+  // stays for a page with no launcher.
+  receiveUnpublished(id){
+    const fab = this._fabData();
+    if (!fab?.receiveDrop) return false;
+    const full = /^session_/i.test(id), uri = full ? 'https://claude.ai/code/' + id : id;
+    fab.receiveDrop({ uri, text: uri,
+      reading: { kind: 'session', opens: 'its deck in Sessions (' + id + ')' },
+      lookup: this.sessionUnpublished(id) });
     return true;
   },
 
@@ -9698,6 +9783,7 @@ function app(){ return {
     const row = await this.findSessionRow(r => r.id === id);
     if (row) return this.openSessionRow(row);
     if (!report) return false;
+    if (this.receiveUnpublished(id)) return true;
     Alpine.store('toast')?.('warning', 'Session ' + id + ' has no record in the sessions cache. A session publishes one when it stops, and only with the sessions store checked out.', 'alert-warning', 6000);
     return true;
   },
