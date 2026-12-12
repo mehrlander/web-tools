@@ -10030,7 +10030,7 @@ function app(){ return {
       const names = JSON.parse(localStorage.getItem('wt:fullApps') || '[]');
       const app = p.get('app') || '';
       const addr = app && window.RepoAddress && window.RepoAddress.parse(app);
-      const key = app ? (addr ? addr.repo + ':' + addr.path : app.split('@')[0])
+      const key = app ? (addr ? addr.repo + ':' + addr.path : app.slice(0, (app + '@').indexOf('@')))
         : (p.get('appRepo') && p.get('appPath') ? p.get('appRepo') + ':' + p.get('appPath') : '');
       return !!key && Array.isArray(names) && names.includes(key);
     } catch { return false; }
@@ -10046,7 +10046,7 @@ function app(){ return {
     if (!Array.isArray(names) || !names.length) return false;
     if (url.app) {
       const addr = window.RepoAddress && window.RepoAddress.parse(url.app);
-      return names.includes(addr ? addr.repo + ':' + addr.path : url.app.split('@')[0]);
+      return names.includes(addr ? addr.repo + ':' + addr.path : url.app.slice(0, (url.app + '@').indexOf('@')));
     }
     return !!(url.appRepo && url.appPath) && names.includes(url.appRepo + ':' + url.appPath);
   },
