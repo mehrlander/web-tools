@@ -1,9 +1,4 @@
-// lib/kits/format-id.js and the `opens` column of docs/formats.csv: what a
-// document says it is, and the page pages/open.html sends it to.
-//
-// The corpus test reads every tracked JSON file here, so a producer that
-// starts writing an id under a key its row does not name, or a row whose
-// `opens` page goes missing, fails without a fixture to update.
+// lib/kits/format-id.js and the `opens` column of docs/formats.csv.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,7 +37,7 @@ test('a shape match needs the fields its contract requires', () => {
 
 test('every opens value names a page that exists and one parameter; no row has a route and opens both', () => {
   for (const r of rows.filter((r) => r.opens)) {
-    assert.ok(!r.route, `${r.id}: has route ${r.route} and opens ${r.opens}; the route wins, so drop opens`);
+    assert.ok(!r.route, `${r.id}: has route ${r.route} and opens ${r.opens}; a row takes one or the other`);
     const m = /^(pages\/[\w./-]+\.html)[#?][a-z][\w-]*$/.exec(r.opens);
     assert.ok(m, `${r.id}: opens ${r.opens} is not pages/x.html#param or pages/x.html?param`);
     assert.ok(existsSync(path.join(repoRoot, m[1])), `${r.id}: ${m[1]} does not exist`);
@@ -57,24 +52,24 @@ test('target prefers the toss route, and a row with neither opens nowhere', () =
   assert.equal(FormatId.target(by('note'), ADDR), null);
 });
 
-// Formats with a page and at least one tracked document here today. A format
-// leaves this list only when its last document does.
-const OPENED_HERE = ['approval/1', 'idea-board', 'dome/1', 'ladder/1', 'ladder/2', 'swarm/1', 'stepwise/2', 'flow/1',
-  'inspection/1', 'shorter/1', 'audit/1', 'passage-reading/1'];
-
-test('the tracked corpus: every recognized document of a format with a page resolves to it', () => {
+// Reads every tracked JSON file. Test selection cannot skip it on a JSON change.
+test('the tracked corpus: a document that writes a registered id resolves to its row', (t) => {
+  const ids = new Set(rows.map((r) => r.id));
   const files = spawnSync('git', ['-c', 'core.quotepath=off', 'ls-files', '-z', '*.json', '*.surface'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1e8 })
     .stdout.split('\0').filter((f) => f && !/^(dist|data\/comments)\//.test(f));
-  const seen = new Set();
+  let parsed = 0, skipped = 0, resolved = 0;
+  const misses = [];
   for (const f of files) {
     const p = path.join(repoRoot, f);
-    if (statSync(p).size > 3e6) continue;
     let doc;
-    try { doc = JSON.parse(readFileSync(p, 'utf8')); } catch { continue; }
+    try { if (statSync(p).size > 3e6) throw 0; doc = JSON.parse(readFileSync(p, 'utf8')); } catch { skipped++; continue; }
+    parsed++;
+    const claims = FormatId.identify(doc).filter((c) => ids.has(c.id));
     const hit = FormatId.pick(doc, rows);
-    if (!hit) continue;
-    const t = FormatId.target(hit.row, `mehrlander/web-tools:${f}`);
-    if (t) seen.add(hit.id);
+    if (hit) resolved++;
+    else if (claims.length) misses.push(`${f}: writes ${claims.map((c) => `${c.id} under ${c.key}`).join(', ')}; the row says ${claims.map((c) => rows.find((r) => r.id === c.id).id_key).join(', ')}`);
   }
-  for (const id of OPENED_HERE) assert.ok(seen.has(id), `no tracked document opens as ${id}`);
+  t.diagnostic(`${files.length} files: ${parsed} parsed, ${skipped} skipped (unparsable or over 3 MB), ${resolved} resolved`);
+  assert.deepEqual(misses, []);
+  assert.ok(resolved > 0, 'no tracked document resolved to any format');
 });

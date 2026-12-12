@@ -8,17 +8,10 @@
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
 
 <!--
-  open.html — one door for any document of a format in docs/formats.csv.
-
-    #src=owner/repo[@ref]:path      also read from ?src=
-
-  The page reads the file through the viewer's stored token, asks
-  kits/format-id.js what the document says it is, and replaces itself with the
-  page the format's row names: its toss route, else its `opens` page. A link
-  therefore names only the document, never the renderer. What it cannot place
-  it shows: the address, every id the document writes and under which key, and
-  a link to the file in Toss Render. ?use=<ref> pins this page's code and the
-  registry it reads, and travels on to the page it opens.
+  open.html: #src=owner/repo[@ref]:path (or ?src=). Reads the document, finds
+  its row of docs/formats.csv with kits/format-id.js, and replaces itself with
+  that row's page. A document it cannot place is shown with the ids it writes.
+  ?use=<ref> pins the code and the registry. The next page receives it too.
 -->
 <script type="module">
   const q = new URLSearchParams(location.search);
