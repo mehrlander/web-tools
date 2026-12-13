@@ -233,6 +233,10 @@
   // The estate's search calls (trees, file-name index, content index, session grep) with one
   // shared cache, behind the sidebar finder and the Search view.
   await gh.load('kits/estate-search.js');
+  // The views' declarations (window.ViewDeclarations is BOOT's): each view's
+  // search prefix, which the sidebar finder reads (kits/app-views.js).
+  await gh.load('kits/view-declarations.js');
+  await gh.load('kits/app-views.js');
   // Pure alignment assessment behind the Distribution/Repos view (window.PortableAlign).
   await gh.load('kits/portable-align.js');
   // Declared staleness checks, evaluated on sight from a repo's own config.
@@ -2790,6 +2794,22 @@ const LISTS_TAB = /^[a-z0-9][a-z0-9-]{0,80}$/;
 // writes it back as `tab`. Only on ?view=sessions, since another view's
 // `tab` names that view's tab.
 const sessionTabOf = p => p.get('view') === 'sessions' ? p.get('tab') || p.get('lens') || '' : '';
+// The Sessions Table's grain off an address: `edge` (one row per session and
+// branch pair) or the default. Any other value reads as the default.
+const sessionGrainOf = p => p.get('view') === 'sessions' && p.get('grain') === 'edge' ? 'edge' : '';
+// The Sessions Table's branch grain became the Branches view's Table on
+// 2026-12-13 (inquiry sessions-list-table-0pgckp), so an address that asks
+// Sessions for it, under `tab=`, `lens=` or none, opens that Table instead.
+// Rewrites the params in place; parseUrl and the shell's seeds both read
+// through it, so a cold load and a restore land alike.
+const branchGrainRedirect = p => {
+  if (p.get('view') !== 'sessions' || p.get('grain') !== 'branch') return p;
+  p.set('view', 'branches'); p.set('tab', 'table');
+  p.delete('grain'); p.delete('lens');
+  return p;
+};
+// The Branches view's layout off an address: `table`, or Cards by default.
+const branchesTabOf = p => p.get('view') === 'branches' && p.get('tab') === 'table' ? 'table' : '';
 // The open record (docs/APP.md, Addresses): `&item=` on every view that opens
 // one, read here for the view the address names. `legacy` is the key the view
 // stamped before 2026-12-04 (Branches `detail`, Sessions `session`, Calls
@@ -3485,6 +3505,7 @@ function app(){ return {
     this.wireTabDrag();
     this.wireAppPaste();
     this.wireAppTypeahead();
+    this.wireViewRefresh();
     this.guardFocusZoom();
     // PRELOAD THE CLIPBOARD KIT, because the header's Paste button cannot
     // afford to fetch it. Reading the clipboard needs the tap's own user
@@ -6932,6 +6953,8 @@ function app(){ return {
       stamp(p){ if (this.listsTab && this.listsTab !== LISTS_HOME) p.set('tab', this.listsTab); } },
     { key: 'branches', open(u = {}){
         this.detailSpec = u.item || u.detail || ''; this.deckSpec = u.branches || '';
+        // The layout: `&tab=table` is the Table, anything else the Cards.
+        this.branchesTab = u.tab === 'table' ? 'table' : '';
         this.goBranches();
         // As the Sessions row below does for its swiper: the estate opens the
         // named branches once per load, so a restore asks it to read again.
@@ -6947,6 +6970,8 @@ function app(){ return {
         // The set the deck swipes through, when a link named one (&branches=):
         // kept while the deck is open, so a reload reopens the same set.
         if (this.deckSpec) p.set('branches', this.deckSpec);
+        // The Table layout; Cards, the default, stays out of the address.
+        if (this.branchesTab === 'table') p.set('tab', 'table');
         // The window is a reading parameter, so it travels with the link:
         // without it a shared ?view=branches silently lands the reader on a
         // different slice than the one that was being discussed.
@@ -6960,7 +6985,7 @@ function app(){ return {
         // `lens` is the tab's key before 2026-11-20 (sessionTabOf).
         const tab = u.tab || u.lens || '';
         this.sessionTab = tab;
-        this.sessionGrain = u.grain || '';
+        this.sessionGrain = u.grain === 'edge' ? 'edge' : '';
         // `item` is the open session, but on the Repos tab the tab's repo
         // (sessionOf); `session` is the session's key before 2026-12-04.
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
@@ -7340,6 +7365,7 @@ function app(){ return {
     // checkouts, opens the Map's Checkouts tab; its conversations are the
     // Sessions view's Local tab (?view=sessions&tab=local).
     if (p.get('view') === 'compactions') { p.set('view', 'sessions'); p.set('tab', 'compactions'); }
+    branchGrainRedirect(p);
     if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
@@ -7412,6 +7438,10 @@ function app(){ return {
     // switch mints (which starts from an empty base, where ?use= must not
     // survive but this must, or a ref switch would silently reframe the page).
     if (!this.headerOn) p.set('header', '0'); else p.delete('header');
+    // The FAB's standing footer reads ?footer=0 once, at load (fab.js,
+    // fabFooterOn), so it travels as the header's flag does: kept while this
+    // visit's address says so, and carried across the ref switch's empty base.
+    if (new URLSearchParams(location.search).get('footer') === '0') p.set('footer', '0'); else p.delete('footer');
     if (this.sidebarStart && (this.sidebarStart === '1') !== this.defaultSidebarOpen)
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
@@ -7477,9 +7507,15 @@ function app(){ return {
   //
   // Defaults stay OUT of the address (see the stamp below), so a plain
   // ?view=sessions link keeps meaning what it has always meant.
-  sessionTab: sessionTabOf(new URLSearchParams(location.search)),
-  sessionGrain: new URLSearchParams(location.search).get('grain') || '',
+  sessionTab: sessionTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
+  sessionGrain: sessionGrainOf(new URLSearchParams(location.search)),
   sessionReposItem: (p => sessionTabOf(p) === 'repos' ? p.get('item') || '' : '')(new URLSearchParams(location.search)),
+  // The Branches view's layout, held here for the reason sessionTab is.
+  branchesTab: branchesTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
+  goBranchesTab(tab){
+    this.branchesTab = tab === 'table' ? 'table' : '';
+    this.syncUrl();
+  },
   // The Repos tab picked a repo. Browsing (a list tap, a swipe, a step)
   // updates the address in place, so Back leaves the tab in one step;
   // following a link (a companion tapped in the orbit) adds an entry, so Back
@@ -9465,6 +9501,32 @@ function app(){ return {
     } catch {}
   },
 
+  // THE VIEW'S REFRESH, declared (kits/view-declarations.js). The registry
+  // reads which view is on screen from here, the views whose crawl caches the
+  // shell keeps (VIEW_CACHES) declare a re-read of them, and Ctrl or Cmd+R
+  // runs the on-screen view's re-read: a second press within 1.5 s, or Shift
+  // with it, is left to the browser, and a view with no re-read declared never
+  // takes the key. The re-read is confirmCache, one listing of state/ and a
+  // read of any file that moved; the crawl that may write stays a named
+  // control (State's Refresh), never this key. Inquiry refresh-shortcut-k8qopw.
+  wireViewRefresh(){
+    const D = window.ViewDeclarations;
+    if (!D) return;
+    D.current = () => this.view;
+    for (const [view, keys] of Object.entries(this.VIEW_CACHES)) {
+      D.declare(view, { refresh: [{
+        label: 'Re-read the ' + keys.map(k => this.CHECK_LABEL[k] || k).join(', ') + ' cache' + (keys.length > 1 ? 's' : ''),
+        kind: 're-read',
+        run: () => Promise.all(keys.map(k => this.confirmCache(k))),
+        last: () => Math.min(...keys.map(k => this.cacheCheck[k]?.at || 0)),
+      }] });
+    }
+    window.addEventListener('keydown', (e) => {
+      if (window.swipeDeck?.stack?.length || document.querySelector('dialog[open]')) return;
+      D.onKey(e);
+    });
+  },
+
   wireAppTypeahead(){
     window.addEventListener('keydown', (e) => {
       // CTRL OR CMD+F OPENS THE VIEW'S OWN FILTER, where the view has one:
@@ -9688,11 +9750,32 @@ function app(){ return {
   // address that names the app itself is the one answer nobody pasting it wants.
   // The address's `?query` tail rides along as that view's query, which is what
   // carries a deep link like ?data=<table> through to the framed page.
+  // A JSON document of a format in docs/formats.csv opens in that format's
+  // page, framed here, the way pages/open.html sends it (kits/format-id.js).
+  // Any failure returns false, and the address opens as a file.
+  async openFormat(addr){
+    try {
+      if (!window.FormatId) await window.gh.load('kits/format-id.js');
+      const use = new URLSearchParams(location.search).get('use') || 'main';
+      const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);
+      const [text, registry] = await Promise.all([
+        read(addr.repo, addr.ref || 'main', addr.path),
+        read(this.DEFAULT_REPO, use, 'docs/formats.csv'),
+      ]);
+      const hit = window.FormatId.pick(JSON.parse(text), window.Csv.rows(registry));
+      const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr));
+      if (!t) return false;
+      const url = new URL('../' + t, location.href);
+      if (use !== 'main') url.searchParams.set('use', use);
+      return await this.openLinkRoute(this.linkRoute(url.href, 'paste'));
+    } catch (e) { return false; }
+  },
   async openAddress(addr){
     await this.appViewsReady;
     const key = addr.repo + (addr.ref ? '@' + addr.ref : '') + ':' + addr.path;
     const v = this.appViews.find(x => x.key === key);
     if (v) { this.goAppView(addr.query ? { ...v, query: addr.query } : v); return true; }
+    if (/\.(json|surface)$/.test(addr.path) && await this.openFormat(addr)) return true;
     await this.ensureBrowser(addr.repo, addr.ref || undefined);
     if (Alpine.store('browser').repo !== addr.repo) return false;
     this.openFile(addr.path);
