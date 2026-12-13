@@ -330,7 +330,9 @@ test('the two sub-tab encodings, counted', () => {
   // 64 to 73 on 2026-12-13, with one address added: the Branches view took
   // its Table (&tab=table), and the Sessions row now names the eight tabs it
   // had addressed all along.
-  assert.equal(params, 73, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 73 to 74 on 2026-12-13: the Docs view took Default, the portable
+  // default skill as one bundle.
+  assert.equal(params, 74, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
