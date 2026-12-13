@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "bc026044808e97c5102c0576569345cb06db7cf8",
-    "head_sha": "bc026044808e97c5102c0576569345cb06db7cf8",
+    "checkout_sha": "95494e0a4fa65f3929453405d70d2f23e0da556f",
+    "head_sha": "95494e0a4fa65f3929453405d70d2f23e0da556f",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-13T01:43:53.182Z",
+  "finished_at": "2026-12-13T01:45:25.149Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -12074,6 +12074,7 @@
         "lib/kits/repo-mark.js",
         "lib/kits/surface.js",
         "lib/kits/traffic.js",
+        "lib/kits/user-calls.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/estate-ping.test.mjs"
