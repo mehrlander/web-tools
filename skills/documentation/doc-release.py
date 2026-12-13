@@ -16,6 +16,7 @@ script says how to run it.
     doc-release.py grant --to AGENT --ids ID[,ID] --words TEXT --said WHERE_WHEN
                          [--allow released,discarded] [--hours N] [--store D]
     doc-release.py grant show <grant-id> [--store D]
+    doc-release.py grant revoke <grant-id> --by AGENT [--store D]
     doc-release.py decide <id> released|discarded --grant G --by AGENT [--note TEXT] [--store D]
     doc-release.py closure <id_or_draft> <matter> [--json] [--store D]
     doc-release.py patch <id> [--store D]
@@ -863,6 +864,20 @@ def cmd_grant(argv, store_dir):
         if g is None:
             sys.exit(f"doc-release: no grant {argv[3]} on main")
         sys.stdout.write(g)
+        return
+    if len(argv) >= 4 and argv[2] == "revoke":
+        argv, by = UC.flag(argv, "--by")
+        if not by:
+            sys.exit("doc-release: grant revoke <grant-id> --by AGENT")
+        store = ReleaseStore(store_dir)
+        g = json.loads(store.read(f"{GRANT_DIR}/{argv[3]}.json") or "null")
+        if not isinstance(g, dict):
+            sys.exit(f"doc-release: no grant {argv[3]} on main")
+        import datetime
+        g["revoked"] = {"by": by, "at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()}
+        print(store.write(f"{GRANT_DIR}/{g['id']}.json", json.dumps(g, indent=2, ensure_ascii=False) + "\n",
+                          f"doc release grant {g['id']}: revoked by {by}"))
+        print(f"Grant {g['id']} revoked; apply refuses decisions made under it.")
         return
     argv, to = UC.flag(argv, "--to")
     argv, ids = UC.flag(argv, "--ids")

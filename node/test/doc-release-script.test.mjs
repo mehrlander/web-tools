@@ -260,6 +260,15 @@ test('a grant lets its named delegate release or discard the listed releases, an
     const oldId = old.stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
     assert.match(at(['decide', other, 'released', '--grant', oldId, '--by', 'gemini:g1']).stderr, /expired/);
 
+    // A revoked grant is refused, and so is a decision made under it before the revoke.
+    const g3 = at(['grant', '--to', 'gemini:g1', '--ids', other, '--words', 'w', '--said', 's']);
+    const gid3 = g3.stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    assert.equal(at(['decide', other, 'released', '--grant', gid3, '--by', 'gemini:g1']).status, 0);
+    assert.match(at(['grant', 'revoke', gid3]).stderr, /--by AGENT/);
+    assert.equal(at(['grant', 'revoke', gid3, '--by', 'claude:owner']).status, 0);
+    assert.equal(JSON.parse(at(['grant', 'show', gid3]).stdout).revoked.by, 'claude:owner');
+    assert.match(at(['apply', other, '--repo-dir', s.repo]).stderr, /was revoked/);
+
     // A discard needs a reason, and apply then sends the delegate to close.
     const g2 = at(['grant', '--to', 'gemini:g1', '--ids', other, '--words', 'w', '--said', 's']);
     const gid2 = g2.stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
