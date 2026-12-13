@@ -41,13 +41,15 @@ function repo(box, name, files) {
 }
 
 /** o/r as the checkout (its origin path ends o/r.git), and a store o/s beside
- *  it holding `calls` and `answers` ({id: answer line}). */
-function sandbox(calls = [], answers = {}) {
+ *  it holding `calls`, `answers` ({id: answer line}), `releases`, and `decisions`. */
+function sandbox(calls = [], answers = {}, releases = [], decisions = {}) {
   const box = mkdtempSync(join(tmpdir(), 'held-edits-'));
   const work = repo(join(box, 'o'), 'r', { 'README.md': 'x\n', 'docs/guide.md': 'x\n', 'docs/free.md': 'x\n' });
-  const files = { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls' }) };
+  const files = { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }) };
   for (const c of calls) files[`user-calls/${c.id}.json`] = JSON.stringify(c);
   for (const [id, a] of Object.entries(answers)) files[`user-calls/${id}.answers.jsonl`] = JSON.stringify(a) + '\n';
+  for (const rel of releases) files[`doc-releases/${rel.id}.json`] = JSON.stringify(rel);
+  for (const [id, d] of Object.entries(decisions)) files[`doc-releases/${id}.decisions.jsonl`] = JSON.stringify(d) + '\n';
   repo(join(box, 'o'), 's', files);
   const env = { ...ENV, CLAUDE_PROJECT_DIR: work, TMPDIR: box };
   const run = (args, input) => {
@@ -122,5 +124,23 @@ test('the read hook speaks once per document per session, and not on the holding
     assert.equal(s.hook('docs/free.md'), '', 'silent on a document nothing holds');
     s.git('checkout', '-q', '-b', 'docs/docs');
     assert.equal(s.hook('docs/guide.md', 's3'), '', 'silent on the branch that holds it');
+  } finally { s.done(); }
+});
+
+test('a branch-free doc-release surfaces in CLI and read hook, with decision state', () => {
+  const rel = {
+    schema: 'doc-release/1', id: 'rel1-guide', status: 'held',
+    base: 'main', summary: 'Branch-free guide edit', file: 'o/r:docs/guide.md',
+  };
+  const s = sandbox([], {}, [rel], { 'rel1-guide': { answer: 'keep', at: '2026-12-12T08:05:25Z' } });
+  try {
+    const out = s.run(['docs/guide.md']).out;
+    assert.match(out, /rel1-guide \(held, decision "keep" 2026-12-12\)/);
+    assert.match(out, /\?view=docs&item=rel1-guide/);
+    const rows = JSON.parse(s.run(['docs/guide.md', '--json']).out);
+    assert.equal(rows[0].source, 'doc-release');
+    assert.equal(rows[0].branch, 'doc-releases');
+    const hook = s.hook('docs/guide.md');
+    assert.match(hook, /sign-off in doc-releases\/ \(rel1-guide\)/);
   } finally { s.done(); }
 });

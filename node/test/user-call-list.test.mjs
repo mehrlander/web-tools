@@ -16,6 +16,7 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
+const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 const HARNESS = `import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
@@ -90,25 +91,27 @@ function project() {
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'store.git');
   git(tmp, 'clone', '-q', 'store.git', 'store');
   const store = path.join(tmp, 'store');
-  writeFileSync(path.join(store, '.web-tools.json'), '{"user-calls": "user-calls"}\n');
+  writeFileSync(path.join(store, '.web-tools.json'), '{"user-calls": "user-calls", "doc-releases": "doc-releases"}\n');
   mkdirSync(path.join(store, 'user-calls'));
+  mkdirSync(path.join(store, 'doc-releases'));
   writeFileSync(path.join(store, 'user-calls', '.keep'), '');
+  writeFileSync(path.join(store, 'doc-releases', '.keep'), '');
   git(store, 'add', '.');
   git(store, 'commit', '-qm', 'init');
   git(store, 'push', '-q', 'origin', 'main');
   return { dir, store };
 }
-// A documentation call is filed with the critic's runs on it, so each call here carries one passing run.
+// A doc release is held with the critic's runs on it, so each draft here carries one passing run.
 const PASS = { verdict: 'pass', trips: [], clear: ['P01'], candidates: [], preexisting: [],
   report: '**Trips** (added or changed text)\nNone.\n\n**Clear**\nP01.\n\n**Candidates**\n- None worth proposing.\n\nVerdict: PASS' };
-const add = (p, call) => spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(p.store, 'user-calls')],
-  { env: { ...ENV, CLAUDE_PROJECT_DIR: p.dir }, encoding: 'utf8', input: JSON.stringify({ review: { runs: [PASS] }, ...call }) });
+const add = (p, call) => spawnSync('python3', ['-B', RELEASE_SCRIPT, 'hold', '--store', path.join(p.store, 'doc-releases')],
+  { env: { ...ENV, CLAUDE_PROJECT_DIR: p.dir }, encoding: 'utf8', input: JSON.stringify({ summary: call.brief || call.question, review: { runs: [PASS] }, ...call }) });
 
-test("add files a list call only when each edit's entry is in the list at the base, as its from reads", () => {
+test("hold files a list release only when each edit's entry is in the list at the base, as its from reads", () => {
   const p = project();
   const ok = add(p, CALL);
   assert.equal(ok.status, 0, ok.stderr);
-  assert.equal(ok.stdout.trim(), 'user-calls/a710e806-useful-sweep.json');
+  assert.equal(ok.stdout.trim().split('\n')[0], 'doc-releases/a710e806-useful-sweep.json');
   const missing = add(p, { ...CALL, slug: 'useful-missing', edits: [{ ...CALL.edits[1], item: 'no-such-entry' }] });
   assert.notEqual(missing.status, 0);
   assert.match(missing.stderr, /the list holds no entry no-such-entry/);

@@ -452,7 +452,7 @@ def working_branch(cwd="."):
 def git(repo, *args, env=None, inp=None, check=True):
     try:
         r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, input=inp,
-                           encoding="utf-8", timeout=120 if args[0] in ("fetch", "push") else 30,
+                           encoding="utf-8", timeout=120 if args[0] in ("clone", "fetch", "push") else 30,
                            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "Never", **(env or {})})
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"git {args[0]} timed out") from None
@@ -503,31 +503,48 @@ def checkout(registry=REGISTRY):
 
 
 def push(repo, path, body, message, attempts=5):
-    """Commit one new file onto origin/main by git plumbing, so the checkout's own
-    branch and working tree are untouched; a lost race refetches and retries."""
-    for _ in range(attempts):
-        shallow = git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
-        depth = max(50, int(git(repo, "rev-list", "--count", "origin/main").stdout.strip())) if shallow else None
-        git(repo, "fetch", "-q", *([f"--depth={depth}"] if depth else []), "origin", "main")
-        tip = git(repo, "rev-parse", "origin/main").stdout.strip()
-        existing = git(repo, "show", f"{tip}:{path}", check=False)
-        if existing.returncode == 0:
-            if existing.stdout == body:
-                return
-            raise RuntimeError(f"{path} already exists with different content; refusing to replace it")
-        blob = git(repo, "hash-object", "-w", "--stdin", inp=body).stdout.strip()
-        with tempfile.TemporaryDirectory() as tmp:
+    """Commit one new file onto the registry's main by git plumbing, from a
+    one-commit, blobless clone in a temporary directory; a lost race refetches
+    and retries.
+
+    The checkout `repo` names the remote and the committer and is otherwise left
+    alone. Publishing from it once meant fetching main at a depth equal to its
+    own commit count, since `fetch --depth` on a shallow clone also shortens the
+    history every other reader of that checkout relies on; that depth grew with
+    each merge it pulled in (1767, then 17359 commits on 2026-12-12), outran the
+    fetch timeout, and each timeout left .git/shallow.lock behind. The
+    temporary clone costs one commit and its trees, and its locks die with it."""
+    url = git(repo, "remote", "get-url", "origin").stdout.strip()
+    who = {}
+    for key, names in (("user.name", ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME")),
+                       ("user.email", ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"))):
+        v = git(repo, "config", key, check=False).stdout.strip()
+        if v:
+            who.update({n: v for n in names})
+    with tempfile.TemporaryDirectory() as tmp:
+        work = os.path.join(tmp, "registry")
+        git(tmp, "clone", "-q", "--depth=1", "--filter=blob:none", "--no-checkout",
+            "--single-branch", "--branch", "main", url, work)
+        for attempt in range(attempts):
+            if attempt:
+                git(work, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin", "main")
+            tip = git(work, "rev-parse", "origin/main").stdout.strip()
+            if git(work, "ls-tree", "--name-only", tip, "--", path).stdout.strip():
+                if git(work, "show", f"{tip}:{path}").stdout == body:
+                    return
+                raise RuntimeError(f"{path} already exists with different content; refusing to replace it")
+            blob = git(work, "hash-object", "-w", "--stdin", inp=body).stdout.strip()
             env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
-            git(repo, "read-tree", tip, env=env)
-            git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
-            tree = git(repo, "write-tree", env=env).stdout.strip()
-        c = git(repo, "commit-tree", tree, "-p", tip, "-m", message).stdout.strip()
-        result = git(repo, "push", "-q", "origin", f"{c}:refs/heads/main", check=False)
-        if result.returncode == 0:
-            return
-        if not re.search(r"non-fast-forward|fetch first|\[rejected\]|failed to update ref", result.stderr, re.I):
-            raise RuntimeError("git push failed: " + result.stderr.strip())
-        time.sleep(2)
+            git(work, "read-tree", tip, env=env)
+            git(work, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+            tree = git(work, "write-tree", "--missing-ok", env=env).stdout.strip()
+            c = git(work, "commit-tree", tree, "-p", tip, "-m", message, env=who).stdout.strip()
+            result = git(work, "push", "-q", "origin", f"{c}:refs/heads/main", check=False)
+            if result.returncode == 0:
+                return
+            if not re.search(r"non-fast-forward|fetch first|\[rejected\]|failed to update ref", result.stderr, re.I):
+                raise RuntimeError("git push failed: " + result.stderr.strip())
+            time.sleep(2)
     raise RuntimeError("the push to main kept losing the race")
 
 
