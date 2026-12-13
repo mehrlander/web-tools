@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "fbfdb69aa50bf601d364aaf172f9b57192e20ab3",
-    "head_sha": "fbfdb69aa50bf601d364aaf172f9b57192e20ab3",
+    "checkout_sha": "9fae86d13b4d72e75e7e26cda41e0c57c73e24df",
+    "head_sha": "9fae86d13b4d72e75e7e26cda41e0c57c73e24df",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-13T00:15:12.623Z",
+  "finished_at": "2026-12-13T00:30:44.749Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -47516,7 +47516,13 @@
         "userscripts"
       ],
       "missing": [],
-      "opaque": []
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/vanilla-demo.test.mjs",
