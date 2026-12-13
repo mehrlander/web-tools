@@ -2798,6 +2798,22 @@ const LISTS_TAB = /^[a-z0-9][a-z0-9-]{0,80}$/;
 // writes it back as `tab`. Only on ?view=sessions, since another view's
 // `tab` names that view's tab.
 const sessionTabOf = p => p.get('view') === 'sessions' ? p.get('tab') || p.get('lens') || '' : '';
+// The Sessions Table's grain off an address: `edge` (one row per session and
+// branch pair) or the default. Any other value reads as the default.
+const sessionGrainOf = p => p.get('view') === 'sessions' && p.get('grain') === 'edge' ? 'edge' : '';
+// The Sessions Table's branch grain became the Branches view's Table on
+// 2026-12-13 (inquiry sessions-list-table-0pgckp), so an address that asks
+// Sessions for it, under `tab=`, `lens=` or none, opens that Table instead.
+// Rewrites the params in place; parseUrl and the shell's seeds both read
+// through it, so a cold load and a restore land alike.
+const branchGrainRedirect = p => {
+  if (p.get('view') !== 'sessions' || p.get('grain') !== 'branch') return p;
+  p.set('view', 'branches'); p.set('tab', 'table');
+  p.delete('grain'); p.delete('lens');
+  return p;
+};
+// The Branches view's layout off an address: `table`, or Cards by default.
+const branchesTabOf = p => p.get('view') === 'branches' && p.get('tab') === 'table' ? 'table' : '';
 // The open record (docs/APP.md, Addresses): `&item=` on every view that opens
 // one, read here for the view the address names. `legacy` is the key the view
 // stamped before 2026-12-04 (Branches `detail`, Sessions `session`, Calls
@@ -6937,6 +6953,8 @@ function app(){ return {
       stamp(p){ if (this.listsTab && this.listsTab !== LISTS_HOME) p.set('tab', this.listsTab); } },
     { key: 'branches', open(u = {}){
         this.detailSpec = u.item || u.detail || ''; this.deckSpec = u.branches || '';
+        // The layout: `&tab=table` is the Table, anything else the Cards.
+        this.branchesTab = u.tab === 'table' ? 'table' : '';
         this.goBranches();
         // As the Sessions row below does for its swiper: the estate opens the
         // named branches once per load, so a restore asks it to read again.
@@ -6952,6 +6970,8 @@ function app(){ return {
         // The set the deck swipes through, when a link named one (&branches=):
         // kept while the deck is open, so a reload reopens the same set.
         if (this.deckSpec) p.set('branches', this.deckSpec);
+        // The Table layout; Cards, the default, stays out of the address.
+        if (this.branchesTab === 'table') p.set('tab', 'table');
         // The window is a reading parameter, so it travels with the link:
         // without it a shared ?view=branches silently lands the reader on a
         // different slice than the one that was being discussed.
@@ -6965,7 +6985,7 @@ function app(){ return {
         // `lens` is the tab's key before 2026-11-20 (sessionTabOf).
         const tab = u.tab || u.lens || '';
         this.sessionTab = tab;
-        this.sessionGrain = u.grain || '';
+        this.sessionGrain = u.grain === 'edge' ? 'edge' : '';
         // `item` is the open session, but on the Repos tab the tab's repo
         // (sessionOf); `session` is the session's key before 2026-12-04.
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
@@ -7344,6 +7364,7 @@ function app(){ return {
     // checkouts, opens the Map's Checkouts tab; its conversations are the
     // Sessions view's Local tab (?view=sessions&tab=local).
     if (p.get('view') === 'compactions') { p.set('view', 'sessions'); p.set('tab', 'compactions'); }
+    branchGrainRedirect(p);
     if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
@@ -7485,9 +7506,15 @@ function app(){ return {
   //
   // Defaults stay OUT of the address (see the stamp below), so a plain
   // ?view=sessions link keeps meaning what it has always meant.
-  sessionTab: sessionTabOf(new URLSearchParams(location.search)),
-  sessionGrain: new URLSearchParams(location.search).get('grain') || '',
+  sessionTab: sessionTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
+  sessionGrain: sessionGrainOf(new URLSearchParams(location.search)),
   sessionReposItem: (p => sessionTabOf(p) === 'repos' ? p.get('item') || '' : '')(new URLSearchParams(location.search)),
+  // The Branches view's layout, held here for the reason sessionTab is.
+  branchesTab: branchesTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
+  goBranchesTab(tab){
+    this.branchesTab = tab === 'table' ? 'table' : '';
+    this.syncUrl();
+  },
   // The Repos tab picked a repo. Browsing (a list tap, a swipe, a step)
   // updates the address in place, so Back leaves the tab in one step;
   // following a link (a companion tapped in the orbit) adds an entry, so Back

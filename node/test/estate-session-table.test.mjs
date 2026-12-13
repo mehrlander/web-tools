@@ -16,6 +16,10 @@
 // A browser is out of reach in this suite (node --test over jsdom, no layout),
 // so mountTable is deliberately not exercised.
 //
+// The branch grain is the Branches view's Table since 2026-12-13 (inquiry
+// sessions-list-table-0pgckp). One Tabulator serves both views, so its tests
+// stay here, reached by putting the pane on Branches (useGrain below).
+//
 // SCOPE IS THE ONLY CHIP THE TABLE OBEYS. Repo and state moved into columns
 // when the tab moved to Tabulator, and their chip rows are hidden under it, so
 // a grain reading them anyway would be a filter with no control on screen.
@@ -76,12 +80,16 @@ const Alpine = await startAlpine(window, [
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
+// Which table stands follows the view: Branches draws the branch grain, and
+// Sessions the session or pair grain its control names.
+// The view is the shell's (estate's `tab` reads window.__app.view).
+const useGrain = (g) => {
+  if (g === 'branch') { window.__app.view = 'branches'; data.branchScope = 'all'; }
+  else { window.__app.view = 'sessions'; data.sessionGrain = g; }
+};
 
-test('Discussion controls follow record grains without changing the selected mode', () => {
+test('Discussion controls follow both of the Sessions Table\'s grains', () => {
   data.sessionTab = 'table';
-  data.sessionGrain = 'branch';
-  assert.equal(data.sessionDiscussionTab, false);
-  assert.equal(data.sessionGrain, 'branch');
   data.sessionGrain = 'edge';
   assert.equal(data.sessionDiscussionTab, true);
   data.sessionGrain = 'session';
@@ -170,11 +178,11 @@ test('the count names its unit, because a pair count read as a session count is 
   data.sessionGrain = 'edge';
   assert.equal(data.tableCount, '3 pairs');
   // Every unit's plural is declared, because unit + 's' shipped "149 branchs".
-  data.sessionGrain = 'branch';
+  useGrain('branch');
   assert.equal(data.tableCount, '1 branch');
   assert.match(data.GRAINS.map(g => g.units).join(' '), /branches/);
   // A narrowed table says how many of how many, in the same unit.
-  data.sessionGrain = 'edge';
+  useGrain('edge');
   data.tabulator = {};
   data.tableShown = 1;
   assert.equal(data.tableCount, '1 of 3 pairs');
@@ -191,11 +199,11 @@ test('reading the column set does not seed the store, because the getter runs du
 
 test('every column carries a filter, which is the reason this tab is a library', () => {
   for (const g of ['session', 'branch', 'edge']) {
-    data.sessionGrain = g;
+    useGrain(g);
     for (const c of data.tableColumns)
       assert.ok(c.headerFilter, g + ': ' + c.field + ' has no header filter');
   }
-  data.sessionGrain = 'session';
+  useGrain('session');
   // A count filters as a THRESHOLD: "failures over ten" is the question, and an
   // exact match would answer a different one.
   const failed = data.tableColumns.find(c => c.field === 'failures');
@@ -256,8 +264,8 @@ test('a column set survives a trip through another grain', () => {
   data.sessionGrain = 'session';
   data.toggleCol('files');
   assert.ok(data.tableCols.includes('files'), 'files is off by default, so a toggle turns it on');
-  data.sessionGrain = 'branch';
-  data.sessionGrain = 'session';
+  useGrain('branch');
+  useGrain('session');
   assert.ok(data.tableCols.includes('files'), 'remembered per grain, not reseeded');
 });
 
@@ -325,7 +333,23 @@ test('the table host carries the data effect, which is what lets the mount effec
   // arrival, because syncTableData would then have no caller.
   const host = window.document.querySelector('[x-ref="tableHost"]');
   assert.ok(host, 'the host is in the template');
-  assert.equal(host.getAttribute('x-effect'), 'syncTableData()');
+  assert.equal(host.getAttribute('x-effect'), "syncTableData('sessions')");
+  const branchHost = window.document.querySelector('[x-ref="branchTableHost"]');
+  assert.ok(branchHost, 'the Branches view hosts the branch grain');
+  assert.equal(branchHost.getAttribute('x-effect'), "syncTableData('branches')");
+});
+
+test('a host feeds the table only while its own view shows it', () => {
+  const fed = [];
+  data.tabulator = { replaceData(rows){ fed.push(rows); return Promise.resolve(); }, getDataCount(){ return 0; } };
+  useGrain('session');
+  data._tableGrain = 'session';
+  data.syncTableData('branches');
+  assert.equal(fed.length, 0, 'the hidden Branches host is silent');
+  data.syncTableData('sessions');
+  assert.equal(fed.length, 1);
+  data.tabulator = null;
+  data._tableGrain = '';
 });
 
 // ── The mobile pass: what a phone reads, and what it costs ─────────────────
@@ -507,7 +531,7 @@ test('Last reads m/dd, and typing what you see still filters', () => {
 });
 
 test('Repos is second, and the two dates are adjacent and in time order', () => {
-  const open = (g) => { data.sessionGrain = g; return data.tableColumns.filter(c => c.dflt).map(c => c.field); };
+  const open = (g) => { useGrain(g); return data.tableColumns.filter(c => c.dflt).map(c => c.field); };
   // Repos precedes the name because which repos a session touched narrows a row
   // faster than its title does: four glyphs against a sentence.
   for (const [grain, repoField] of [['session', 'repos'], ['edge', 'repo']]) {
@@ -527,7 +551,7 @@ test('Repos is second, and the two dates are adjacent and in time order', () => 
     assert.ok(f > -1 && l > -1, grain + ': both dates are opened on');
     assert.equal(l - f, 1, grain + ': First immediately precedes Last');
   }
-  data.sessionGrain = 'session';
+  useGrain('session');
 });
 
 test('First is the session\'s own start, and falls back the opposite way to Last', () => {
@@ -564,11 +588,48 @@ test('the last column cannot be turned off', () => {
   assert.equal(data.tableCols.length, 1, 'a table with no columns has no way back');
 });
 
-test('the branch grain answers the scope off the branch\'s own clock', () => {
-  data.sessionGrain = 'branch';
+test('the branch grain is the Branches view\'s Table, over that view\'s own rows', () => {
+  useGrain('branch');
+  assert.equal(data.tableGrain, 'branch');
+  assert.deepEqual(data.grainRows.map(r => r.name), data.openRows.map(r => r.name),
+    'the rows the cards draw');
+  // The Sessions scope windows no longer reach it; the view's own chips do.
   data.sessionScope = 'day';
-  assert.equal(data.grainRows.length, 1, 'the branch committed yesterday');
+  const n = data.grainRows.length;
   data.sessionScope = 'all';
+  assert.equal(data.grainRows.length, n, 'a Sessions scope is not a Branches filter');
+  data.branchScope = 'abandoned';
+  assert.equal(data.grainRows.length, data.openRows.length);
+  assert.equal(data.grainRows.length, 0, 'the scope chip narrows the table as it narrows the cards');
+  data.branchScope = 'all';
+  // The Sessions Table offers only its two grains.
+  assert.equal(data.SESSION_GRAINS.map(g => g.key).join(), 'session,edge');
+  useGrain('session');
+  assert.equal(data.tableGrain, 'session');
+});
+
+test('the Branches layout follows the shell, and a tap on its row swipes the table\'s order', () => {
+  const shell = window.__app;
+  shell.branchesTab = '';
+  shell.goBranchesTab = function (t){ this.branchesTab = t || ''; };
+  data.setBranchLayout('table');
+  assert.equal(data.branchTab, 'table');
+  assert.equal(shell.branchesTab, 'table');
+  data.setBranchLayout('cards');
+  assert.equal(shell.branchesTab, '');
+  useGrain('branch');
+  const opened = [];
+  const was = data.openBranchDetail;
+  data.openBranchDetail = (row, siblings) => opened.push([row, siblings]);
+  const row = data.grainRows[0];
+  data.tabulator = { getData: () => [row] };
+  data.openTableRow(row);
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0][0], row._row);
+  assert.deepEqual(opened[0][1], [row._row], 'the deck swipes the rows the table shows');
+  data.tabulator = null;
+  data.openBranchDetail = was;
+  useGrain('session');
 });
 
 // A session another Claude session launched carries the robot after its name,
