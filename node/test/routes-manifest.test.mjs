@@ -211,10 +211,21 @@ test('every showing mechanism names subject types that exist', () => {
       assert.ok(subjectKeys.has(t), `${m.key}: subject "${t}" is not a row of docs/subjects.csv`);
 });
 
+// kits/authored-tip.js carries the label and icon columns into the tip on an
+// authored label (the kind line), for the same reason SUBJECT_ICON does.
+test('the authored-label tip kinds are the subjects table, verbatim', () => {
+  const src = readFileSync(path.join(repoRoot, 'lib/kits/authored-tip.js'), 'utf8');
+  const block = src.match(/const KIND = \{([\s\S]*?)\};/);
+  assert.ok(block, 'KIND literal not found in lib/kits/authored-tip.js');
+  const kinds = Object.fromEntries([...block[1].matchAll(/'?([\w-]+)'?:\s*\['([^']+)',\s*'([^']+)'\]/g)].map(m => [m[1], m[2] + ' ' + m[3]]));
+  const fromTable = Object.fromEntries(manifest.subjects.map(t => [t.key, t.label + ' ' + t.icon]));
+  assert.deepEqual(kinds, fromTable, 'authored-tip.js KIND and docs/subjects.csv label/icon have drifted; the CSV is the owner');
+});
+
 test('the FAB glyph literal and the repo-view list are the registries, verbatim', () => {
   const block = fabSrc.match(/const SUBJECT_ICON = \{([\s\S]*?)\};/);
   assert.ok(block, 'SUBJECT_ICON literal not found in lib/alpineComponents/fab.js');
-  const icons = Object.fromEntries([...block[1].matchAll(/(\w+):\s*'([^']+)'/g)].map(m => [m[1], m[2]]));
+  const icons = Object.fromEntries([...block[1].matchAll(/'?([\w-]+)'?:\s*'([^']+)'/g)].map(m => [m[1], m[2]]));
   const fromTable = Object.fromEntries(manifest.subjects.map(t => [t.key, t.icon]));
   assert.deepEqual(icons, fromTable, 'fab.js SUBJECT_ICON and docs/subjects.csv icon have drifted; the CSV is the owner');
 
