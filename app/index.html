@@ -9710,11 +9710,32 @@ function app(){ return {
   // address that names the app itself is the one answer nobody pasting it wants.
   // The address's `?query` tail rides along as that view's query, which is what
   // carries a deep link like ?data=<table> through to the framed page.
+  // A JSON document of a format in docs/formats.csv opens in that format's
+  // page, framed here, the way pages/open.html sends it (kits/format-id.js).
+  // Any failure returns false, and the address opens as a file.
+  async openFormat(addr){
+    try {
+      if (!window.FormatId) await window.gh.load('kits/format-id.js');
+      const use = new URLSearchParams(location.search).get('use') || 'main';
+      const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);
+      const [text, registry] = await Promise.all([
+        read(addr.repo, addr.ref || 'main', addr.path),
+        read(this.DEFAULT_REPO, use, 'docs/formats.csv'),
+      ]);
+      const hit = window.FormatId.pick(JSON.parse(text), window.Csv.rows(registry));
+      const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr));
+      if (!t) return false;
+      const url = new URL('../' + t, location.href);
+      if (use !== 'main') url.searchParams.set('use', use);
+      return await this.openLinkRoute(this.linkRoute(url.href, 'paste'));
+    } catch (e) { return false; }
+  },
   async openAddress(addr){
     await this.appViewsReady;
     const key = addr.repo + (addr.ref ? '@' + addr.ref : '') + ':' + addr.path;
     const v = this.appViews.find(x => x.key === key);
     if (v) { this.goAppView(addr.query ? { ...v, query: addr.query } : v); return true; }
+    if (/\.(json|surface)$/.test(addr.path) && await this.openFormat(addr)) return true;
     await this.ensureBrowser(addr.repo, addr.ref || undefined);
     if (Alpine.store('browser').repo !== addr.repo) return false;
     this.openFile(addr.path);

@@ -12,7 +12,7 @@ import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
-  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/authored-tip.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 test('the Topics page draws marks, one-line rows, short ages, grouped quotes and icon links', async () => {
@@ -25,7 +25,7 @@ test('the Topics page draws marks, one-line rows, short ages, grouped quotes and
   try {
     const q = 'catch process faults in testing, not clutter the UI with flags';
     const at = new Date(Date.now() - 5 * 60000).toISOString();
-    d.topicSessions = [{ short: 'aaaaaaaa', title: 'A session', at, state: { line: '🟡 Pending: a check' },
+    d.topicSessions = [{ short: 'aaaaaaaa', title: 'A session', at, lastAt: at, path: 'sessions/topics/2026/12/2026-12-12-aaaaaaaa.json', state: { line: '🟡 Pending: a check' },
       waiting: [{ topic: 'Floor panel', waitsOn: 'owner', waiting: 'the owner\'s review of the open pull request and its user call, which is long' },
                 { topic: 'Crawl', waitsOn: 'external', waiting: 'a host' }, { topic: 'Build', waitsOn: 'session', waiting: 'a rebuild' }],
       headlines: [{ turn: 2, headline: 'A headline' }] }];
@@ -54,6 +54,19 @@ test('the Topics page draws marks, one-line rows, short ages, grouped quotes and
     assert.equal(page.textContent.split(q).length - 1, 1, 'the quote appears once');
     for (const st of groups[0].querySelectorAll('[data-fab-topic-stance] > span')) assert.match(st.className, /\btruncate\b/);
     assert.ok(groups[0].querySelector('[data-fab-topic-session-link] i.ph'), 'the session link is an icon');
+    // The authored labels (2026-12-13, call 071df7ff-authored-categories-plan):
+    // the kind leads each tip, then the author, the companion and the time.
+    const title = page.querySelector('[data-fab-topic-title]');
+    assert.equal(title.dataset.titleTipLead, 'Session', 'the title names its kind');
+    assert.match(title.dataset.titleTipLeadIcon, /ph-chats/);
+    assert.match(title.dataset.titleTip, /^Title written by the Gemini daemon · from sessions\/topics\/2026\/12\/2026-12-12-aaaaaaaa\.json on background · summarized \d{4}-\d{2}-\d{2} \d{2}:\d{2}Z$/);
+    const times = page.querySelector('[data-fab-topic-times]');
+    assert.match(times.textContent.replace(/\s+/g, ' '), /active 5m.*summarized 5m/, 'last activity and summary time, each labelled');
+    assert.equal(page.querySelector('[data-fab-topic-headline]').dataset.titleTipLead, 'Turn');
+    assert.equal(page.querySelector('[data-fab-topic-name]').dataset.titleTipLead, 'Topic');
+    assert.match(page.querySelector('[data-fab-topic-about]').dataset.titleTip, /written by the Gemini flag step/);
+    assert.equal(d._byLastActivity([{ short: 'a', at: '2026-12-12', lastAt: '2026-12-10' }, { short: 'b', at: '2026-12-11' }]).map(x => x.short).join(),
+      'b,a', 'newest first by last activity, else by summary time');
     assert.match(page.className, /md:overflow-hidden/);
     for (const sec of page.querySelectorAll('section')) assert.match(sec.className, /md:overflow-y-auto/, 'each column scrolls on its own');
   } finally { host.remove(); }
