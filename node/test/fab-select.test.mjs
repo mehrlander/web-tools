@@ -312,7 +312,7 @@ test('leaving the Notes tab before saving selects the passage again, and keeps w
 
 test('About\'s Write button opens the composer on the page, and Ctrl or Cmd Enter saves', async () => {
   d.toggle();
-  d.setTab('about');
+  d.setTab('render');
   await tick(3);
   host.querySelector('[data-fab-about-write]').click();
   await tick(3);
