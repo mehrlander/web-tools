@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "9fae86d13b4d72e75e7e26cda41e0c57c73e24df",
-    "head_sha": "9fae86d13b4d72e75e7e26cda41e0c57c73e24df",
+    "checkout_sha": "84658e07fbddec4545d3a60142de274e5f8c3a49",
+    "head_sha": "84658e07fbddec4545d3a60142de274e5f8c3a49",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-13T00:30:44.749Z",
+  "finished_at": "2026-12-13T00:56:58.461Z",
   "tests": [
     {
       "path": "node/test/acronym-hint.test.mjs",
@@ -6217,6 +6217,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -8375,6 +8376,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -15459,6 +15461,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -21263,6 +21266,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -24768,6 +24772,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -27372,6 +27377,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -28980,6 +28986,29 @@
       "directories": [],
       "missing": [],
       "opaque": []
+    },
+    {
+      "path": "node/test/pill-drag.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "lib/gh-api.js",
+        "lib/kits/pill-drag.js",
+        "lib/kits/traffic.js",
+        "node/repo-root.mjs",
+        "node/test/bootstrap.mjs",
+        "node/test/pill-drag.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [],
+      "module_misses": [
+        {
+          "specifier": "canvas",
+          "parent": "node_modules/jsdom/lib/jsdom/utils.js"
+        }
+      ]
     },
     {
       "path": "node/test/pivot.test.mjs",
@@ -31097,6 +31126,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -33748,6 +33778,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -35776,6 +35807,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -39868,6 +39900,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -42894,6 +42927,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
@@ -44624,6 +44658,7 @@
         "node/test/peek.test.mjs",
         "node/test/peeves-registry.test.mjs",
         "node/test/persistence.test.mjs",
+        "node/test/pill-drag.test.mjs",
         "node/test/pivot.test.mjs",
         "node/test/playground-pass.mjs",
         "node/test/plugin-setup-hooks.test.mjs",
