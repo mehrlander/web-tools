@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "292bcb0c573a2fee193779a28f0e70e1b3e9c9dd",
-    "head_sha": "292bcb0c573a2fee193779a28f0e70e1b3e9c9dd",
+    "checkout_sha": "1a486b89f5b9534bc36fb95ef54de0750ac0c064",
+    "head_sha": "1a486b89f5b9534bc36fb95ef54de0750ac0c064",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-13T01:32:03.794Z",
+  "finished_at": "2026-12-13T01:33:38.231Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -9557,6 +9557,7 @@
         "lib/gh-api.js",
         "lib/kits/doc-releases.js",
         "lib/kits/traffic.js",
+        "lib/kits/user-calls.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/doc-releases-kit.test.mjs"
