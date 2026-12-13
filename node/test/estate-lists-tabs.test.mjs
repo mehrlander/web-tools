@@ -176,3 +176,12 @@ test('the key is a slug, and a bare goLists keeps the open list', () => {
   for (const bad of ['', 'Snag', '../x', 'a b', '-lead']) assert.ok(!re.test(bad), JSON.stringify(bad));
   assert.match(shell, /goLists\(tab\)\{\n\s+if \(tab !== undefined\) this\.listsTab = LISTS_TAB\.test\(tab\) \? tab : LISTS_HOME;/);
 });
+
+test('a link by a renamed list\'s old file name opens it, by its header\'s formerly', async () => {
+  await seed({ 'lists/invocations.json': json({ title: 'Invocations', formerly: ['lists/acronyms.json'], items: [] }) });
+  window.__app.listsTab = 'acronyms';
+  assert.equal(data.listOpen, 'invocations');
+  assert.equal(data.createdList.title, 'Invocations');
+  window.__app.listsTab = 'nope';
+  assert.equal(data.listOpen, 'to-do', 'a key no list ever had still opens To-do');
+});
