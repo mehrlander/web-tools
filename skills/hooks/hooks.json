@@ -371,7 +371,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/acronym-hint.py\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/invocation.py\"",
             "timeout": 5
           }
         ]
