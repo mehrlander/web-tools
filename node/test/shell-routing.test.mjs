@@ -273,9 +273,9 @@ test('?view=local opens the Map\'s Checkouts tab', () => {
 // The Sessions Table's branch grain became the Branches view's Table on
 // 2026-12-13 (inquiry sessions-list-table-0pgckp). Every spelling of the old
 // address opens that Table, and is stamped as it.
-for (const search of ['?view=sessions&grain=branch', '?view=sessions&tab=table&grain=branch',
-                      '?view=sessions&lens=table&grain=branch', '?view=sessions&tab=list&grain=branch']) {
-  test(search + ' opens the Branches view\'s Table', () => {
+test('every spelling of ?view=sessions&grain=branch opens the Branches view\'s Table', () => {
+  for (const search of ['?view=sessions&grain=branch', '?view=sessions&tab=table&grain=branch',
+                        '?view=sessions&lens=table&grain=branch', '?view=sessions&tab=list&grain=branch']) {
     const { shell: s } = makeShell({ search, browserStore: { repo: '' } });
     s.syncUrl = () => {}; s.ensureFresh = () => {};
     assert.equal(s.branchesTab, 'table', 'the cold-load seed agrees with the route');
@@ -291,8 +291,8 @@ for (const search of ['?view=sessions&grain=branch', '?view=sessions&tab=table&g
     assert.equal(p.get('tab'), 'table');
     assert.equal(p.get('grain'), null);
     assert.equal(p.get('lens'), null);
-  });
-}
+  }
+});
 
 test('the Sessions Table keeps its pair grain and folds any other to the default', () => {
   for (const [search, want] of [['?view=sessions&tab=table&grain=edge', 'edge'],
