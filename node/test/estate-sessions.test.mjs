@@ -1949,9 +1949,9 @@ test('the launched filter shows only them or leaves them out, on every tab', asy
     // The Table at the session grain is built off the same rows.
     data.sessionTab = 'table';
     assert.deepEqual(plain(data.grainRows.map(r => r.id).sort()), ['own00001', 'own00002']);
-    // At the branch grain the rows are branches, so the chips stand down.
-    data.sessionGrain = 'branch';
-    assert.equal(data.showLaunchedChips, false);
+    // And at the pair grain, whose rows are sessions too, the chips stay.
+    data.sessionGrain = 'edge';
+    assert.equal(data.showLaunchedChips, true);
     data.sessionGrain = 'session';
 
     data.sessionLaunched = '';
