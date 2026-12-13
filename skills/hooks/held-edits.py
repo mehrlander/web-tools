@@ -9,14 +9,13 @@ editing it sees the wording that waits on the owner's sign-off.
                                         once per document per session, when another
                                         branch holds edits to the document
 
-A HELD EDIT is an edit to a document that sits on a branch, normally a
-docs/<folder> staging branch, while an open documentation user call
-asks the owner to approve its wording (skills/documentation/SKILL.md, Review). The
-calls are the source: each names the document on its branch as `file`,
-owner/repo@branch:path. They are read as doc-route.py beside this file reads
-them, from the user-call store checkout's origin/main, with no network read. A
-branch that changes a document without an open call is not listed; doc-route.py
-reports those to an edit.
+A HELD EDIT is a documentation proposal stored as a branch-free `doc-release/1`
+record in `doc-releases/` (skills/documentation/SKILL.md, Review) or, during
+transition, a legacy open documentation user call naming `owner/repo@branch:path`.
+They are read as doc-route.py beside this file reads them, from the store
+checkout's origin/main, with no network read. A branch that changes a document
+without a held release or open call is not listed; doc-route.py reports those
+to an edit.
 
 Held wording is a proposal, not adopted: main does not carry it, and the owner
 may still revise or refuse it. It is worth reading before editing or relying on

@@ -272,7 +272,7 @@ def check(owner, repo, number, message):
            "Cite the approval for each, by any one of:",
            "  - a trailer in the merge's commit message, or in a commit on the branch: "
            "Doc-change-approved: \"<the owner's words>\" -> <path>",
-           f"  - a closed documentation user call that approves the file on {branch} (user-call.py close <id> <answer>)",
+           f"  - a released doc-release record (doc-release.py close <id> released) or legacy closed documentation call approving {branch}",
            f"Ask plainly and quote whatever the owner answers ({REVIEW}).", ""]
     co = dr.Checkout(root) if root else None
     for p in missing:
