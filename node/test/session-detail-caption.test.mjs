@@ -663,3 +663,70 @@ test('✍️ counts branch-free doc-releases in archive/doc-releases and surface
     assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
   } finally { s.done(); }
 });
+
+test('a prompt shows the notes addressed to the session, by its short, its cloud short or its program, once each', () => {
+  const s = scratch();
+  try {
+    const entries = [typed('one'), reply(50_000)];
+    const arch = path.join(s.root, 'archive');
+    mkdirSync(path.join(arch, 'notes'), { recursive: true });
+    const g = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, ...args], { env: ENV });
+    g('init', '-q', '-b', 'main');
+    const notes = [];
+    const publish = (...more) => {
+      notes.push(...more);
+      writeFileSync(path.join(arch, 'notes', 'notes.jsonl'), notes.map((n) => JSON.stringify(n)).join('\n') + '\n');
+      g('add', '.');
+      g('commit', '-q', '-m', 'notes');
+      g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    };
+    const note = (id, to, more = {}) => ({ id, at: ago(HOUR), author: 'codex', about: 'acme/app:docs/x.md', text: `Text of ${id}.`, to, ...more });
+    publish(
+      note('nshort', ['claude:f701fa79']),
+      note('ncloud', ['claude:01AbcDef'], { author: 'owner' }),
+      note('nprogram', ['testing', 'owner']),
+      note('nmine', ['claude:f701fa79'], { author: 'claude:f701fa79' }),
+      note('nbranch', ['claude:f701fa79'], { author: 'claude/fix-f701fa79' }),
+      note('nother', ['codex', 'content']),
+      note('nold', ['claude:f701fa79'], { at: ago(40 * 24 * HOUR) }),
+      note('nlong', ['testing'], { text: 'word '.repeat(100) }),
+      { id: 'nplain', at: ago(HOUR), author: 'codex', about: 'acme/app', text: 'No readers.' },
+    );
+    writeFileSync(path.join(s.dir, 'programs.json'), JSON.stringify({ programs: [SESSIONS,
+      { name: 'testing', session: 'session_01AbcDefGhiJkl' }, { name: 'content', session: 'session_01Zzz' }] }));
+    const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01AbcDefGhiJkl' };
+    const context = (prompt) => JSON.parse(s.run(entries, { prompt }, env)).hookSpecificOutput.additionalContext;
+    const lines = context('p0').split('\n');
+    assert.equal(lines[1], CLOSE);
+    const shown = lines[2];
+    assert.ok(shown.startsWith('Notes addressed to you (claude:f701fa79, claude:01AbcDef, testing) that you have not seen: '), shown);
+    assert.deepEqual([...shown.matchAll(/(n[a-z]+) from /g)].map((m) => m[1]), ['nshort', 'ncloud', 'nprogram', 'nlong']);
+    assert.match(shown, /nshort from codex about acme\/app:docs\/x\.md: "Text of nshort\." \(python3 \S+note\.py show nshort\)/);
+    const long = /nlong from codex about \S+: "([^"]*)"/.exec(shown)[1];
+    assert.ok(long.endsWith('…') && [...long].length === 280, long);
+    assert.ok(!/nmine|nbranch|nother|nold|nplain/.test(shown), 'its own notes, other readers, old notes and plain notes are passed over');
+
+    assert.equal(context('p1').split('\n').length, 2, 'a note is shown once');
+    publish(note('nnew', ['claude:f701fa79']));
+    const again = context('p2').split('\n');
+    assert.deepEqual([...again[2].matchAll(/(n[a-z]+) from /g)].map((m) => m[1]), ['nnew']);
+  } finally { s.done(); }
+});
+
+test('more addressed notes than a prompt shows end on the command that lists them', () => {
+  const s = scratch();
+  try {
+    const arch = path.join(s.root, 'archive');
+    mkdirSync(path.join(arch, 'notes'), { recursive: true });
+    const g = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, ...args], { env: ENV });
+    g('init', '-q', '-b', 'main');
+    writeFileSync(path.join(arch, 'notes', 'notes.jsonl'), Array.from({ length: 7 }, (_, i) => JSON.stringify(
+      { id: `n${i}aaaaaaaa`, at: ago((10 - i) * MIN), author: 'owner', about: 'acme/app', text: `T${i}`, to: ['claude:f701fa79'] })).join('\n') + '\n');
+    g('add', '.');
+    g('commit', '-q', '-m', 'notes');
+    g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const shown = JSON.parse(s.run([typed('one'), reply(50_000)], { prompt: 'p' })).hookSpecificOutput.additionalContext.split('\n')[2];
+    assert.equal([...shown.matchAll(/ from owner /g)].length, 5);
+    assert.match(shown, /\. 2 more: python3 \S+note\.py to claude:f701fa79\.$/);
+  } finally { s.done(); }
+});
