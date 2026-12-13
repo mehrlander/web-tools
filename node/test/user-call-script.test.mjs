@@ -301,6 +301,13 @@ test('add refuses a merge call before looking for a store', () => {
   assert.match(r.stderr, /a merge is not a call/);
 });
 
+test('add refuses a documentation call before looking for a store', () => {
+  const r = spawnSync('python3', ['-B', SCRIPT, 'add', '--store', path.join(tmpdir(), 'no-such-store')],
+    { encoding: 'utf8', input: JSON.stringify(DOC) });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /a documentation change is not a user call/);
+});
+
 test('add writes the call to main, whatever branch the checkout is on, and leaves the working tree alone', () => {
   const dir = store();
   // FULL's task wait is a call from before tasks were retired; a new call

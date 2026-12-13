@@ -81,13 +81,7 @@ The browser button opens Web Tools, or the selected Companion page at the config
 
 ## Reading activity
 
-Local activity updates every two seconds. Remote activity fetches run separately
-every five seconds, so a slow network request does not stall local sessions.
-Cloud session records synchronize every thirty seconds.
-App process detection runs every ten seconds. Updates preserve selected errands
-and scroll position. The status stays steady during background polling; a thin
-loading indicator appears only for a slow initial load or Web Tools navigation.
-Hover over Live to see scan and synchronization timings.
+Local activity updates every two seconds. Errands and cloud session records fetch separately every thirty seconds, so a slow network request does not stall local sessions. App process detection runs every ten seconds. Updates preserve selected errands and scroll position. The status stays steady during background polling; a thin loading indicator appears only for a slow initial load or Web Tools navigation. Hover over Live to see scan and synchronization timings.
 
 ## Private phone view
 
@@ -332,18 +326,7 @@ A tool event can report an ongoing turn when the store is attached after its
 first prompt; the hook recovers prompt text from a bounded transcript tail when
 available. An old record alone never establishes working status.
 
-Signals live on the private `background` branch at
-`sessions/activity/YYYY-MM-DD/<short>.json`, with schema version 1, provider,
-location, session URL, state, start/update times, title, last tool name, prompt
-(up to 2,000 characters) and response (up to 4,000 characters). Raw tool inputs,
-paths and API error bodies are omitted. A later timestamp wins if concurrent
-publishers race; failed pushes retry three times without interrupting Claude.
-The existing recorder remains the owner of full transcripts. The reader takes
-up to 256 signal files from the last two UTC dates and expires signals after a day.
-These signals synchronize with errands every five seconds. An unfinished turn
-with no report for three minutes becomes quiet; a response or failure ends its
-working state. Published topic checkpoints keep their separate provenance and time.
-Tool heartbeats update live activity without creating a new change record.
+Signals live on the private `background` branch at `sessions/activity/YYYY-MM-DD/<short>.json`, with schema version 1, provider, location, session URL, state, start/update times, title, last tool name, prompt (up to 2,000 characters) and response (up to 4,000 characters). Raw tool inputs, paths and API error bodies are omitted. A later timestamp wins if concurrent publishers race; failed pushes retry three times without interrupting Claude. The existing recorder remains the owner of full transcripts. The reader takes up to 256 signal files from the last two UTC dates and expires signals after a day. These signals synchronize with errands every thirty seconds. An unfinished turn with no report for three minutes becomes quiet; a response or failure ends its working state. Published topic checkpoints keep their separate provenance and time. Tool heartbeats update live activity without creating a new change record.
 
 Remove `Web Tools Companion.lnk` from the current user's Startup folder to disable
 sign-in startup. Stop `WebTools.Companion` to stop collection. Disable the private

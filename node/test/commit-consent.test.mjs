@@ -70,30 +70,26 @@ test('a modified documentation file is refused without a trailer, and passes wit
   assert.equal(yes.status, 0, yes.err);
 });
 
-test('on the folder branch, a modified document passes, with a reminder that the merge waits on approval; non-folder branches refuse without Doc-branch-approved', () => {
-  // The owner reviews wording as a commit on the folder branch and approves it
-  // before the merge. Non-folder branches refuse unless Doc-branch-approved is given.
+test('on a feature branch without Doc-branch-approved or a holding branch, edits refuse and point to doc-releases', () => {
   const seed = { [DOC]: '# Thing\n\nOne.\n' };
   const stage = { [DOC]: '# Thing\n\nTwo.\n' };
-  const out = gate(seed, stage, 'Revise the thing\n', 'docs/docs');
-  assert.equal(out.status, 0, out.err);
-  assert.match(out.err, /documentation changed: docs\/thing\.md/);
-  assert.match(out.err, /documentation/);
-  assert.match(out.err, /Merge only after the owner approves the wording/);
 
   const wrongBranch = gate(seed, stage, 'Revise the thing\n', 'claude/revise-thing');
-  assert.equal(wrongBranch.status, 1, 'unstaged doc edit on a non-folder branch is refused');
-  assert.match(wrongBranch.err, /stage edits on the folder branch/);
+  assert.equal(wrongBranch.status, 1, 'unstaged doc edit on feature branch is refused');
+  assert.match(wrongBranch.err, /hold documentation changes in doc-releases\//);
 
   const escaped = gate(seed, stage, 'Revise the thing\n\nDoc-branch-approved: "keep on work branch" -> docs/thing.md\n', 'claude/revise-thing');
   assert.equal(escaped.status, 0, escaped.err);
+
+  const changeApproved = gate(seed, stage, 'Revise the thing\n\nDoc-change-approved: "approved release r1" -> docs/thing.md\n', 'claude/revise-thing');
+  assert.equal(changeApproved.status, 0, changeApproved.err);
 
   // A detached HEAD can be pushed straight to main, so it is held as main is.
   const loose = gate(seed, stage, 'Revise the thing\n', 'detached');
   assert.equal(loose.status, 1, 'a detached HEAD needs the approval on the commit');
 });
 
-test('a NEW documentation file passes on main and on its folder branch, and is refused elsewhere', () => {
+test('a NEW documentation file passes on main and refuses unapproved on working or unheld folder branches', () => {
   // The first false positive, on a contract written to spec by the session that
   // had just been asked to write it. There is no prior claim for a go-ahead to
   // have been stretched over, so the trigger is modified-only.
@@ -101,15 +97,13 @@ test('a NEW documentation file passes on main and on its folder branch, and is r
   assert.equal(out.status, 0, out.err);
   assert.doesNotMatch(out.err, /documentation changed/, 'on main a new document passes silently');
 
-  // On its folder branch its wording reaches the owner as a commit, so it gets the reminder.
+  // On an unheld docs/* branch and on a working branch it is refused without Doc-branch-approved.
   const branch = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'docs/docs');
-  assert.equal(branch.status, 0, branch.err);
-  assert.match(branch.err, /documentation changed: docs\/thing\.md/);
+  assert.equal(branch.status, 1, branch.err);
 
-  // On a working branch it is refused: new documents go on their folder branch too.
   const work = gate({ 'README.md': 'x\n' }, { [DOC]: '# Thing\n' }, 'Add the thing\n', 'claude/add-thing');
   assert.equal(work.status, 1, work.err);
-  assert.match(work.err, /stage edits on the folder branch for docs\/thing\.md/);
+  assert.match(work.err, /hold documentation changes in doc-releases\/.*for docs\/thing\.md/);
 });
 
 test('a list whose header says "edit": "propose" is held as a document, read from the index', () => {

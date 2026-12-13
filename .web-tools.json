@@ -65,26 +65,6 @@
       "icon": "ph-seal-check",
       "order": 50,
       "slug": "approve"
-    },
-    {
-      "path": "pages/text-lab.html",
-      "title": "Text Lab",
-      "note": "The estate's text-analysis, NLP work, and retained proposals catalog.",
-      "appView": true,
-      "viewLabel": "Text Lab",
-      "icon": "ph-flask",
-      "order": 60,
-      "slug": "text-lab"
-    },
-    {
-      "path": "pages/skill-lab.html",
-      "title": "Skill Lab",
-      "note": "The Sessions program's workshop for skills, starting with exemplars: writing praised for its clarity, kept as reading copies.",
-      "appView": true,
-      "viewLabel": "Skill Lab",
-      "icon": "ph-pen-nib",
-      "order": 70,
-      "slug": "skill-lab"
     }
   ],
   "stage": {

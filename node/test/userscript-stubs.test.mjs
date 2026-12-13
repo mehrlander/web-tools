@@ -22,6 +22,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { JSDOM } from 'jsdom';
 import { repoRoot as ROOT } from '../repo-root.mjs';
 
 const stubs = fs.readdirSync(path.join(ROOT, 'userscripts'))
@@ -184,5 +185,119 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
       assert.ok(m, `${stub}: no auto-update fetch of ${f}`);
       assert.equal(m[1], req[1], `${stub}: auto-update fetch of ${f} reads a different ref than @require`);
     }
+  }
+});
+
+function mountLauncherInJsdom(html, { url = 'https://example.test/article' } = {}) {
+  const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
+  const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
+  const { window } = dom;
+  window.CSSStyleSheet = class { replaceSync() {} };
+  window.HTMLElement.prototype.setPointerCapture = () => {};
+  window.Element.prototype.scrollTo = () => {};
+  window.HTMLElement.prototype.scrollTo = () => {};
+  window.requestAnimationFrame = () => 0;
+  window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
+  window.fetch = async () => ({ ok: false, status: 404, text: async () => '' });
+  window.localStorage.setItem('wt_autocheck_updates', 'false');
+
+  vm.runInContext(bodyCode, dom.getInternalVMContext(), { filename: 'launcher.js' });
+  window.wtLauncher();
+
+  const host = window.document.getElementById('wt-launcher');
+  const root = host.shadowRoot;
+  const btn = root.querySelector('.btn');
+  const pd = new window.Event('pointerdown');
+  pd.clientX = 10;
+  pd.clientY = 10;
+  pd.pointerId = 1;
+  btn.dispatchEvent(pd);
+  btn.dispatchEvent(new window.Event('pointerup'));
+
+  return { dom, window, root };
+}
+
+test('combined Markdown tab handles Local links, Text mode, and multi-article Auto/Full scope', () => {
+  const { dom, root } = mountLauncherInJsdom(`<!doctype html><html><head><title>Feed Page</title></head><body>
+    <nav><a href="https://example.test/nav">Nav Home</a></nav>
+    <main>
+      <article>
+        <h2><a href="https://example.test/posts/one">First Post Heading</a></h2>
+        <p>First article body paragraph with enough prose to count as a real article card in a feed layout.</p>
+      </article>
+      <article>
+        <a href="https://example.test/posts/two"><div><h3>Multi-line Card Title</h3><p>Card summary paragraph inside anchor.</p></div></a>
+        <p>Second article paragraph with <a href="https://en.wikipedia.org/wiki/Foo_(bar)">[1] Wiki (paren)</a> and bare https://example.test/bare-url.</p>
+        <p><a href="https://example.test/img-target"><img src="https://example.test/pic.png" alt="Chart"></a></p>
+        <blockquote><p>Quoted <a href="https://example.test/quote-ref">reference inside quote</a>.</p></blockquote>
+        <table>
+          <tr><th>Col</th><th>Link</th></tr>
+          <tr><td>Row 1</td><td><a href="https://example.test/cell-link">Cell Target</a></td></tr>
+        </table>
+      </article>
+    </main>
+    <footer><p>Site footer boilerplate text.</p></footer>
+  </body></html>`);
+
+  try {
+    // Combined tab: no standalone Text tab or slide; 3-way mode + scope toggle present.
+    assert.equal(root.querySelector('[data-slide-id="text"]'), null);
+    assert.ok(root.querySelector('[data-md-engine="local"]'));
+    assert.ok(root.querySelector('[data-md-engine="text"]'));
+    assert.ok(root.querySelector('[data-md-engine="jina"]'));
+    assert.ok(root.querySelector('[data-md-scope]'));
+
+    // Auto mode keeps both articles in the <main> feed rather than collapsing to one card.
+    const rawMd = root.querySelector('.md-raw-wrap').textContent;
+    assert.match(rawMd, /First Post Heading/);
+    assert.match(rawMd, /Multi-line Card Title/);
+    assert.doesNotMatch(rawMd, /Nav Home/);
+    assert.doesNotMatch(rawMd, /Site footer boilerplate text/);
+
+    // Links inside headings, multi-line cards, brackets, parens, images, quotes, tables, and bare URLs
+    // all render as clickable <a> elements in the Markdown preview.
+    const preview = root.querySelector('.md-preview-wrap');
+    const hrefs = Array.from(preview.querySelectorAll('a.md-link')).map(a => a.getAttribute('href'));
+    for (const expected of [
+      'https://example.test/posts/one',
+      'https://example.test/posts/two',
+      'https://en.wikipedia.org/wiki/Foo_%28bar%29',
+      'https://example.test/bare-url',
+      'https://example.test/img-target',
+      'https://example.test/quote-ref',
+      'https://example.test/cell-link',
+    ]) {
+      assert.ok(hrefs.includes(expected), `expected preview link ${expected} in ${JSON.stringify(hrefs)}`);
+    }
+    const imgEl = preview.querySelector('a.md-link[href="https://example.test/img-target"] img.md-img');
+    assert.ok(imgEl, 'linked image must render <img> inside <a class="md-link">');
+    assert.equal(imgEl.getAttribute('src'), 'https://example.test/pic.png');
+
+    // Also verify balanced parentheses in raw Markdown URLs via Sandbox preview.
+    root.querySelector('.paste-head-btn').click();
+    root.querySelector('.paste-input').value = 'See [Wiki](https://en.wikipedia.org/wiki/Bar_(baz)).';
+    root.querySelector('.paste-save-btn').click();
+    const sbHref = root.querySelector('.sb-unit-preview a.md-link')?.getAttribute('href');
+    assert.equal(sbHref, 'https://en.wikipedia.org/wiki/Bar_(baz)');
+
+    // Return to Markdown slide and switch to Text sub-mode.
+    root.querySelector('.deck-tab[data-slide-id="md"]').click();
+    root.querySelector('.slide-tools [data-md-engine="text"]').click();
+    const textWrap = root.querySelector('.md-text-wrap');
+    assert.equal(textWrap.hidden, false);
+    assert.equal(preview.hidden, true);
+    assert.equal(root.querySelector('.slide-tools .md-view-toggle').hidden, true);
+    assert.match(textWrap.textContent, /First Post Heading/);
+    assert.match(textWrap.textContent, /Second article paragraph/);
+    assert.doesNotMatch(textWrap.textContent, /https:\/\/example\.test\/posts\/one/);
+
+    // Switch back to Local and toggle Full page scope.
+    root.querySelector('.slide-tools [data-md-engine="local"]').click();
+    root.querySelector('.slide-tools [data-md-scope]').click();
+    const fullRaw = root.querySelector('.md-raw-wrap').textContent;
+    assert.equal(root.querySelector('.slide-tools [data-md-scope]').classList.contains('on'), true);
+    assert.match(fullRaw, /Multi-line Card Title/);
+  } finally {
+    dom.window.close();
   }
 });

@@ -62,25 +62,46 @@ class CloudActivityChecks(unittest.TestCase):
         self.assertEqual(self.read(signal)["updatedAt"], (self.now + dt.timedelta(seconds=2)).isoformat(timespec="microseconds"))
         self.assertNotIn("private/secret", json.dumps(self.read(signal)))
         self.assertIsNone(activity.capture(tool, self.env, self.now + dt.timedelta(seconds=3)))
-        self.assertIsNone(activity.capture(tool, self.env, self.now + dt.timedelta(seconds=31)))
-        self.assertIsNotNone(activity.capture(tool, self.env, self.now + dt.timedelta(seconds=32)))
-        stop = activity.capture(dict(self.payload, hook_event_name="Stop", last_assistant_message="Ready"), self.env, self.now + dt.timedelta(seconds=33))
+        self.assertIsNone(activity.capture(tool, self.env, self.now + dt.timedelta(seconds=91)))
+        self.assertIsNotNone(activity.capture(tool, self.env, self.now + dt.timedelta(seconds=92)))
+        stop = activity.capture(dict(self.payload, hook_event_name="Stop", last_assistant_message="Ready"), self.env, self.now + dt.timedelta(seconds=93))
         self.assertEqual(self.read(stop)["state"], "idle")
         self.assertEqual(self.read(stop)["response"], "Ready")
         self.assertEqual(self.read(stop)["prompt"], "Inspect the queue")
         self.assertEqual(self.read(stop)["startedAt"], started_at)
 
-    def test_meaningful_tool_changes_bypass_repeat_throttle_without_blank_noise(self):
+    def test_first_tool_after_prompt_stages_without_blank_noise(self):
         staged = activity.capture(self.payload, self.env, self.now)
         tool = dict(self.payload, hook_event_name="PreToolUse", tool_name="")
         self.assertIsNone(activity.capture(tool, self.env, self.now + dt.timedelta(seconds=1)))
-        for second, name in ((2, "Read"), (3, "Bash"), (4, "Write")):
-            staged = activity.capture(dict(tool, tool_name=name), self.env, self.now + dt.timedelta(seconds=second))
-            self.assertEqual(self.read(staged)["lastTool"], name)
+        staged = activity.capture(dict(tool, tool_name="Read"), self.env, self.now + dt.timedelta(seconds=2))
+        self.assertEqual(self.read(staged)["lastTool"], "Read")
         current = self.read(staged)
-        for second, name in ((5, "Write"), (6, "bad tool"), (40, "")):
+        for second, name in ((3, "Write"), (6, "bad tool"), (95, "")):
             self.assertIsNone(activity.capture(dict(tool, tool_name=name), self.env, self.now + dt.timedelta(seconds=second)))
             self.assertEqual(self.read(staged), current)
+
+    def test_tool_signals_wait_ninety_seconds_whatever_the_tool(self):
+        self.assertEqual(activity.TOOL_SIGNAL_SECONDS, 90)
+        activity.capture(self.payload, self.env, self.now)
+        tool = dict(self.payload, hook_event_name="PreToolUse", tool_name="Read")
+        staged = activity.capture(tool, self.env, self.now + dt.timedelta(seconds=1))
+        current = self.read(staged)
+        for second, name in ((2, "Bash"), (30, "Write"), (90, "Edit")):
+            self.assertIsNone(activity.capture(dict(tool, tool_name=name), self.env, self.now + dt.timedelta(seconds=second)))
+            self.assertEqual(self.read(staged), current)
+        staged = activity.capture(dict(tool, tool_name="Bash"), self.env, self.now + dt.timedelta(seconds=91))
+        self.assertEqual(self.read(staged)["lastTool"], "Bash")
+        stop = activity.capture(dict(self.payload, hook_event_name="Stop", last_assistant_message="Done"),
+                                self.env, self.now + dt.timedelta(seconds=92))
+        self.assertEqual(self.read(stop)["state"], "idle")
+        staged = activity.capture(dict(self.payload, prompt="Next turn"), self.env, self.now + dt.timedelta(seconds=93))
+        self.assertEqual(self.read(staged)["state"], "working")
+        staged = activity.capture(dict(tool, tool_name="Grep"), self.env, self.now + dt.timedelta(seconds=94))
+        self.assertEqual(self.read(staged)["lastTool"], "Grep", "a new turn's first tool stages at once")
+        for event in ("Stop", "StopFailure", "SessionEnd"):
+            staged = activity.capture(dict(self.payload, hook_event_name=event), self.env, self.now + dt.timedelta(seconds=95))
+            self.assertIsNotNone(staged, event + " stages inside the tool window")
 
     def test_tool_reporting_keeps_main_actor_isolation(self):
         staged = activity.capture(self.payload, self.env, self.now)
@@ -245,21 +266,22 @@ class CloudActivityChecks(unittest.TestCase):
         target = "sessions/activity/" + self.now.strftime("%Y-%m-%d") + "/aabbccdd.json"
         self.assertEqual(json.loads(self.git("show", "origin/background:" + target))["state"], "idle")
 
-    def test_rapid_tool_changes_coalesce_to_only_the_latest_publication(self):
+    def test_rapid_turn_signals_coalesce_to_only_the_latest_publication(self):
         staged = activity.capture(self.payload, self.env, self.now)
         prompt_at = self.read(staged)["updatedAt"]
         tool = dict(self.payload, hook_event_name="PreToolUse", tool_name="Read")
         staged = activity.capture(tool, self.env, self.now + dt.timedelta(seconds=1))
         read_at = self.read(staged)["updatedAt"]
-        staged = activity.capture(dict(tool, tool_name="Bash"), self.env, self.now + dt.timedelta(seconds=2))
-        bash_at = self.read(staged)["updatedAt"]
+        staged = activity.capture(dict(self.payload, hook_event_name="Stop", last_assistant_message="Done"),
+                                  self.env, self.now + dt.timedelta(seconds=2))
+        stop_at = self.read(staged)["updatedAt"]
         count_before = int(self.git("rev-list", "--count", "origin/background"))
         activity.publish(*staged, expected_at=prompt_at, coalesce_sec=0.01)
         activity.publish(*staged, expected_at=read_at, coalesce_sec=0.01)
         self.assertEqual(int(self.git("rev-list", "--count", "origin/background")), count_before)
-        activity.publish(*staged, expected_at=bash_at, coalesce_sec=0.01)
+        activity.publish(*staged, expected_at=stop_at, coalesce_sec=0.01)
         target = "sessions/activity/" + self.now.strftime("%Y-%m-%d") + "/aabbccdd.json"
-        self.assertEqual(json.loads(self.git("show", "origin/background:" + target))["lastTool"], "Bash")
+        self.assertEqual(json.loads(self.git("show", "origin/background:" + target))["state"], "idle")
         self.assertEqual(int(self.git("rev-list", "--count", "origin/background")), count_before + 1)
 
 

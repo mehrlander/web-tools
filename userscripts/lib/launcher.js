@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '153b5f7';
-const BUILT = '2026-12-07T21:24:35Z';
+const BUILD = 'de41eb2';
+const BUILT = '2026-12-13T00:19:18Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -328,17 +328,35 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       .trim();
   };
 
+  const isHiddenEl = el => {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
+    if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return true;
+    return false;
+  };
+
+  const scoreContainer = (el, textLen) => {
+    const links = el.querySelectorAll ? Array.from(el.querySelectorAll('a')) : [];
+    const linkTextLen = links.reduce((sum, a) => sum + clean(a.innerText || a.textContent || '').length, 0);
+    const linkDensity = linkTextLen / Math.max(textLen, 1);
+    return (textLen * (1 - 0.65 * Math.min(linkDensity, 1))) / (1 + links.length * 0.08);
+  };
+
   // Picks the highest-signal readable container on the active document.
   // Evaluates ALL <article>, <main>, [role="main"], [role="article"] candidates
-  // (including inside open shadow roots) rather than locking onto the first match
-  // when that first match is empty or tiny; then falls back to density scoring
-  // across light DOM and open shadow roots, then same-origin iframes, then body.
-  const pickContentRoot = targetDoc => {
+  // (including inside open shadow roots) rather than locking onto a single card on
+  // multi-article feeds or shrinking docs with many inline links; then falls back
+  // to density scoring across light DOM and open shadow roots, then same-origin
+  // iframes, then body. When scope === 'full', returns body directly.
+  const pickContentRoot = (targetDoc, scope = state.mdScope) => {
+    if (scope === 'full') {
+      return targetDoc.body || targetDoc.documentElement;
+    }
+
     const candidates = [];
     const collectCandidates = rootEl => {
       if (!rootEl || !rootEl.querySelectorAll) return;
       for (const el of rootEl.querySelectorAll('article, main, [role="main"], [role="article"]')) {
-        if (el.id === ID || el.closest?.('#' + ID)) continue;
+        if (el.id === ID || el.closest?.('#' + ID) || isHiddenEl(el)) continue;
         candidates.push(el);
       }
     };
@@ -347,16 +365,43 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       for (const s of findShadowRoots()) collectCandidates(s.root);
     }
 
-    let bestNamed = null;
-    let bestNamedScore = 0;
+    const scoredNamed = [];
     for (const el of candidates) {
       const t = extractTextFromTree(el);
-      if (t.length < 200) continue;
-      const links = el.querySelectorAll ? el.querySelectorAll('a').length : 0;
-      const s = t.length / (1 + links * 30);
-      if (s > bestNamedScore) {
-        bestNamedScore = s;
-        bestNamed = el;
+      if (t.length < 120) continue;
+      const tag = (el.tagName || '').toUpperCase();
+      const role = (el.getAttribute?.('role') || '').toLowerCase();
+      scoredNamed.push({
+        el,
+        len: t.length,
+        score: scoreContainer(el, t.length),
+        isArticle: tag === 'ARTICLE' || role === 'article',
+        isMain: tag === 'MAIN' || role === 'main',
+      });
+    }
+
+    const articleCards = scoredNamed.filter(c =>
+      c.isArticle && !scoredNamed.some(other => other !== c && other.isArticle && other.el.contains?.(c.el))
+    );
+    if (articleCards.length >= 2) {
+      const totalArticleLen = articleCards.reduce((sum, c) => sum + c.len, 0);
+      const bestArticleLen = Math.max(...articleCards.map(c => c.len));
+      if (totalArticleLen > bestArticleLen * 2) {
+        const mains = scoredNamed
+          .filter(c => c.isMain && c.len >= totalArticleLen * 0.6)
+          .sort((a, b) => b.score - a.score);
+        if (mains.length) return mains[0].el;
+        if (targetDoc.body) return targetDoc.body;
+      }
+    }
+
+    let bestNamed = null;
+    let bestNamedScore = 0;
+    for (const c of scoredNamed) {
+      if (c.len < 200) continue;
+      if (c.score > bestNamedScore) {
+        bestNamedScore = c.score;
+        bestNamed = c.el;
       }
     }
     if (bestNamed) return bestNamed;
@@ -364,14 +409,14 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     const pool = [];
     if (targetDoc.body) {
       for (const el of targetDoc.querySelectorAll('body *')) {
-        if (el.id === ID || el.closest?.('#' + ID)) continue;
+        if (el.id === ID || el.closest?.('#' + ID) || isHiddenEl(el)) continue;
         pool.push(el);
       }
     }
     if (targetDoc === document) {
       for (const s of findShadowRoots()) {
         for (const el of s.root.querySelectorAll('*')) {
-          if (el.id === ID || el.closest?.('#' + ID)) continue;
+          if (el.id === ID || el.closest?.('#' + ID) || isHiddenEl(el)) continue;
           pool.push(el);
         }
       }
@@ -384,8 +429,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         if (SKIP_TEXT_TAGS.test((el.tagName || '').toUpperCase())) continue;
         const t = clean(el.innerText || '') || extractTextFromTree(el, 15);
         if (t.length < minChars) continue;
-        const links = el.querySelectorAll ? el.querySelectorAll('a').length : 0;
-        const s = t.length / (1 + links * 40);
+        const s = scoreContainer(el, t.length);
         if (s > bestScore) {
           bestScore = s;
           best = el;
@@ -414,9 +458,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   // page that marks up an <article> has already answered the question better
   // than any heuristic could; the fallback picks the densest block rather than
   // the biggest, so a nav column of eighty short links does not beat the prose.
-  const readText = () => {
+  const readText = (scope = state.mdScope) => {
     const targetDoc = getActiveDoc();
-    const best = pickContentRoot(targetDoc);
+    const best = pickContentRoot(targetDoc, scope);
     let txt = extractTextFromTree(best);
     if (txt.length < 80 && targetDoc.body && best !== targetDoc.body) {
       const bodyTxt = extractTextFromTree(targetDoc.body);
@@ -478,7 +522,6 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     { id: 'md', label: 'Markdown', ext: 'md', icon: 'note' },
     { id: 'sel', label: 'Selection', ext: 'txt', icon: 'cursor' },
     { id: 'sandbox', label: 'Sandbox', ext: 'json', icon: 'clipboardText' },
-    { id: 'text', label: 'Text', ext: 'txt', icon: 'textT' },
     { id: 'links', label: 'Links', ext: 'md', icon: 'link' },
     { id: 'html', label: 'HTML', ext: 'html', icon: 'code' },
     { id: 'json', label: 'JSON', ext: 'json', icon: 'tree' },
@@ -522,7 +565,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     slide: 0, links: [], text: '', picked: new Set(),
     sel: '', selHtml: '', appendMode: false, seen: new Set(),
     blocks: [], blockChars: 0, seenLinks: new Map(),
-    localMd: null, jinaMd: null, mdEngine: 'local', mdView: 'preview',
+    localMd: null, jinaMd: null, mdEngine: 'local', mdView: 'preview', mdScope: 'auto',
     formattedHtml: null, htmlLines: 0,
     shadowRoots: [], frames: [], activeFrameIndex: -1,
     fullscreen: false, headMenuOpen: false, autoCheck: getPref('autocheck_updates'),
@@ -596,12 +639,28 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     return [...map].map(([href, label]) => ({ href, text: label.slice(0, 120) }));
   };
 
+  const escapeMdLabel = s => clean(s)
+    .replace(/^(?:#{1,6}|>|[-*+]|\d+\.)\s+/, '')
+    .replace(/\[/g, '\\[')
+    .replace(/\]/g, '\\]');
+  const encodeMdUrl = u => String(u || '')
+    .trim()
+    .replace(/\s+/g, '%20')
+    .replace(/\(/g, '%28')
+    .replace(/\)/g, '%29');
+  const cleanInlineMd = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const normalizeBlockMd = s => String(s || '')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
   // DOM-to-Markdown extractor: converts article/main or content dense tree into
   // clean, structured Markdown, preserving headings, quotes, code blocks, lists,
   // tables, bold/italics, links, and images across light DOM and open Shadow DOM.
-  const domToMarkdown = () => {
+  const domToMarkdown = (scope = state.mdScope) => {
     const targetDoc = getActiveDoc();
-    let target = pickContentRoot(targetDoc);
+    let target = pickContentRoot(targetDoc, scope);
 
     const walk = (node, depth = 0) => {
       if (depth > 40 || !node) return '';
@@ -623,12 +682,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         const text = () => clean(node.innerText || '') || clean(extractTextFromTree(node, 10));
 
         switch (tag) {
-          case 'H1': return `\n\n# ${text()}\n\n`;
-          case 'H2': return `\n\n## ${text()}\n\n`;
-          case 'H3': return `\n\n### ${text()}\n\n`;
-          case 'H4': return `\n\n#### ${text()}\n\n`;
-          case 'H5': return `\n\n##### ${text()}\n\n`;
-          case 'H6': return `\n\n###### ${text()}\n\n`;
+          case 'H1': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n# ${t}\n\n` : ''; }
+          case 'H2': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n## ${t}\n\n` : ''; }
+          case 'H3': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n### ${t}\n\n` : ''; }
+          case 'H4': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n#### ${t}\n\n` : ''; }
+          case 'H5': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n##### ${t}\n\n` : ''; }
+          case 'H6': { const t = cleanInlineMd(kids()) || text(); return t ? `\n\n###### ${t}\n\n` : ''; }
           case 'P': {
             const inner = kids().trim();
             return inner ? `\n\n${inner}\n\n` : '';
@@ -643,7 +702,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             return hasBlockChild ? `\n\n${inner}\n\n` : `\n${inner}\n`;
           }
           case 'BLOCKQUOTE': {
-            const inner = extractTextFromTree(node, 15);
+            const inner = normalizeBlockMd(kids()) || extractTextFromTree(node, 15);
             return inner ? `\n\n> ${inner.replace(/\n+/g, '\n> ')}\n\n` : '';
           }
           case 'PRE': {
@@ -657,9 +716,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           }
           case 'TABLE': {
             const rows = Array.from(node.querySelectorAll('tr')).map(tr =>
-              Array.from(tr.querySelectorAll('th, td')).map(cell =>
-                clean(cell.innerText || extractTextFromTree(cell, 6)).replace(/\|/g, '\\|')
-              )
+              Array.from(tr.querySelectorAll('th, td')).map(cell => {
+                const cellMd = cleanInlineMd(walk(cell, depth + 1)) || clean(cell.innerText || extractTextFromTree(cell, 6));
+                return cellMd.replace(/\|/g, '\\|');
+              })
             ).filter(r => r.length > 0 && r.some(Boolean));
             if (!rows.length) return '';
             const colCount = Math.max(...rows.map(r => r.length));
@@ -689,10 +749,33 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             return inner ? `- ${inner}\n` : '';
           }
           case 'A': {
-            const href = node.href;
-            const inner = kids().trim() || text() || href;
-            if (!href || /^javascript:/i.test(href)) return inner;
-            return `[${inner}](${href})`;
+            const rawAttr = node.getAttribute?.('href');
+            const href = rawAttr ? node.href : '';
+            const rawKids = kids().replace(/(?:^|\n)\s*(?:#{1,6}|>|[-*+]|\d+\.)\s+/g, ' ');
+            const innerMd = cleanInlineMd(rawKids);
+            if (!href || /^(?:javascript|vbscript|data):/i.test(href) || !/^(?:https?:|mailto:)/i.test(href)) {
+              return innerMd || text();
+            }
+            const safeUrl = encodeMdUrl(href);
+            const img = node.querySelector?.('img');
+            const plainText = clean(node.innerText || node.textContent || '');
+            if (img && !plainText) {
+              const imgSrc = img.src;
+              const alt = clean(img.alt || img.title || node.getAttribute?.('aria-label') || 'image');
+              if (imgSrc && /^https?:/i.test(imgSrc)) {
+                return `[![${escapeMdLabel(alt)}](${encodeMdUrl(imgSrc)})](${safeUrl})`;
+              }
+              return `[${escapeMdLabel(alt)}](${safeUrl})`;
+            }
+            const imgs = [];
+            const protectedMd = innerMd.replace(/!\[(?:\\.|[^\]])*\]\([^)]+\)/g, m => {
+              imgs.push(m);
+              return `\u0001IMG${imgs.length - 1}\u0001`;
+            });
+            const labelBase = protectedMd
+              ? escapeMdLabel(protectedMd).replace(/\u0001IMG(\d+)\u0001/g, (_, idx) => imgs[idx])
+              : escapeMdLabel(text() || node.getAttribute?.('aria-label') || img?.alt || href);
+            return `[${labelBase}](${safeUrl})`;
           }
           case 'STRONG':
           case 'B': {
@@ -710,8 +793,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             return '\n';
           case 'IMG': {
             const src = node.src;
+            if (!src || !/^https?:/i.test(src)) return '';
             const alt = clean(node.alt || node.title || '');
-            return src ? `![${alt}](${src})` : '';
+            return `![${escapeMdLabel(alt)}](${encodeMdUrl(src)})`;
           }
           default:
             return kids();
@@ -729,10 +813,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
 
     let bodyContent = state.blocks.length
       ? state.blocks.join('\n\n')
-      : walk(target).replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      : normalizeBlockMd(walk(target));
 
     if (bodyContent.length < 80 && !state.blocks.length && targetDoc.body && target !== targetDoc.body) {
-      const fallbackBody = walk(targetDoc.body).replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      const fallbackBody = normalizeBlockMd(walk(targetDoc.body));
       if (fallbackBody.length > bodyContent.length) bodyContent = fallbackBody;
     }
 
@@ -741,7 +825,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     if (state.picked.size) {
       out.push('', '## Links', '');
       for (const { href, text } of state.links) {
-        if (state.picked.has(href)) out.push(`- [${text}](${href})`);
+        if (state.picked.has(href)) out.push(`- [${escapeMdLabel(text || href)}](${encodeMdUrl(href)})`);
       }
     }
     return out.join('\n');
@@ -854,11 +938,129 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       codeBlocks.push(code.trim());
       return `\n%%BLOCK_${codeBlocks.length - 1}%%\n`;
     });
-    const inlineFmt = s => s
-      .replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/g, '<a class="md-link" href="$2" target="_blank" rel="noopener">$1</a>')
+    const formatInlineText = s => String(s || '')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+    const unescapeMd = s => String(s || '').replace(/\\([\[\]\\|])/g, '$1');
+
+    const readBracketed = (str, start) => {
+      if (str[start] !== '[') return null;
+      let depth = 1;
+      for (let i = start + 1; i < str.length; i++) {
+        if (str[i] === '\\' && i + 1 < str.length) {
+          i++;
+          continue;
+        }
+        if (str[i] === '[') depth++;
+        else if (str[i] === ']') {
+          depth--;
+          if (depth === 0) return { text: str.slice(start + 1, i), end: i + 1 };
+        }
+      }
+      return null;
+    };
+
+    const readParenUrl = (str, start) => {
+      if (str[start] !== '(') return null;
+      if (str.startsWith('&lt;', start + 1)) {
+        const closeGt = str.indexOf('&gt;)', start + 5);
+        if (closeGt > start + 5) {
+          const url = str.slice(start + 5, closeGt).trim();
+          if (!/\s/.test(url)) return { url, end: closeGt + 5 };
+        }
+        return null;
+      }
+      let depth = 1;
+      for (let i = start + 1; i < str.length; i++) {
+        const ch = str[i];
+        if (/\s/.test(ch)) return null;
+        if (ch === '(') depth++;
+        else if (ch === ')') {
+          depth--;
+          if (depth === 0) return { url: str.slice(start + 1, i), end: i + 1 };
+        }
+      }
+      return null;
+    };
+
+    const inlineFmt = s => {
+      const tokens = [];
+      const stash = html => {
+        const id = tokens.length;
+        tokens.push(html);
+        return `\u0000T${id}\u0000`;
+      };
+
+      let work = String(s || '').replace(/`([^`]+)`/g, (_, c) =>
+        stash(`<code class="md-inline-code">${c}</code>`)
+      );
+
+      let scanned = '';
+      let i = 0;
+      while (i < work.length) {
+        if (work[i] === '[' && work[i + 1] === '!' && work[i + 2] === '[') {
+          const altPart = readBracketed(work, i + 2);
+          const imgUrlPart = altPart ? readParenUrl(work, altPart.end) : null;
+          if (imgUrlPart && work[imgUrlPart.end] === ']') {
+            const linkUrlPart = readParenUrl(work, imgUrlPart.end + 1);
+            if (linkUrlPart && /^https?:\/\//i.test(imgUrlPart.url) && /^(?:https?:\/\/|mailto:)/i.test(linkUrlPart.url)) {
+              scanned += stash(
+                `<a class="md-link" href="${linkUrlPart.url}" target="_blank" rel="noopener"><img class="md-img" src="${imgUrlPart.url}" alt="${unescapeMd(altPart.text)}"></a>`
+              );
+              i = linkUrlPart.end;
+              continue;
+            }
+          }
+        }
+        if (work[i] === '!' && work[i + 1] === '[') {
+          const altPart = readBracketed(work, i + 1);
+          const imgUrlPart = altPart ? readParenUrl(work, altPart.end) : null;
+          if (imgUrlPart && /^https?:\/\//i.test(imgUrlPart.url)) {
+            scanned += stash(`<img class="md-img" src="${imgUrlPart.url}" alt="${unescapeMd(altPart.text)}">`);
+            i = imgUrlPart.end;
+            continue;
+          }
+        }
+        if (work[i] === '[') {
+          const labelPart = readBracketed(work, i);
+          const urlPart = labelPart ? readParenUrl(work, labelPart.end) : null;
+          if (urlPart && /^(?:https?:\/\/|mailto:)/i.test(urlPart.url)) {
+            const innerFormatted = formatInlineText(
+              unescapeMd(labelPart.text).replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, (_, alt, src) =>
+                `<img class="md-img" src="${src}" alt="${alt}">`
+              )
+            );
+            scanned += stash(`<a class="md-link" href="${urlPart.url}" target="_blank" rel="noopener">${innerFormatted}</a>`);
+            i = urlPart.end;
+            continue;
+          }
+        }
+        scanned += work[i++];
+      }
+
+      scanned = scanned.replace(/https?:\/\/[^\s<]+/g, match => {
+        let url = match;
+        let trail = '';
+        while (/[.,;:!?]$/.test(url)) {
+          trail = url.slice(-1) + trail;
+          url = url.slice(0, -1);
+        }
+        while (url.endsWith(')') && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) {
+          trail = ')' + trail;
+          url = url.slice(0, -1);
+        }
+        while (url.endsWith(']') && (url.match(/\[/g) || []).length < (url.match(/\]/g) || []).length) {
+          trail = ']' + trail;
+          url = url.slice(0, -1);
+        }
+        if (!/^https?:\/\/\S+/.test(url)) return match;
+        return stash(`<a class="md-link" href="${url}" target="_blank" rel="noopener">${url}</a>`) + trail;
+      });
+
+      scanned = formatInlineText(scanned);
+      return scanned.replace(/\u0000T(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] ?? '');
+    };
 
     const lines = raw.split('\n');
     const out = [];
@@ -889,7 +1091,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         const bodyRows = tableRows.filter(r => !/^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(r));
         if (bodyRows.length) {
           const trs = bodyRows.map((row, rIdx) => {
-            const cells = row.replace(/^\s*\||\|\s*$/g, '').split('|').map(c => inlineFmt(c.trim()));
+            const cells = row.replace(/^\s*\||\|\s*$/g, '').split(/(?<!\\)\|/).map(c => inlineFmt(c.trim().replace(/\\\|/g, '|')));
             const cellTag = rIdx === 0 ? 'th' : 'td';
             return `<tr>${cells.map(c => `<${cellTag}>${c}</${cellTag}>`).join('')}</tr>`;
           }).join('');
@@ -1599,6 +1801,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     .md-prose .md-link {
       color: var(--wt-p); text-decoration: underline; text-underline-offset: 2px;
     }
+    .md-prose .md-img {
+      max-width: 100%; height: auto; border-radius: .25rem; display: block; margin: .375rem 0;
+    }
     .md-prose .md-ul { margin: .375rem 0 .625rem 1.125rem; padding: 0; }
     .md-prose .md-li { margin-bottom: .2rem; }
     .md-prose .md-hr { border: 0; border-top: 1px solid var(--wt-b300); margin: 1rem 0; }
@@ -2140,10 +2345,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           </div>
           <div class="head-actions">
             <div class="head-tools" hidden>
-              <div class="seg" role="group" aria-label="Markdown engine">
+              <div class="seg" role="group" aria-label="Markdown mode">
                 <button type="button" class="seg-btn on" data-md-engine="local">Local</button>
+                <button type="button" class="seg-btn" data-md-engine="text">Text</button>
                 <button type="button" class="seg-btn" data-md-engine="jina">Jina</button>
               </div>
+              <button type="button" class="tool-btn md-scope-btn" data-md-scope aria-pressed="false" title="Scope: Auto article (tap for full page)">Full</button>
               <button type="button" class="icon-btn md-view-toggle on" aria-label="Toggle preview" title="Preview mode (click for raw Markdown)">${svg(ICON.eye)}</button>
               <a class="icon-btn jina-ext" href="https://r.jina.ai/${page.href}" target="_blank" rel="noopener" aria-label="Open in Jina Reader" title="Open in Jina Reader" hidden>${svg(ICON.out)}</a>
             </div>
@@ -2265,23 +2472,24 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           <button class="deck-tab on" data-slide="0" data-slide-id="md">Markdown</button>
           <button class="deck-tab" data-slide="1" data-slide-id="sel">Selection</button>
           <button class="deck-tab" data-slide="2" data-slide-id="sandbox" hidden>Sandbox</button>
-          <button class="deck-tab" data-slide="3" data-slide-id="text">Text</button>
-          <button class="deck-tab" data-slide="4" data-slide-id="links">Links</button>
-          <button class="deck-tab" data-slide="5" data-slide-id="html" data-take-html>HTML</button>
-          <button class="deck-tab" data-slide="6" data-slide-id="json">JSON</button>
-          <button class="deck-tab" data-slide="7" data-slide-id="snap">Image</button>
-          <button class="deck-tab" data-slide="8" data-slide-id="meta">Details</button>
+          <button class="deck-tab" data-slide="3" data-slide-id="links">Links</button>
+          <button class="deck-tab" data-slide="4" data-slide-id="html" data-take-html>HTML</button>
+          <button class="deck-tab" data-slide="5" data-slide-id="json">JSON</button>
+          <button class="deck-tab" data-slide="6" data-slide-id="snap">Image</button>
+          <button class="deck-tab" data-slide="7" data-slide-id="meta">Details</button>
         </div>
       </div>
       <div class="deck-track" tabindex="0">
-        <!-- Slide 0: Markdown -->
+        <!-- Slide 0: Markdown (Local / Text / Jina) -->
         <div class="deck-slide active" data-slide-i="0" data-slide-id="md">
           <div class="slide-tools">
             <div class="slide-tools-inner">
-              <div class="seg" role="group" aria-label="Markdown engine">
+              <div class="seg" role="group" aria-label="Markdown mode">
                 <button type="button" class="seg-btn on" data-md-engine="local">Local</button>
+                <button type="button" class="seg-btn" data-md-engine="text">Text</button>
                 <button type="button" class="seg-btn" data-md-engine="jina">Jina</button>
               </div>
+              <button type="button" class="tool-btn md-scope-btn" data-md-scope aria-pressed="false" title="Scope: Auto article (tap for full page)">Full</button>
               <button type="button" class="icon-btn md-view-toggle on" aria-label="Toggle preview" title="Preview mode (click for raw Markdown)">${svg(ICON.eye)}</button>
               <a class="icon-btn jina-ext" href="https://r.jina.ai/${page.href}" target="_blank" rel="noopener" aria-label="Open in Jina Reader" title="Open in Jina Reader" hidden>${svg(ICON.out)}</a>
               <span class="tool-meta md-status"></span>
@@ -2291,6 +2499,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             <div class="slide-body-inner">
               <div class="md-preview-wrap md-prose"></div>
               <pre class="md-raw-wrap text" hidden></pre>
+              <div class="md-text-wrap text" hidden></div>
             </div>
           </div>
         </div>
@@ -2348,21 +2557,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 3: Text -->
-        <div class="deck-slide" data-slide-i="3" data-slide-id="text">
-          <div class="slide-tools">
-            <div class="slide-tools-inner">
-              <span class="tool-meta text-count"></span>
-            </div>
-          </div>
-          <div class="slide-body">
-            <div class="slide-body-inner">
-              <div class="text slide-content text-content"></div>
-            </div>
-          </div>
-        </div>
-        <!-- Slide 4: Links -->
-        <div class="deck-slide" data-slide-i="4" data-slide-id="links">
+        <!-- Slide 3: Links -->
+        <div class="deck-slide" data-slide-i="3" data-slide-id="links">
           <div class="slide-tools">
             <div class="slide-tools-inner">
               <button class="tool-btn" data-all>All</button>
@@ -2376,8 +2572,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 5: HTML -->
-        <div class="deck-slide" data-slide-i="5" data-slide-id="html" data-take-html>
+        <!-- Slide 4: HTML -->
+        <div class="deck-slide" data-slide-i="4" data-slide-id="html" data-take-html>
           <div class="slide-tools">
             <div class="slide-tools-inner">
               <span class="tool-meta html-meta"></span>
@@ -2389,16 +2585,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 6: JSON -->
-        <div class="deck-slide" data-slide-i="6" data-slide-id="json">
+        <!-- Slide 5: JSON -->
+        <div class="deck-slide" data-slide-i="5" data-slide-id="json">
           <div class="slide-body">
             <div class="slide-body-inner">
               <div class="text slide-content json-content"></div>
             </div>
           </div>
         </div>
-        <!-- Slide 7: Image -->
-        <div class="deck-slide" data-slide-i="7" data-slide-id="snap">
+        <!-- Slide 6: Image -->
+        <div class="deck-slide" data-slide-i="6" data-slide-id="snap">
           <div class="slide-tools">
             <div class="slide-tools-inner">
               <button type="button" class="icon-btn snap-refresh-btn" aria-label="Retake viewport image" title="Retake viewport image">${svg(ICON.refresh)}</button>
@@ -2421,8 +2617,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 8: Details -->
-        <div class="deck-slide" data-slide-i="8" data-slide-id="meta">
+        <!-- Slide 7: Details -->
+        <div class="deck-slide" data-slide-i="7" data-slide-id="meta">
           <div class="slide-body">
             <div class="slide-body-inner">
               <div class="page-meta">
@@ -2462,12 +2658,11 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             <button class="dot on" data-go="0" data-slide-id="md" aria-label="Slide 1: Markdown"></button>
             <button class="dot" data-go="1" data-slide-id="sel" aria-label="Slide 2: Selection"></button>
             <button class="dot" data-go="2" data-slide-id="sandbox" aria-label="Slide 3: Sandbox" hidden></button>
-            <button class="dot" data-go="3" data-slide-id="text" aria-label="Slide 4: Text"></button>
-            <button class="dot" data-go="4" data-slide-id="links" aria-label="Slide 5: Links"></button>
-            <button class="dot" data-go="5" data-slide-id="html" aria-label="Slide 6: HTML"></button>
-            <button class="dot" data-go="6" data-slide-id="json" aria-label="Slide 7: JSON"></button>
-            <button class="dot" data-go="7" data-slide-id="snap" aria-label="Slide 8: Image"></button>
-            <button class="dot" data-go="8" data-slide-id="meta" aria-label="Slide 9: Details"></button>
+            <button class="dot" data-go="3" data-slide-id="links" aria-label="Slide 4: Links"></button>
+            <button class="dot" data-go="4" data-slide-id="html" aria-label="Slide 5: HTML"></button>
+            <button class="dot" data-go="5" data-slide-id="json" aria-label="Slide 6: JSON"></button>
+            <button class="dot" data-go="6" data-slide-id="snap" aria-label="Slide 7: Image"></button>
+            <button class="dot" data-go="7" data-slide-id="meta" aria-label="Slide 8: Details"></button>
           </div>
           <span class="size" hidden></span>
         </div>
@@ -2552,8 +2747,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       encodeURIComponent(JSON.stringify(payload));
   };
 
-  const buildCapturePayload = (i = state.slide) => {
+  const getSlideMeta = (i = state.slide) => {
     const slide = getSlides()[i] || getSlides()[0];
+    if (slide.id === 'md' && state.mdEngine === 'text') {
+      return { id: 'text', label: 'Text', ext: 'txt', icon: 'textT' };
+    }
+    return slide;
+  };
+
+  const buildCapturePayload = (i = state.slide) => {
+    const slide = getSlideMeta(i);
     const text = getSlideText(i);
     const slug = pageSlug();
     const activeFrame = (state.activeFrameIndex >= 0 && state.frames && state.frames[state.activeFrameIndex])
@@ -2725,11 +2928,14 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
 
   const getActiveLinks = () => state.links;
 
+  const getPlainPageText = () => state.blocks.length ? state.blocks.join('\n\n') : (state.text || '');
+
   const getSlideText = (i = state.slide) => {
     const slide = getSlides()[i] || getSlides()[0];
 
     switch (slide.id) {
       case 'md':
+        if (state.mdEngine === 'text') return getPlainPageText();
         return state.mdEngine === 'jina' ? (state.jinaMd || '') : (state.localMd || domToMarkdown());
       case 'sel': {
         if (!state.sel) return '> (No text selected)';
@@ -2749,8 +2955,6 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       }
       case 'sandbox':
         return state.sandboxView === 'json' ? getSandboxJson() : (getHeldPasteText() || getSandboxJson());
-      case 'text':
-        return state.blocks.length ? state.blocks.join('\n\n') : (state.text || '');
       case 'links': {
         const activeLinks = getActiveLinks();
         const target = state.picked.size
@@ -3756,39 +3960,73 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       case 'md': {
         const rawEl = q('.md-raw-wrap');
         const prevEl = q('.md-preview-wrap');
+        const textEl = q('.md-text-wrap');
         const statusEl = q('.md-status');
 
         root.querySelectorAll('.jina-ext').forEach(el => {
           el.hidden = state.mdEngine !== 'jina';
         });
+        root.querySelectorAll('[data-md-scope]').forEach(el => {
+          const isFull = state.mdScope === 'full';
+          el.hidden = state.mdEngine === 'jina';
+          el.classList.toggle('on', isFull);
+          el.setAttribute('aria-pressed', String(isFull));
+          el.title = isFull ? 'Scope: Full page (tap for auto article)' : 'Scope: Auto article (tap for full page)';
+        });
 
-        if (state.mdEngine === 'jina') {
-          if (state.jinaMd) {
-            if (rawEl) rawEl.textContent = state.jinaMd;
-            if (prevEl) prevEl.innerHTML = renderMarkdownToHtml(state.jinaMd);
-            if (statusEl) statusEl.textContent = `${state.jinaMd.length.toLocaleString()} chars`;
-          } else {
-            loadJina();
+        if (state.mdEngine === 'text') {
+          if (rawEl) rawEl.hidden = true;
+          if (prevEl) prevEl.hidden = true;
+          if (textEl) {
+            textEl.hidden = false;
+            const full = state.blocks.length
+              ? state.blocks.join('\n\n')
+              : (state.appendMode ? 'Nothing collected yet. Scroll the page.' : (state.text || ''));
+            if (!full) {
+              textEl.innerHTML = `<p class="none">No readable text found on this page.</p><button type="button" class="empty-paste-cta" data-empty-paste>${svg(ICON.clipboardText)}<span>Paste content into Sandbox</span></button>`;
+            } else if (state.sel && full.includes(state.sel)) {
+              const parts = full.split(state.sel);
+              textEl.innerHTML = parts.map(esc).join(`<mark class="sel-highlight">${esc(state.sel)}</mark>`);
+            } else {
+              textEl.textContent = full;
+            }
+          }
+          if (statusEl) {
+            statusEl.textContent = state.blocks.length
+              ? `${state.blocks.length} blocks · ${state.blockChars.toLocaleString()} chars`
+              : `${(state.text || '').length.toLocaleString()} chars`;
           }
         } else {
-          state.localMd = domToMarkdown();
-          if (rawEl) rawEl.textContent = state.localMd;
-          if (prevEl) {
-            let html = renderMarkdownToHtml(state.localMd);
-            if ((state.text || '').trim().length < 40 && !state.blocks.length) {
-              html += `<div style="margin-top:.75rem"><button type="button" class="empty-paste-cta" data-empty-paste>${svg(ICON.clipboardText)}<span>Paste content into Sandbox</span></button></div>`;
+          if (textEl) textEl.hidden = true;
+          if (state.mdEngine === 'jina') {
+            if (state.jinaMd) {
+              if (rawEl) rawEl.textContent = state.jinaMd;
+              if (prevEl) prevEl.innerHTML = renderMarkdownToHtml(state.jinaMd);
+              if (statusEl) statusEl.textContent = `${state.jinaMd.length.toLocaleString()} chars`;
+            } else {
+              loadJina();
             }
-            prevEl.innerHTML = html;
+          } else {
+            state.localMd = domToMarkdown();
+            if (rawEl) rawEl.textContent = state.localMd;
+            if (prevEl) {
+              let html = renderMarkdownToHtml(state.localMd);
+              if ((state.text || '').trim().length < 40 && !state.blocks.length) {
+                html += `<div style="margin-top:.75rem"><button type="button" class="empty-paste-cta" data-empty-paste>${svg(ICON.clipboardText)}<span>Paste content into Sandbox</span></button></div>`;
+              }
+              prevEl.innerHTML = html;
+            }
+            if (statusEl) statusEl.textContent = `${state.localMd.length.toLocaleString()} chars`;
           }
-          if (statusEl) statusEl.textContent = `${state.localMd.length.toLocaleString()} chars`;
-        }
-        if (rawEl) rawEl.hidden = state.mdView !== 'raw';
-        if (prevEl) {
-          prevEl.hidden = state.mdView !== 'preview';
-          prevEl.classList.toggle('tts-seekable', !!state.ttsOpen);
+          if (rawEl) rawEl.hidden = state.mdView !== 'raw';
+          if (prevEl) {
+            prevEl.hidden = state.mdView !== 'preview';
+            prevEl.classList.toggle('tts-seekable', !!state.ttsOpen);
+          }
         }
         root.querySelectorAll('.md-view-toggle').forEach(btn => {
           const isPreview = state.mdView === 'preview';
+          btn.hidden = state.mdEngine === 'text';
           btn.classList.toggle('on', isPreview);
           btn.setAttribute('aria-pressed', String(isPreview));
           btn.title = isPreview ? 'Preview mode (click for raw Markdown)' : 'Raw mode (click for preview)';
@@ -3845,23 +4083,6 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       case 'sandbox':
         renderSandbox();
         break;
-      case 'text': {
-        const textContent = q('.text-content');
-        if (textContent) {
-          const full = state.blocks.length
-            ? state.blocks.join('\n\n')
-            : (state.appendMode ? 'Nothing collected yet. Scroll the page.' : (state.text || ''));
-          if (!full) {
-            textContent.innerHTML = `<p class="none">No readable text found on this page.</p><button type="button" class="empty-paste-cta" data-empty-paste>${svg(ICON.clipboardText)}<span>Paste content into Sandbox</span></button>`;
-          } else if (state.sel && full.includes(state.sel)) {
-            const parts = full.split(state.sel);
-            textContent.innerHTML = parts.map(esc).join(`<mark class="sel-highlight">${esc(state.sel)}</mark>`);
-          } else {
-            textContent.textContent = full;
-          }
-        }
-        break;
-      }
       case 'links':
         renderLinks();
         break;
@@ -3954,7 +4175,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   // of measuring at all, since the alternative is a URL that arrives truncated
   // and reads as complete.
   const refresh = () => {
-    const slide = getSlides()[state.slide] || getSlides()[0];
+    const slide = getSlideMeta(state.slide);
     const text = getSlideText(state.slide);
     const slug = pageSlug();
     const filename = `${slug}-${slide.id}.${slide.ext}`;
@@ -4022,12 +4243,6 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     const activeLinks = getActiveLinks();
     const linksCount = q('.links-count');
     if (linksCount) linksCount.textContent = `${state.picked.size}/${activeLinks.length} picked`;
-    const textCount = q('.text-count');
-    if (textCount) {
-      textCount.textContent = state.blocks.length
-        ? `${state.blocks.length} blocks · ${state.blockChars} chars`
-        : `${state.text.length} chars`;
-    }
   };
 
   const renderLinks = () => {
@@ -4081,7 +4296,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       return getHeldPasteText();
     }
     if (slide.id === 'sel' && state.sel) return state.sel;
-    if (slide.id === 'text') return state.blocks.length ? state.blocks.join('\n\n') : (state.text || '');
+    if (state.mdEngine === 'text') return getPlainPageText();
     if (state.mdEngine === 'jina' && state.jinaMd) return state.jinaMd;
     return state.localMd || domToMarkdown();
   };
@@ -4089,7 +4304,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   const getActiveTtsContainer = () => {
     const slide = getSlides()[state.slide] || getSlides()[0];
     if (slide.id === 'sandbox' && state.sandboxView === 'cards') return q('.sb-list');
-    if (slide.id === 'md' && state.mdView === 'preview') return q('.md-preview-wrap');
+    if (slide.id === 'md' && state.mdEngine !== 'text' && state.mdView === 'preview') return q('.md-preview-wrap');
     return null;
   };
 
@@ -4637,14 +4852,23 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       root.querySelectorAll('[data-md-engine]').forEach(el => {
         el.classList.toggle('on', el.dataset.mdEngine === state.mdEngine);
       });
-      renderActiveSlide(0);
+      renderActiveSlide(state.slide);
+    };
+  });
+
+  root.querySelectorAll('[data-md-scope]').forEach(b => {
+    b.onclick = () => {
+      state.mdScope = state.mdScope === 'full' ? 'auto' : 'full';
+      state.localMd = null;
+      if (!state.blocks.length) state.text = readText();
+      renderActiveSlide(state.slide);
     };
   });
 
   root.querySelectorAll('.md-view-toggle').forEach(b => {
     b.onclick = () => {
       state.mdView = state.mdView === 'preview' ? 'raw' : 'preview';
-      renderActiveSlide(0);
+      renderActiveSlide(state.slide);
     };
   });
 
@@ -5527,6 +5751,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   // miss it; watching until it appears is what keeps the two from standing side
   // by side. Ten seconds is a boot that has plainly not happened.
   const watch = new MutationObserver(() => {
+    if (typeof document === 'undefined' || !document) { watch.disconnect(); return; }
     if (!realFab() && !hasWebToolsScript()) return;
     stopCollecting();
     host.remove();

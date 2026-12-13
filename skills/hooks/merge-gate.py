@@ -231,7 +231,10 @@ def check(owner, repo, number, message):
     paths, cited = trailer_paths(msgs + "\n" + message)
     dr = load("doc_route", "doc-route.py")
     calls = dr.store_calls(root or project_root()) or []
+    releases = dr.store_releases(root or project_root()) or []
     ids = {c.get("id"): c for c in calls}
+    for rel_obj in releases:
+        ids.setdefault(rel_obj.get("id"), rel_obj)
     for i in cited:
         if i not in ids:
             return None
@@ -240,8 +243,20 @@ def check(owner, repo, number, message):
             paths.add(f[2])
     by_path = {f["filename"]: f for f in files}
 
+    def release_approves(rel_obj, path):
+        f = dr.call_file(rel_obj)
+        if not f or f[0] != full or f[2] != path:
+            return False
+        if f[1] and f[1] != branch:
+            return False
+        dec = (rel_obj.get("closed") or rel_obj.get("_decision") or {})
+        ans = str(dec.get("decision") or dec.get("answer") or "")
+        return rel_obj.get("status") == "released" or bool(APPROVING.match(ans))
+
     def covered(p):
-        return p in paths or any(approving(c, full, branch, p, dr) for c in calls)
+        return (p in paths
+                or any(approving(c, full, branch, p, dr) for c in calls)
+                or any(release_approves(rel_obj, p) for rel_obj in releases))
 
     missing = []
     for p in docs:
@@ -257,7 +272,7 @@ def check(owner, repo, number, message):
            "Cite the approval for each, by any one of:",
            "  - a trailer in the merge's commit message, or in a commit on the branch: "
            "Doc-change-approved: \"<the owner's words>\" -> <path>",
-           f"  - a closed documentation user call that approves the file on {branch} (user-call.py close <id> <answer>)",
+           f"  - a released doc-release record (doc-release.py close <id> released) or legacy closed documentation call approving {branch}",
            f"Ask plainly and quote whatever the owner answers ({REVIEW}).", ""]
     co = dr.Checkout(root) if root else None
     for p in missing:
