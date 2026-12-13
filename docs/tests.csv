@@ -618,6 +618,7 @@ node/test/vba-project.test.mjs,8,spawn,suite,,"compression round-trips text, chu
 node/test/verify-chart-styles.mjs,,pure,npm run test:chart-styles,,
 node/test/verify-excel-cleanup.mjs,,pure,npm run test:excel-cleanup,,
 node/test/verify-table-styles.mjs,,pure,npm run test:table-styles,,
+node/test/view-declarations.test.mjs,5,read,suite,,"the app table declares every former view prefix, unchanged and in order;quick-find keeps no table of its own;the app table declared before the registry loads is queued, not lost;a second declare merges search and refresh\; a second load keeps both;Ctrl+R runs the default re-read once, then leaves the key to the browser"
 node/test/viewer-docx.mjs,,pure,npm run test:viewer-docx,,
 node/test/viewer-find.mjs,,read,npm run test:viewer-find,,
 node/test/viewer-flush.test.mjs,4,alpine,suite,,"flush marks the viewer root, and a host that does not ask is unmarked;the inset is 24px, and 10px on a phone only under a flush host;Preview and Changes carry the same side padding;the header row takes the phone inset under a flush host"
