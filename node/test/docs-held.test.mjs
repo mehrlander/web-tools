@@ -325,3 +325,16 @@ test('direction, size and critic group the held rows from facts each row already
     await data.load(true);
   }
 });
+
+test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
+  data.setGroup('folder');
+  await tick();
+  const row = el.querySelector('[data-docs-program]');
+  assert.ok(row, 'a held row draws the program slot');
+  assert.match(row.innerHTML, /ph-circle-dashed/, 'no program reads as the empty mark');
+  assert.equal(el.querySelectorAll('[data-docs-age]').length, 0, 'the filing age leaves the row');
+  for (const v of el.querySelectorAll('[data-docs-verdict]')) assert.equal(v.textContent.trim(), '', 'the critic shows its icon alone');
+  data.progs = { content: { name: 'content', label: 'Content', icon: 'ph-pen' } };
+  assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
+  assert.match(data.programMark('content'), /data-title-tip="Content"/);
+});
