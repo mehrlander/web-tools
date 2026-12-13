@@ -114,6 +114,17 @@ test('a skill too long for the context cap, or missing, gets a load instruction'
   assert.match(context(run(dir, { prompt: 'SNO' })), /Load it now with the Skill tool \(portable:no-such-skill\)/);
 }));
 
+test('a word quoted in a harness turn is not a request', () => within(dir => {
+  for (const prompt of [
+    '<agent-message from="a1">The report quotes SPUR and TOUR.</agent-message>',
+    '[SYSTEM NOTIFICATION - NOT USER INPUT]\nAgent finished; its report mentions a SPUR.',
+    '<system-reminder>a TOUR</system-reminder>',
+  ]) assert.equal(run(dir, { prompt }), '', `silent on ${JSON.stringify(prompt)}`);
+  const msg = context(run(dir, { prompt: 'Give me a SPUR. <task-notification>a TOUR</task-notification>' }));
+  assert.match(msg, /SPUR: Short ask\./);
+  assert.doesNotMatch(msg, /TOUR:/, 'the owner\'s own words still count, the quoted ones do not');
+}));
+
 test('the list\'s old name, lists/acronyms.json, still answers', () => {
   const dir = root(LIST, 'acronyms.json');
   try {

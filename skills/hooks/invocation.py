@@ -20,7 +20,9 @@ web-tools-private, is authoritative. Each item is one invocation:
 
 FIRING. An `exact` invocation fires on every prompt that says it. An `any`
 invocation fires once per session, since an ordinary word recurs in its plain
-sense. Several matches are added in list order.
+sense. Several matches are added in list order. Text inside a harness
+block (a subagent's report, a task notification, a system reminder) is not
+read, since a word quoted there is not the owner's request.
 
 THE SKILL TEXT. The skill is read beside this hook (the plugin root holds both
 hooks/ and each skill's folder), frontmatter dropped. Claude Code caps a
@@ -51,6 +53,10 @@ LISTS = [Path("lists") / "invocations.json",
 SKILLS = Path(__file__).resolve().parent.parent
 BUDGET = 9500  # under Claude Code's 10,000-character additionalContext cap
 CAPS = re.compile(r"^[A-Z][A-Z0-9]+$")
+# Harness turns (a subagent's report, a task notification, a system reminder)
+# arrive as prompts too; a word quoted inside one is not the owner's request.
+HARNESS = re.compile(r"<(agent-message|task-notification|system-reminder)\b.*?</\1>"
+                     r"|\[SYSTEM NOTIFICATION - NOT USER INPUT\].*", re.S)
 
 
 def find_list(cwd):
@@ -111,8 +117,8 @@ def main():
         payload = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         return
-    prompt = payload.get("prompt") or ""
-    if not prompt:
+    prompt = HARNESS.sub(" ", payload.get("prompt") or "")
+    if not prompt.strip():
         return
     path = find_list(payload.get("cwd") or ".")
     if not path:
