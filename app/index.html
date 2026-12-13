@@ -74,6 +74,10 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" crossorigin="anonymous" data-prune-root-has />
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<!-- Alpine and its collapse plugin, which lib/alpine-bundle.js inserts once
+     the bundle has run: fetched from the first byte instead. -->
+<link rel="preload" as="script" href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
+<link rel="preload" as="script" href="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js">
 <script type="module">
   // The pre-build: one same-origin import carries the whole lib/ (the loader,
   // the gh-boot chain, every Alpine component, alpine-bundle) — no per-file
