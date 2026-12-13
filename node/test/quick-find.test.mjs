@@ -102,6 +102,9 @@ const Alpine = await startAlpine(window, [
   'lib/kits/file-index.js',
   'lib/kits/estate-search.js',
   'lib/kits/lists.js',
+  // The views' search prefixes the finder reads (its former VIEW_PREFIXES).
+  'lib/kits/view-declarations.js',
+  'lib/kits/app-views.js',
   'lib/alpineComponents/quick-find.js',
 ]);
 
