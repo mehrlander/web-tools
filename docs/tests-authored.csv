@@ -361,6 +361,7 @@ node/test/peek-head-link.mjs,behavior,"the peek card's head mark being a link th
 node/test/peek.test.mjs,behavior,The ancestor chain and the two ways peek addresses a node: the unique selector it builds and the tree it serializes.
 node/test/peeves-registry.test.mjs,gate,"The pet-peeves list keeps stable ids and checkable rows, and the peeves-critic agent still preloads it."
 node/test/persistence.test.mjs,behavior,Path parsing splits store from key tail the documented way.
+node/test/pill-drag.test.mjs,behavior,
 node/test/pivot.test.mjs,behavior,"The Pivot view's arithmetic holds: a sum tree is a partition at every level, an unparseable measure is skipped rather than zeroed, and a sum keeps the measure's own decimals."
 node/test/playground-pass.mjs,behavior,"What jsdom cannot see in the console playground: visibility, real layout geometry, virtualized harvest, and lasso via synthetic pointer events."
 node/test/plugin-setup-hooks.test.mjs,behavior,"The AskUserQuestion guard denies that tool and nothing else, and the refresher moves the portable pin, reports it, and uninstalls retired plugins; either breaking undoes the two-line setup script."
