@@ -270,6 +270,60 @@ test('?view=local opens the Map\'s Checkouts tab', () => {
   assert.equal(s.routeFor('compactions'), undefined, 'the old key has no row of its own');
 });
 
+// The Sessions Table's branch grain became the Branches view's Table on
+// 2026-12-13 (inquiry sessions-list-table-0pgckp). Every spelling of the old
+// address opens that Table, and is stamped as it.
+for (const search of ['?view=sessions&grain=branch', '?view=sessions&tab=table&grain=branch',
+                      '?view=sessions&lens=table&grain=branch', '?view=sessions&tab=list&grain=branch']) {
+  test(search + ' opens the Branches view\'s Table', () => {
+    const { shell: s } = makeShell({ search, browserStore: { repo: '' } });
+    s.syncUrl = () => {}; s.ensureFresh = () => {};
+    assert.equal(s.branchesTab, 'table', 'the cold-load seed agrees with the route');
+    assert.equal(s.sessionTab, '', 'and arms no Sessions tab');
+    const url = s.parseUrl();
+    assert.equal(url.view, 'branches');
+    assert.equal(url.tab, 'table');
+    assert.equal(url.grain, '');
+    s.routeFor(url.view).open.call(s, url);
+    assert.equal(s.view, 'branches');
+    const p = s.deepLinkParams(new URLSearchParams());
+    assert.equal(p.get('view'), 'branches');
+    assert.equal(p.get('tab'), 'table');
+    assert.equal(p.get('grain'), null);
+    assert.equal(p.get('lens'), null);
+  });
+}
+
+test('the Sessions Table keeps its pair grain and folds any other to the default', () => {
+  for (const [search, want] of [['?view=sessions&tab=table&grain=edge', 'edge'],
+                                ['?view=sessions&tab=table&grain=turn', ''],
+                                ['?view=sessions&tab=table&grain=session', '']]) {
+    const { shell: s } = makeShell({ search, browserStore: { repo: '' } });
+    s.syncUrl = () => {}; s.ensureFresh = () => {};
+    assert.equal(s.sessionGrain, want, search + ': seed');
+    const url = s.parseUrl();
+    assert.equal(url.view, 'sessions', search);
+    s.routeFor(url.view).open.call(s, url);
+    assert.equal(s.sessionGrain, want, search + ': route');
+    const p = s.deepLinkParams(new URLSearchParams());
+    assert.equal(p.get('tab'), 'table');
+    assert.equal(p.get('grain'), want || null, search + ': stamp');
+  }
+});
+
+test('the Branches layout is addressed as &tab=table, and Cards stays out of the address', () => {
+  const { shell: s } = makeShell({ search: '?view=branches&tab=table', browserStore: { repo: '' } });
+  s.syncUrl = () => {}; s.ensureFresh = () => {};
+  assert.equal(s.branchesTab, 'table');
+  s.routeFor('branches').open.call(s, s.parseUrl());
+  assert.equal(s.deepLinkParams(new URLSearchParams()).get('tab'), 'table');
+  s.goBranchesTab('');
+  assert.equal(s.branchesTab, '');
+  assert.equal(s.deepLinkParams(new URLSearchParams()).get('tab'), null);
+  const { shell: c } = makeShell({ search: '?view=branches&tab=bogus', browserStore: { repo: '' } });
+  assert.equal(c.branchesTab, '', 'an unknown layout reads as Cards');
+});
+
 // ── ?header= and ?sidebar=, READING parameters beside the view table ────────
 //
 // They say how much of the app is drawn around the view, not which view, so
