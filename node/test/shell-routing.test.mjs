@@ -829,3 +829,12 @@ test('no view stamps its open record under a key of its own', () => {
   const sessions = shell.VIEWS.find((r) => r.key === 'sessions');
   assert.match(String(sessions.stamp), /'session' : 'item'/);
 });
+
+test('?footer=0 rides every stamp, the ref switch\'s empty base included, and absent stays absent (floor-footer-xquzyv question 2)', () => {
+  const { shell: s, location: loc } = makeShell({ search: '?view=docs&footer=0', browserStore: { repo: '' } });
+  s.syncUrl = () => {};
+  s.VIEWS.find((v) => v.key === 'docs').open.call(s, s.parseUrl());
+  assert.equal(s.deepLinkParams(new URLSearchParams()).get('footer'), '0', 'kept from an empty base');
+  loc.search = '?view=docs';
+  assert.equal(s.deepLinkParams(new URLSearchParams('footer=1')).has('footer'), false, 'only 0 is stamped');
+});
