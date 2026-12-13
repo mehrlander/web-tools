@@ -233,6 +233,10 @@
   // The estate's search calls (trees, file-name index, content index, session grep) with one
   // shared cache, behind the sidebar finder and the Search view.
   await gh.load('kits/estate-search.js');
+  // The views' declarations (window.ViewDeclarations is BOOT's): each view's
+  // search prefix, which the sidebar finder reads (kits/app-views.js).
+  await gh.load('kits/view-declarations.js');
+  await gh.load('kits/app-views.js');
   // Pure alignment assessment behind the Distribution/Repos view (window.PortableAlign).
   await gh.load('kits/portable-align.js');
   // Declared staleness checks, evaluated on sight from a repo's own config.
@@ -3482,6 +3486,7 @@ function app(){ return {
     this.wireTabDrag();
     this.wireAppPaste();
     this.wireAppTypeahead();
+    this.wireViewRefresh();
     this.guardFocusZoom();
     // PRELOAD THE CLIPBOARD KIT, because the header's Paste button cannot
     // afford to fetch it. Reading the clipboard needs the tap's own user
@@ -9458,6 +9463,32 @@ function app(){ return {
       const meta = window.top.document.querySelector('meta[name=viewport]');
       if (meta && !/maximum-scale/.test(meta.content)) meta.content += ', maximum-scale=1';
     } catch {}
+  },
+
+  // THE VIEW'S REFRESH, declared (kits/view-declarations.js). The registry
+  // reads which view is on screen from here, the views whose crawl caches the
+  // shell keeps (VIEW_CACHES) declare a re-read of them, and Ctrl or Cmd+R
+  // runs the on-screen view's re-read: a second press within 1.5 s, or Shift
+  // with it, is left to the browser, and a view with no re-read declared never
+  // takes the key. The re-read is confirmCache, one listing of state/ and a
+  // read of any file that moved; the crawl that may write stays a named
+  // control (State's Refresh), never this key. Inquiry refresh-shortcut-k8qopw.
+  wireViewRefresh(){
+    const D = window.ViewDeclarations;
+    if (!D) return;
+    D.current = () => this.view;
+    for (const [view, keys] of Object.entries(this.VIEW_CACHES)) {
+      D.declare(view, { refresh: [{
+        label: 'Re-read the ' + keys.map(k => this.CHECK_LABEL[k] || k).join(', ') + ' cache' + (keys.length > 1 ? 's' : ''),
+        kind: 're-read',
+        run: () => Promise.all(keys.map(k => this.confirmCache(k))),
+        last: () => Math.min(...keys.map(k => this.cacheCheck[k]?.at || 0)),
+      }] });
+    }
+    window.addEventListener('keydown', (e) => {
+      if (window.swipeDeck?.stack?.length || document.querySelector('dialog[open]')) return;
+      D.onKey(e);
+    });
   },
 
   wireAppTypeahead(){
