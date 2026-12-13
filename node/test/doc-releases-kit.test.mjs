@@ -8,11 +8,13 @@ const { window } = makeWindow();
 window.GH = function GH(opts) { this.opts = opts; };
 window.GH.FRESH = {};
 window.TOKEN = 'tkn';
+window.eval(readFileSync(new URL('../../lib/kits/user-calls.js', import.meta.url), 'utf8'));
 window.eval(readFileSync(new URL('../../lib/kits/doc-releases.js', import.meta.url), 'utf8'));
 const R = window.DocReleases;
+const memStore = window.UserCalls.memStore;
 
 test('fromTree pairs releases with .decisions.jsonl, computes open state, and reuses sha cache', async () => {
-  const store = R.memStore();
+  const store = memStore();
   const blobs = new Map([
     ['sha-r1', JSON.stringify({
       schema: 'doc-release/1', id: 's1-guide', status: 'held',
