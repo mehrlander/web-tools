@@ -2447,13 +2447,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          Above it, one row of small pills: Documents, the list, and the
          sections that were the Map's Docs group until 2026-12-08 (inquiry
          doc-release-u24wev, phase 3), each drawn by the Map component pinned
-         to them, map({ host: 'docs' }), in a pane that scrolls. -->
+         to them, map({ host: 'docs' }), in a pane that scrolls. Default,
+         second, is its own component, defaultBundle(): the portable default
+         skill's parts beside the selected one. -->
     <div x-show="view==='docs'" data-pane="docs" class="h-full flex flex-col overflow-hidden">
       <template x-if="docsSeen">
         <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
           <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
                role="tablist" aria-label="Docs sections" data-docs-sections data-slot="frame:tabs">
-            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
+            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
               <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
                       class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                       :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
@@ -2467,8 +2469,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           <div x-data="waiting({ mode: 'docs' })" class="h-full"></div>
         </div>
       </template>
+      <template x-if="docsDefaultSeen">
+        <div x-show="docsTab === 'default'" class="flex-1 min-h-0 overflow-y-auto" data-docs-default>
+          <div class="px-4 lg:px-6 pt-2 pb-8">
+            <div x-data="defaultBundle()"></div>
+          </div>
+        </div>
+      </template>
       <template x-if="docsSectionSeen">
-        <div x-show="docsTab" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
+        <div x-show="docsTab && docsTab !== 'default'" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
           <div class="mx-auto px-4 lg:px-6 pt-2 pb-8 !max-w-none">
             <div x-data="map({ host: 'docs' })"></div>
           </div>
@@ -2766,6 +2775,10 @@ const DOCS_TABS = ['held', 'documents'];
 // key, so &tab= and the sub-addresses in MAP_CTX_TAB (growthrepo, h, about)
 // read as they did. The list is the view's home and has no section key.
 const DOCS_SECTIONS = ['growth', 'policy', 'themes', 'glossary', 'comments', 'categories'];
+// The Docs view's tabs drawn by a component of their own rather than the Map:
+// Default, the portable default skill as one bundle
+// (lib/alpineComponents/default-bundle.js), its selected part as `item`.
+const DOCS_OWN = ['default'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
 const CALLS_TABS = ['decision', 'merge', 'other'];
@@ -3114,6 +3127,7 @@ function app(){ return {
   // branch,folder, none; '' leaves it to the browser's last choice). Kept
   // apart from Calls' so a call picked in one view does not move the other.
   docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS,
+  docsDefaultSeen: false, docsDefaultItem: '',
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
@@ -7095,13 +7109,15 @@ function app(){ return {
     // view as `item`, `session` and the Docs list's `group`; Documents is the
     // documents inventory, its marked document as `doc`. A section from the
     // Map's old Docs group (DOCS_SECTIONS) is `tab` with its own sub-address
-    // keys (MAP_CTX_TAB), and stamps nothing of the list's.
+    // keys (MAP_CTX_TAB), and stamps nothing of the list's. Default
+    // (DOCS_OWN) is `tab` with its selected part as `item`.
     { key: 'docs',
       open(u){
         if (DOCS_SECTIONS.includes(u.tab)) {
           for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
           return this.goDocs(u.tab);
         }
+        if (DOCS_OWN.includes(u.tab)) return this.goDocs(u.tab, { item: u.item || '' });
         this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
                                    picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch, author: u.author || '' } });
       },
@@ -7110,6 +7126,11 @@ function app(){ return {
           p.set('tab', this.docsTab);
           for (const [k, tab] of Object.entries(MAP_CTX_TAB))
             if (tab === this.docsTab && this.mapCtx[k]) p.set(k, this.mapCtx[k]);
+          return;
+        }
+        if (DOCS_OWN.includes(this.docsTab)) {
+          p.set('tab', this.docsTab);
+          if (this.docsDefaultItem) p.set('item', this.docsDefaultItem);
           return;
         }
         if (this.docsGroup) p.set('group', this.docsGroup);
@@ -8117,11 +8138,18 @@ function app(){ return {
   // (the Docs list's grouping) as goWaiting takes them.
   //
   // A tab in DOCS_SECTIONS opens that section instead of the list (the Map's
-  // Docs group, moved 2026-12-08), and any other tab given opens the list;
+  // Docs group, moved 2026-12-08), a tab in DOCS_OWN opens its own pane
+  // with opts.item as its selection, and any other tab given opens the list;
   // no tab, as the nav's call, keeps the section or list in view.
   goDocs(tab, opts = {}){
     if (DOCS_SECTIONS.includes(tab)) {
       this.docsTab = tab; this.docsSectionSeen = true;
+      this.docsSeen = true; this.view = 'docs'; this.syncUrl();
+      return;
+    }
+    if (DOCS_OWN.includes(tab)) {
+      this.docsTab = tab; this.docsDefaultSeen = true;
+      if (opts.item !== undefined) this.docsDefaultItem = opts.item;
       this.docsSeen = true; this.view = 'docs'; this.syncUrl();
       return;
     }

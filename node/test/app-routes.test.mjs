@@ -327,7 +327,9 @@ test('the two sub-tab encodings, counted', () => {
   // 62 to 63 on 2026-12-08: the Map's Overview took Structure.
   // 63 to 64 on 2026-12-09: the Map's Reach took Checkouts, the checkouts
   // half of Activity's Local work pane (?view=local now lands there).
-  assert.equal(params, 64, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 64 to 65 on 2026-12-13: the Docs view took Default, the portable
+  // default skill as one bundle.
+  assert.equal(params, 65, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
