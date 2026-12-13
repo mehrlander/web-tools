@@ -41,7 +41,7 @@ import { launch as launchChromium } from '../render/chromium.mjs';
 
 const PAGE = 'pages/shorter.html';
 const WIDTH = 390;           // an iPhone's CSS width, where the strip is tightest
-const TABS = ['about', 'render', 'inspect', 'traffic', 'text'];   // About joined first on 2026-10-22; Note returned on 2026-10-20
+const TABS = ['render', 'inspect', 'traffic', 'text'];   // About folded under Render's guide on 2026-12-13
 
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${msg}`); if (!ok) fails.push(msg); };

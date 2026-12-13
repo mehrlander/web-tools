@@ -7433,6 +7433,10 @@ function app(){ return {
     // switch mints (which starts from an empty base, where ?use= must not
     // survive but this must, or a ref switch would silently reframe the page).
     if (!this.headerOn) p.set('header', '0'); else p.delete('header');
+    // The FAB's standing footer reads ?footer=0 once, at load (fab.js,
+    // fabFooterOn), so it travels as the header's flag does: kept while this
+    // visit's address says so, and carried across the ref switch's empty base.
+    if (new URLSearchParams(location.search).get('footer') === '0') p.set('footer', '0'); else p.delete('footer');
     if (this.sidebarStart && (this.sidebarStart === '1') !== this.defaultSidebarOpen)
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');

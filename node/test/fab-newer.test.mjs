@@ -231,3 +231,20 @@ test('a pin\'s pull requests are found under its line, not the commit', async ()
   assert.ok(calls.some(c => c.p.startsWith('pulls?') && c.p.includes(encodeURIComponent('me:claude/x'))), 'asked for the line\'s PRs');
   assert.equal(d.branchPrs[0] && d.branchPrs[0].number, 1201, 'and the guide has them, though the view is a commit');
 });
+
+test('a pin says when it last checked its branch, and rechecks once that check is two minutes old (fab-sidebar-state-y2oe6d question 1)', async () => {
+  answers = { 'compare/': ahead(1) };
+  const { d, el } = await mount({ repo: 'me/r', ref: SHA, branch: 'claude/x', path: 'pages/a.html' });
+  assert.ok(await until(() => d.newerCheckedAt > 0), 'a check that read the branch is stamped');
+  assert.equal(d.newerChecked, 'checked just now');
+  assert.ok(await until(() => el.querySelector('[data-fab-newer-tick]')), 'the tick is drawn once a check has run');
+  d.newerNow = d.newerCheckedAt + 47000;
+  assert.equal(d.newerChecked, 'checked 45s ago');
+  d.newerNow = d.newerCheckedAt + 185000;
+  assert.equal(d.newerChecked, 'checked 3m ago');
+  const before = own().length;
+  d.newerCheckedAt -= d.NEWER_EVERY; d._newerAt = 0;
+  d._newerTickRun();
+  assert.ok(await until(() => own().length > before), 'a tick past NEWER_EVERY asks again');
+  answers = { 'compare/': ahead(0) };
+});

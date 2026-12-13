@@ -79,7 +79,7 @@ test('the take grid carries Capture and runs it onto the clipboard', async () =>
 // The takes scoped to a PART of the page are Peek's verbs on the picked
 // element: Copy page copies Peek.wrap(el), the string the Render reading
 // proves, and PNG previews the renderer's image of it.
-test('Peek opens with two verbs on the picked element: Copy page and PNG', async () => {
+test('Peek opens with three verbs on the picked element: Note, Copy page and PNG', async () => {
   const open = [...fab.takeGroups].find(g => g.kind === 'Open');
   assert.equal([...open.items].some(i => i.key === 'region'), false, 'no Region take in the Open group');
   const calls = [];
@@ -87,13 +87,13 @@ test('Peek opens with two verbs on the picked element: Copy page and PNG', async
   await fab.openPeek();
   assert.equal(calls.length, 1, 'Peek was armed once');
   assert.equal(calls[0].doc, window.document, 'aimed at this document outside a toss');
-  assert.deepEqual([...calls[0].verbs].map(v => v.label), ['Copy page', 'PNG']);
+  assert.deepEqual([...calls[0].verbs].map(v => v.label), ['Note', 'Copy page', 'PNG']);
   assert.equal(fab.open, false, 'the drawer closes so the page can be tapped');
   let copied = '';
   const priorIo = window.io;
   window.io = { copy: async (t) => { copied = t; } };
   try {
-    const msg = await calls[0].verbs[0].run(window.document.body);
+    const msg = await calls[0].verbs.find(v => v.label === 'Copy page').run(window.document.body);
     assert.equal(copied, '<!doctype html><p>BODY</p>', 'Copy page takes the wrapped element');
     assert.equal(msg, 'Copied');
   } finally { window.io = priorIo; }
@@ -338,4 +338,27 @@ test('the takes preview view and page DOM screenshots in the house deck, and Pee
   assert.equal(captures.at(-1).o.mode, 'element', 'the picker captures the chosen element');
   assert.equal(previews.at(-1).options.title, 'Selected region');
   assert.equal(peekDisabled, true, 'the picker gets out of the way before the takeover is shown');
+});
+
+test('Peek\'s Note quotes the element\'s text into the page note composer (fab-ring-notes-onlgdp questions 3 to 5)', async () => {
+  const note = fab._peekVerbs().find(v => v.label === 'Note');
+  const seen = [];
+  const prior = fab.noteSelection;
+  fab.noteSelection = (held) => { seen.push(held.range.toString().trim()); };
+  try {
+    const p = window.document.createElement('p');
+    p.textContent = 'A short paragraph';
+    window.document.body.append(p);
+    assert.equal(note.run(p), 'Noting');
+    assert.deepEqual(seen, ['A short paragraph'], 'the element\'s text is the quoted passage');
+    const empty = window.document.createElement('div');
+    window.document.body.append(empty);
+    assert.match(note.run(empty), /No text here/);
+    const long = window.document.createElement('div');
+    long.textContent = 'x'.repeat(fab.PEEK_NOTE_MAX + 1);
+    window.document.body.append(long);
+    assert.match(note.run(long), /smaller element/);
+    assert.equal(seen.length, 1, 'neither refusal opens the composer');
+    p.remove(); empty.remove(); long.remove();
+  } finally { fab.noteSelection = prior; }
 });
