@@ -70,7 +70,7 @@ public partial class MainWindow : Window
         timer.Start();
         loadingTimer.Start();
         var cliArgs = Environment.GetCommandLineArgs();
-        if (cliArgs.Contains("--companion")) SelectTab(DesktopTab.Companion);
+        if (cliArgs.Contains("--bridge") || cliArgs.Contains("--companion")) SelectTab(DesktopTab.Companion);
         else if (cliArgs.Contains("--lenovo") || cliArgs.Contains("--laptop")) SelectLenovo(true);
         await Task.WhenAll(EnsureLenovoAsync(), EnsureWebAsync());
     }
@@ -107,7 +107,7 @@ public partial class MainWindow : Window
             local.NavigationCompleted += async (_, a) => {
                 lenovoReady = a.IsSuccess;
                 if (lenovoReady) await SendSnapshot();
-                else lenovoError = "The desktop Now view could not open. Try again or choose Companion.";
+                else lenovoError = "The desktop Now view could not open. Try again or choose Bridge.";
                 UpdateSelectedView();
             };
             LenovoView.Source = new Uri(NavigationPolicy.LocalUrl);
@@ -168,7 +168,7 @@ public partial class MainWindow : Window
             };
             WebView.Source = new Uri(NavigationPolicy.IsWebTools(settings.WebUrl) ? settings.WebUrl : NavigationPolicy.AppUrl);
         } catch {
-            webError = "The desktop browser could not initialize. Check that Microsoft Edge WebView2 Runtime is installed. Now and Companion can be selected separately.";
+            webError = "The desktop browser could not initialize. Check that Microsoft Edge WebView2 Runtime is installed. Now and Bridge can be selected separately.";
             UpdateSelectedView();
             WriteDiagnostics();
         }
@@ -244,8 +244,8 @@ public partial class MainWindow : Window
                 }
                 companionNavigating = false;
                 companionError = companionReady ? null : a.HttpStatusCode == 403
-                    ? "The local companion denied access. Try again to reload this computer's access settings."
-                    : "The local companion could not be reached. The background service may still be starting. Try again; a Tailscale connection is not required on this computer.";
+                    ? "Local Bridge denied access. Try again to reload this computer's access settings."
+                    : "Local Bridge could not be reached. The background service may still be starting. Try again; a Tailscale connection is not required on this computer.";
                 UpdateSelectedView();
                 WriteDiagnostics();
             };
@@ -254,7 +254,7 @@ public partial class MainWindow : Window
             phone.Navigate(DesktopCompanionPolicy.LocalUrl);
         } catch {
             companionNavigating = false;
-            companionError = "The local Companion interface could not initialize. Try again, or reopen Web Tools Desktop.";
+            companionError = "The local Bridge interface could not initialize. Try again, or reopen Web Tools Studio.";
             UpdateSelectedView();
             WriteDiagnostics();
         }
@@ -374,7 +374,7 @@ public partial class MainWindow : Window
                     if (LenovoSignals.PlacePaths(settings.RepositoriesRoot).TryGetValue(id, out var path)) OpenFolder(path);
                     break;
             }
-        } catch (Exception ex) { MessageBox.Show(this, ex.Message, "Web Tools Desktop", MessageBoxButton.OK, MessageBoxImage.Information); }
+        } catch (Exception ex) { MessageBox.Show(this, ex.Message, "Web Tools Studio", MessageBoxButton.OK, MessageBoxImage.Information); }
     }
 
     private void SelectLenovo(bool selected) => SelectTab(selected ? DesktopTab.Now : DesktopTab.Web);
@@ -403,7 +403,7 @@ public partial class MainWindow : Window
         CompanionTab.Background = selectedTab == DesktopTab.Companion ? Brushes.White : Brushes.Transparent;
         ErrorTitle.Text = selectedTab switch {
             DesktopTab.Now => "Desktop Now could not open",
-            DesktopTab.Companion => "Companion could not open",
+            DesktopTab.Companion => "Bridge could not open",
             _ => "Web Tools could not open"
         };
         ErrorText.Text = error;
@@ -417,7 +417,7 @@ public partial class MainWindow : Window
         BrowserButton.IsEnabled = !phoneSelected || DesktopCompanionPolicy.BrowserUrl(
             CompanionView.Source?.AbsoluteUri ?? DesktopCompanionPolicy.LocalUrl, CompanionAccess.Load().PhoneUrl) is not null;
         var description = phoneSelected ? BrowserButton.IsEnabled ? "Open this view at the private Tailscale address"
-            : "Set up the private Tailscale address to open Companion in a browser"
+            : "Set up the private Tailscale address to open Bridge in a browser"
             : "Open Web Tools in browser";
         BrowserButton.ToolTip = description;
         AutomationProperties.SetName(BrowserButton, description);
