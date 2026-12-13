@@ -34,7 +34,7 @@ window.UserCallForm = { releaseCall: async (c) => {
 window.cfgAnswer = (id) => answered.push(id);
 window.GH = class { static FRESH = {}; async get() { throw Object.assign(new Error('no'), { status: 404 }); } async req() { throw new Error('no'); } };
 window.RepoAddress = { github: { pull: (r, n) => 'https://github.com/' + r + '/pull/' + n } };
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/alpineComponents/docs-held.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
