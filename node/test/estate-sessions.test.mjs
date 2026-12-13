@@ -1946,12 +1946,14 @@ test('the launched filter shows only them or leaves them out, on every tab', asy
     assert.deepEqual(reposRows(), ['own00001', 'own00002'], 'home no longer counts the batches');
     assert.equal(data.countsClosingStates.total, 2);
 
-    // The Table at the session grain is built off the same rows.
+    // The Table at the session grain is built off the same nodes, the stub
+    // as a marked row of its own.
     data.sessionTab = 'table';
-    assert.deepEqual(plain(data.grainRows.map(r => r.id).sort()), ['own00001', 'own00002']);
-    // At the branch grain the rows are branches, so the chips stand down.
-    data.sessionGrain = 'branch';
-    assert.equal(data.showLaunchedChips, false);
+    assert.deepEqual(plain(data.grainRows.map(r => r.id)), plain(data.sessionNodes.map(n => n.id)));
+    assert.equal(data.grainRows.filter(r => r.stub).length, 1, 'the stub rides along, marked');
+    // And at the pair grain, whose rows are sessions too, the chips stay.
+    data.sessionGrain = 'edge';
+    assert.equal(data.showLaunchedChips, true);
     data.sessionGrain = 'session';
 
     data.sessionLaunched = '';
