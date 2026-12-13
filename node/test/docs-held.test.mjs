@@ -64,8 +64,8 @@ test('by folder alone, until the reader picks branch', () => {
   assert.equal(data.group, 'folder');
   assert.deepEqual(Array.from(data.groups, (g) => g.label).sort(), ['/', '/', 'docs/forms/', 'skills/x/'], 'each repo\'s root its own group');
   assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb]'), (b) => b.dataset.crumb), ['folder'], 'the grouping line shows only the level in force');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['held', 'repo', 'program', 'author', 'branch', 'top'], 'the add menu offers the rest');
-  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['held', 'repo', 'program', 'author', 'branch', 'top'], 'a level\'s menu swaps it for another facet');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-add-key]'), (b) => b.dataset.crumbAddKey), ['held', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'the add menu offers the rest');
+  assert.deepEqual(Array.from(el.querySelectorAll('[data-crumb-menu="folder"] [data-crumb-swap]'), (b) => b.dataset.crumbSwap), ['held', 'repo', 'program', 'author', 'branch', 'top', 'direction', 'size', 'verdict'], 'a level\'s menu swaps it for another facet');
   assert.equal(el.querySelector('[data-docs-release-all]'), null, 'a folder head offers no release: its calls sit on several branches');
   const forms = data.groups.find((g) => g.label === 'docs/forms/');
   assert.deepEqual(Array.from(forms.rows, (r) => r.id).sort(), ['c1', 'c2'], 'a folder holds its calls from every branch');
@@ -290,6 +290,37 @@ test('branch-free doc-release/1 records load as kind "release" with ref "" and g
     assert.ok(data.groups.some((g) => g.label === 'Held (no branch)' && g.rows.some((r) => r.id === 'rel-bf')));
   } finally {
     CALLS.pop();
+    data.setGroup('folder');
+    await data.load(true);
+  }
+});
+
+test('direction, size and critic group the held rows from facts each row already carries (calls-docs-list-2cdqyz question 7)', async () => {
+  CALLS.push(call('d-shrink', 'mehrlander/web-tools@docs/docs.forms:docs/forms/b.md', {
+    edits: [{ from: 'a b c d', to: 'a' }], review: { runs: [{ verdict: 'pass' }] } }));
+  CALLS.push(call('d-trip', 'mehrlander/web-tools@docs/docs.forms:docs/forms/c.md', {
+    edits: [{ from: 'a b', to: 'c d' }], review: { runs: [{ verdict: 'pass' }, { verdict: 'fail' }] } }));
+  try {
+    await data.load(true);
+    const keyOf = (g) => g.label + ' ' + g.rows.map((r) => r.id).filter((id) => id.startsWith('d-')).join(',');
+    data.setGroup('direction');
+    await tick();
+    const dir = Array.from(data.groups, (g) => g.label);
+    assert.deepEqual(dir.slice(0, 3), ['Grows', 'Shrinks', 'Even'], 'groups run in the facet\'s order, not by count');
+    assert.ok(data.groups.some((g) => keyOf(g) === 'Shrinks d-shrink'));
+    assert.ok(data.groups.some((g) => keyOf(g) === 'Even d-trip'));
+    data.setGroup('verdict');
+    await tick();
+    assert.ok(data.groups.some((g) => keyOf(g) === 'Critic passed d-shrink'));
+    assert.ok(data.groups.some((g) => keyOf(g) === 'Critic tripped d-trip'));
+    assert.ok(data.groups.some((g) => g.label === 'No critic run' && g.rows.some((r) => r.id === 'c1')));
+    data.setGroup('size');
+    await tick();
+    assert.ok(data.groups.every((g) => g.label), 'every size group is named');
+    assert.ok(data.groups.some((g) => g.label === 'Size unknown'), 'a held row with no word count on main has no band');
+    assert.ok(data.groupable.includes('direction') && data.groupable.includes('size') && data.groupable.includes('verdict'));
+  } finally {
+    CALLS.splice(CALLS.findIndex((c) => c.id === 'd-shrink'), 2);
     data.setGroup('folder');
     await data.load(true);
   }
