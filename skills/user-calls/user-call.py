@@ -2294,8 +2294,7 @@ def main(argv):
         replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
         if c.get("kind") == "documentation":
-            print("warning: kind 'documentation' in user-calls is retired; use skills/documentation/doc-release.py to hold documentation changes in doc-releases/.",
-                  file=sys.stderr)
+            sys.exit("user-call: a documentation change is not a user call; hold it in doc-releases/ with skills/documentation/doc-release.py")
         if c.get("kind") == "merge":
             sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
                      "reply, each linked to its branch view")
