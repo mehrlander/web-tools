@@ -19,7 +19,7 @@ sessions-topic-chrono-rail,lib/alpineComponents/estate.js,sessionTopicChronoPath
 sessions-topic-ticks,lib/alpineComponents/estate.js,topicTicksPath,?view=sessions,Up to eight ticks counting a topic's turns.,state/sessions.json,other,no
 sessions-repos-orbit,lib/alpineComponents/session-repos.js,orbitHtml,?view=sessions&tab=repos,"A repository at the centre with each repository it shared sessions with around it, placed by the share of its sessions.",state/sessions.json,radial,yes
 sessions-repos-by-day,lib/alpineComponents/session-repos.js,whenHtml,?view=sessions&tab=repos,A bar per day: this repository's sessions over the faint bar of all sessions that day.,state/sessions.json,bars,no
-usage-compactions-scatter,lib/alpineComponents/usage.js,scatter,?view=usage,"One dot per compaction: context before it across, calls that followed up on a log scale, over a break-even curve.",sessions/usage/,scatter,yes
+usage-compactions-scatter,lib/alpineComponents/token-usage.js,scatter,?view=token-usage,"One dot per compaction: context before it across, calls that followed up on a log scale, over a break-even curve.",sessions/usage/,scatter,yes
 brief-cost-sparkline,lib/alpineComponents/session-brief.js,costSvg,?view=sessions,A context-per-prompt sparkline under a session's cost figure; a tap goes to that turn.,sessions/,line,yes
 brief-cost-panel,lib/alpineComponents/session-brief.js,costPanelSvg,?view=sessions,"Cost per prompt as bars behind the context line, two axes in one panel.",sessions/,bars,yes
 compactions-card-chart,lib/alpineComponents/compactions.js,drawChart,?view=compactions,"A compacted session's cost per prompt behind its context line, drawn by the UsageChart kit.",sessions/usage/,line,yes

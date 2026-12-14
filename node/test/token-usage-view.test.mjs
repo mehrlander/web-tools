@@ -1,4 +1,4 @@
-// alpineComponents/usage.js, the Usage tab of the app's Activity row, mounted
+// alpineComponents/token-usage.js, the Token usage tab of the app's Activity row, mounted
 // with the real Alpine over a stand-in for the session store: the listings
 // under sessions/usage, each file with its git blob sha, and a blob by that
 // sha. The extracts are the made-up ones usage-readings.test.mjs works by
@@ -25,7 +25,7 @@ const blobSha = (text) => createHash('sha1').update(`blob ${Buffer.byteLength(te
 // The newest session's last step is 09:45; this is fifteen minutes on.
 const NOW = Date.parse('2026-11-04T10:00:00.000Z');
 
-const { window, problems } = makeWindow({ html: '<!doctype html><html><body><div id="host" x-data="usage(window.__cfg)"></div></body></html>' });
+const { window, problems } = makeWindow({ html: '<!doctype html><html><body><div id="host" x-data="tokenUsage(window.__cfg)"></div></body></html>' });
 window.eval(readFileSync(path.join(repoRoot, 'lib/vanilla-bundle.js'), 'utf8'));
 window.Date.now = () => NOW;
 
@@ -88,7 +88,7 @@ run('lib/kits/session-usage.js');
 run('lib/kits/usage-chart.js');
 run('lib/kits/usage-readings.js');
 
-const Alpine = await startAlpine(window, ['lib/alpineComponents/usage.js']);
+const Alpine = await startAlpine(window, ['lib/alpineComponents/token-usage.js']);
 const host = window.document.getElementById('host');
 const data = Alpine.$data(host);
 const settle = async () => { for (let i = 0; i < 8; i++) await tick(2); };
@@ -170,7 +170,7 @@ test('the five pills hold still: five equal columns of icons in a narrow pane, e
   assert.match(strip.className, /(?:^|\s)shrink-0(?:\s|$)/, 'and the strip is never squeezed');
   assert.doesNotMatch(strip.className, /overflow-x|flex-wrap|scrollbar/, 'nothing in it scrolls or wraps');
   for (const [i, t] of tabs.entries()) {
-    const p = window.Usage.PANES[i];
+    const p = window.TokenUsage.PANES[i];
     assert.equal(t.getAttribute('aria-label'), p.label, 'its accessible name, where the icon stands alone');
     assert.equal(t.getAttribute('data-title-tip'), p.tip);
     assert.ok(p.tip.startsWith(p.label + ': '), 'the tip leads with the name');
@@ -198,7 +198,7 @@ test('the five pills hold still: five equal columns of icons in a narrow pane, e
     assert.deepEqual(tabs.map((t) => t.getAttribute('aria-selected') === 'true'), tabs.map((t) => t.getAttribute('data-at') === 'usage-tab-' + key));
     assert.equal(new Set(tabs.map(shape)).size, 1, key + ': the chosen pill has the shape of the others');
     assert.deepEqual(tabs.map((t) => t.textContent), names, key + ': no pill gains or loses a word');
-    assert.equal(open.textContent, window.Usage.PANES[(i + 1) % 5].label, 'the name beside the strip is the open reading\'s');
+    assert.equal(open.textContent, window.TokenUsage.PANES[(i + 1) % 5].label, 'the name beside the strip is the open reading\'s');
   }
   delete strip.scrollWidth; delete strip.clientWidth;
 });
@@ -217,7 +217,7 @@ test('what arrives later has its room: the reading line holds the progress and t
   data.of = 0;
   assert.equal(data.progress, 'Listing sessions');
   [data.done, data.of] = was;
-  const U = window.Usage;
+  const U = window.TokenUsage;
   assert.equal(U.HOLD, `min-h-[${U.PLOT.narrow + U.PLOT.frame}px] @min-[${U.PLOT.at}px]:min-h-[${U.PLOT.wide + U.PLOT.frame}px]`,
     'the host is as tall as the chart at either width');
 });
@@ -513,7 +513,7 @@ test('Compactions: a row each, the estimated cost marked as one, and the arrow t
 });
 
 test('the scatter: a dot per compaction with its calls counted, over the break-even curve', () => {
-  const svg = window.Usage.scatter(data.r.compactions, 600, { ph: 200 });
+  const svg = window.TokenUsage.scatter(data.r.compactions, 600, { ph: 200 });
   const dots = svg.match(/<g data-usage-dot="[^"]+"/g) || [];
   assert.deepEqual(dots.map((d) => /"([^"]+)"/.exec(d)[1]).sort(),
     ['2026-11-01-aaaa0001-20261101T104500Z', '2026-11-02-bbbb0002-20261103T150000Z', '2026-11-02-bbbb0002-20261104T094400Z'],
@@ -531,7 +531,7 @@ test('the scatter: a dot per compaction with its calls counted, over the break-e
   assert.match(paid, /fill="#2a78d6"/);
   // A dot's tip is its row: the figures, under the session's name.
   assert.match(svg, new RegExp('data-title-tip="' + rx(localDay('2026-11-01T10:45:00.000Z') + ' · 800k → 100k · 100 calls · cost ≈ $1.16 · saved $14.00') + '"'));
-  const named = window.Usage.scatter(data.r.compactions, 600, { name: (c) => (c.short === 'aaaa0001' ? 'A titled session' : 'x'.repeat(200)) });
+  const named = window.TokenUsage.scatter(data.r.compactions, 600, { name: (c) => (c.short === 'aaaa0001' ? 'A titled session' : 'x'.repeat(200)) });
   assert.match(named, /data-usage-dot="2026-11-01-aaaa0001-20261101T104500Z" data-title-tip="[^"]+" data-title-tip-lead="A titled session"/);
   assert.match(named, new RegExp('data-title-tip-lead="x{47}…"'), 'a long name is cut short: a title-tip does not scroll');
   assert.match(svg, /data-title-tip-lead="A made-up session: three prompts, one idle re-l…"/, 'without a name, what the session was first asked');
@@ -541,7 +541,7 @@ test('the scatter: a dot per compaction with its calls counted, over the break-e
 test('a dot and its row are one compaction: pointing at either marks both', async () => {
   const pane = $('[data-at="usage-compactions"]');
   const box = pane.querySelector('[data-usage-scatter]');
-  for (const c of window.Usage.HOLD.split(' ')) assert.ok(box.classList.contains(c), 'the chart\'s room is kept before it is drawn: ' + c);
+  for (const c of window.TokenUsage.HOLD.split(' ')) assert.ok(box.classList.contains(c), 'the chart\'s room is kept before it is drawn: ' + c);
   Object.defineProperty(box, 'clientWidth', { value: 600, configurable: true });
   data.paintScatter(box);
   assert.equal(box.querySelectorAll('[data-usage-dot]').length, 3);
@@ -636,7 +636,7 @@ test('reading again fetches only what changed, and forgets a file the store drop
 });
 
 test('a copy this browser kept under the listed sha is not read again', async () => {
-  window.Usage.EXTRACTS.clear();
+  window.TokenUsage.EXTRACTS.clear();
   calls.length = 0;
   await data.refresh();
   await settle();
@@ -646,7 +646,7 @@ test('a copy this browser kept under the listed sha is not read again', async ()
 });
 
 test('one file that cannot be read is left out and said so; the rest still draw', async () => {
-  window.Usage.EXTRACTS.clear();
+  window.TokenUsage.EXTRACTS.clear();
   keptRows.clear();
   broken.add('2026-11-01-aaaa0001');
   await data.refresh();
@@ -677,7 +677,7 @@ test('a listing that fails is the pane\'s error, with what was drawn left in pla
 });
 
 test('without a token nothing is read, and the pane says where usage comes from', async () => {
-  window.Usage.EXTRACTS.clear();
+  window.TokenUsage.EXTRACTS.clear();
   data.r = null;
   window.TOKEN = '';
   calls.length = 0;
@@ -697,12 +697,12 @@ test('without a token nothing is read, and the pane says where usage comes from'
 // Run apart, each under its own TZ: a date on the page is the reader's local
 // date for an instant, and the day a record writes for a session's day.
 test('an instant is shown as the reader\'s local date, a session\'s day as written, in any zone', () => {
-  const file = path.join(repoRoot, 'lib/alpineComponents/usage.js');
+  const file = path.join(repoRoot, 'lib/alpineComponents/token-usage.js');
   const script = `const w = {}; new Function('window', 'document', require('fs').readFileSync(${JSON.stringify(file)}, 'utf8'))(w, { addEventListener() {} });`
-    + `console.log(JSON.stringify(['2026-11-03', '2026-11-03T15:00:00.000Z', '2026-11-01T10:45:00.000Z'].map(w.Usage.day)));`;
+    + `console.log(JSON.stringify(['2026-11-03', '2026-11-03T15:00:00.000Z', '2026-11-01T10:45:00.000Z'].map(w.TokenUsage.day)));`;
   const days = (tz) => JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: tz }, encoding: 'utf8' }));
   assert.deepEqual(days('UTC'), ['Nov 3', 'Nov 3', 'Nov 1']);
   assert.deepEqual(days('Asia/Tokyo'), ['Nov 3', 'Nov 4', 'Nov 1'], 'nine hours ahead, the afternoon instant is already the next day');
   assert.deepEqual(days('Pacific/Pago_Pago'), ['Nov 3', 'Nov 3', 'Oct 31'], 'eleven hours behind, the morning instant is still the day before');
-  assert.equal(window.Usage.day('2026-11-03T15:00:00.000Z'), localDay('2026-11-03T15:00:00.000Z'), 'and in this runner\'s own zone');
+  assert.equal(window.TokenUsage.day('2026-11-03T15:00:00.000Z'), localDay('2026-11-03T15:00:00.000Z'), 'and in this runner\'s own zone');
 });
