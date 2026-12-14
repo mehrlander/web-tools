@@ -142,12 +142,12 @@ test('a framed window hands its drawn views up to the ledger host, on the frame\
   assert.equal(host.window.__loadTiming.views.length, 2, 'the host keeps its own rows and hands none up');
 
   const w = load(), L = w.LoadTiming;
-  host.window.__adoptTiming({ page: true, t: Date.parse('2026-12-14T10:05:00Z'), fcp: 900, lcp: 2100, hidden: false }, 'budget:app/view/app.html');
+  host.window.__adoptTiming({ page: true, t: Date.parse('2026-12-14T10:05:00Z'), fcp: 900, lcp: 2100, hidden: false }, 'tenant:app/view/app.html');
   const list = L.rows(L.read(host.window.__loadTiming, {}), Date.parse('2026-12-14T10:00:00Z'), { after: 0 });
   const bins = {};
   L.addTiming(bins, list, { key: (t) => new Date(t).toISOString().slice(0, 13), bin: w.Traffic.emptyBin });
   const load10 = bins['2026-12-14T10'].load;
-  assert.equal(load10.frames['budget:app/view/app.html'].lcp.max, 2100);
-  assert.equal(L.digest(bins, '2026-12-14').frames['budget:app/view/app.html'].fcp.n, 1);
+  assert.equal(load10.frames['tenant:app/view/app.html'].lcp.max, 2100);
+  assert.equal(L.digest(bins, '2026-12-14').frames['tenant:app/view/app.html'].fcp.n, 1);
   assert.ok(bins['1970-01-01T00'].load.drawn.cold['toss-render.html · summary'], 'a frame\'s view is keyed by its frame');
 });
