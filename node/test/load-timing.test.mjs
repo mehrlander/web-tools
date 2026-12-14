@@ -16,17 +16,17 @@ import { repoRoot } from '../repo-root.mjs';
 const kit = readFileSync(path.join(repoRoot, 'lib/kits/load-timing.js'), 'utf8');
 const traffic = readFileSync(path.join(repoRoot, 'lib/kits/traffic.js'), 'utf8');
 const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
-const ledger = boot.slice(boot.indexOf('// ── The load-timing ledger'), boot.indexOf('// ── The job ledger'));
+const ledger = boot.slice(boot.indexOf('// ── Framed pages'), boot.indexOf('// ── The job ledger'));
 
 // A window whose clock and visibility the test moves by hand.
-function recorder() {
+function recorder(extra = {}) {
   let now = 0, hidden = false;
   const listeners = {};
   const document = { get hidden() { return hidden; }, addEventListener: (t, f) => { (listeners[t] ||= []).push(f); } };
-  const performance = { now: () => now };
-  const window = {};
-  new Function('window', 'document', 'performance', 'PerformanceObserver',
-    'const hiddenNow = () => !!document.hidden;\n' + ledger)(window, document, performance, undefined);
+  const performance = { now: () => now, timeOrigin: 1_000_000 };
+  const window = { ...extra };
+  new Function('window', 'document', 'performance', 'PerformanceObserver', 'location',
+    'const hiddenNow = () => !!document.hidden;\n' + ledger)(window, document, performance, undefined, { pathname: '/web-tools/pages/toss-render.html' });
   return {
     window,
     at(t) { now = t; },
@@ -128,4 +128,26 @@ test('a digest folds one local day, and none for a day with no timing', () => {
   assert.deepEqual([d.views.drawn.map.cold.n, d.views.drawn.map.cold.mean, d.views.drawn.map.cold.max], [2, 1000, 1400]);
   assert.equal(d.paint.fcp.p50, 500);
   assert.equal(L.digest(bins, '2026-12-12'), null);
+});
+
+test('a framed window hands its drawn views up to the ledger host, on the frame\'s own clock', () => {
+  const host = recorder({ __ledgerHost: true });
+  const frame = recorder({ parent: host.window });
+  frame.at(700);
+  frame.window.__loadReady('summary');
+  const up = host.window.__loadTiming.views[0];
+  assert.deepEqual([up.frame, up.view, up.ms, up.t, up.n], ['toss-render.html', 'summary', 700, 1_000_700, 1]);
+  host.at(50);
+  host.window.__loadReady('app');
+  assert.equal(host.window.__loadTiming.views.length, 2, 'the host keeps its own rows and hands none up');
+
+  const w = load(), L = w.LoadTiming;
+  host.window.__adoptTiming({ page: true, t: Date.parse('2026-12-14T10:05:00Z'), fcp: 900, lcp: 2100, hidden: false }, 'budget:app/view/app.html');
+  const list = L.rows(L.read(host.window.__loadTiming, {}), Date.parse('2026-12-14T10:00:00Z'), { after: 0 });
+  const bins = {};
+  L.addTiming(bins, list, { key: (t) => new Date(t).toISOString().slice(0, 13), bin: w.Traffic.emptyBin });
+  const load10 = bins['2026-12-14T10'].load;
+  assert.equal(load10.frames['budget:app/view/app.html'].lcp.max, 2100);
+  assert.equal(L.digest(bins, '2026-12-14').frames['budget:app/view/app.html'].fcp.n, 1);
+  assert.ok(bins['1970-01-01T00'].load.drawn.cold['toss-render.html · summary'], 'a frame\'s view is keyed by its frame');
 });

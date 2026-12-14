@@ -275,7 +275,7 @@ test('storageRows counts UTF-16 bytes for keys and values, biggest first', () =>
 // gh-boot is network-bound as a whole, so this runs it against a window stub
 // with every load stubbed out, then drives the wrappers it installed.
 
-async function bootWithStub({ fetchImpl, getImpl } = {}) {
+async function bootWithStub({ fetchImpl, getImpl, extra } = {}) {
   const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
   const events = [];
   class FakeGH {
@@ -289,6 +289,7 @@ async function bootWithStub({ fetchImpl, getImpl } = {}) {
     location: { hash: '' },
     addEventListener() {},
     dispatchEvent(e) { events.push(e.type); },
+    ...extra,
   };
   win.gh.load = async () => {};
   // gh-boot is run by the loader as new Function('gh', src)(scopedGh), so the
@@ -324,6 +325,23 @@ test('the wrapper records the method, from init or from a Request', async () => 
   assert.deepEqual(win.__traffic.map(e => e.method), ['GET', 'PUT', 'DELETE']);
   assert.equal(win.__trafficTotals.writes, 2, 'reads are not writes and the count says so');
   assert.equal(win.__trafficTotals.calls, 3);
+});
+
+// A page the app frames keeps its own ledger, which nothing in the frame
+// reads; each settled call goes up to the nearest ledger host, named by the
+// subject its parent shows, and is counted there as the host's own.
+test('a framed window hands each settled call up to the ledger host, named by its frame', async () => {
+  const ok = async () => ({ status: 200, headers: { get: h => (h === 'content-length' ? '100' : null) } });
+  const host = await bootWithStub({ fetchImpl: ok, extra: { __ledgerHost: true, __tossSubject: { repo: 'o/budget', path: 'app/view/app.html' } } });
+  await host.win.fetch('https://api.github.com/repos/o/r/commits');
+  const frame = await bootWithStub({ fetchImpl: async () => ({ status: 404, headers: { get: () => null } }), extra: { parent: host.win } });
+  await frame.win.fetch('https://api.github.com/repos/o/budget/contents/a.json');
+  assert.equal(frame.win.__traffic.length, 1, 'the frame keeps its own row');
+  const up = host.win.__traffic[1];
+  assert.deepEqual([up.n, up.frame, up.where, up.job, up.status], [2, 'budget:app/view/app.html', 'frame budget:app/view/app.html', null, 404]);
+  assert.deepEqual([host.win.__trafficTotals.calls, host.win.__trafficTotals.wire, host.win.__trafficTotals.errors, host.win.__trafficTotals.unknown], [2, 100, 1, 1]);
+  await host.win.fetch('https://api.github.com/repos/o/r/branches');
+  assert.equal(host.win.__traffic.length, 3, 'a host does not hand its own calls anywhere');
 });
 
 // Every GraphQL query reaches one URL, so the repeat check grouped them all
