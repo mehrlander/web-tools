@@ -37,7 +37,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 11864,
-   "bytes": 711936
+   "bytes": 711944
   },
   {
    "path": "pages/annotate.html",
@@ -1675,7 +1675,7 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 489,
-   "bytes": 28033
+   "bytes": 28051
   },
   {
    "path": "lib/kits/record-deck.js",

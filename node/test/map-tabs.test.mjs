@@ -85,7 +85,7 @@ const GROUPS = [
   ['Reach', [['reach', 'Routes'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts'], ['checkouts', 'Checkouts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
-  ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['figures', 'Figures'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['showing', 'Showing'], ['fab', 'FAB']]],
+  ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['figures', 'Figures'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
 ];
@@ -120,6 +120,8 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // registries, at the owner's request in session eaf5d33d.
   // 2026-11-08: Forms joins Browser, the estate's forms with the pages that
   // carry each, at the owner's request in session bb564bb3.
+  // 2026-12-14: Code joins Browser, the browser code as families in layer
+  // bands, for inquiry code-map in web-tools-private.
   // 2026-12-02: Categories joins Docs, the documentation catalog's
   // dimensions as facets, at the owner's request.
   // 2026-12-06: Inventory leaves Docs for the Docs view's Documents tab

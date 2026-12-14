@@ -90,4 +90,5 @@ skills/peeves/peeves.csv             edit=regenerated linguist-generated
 docs/house-policies.md               edit=regenerated linguist-generated
 docs/components.csv                  edit=regenerated linguist-generated
 data/comments/web-tools.json         edit=regenerated linguist-generated
+data/code-map/web-tools.json         edit=regenerated linguist-generated
 plugins/h/skills/**                   edit=regenerated linguist-generated
