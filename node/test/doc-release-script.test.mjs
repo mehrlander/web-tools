@@ -67,7 +67,30 @@ function sandbox() {
     const rec = run(repo, ['review', draftPath, filePath, reportPath]);
     assert.equal(rec.status, 0, rec.stderr || rec.stdout);
   };
-  return { box, store, storeDir, repo, run, passReport, done: () => rmSync(box, { recursive: true, force: true }) };
+  // A decisions row as the Docs view writes it, committed to the store's main.
+  const ownerDecides = (rid, row) => {
+    git(store, 'pull', '--rebase', '-q', 'origin', 'main');
+    writeFileSync(join(store, `doc-releases/${rid}.decisions.jsonl`), JSON.stringify(row) + '\n');
+    git(store, 'add', '-A');
+    git(store, 'commit', '-qm', 'owner decision');
+    git(store, 'push', '-q', 'origin', 'main');
+  };
+  // Draft, pass the critic and hold one edit to docs/guide.md as `rid`.
+  const holdGuide = (session, slug, text) => {
+    const guide = join(repo, 'docs/guide.md');
+    writeFileSync(guide, text);
+    const d = join(box, `${slug}.json`);
+    const dr = run(repo, ['draft', guide, '--session', session, '--slug', slug,
+      '--summary', 'Edit guide', '--why', 'Test', '-o', d]);
+    assert.equal(dr.status, 0, dr.stderr);
+    passReport(d, guide);
+    const h = run(repo, ['hold', d, '--store', storeDir]);
+    assert.equal(h.status, 0, h.stderr);
+    git(repo, 'checkout', '--', 'docs/guide.md');
+    return `${session}-${slug}`;
+  };
+  return { box, store, storeDir, repo, run, passReport, ownerDecides, holdGuide,
+    done: () => rmSync(box, { recursive: true, force: true }) };
 }
 
 test('draft, review, hold, list, duplicate guard with --replaces, apply and close on an edited doc', () => {
@@ -182,9 +205,83 @@ test('draft --new holds full file content without base edits and apply recreates
     assert.equal(s.run(s.repo, ['hold', draftPath, '--store', s.storeDir]).status, 0);
 
     rmSync(fresh);
+    // No decision yet: apply refuses.
+    const early = s.run(s.repo, ['apply', '11223344-brand-new', '--repo-dir', s.repo, '--store', s.storeDir]);
+    assert.equal(early.status, 1);
+    assert.match(early.stderr, /has no decision to apply/);
+    s.ownerDecides('11223344-brand-new', { at: '2026-12-12T11:00:00Z', answer: 'approved', decisions: [] });
     const ap = s.run(s.repo, ['apply', '11223344-brand-new', '--repo-dir', s.repo, '--store', s.storeDir]);
     assert.equal(ap.status, 0, ap.stderr);
     assert.match(ap.stdout, /Applied new document docs\/brand-new\.md/);
     assert.equal(readFileSync(fresh, 'utf8'), '# Brand New\n\nShort and clear.\n');
+  } finally { s.done(); }
+});
+
+test('a grant lets its named delegate release or discard the listed releases, and apply refuses everything else', () => {
+  const s = sandbox();
+  try {
+    const rid = s.holdGuide('aaaa1111', 'guide-grant', '# Guide\n\nGranted first sentence.\n\nSecond sentence.\n');
+    const at = (args) => s.run(s.repo, [...args, '--store', s.storeDir]);
+
+    // Without a decision, apply refuses; --all-edits needs the owner's words.
+    assert.match(at(['apply', rid, '--repo-dir', s.repo]).stderr, /has no decision to apply/);
+    assert.match(at(['apply', rid, '--repo-dir', s.repo, '--all-edits']).stderr, /needs --owner-words/);
+
+    // A grant lists held releases only.
+    assert.match(at(['grant', '--to', 'gemini:g1', '--ids', 'nope-missing', '--words', 'w', '--said', 's']).stderr, /no release nope-missing/);
+    const g = at(['grant', '--to', 'gemini:g1', '--ids', rid, '--words', 'Gemini may release the "guide" edit',
+      '--said', 'chat 2026-12-13T00:00Z', '--allow', 'released']);
+    assert.equal(g.status, 0, g.stderr);
+    const gid = g.stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    const shown = JSON.parse(at(['grant', 'show', gid]).stdout);
+    assert.deepEqual(shown.releases, [rid]);
+    assert.equal(shown.schema, 'doc-release-grant/1');
+
+    // The grant binds its delegate and its actions.
+    assert.match(at(['decide', rid, 'released', '--grant', gid, '--by', 'codex:c1']).stderr, /is to gemini:g1, not codex:c1/);
+    assert.match(at(['decide', rid, 'discarded', '--grant', gid, '--by', 'gemini:g1', '--note', 'x']).stderr, /allows released, not discarded/);
+    assert.match(at(['decide', rid, 'released', '--grant', 'g-000000-000000', '--by', 'gemini:g1']).stderr, /no such grant/);
+
+    const d = at(['decide', rid, 'released', '--grant', gid, '--by', 'gemini:g1', '--note', 'reviewed']);
+    assert.equal(d.status, 0, d.stderr);
+    assert.match(at(['decisions', rid]).stdout, /released under grant g-.*gemini:g1/);
+
+    const ap = at(['apply', rid, '--repo-dir', s.repo]);
+    assert.equal(ap.status, 0, ap.stderr);
+    assert.match(ap.stdout, new RegExp(`Doc-change-approved: "'Gemini may release the 'guide' edit' \\(chat 2026-12-13T00:00Z\\); grant ${gid}, released by gemini:g1 .*" -> docs/guide\\.md`));
+    assert.equal(readFileSync(join(s.repo, 'docs/guide.md'), 'utf8'), '# Guide\n\nGranted first sentence.\n\nSecond sentence.\n');
+    git(s.repo, 'checkout', '--', 'docs/guide.md');
+    assert.equal(at(['close', rid, 'released', 'landed', '--by', 'gemini:g1']).status, 0);
+
+    // A second release the grant does not list is refused; an expired grant is refused.
+    const other = s.holdGuide('bbbb2222', 'guide-other', '# Guide\n\nOther first sentence.\n\nSecond sentence.\n');
+    assert.match(at(['decide', other, 'released', '--grant', gid, '--by', 'gemini:g1']).stderr, /does not list bbbb2222-guide-other/);
+    const old = at(['grant', '--to', 'gemini:g1', '--ids', other, '--words', 'w', '--said', 's', '--hours', '-1']);
+    const oldId = old.stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    assert.match(at(['decide', other, 'released', '--grant', oldId, '--by', 'gemini:g1']).stderr, /expired/);
+
+    // A revoked grant is refused, and so is a decision made under it before the revoke.
+    const g3 = at(['grant', '--to', 'gemini:g1', '--ids', other, '--words', 'w', '--said', 's']);
+    const gid3 = g3.stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    assert.equal(at(['decide', other, 'released', '--grant', gid3, '--by', 'gemini:g1']).status, 0);
+    assert.match(at(['grant', 'revoke', gid3]).stderr, /--by AGENT/);
+    assert.equal(at(['grant', 'revoke', gid3, '--by', 'claude:owner']).status, 0);
+    assert.equal(JSON.parse(at(['grant', 'show', gid3]).stdout).revoked.by, 'claude:owner');
+    assert.match(at(['apply', other, '--repo-dir', s.repo]).stderr, /was revoked/);
+
+    // A discard needs a reason, and apply then sends the delegate to close.
+    const g2 = at(['grant', '--to', 'gemini:g1', '--ids', other, '--words', 'w', '--said', 's']);
+    const gid2 = g2.stdout.match(/Grant (g-\d{6}-[0-9a-f]{6})/)[1];
+    assert.match(at(['decide', other, 'discarded', '--grant', gid2, '--by', 'gemini:g1']).stderr, /needs --note/);
+    assert.equal(at(['decide', other, 'discarded', '--grant', gid2, '--by', 'gemini:g1', '--note', 'duplicate']).status, 0);
+    assert.match(at(['apply', other, '--repo-dir', s.repo]).stderr, /was discarded under grant/);
+    const cl = at(['close', other, 'discarded', 'duplicate', '--by', 'gemini:g1']);
+    assert.equal(cl.status, 0, cl.stderr);
+
+    // The owner's quoted words still apply every edit.
+    const third = s.holdGuide('cccc3333', 'guide-third', '# Guide\n\nThird first sentence.\n\nSecond sentence.\n');
+    const all = at(['apply', third, '--repo-dir', s.repo, '--all-edits', '--owner-words', 'Ship the third']);
+    assert.equal(all.status, 0, all.stderr);
+    assert.match(all.stdout, /Doc-change-approved: "Ship the third" -> docs\/guide\.md/);
   } finally { s.done(); }
 });

@@ -11,8 +11,13 @@ script says how to run it.
     doc-release.py hold [DRAFT] [--replaces ID[,ID]] [--store D]
     doc-release.py list [--repo R] [--path P] [--session S] [--all] [--json] [--store D]
     doc-release.py decisions <id> [--store D]
-    doc-release.py apply <id> [--repo-dir DIR] [--matter M] [--all-edits] [--store D]
-    doc-release.py close <id> <decision> [note] [--store D]
+    doc-release.py apply <id> [--repo-dir DIR] [--matter M] [--all-edits --owner-words TEXT] [--store D]
+    doc-release.py close <id> <decision> [note] [--by AGENT] [--store D]
+    doc-release.py grant --to AGENT --ids ID[,ID] --words TEXT --said WHERE_WHEN
+                         [--allow released,discarded] [--hours N] [--store D]
+    doc-release.py grant show <grant-id> [--store D]
+    doc-release.py grant revoke <grant-id> --by AGENT [--store D]
+    doc-release.py decide <id> released|discarded --grant G --by AGENT [--note TEXT] [--store D]
     doc-release.py closure <id_or_draft> <matter> [--json] [--store D]
     doc-release.py patch <id> [--store D]
 """
@@ -34,6 +39,10 @@ STATUSES = {"held", "released", "closed"}
 RELEASED_DECISIONS = {"released", "applied", "approved"}
 ALLOWED_STATUS = {"held"}
 APP_DOCS = "https://mehrlander.github.io/web-tools/app/?view=docs&item="
+GRANT_SCHEMA = "doc-release-grant/1"
+GRANT_DIR = "grants"
+GRANT_ACTIONS = {"released", "discarded"}
+GRANT_HOURS = 48
 
 
 def _load_uc():
@@ -315,6 +324,51 @@ class ReleaseStore:
             time.sleep(1)
             git(self.repo, "fetch", "-q", "origin", "main")
         sys.exit("doc-release: push to main kept losing the race; nothing was written")
+
+
+def quote_safe(text):
+    """Words for a trailer's quotation: one line, no double quotes."""
+    return " ".join(str(text or "").replace('"', "'").split())
+
+
+def grant_problem(g, rid, by, decision, at):
+    """Why grant `g` does not cover `by` deciding `decision` on `rid` at `at`,
+    or None when it does."""
+    if not isinstance(g, dict) or g.get("schema") != GRANT_SCHEMA:
+        return "no such grant"
+    if rid not in (g.get("releases") or []):
+        return f"grant {g.get('id')} does not list {rid}"
+    if by != g.get("to"):
+        return f"grant {g.get('id')} is to {g.get('to')}, not {by}"
+    if decision not in (g.get("allow") or []):
+        return f"grant {g.get('id')} allows {', '.join(g.get('allow') or [])}, not {decision}"
+    if g.get("revoked"):
+        return f"grant {g.get('id')} was revoked"
+    if str(at) > str(g.get("expires") or ""):
+        return f"grant {g.get('id')} expired at {g.get('expires')}"
+    return None
+
+
+def authorization(store, rid):
+    """The decision `apply` acts on: the latest row the owner wrote in the Docs
+    view, or the latest row a delegate wrote under a grant that covers it.
+    Returns (row, grant_or_None); exits when neither exists."""
+    for row in reversed(store.decisions(rid)):
+        if not isinstance(row, dict):
+            continue
+        if row.get("grant"):
+            g = json.loads(store.read(f"{GRANT_DIR}/{row['grant']}.json") or "null")
+            bad = grant_problem(g, rid, row.get("by"), row.get("decision"), row.get("at"))
+            if bad:
+                sys.exit(f"doc-release: the latest grant decision on {rid} does not hold: {bad}")
+            return row, g
+        if not row.get("by") and "decision" not in row and row.get("answer"):
+            return row, None
+    sys.exit(
+        f"doc-release: {rid} has no decision to apply. The owner decides it in the Docs view "
+        f"({APP_DOCS}{rid}), or a delegate decides it under a grant (doc-release.py decide). "
+        "--all-edits --owner-words TEXT applies every edit on the owner's quoted words."
+    )
 
 
 def spans_in_text(text, needle):
@@ -665,16 +719,34 @@ def cmd_decisions(argv, store_dir):
 def cmd_apply(argv, store_dir):
     argv, repo_dir = UC.flag(argv, "--repo-dir")
     argv, matter_id = UC.flag(argv, "--matter")
+    argv, owner_words = UC.flag(argv, "--owner-words")
     all_edits = "--all-edits" in argv
     argv = [a for a in argv if a != "--all-edits"]
     if len(argv) < 3:
-        sys.exit("doc-release: apply ID [--repo-dir DIR] [--matter M] [--all-edits]")
+        sys.exit("doc-release: apply ID [--repo-dir DIR] [--matter M] [--all-edits --owner-words TEXT]")
+    if all_edits and not (owner_words or "").strip():
+        sys.exit("doc-release: --all-edits needs --owner-words, the owner's words approving every edit")
     rid = argv[2]
     store = ReleaseStore(store_dir)
     r = store.release(rid)
     t = target_key(r)
     if not t:
         sys.exit(f"doc-release: release {rid} has invalid file {r.get('file')!r}")
+    decs = None
+    if all_edits:
+        words = quote_safe(owner_words)
+    else:
+        row, grant = authorization(store, rid)
+        if grant:
+            if row.get("decision") != "released":
+                sys.exit(f"doc-release: {rid} was {row.get('decision')} under grant {grant['id']}; "
+                         f"close it with: doc-release.py close {rid} {row.get('decision')}")
+            words = (f"'{quote_safe(grant.get('words'))}' ({quote_safe(grant.get('said'))}); "
+                     f"grant {grant['id']}, released by {row.get('by')} {row.get('at')}")
+        else:
+            decs = row.get("decisions") or []
+            words = f"approved in the Docs view {row.get('at')}" + (f": {quote_safe(row['note'])}" if row.get("note") else "")
+    trailer = f'Commit trailer: Doc-change-approved: "{words}" -> {t[2]}'
     root = Path(repo_dir or os.getcwd()).resolve()
     dest = root / t[2]
     if r.get("new"):
@@ -684,7 +756,7 @@ def cmd_apply(argv, store_dir):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(content, encoding="utf-8", newline="\n")
         print(f"Applied new document {t[2]} from {rid}.")
-        print(f'Commit trailer: Doc-change-approved: "approved release {rid}" -> {t[2]}')
+        print(trailer)
         return
     if not dest.is_file():
         sys.exit(f"doc-release: target file does not exist: {dest}")
@@ -692,11 +764,6 @@ def cmd_apply(argv, store_dir):
     if matter_id:
         res = UC.closure(r, matter_id, lambda oid: json.loads(store.read(f"{oid}.json") or "null"))
         keep_idx = [i - 1 for i in res["own"]]
-    decs = None
-    if not all_edits:
-        rows = store.decisions(rid)
-        if rows:
-            decs = rows[-1].get("decisions") or []
     cur = dest.read_text(encoding="utf-8")
     if UC.is_list(r):
         doc = json.loads(cur)
@@ -721,19 +788,20 @@ def cmd_apply(argv, store_dir):
                     hit[k] = vals[k]
         dest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         print(f"Applied {len(sets)} list entry edit(s) to {t[2]} from {rid}.")
-        print(f'Commit trailer: Doc-change-approved: "approved release {rid}" -> {t[2]}')
+        print(trailer)
         return
     nxt, applied, skipped, err = apply_edits_to_text(cur, r.get("edits") or [], decs, keep_idx)
     if err:
         sys.exit(f"doc-release: could not apply {rid} cleanly: {err}")
     dest.write_text(nxt, encoding="utf-8", newline="\n")
     print(f"Applied {applied} edit(s) ({skipped} already present) to {t[2]} from {rid}.")
-    print(f'Commit trailer: Doc-change-approved: "approved release {rid}" -> {t[2]}')
+    print(trailer)
 
 
 def cmd_close(argv, store_dir):
+    argv, by = UC.flag(argv, "--by")
     if len(argv) < 4:
-        sys.exit("doc-release: close ID DECISION [NOTE]")
+        sys.exit("doc-release: close ID DECISION [NOTE] [--by AGENT]")
     rid, decision = argv[2], argv[3]
     note = argv[4] if len(argv) > 4 else ""
     store = ReleaseStore(store_dir)
@@ -742,7 +810,8 @@ def cmd_close(argv, store_dir):
     status = "released" if decision.strip().lower() in RELEASED_DECISIONS else "closed"
     r.update(status=status, updated=now, closed={"at": now, "decision": decision, "note": note})
     existing = store.read(f"{rid}.decisions.jsonl") or ""
-    entry = {"answer": decision, "decision": decision, "note": note, "at": now, "file": r.get("file", "")}
+    entry = {"answer": decision, "decision": decision, "note": note, "at": now, "file": r.get("file", ""),
+             **({"by": by} if by else {})}
     next_log = existing + ("" if not existing or existing.endswith("\n") else "\n") + json.dumps(entry, ensure_ascii=False) + "\n"
     written = store.write_many(
         {f"{rid}.json": json.dumps(r, indent=2, ensure_ascii=False) + "\n", f"{rid}.decisions.jsonl": next_log},
@@ -787,6 +856,91 @@ def cmd_patch(argv, store_dir):
     sys.stdout.write(last["patch"] if last["patch"].endswith("\n") else last["patch"] + "\n")
 
 
+def cmd_grant(argv, store_dir):
+    """Record the owner's grant letting one delegate release or discard a
+    listed set of held releases, until it expires."""
+    if len(argv) >= 4 and argv[2] == "show":
+        g = ReleaseStore(store_dir).read(f"{GRANT_DIR}/{argv[3]}.json")
+        if g is None:
+            sys.exit(f"doc-release: no grant {argv[3]} on main")
+        sys.stdout.write(g)
+        return
+    if len(argv) >= 4 and argv[2] == "revoke":
+        argv, by = UC.flag(argv, "--by")
+        if not by:
+            sys.exit("doc-release: grant revoke <grant-id> --by AGENT")
+        store = ReleaseStore(store_dir)
+        g = json.loads(store.read(f"{GRANT_DIR}/{argv[3]}.json") or "null")
+        if not isinstance(g, dict):
+            sys.exit(f"doc-release: no grant {argv[3]} on main")
+        import datetime
+        g["revoked"] = {"by": by, "at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()}
+        print(store.write(f"{GRANT_DIR}/{g['id']}.json", json.dumps(g, indent=2, ensure_ascii=False) + "\n",
+                          f"doc release grant {g['id']}: revoked by {by}"))
+        print(f"Grant {g['id']} revoked; apply refuses decisions made under it.")
+        return
+    argv, to = UC.flag(argv, "--to")
+    argv, ids = UC.flag(argv, "--ids")
+    argv, words = UC.flag(argv, "--words")
+    argv, said = UC.flag(argv, "--said")
+    argv, allow = UC.flag(argv, "--allow")
+    argv, hours = UC.flag(argv, "--hours")
+    if not (to and ids and (words or "").strip() and (said or "").strip()):
+        sys.exit("doc-release: grant --to AGENT --ids ID[,ID] --words TEXT --said WHERE_WHEN "
+                 "[--allow released,discarded] [--hours N]")
+    acts = [a.strip() for a in (allow or "released,discarded").split(",") if a.strip()]
+    if not acts or set(acts) - GRANT_ACTIONS:
+        sys.exit(f"doc-release: --allow takes {', '.join(sorted(GRANT_ACTIONS))}")
+    try:
+        span = float(hours) if hours else GRANT_HOURS
+    except ValueError:
+        sys.exit("doc-release: --hours takes a number")
+    store = ReleaseStore(store_dir)
+    rids = list(dict.fromkeys(i.strip() for i in ids.split(",") if i.strip()))
+    for rid in rids:
+        if store.release(rid).get("status") != "held":
+            sys.exit(f"doc-release: {rid} is not held; a grant lists held releases only")
+    import datetime
+    import secrets
+    now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    gid = f"g-{now:%y%m%d}-{secrets.token_hex(3)}"
+    g = {
+        "schema": GRANT_SCHEMA, "id": gid, "to": to, "releases": rids, "allow": acts,
+        "words": words.strip(), "said": said.strip(),
+        "granted": now.isoformat(), "expires": (now + datetime.timedelta(hours=span)).isoformat(),
+    }
+    print(store.write(f"{GRANT_DIR}/{gid}.json", json.dumps(g, indent=2, ensure_ascii=False) + "\n",
+                      f"doc release grant {gid}: {len(rids)} release(s) to {to}"))
+    print(f"Grant {gid}: {to} may {' or '.join(acts)} {len(rids)} release(s) until {g['expires']}.")
+
+
+def cmd_decide(argv, store_dir):
+    """A delegate's decision on one release under a grant, written to the
+    release's decisions log for `apply` to act on."""
+    argv, gid = UC.flag(argv, "--grant")
+    argv, by = UC.flag(argv, "--by")
+    argv, note = UC.flag(argv, "--note")
+    if len(argv) < 4 or not gid or not by:
+        sys.exit("doc-release: decide ID released|discarded --grant G --by AGENT [--note TEXT]")
+    rid, decision = argv[2], argv[3]
+    store = ReleaseStore(store_dir)
+    r = store.release(rid)
+    if r.get("status") != "held":
+        sys.exit(f"doc-release: {rid} is {r.get('status')}, not held")
+    now = UC.stamp()
+    g = json.loads(store.read(f"{GRANT_DIR}/{gid}.json") or "null")
+    bad = grant_problem(g, rid, by, decision, now)
+    if bad:
+        sys.exit(f"doc-release: {bad}")
+    if decision == "discarded" and not (note or "").strip():
+        sys.exit("doc-release: a discard under a grant needs --note, the reason")
+    existing = store.read(f"{rid}.decisions.jsonl") or ""
+    entry = {"answer": f"{decision} under grant {gid}", "decision": decision, "by": by, "grant": gid,
+             "note": (note or "").strip(), "at": now, "file": r.get("file", "")}
+    log = existing + ("" if not existing or existing.endswith("\n") else "\n") + json.dumps(entry, ensure_ascii=False) + "\n"
+    print(store.write(f"{rid}.decisions.jsonl", log, f"doc release {rid}: {decision} by {by} under grant {gid}"))
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -794,7 +948,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch", "grant", "decide"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -815,6 +969,10 @@ def main(argv):
         return cmd_closure(argv, store_dir)
     if cmd == "patch":
         return cmd_patch(argv, store_dir)
+    if cmd == "grant":
+        return cmd_grant(argv, store_dir)
+    if cmd == "decide":
+        return cmd_decide(argv, store_dir)
 
 
 if __name__ == "__main__":
