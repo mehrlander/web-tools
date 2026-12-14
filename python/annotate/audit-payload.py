@@ -102,7 +102,7 @@ def build_payload(doc, run):
                  f"  annotated {standoff['target']['sha256'][:12]}\n"
                  f"  on disk   {digest[:12]}\n"
                  f"Re-segment and re-label, or the spans no longer mean anything.")
-    return {"kind": "audit/1", "title": pathlib.Path(doc).name,
+    return {"schema": "audit/1", "title": pathlib.Path(doc).name,
             "standoff": standoff, "text": text}
 
 if __name__ == "__main__":

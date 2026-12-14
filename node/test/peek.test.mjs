@@ -138,7 +138,7 @@ test('json: carries the chain and the index it was read at', () => {
   w.Peek.select(deepest(w, 'One point one point one'));
   w.Peek.up();
   const j = w.Peek.json();
-  assert.equal(j.format, 'peek/1');
+  assert.equal(j.schema, 'peek/1');
   assert.equal(j.index, 1);
   assert.equal(j.chain.length, w.Peek.chain().length);
   assert.equal(j.atom, w.Peek.facts(w.Peek.current()).atom);

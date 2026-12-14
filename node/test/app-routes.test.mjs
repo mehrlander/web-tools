@@ -43,7 +43,7 @@ const shellSrc = readFileSync(path.join(repoRoot, manifest.app), 'utf8');
 function viewKeys(src) {
   const block = src.match(/\n {2}VIEWS: \[([\s\S]*?)\n {2}\],/);
   assert.ok(block, 'VIEWS table not found in ' + manifest.app);
-  const keys = [...block[1].matchAll(/\{ key: '([a-z]+)'/g)].map(m => m[1]);
+  const keys = [...block[1].matchAll(/\{ key: '([a-z][a-z-]*)'/g)].map(m => m[1]);
   const declared = (block[1].match(/\{ key: '/g) || []).length;
   assert.equal(keys.length, declared, 'a VIEWS row did not parse; check the literal shape');
   assert.ok(keys.length > 15, 'VIEWS parsed suspiciously short: ' + keys.length);
@@ -139,7 +139,7 @@ function navStops(src) {
   const stops = [];
   const row = /\{ view: '([a-z]+)',(?:\s*views: \[([^\]]*)\],)?[^}]*?label: '([^']+)'/g;
   for (const [, key, views, label] of nav[1].matchAll(row)) {
-    stops.push({ label, keys: views ? [...views.matchAll(/'([a-z]+)'/g)].map(m => m[1]) : [key] });
+    stops.push({ label, keys: views ? [...views.matchAll(/'([a-z][a-z-]*)'/g)].map(m => m[1]) : [key] });
   }
   assert.ok(stops.length > 5, 'estateNav parsed suspiciously short: ' + stops.length);
   return stops;
@@ -173,7 +173,7 @@ test('every estate route gets the estate sidebar', () => {
     assert.ok(m, name + ' not found in ' + manifest.app);
     return [...m[1].matchAll(re)].map(x => x[1]);
   };
-  const sidebar = new Set([...list('isEstate', /'([a-z]+)'/g), ...list('estateCtx', /this\.view === '([a-z]+)'/g)]);
+  const sidebar = new Set([...list('isEstate', /'([a-z][a-z-]*)'/g), ...list('estateCtx', /this\.view === '([a-z][a-z-]*)'/g)]);
   assert.ok(sidebar.size > 10, 'estate sidebar list parsed suspiciously short: ' + sidebar.size);
   for (const r of manifest.routes) {
     if (r.group === 'estate') assert.ok(sidebar.has(r.key), `${r.key}: in the estate group but the sidebar treats it as a repo view (isEstate/estateCtx)`);
@@ -218,7 +218,8 @@ test('the two sub-tab encodings, counted', () => {
   //
   // 7 to 8 on 2026-11-11: Activity gained Local work (?view=local).
   //
-  // 8 to 9 on 2026-11-13: Activity gained Usage (?view=usage), where token
+  // 8 to 9 on 2026-11-13: Activity gained Usage (?view=usage, Token usage at
+  // ?view=token-usage since 2026-12-14), where token
   // spending goes across the sessions. Its five readings are pills inside the
   // pane with no address, so they add nothing to `params` below.
   //
@@ -327,7 +328,14 @@ test('the two sub-tab encodings, counted', () => {
   // 62 to 63 on 2026-12-08: the Map's Overview took Structure.
   // 63 to 64 on 2026-12-09: the Map's Reach took Checkouts, the checkouts
   // half of Activity's Local work pane (?view=local now lands there).
-  assert.equal(params, 64, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 64 to 73 on 2026-12-13, with one address added: the Branches view took
+  // its Table (&tab=table), and the Sessions row now names the eight tabs it
+  // had addressed all along.
+  // 73 to 74 on 2026-12-13: the Docs view took Default, the portable
+  // default skill as one bundle.
+  // 74 to 75 on 2026-12-14: Map › Browser › Code, the browser code as
+  // families (inquiry code-map in web-tools-private).
+  assert.equal(params, 75, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
@@ -595,7 +603,7 @@ test('a route whose address carries a placeholder yields no link at all', () => 
     assert.equal(R.openable(r), false, r.key + ' carries a placeholder and is not openable');
     assert.equal(R.viewUrl(r, 'abc123'), '');
   }
-  const bare = manifest.routes.filter(r => /^\?view=[a-z]+$/.test(r.address || ''));
+  const bare = manifest.routes.filter(r => /^\?view=[a-z][a-z-]*$/.test(r.address || ''));
   assert.ok(bare.length > 10, 'most routes are plain ?view= addresses');
   for (const r of bare) assert.ok(R.viewUrl(r, 'x').includes('?view=' + r.key));
 });

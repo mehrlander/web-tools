@@ -1,5 +1,5 @@
 {
- "kind": "dome/1",
+ "schema": "dome/1",
  "title": "Refreshing the growth file",
  "source": {
   "path": "docs/doc-growth.md",
