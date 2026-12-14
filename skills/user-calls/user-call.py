@@ -14,6 +14,9 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
     user-call.py edits --base REF FILE                    the same, from FILE against its text at REF
                                                           (of a list, FILE.json: one edit per entry whose
                                                           text or note changed)
+    user-call.py answered --since T [--json] [--store D]  calls whose latest answer was recorded after T (ISO time):
+                                                          the answer, the filing session, the inquiry record and
+                                                          its lead, and the call's page
     user-call.py link <id> [--store D] [--at REPO@REF]    the address of the call's page, where it is answered
     user-call.py patch <id> [--store D]                   the latest answer's recorded patch, for git apply
     user-call.py review DRAFT FILE --spans [OUT]          the call's edits as line ranges of FILE, E1, E2, ..., the
@@ -2001,8 +2004,9 @@ class Store:
                 pass
         return out
 
-    def calls(self, prefix=""):
-        """Every call on main whose id starts with prefix, as {id: text}, from one archive."""
+    def calls(self, prefix="", suffix=".json"):
+        """Every call on main whose id starts with prefix, as {id: text}, from one
+        archive; with suffix ".answers.jsonl", every answers file instead."""
         r = git(self.repo, "archive", "--format=tar", "origin/main", f"{self.path}/", check=False)
         if r.returncode:
             return {}
@@ -2010,8 +2014,8 @@ class Store:
         with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
             for m in tf.getmembers():
                 name = m.name[len(self.path) + 1:]
-                if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(".json"):
-                    out[name[:-5]] = tf.extractfile(m).read().decode("utf-8")
+                if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(suffix):
+                    out[name[:-len(suffix)]] = tf.extractfile(m).read().decode("utf-8")
         return out
 
     def write(self, name, text, msg, attempts=5):
@@ -2071,6 +2075,89 @@ def answer_lines(r, call=None):
     return out
 
 
+def page_link(c, cid, folder="user-calls", at=None):
+    """The address of call `cid`'s page, where it is answered: an idea board in
+    the app, a pick on the image board, any other call on its own page."""
+    where = at or PRIVATE_REPO
+    rel = f"{folder}/{cid}.json"
+    board = c.get("board") if isinstance(c.get("board"), dict) else {}
+    # An idea board opens in the app, in a takeover over the content program.
+    if c.get("kind") == "pick" and "ideas" in board:
+        return "https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick=" + where + ":" + rel
+    if c.get("kind") != "pick":
+        return cite("user-call", repo=where, path=rel)
+    return "https://mehrlander.github.io/web-tools/pages/image-board.html#user-call=" + where + ":" + rel
+
+
+def when(s):
+    """An ISO time as an aware datetime, UTC when it names no zone."""
+    t = datetime.datetime.fromisoformat(str(s).strip().replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)
+
+
+def record_lead(text):
+    """The `lead:` in an inquiry record's front matter, or None."""
+    front = re.match(r"^---\n(.*?)\n---\n", text or "", re.S)
+    lead = re.search(r"^lead:\s*(.+)$", front.group(1), re.M) if front else None
+    return lead.group(1).strip().strip("'\"") if lead else None
+
+
+def answered_rows(calls, answer_files, cutoff, record, page):
+    """The calls whose latest answer (the last line of <id>.answers.jsonl, as
+    the page writes it) was recorded after `cutoff`, newest answer first.
+    `calls` and `answer_files` map an id to its text; `record(rid)` is an
+    inquiry record's text or None; `page(call, id)` is the call's page."""
+    rows = []
+    for cid, text in answer_files.items():
+        lines = []
+        for l in text.splitlines():
+            try:
+                lines.append(json.loads(l))
+            except ValueError:
+                pass
+        last = lines[-1] if lines and isinstance(lines[-1], dict) else None
+        try:
+            at = when(last.get("at")) if last else None
+        except ValueError:
+            at = None
+        if at is None or at <= cutoff:
+            continue
+        try:
+            c = json.loads(calls[cid]) if cid in calls else {}
+        except ValueError:
+            c = {}
+        ref = str(c.get("inquiry_record") or "")
+        m = re.fullmatch(INQUIRY_RECORD, ref)
+        # A documentation answer that leaves an edit open is notes sent back,
+        # not the answer (the call page's `done` reads it so): listed, since
+        # the filer has notes to act on, but marked not final.
+        final = not any(isinstance(d, dict) and d.get("decision") == "open" for d in last.get("decisions") or [])
+        rows.append({"id": cid, "question": c.get("question", ""), "status": c.get("status", ""),
+                     "answer": last.get("answer", ""), "final": final, "note": last.get("note", ""), "then": last.get("then"),
+                     "at": last.get("at"), "by": last.get("by", ""),
+                     "session": c.get("session") or cid.split("-", 1)[0],
+                     "inquiry_record": ref or None, "lead": record_lead(record(m.group(1))) if m else None,
+                     "page": page(c, cid)})
+    return sorted(rows, key=lambda r: when(r["at"]), reverse=True)
+
+
+def answered_lines(rows):
+    """`answered` as text: per call, its id and question, the answer, who to
+    tell, and its page."""
+    out = []
+    for r in rows:
+        then = f", then {r['then']}" if r.get("then") else ""
+        note = f'  "{" ".join(str(r["note"]).split())}"' if r.get("note") else ""
+        tell = f"session {r['session']}"
+        if r.get("inquiry_record"):
+            tell += f", record {r['inquiry_record']}" + (f" (lead {r['lead']})" if r.get("lead") else "")
+        out += [f"{r['id']}: {r['question']}",
+                f"  {'answered' if r.get('final', True) else 'notes sent back, an edit left open:'} "
+                f"{r['answer']}{then}  ({r.get('by', '')} {r['at']}){note}",
+                f"  tell {tell}", f"  {r['page']}"]
+    return out
+
+
 VOTED = {"up": "votes up", "down": "votes down", "": "withdraws a vote"}
 
 
@@ -2096,7 +2183,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
+    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "answered", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "review":
@@ -2276,18 +2363,22 @@ def main(argv):
     if cmd == "link":
         argv, at = flag(argv, "--at")
         store = Store(at_store)
-        c = store.call(argv[2])
-        where = at or "mehrlander/web-tools-private"
-        rel = f"{store.path}/{argv[2]}.json"
-        board = c.get("board") if isinstance(c.get("board"), dict) else {}
-        # An idea board opens in the app, in a takeover over the content program.
-        if c.get("kind") == "pick" and "ideas" in board:
-            print("https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick=" + where + ":" + rel)
-            return
-        if c.get("kind") != "pick":
-            print(cite("user-call", repo=where, path=rel))
-            return
-        print("https://mehrlander.github.io/web-tools/pages/image-board.html#user-call=" + where + ":" + rel)
+        print(page_link(store.call(argv[2]), argv[2], store.path, at))
+        return
+    if cmd == "answered":
+        argv, since = flag(argv, "--since")
+        as_json = "--json" in argv
+        try:
+            cutoff = when(since or "")
+        except ValueError:
+            sys.exit("user-call: answered needs --since and an ISO time, as 2026-12-07T00:00:00Z")
+        store = Store(at_store)
+        rows = answered_rows(store.calls(), store.calls(suffix=".answers.jsonl"), cutoff,
+                             store.record, lambda c, cid: page_link(c, cid, store.path))
+        if as_json:
+            print(json.dumps(rows, indent=2, ensure_ascii=False))
+        else:
+            print("\n".join(answered_lines(rows)) if rows else f"user-call: no call answered since {since}")
         return
     if cmd == "add":
         argv, replaces = flag(argv, "--replaces")
