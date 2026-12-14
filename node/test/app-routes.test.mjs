@@ -333,7 +333,9 @@ test('the two sub-tab encodings, counted', () => {
   // had addressed all along.
   // 73 to 74 on 2026-12-13: the Docs view took Default, the portable
   // default skill as one bundle.
-  assert.equal(params, 74, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 74 to 75 on 2026-12-14: Map › Browser › Code, the browser code as
+  // families (inquiry code-map in web-tools-private).
+  assert.equal(params, 75, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
