@@ -158,6 +158,10 @@
   // What the app's calls did that is worth reading, filed to
   // web-tools-private's logs/traffic/ (started in init).
   await gh.load('kits/traffic-log.js');
+  // The app is the ledger host: a page it frames (an app view, through
+  // toss-render) hands its calls and load timing up here, so the Traffic
+  // view, the stores and the logs count them (gh-boot.js, "Framed pages").
+  window.__ledgerHost = true;
   // How long the page and each view took to show, read off gh-boot's
   // load-timing ledger; traffic-log keeps and files it (kits/load-timing.js).
   await gh.load('kits/load-timing.js');
