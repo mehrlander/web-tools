@@ -6,6 +6,7 @@ import {join,dirname,resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {get,createServer} from 'node:http';
 import {fileURLToPath} from 'node:url';
+import {scriptApiChecks} from './script-api-checks.mjs';
 
 const fixture = await mkdtemp(join(tmpdir(),'web-tools-companion-check-'));
 const token = randomBytes(32).toString('hex');
@@ -21,6 +22,8 @@ await mkdir(join(outputsRoot,'project'),{recursive:true});
 await writeFile(join(outputsRoot,'project','note.txt'),'OUTPUT NOTE');
 const unicodeText='# Caf\u00e9 result\n\nA file named with spaces and \u00e9.\n';
 await writeFile(join(outputsRoot,'r\u00e9sult with spaces.md'),unicodeText);
+await writeFile(join(outputsRoot,'review.ps1'),"Write-Output 'Café fixture'\n");
+await writeFile(join(outputsRoot,'review-unicode.ps1'),Buffer.concat([Buffer.from([255,254]),Buffer.from("Write-Output 'Unicode fixture'\n",'utf16le')]));
 const picture=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQAAAABJRU5ErkJggg==','base64');
 await writeFile(join(folderRoot,'project','picture.png'),picture);
 for(const [name,bytes] of [
@@ -290,6 +293,12 @@ try {
   check(released,'Aborting a streamed download releases the file handle for a writer.');
   console.log(`${checks-contentChecksBefore} rooted file content checks passed.`);
   const command='/api/v1/devices/stereo/';
+  const ps1Preview=await request('/api/v1/files/content?root=outputs&path=review.ps1',owner);
+  check(ps1Preview.headers.get('content-type')?.startsWith('text/plain')&&(await ps1Preview.text()).includes('Café fixture'),
+    'A real UTF-8 PowerShell file can be reviewed as text, without execution.');
+  const ps1Unicode=await request('/api/v1/files/content?root=outputs&path=review-unicode.ps1',owner);
+  check(ps1Unicode.headers.get('content-type')?.includes('charset=utf-16le')&&Buffer.from(await ps1Unicode.arrayBuffer()).subarray(2).toString('utf16le').includes('Unicode fixture'),
+    'BOM-marked UTF-16 PowerShell files retain their original bytes and declared encoding.');
   check((await request('/devices.js',owner)).ok && (await request('/views.js',owner)).ok,'Devices and shared navigation are explicit private assets.');
   check((await request('/api/v1/devices')).status===403 && (await request(command+'mute',{},'POST')).status===403,'Anonymous requests cannot read devices or control media.');
   check((await request(command+'mute',{'Tailscale-User-Login':'other@example.test',Origin:controls.Origin,'X-WebTools-Action':'1'},'POST')).status===403,'Other Tailscale identities cannot control media.');
@@ -326,6 +335,7 @@ try {
   const later = await (await request('/api/v1/now',owner)).json();
   check(new Date(later.observedAt) > new Date(phone.observedAt),'Collection continues between requests with no desktop process.');
   console.log(`${checks} companion access and API checks passed.`);
+  await scriptApiChecks(`http://127.0.0.1:${port}`,owner,local,check);
 } finally {
   bridge.closeAllConnections();await new Promise(resolve=>bridge.close(resolve));
   child.kill();

@@ -2322,7 +2322,7 @@ try {
   const sw = writes[writes.length - 1];
   ok('Send opens on the record when there are notes: markdown with the note under its passage, JSON a dictate/1 record',
     sentRec.what === 'record' && sentRec.count === '1 change · 1 note' && sentRec.md.includes('## Note · line 5\n> Second para.\n\n**Note:** Is this still true?')
-      && sentRec.json.kind === 'dictate/1' && sentRec.json.notes[0].lines.start === 5 && sentRec.json.changes[0].new === 'Third para, saved.', JSON.stringify(sentRec));
+      && sentRec.json.schema === 'dictate/1' && sentRec.json.notes[0].lines.start === 5 && sentRec.json.changes[0].new === 'Third para, saved.', JSON.stringify(sentRec));
   ok('Save commits the edit with no note in the message, and the note stays on its paragraph',
     sw.message === 'Edit para-fixture.md via dictate' && sentRec.after === 'Second para.', JSON.stringify({ message: sw.message, after: sentRec.after }));
   const legacy = await page.evaluate(async (doc) => {

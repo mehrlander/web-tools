@@ -126,7 +126,7 @@ test('adding directly with no optional note writes the repository config', async
   assert.deepEqual(plain_(WRITES.map(([repo, config]) => [repo, config])),
     [['me/new', { estate: true, group: 'new group' }]]);
   assert.equal(data.addOpen, false);
-  assert.equal(typeof data.addNote, 'function', 'adding a repository preserves the Lists note action');
+  assert.ok(!('addNote' in data), 'adding a repository preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
 });
 
 test('the optional note input writes a trimmed note without replacing the Lists action', async () => {
@@ -142,7 +142,7 @@ test('the optional note input writes a trimmed note without replacing the Lists 
     [['me/with-note', { estate: true, note: 'Why this repository belongs.' }]]);
   await tick();
   assert.equal(input.value, '', 'a successful add clears the optional note');
-  assert.equal(typeof data.addNote, 'function', 'typing and clearing the repository note preserves the Lists action');
+  assert.ok(!('addNote' in data), 'typing and clearing the repository note preserves the Lists action: the action lives in lists-view.js, and the form wrote no field over the name');
 });
 
 test('a failed repository add keeps the form and optional note available for retry', async () => {
@@ -269,7 +269,7 @@ test('adopt prefills the one add form rather than writing a second way', async (
   data.adoptUnfiled(data.unfiledRepos.find(r => r.repo === 'me/recent'));
   assert.equal(data.addOpen, true);
   assert.equal(data.addName, 'me/recent');
-  assert.equal(typeof data.addNote, 'function', 'adoption preserves the Lists note action');
+  assert.ok(!('addNote' in data), 'adoption preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
   assert.deepEqual(WRITES, [], 'adopt itself writes nothing; the form does');
 });
 

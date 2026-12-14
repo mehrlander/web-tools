@@ -96,7 +96,6 @@ const BASELINE = new Map([
   ['docs/manifest.md', 2],
   ['docs/pdf-structure.md', 1],
   ['docs/probes.md', 1],
-  ['docs/registries.md', 1],
   ['docs/text-content.md', 11],
   ['docs/text-tools.md', 3],
 

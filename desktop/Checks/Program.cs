@@ -13,6 +13,11 @@ void Check(bool condition, string message) {
     if (!condition) throw new Exception(message);
     Console.WriteLine("PASS " + message); passed++;
 }
+if (args.Contains("--companion-navigation-only")) {
+    DesktopCompanionChecks.Run(Check);
+    Console.WriteLine($"{passed} focused Companion navigation checks passed.");
+    return;
+}
 if (args.Contains("--git-isolation-only")) {
     await GitIsolationChecks.Run(Check);
     Console.WriteLine($"{passed} focused Git environment checks passed.");
@@ -176,7 +181,7 @@ try {
         && reader.Health.Errands.State == "refreshing", "A manual retry queues real work once and coalesces concurrent requests.");
     await reader.Synchronize();
     Check(reader.Health.Errands.SucceededAt == healthClock && reader.Health.Sessions.SucceededAt == healthClock
-        && reader.Cloud.CapturedAt == publishedAt && reader.Health.Errands.NextAttemptAt == healthClock.AddSeconds(5),
+        && reader.Cloud.CapturedAt == publishedAt && reader.Health.Errands.NextAttemptAt == healthClock.AddSeconds(30),
         "An unchanged revision refresh advances successful sync time without rewriting the published capture time.");
     Check(reader.RequestRetry() is { Status: 429, RetryAfterSeconds: > 0 }, "Repeated manual sync requests respect a bounded cooldown.");
     Check(live.Errands.Single(j => j.Id == "test-1") is { State: "complete", HasOutput: true }, "Output presence and a result survive an old claim in Git.");
@@ -319,6 +324,7 @@ try {
     }
 }
 SessionChecks.Run(Check);
+DesktopCompanionChecks.Run(Check);
 WorkerProcessChecks.Run(Check);
 await CommandChecks.Run(Check);
 await GitIsolationChecks.Run(Check);

@@ -164,6 +164,22 @@ test('every estate route declares the nav stop that actually owns it', () => {
   }
 });
 
+// The sidebar's estate test, read out of the shell: an estate-group route that
+// fails it shows the loaded repo's navigation instead of Programs and Repos,
+// as Calls and Docs did until 2026-12-11. Shell-group views may pass it too.
+test('every estate route gets the estate sidebar', () => {
+  const list = (name, re) => {
+    const m = shellSrc.match(new RegExp('get ' + name + '\\(\\)\\{([^\\n]*)'));
+    assert.ok(m, name + ' not found in ' + manifest.app);
+    return [...m[1].matchAll(re)].map(x => x[1]);
+  };
+  const sidebar = new Set([...list('isEstate', /'([a-z]+)'/g), ...list('estateCtx', /this\.view === '([a-z]+)'/g)]);
+  assert.ok(sidebar.size > 10, 'estate sidebar list parsed suspiciously short: ' + sidebar.size);
+  for (const r of manifest.routes) {
+    if (r.group === 'estate') assert.ok(sidebar.has(r.key), `${r.key}: in the estate group but the sidebar treats it as a repo view (isEstate/estateCtx)`);
+  }
+});
+
 // The flattening itself, asserted as a figure rather than left as folklore.
 // It moves only when a sub-tab is promoted, demoted, or re-encoded, and each of
 // those is a decision someone should have to restate here.
@@ -311,7 +327,12 @@ test('the two sub-tab encodings, counted', () => {
   // 62 to 63 on 2026-12-08: the Map's Overview took Structure.
   // 63 to 64 on 2026-12-09: the Map's Reach took Checkouts, the checkouts
   // half of Activity's Local work pane (?view=local now lands there).
-  assert.equal(params, 64, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 64 to 73 on 2026-12-13, with one address added: the Branches view took
+  // its Table (&tab=table), and the Sessions row now names the eight tabs it
+  // had addressed all along.
+  // 73 to 74 on 2026-12-13: the Docs view took Default, the portable
+  // default skill as one bundle.
+  assert.equal(params, 74, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

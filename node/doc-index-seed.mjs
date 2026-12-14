@@ -70,7 +70,8 @@ for (const [repo, e] of Object.entries(files.repos || {})) {
     at = nl + 1 + size + 1;
     return { path: b.path, blob: b.blob, words: D.countWords(text), text };
   });
-  got[repo] = { sha, at: new Date().toISOString(), truncated: false, ...D.encode(docs) };
+  got[repo] = { sha, at: new Date().toISOString(), truncated: false, ...D.encode(docs),
+    ...(prev?.repos?.[repo]?.authorship ? { authorship: prev.repos[repo].authorship } : {}) };
   if (content && !CI.SKIP[repo]) {
     // The crawl compares the documents index's twelve-character blobs.
     const entries = Object.fromEntries(docs.map(d => [d.path, { blob: d.blob.slice(0, 12), terms: win.SessionIndex.tokens(d.text) }]));

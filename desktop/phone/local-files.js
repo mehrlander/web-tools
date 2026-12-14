@@ -52,6 +52,8 @@
     const markdown=state.text!==undefined&&/\.md$/i.test(openedFile)&&window.NowReading?.document;
     el('file-open').textContent=markdown?'Open source ↗':'Open ↗';
     el('file-download').download=openedFile.split('/').at(-1);
+    const scriptButton=el('file-review-script');
+    if(scriptButton)scriptButton.hidden=!(window.NowScripts&&/\.ps1$/i.test(openedFile)&&state.text!==undefined&&state.bytes<=65536);
     disposePreview();
     if(state.image){
       previewUrl=URL.createObjectURL(new Blob([state.image],{type:state.mime}));
@@ -108,7 +110,14 @@
         if(actualLimit){
           const body=await previewBytes(response,actualLimit,request.signal);if(!currentRequest())return;
           state={state:'ready',mime:actual,bytes:body?.byteLength??null};
-          if(body){if(imageTypes.has(actual))state.image=body;else state.text=new TextDecoder().decode(body);}
+          if(body){
+            if(imageTypes.has(actual))state.image=body;
+            else{
+              const script=/\.ps1$/i.test(path);
+              const encoding=script&&body[0]===255&&body[1]===254?'utf-16le':script&&body[0]===254&&body[1]===255?'utf-16be':'utf-8';
+              state.text=new TextDecoder(encoding).decode(body);
+            }
+          }
         }else await response.body?.cancel();
       }
       if(!currentRequest())return;
@@ -123,7 +132,7 @@
   }
   function contentShell(){
     const parts=openedFile.split('/'),name=parts.pop();
-    el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><nav aria-label="Folder path" class="flex flex-wrap items-center gap-x-1.5 text-xs"><button data-folder="" class="min-h-9 font-medium text-emerald-800">${escape(roots[rootId]||rootId)}</button>${parts.map((part,i)=>`<span aria-hidden="true" class="text-stone-400">/</span><button data-folder="${escape(parts.slice(0,i+1).join('/'))}" class="min-h-9 break-all text-left text-emerald-800">${escape(part)}</button>`).join('')}</nav><h2 class="break-all text-base font-semibold">${escape(name)}</h2><p id="file-meta" class="mt-1 text-xs text-stone-500"></p><div id="file-actions" hidden class="mt-2 flex flex-wrap items-center gap-4 text-sm text-emerald-800"><a id="file-open" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a id="file-download" class="inline-flex min-h-9 items-center">Download</a><button data-file-copy class="min-h-9">Copy link</button></div><p id="file-status" role="status" class="min-h-5 text-xs text-stone-500"></p></div><div id="file-preview" class="min-w-0 overflow-x-auto"></div></section>`;
+    el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><nav aria-label="Folder path" class="flex flex-wrap items-center gap-x-1.5 text-xs"><button data-folder="" class="min-h-9 font-medium text-emerald-800">${escape(roots[rootId]||rootId)}</button>${parts.map((part,i)=>`<span aria-hidden="true" class="text-stone-400">/</span><button data-folder="${escape(parts.slice(0,i+1).join('/'))}" class="min-h-9 break-all text-left text-emerald-800">${escape(part)}</button>`).join('')}</nav><h2 class="break-all text-base font-semibold">${escape(name)}</h2><p id="file-meta" class="mt-1 text-xs text-stone-500"></p><div id="file-actions" hidden class="mt-2 flex flex-wrap items-center gap-4 text-sm text-emerald-800"><a id="file-open" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a id="file-download" class="inline-flex min-h-9 items-center">Download</a><button data-file-copy class="min-h-9">Copy link</button><button id="file-review-script" data-file-review-script hidden class="min-h-9 font-medium">Review and run</button></div><p id="file-status" role="status" class="min-h-5 text-xs text-stone-500"></p></div><div id="file-preview" class="min-w-0 overflow-x-auto"></div></section>`;
     document.title=name+' | Files | Web Tools';renderContent();readContent();
   }
   const expanded=new Set(),searchCollapsed=new Set();
@@ -285,6 +294,12 @@
     if(clear){clearPrivate();expanded.clear();searchCollapsed.clear();}
   }
   function setFilter(value){if(active&&!openedFile&&['all','tracked','untracked','ignored'].includes(value)&&filter!==value){filter=value;results();}}
+  document.addEventListener('click',event=>{
+    if(!active||!openedFile||!event.target.closest('[data-file-review-script]'))return;
+    event.preventDefault();
+    if(contentState?.state==='ready'&&contentState.text!==undefined&&contentState.bytes<=65536&&/\.ps1$/i.test(openedFile))
+      window.NowScripts?.openFromFile(rootId,openedFile,openedFile.split('/').at(-1));
+  });
   document.addEventListener('click',async event=>{
     if(!active||!openedFile||!event.target.closest('[data-file-copy]'))return;
     const root=rootId,path=openedFile,url=new URL(location.pathname,location.origin),params=new URLSearchParams({view:'files',root});

@@ -4,7 +4,8 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
 
     user-call.py add < call.json [--store D]              write (validates, stamps)
           [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit
-    user-call.py close <id> <answer> [note] [--store D]   mark it decided
+    user-call.py close <id> <answer> [note] [--by WHO] [--store D]
+                                                          mark it decided; closed.by is WHO, else this session
     user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call
     user-call.py list [session] [--store D]               open user calls, newest first
     user-call.py held [--store D]                         open documentation calls on docs-held branches, by branch
@@ -14,6 +15,14 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
     user-call.py edits --base REF FILE                    the same, from FILE against its text at REF
                                                           (of a list, FILE.json: one edit per entry whose
                                                           text or note changed)
+    user-call.py answered --since T [--json] [--include-unattributed] [--store D]
+                                                          what happened to calls since T (ISO time), one row per call
+                                                          and kind: its latest answer, its close by another than its
+                                                          filer, or the latest note on it by another than its filer;
+                                                          with the filing session, the inquiry record and its lead,
+                                                          and the call's page. A close with no closed.by is left out
+                                                          unless --include-unattributed; what was left out, by
+                                                          reason, goes to stderr (under --json, in "skipped")
     user-call.py link <id> [--store D] [--at REPO@REF]    the address of the call's page, where it is answered
     user-call.py patch <id> [--store D]                   the latest answer's recorded patch, for git apply
     user-call.py review DRAFT FILE --spans [OUT]          the call's edits as line ranges of FILE, E1, E2, ..., the
@@ -39,7 +48,7 @@ run's spans onto the call's edits, and drops the kept texts.
 
 A call's `inquiry_record` names the inquiry record it answers, as
 `<id>` or `<id>#<n>[,<n>...]`. `add` refuses one whose record is not in the
-store repo's tracker/inquiries/ on main, or whose question numbers are not
+store repo's inquiries/ on main (or the older tracker/inquiries/), or whose question numbers are not
 numbered items of that record's `## Questions`. A new non-documentation call
 derives its program from that record, or names a direct `program` when it has
 no inquiry. The program must be declared in the store's .web-tools.json on
@@ -108,11 +117,26 @@ NOTE_KINDS = {"correct", "clarify"}
 # can name as a task link or wait on.
 TASK_REF = r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:(\S+/)?tracker/tasks/[a-z0-9-]+\.md"
 PR_REF = r"[^/\s]+/[^#\s]+#\d+"
+# Tracker tasks were retired on 2026-12-09 in favor of inquiry records. Calls
+# filed before then keep their task links and waits; a call filed now names
+# the inquiry record it answers in inquiry_record instead.
+TASKS_RETIRED = ("tracker tasks are retired: name the inquiry record the call answers in "
+                 "inquiry_record, and wait on a PR or another call")
+
+
+def task_refs(c):
+    """The task paths a call names, as a material or in depends_on."""
+    out = [l.get("ref") for l in c.get("materials") or [] if isinstance(l, dict) and l.get("kind") == "task"]
+    out += [x for x in c.get("depends_on") or [] if isinstance(x, str) and re.fullmatch(TASK_REF, x)]
+    return [str(r) for r in out]
 CALL_ID = r"[0-9a-f]{8}-[a-z0-9-]+"
 # A call's inquiry_record: an inquiry record's id, with the numbers of the
 # questions the call answers after a #.
 INQUIRY_RECORD = r"([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6})(?:#(\d+(?:,\d+)*))?"
-INQUIRIES = "tracker/inquiries"
+INQUIRIES = "inquiries"
+# Where records lived until the move out of tracker/ (2026-12-09); read only
+# when a store's main has no record at INQUIRIES.
+INQUIRIES_OLD = "tracker/inquiries"
 PRIVATE_REPO = "mehrlander/web-tools-private"
 # The repo whose documents are held on folder branches (doc-route.py's).
 STAGED_REPO = "mehrlander/web-tools"
@@ -1843,6 +1867,22 @@ def caption_hook():
     return module
 
 
+_CITE = []
+
+
+def cite(kind, **fields):
+    """The URL of a row of skills/default/cite-kinds.csv, the plugin's
+    citation registry, through cite_kinds.py beside it, loaded once."""
+    if not _CITE:
+        import importlib.util
+        path = Path(__file__).resolve().parent.parent / "default" / "cite_kinds.py"
+        spec = importlib.util.spec_from_file_location("cite_kinds", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CITE.append(module)
+    return _CITE[0].url(kind, **fields)
+
+
 def brief_lines(calls, titles, page, waiting=None):
     """The chat blocks for `brief`: the ✍️ figure when given, then one block per
     inquiry record the open calls name, by id, and last the calls naming none.
@@ -1923,8 +1963,11 @@ class Store:
 
     def record(self, rid):
         """An inquiry record's text on main, from the store's own repo, or None."""
-        r = git(self.repo, "show", f"origin/main:{INQUIRIES}/{rid}.md", check=False)
-        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+        for folder in (INQUIRIES, INQUIRIES_OLD):
+            r = git(self.repo, "show", f"origin/main:{folder}/{rid}.md", check=False)
+            if r.returncode == 0:
+                return r.stdout.decode("utf-8")
+        return None
 
     def programs(self):
         """Canonical program names from this private store's main manifest.
@@ -1967,8 +2010,9 @@ class Store:
                 pass
         return out
 
-    def calls(self, prefix=""):
-        """Every call on main whose id starts with prefix, as {id: text}, from one archive."""
+    def calls(self, prefix="", suffix=".json"):
+        """Every call on main whose id starts with prefix, as {id: text}, from one
+        archive; with suffix ".answers.jsonl", every answers file instead."""
         r = git(self.repo, "archive", "--format=tar", "origin/main", f"{self.path}/", check=False)
         if r.returncode:
             return {}
@@ -1976,8 +2020,8 @@ class Store:
         with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
             for m in tf.getmembers():
                 name = m.name[len(self.path) + 1:]
-                if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(".json"):
-                    out[name[:-5]] = tf.extractfile(m).read().decode("utf-8")
+                if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(suffix):
+                    out[name[:-len(suffix)]] = tf.extractfile(m).read().decode("utf-8")
         return out
 
     def write(self, name, text, msg, attempts=5):
@@ -2037,6 +2081,175 @@ def answer_lines(r, call=None):
     return out
 
 
+def page_link(c, cid, folder="user-calls", at=None):
+    """The address of call `cid`'s page, where it is answered: an idea board in
+    the app, a pick on the image board, any other call on its own page."""
+    where = at or PRIVATE_REPO
+    rel = f"{folder}/{cid}.json"
+    board = c.get("board") if isinstance(c.get("board"), dict) else {}
+    # An idea board opens in the app, in a takeover over the content program.
+    if c.get("kind") == "pick" and "ideas" in board:
+        return "https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick=" + where + ":" + rel
+    if c.get("kind") != "pick":
+        return cite("user-call", repo=where, path=rel)
+    return "https://mehrlander.github.io/web-tools/pages/image-board.html#user-call=" + where + ":" + rel
+
+
+def when(s):
+    """An ISO time as an aware datetime, UTC when it names no zone."""
+    t = datetime.datetime.fromisoformat(str(s).strip().replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)
+
+
+def record_lead(text):
+    """The `lead:` in an inquiry record's front matter, or None."""
+    front = re.match(r"^---\n(.*?)\n---\n", text or "", re.S)
+    lead = re.search(r"^lead:\s*(.+)$", front.group(1), re.M) if front else None
+    return lead.group(1).strip().strip("'\"") if lead else None
+
+
+ASSISTANT_PREFIXES = ("claude/", "codex/", "gemini/", "grok/")
+
+
+def closer():
+    """Who is closing a call, for closed.by: claude:<short id> from this
+    session's id (the form a call's `session` takes), else the current branch
+    when it carries an assistant prefix, as note.py's author does; else None,
+    and the close is unattributed."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    if sid:
+        return "claude:" + sid[:8]
+    r = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True, encoding="utf-8")
+    branch = r.stdout.strip() if r.returncode == 0 else ""
+    return branch if branch.startswith(ASSISTANT_PREFIXES) else None
+
+
+def by_session(author, session):
+    """Whether a note's author names the filing session: its short id as a
+    word of the author, as in claude:b2664d00 or a branch ending -b2664d00.
+    A plain branch name cannot be told apart, so it counts as another's."""
+    return bool(session) and session in re.split(r"[^0-9a-z]+", str(author or "").lower())
+
+
+def answered_rows(calls, answer_files, notes, cutoff, record, page, folder="user-calls",
+                  unattributed=False, skipped=None):
+    """What happened to calls since `cutoff`, newest first, at most one row per
+    call and kind, each that kind's latest event:
+      answer  the last line of <id>.answers.jsonl, as the page writes it, after the cutoff
+      close   a call no longer open whose close stamp (closed.at, else updated) is
+              after it, closed by someone other than its filer (closed.by); a close
+              with no closed.by only when `unattributed`
+      note    a note in the notes store about the call's file, at or after it, by
+              someone other than the filing session
+    `calls` and `answer_files` map an id to its text; `notes` is the notes
+    store's rows; `record(rid)` is an inquiry record's text or None;
+    `page(call, id)` is the call's page. `skipped`, a dict, counts the events
+    left out by reason."""
+    skipped = {} if skipped is None else skipped
+
+    def skip(reason):
+        skipped[reason] = skipped.get(reason, 0) + 1
+    def stamp_of(x):
+        try:
+            return when(x) if x else None
+        except ValueError:
+            return None
+
+    parsed = {}
+
+    def call_of(cid):
+        if cid not in parsed:
+            try:
+                parsed[cid] = json.loads(calls[cid]) if cid in calls else {}
+            except ValueError:
+                parsed[cid] = {}
+        return parsed[cid] if isinstance(parsed[cid], dict) else {}
+
+    events = []   # (kind, cid, at, fields)
+    for cid, text in answer_files.items():
+        lines = []
+        for l in text.splitlines():
+            try:
+                lines.append(json.loads(l))
+            except ValueError:
+                pass
+        last = lines[-1] if lines and isinstance(lines[-1], dict) else None
+        at = stamp_of(last.get("at")) if last else None
+        if at is None or at <= cutoff:
+            continue
+        # A documentation answer that leaves an edit open is notes sent back,
+        # not the answer (the call page's `done` reads it so): listed, since
+        # the filer has notes to act on, but marked not final.
+        final = not any(isinstance(d, dict) and d.get("decision") == "open" for d in last.get("decisions") or [])
+        events.append(("answer", cid, at, {"answer": last.get("answer", ""), "final": final, "note": last.get("note", ""),
+                                           "then": last.get("then"), "at": last.get("at"), "by": last.get("by", "")}))
+    for cid in calls:
+        c = call_of(cid)
+        if not c or c.get("status") in (None, "open"):
+            continue
+        closed = c.get("closed") if isinstance(c.get("closed"), dict) else {}
+        raw = closed.get("at") or c.get("updated")
+        at = stamp_of(raw)
+        if at is None or at <= cutoff:
+            continue
+        by = closed.get("by") or ""
+        if not by and not unattributed:
+            skip("close-unattributed")
+            continue
+        if by_session(by, c.get("session") or cid.split("-", 1)[0]):
+            skip("close-by-filer")
+            continue
+        events.append(("close", cid, at, {"answer": closed.get("answer", c.get("status", "")),
+                                          "note": closed.get("note", ""), "at": raw, "by": by}))
+    tail = re.compile(r":" + re.escape(folder) + r"/([^/]+)\.json$")
+    for n in notes or []:
+        m = tail.search(str(n.get("about", ""))) if isinstance(n, dict) else None
+        at = stamp_of(n.get("at")) if m else None
+        if at is None or at < cutoff or m.group(1) not in calls:
+            continue
+        cid = m.group(1)
+        if by_session(n.get("author"), call_of(cid).get("session") or cid.split("-", 1)[0]):
+            skip("note-by-filer")
+            continue
+        events.append(("note", cid, at, {"answer": f"votes {n['vote']}" if n.get("vote") in ("up", "down") else "",
+                                         "note": n.get("text", ""), "at": n.get("at"), "by": n.get("author", "")}))
+    latest = {}
+    for kind, cid, at, fields in events:
+        if (kind, cid) not in latest or at > latest[(kind, cid)][0]:
+            latest[(kind, cid)] = (at, fields)
+    rows = []
+    for (kind, cid), (at, fields) in latest.items():
+        c = call_of(cid)
+        ref = str(c.get("inquiry_record") or "")
+        m = re.fullmatch(INQUIRY_RECORD, ref)
+        rows.append({"kind": kind, "id": cid, "question": c.get("question", ""), "status": c.get("status", ""),
+                     **fields, "session": c.get("session") or cid.split("-", 1)[0],
+                     "inquiry_record": ref or None, "lead": record_lead(record(m.group(1))) if m else None,
+                     "page": page(c, cid), "_at": at})
+    rows.sort(key=lambda r: r["_at"], reverse=True)
+    for r in rows:
+        del r["_at"]
+    return rows
+
+
+def answered_lines(rows):
+    """`answered` as text: per event, its kind, the call's id and question,
+    what happened, who to tell, and the call's page."""
+    out = []
+    for r in rows:
+        then = f", then {r['then']}" if r.get("then") else ""
+        note = f'  "{" ".join(str(r["note"]).split())}"' if r.get("note") else ""
+        what = {"answer": "answered" if r.get("final", True) else "notes sent back, an edit left open:",
+                "close": "closed", "note": "note"}[r["kind"]]
+        tell = f"session {r['session']}"
+        if r.get("inquiry_record"):
+            tell += f", record {r['inquiry_record']}" + (f" (lead {r['lead']})" if r.get("lead") else "")
+        head = f"{what} {r['answer']}{then}".rstrip()
+        out += [f"[{r['kind']}] {r['id']}: {r['question']}",
+                f"  {head}  ({' '.join(x for x in (r.get('by'), r['at']) if x)}){note}",
+                f"  tell {tell}", f"  {r['page']}"]
+    return out
+
 VOTED = {"up": "votes up", "down": "votes down", "": "withdraws a vote"}
 
 
@@ -2062,7 +2275,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
+    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "answered", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "review":
@@ -2242,21 +2455,36 @@ def main(argv):
     if cmd == "link":
         argv, at = flag(argv, "--at")
         store = Store(at_store)
-        c = store.call(argv[2])
-        where = at or "mehrlander/web-tools-private"
-        rel = f"{store.path}/{argv[2]}.json"
-        board = c.get("board") if isinstance(c.get("board"), dict) else {}
-        # An idea board opens in the app, in a takeover over the content program.
-        if c.get("kind") == "pick" and "ideas" in board:
-            print("https://mehrlander.github.io/web-tools/app/?view=program&program=content&pick=" + where + ":" + rel)
-            return
-        page = "user-call.html#src=" if c.get("kind") != "pick" else "image-board.html#user-call="
-        print("https://mehrlander.github.io/web-tools/pages/" + page + where + ":" + rel)
+        print(page_link(store.call(argv[2]), argv[2], store.path, at))
+        return
+    if cmd == "answered":
+        argv, since = flag(argv, "--since")
+        as_json = "--json" in argv
+        unattributed = "--include-unattributed" in argv
+        try:
+            cutoff = when(since or "")
+        except ValueError:
+            sys.exit("user-call: answered needs --since and an ISO time, as 2026-12-07T00:00:00Z")
+        store = Store(at_store)
+        skipped = {}
+        rows = answered_rows(store.calls(), store.calls(suffix=".answers.jsonl"), store.notes(), cutoff,
+                             store.record, lambda c, cid: page_link(c, cid, store.path), store.path,
+                             unattributed, skipped)
+        if skipped:
+            print("user-call: left out " + ", ".join(f"{n} {k}" for k, n in sorted(skipped.items()))
+                  + ("" if unattributed or "close-unattributed" not in skipped
+                     else " (--include-unattributed lists closes with no closed.by)"), file=sys.stderr)
+        if as_json:
+            print(json.dumps({"rows": rows, "skipped": skipped}, indent=2, ensure_ascii=False))
+        else:
+            print("\n".join(answered_lines(rows)) if rows else f"user-call: no call answered, closed or noted since {since}")
         return
     if cmd == "add":
         argv, replaces = flag(argv, "--replaces")
         replaces = [r.strip() for r in (replaces or "").split(",") if r.strip()]
         c = json.load(sys.stdin)
+        if c.get("kind") == "documentation":
+            sys.exit("user-call: a documentation change is not a user call; hold it in doc-releases/ with skills/documentation/doc-release.py")
         if c.get("kind") == "merge":
             sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
                      "reply, each linked to its branch view")
@@ -2297,7 +2525,8 @@ def main(argv):
                 sys.exit(f"user-call: --replaces {rid}: " + ("a call cannot replace itself" if rid == cid
                                                               else "no open call has that id"))
             r.update(status="closed", updated=stamp(),
-                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}"})
+                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}",
+                             "by": closer() or f"claude:{c['session']}"})
             closing[f"{rid}.json"] = json.dumps(r, indent=2, ensure_ascii=False) + "\n"
         held = [i for i in same_doc(c, calls, cid) if i not in replaces]
         if held:
@@ -2307,6 +2536,8 @@ def main(argv):
                      "pending edit to the file, against main, with --replaces " + ",".join(held)
                      + ", which closes the old call as Replaced with a note naming the new one.")
         old = json.loads(store.read(f"{cid}.json") or "{}")
+        if not old and task_refs(c):
+            sys.exit(f"user-call: {TASKS_RETIRED} (names {', '.join(task_refs(c)[:3])})")
         c = {"schema": "user-call/1", "id": cid, "kind": "decision", "status": "open",
              "created": old.get("created") or stamp(), "updated": stamp(), **c}
         msg = f"user call {cid}: " + ("refiled" if old else "filed")
@@ -2314,10 +2545,14 @@ def main(argv):
             msg += ", replacing " + ", ".join(n[:-5] for n in closing)
         print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg)[0])
     elif cmd == "close":
+        argv, by = flag(argv, "--by")
         store = Store(at_store)
         c = store.call(argv[2])
-        c.update(status="closed", updated=stamp(),
-                 closed={"at": stamp(), "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""})
+        closed = {"at": stamp(), "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""}
+        who = by or closer()
+        if who:
+            closed["by"] = who
+        c.update(status="closed", updated=stamp(), closed=closed)
         print(store.write(f"{argv[2]}.json", json.dumps(c, indent=2, ensure_ascii=False) + "\n",
                           f"user call {argv[2]}: closed, {argv[3]}"))
     elif cmd == "answers":
@@ -2366,8 +2601,7 @@ def main(argv):
             mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
             names = hook.changed(repos) if mine else [[] for _ in repos]
             waiting = hook.waiting(calls, repos, names, short)[0]
-        page = lambda cid: (f"https://mehrlander.github.io/web-tools/pages/user-call.html"
-                            f"#src=mehrlander/web-tools-private:{store.path}/{cid}.json")
+        page = lambda cid: cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{cid}.json")
         print("\n".join(brief_lines(calls, titles, page, waiting)))
     elif cmd == "held":
         store = Store(at_store)
@@ -2379,10 +2613,11 @@ def main(argv):
             if c.get("status") == "open" and c.get("kind") == "documentation" and m:
                 held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
         for where in sorted(held):
-            print(f"{where}  https://mehrlander.github.io/web-tools/pages/branch.html#gh={where}&base=main")
+            repo, branch = where.split("@", 1)
+            print(f"{where}  {cite('branch', repo=repo, branch=branch, base='main')}")
             for c in sorted(held[where], key=lambda c: c["id"]):
-                print(f"  {c['id']}: {c['question']}  https://mehrlander.github.io/web-tools/pages/user-call.html"
-                      f"#src=mehrlander/web-tools-private:{store.path}/{c['id']}.json")
+                print(f"  {c['id']}: {c['question']}  "
+                      + cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{c['id']}.json"))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — logic tests for the estate Pin list: load
+// alpineComponents/lists-view.js — logic tests for the estate Pin list: load
 // (404 -> empty, real error -> surfaced), add (address gate, title default,
 // draft handling, commit message), delete (the "Unpin" message), the grouped
 // render order, and the open routing (extension = file, else folder). Also
@@ -38,7 +38,7 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="listsView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';
@@ -66,7 +66,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/repo-address.js',
   'lib/alpineComponents/path-picker.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));

@@ -191,17 +191,17 @@ test('a drop on the FAB stages onto the floor panel\'s Stage page and stays on t
 });
 
 // ---- a dropped link to a Web Tools address navigates instead of staging ----
-// tracker/inquiries/app-link-drop-jur75f.md. The drag exposes only the types,
+// inquiries/app-link-drop-jur75f.md. The drag exposes only the types,
 // so the cue can say a link is coming but not which; the drop reads the URL.
 
 const ORIGIN = 'https://mehrlander.github.io';
 // A target inside the FAB: the launcher or a segment of its drop wheel,
 // marked data-fab-drop (lib/alpineComponents/fab.js). `how` '' is the
 // wheel's backdrop, null a target off the FAB.
-const fabAt = (how = 'open') => ({ tagName: 'DIV',
+const fabAt = (how = 'go') => ({ tagName: 'DIV',
   closest: (sel) => (sel === '[data-fab-drop]' && how !== null ? { getAttribute: () => how } : null) });
 // A link drag, dropped by default on the launcher, where a link is taken.
-const linkEvt = (url, how = 'open') => {
+const linkEvt = (url, how = 'go') => {
   const e = dragEvt(['text/uri-list', 'text/plain'], fabAt(how));
   e.dataTransfer.getData = (t) => (t === 'text/uri-list' || t === 'text/plain' ? url : '');
   return e;
@@ -266,7 +266,7 @@ test('a retired New tab choice is no target, and its drop is a miss', async () =
   assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
 });
 
-// The launcher's disc is 'info' (tracker/inquiries/drop-reception-ty6mwn.md,
+// The launcher's disc is 'info' (inquiries/drop-reception-ty6mwn.md,
 // question 3 (A)): the drop opens the FAB's reception card with what the
 // address says, read by the same resolver Open here would route by, and
 // nothing opens or stages until the card's buttons say so (takeDropped).
@@ -282,12 +282,66 @@ test('a link dropped on the disc opens the reception card and nothing else', asy
   assert.equal(got[0].uri, url);
   assert.equal(got[0].reading.kind, 'pull request');
   assert.equal(got[0].reading.pr, '12');
-  assert.match(got[0].reading.opens, /pages\/branch\.html#gh=mehrlander\/web-tools&pr=12$/, 'the route Open here would take');
-  // The card's Open here and Stage, from the drop it holds.
-  await shell.takeDropped(got[0], 'open');
-  assert.equal(pushed.length, 1, 'Open here routes as the ear would');
+  assert.match(got[0].reading.opens, /pages\/branch\.html#gh=mehrlander\/web-tools&pr=12$/, 'the route Go would take');
+  assert.deepEqual(await got[0].lookup, { state: 'none' }, 'a pull request has no lookup');
+  // The card's Go and Stage, from the drop it holds.
+  await shell.takeDropped(got[0], 'go');
+  assert.equal(pushed.length, 1, 'Go routes as the ear would');
   await shell.takeDropped(got[0], 'stage');
   assert.ok(calls.some(c => c.kind === 'takeDrop' && c.dt.getData('text') === url), 'Stage stages the link text');
+});
+
+// The Open ear (the owner, 2026-12-11): the browser goes to the link itself,
+// whatever the app would make of it, and nothing routes or stages.
+test('a link dropped on Open leaves the app for it; the card\'s Open does the same', async () => {
+  const { shell, calls, fire, pushed, location } = linked();
+  const went = [];
+  location.assign = (u) => went.push(u);
+  await fire('drop', linkEvt(ORIGIN + '/web-tools/app/?view=sessions', 'open'));
+  assert.deepEqual(went, [ORIGIN + '/web-tools/app/?view=sessions']);
+  await shell.takeDropped({ uri: 'https://example.com/a' }, 'open');
+  assert.deepEqual(went.at(-1), 'https://example.com/a');
+  assert.deepEqual(pushed, []);
+  assert.equal(calls.length, 0);
+  assert.equal(shell.navigateAway('javascript:alert(1)'), false, 'only a web address is opened');
+  assert.equal(went.length, 2);
+});
+
+// A session link on the disc: the card says whether the sessions cache holds
+// a record, and shows it; a matching id with no record says so in one line.
+test('a session link on the disc is looked up in the sessions cache, found or not', async () => {
+  const { shell, fire, win } = linked();
+  const got = [];
+  shell._fabData = () => ({ receiveDrop: (d) => got.push(d) });
+  shell.hasToken = () => true;
+  win.GH = class {};
+  const rows = [{ id: 'a5dce315', agent: 'https://claude.ai/code/session_01Known', title: 'Search', started: '2026-12-01T21:03:46Z', ended: '2026-12-11T22:15:35Z', mins: 125, state: 'ready', attached: ['web-tools'] }];
+  shell.findSessionRow = async (match) => rows.find(match) || null;
+  await fire('drop', linkEvt('https://claude.ai/code/session_01Known', 'info'));
+  const found = await got[0].lookup;
+  assert.equal(got[0].reading.kind, 'session');
+  assert.equal(found.state, 'found');
+  assert.deepEqual(Object.fromEntries(found.rows), { Title: 'Search', Record: 'a5dce315', Started: '2026-12-01 21:03Z', Ended: '2026-12-11 22:15Z', Length: '2 h 5 min', State: 'ready', Repos: 'web-tools' });
+  await fire('drop', linkEvt('https://claude.ai/code/session_01Unknown', 'info'));
+  const missing = await got[1].lookup;
+  assert.equal(missing.state, 'missing');
+  assert.match(missing.note, /No published record yet; records appear when a session stops/);
+  assert.equal(missing.link, 'https://claude.ai/code/session_01Unknown');
+});
+
+// Go on a session with no record ends on the reception card's not-published
+// line with the claude.ai link, not on an error toast (the owner, 2026-12-11).
+test('Go on a session with no record shows it unpublished, not an error', async () => {
+  const { shell, fire, toasts } = linked();
+  const got = [];
+  shell._fabData = () => ({ receiveDrop: (d) => got.push(d) });
+  shell.findSessionRow = async () => null;
+  const before = toasts.length;
+  await fire('drop', linkEvt('https://claude.ai/code/session_01Unknown', 'go'));
+  assert.equal(toasts.length, before, 'no toast');
+  assert.equal(got.length, 1);
+  assert.equal(got[0].lookup.state, 'missing');
+  assert.equal(got[0].lookup.link, 'https://claude.ai/code/session_01Unknown');
 });
 
 test('a link dropped on a page\'s ear goes to that page, and an unknown one is a miss', async () => {

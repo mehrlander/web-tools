@@ -3,7 +3,7 @@
 // Map's Programs tab until 2026-11-18, and these checks moved with it from
 // map-research.test.mjs: the masthead, the tabs and which of them a program
 // gets, the count each carries as a badge, the charter's Areas table, the
-// commits joined by sha, the open tasks from board.csv, the notes on the
+// commits joined by sha, the open inquiries naming the program, the notes on the
 // charter, the measures drawn in their tab, and the signed-out read limits.
 // Also window.Programs, the one reading of a declaration that the Map's list,
 // this view and the shell's sidebar share, and the Areas tab drawn from the
@@ -18,7 +18,7 @@
 // commits matched by path, a row a week, in its top line. The views that display it open
 // from the masthead in the shell's anchored menu. On a wide pane the tiles stand
 // beside a side panel of the commits both reads found, by day and marked with
-// their areas, the open tasks and the notes; a picked tile narrows the commits
+// their areas, the open inquiries and the notes; a picked tile narrows the commits
 // and rides the address as &area=, and a commit and its tiles mark each other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -161,6 +161,11 @@ const csvs = {
   'docs/context-sources.csv': 'id,arrives\n' + ['hook', 'hook', 'hook', 'instructions', 'install', 'message', 'none', 'settings', 'skill', 'tool']
     .map((a, i) => 's' + i + ',' + a).join('\n') + '\n',
 };
+// The inquiry store's records: two of surfacing's open or draft, one closed,
+// one another program's.
+const inq = (id, title, status, program) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n\n# ${title}\n`;
+const inquiries = { 'a.md': inq('a', 'A', 'draft', 'surfacing'), 'b.md': inq('b', 'B', 'closed', 'surfacing'),
+  'c.md': inq('c', 'C', 'open', 'app'), 'e.md': inq('e', 'Draft the page', 'open', 'surfacing') };
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
@@ -184,12 +189,16 @@ window.GH = class {
     }
     return [];
   }
+  async ls(dir){
+    if (dir === 'inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
+      return Object.keys(inquiries).map(name => ({ type: 'file', name }));
+    const e = new Error('Not found'); e.status = 404; throw e;
+  }
   async get(file, opts){
     asked.push({ ...this.opts, file, cache: opts?.cache });
+    if (file.startsWith('inquiries/') && this.opts.repo === 'mehrlander/web-tools-private' && inquiries[file.slice(10)])
+      return { text: inquiries[file.slice(10)] };
     if (file === '.web-tools.json') return { text: JSON.stringify(manifests[this.opts.repo]) };
-    if (file === 'tracker/board.csv' && this.opts.repo === hub)
-      return { text: 'id,title,status,project,href\na,A,backlog,surfacing,tasks/a.md\nb,B,done,surfacing,tasks/b.md\n'
-        + 'c,C,in-progress,app,tasks/c.md\ne,Draft the page,in-progress,surfacing,tasks/e.md\n' };
     if (file === 'programs/surfacing/README.md') return { text: charterMd };
     if (csvs[file]) return { text: csvs[file] };
     if (file === 'programs/plain/README.md') return { text: '# Plain\n\nA charter with [no areas](../../docs/APP.md).\n\n## Measures\n\n| A | B |\n| --- | --- |\n| x | y |\n' };
@@ -206,7 +215,7 @@ window.GH = class {
   }
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/inquiry-records.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
@@ -764,7 +773,7 @@ test('Programs joins commits read under several sets of paths by sha, by local d
   assert.deepEqual([none.days.length, none.count], [0, 0]);
 });
 
-test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open tasks and the notes', async () => {
+test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open inquiries and the notes', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   for (let i = 0; i < 30 && Object.values(data.registries).some(r => r.state === 'loading'); i++) await tick();
   await frame();
@@ -787,7 +796,7 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   rail.querySelector('[data-rail-tab="tasks"]').click(); await frame();
   assert.equal(window.__app.programTab, 'tasks');
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the tasks and talk leave');
+  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the inquiries and talk leave');
   assert.ok(['[data-rail-tasks]', '[data-rail-talk]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
 
   // The commits: both reads joined over the heat grids' four weeks, a day a
@@ -828,8 +837,8 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(file.getAttribute('x-blob'), 'peek(p, c.paths[0])', 'which peeks that file');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
-  // The tasks, in progress first, and the talk threads on the charter, as their tabs list them.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['in-progress Draft the page', 'backlog A']);
+  // The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open Draft the page', 'draft A']);
   assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
   assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
@@ -868,7 +877,7 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
     'its commits, as its heat grid counts them');
   assert.ok([...rail.querySelectorAll('[data-rail-commit]')].every(r => r.dataset.areas.split('|').includes('Forms')));
   assert.equal(rail.querySelector('[data-rail-head] .tabular-nums').textContent, String(forms3.count));
-  assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the tasks name no file, so they stay whole');
+  assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the inquiries name no file, so they stay whole');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'and so do the talk threads');
 
   rail.querySelector('[data-rail-clear]').click(); await frame();
@@ -947,7 +956,7 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
     const n = b.querySelector('[data-program-badge]');
     return [b.dataset.programTab, n && n.style.display !== 'none' ? n.textContent.trim() : null];
   }));
-  assert.equal(badges.tasks, '2', 'the open tasks');
+  assert.equal(badges.tasks, '2', 'the open inquiries');
   assert.equal(badges.changes, data.recent(p) ? String(data.recent(p)) : null, 'the commits of the last fortnight, none drawn at nought');
   assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
@@ -976,9 +985,10 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   assert.ok(shown('[data-program-tasks]'));
   assert.equal(shown('[data-program-commits]'), false);
   const tasks = [...page.querySelectorAll('[data-program-task]')];
-  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, in progress first');
-  assert.deepEqual(tasks.map(t => t.dataset.status), ['in-progress', 'backlog']);
-  assert.deepEqual([...data.taskRows(p).map(t => t.path)], ['tracker/tasks/e.md', 'tracker/tasks/a.md']);
+  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, open first');
+  assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
+  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.md'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
+  assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'), '?view=inquiries');
 
   page.querySelector('[data-program-tab="talk"]').click(); await frame();
   assert.ok(shown('[data-program-talk]'));
@@ -1156,7 +1166,7 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   await frame();
 });
 
-test('a cross-repo tracker and a panel repo read from the named repository', async () => {
+test('a panel repo reads from the named repository', async () => {
   const cross = {
     key: hub + ':cross', repo: hub, ref: 'codex/program-preview', name: 'surfacing', label: 'Cross',
     root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'example/private-repo:tracker/board.md' },
@@ -1172,14 +1182,10 @@ test('a cross-repo tracker and a panel repo read from the named repository', asy
     return origGet.call(this, file, opts);
   };
   try {
-    assert.equal(data.trackerUrl(cross), 'https://github.com/example/private-repo/blob/main/tracker/board.md');
     await data.loadPanels(cross, true);
     await tick(3);
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).state, 'ok');
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).total, 1);
-    data.boardOf(cross);
-    await tick(3);
-    assert.deepEqual(JSON.parse(JSON.stringify(data.taskRows(cross).map(t => [t.repo, t.path]))), [['example/private-repo', 'tracker/tasks/x.md']]);
   } finally {
     window.GH.prototype.get = origGet;
   }

@@ -6,7 +6,7 @@ them or shrinks the owner's part.
     call_buster.py [--store D] [--json] [--only ID[,ID]] [--calls-only | --errands-only]
 
 The patterns and their order come from web-tools-private
-tracker/inquiries/call-buster-zy5egy.md. Each check returns findings; an item
+inquiries/call-buster-zy5egy.md. Each check returns findings; an item
 gets the first finding with the strongest verdict, and every other finding is
 printed under it. A verdict is one of:
 
@@ -580,7 +580,7 @@ class World:
     def cited_on_main(self, eid):
         r = subprocess.run(["git", "-C", self.store.repo, "grep", "-l", "-F", eid, "origin/main", "--",
                             ":!errands/", ":!sessions/", ":!state/", ":!user-calls/", ":!notes/",
-                            ":!tracker/inquiries/"],
+                            ":!inquiries/", ":!tracker/inquiries/"],
                            capture_output=True)
         if r.returncode not in (0, 1):
             raise ReadFailed(f"git grep {eid}: {r.stderr.decode()[:120]}")

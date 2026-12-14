@@ -78,7 +78,7 @@ for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/kits/csv.js',
                     'lib/kits/crawl-runs.js', 'lib/kits/branch-status.js',
                     'lib/kits/repo-checks.js', 'lib/kits/repo-config-cache.js',
                     'lib/kits/repo-activity-cache.js', 'lib/kits/activity-crawl.js',
-                    'lib/kits/file-index.js', 'lib/kits/doc-index.js',
+                    'lib/kits/file-index.js', 'lib/kits/assistant-mark.js', 'lib/kits/doc-authors.js', 'lib/kits/doc-index.js',
                     'lib/kits/session-index.js', 'lib/kits/content-index.js']) {
   new Function('window', readFileSync(path.join(root, file), 'utf8'))(win);
 }
@@ -243,6 +243,17 @@ await reg.save(A.CACHE_PATH, next, 'Update activity cache (state/activity.json)'
 console.log(`Committed ${A.CACHE_PATH} (${changed.length} repo(s) changed, ${Date.now() - t0}ms).`);
 process.exit(failed.length ? 1 : 0);
 
+function authorRefs(activity) {
+  const refs = Object.fromEntries((activity?.scan?.branches || [])
+    .filter(b => b.name?.startsWith('docs/')).map(b => [b.name, b.sha || '']));
+  // Quick passes retain the older scan while updating open PRs. Match the
+  // Docs view's priority, and leave unresolved heads for the live ref read.
+  for (const pr of activity?.openPRs || []) {
+    if (pr.head) refs[pr.head] = pr.headSha || refs[pr.head] || '';
+  }
+  return refs;
+}
+
 async function crawlIndex({ kit, label, about }, repos, act) {
   const t1 = Date.now();
   let read = null;
@@ -253,7 +264,9 @@ async function crawlIndex({ kit, label, about }, repos, act) {
   let calls = 0;
   for (const repo of repos) {
     const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
-    const e = await kit.crawlRepo(repo, head, { makeGH: (r) => new GH({ token, repo: r }), prev: prevIdx?.repos?.[repo] || null })
+    const activity = act?.repos?.[repo];
+    const refs = authorRefs(activity);
+    const e = await kit.crawlRepo(repo, head, { makeGH: (r) => new GH({ token, repo: r }), prev: prevIdx?.repos?.[repo] || null, refs })
       .catch(err => { console.warn(`${repo}: ${label.toLowerCase()} failed (${err?.message || err})`); return null; });
     if (!e) continue;
     got[repo] = e;

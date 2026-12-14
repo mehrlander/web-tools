@@ -1,7 +1,12 @@
 # Environment
 
-The execution environments and harnesses this estate is developed in, split by
-concern so each page answers one question.
+The execution environments and harnesses web-tools is developed in, split by concern so each page answers one question. A **harness** is the software that runs a model as an assistant. A harness:
+
+- brings files, instructions and messages into a session;
+- runs the model's tools;
+- constrains the model's actions with hooks and permission rules;
+- keeps the session's transcript and files;
+- connects the session to the user.
 
 Three tabs in the Map view's Harness area list dated facts from registries:
 
@@ -42,12 +47,6 @@ The persistent local machine environment running on the developer workstation:
 * **[antigravity-local.md](antigravity-local.md)**: what the local host is, how its
   `language_server.exe` daemon and SQLite databases operate, the `brain/` workspace
   trajectory model, and the tombstone protocol.
-
-## Harness Comparison
-
-* **[harness-comparison.md](harness-comparison.md)**: what a harness is, and a
-  matrix comparing the Claude Code cloud harness with the Antigravity local
-  harness.
 
 ---
 

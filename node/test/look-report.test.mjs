@@ -1,13 +1,15 @@
 // lib/kits/look.js, a step that fails (the owner, 2026-12-10). Two asks:
 // a failed step should look and read as a failure with one obvious next
-// action, and that action, Report, should copy a report a session can act on
-// and open the session that made the walkthrough, in one tap.
+// action. Report first copied and opened a session in one tap; the owner
+// then asked to see the report instead, with Copy and the Claude mark beside
+// it, and no sentence explaining either (2026-12-10).
 //
 // Pinned here: a miss shows as still searching first and as failed only when
 // the search gives up; the failed dock says what it could not find in the
 // step's own words, keeps the raw anchor, wears the error colour on its edge
-// and leads with Report; the report's text; which session Report opens, and
-// what it says when none is known; and a refused copy left selected.
+// and leads with Report; Report shows the report and copies or opens
+// nothing; the report's text; Copy; the session link, and its absence when
+// none is known; and a refused copy left selected.
 
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -74,8 +76,7 @@ test('a miss reads as searching first, and as a failure only when the search giv
   assert.equal(report.textContent, 'Report', 'a labelled button, not an icon alone');
   assert.equal(report.parentElement.firstElementChild, report, 'Report leads the actions');
   assert.ok(card(w).querySelector('[data-again]'), 'Look again stays, after it');
-  assert.equal(next(w), "Tap Report to copy what went wrong, then paste it in the session you're working with.",
-    'no session known, so none is promised');
+  assert.equal(next(w), 'Tap Report to see what went wrong.');
 });
 
 test('a found anchor clears the searching state and lands', async () => {
@@ -96,14 +97,20 @@ test('a message with no colon names the anchor instead', async () => {
   assert.equal(said(w), 'This step didn\'t work: the walkthrough couldn\'t find “Export all”.');
 });
 
-test('Report copies the report and opens the session that made the walkthrough, in one tap', async () => {
+const area = (w) => card(w)?.querySelector('[data-look-report]');
+
+test('Report shows the report, with Copy and the session it came from, and acts on neither', async () => {
   const { w, seen } = realm();
   w.Look.start([{ at: 'a', say: 'unused' }, step], { wait: 30, search: 0, look: '261210-ai1n67', source: source(AGENT), from: 1 });
   await wait(120);
-  assert.equal(next(w), 'Tap Report to copy what went wrong and open the session that made this walkthrough. Paste it there.');
+  assert.equal(next(w), 'Tap Report to see what went wrong.');
+  assert.equal(area(w), null, 'hidden until asked for');
   card(w).querySelector('[data-report]').click();
-  assert.deepEqual(seen.opened, [['https://claude.ai/code/' + AGENT, '_blank', 'noopener']], 'opened within the tap');
-  const lines = seen.copied.split('\n');
+  assert.deepEqual(seen.opened, [], 'no window opened');
+  assert.equal(seen.copied, null, 'nothing copied');
+  assert.equal(card(w).querySelector('[data-report]').getAttribute('aria-expanded'), 'true');
+  assert.equal(next(w), undefined, 'no sentence about copying, nor the prompt it answered');
+  const lines = area(w).querySelector('pre').textContent.split('\n');
   assert.equal(lines[0], 'A walkthrough step failed and needs fixing: the walkthrough could not show its target.');
   const field = (k) => (lines.find(l => l.startsWith(k + ': ')) || '').slice(k.length + 2);
   assert.equal(field('Walkthrough'), 'look=261210-ai1n67');
@@ -117,42 +124,58 @@ test('Report copies the report and opens the session that made the walkthrough, 
   assert.match(field('Waited'), /^[\d.]+ s before the miss, then [\d.]+ s more$/);
   assert.match(field('Screen'), /^\d+ x \d+ px; .+/);
   assert.equal(field('Session that made it'), 'https://claude.ai/code/' + AGENT);
+  const go = area(w).querySelector('a[data-look-session]');
+  assert.equal(go.href, 'https://claude.ai/code/' + AGENT);
+  assert.equal(go.target, '_blank');
+  assert.equal(go.textContent, '', 'the mark alone, no label');
+  area(w).querySelector('[data-copy]').click();
   await wait(20);
-  assert.equal(next(w), 'Copied. Paste it in the session that just opened.');
+  assert.equal(seen.copied, area(w).querySelector('pre').textContent, 'Copy copies what is shown');
+  assert.ok(area(w).querySelector('[data-copy] .ph-check'), 'a check, briefly');
+  card(w).querySelector('[data-report]').click();
+  assert.equal(area(w), null, 'a second tap hides it');
+  assert.equal(next(w), 'Tap Report to see what went wrong.', 'and the prompt returns');
 });
 
-test('with no session known, Report copies and opens nothing', async () => {
+test('the Claude mark is claude-mark.js\'s where the page has it', async () => {
+  const { w } = realm();
+  w.claudeMark = { el: () => { const s = w.document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.dataset.mark = 'claude'; return s; } };
+  w.Look.start([step], { wait: 30, search: 0, source: source(AGENT) });
+  await wait(120);
+  card(w).querySelector('[data-report]').click();
+  assert.ok(area(w).querySelector('a[data-look-session] svg[data-mark="claude"]'));
+});
+
+test('with no session known, the report has Copy and no link', async () => {
   const { w, seen } = realm();
   w.Look.start([step], { wait: 30, search: 0 });
   await wait(120);
   card(w).querySelector('[data-report]').click();
-  await wait(20);
   assert.deepEqual(seen.opened, []);
-  assert.match(seen.copied, /^Walkthrough: steps carried in the link$/m);
-  assert.match(seen.copied, /^Session that made it: unknown$/m);
-  assert.equal(next(w), "Copied. Paste it in the session you're working with.");
+  const text = area(w).querySelector('pre').textContent;
+  assert.match(text, /^Walkthrough: steps carried in the link$/m);
+  assert.match(text, /^Session that made it: unknown$/m);
+  assert.ok(area(w).querySelector('[data-copy]'));
+  assert.equal(area(w).querySelector('[data-look-session]'), null);
 });
 
-test('a refused copy leaves the report selected in the dock', async () => {
-  const { w, seen } = realm('<main></main>', { refuse: true });
+test('a refused copy leaves the report selected', async () => {
+  const { w } = realm('<main></main>', { refuse: true });
   w.Look.start([step], { wait: 30, search: 0, source: source(AGENT) });
   await wait(120);
   card(w).querySelector('[data-report]').click();
-  await wait(100);
-  assert.equal(seen.opened.length, 1, 'the session still opens');
-  const box = card(w).querySelector('[data-look-report]');
-  assert.ok(box, 'the report is shown');
-  assert.match(box.value, /^A walkthrough step failed/);
-  assert.equal(box.selectionStart, 0);
-  assert.equal(box.selectionEnd, box.value.length, 'selected whole, for a copy by hand');
-  assert.match(next(w), /^Copying was refused, so the report is selected below/);
+  area(w).querySelector('[data-copy]').click();
+  await wait(20);
+  const sel = w.getSelection();
+  assert.equal(sel.toString(), area(w).querySelector('pre').textContent, 'selected whole, for a copy by hand');
+  assert.ok(area(w).querySelector('[data-copy] .ph-copy'), 'no check');
 });
 
 test('the report names the frames it searched', async () => {
-  const { w, seen } = realm('<iframe id="view"></iframe>');
+  const { w } = realm('<iframe id="view"></iframe>');
   equip(w.document.getElementById('view').contentWindow);
   w.Look.start([step], { wait: 30, search: 0 });
   await wait(120);
   card(w).querySelector('[data-report]').click();
-  assert.match(seen.copied, /^Searched: the top window; frame 1 \(about:blank\)$/m);
+  assert.match(area(w).querySelector('pre').textContent, /^Searched: the top window; frame 1 \(about:blank\)$/m);
 });

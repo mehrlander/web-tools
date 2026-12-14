@@ -73,7 +73,7 @@ A take menu sits under the render tab in every context the FAB sidebar appears i
 
 ## The floor panel
 
-A bottom panel leaves the page above it in view, with swipeable pages (**New** for open and 14-day merged PR pages, **Branches**, **Calls** for open and 14-day landed calls, **Topics**, **Standing** for [`pages/standing.html`](../pages/standing.html), **Finds**, **Questions**, and **Stage**) and a gear-toggled tools row (**Console**, **Probe**, **Notes**, and **Peek** while active). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
+A bottom panel leaves the page above it in view, with swipeable pages (**New** for open and 14-day merged PR pages, **Branches**, **Topics**, **Standing** for [`pages/standing.html`](../pages/standing.html), **Finds**, **Questions**, and **Stage**) and a tools row (**Console**, **Probe**, **Notes**, and **Peek**). The Probe tool shows the live condition readout and guard trace of [`kits/probe.js`](../lib/kits/probe.js), with **Send** (to the log repo or share sheet) and **Hold** (leaving Probe disarms it unless held). `?probe=on` or `?probe=1` arms the probe and opens the Probe tool at load (on framed pages, inside the frame via `gh.load()`). Dragging the header resizes and persists panel height; a fling down closes it.
 
 ## Other controls
 
@@ -82,3 +82,4 @@ A header hard-refresh button reloads bypassing the browser cache, for Safari on 
 ## One per viewport
 
 Singleton per viewport: toss-render stamps __fabHosted so a fab booting under it declines to mount (handing the rendered subject up via __tossSubject/__tossFrame for the shell fab to adopt), and a fab booting inside an iframe declines on its own (data-allow-framed opts back in). The host page offers the bust-out instead.
+

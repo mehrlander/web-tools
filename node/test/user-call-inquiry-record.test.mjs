@@ -1,6 +1,6 @@
 // A user call's inquiry_record, the inquiry record and questions it answers:
 // the form user-call.py's `check` holds it to, `add` refusing a record or a
-// question the store's tracker/inquiries/ does not hold, `brief` grouping open
+// question the store's inquiries/ does not hold, `brief` grouping open
 // calls by record with the caption hook's ✍️ figure, and inquiry_check.py
 // `state` naming an open call its record's Decisions section does not list.
 
@@ -58,8 +58,9 @@ const call = (slug, extra = {}) => ({
   recommend: 'Take it', ...extra,
 });
 
-// A store repo: the record in tracker/inquiries/ and `calls` in user-calls/ on
-// main, its clone parked on another branch.
+// A store repo: the record in the older tracker/inquiries/ layout, which the
+// script still reads, and `calls` in user-calls/ on main, its clone parked on
+// another branch.
 function store(calls = {}, { record = RECORD, programs = [{ name: 'content' }, { name: 'alignment' }] } = {}) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'inquiry-record-'));
   git(tmp, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
@@ -110,7 +111,7 @@ test('add refuses a record not on main or a question it does not hold, and files
   const dir = store();
   let r = run(dir, ['add'], JSON.stringify(call('gone', { inquiry_record: 'call-shape-zzz999' })));
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /no record tracker\/inquiries\/call-shape-zzz999\.md on main/);
+  assert.match(r.stderr, /no record inquiries\/call-shape-zzz999\.md on main/);
   r = run(dir, ['add'], JSON.stringify(call('third', { inquiry_record: `${RID}#2,3` })));
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /has no question 3 under ## Questions/);

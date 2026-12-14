@@ -34,11 +34,13 @@ Goal: a test record.
 - 2026-11-28: Opened. Next: the ${program[0].toUpperCase() + program.slice(1)} standing session takes it up.
 `;
 
-// A checkout holding tracker/inquiries/ (such as web-tools-private); the hook
+// A checkout holding inquiries/ (such as web-tools-private); the hook
 // finds it at the root, one level down, or as a sibling web-tools-private.
+// The 'many' case below keeps the older tracker/inquiries/ layout, which the
+// hook still reads where no inquiries/ folder exists.
 const checkout = (dir, recs) => {
-  mkdirSync(path.join(dir, 'tracker', 'inquiries'), { recursive: true });
-  for (const [id, status, program] of recs) writeFileSync(path.join(dir, 'tracker', 'inquiries', `${id}.md`), record(id, status, program));
+  mkdirSync(path.join(dir, 'inquiries'), { recursive: true });
+  for (const [id, status, program] of recs) writeFileSync(path.join(dir, 'inquiries', `${id}.md`), record(id, status, program));
 };
 const programs = path.join(mkdtempSync(path.join(os.tmpdir(), 'inquiry-pending-programs-')), 'programs.json');
 writeFileSync(programs, JSON.stringify({ programs: [{ name: 'alpha', session: 'session_04Prog' }, { name: 'lead', session: 'session_01Lead' }, { name: 'else', session: 'session_02Else' }] }));
@@ -57,10 +59,10 @@ checkout(path.join(root, 'web-tools'), [
 
 test('a draft of this session\'s program, and an open record whose Next: names its standing session, are each named in one line', () => {
   assert.equal(run(root, 'cse_01Lead'),
-    'Draft inquiry your program keeps, not yet taken up: tracker/inquiries/mine-aaaaaa.md, "Question mine-aaaaaa" '
+    'Draft inquiry your program keeps, not yet taken up: inquiries/mine-aaaaaa.md, "Question mine-aaaaaa" '
     + '(last log entry 2026-11-28, 4 days ago). Take it up and set status: open, per the inquiries skill. '
     + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=mine-aaaaaa\n'
-    + 'Inquiry step naming you: tracker/inquiries/taken-cccccc.md, "Question taken-cccccc". '
+    + 'Inquiry step naming you: inquiries/taken-cccccc.md, "Question taken-cccccc". '
     + 'Goal: a test record. Next: the Lead standing session takes it up. Take the step, or a better one toward the Goal. '
     + 'Page: https://mehrlander.github.io/web-tools/pages/inquiry.html#id=taken-cccccc');
 });
@@ -94,7 +96,7 @@ test('the current private declarations supply program reminders without an overr
   const estate = path.join(tmp, 'private-programs');
   const store = path.join(estate, 'web-tools-private', 'main');
   checkout(store, [['program-aaaaaa', 'open', 'fixture']]);
-  writeFileSync(path.join(store, 'tracker', 'inquiries', 'program-aaaaaa.md'),
+  writeFileSync(path.join(store, 'inquiries', 'program-aaaaaa.md'),
     record('program-aaaaaa', 'open', 'fixture'));
   writeFileSync(path.join(store, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'fixture', session: 'session_08Fixture' }] }));
   assert.match(run(estate, 'cse_08Fixture', { WEB_TOOLS_PROGRAMS: '' }), /program-aaaaaa/);
@@ -113,7 +115,7 @@ test('a canonical private store wins over retained public trackers and legacy pr
   ]) {
     checkout(dir, [[id, 'open', 'fixture']]);
     mkdirSync(path.join(dir, '.git'));
-    writeFileSync(path.join(dir, 'tracker', 'inquiries', `${id}.md`),
+    writeFileSync(path.join(dir, 'inquiries', `${id}.md`),
       record(id, 'open', 'fixture'));
     writeFileSync(path.join(dir, '.web-tools.json'), JSON.stringify({ programs: [{ name: 'fixture', session }] }));
   }
@@ -144,7 +146,7 @@ test('legacy sibling stores are supported and archive copies are not scanned', (
   assert.doesNotMatch(output, /retired-/);
 });
 
-test('a program\'s standing session is named by its program, and the lines stop at six with a +N more tail', () => {
+test('a store still on the older tracker/inquiries/ layout is read; a program\'s standing session is named by its program, and the lines stop at six with a +N more tail', () => {
   const many = path.join(tmp, 'many');
   const d = path.join(many, 'tracker', 'inquiries');
   mkdirSync(d, { recursive: true });

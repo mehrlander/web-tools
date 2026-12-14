@@ -402,16 +402,18 @@ test('the via marker attributes the right fetch, even with gets interleaved', as
   await fn(win.gh, win, CustomEvent, performance, setTimeout, clearTimeout, undefined, console);
 
   // Three gets fired without awaiting between them: maximal interleaving.
+  // Counted from what the boot itself left in flight (its BOOT prefetch).
+  const at = win.__traffic.length;
   const all = Promise.all([win.gh.get('a.js'), win.gh.get('b.js'), win.gh.get('c.js')]);
-  assert.equal(win.__traffic.length, 3, 'all three requests are in flight at once');
-  assert.deepEqual(win.__traffic.map(e => e.via), ['a.js', 'b.js', 'c.js'],
+  assert.equal(win.__traffic.length - at, 3, 'all three requests are in flight at once');
+  assert.deepEqual(win.__traffic.slice(at).map(e => e.via), ['a.js', 'b.js', 'c.js'],
     'each call kept its own path; none captured a neighbour');
   assert.equal(win.__ghGetPath, null, 'and the marker does not leak past the synchronous window');
   // A bare fetch alongside them carries no via at all. Asserted before the
   // resolvers run, since the ledger row is pushed synchronously and the
   // responses are what this stub holds open.
   const bare = win.fetch('https://api.github.com/repos/o/r/commits');
-  assert.equal(win.__traffic[3].via, null);
+  assert.equal(win.__traffic[at + 3].via, null);
 
   resolvers.forEach(r => r());
   await Promise.all([all, bare]);

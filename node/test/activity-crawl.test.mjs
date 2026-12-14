@@ -34,6 +34,31 @@ new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/activity-crawl
 new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/repo-activity-cache.js'), 'utf8'))(win);
 const { ActivityCrawl: C, RepoActivityCache: A } = win;
 
+test('author refresh uses current PR heads over retained scans and keeps unresolved refs for lookup', () => {
+  const body = runnerSrc.match(/^function authorRefs\(activity\) \{([\s\S]+?)^\}/m);
+  assert.ok(body, 'the runner declares its author-ref selection');
+  const authorRefs = new Function('activity', body[1]);
+  const prev = { scan: { branches: [
+    { name: 'docs/docs', sha: 'old-held' },
+    { name: 'docs/docs.envelopes', sha: 'known-held' },
+    { name: 'docs/missing', sha: '' },
+    { name: 'codex/not-open', sha: 'not-needed' },
+  ] } };
+  const refreshed = A.mergeRepo(prev, { partial: true, openPRs: [
+    { head: 'docs/docs', headSha: 'current-held' },
+    { head: 'docs/docs.envelopes', headSha: '' },
+    { head: 'docs/missing', headSha: '' },
+    { head: 'codex/open', headSha: '' },
+    { head: '', headSha: 'no-name' },
+  ] }, '2026-12-10T21:00:00Z');
+  assert.deepEqual(authorRefs(refreshed), {
+    'docs/docs': 'current-held',
+    'docs/docs.envelopes': 'known-held',
+    'docs/missing': '',
+    'codex/open': '',
+  });
+});
+
 // ── One crawler ────────────────────────────────────────────────────────────
 
 test('the shell delegates to the kit instead of holding its own copy', () => {

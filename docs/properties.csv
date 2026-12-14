@@ -17,7 +17,7 @@ tests,method,computed,node/build/tests-index.mjs,value,column,yes,kit;alpine;spa
 tests,runner,computed,node/build/tests-index.mjs,value,column,yes,,,locator,"suite for a *.test.mjs file, else the npm script that runs it, else unrun"
 tests,boot_smoke,computed,node/build/tests-index.mjs,counted,column,no,,,label,"which tests only check a component mounts, as indices into test_names; the property is per assertion, so a file-level count is the length rather than the record. Blank on the same browser-driven checks, for the same reason"
 harness,role,recorded,,counted,column,yes,,,value,what the file is for; blanks are counted rather than hidden
-harness,layer,computed,node/build/tools-index.mjs,value,column,yes,python;python/annotate;python/swarm;node;node/build;node/render;node/render/scenarios;node/testing;.githooks;.claude;.claude/hooks;skills/hooks;.github/workflows,,label,"which folder the file sits in. The domain is closed and owned by harness.csv's own layers glossary block, the same arrangement as manifest-fields.consumer; docs/code-layers.md is the prose behind it"
+harness,layer,computed,node/build/tools-index.mjs,value,column,yes,python;python/annotate;python/swarm;node;node/build;node/render;node/render/scenarios;node/render/boot;node/testing;.githooks;.claude;.claude/hooks;skills/hooks;.github/workflows,,label,"which folder the file sits in. The domain is closed and owned by harness.csv's own layers glossary block, the same arrangement as manifest-fields.consumer; docs/code-layers.md is the prose behind it"
 harness,lines,computed,node/build/tools-index.mjs,value,column,yes,,,value,file length
 harness,invocation,computed,node/build/tools-index.mjs,value,column,yes,,,value,"the route execution arrives on: pulled (npm:<script>, argv, imported, driver) or event-fired (env:build, git:<name>, session:SessionStart, hook:<event>, ci:<events>), with 'none found' the warning state"
 harness,callers,computed,node/build/tools-index.mjs,none,list,yes,,,locator,"what runs the file: a harness file that imports it, runs it by path, runs its npm script or finds it through plugin_script; node/test/ when the suite imports it; a tracked .md that gives the command to run it"
@@ -198,6 +198,14 @@ subjects,carrier,recorded,,value,column,yes,,,locator,"the page or mode that dra
 subjects,detect,recorded,,value,column,yes,,,value,"the rule that recognizes this type from an address, as the FAB's readLayers applies it; routes-kinds refines page, file, data and fileset one level down"
 subjects,icon,recorded,,value,column,yes,,,value,the phosphor glyph the FAB's layer row wears for this type; owner of fab.js's SUBJECT_ICON literal
 subjects,gloss,recorded,,value,column,yes,,,value,what an object of this type is
+cite-kinds,glyph,recorded,,none,column,yes,,,label,the emoji that is the link text in a sentence; blank where the kind keeps a name instead
+cite-kinds,text,recorded,,none,column,yes,,,value,"the link text template where the kind keeps a name ({name}#{n} for a pull request), or wraps a caption ({label}); blank means the glyph"
+cite-kinds,subject,recorded,,none,column,yes,,subjects,label,"the object type a link of this kind opens, a key into docs/subjects.csv; blank where the target is no on-screen type"
+cite-kinds,id_form,recorded,,value,column,yes,,,value,"the ids the kind accepts, as a Python regular expression matched whole whose named groups fill the template"
+cite-kinds,defaults,recorded,,none,column,yes,,,value,"values for groups an id may leave out, as name=value pairs separated by semicolons"
+cite-kinds,template,recorded,,value,column,yes,,,value,"the URL, {name} filled from the id's fields and a [segment] dropped whole when a field in it is empty"
+cite-kinds,example,recorded,,value,column,yes,,,value,"an id in one of the kind's forms, which the gate fills and compares with what cite.py prints"
+cite-kinds,gloss,recorded,,value,column,yes,,,value,what the kind cites and how its id is written
 run-methods,machines,recorded,,none,list,no,,machines,value,"the machines this method's script runs on, docs/machines.csv keys, where the machine decides what the script reaches; none for a script run in a browser page. An errand's run.venue must be one when the method lists any"
 run-methods,filed_by,recorded,,value,list,no,,writers,value,"the writers that file an errand of this method, docs/writers.csv keys: a Claude session for most methods, Codex or Gemini on the Lenovo for claude-errand. The harness map draws each errand route from a filer's machine to a machine the method runs on"
 run-methods,output_return,recorded,,value,column,yes,direct-to-clipboard;courier-message;report-pasted;job-log;self-filed,,value,how the script's output comes back; filled into run.outputReturn when a record omits it
@@ -373,6 +381,7 @@ formats,id_key,recorded,,value,column,yes,schema;kind;format;profile;envelope;no
 formats,producer,recorded,,value,column,yes,,,locator,"the script or skill that writes the format's documents: a path here, or owner/repo:path; none where no single one does"
 formats,envelope,recorded,,value,column,yes,yes;no,,label,"whether the format belongs to the envelope family, by the membership test in docs/envelopes/README.md"
 formats,route,recorded,,none,column,yes,,routes-routes,locator,the toss route that renders the format; blank where none does
+formats,opens,recorded,,none,column,yes,,,locator,"the page that opens the format's documents and the parameter it reads the address from, as pages/x.html#src or pages/x.html?src; blank where the format has a route or no page"
 formats,gloss,recorded,,value,column,yes,,,value,what one document of the format carries
 pages-map,visibility,computed,programs/alignment/current/pages-map.mjs,value,column,yes,public;private,,label,"whether the page's repository is public, from GitHub's repository search"
 pages-map,catalogues,computed,programs/alignment/current/pages-map.mjs,counted,list,no,gallery;manifest;landing;utilities;units;forms,,label,the catalogues that name the page; blank for none
@@ -424,7 +433,7 @@ harness-limits,evidence,recorded,,value,column,yes,,,locator,where the observati
 harness-limits,prose,recorded,,counted,column,yes,,,locator,"the document that keeps the reasoning, workaround or incident a row cannot hold"
 new-material,merged,recorded,,value,column,yes,,,value,"the date the pull request merged, YYYY-MM-DD, from GitHub"
 new-material,line,recorded,,value,column,yes,,,value,"the pull request guide's ""What this PR does"" sentence, copied at merge; the same on every row of one pull request"
-new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry record in web-tools-private tracker/inquiries/ the change answers; blank where none does
+new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry record in web-tools-private inquiries/ the change answers; blank where none does
 new-material,look,recorded,,counted,column,yes,,,locator,"a look link to the unit in the app, where one was made; blank otherwise"
 new-material,session,recorded,,value,column,yes,,,label,the Claude Code session id of the pull request's newest Claude-Session trailer
 new-material,confirmed,recorded,,value,column,yes,,,label,the id of the session that kept the row after reading the derived candidates
@@ -441,3 +450,6 @@ figures,gloss,recorded,,value,column,yes,,,value,"what the figure's marks stand 
 figures,source,recorded,,value,column,yes,,,value,"what the figure reads: registry or cache paths, semicolon-separated, or literal for constants in the code"
 figures,layout,recorded,,value,column,yes,,,label,"the figure's arrangement, such as scatter, bars, tree, layered, swimlane or overlay-edges; open while the inventory grows"
 figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or hover on a mark navigates, selects or highlights a linked element; no where marks only carry a tooltip or nothing"
+apps,name,recorded,,value,column,yes,,,value,"the app's name, as the switcher's row shows it"
+apps,mark,recorded,,value,column,yes,,,locator,"the app's mark, an SVG path in this repository, which the switcher draws from the deployed site"
+apps,address,recorded,,value,column,yes,,,locator,"the absolute address of the app's home, which the switcher's row opens"
