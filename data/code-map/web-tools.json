@@ -100,8 +100,8 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 470,
-   "bytes": 33873,
+   "lines": 474,
+   "bytes": 34088,
    "tests": 0,
    "reads": [
     "data/code-map/web-tools.json"
