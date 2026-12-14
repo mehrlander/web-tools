@@ -270,3 +270,85 @@ test("stale:'geometry' keeps Escape and the press outside", async () => {
   assert.equal(closed, 2, 'nor is the press outside');
   w.detach();
 });
+
+// ── place: the one placement for a panel-tip anchored to what opened it ──
+// jsdom lays nothing out, so the anchor is passed as a rect and the tip as an
+// object carrying the measurements a browser would report. The viewport is
+// jsdom's 1024 x 768.
+test('place: under the anchor, from its left edge, where the tip fits', () => {
+  const { innerWidth: vw, innerHeight: vh } = window;
+  assert.equal(vw, 1024); assert.equal(vh, 768);
+  const tip = { offsetHeight: 200, scrollHeight: 200, style: {} };
+  const p = PanelTip.place({ left: 600, right: 620, top: 100, bottom: 120 }, tip, { width: 420 });
+  assert.equal(p.above, false);
+  assert.equal(p.top, 124, 'gap 4 under the anchor');
+  assert.equal(p.left, 588, 'from the anchor\'s left edge, clamped to the 16px gutter at the right');
+  assert.equal(p.width, 420);
+  assert.equal(p.maxHeight, 768 - 8 - 124, 'capped to the room under it');
+  assert.match(p.style, /^left:588px;top:124px;width:420px;max-height:636px$/);
+  assert.equal(tip.style.left, undefined, 'nothing written unless apply is asked for');
+});
+
+test('place: a mark at a row\'s right end opens at the mark, not the row\'s left', () => {
+  // The floor panel's Questions tip, measured by the owner: anchored on the
+  // row it opened at the far left. Anchored on the mark, it opens at the mark.
+  const row = { left: 20, right: 1000, top: 600, bottom: 630 };
+  const mark = { left: 900, right: 920, top: 604, bottom: 626 };
+  const tip = { offsetHeight: 300, scrollHeight: 300 };
+  assert.equal(PanelTip.place(row, tip, { width: 300 }).left, 20);
+  const p = PanelTip.place(mark, tip, { width: 300 });
+  assert.equal(p.left, 1024 - 300 - 16, 'clamped as near the mark as the gutter allows');
+  assert.ok(p.left + p.width >= mark.left, 'the tip spans the mark\'s column');
+});
+
+test('place: over the anchor when it does not fit under and there is more room above', () => {
+  const a = { left: 100, top: 600, bottom: 620 };
+  const p = PanelTip.place(a, { offsetHeight: 300, scrollHeight: 300 }, { width: 300 });
+  assert.equal(p.above, true);
+  assert.equal(p.top, 600 - 4 - 300, 'its bottom sits gap 4 over the anchor');
+  assert.equal(p.maxHeight, 600 - 4 - 8);
+  // A tip taller than either side takes the roomier one, capped, so it scrolls
+  // inside rather than covering the anchor.
+  const q = PanelTip.place(a, { offsetHeight: 900, scrollHeight: 900 }, { width: 300 });
+  assert.equal(q.above, true);
+  assert.equal(q.top, 8, 'the top edge, since its height is capped to the room');
+  assert.equal(q.top + q.maxHeight + 4, 600, 'and it stops short of the anchor');
+  // More room under than over: it stays under, capped.
+  const r = PanelTip.place({ left: 100, top: 100, bottom: 120 }, { offsetHeight: 900, scrollHeight: 900 }, {});
+  assert.equal(r.above, false);
+  assert.equal(r.maxHeight, 768 - 8 - 124);
+});
+
+test('place: with no tip yet it answers "under", and a caller\'s cap and alignment apply', () => {
+  const a = { left: 400, right: 440, top: 600, bottom: 620 };
+  const p = PanelTip.place(a, null, { width: 200, maxHeight: 100 });
+  assert.equal(p.above, false);
+  assert.equal(p.maxHeight, 100);
+  assert.equal(PanelTip.place(a, null, { width: 200, align: 'center' }).left, 320);
+  assert.equal(PanelTip.place(a, null, { width: 200, align: 'end' }).left, 240);
+  assert.equal(PanelTip.place(a, null, { width: 200, shift: -12 }).left, 388);
+  assert.equal(PanelTip.place(a, null, { width: 2000 }).width, 1024 - 32, 'never wider than the viewport less both gutters');
+});
+
+test('place: with no width given, the tip keeps its own and is clamped by it', () => {
+  const tip = { offsetWidth: 300, offsetHeight: 50, scrollHeight: 50, style: {} };
+  const p = PanelTip.place({ left: 900, top: 10, bottom: 30 }, tip, { apply: true });
+  assert.equal(p.left, 1024 - 300 - 16);
+  assert.doesNotMatch(p.style, /width/);
+  assert.equal(tip.style.left, p.left + 'px', 'apply writes onto the tip');
+  assert.equal(tip.style.width, undefined);
+});
+
+test('place: an element anchor is measured', () => {
+  const el = $('#toggle');
+  el.getBoundingClientRect = () => ({ left: 50, right: 70, top: 10, bottom: 30, width: 20, height: 20 });
+  assert.equal(PanelTip.place(el, null, { width: 100 }).top, 34);
+});
+
+test('place: a point anchor, such as the pointer over a chart, is a zero-size rect', () => {
+  const p = PanelTip.place({ x: 500, y: 300 }, null, { width: 200, align: 'center' });
+  assert.equal(p.left, 400);
+  assert.equal(p.top, 304);
+  assert.equal(p.above, false);
+});
+

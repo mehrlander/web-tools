@@ -286,7 +286,7 @@
 
   document.addEventListener('alpine:init', () => Alpine.data('namingStudy', () => ({
     S: null, json: '', md: '', base: null, err: '', view: 'cloud', field: '',
-    hot: '', pin: '', tip: null, w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [], bank: [], bankSrc: null,
+    hot: '', pin: '', tip: null, tipPos: '', w: 0, h: 0, ch: 0, layout: 'swarm', sized: true, xm: 'files', ym: 'letters', probe: null, drag: null, tools: false, src: 'doc', docHtml: '', L: null, words: [], bank: [], bankSrc: null,
     views: [['cloud', 'ph-cloud', 'Cloud'], ['plot', 'ph-chart-scatter', 'Plot'], ['bank', 'ph-list-bullets', 'Word bank'], ['source', 'ph-file-md', 'Study'], ['help', 'ph-question', 'Help']],
 
     async init() {
@@ -693,17 +693,22 @@
     open(id) {
       const it = this.L.items.find(x => x.c.id === id), d = it.dot;
       this.hot = id; this.tip = d ? { id, x: d.x, y: d.y, fs: 14 } : { id, x: it.x, y: it.y, fs: it.fs };
+      this.tipPos = this.tipAt(null);
+      this.$nextTick(() => { if (this.tip && this.tip.id === id) this.tipPos = this.tipAt(this.$refs.tip); });
     },
     close() { this.tip = null; this.pin = ''; this.hot = ''; this.probe = null; },
-    // The panel sits in the stage's own coordinates, above or below the word,
-    // on whichever side has more room, and no taller than that room.
-    get tipStyle() {
-      if (!this.tip) return '';
-      const { x, fs } = this.tip, y = this.tip.y - (this.$refs.scroll?.scrollTop || 0), g = fs * .6 + 10;
-      const pw = Math.min(360, this.w - 24), left = Math.max(12, Math.min(this.w - pw - 12, x - pw / 2));
-      const up = y - g - 8, down = this.h - y - g - 8;
-      return `left:${left}px;width:${pw}px;` + (up > down ? `bottom:${this.h - y + g}px;max-height:${up}px` : `top:${y + g}px;max-height:${down}px`);
+    // The panel is placed by the kit (PanelTip.place) against the word, read
+    // in the window's coordinates from the stage's: under it where it fits,
+    // else over it where there is more room, centred, inside the window. A
+    // scroll of the stage closes it (@scroll), so it is placed only on open.
+    tipAt(t) {
+      const sc = this.$refs.scroll;
+      if (!this.tip || !sc || !window.PanelTip) return '';
+      const r = sc.getBoundingClientRect(), { x, fs } = this.tip, y = this.tip.y - sc.scrollTop, g = fs * .6 + 10;
+      const a = { left: r.left + x, right: r.left + x, top: r.top + y - g, bottom: r.top + y + g };
+      return PanelTip.place(a, t, { width: Math.min(360, this.w - 24), align: 'center', gutter: 12, gap: 0 }).style;
     },
+    get tipStyle() { return this.tip ? this.tipPos : ''; },
     get closeHTML() { return window.PanelTip ? PanelTip.closeHTML(!!this.pin) : ''; },
   })));
 })();
@@ -820,7 +825,7 @@
       </div>
     </div>
 
-    <div x-ref="tip" x-show="tip" x-transition.opacity.duration.150ms class="absolute z-10 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm overflow-y-auto" :style="tipStyle">
+    <div x-ref="tip" x-show="tip" x-transition.opacity.duration.150ms class="fixed z-10 bg-base-100 border border-base-300 rounded-box shadow-xl p-3 text-sm overflow-y-auto" :style="tipStyle">
       <template x-if="tc">
         <div class="space-y-2.5">
           <div class="flex items-start gap-2">

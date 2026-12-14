@@ -75,7 +75,8 @@ test('a self that is a function is read as one, and a boolean still works', () =
 test('?app= implies its own view, or it would never dispatch', () => {
   // routeFromUrl keys on url.view. A short address names no view, so parseUrl
   // supplies it; without this the whole form is inert and lands on the estate.
-  assert.match(shell, /view: p\.get\('view'\) \|\| \(p\.has\('app'\) \? 'app' : null\)/,
+  // ?app= wins over a view= beside it, which is the view's own (appQueryOn).
+  assert.match(shell, /view: p\.has\('app'\) \? 'app' : p\.get\('view'\) \|\| null/,
     'parseUrl must read ?app= as view=app');
   // And the gate that decides an address is an address at all.
   assert.match(shell, /!p\.has\('repo'\) && !p\.has\('file'\) && !p\.has\('view'\) && !p\.has\('app'\)/,
@@ -125,7 +126,7 @@ test('the subject query rides the toss address, captured not read live', () => {
   // v.query holds what was captured when the address arrived. A LIVE read here
   // would hand the next app view the fragment belonging to the one before it,
   // which is bug two below.
-  assert.match(shell, /const q = v\.query \|\| '';/,
+  assert.match(shell, /const q = \(v\.query \|\| ''\)\.split\('&'\)/,
     'appViewUrl must read only the captured query');
   assert.match(shell, /\(q \? '\?' \+ q : ''\)/,
     'the subject params ride as a ?query on the addressed path');

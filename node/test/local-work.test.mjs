@@ -59,3 +59,105 @@ test('a loaded observation mounts checkout rows and survives a failed refresh', 
   assert.match(data.error, /previous observation/);
   browser.close();
 });
+
+test('groups collapse secondary worktrees by default, expand on toggle or filter, and omit Standalone', async () => {
+  const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork()"></div>'});
+  const payload = {
+    schema: 1,
+    observedAt: '2026-12-08T12:00:00Z',
+    coverage: { complete: true, roots: ['repositories'], sessions: [] },
+    stores: [],
+    standalone: [],
+    sessions: [],
+    checkouts: [
+      {
+        id: 'zeta-main', path: 'zeta/main', displayName: 'main', scope: 'repositories',
+        branch: 'main', repo: 'fixture/zeta', publication: 'pushed', integration: 'incorporated',
+        changed: 0, untracked: 0, ignored: 0, state: 'ready',
+        main: { branch: 'main', state: 'current', ahead: 0, behind: 0 },
+        branchStatus: { state: 'main' },
+      },
+      {
+        id: 'alpha-feat', path: 'alpha/worktrees/feat', displayName: 'feat', scope: 'repositories',
+        branch: 'gemini/feat', repo: 'fixture/alpha', publication: 'local-commits', integration: 'unknown',
+        changed: 2, untracked: 1, ignored: 0, state: 'ready',
+        main: { branch: 'main', state: 'ahead', ahead: 1, behind: 0 },
+        branchStatus: { state: 'open', number: 42, title: 'Improve layout', url: 'https://github.com/fixture/alpha/pull/42' },
+      },
+      {
+        id: 'alpha-bad-url', path: 'alpha/worktrees/other', displayName: 'other', scope: 'repositories',
+        branch: 'gemini/other', repo: 'fixture/alpha', publication: 'pushed', integration: 'unknown',
+        changed: 0, untracked: 0, ignored: 0, state: 'ready',
+        main: { branch: 'main', state: 'current', ahead: 0, behind: 0 },
+        branchStatus: { state: 'open', number: 99, title: 'Bad URL', url: 'javascript:alert(1)' },
+      },
+      {
+        id: 'alpha-main', path: 'alpha/main', displayName: 'main', scope: 'repositories',
+        branch: 'main', repo: 'fixture/alpha', publication: 'pushed', integration: 'incorporated',
+        changed: 0, untracked: 0, ignored: 0, state: 'ready',
+        main: { branch: 'main', state: 'current', ahead: 0, behind: 0 },
+        branchStatus: { state: 'main' },
+        mainSync: { state: 'blocked', reason: 'local-changes', folder: 'alpha/main', checkedAt: '2026-12-08T12:00:00Z' },
+      },
+    ],
+  };
+  browser.GH = class { async get() { return { text: JSON.stringify(payload) }; } };
+  browser.__app = { REGISTRY_REPO: 'fixture/private' };
+  const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js', 'lib/kits/local-work.js', 'lib/alpineComponents/local-work.js']);
+  await tick(5);
+  const host = browser.document.getElementById('local');
+  const data = Alpine.$data(host);
+
+  assert.equal(data.pane, 'checkouts', 'with no argument the component draws the checkouts pane');
+  assert.deepEqual(Array.from(data.groups, g => g.name), ['fixture/alpha', 'fixture/zeta'], 'groups sort alphabetically');
+  assert.equal(data.groups[0].primary.path, 'alpha/main', 'main checkout is selected as primary');
+  assert.deepEqual(Array.from(data.groups[0].others, r => r.path), ['alpha/worktrees/feat', 'alpha/worktrees/other'], 'dirty worktree sorts before clean worktree');
+
+  const worktreesContainer = host.querySelector('[data-slot="worktrees"]');
+  assert.ok(worktreesContainer);
+  assert.equal(worktreesContainer.style.display, 'none', 'secondary worktrees start collapsed');
+  assert.match(host.textContent, /Automatic update held: folder has local changes/);
+  assert.ok(host.querySelector('a[href="https://github.com/fixture/alpha/pull/42"]'), 'valid PR URL renders as link');
+  assert.equal(host.querySelector('a[href^="javascript:"]'), null, 'invalid PR URL is rejected');
+
+  const toggle = host.querySelector('button[aria-expanded]');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  toggle.click();
+  await tick(2);
+  assert.equal(worktreesContainer.style.display, '', 'clicking worktree toggle expands secondary worktrees');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+
+  toggle.click();
+  await tick(2);
+  assert.equal(worktreesContainer.style.display, 'none', 'clicking toggle again collapses secondary worktrees');
+
+  data.stateFilter = 'changes';
+  await tick(2);
+  assert.equal(data.groups[0].primary.path, 'alpha/worktrees/feat');
+  data.stateFilter = '';
+  data.activityQuery = 'alpha';
+  await tick(2);
+  assert.equal(data.groups.length, 1);
+  assert.equal(data.groups[0].others.length, 2);
+  assert.equal(worktreesContainer.style.display, '', 'matching query auto-expands secondary worktrees');
+  data.activityQuery = '';
+  await tick(2);
+  assert.equal(worktreesContainer.style.display, 'none', 'clearing query restores collapsed state');
+  browser.close();
+});
+
+test('a host names the pane: the Sessions view mounts the conversations, with no checkout rows', async () => {
+  const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork(\'conversations\')"></div>'});
+  browser.GH = class { async get() { return {text:JSON.stringify({schema:1,observedAt:'2026-12-09T12:00:00Z',coverage:{complete:true,sessions:[]},
+    stores:[],standalone:[],checkouts:[{id:'c',path:'p',repo:'fixture/p',publication:'pushed',changed:0,untracked:0,ignored:0,state:'ready'}],
+    sessions:[{id:'aa11bb22',title:'Captured talk',provider:'Codex',ended:'2026-12-09',capture:{state:'complete',source:'log'}}]})}; } };
+  browser.__app = {REGISTRY_REPO:'fixture/private'};
+  const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js','lib/kits/local-work.js','lib/alpineComponents/local-work.js']);
+  await tick(5);
+  const host = browser.document.getElementById('local'), data = Alpine.$data(host);
+  assert.equal(data.pane, 'conversations');
+  assert.equal(host.querySelector('section').getAttribute('aria-label'), 'Local conversations');
+  assert.ok(!host.querySelector('[role=tablist]'), 'the pane draws no tab row of its own');
+  assert.match(host.textContent, /Captured talk/);
+  browser.close();
+});

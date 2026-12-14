@@ -12,7 +12,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine } from './bootstrap.mjs';
+import { makeWindow, startAlpine, loadKit } from './bootstrap.mjs';
 
 const { window } = makeWindow({
   html: `<!doctype html><html><body><div id="sv" x-data="searchView()"></div></body></html>`,
@@ -22,7 +22,13 @@ window.TOKEN = 'tkn';
 let CALLS = [];
 let ANSWER = {};
 let LEVEL = { dirs: [], files: [], truncated: false };   // files are { path, size }
-window.EstateSearch = {
+// The real kit, with its lanes stubbed: EstateSearch.files, which chooses the
+// names reading and words what contents could not cover, is the kit's own
+// code, reached by the view as in the app.
+loadKit('estate-search', { window });
+Object.assign(window.EstateSearch, {
+  // No file index in these cases, so an estate-wide names run reads trees.
+  async indexNames() { return null; },
   clip: (t) => String(t || ''),
   reset() { CALLS.push(['reset']); },
   async names(a) { CALLS.push(['names', a]); if (ANSWER.throw) throw new Error(ANSWER.throw); return ANSWER; },
@@ -51,7 +57,7 @@ window.EstateSearch = {
     a.onProgress?.({ done: 1, total: 2 });
     return { missing: [], ...ANSWER };
   },
-};
+});
 // The chats lane loads its kit on first use rather than at boot, so the loader
 // has to be here and has to be observable.
 let LOADED = [];
@@ -273,6 +279,13 @@ test('each contents hit quotes its line from its own file, after the list is dra
   await tick();
   assert.deepEqual(CALLS.filter(c => c[0] === 'snippet').map(c => c[1].path), ['a.md', 'b.md']);
   assert.deepEqual(data.hits.map(h => h.note), ['line about needle', 'line about needle']);
+  // Each quote reads its whole file, so only the first QUOTE_ROWS are quoted.
+  CALLS = [];
+  ANSWER = { hits: Array.from({ length: 30 }, (_, i) => ({ repo: 'me/home', ref: '', path: 'f' + i + '.md' })), total: 30 };
+  await data.run();
+  await tick();
+  assert.equal(CALLS.filter(c => c[0] === 'snippet').length, data.QUOTE_ROWS);
+  assert.equal(data.QUOTE_ROWS, 10);
 });
 
 test('contents pills count every kind in the answer, and a kind narrows the list to it', async () => {
@@ -416,6 +429,26 @@ test('a session hit selects the local reader and retains the submitted query', a
   assert.equal(shell.searchSeed.sessionId, 'aaaa1111');
 });
 
+// What a run reads before anyone asks. The reader reads the chosen session's
+// record, often megabytes, so a run chooses nothing and mounts no reader; the
+// first choice does. The index is the newest month unless the reach chip is
+// lit (measured 2026-12-11: 25.9 MB for a first query over three months).
+test('a sessions run selects nothing and reads the newest month; choosing a row mounts the reader', async () => {
+  const deckKit = window.swipeDeck;   // the deck cases below stub their own
+  await sessionAnswer();
+  assert.equal(data.sessionId, '');
+  assert.equal(INLINE, undefined, 'no reader until a row is chosen');
+  const args = CALLS.filter(c => c[0] === 'sessions').at(-1)[1];
+  assert.equal(args.recent, data.SESSION_RECENT);
+  assert.equal(data.SESSION_RECENT, 1);
+  assert.equal(data.SESSION_PAGE, 25);
+  await data.selectSession('cccc3333');
+  assert.equal(INLINE.options.start, 2, 'the reader opens at the chosen row');
+  assert.equal(shell.searchSeed.sessionId, 'cccc3333');
+  data.clear();
+  INLINE = undefined; window.swipeDeck = deckKit;
+});
+
 // ── The chats lane ──────────────────────────────────────────────────────────
 // The sessions lane's opposite number, and the two differ in what a hit IS: a
 // session hit opens a reader inside this app, a chat hit leaves for the
@@ -453,6 +486,28 @@ test('chats mode loads its kit once, searches the archive, and reports progress'
   // A second run does not reload the kit.
   await data.run();
   assert.deepEqual(j(LOADED), ['kits/chat-archive.js']);
+});
+
+test('chats reads the newest months, says so, and widens on the reach chip; the list is capped', async () => {
+  const many = Array.from({ length: 70 }, (_, i) => ({ url: 'https://claude.ai/chat/' + i, title: 'T' + i, date: '2026-07-02',
+    provider: 'claude', open: '', frag: '' }));
+  ANSWER = { hits: many, total: 70, months: 3, of: 41, missing: [] };
+  CALLS = [];
+  data.mode = 'chats'; data.q = 'reach';
+  await data.run();
+  assert.equal(CALLS.find(c => c[0] === 'chats')[1].months, 3);
+  assert.deepEqual(j(data.chatReach), { months: 3, of: 41 });
+  assert.equal(data.hits.length, data.CAP_STEP, 'the list holds the cap');
+  assert.equal(data.total, 70);
+  assert.equal(data.canShowMore, true);
+  ANSWER = { ...ANSWER, months: 41 };
+  await data.toggleChatOlder();
+  assert.equal(CALLS.filter(c => c[0] === 'chats').at(-1)[1].months, 0, 'the chip reads every month');
+  // A new term starts at the newest months again.
+  data.q = 'another';
+  await data.run();
+  assert.equal(data.chatOlder, false);
+  assert.equal(CALLS.filter(c => c[0] === 'chats').at(-1)[1].months, 3);
 });
 
 test('a month with no shard in either layer is reported, not thrown over the hits', async () => {
@@ -771,9 +826,9 @@ test('an immediately cached first search waits for reader refs to mount', async 
 
 test('session list, inline reader and expanded reader keep one selection and executed query', async () => {
   await sessionAnswer();
-  data.selectSession('bbbb2222');
+  await data.selectSession('bbbb2222');
   assert.equal(INLINE.moves.at(-1), 1);
-  data.expandSessions();
+  await data.expandSessions();
   assert.equal(EXPANDED.options.start, 1);
   data.q = 'draft not submitted';
   EXPANDED.deck.slide(2);
@@ -789,7 +844,7 @@ test('session list, inline reader and expanded reader keep one selection and exe
 
 test('restoring the same Search address leaves an expanded parent reader intact', async () => {
   await sessionAnswer();
-  data.selectSession('bbbb2222'); data.expandSessions();
+  await data.selectSession('bbbb2222'); await data.expandSessions();
   const track = INLINE, expanded = EXPANDED;
   const calls = CALLS.filter(c => c[0] === 'sessions').length;
   window.document.dispatchEvent(new window.CustomEvent('web-tools:search-seed', { detail: j(shell.searchSeed) }));
@@ -805,7 +860,7 @@ test('restoring the same Search address leaves an expanded parent reader intact'
 test('closing expanded results retains the swiped selection through the older parent address', async () => {
   await sessionAnswer();
   const parent = j(shell.searchSeed);
-  data.expandSessions();
+  await data.expandSessions();
   EXPANDED.deck.slide(2);
   EXPANDED.options.onClose();
   window.document.dispatchEvent(new window.CustomEvent('web-tools:search-seed', { detail: parent }));
@@ -908,7 +963,7 @@ test('an empty-query mode change cannot reuse the previous session results', asy
 
 test('clearing an expanded result reader tears down without asynchronous Back navigation', async () => {
   await sessionAnswer();
-  data.expandSessions();
+  await data.expandSessions();
   const expanded = EXPANDED;
   data.clear();
   assert.equal(expanded.closed, 0, 'close() traverses history and could overwrite the cleared route');
@@ -920,6 +975,7 @@ test('invalidating results drops their owned source descendants, not an unrelate
   await sessionAnswer();
   const config = [];
   Alpine.data('sessionBrief', options => { config.push(options); return {}; });
+  await data.selectSession('aaaa1111');
   const slide = window.document.createElement('div');
   window.document.body.append(slide);
   INLINE.render(0, slide);

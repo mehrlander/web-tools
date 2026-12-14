@@ -11,7 +11,7 @@ A test can fail its question in four recurring ways. Its premise may not hold. I
 
 ## Goal and output
 
-A pre-flight, written before the first run, and a claims table, written after the last. Both go in the record the test belongs to, such as an [inquiry](../inquiries/SKILL.md) or a [task](../tasks/SKILL.md).
+A pre-flight, written before the first run, and a claims table, written after the last. Both go in the record the test belongs to, such as an [inquiry](../inquiries/SKILL.md).
 
 ## Process
 

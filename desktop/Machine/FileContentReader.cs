@@ -11,7 +11,7 @@ public sealed class FileContentReader
 {
     public const int TextLimit = 1024 * 1024;
     private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase) {
-        ".txt", ".md", ".csv", ".json", ".log", ".yaml", ".yml"
+        ".txt", ".md", ".csv", ".json", ".log", ".yaml", ".yml", ".ps1"
     };
 
     public async Task<(int Status, FileContent? Value)> Open(string rootId, string path, bool download, CancellationToken stop)
@@ -53,6 +53,16 @@ public sealed class FileContentReader
                         _ = new UTF8Encoding(false, true).GetCharCount(text);
                         if (!text.Contains((byte)0)) type = "text/plain; charset=utf-8";
                     } catch (DecoderFallbackException) { }
+                    // PowerShell also writes UTF-16 files. Recognize an
+                    // explicit BOM only, retaining source bytes for review.
+                    if (type == "application/octet-stream" && extension.Equals(".ps1", StringComparison.OrdinalIgnoreCase)
+                        && text.Length >= 2 && (text[0] == 255 && text[1] == 254 || text[0] == 254 && text[1] == 255)) {
+                        try {
+                            var bigEndian = text[0] == 254;
+                            var decoded = new UnicodeEncoding(bigEndian, true, true).GetString(text, 2, text.Length - 2);
+                            if (!decoded.Contains('\0')) type = "text/plain; charset=" + (bigEndian ? "utf-16be" : "utf-16le");
+                        } catch (DecoderFallbackException) { }
+                    }
                 }
                 stream.Position = 0;
             }

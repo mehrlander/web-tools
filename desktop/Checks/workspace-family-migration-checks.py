@@ -462,5 +462,46 @@ class NativeFixtureChecks(unittest.TestCase):
                 self.assert_originals()
 
 
+def discover_test_names(module):
+    """Return the loader's real methods without constructing any fixtures."""
+    def methods(suite):
+        for test in suite:
+            if isinstance(test, unittest.TestSuite):
+                yield from methods(test)
+            else:
+                yield type(test).__name__ + '.' + test._testMethodName
+    return sorted(methods(unittest.defaultTestLoader.loadTestsFromModule(module)))
+
+
+def select_test_shard(names, environment=None):
+    """Partition whole methods; every method's recovery scenarios stay intact."""
+    environment = os.environ if environment is None else environment
+    ordered = sorted(names)
+    if not ordered or len(ordered) != len(set(ordered)):
+        raise ValueError('Family checks require a nonempty set of unique test methods.')
+    index_key, count_key = 'WEBTOOLS_FAMILY_CHECK_SHARD_INDEX', 'WEBTOOLS_FAMILY_CHECK_SHARD_COUNT'
+    if (index_key in environment) != (count_key in environment):
+        raise ValueError('Set both WEBTOOLS_FAMILY_CHECK_SHARD_INDEX and WEBTOOLS_FAMILY_CHECK_SHARD_COUNT, or neither.')
+    index, count = 0, 1
+    if index_key in environment:
+        values = [environment[index_key], environment[count_key]]
+        if any(not isinstance(value, str) or not value.isascii() or not value.isdecimal() for value in values):
+            raise ValueError('Family check shard index and count must be unsigned decimal integers.')
+        index, count = map(int, values)
+        if not 1 <= count <= len(ordered) or not 0 <= index < count:
+            raise ValueError('Family check shards require 1 <= count <= method count and 0 <= index < count.')
+    selected = ordered[index::count]
+    if not selected:
+        raise ValueError('A family check shard cannot be empty.')
+    return selected, index, count
+
+
 if __name__ == '__main__':
-    unittest.main()
+    all_names = discover_test_names(sys.modules[__name__])
+    try:
+        selected_names, shard_index, shard_count = select_test_shard(all_names)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
+    print('Family check shard ' + str(shard_index + 1) + '/' + str(shard_count) + ': '
+          + str(len(selected_names)) + '/' + str(len(all_names)) + ' test methods', flush=True)
+    unittest.main(defaultTest=selected_names, verbosity=2)

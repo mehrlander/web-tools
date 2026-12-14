@@ -726,7 +726,7 @@ test('the cases the script emits are the toss row\'s, and its glyphs name rows',
   assert.ok(cases.includes(d.case));
 });
 
-// THE APP ADDRESS (tracker/inquiries/full-app-address-q2zvuy.md, question 4):
+// THE APP ADDRESS (inquiries/full-app-address-q2zvuy.md, question 4):
 // a page the manifest declares as an app view or a full app is linked by
 // app/?app=, its query in the fragment; an undeclared page keeps the toss, as
 // does a link the app address cannot carry (--at, ?top, --refs).

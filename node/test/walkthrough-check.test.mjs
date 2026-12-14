@@ -25,7 +25,7 @@ const narrow = (() => {
 })();
 
 const guide = (inner) => '[//]: # (guide)\n' + inner + '\n[//]: # (/guide)\n\nfooter';
-const WALK = '👁️‍🗨️ [Walkthrough](https://mehrlander.github.io/web-tools/pages/branch.html#look=fab-new)';
+const WALK = '👁️‍🗨️ [Walkthrough](https://mehrlander.github.io/web-tools/pages/branch.html#look=261210-abc123)';
 
 test('renderables: pages/*.html and routed views count; documents, data, generated pages, nested pages and the shell do not', () => {
   assert.ok(narrow, 'the route table has a route with a file of its own');
@@ -42,10 +42,12 @@ test('renderables: pages/*.html and routed views count; documents, data, generat
 
 test('guideWalk: a #look= Walkthrough inside the guide markers, placed directly under the heading', () => {
   assert.deepEqual(guideWalk(guide('## What this PR does\n' + WALK + '\nThe line.')),
-    { guide: true, walk: 'https://mehrlander.github.io/web-tools/pages/branch.html#look=fab-new', placed: true });
+    { guide: true, walk: 'https://mehrlander.github.io/web-tools/pages/branch.html#look=261210-abc123', placed: true });
   assert.equal(guideWalk(guide('## What this PR does\n\n' + WALK)).placed, true, 'blank lines between do not matter');
-  assert.equal(guideWalk(guide('## What this PR does\nThe line.\n' + WALK)).placed, false);
+  assert.equal(guideWalk(guide('## What this PR does\nThe line.\n' + WALK)).placed, true);
   assert.equal(guideWalk(guide('## What this PR does\n👁️‍🗨️ [Walkthrough](https://x/pages/a.html)')).walk, '', 'no #look= id');
+  assert.equal(guideWalk(guide('## What this PR does\n' + WALK.replace('261210-abc123', 'DOES-NOT-EXIST'))).walk, '', 'an invalid id is not a stored walkthrough');
+  assert.equal(guideWalk(guide('## What this PR does\n## Risk\n' + WALK)).placed, false, 'the next section does not count');
   assert.equal(guideWalk(guide('## What this PR does\nThe line.') + '\n' + WALK).walk, '', 'outside the markers');
   assert.deepEqual(guideWalk('## What this PR does\n' + WALK), { guide: false, walk: '', placed: false }, 'no markers, no guide');
   assert.deepEqual(guideWalk(null), { guide: false, walk: '', placed: false });
@@ -59,10 +61,10 @@ test('verdict: n/a without a renderable, ok with a placed line, a notice otherwi
   assert.equal(v(['pages/branch.html'], body).state, 'ok');
   assert.equal(v(['pages/branch.html'], body).notice, false);
   assert.equal(v(['pages/branch.html'], guide('## What this PR does\nThe line.')).state, 'missing');
-  assert.equal(v(['pages/branch.html'], guide('## What this PR does\nThe line.\n' + WALK)).state, 'misplaced');
+  assert.equal(v(['pages/branch.html'], guide('## What this PR does\nThe line.\nMore text.\n' + WALK)).state, 'misplaced');
   assert.equal(v(['pages/branch.html'], 'no guide here').state, 'no-guide');
   for (const s of ['missing', 'misplaced', 'no-guide']) {
-    const r = v(['pages/branch.html'], s === 'missing' ? guide('## What this PR does\nx') : s === 'misplaced' ? guide('## What this PR does\nx\n' + WALK) : '');
+    const r = v(['pages/branch.html'], s === 'missing' ? guide('## What this PR does\nx') : s === 'misplaced' ? guide('## What this PR does\nx\nmore\n' + WALK) : '');
     assert.equal(r.notice, true, s + ' raises a notice');
     assert.match(r.message, /pages\/branch\.html/, s + ' names the page');
   }

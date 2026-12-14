@@ -312,7 +312,7 @@ test('leaving the Notes tab before saving selects the passage again, and keeps w
 
 test('About\'s Write button opens the composer on the page, and Ctrl or Cmd Enter saves', async () => {
   d.toggle();
-  d.setTab('about');
+  d.setTab('render');
   await tick(3);
   host.querySelector('[data-fab-about-write]').click();
   await tick(3);
@@ -343,12 +343,13 @@ test('an aim from the launcher menu docks the card in the Notes tab and shows it
   await tick(2);
 });
 
-test('with nothing selected, a tap on the launcher opens the ring and a second tap the drawer', async () => {
+test('with nothing selected, a tap on the launcher waits to open the ring and a second tap opens the drawer', async () => {
   d.dropSelOffer();
   d.onDown(press());
   d.onUp(press());
   await tick(2);
-  assert.equal(d.radial, true);
+  assert.equal(d.radial, false);
+  assert.equal(d.tapWait, true);
   d.onDown(press());
   d.onUp(press());
   await tick(2);

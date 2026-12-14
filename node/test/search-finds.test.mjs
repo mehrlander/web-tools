@@ -60,6 +60,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/repo-address.js',
   'lib/kits/lists.js',
+  'lib/kits/panel-tip.js',
   'lib/alpineComponents/viewer.js',
   'lib/alpineComponents/ref-picker.js',
   'lib/alpineComponents/path-picker.js',

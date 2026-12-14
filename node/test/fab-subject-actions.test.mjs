@@ -108,17 +108,17 @@ test('outside a toss the wording stays plain', () => {
   fab.viaToss = wasToss;
 });
 
-test('the grid carries side through, so the template can mark the odd one out', () => {
-  const copy = fab.takeGrid.find(g => g.kind === 'Copy');
-  const contributed = copy.items.filter(i => i.kind === 'page');
-  assert.equal(contributed.length, 2);
+test('the page-action row carries side through, so the template can mark the odd one out', () => {
+  const contributed = fab.pageActionRow.filter(i => i.label === 'Link');
+  assert.equal(contributed.length, 2, 'the same bare label from both sides');
+  assert.ok(contributed.every(i => i.kind === 'page'));
   assert.deepEqual(Array.from(contributed, i => i.side).sort(), ['shell', 'subject']);
   assert.match(contributed.find(i => i.side === 'shell').desc, /this renderer/);
 });
 
 test('running a subject action focuses its window first', async () => {
   const before = focusCalls;
-  const a = fab.takeGrid.find(g => g.kind === 'Copy').items.find(i => i.side === 'subject');
+  const a = fab.pageActionRow.find(i => i.side === 'subject');
   await fab.runAction(a);
   assert.equal(focusCalls, before + 1, 'frame focused before invoking (clipboard needs it)');
   assert.equal(subjectRuns, 1, 'the subject closure actually ran');
@@ -128,14 +128,14 @@ test('running a subject action focuses its window first', async () => {
 
 test('running a shell action does not touch the frame', async () => {
   const before = focusCalls;
-  const a = fab.takeGrid.find(g => g.kind === 'Copy').items.find(i => i.side === 'shell');
+  const a = fab.pageActionRow.find(i => i.side === 'shell');
   await fab.runAction(a);
   assert.equal(focusCalls, before, 'no focus steal for an action already in this window');
   assert.equal(fab.outMsg, 'shell ran');
 });
 
 test('a subject throw is reported as the subject\'s, not the drawer\'s', async () => {
-  const a = fab.takeGrid.flatMap(g => g.items).find(i => i.label === 'Boom');
+  const a = fab.pageActionRow.find(i => i.label === 'Boom');
   await fab.runAction(a);
   assert.match(fab.outError, /^In subjectThing: /);
   assert.match(fab.outError, /subject exploded/);
@@ -147,8 +147,8 @@ test('a { nav } return is not flashed as a message', async () => {
   // treating the object as feedback, which is what let the app's bust-out
   // stop navigating its own frame.
   fab.outMsg = ''; fab.outError = '';
-  const a = fab.takeGrid.flatMap(g => g.items).find(i => i.label === 'Out');
-  assert.ok(a, 'the nav action reached the grid');
+  const a = fab.pageActionRow.find(i => i.label === 'Out');
+  assert.ok(a, 'the nav action reached the page-action row');
   await fab.runAction(a);
   assert.equal(fab.outMsg, '', 'nav intent consumed, not shown as text');
 });

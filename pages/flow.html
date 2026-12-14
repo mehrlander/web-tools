@@ -40,8 +40,8 @@
   swipe never cycles, while every loop stays on the map and one tap away. An
   exit taken is a history entry, so Back returns along the path.
 
-  Addresses, as pages/stepwise.html reads them: #gh=owner/repo[@ref]:path
-  (read with the stored GitHub token), #gz=<gzipped base64url JSON>
+  Addresses, as pages/stepwise.html reads them: #src=owner/repo[@ref]:path
+  (#gh= still read; with the stored GitHub token), #gz=<gzipped base64url JSON>
   (kits/gz-payload.js), and with neither, pages/demos/flow-critic-review.json.
   &step=<id> opens at a step and follows the reader; &v=<variant> shows one
   version, and without it a two-version flow shows both. &o=v lays the lanes
@@ -261,19 +261,19 @@ document.addEventListener('alpine:init', () => {
     },
 
     async read() {
-      const gz = param('gz'), spec = param('gh');
+      const gz = param('gz'), spec = param('src') || param('gh');
       let F;
       if (gz) F = await window.GzPayload.decodeJson(gz);
       else if (spec) {
         const a = window.RepoAddress.parse(spec);
-        if (!a) throw new Error('#gh= reads owner/repo[@ref]:path, and this is not one: ' + spec);
+        if (!a) throw new Error('#src= reads owner/repo[@ref]:path, and this is not one: ' + spec);
         this.repo = a.repo;
         if (a.ref) this.ref = a.ref;
         try { F = JSON.parse((await new GH({ token: tokenNow(), repo: a.repo, ...(a.ref ? { ref: a.ref } : {}) }).get(a.path)).text); }
         catch (e) { throw new Error(`Could not read ${spec}${tokenNow() ? '' : ' without a stored GitHub token'}: ${e.message}`); }
       } else {
         const r = await fetch('demos/flow-critic-review.json');
-        if (!r.ok) throw new Error('No payload. Address one with #gh=owner/repo@ref:path or #gz=…');
+        if (!r.ok) throw new Error('No payload. Address one with #src=owner/repo@ref:path or #gz=…');
         F = await r.json();
       }
       if (F?.schema !== 'flow/1') throw new Error('Not a flow payload (schema: ' + (F?.schema ?? 'none') + ')');
@@ -335,7 +335,7 @@ document.addEventListener('alpine:init', () => {
       if (this.cur < 0) this.cur = 0;
       this.$nextTick(() => this.build());
     },
-    // Rewrites only step and v, so a #gz= or #gh= value keeps its own spelling.
+    // Rewrites only step and v, so a #gz=, #src= or #gh= value keeps its own spelling.
     mark(push) {
       const p = location.hash.slice(1).split('&').filter(x => x && !/^(step|v|o)=/.test(x));
       if (this.v && this.variants.length > 1) p.push('v=' + encodeURIComponent(this.v));
@@ -593,13 +593,18 @@ document.addEventListener('alpine:init', () => {
       const close = () => { clearTimeout(fade); wired?.detach?.(); if (panel) panel.parentNode?.removeChild(panel); panel = null; };
       const open = hover => {
         if (panel) { clearTimeout(fade); if (!hover && !panel._hover) close(); else if (!hover) panel._hover = false; return; }
-        panel = h('div', 'absolute left-0 top-full mt-1 z-30 w-80 max-w-[calc(100vw-2rem)] cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
+        // Fixed and placed by the kit (PanelTip.place) under the mark, or
+        // over it where there is more room, inside the window.
+        panel = h('div', 'fixed z-30 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto cursor-default rounded-lg border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] leading-snug shadow-md');
         panel._hover = hover;
         panel.append(inline(h('p'), text));
         panel.addEventListener('click', ev => { ev.stopPropagation(); close(); });
         panel.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && panel?._hover) fade = setTimeout(close, 220); });
         host.append(panel);
-        if (window.PanelTip) wired = window.PanelTip.wire(panel, { onClose: close, except: ['[data-flow-tip]'], stale: 'geometry' });
+        if (window.PanelTip) {
+          window.PanelTip.place(b, panel, { apply: true });
+          wired = window.PanelTip.wire(panel, { onClose: close, except: ['[data-flow-tip]'], stale: 'geometry' });
+        }
       };
       b.addEventListener('click', ev => { ev.stopPropagation(); open(false); });
       b.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') open(true); });

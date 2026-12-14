@@ -68,7 +68,7 @@ export default async (page) => {
     aims.push({ key, ms: lit ? Math.round(lit.t - t0) : null });
   };
   const rest = process.env.FAB_EAR || 'stage';
-  await visit(rest === 'stage' ? 'open' : 'stage');
+  await visit(rest === 'stage' ? 'go' : 'stage');
   await visit(rest);
   console.log('EARS ' + JSON.stringify(await ears()));
   console.log('AIM ' + JSON.stringify(aims));

@@ -12,7 +12,7 @@ The digest gathers, for that window:
 
   pull requests     opened or merged in web-tools and web-tools-private (gh api)
   tasks             tracker/tasks/*.md opened or closed, and their dated log lines
-  inquiries         tracker/inquiries/*.md opened or closed, and their dated log lines
+  inquiries         inquiries/*.md opened or closed, and their dated log lines
   user calls        user-calls/*.json filed (created) or answered (closed.at)
   notes             notes/notes.jsonl entries; a note about a program's README is a charter note
 
@@ -320,8 +320,11 @@ def gather(w, hub, private, prs):
             add('pr-opened', pr['created_at'], pr['title'], pr['url'], hits, pr['repo'], ref=ref,
                 draft=pr.get('draft', False))
 
-    for folder, noun in (('tasks', 'task'), ('inquiries', 'inquiry')):
-        for f in sorted(glob.glob(os.path.join(private, 'tracker', folder, '*.md'))):
+    # Inquiries moved from tracker/inquiries/ to inquiries/ on 2026-12-09; the
+    # older folder is read only where the store has no inquiries/ yet.
+    inq = 'inquiries' if os.path.isdir(os.path.join(private, 'inquiries')) else os.path.join('tracker', 'inquiries')
+    for folder, noun in ((os.path.join('tracker', 'tasks'), 'task'), (inq, 'inquiry')):
+        for f in sorted(glob.glob(os.path.join(private, folder, '*.md'))):
             text = open(f).read()
             meta, rel = front(text), os.path.relpath(f, private)
             title = meta.get('title') or os.path.basename(f)

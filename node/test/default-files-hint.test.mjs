@@ -74,6 +74,19 @@ test('a session that read an older copy is told the commit, the files and what t
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
 
+test('backslash paths in harness load markers are compared and clear after a current load', () => {
+  const c = cache();
+  const backslashLoad = sha => {
+    const entry = JSON.parse(load(c.portable, sha));
+    entry.message.content[0].text = entry.message.content[0].text.replaceAll('/', '\\');
+    return JSON.stringify(entry);
+  };
+  try {
+    assert.match(context(run(c, [backslashLoad(OLD)])), /CONVERSATION\.md changed/);
+    assert.equal(run(c, [backslashLoad(OLD), backslashLoad(NEW)]), '');
+  } finally { rmSync(c.dir, { recursive: true, force: true }); }
+});
+
 test('documentation, read from beside the folder, counts as a default file', () => {
   const c = cache({ conversation: 'rules v1', craft: 'craft v2' });
   try {
@@ -102,6 +115,14 @@ test('only the harness\'s own loads count, not the same phrase in tool output', 
   try {
     assert.equal(run(c, [load(c.portable, NEW), toolOutput(c.portable, OLD)]), '',
       'a record printed in tool output is not the session\'s own load');
+    const prose = JSON.parse(load(c.portable, OLD));
+    prose.message.content[0].text = 'The record quoted: ' + prose.message.content[0].text;
+    assert.equal(run(c, [load(c.portable, NEW), JSON.stringify(prose)]), '',
+      'a marker quoted inside prose is not a harness load');
+    const ordinary = JSON.parse(load(c.portable, OLD));
+    delete ordinary.isMeta;
+    assert.equal(run(c, [load(c.portable, NEW), JSON.stringify(ordinary)]), '',
+      'a marker without isMeta is not a harness load');
   } finally { rmSync(c.dir, { recursive: true, force: true }); }
 });
 

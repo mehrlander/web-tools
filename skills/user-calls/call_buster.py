@@ -6,7 +6,7 @@ them or shrinks the owner's part.
     call_buster.py [--store D] [--json] [--only ID[,ID]] [--calls-only | --errands-only]
 
 The patterns and their order come from web-tools-private
-tracker/inquiries/call-buster-zy5egy.md. Each check returns findings; an item
+inquiries/call-buster-zy5egy.md. Each check returns findings; an item
 gets the first finding with the strongest verdict, and every other finding is
 printed under it. A verdict is one of:
 
@@ -28,6 +28,7 @@ import datetime
 import importlib.util
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -173,12 +174,12 @@ def check_anchor_parent(c, world, now):
     """An edit that points a link at an anchor only another open call's edit creates."""
     if c.get("kind") != "documentation":
         return []
-    own = os.path.basename((FILE_REF.match(c.get("file") or "") or [None] * 5)[4] or "")
+    own = posixpath.basename((FILE_REF.match(c.get("file") or "") or [None] * 5)[4] or "")
     wanted = set()   # (file name the link points into, anchor)
     for e in c.get("edits") or []:
         if isinstance(e, dict) and isinstance(e.get("to"), str) and isinstance(e.get("from"), str):
             for target, anchor in set(ANCHOR.findall(e["to"])) - set(ANCHOR.findall(e["from"])):
-                wanted.add((os.path.basename(target) or own, anchor))
+                wanted.add((posixpath.basename(target) or own, anchor))
     if not wanted:
         return []
     out = []
@@ -189,7 +190,7 @@ def check_anchor_parent(c, world, now):
             if not (isinstance(e, dict) and isinstance(e.get("to"), str) and isinstance(e.get("from"), str)):
                 continue
             m = FILE_REF.match(other.get("file") or "")
-            name = os.path.basename(m.group(4)) if m else ""
+            name = posixpath.basename(m.group(4)) if m else ""
             made = {slug(h) for h in HEADING.findall(e["to"])} - {slug(h) for h in HEADING.findall(e["from"])}
             hit = sorted(a for f, a in wanted if f == name and a in made)
             if hit:
@@ -232,14 +233,14 @@ def dropped_paths(c):
     if not m:
         return None, []
     owner, repo, _, path = m.groups()
-    folder = os.path.dirname(path)
+    folder = posixpath.dirname(path)
     out = []
     for e in c.get("edits") or []:
         if isinstance(e, dict) and isinstance(e.get("from"), str) and isinstance(e.get("to"), str):
             for rel in sorted(set(LINK.findall(e["from"])) - set(LINK.findall(e["to"]))):
                 if "\u2026" in rel or "<" in rel or rel.startswith("/"):
                     continue   # a placeholder such as …/pages/x.html, not a path in the repo
-                out.append(os.path.normpath(os.path.join(folder, rel)))
+                out.append(posixpath.normpath(posixpath.join(folder, rel)))
     return (owner, repo), [p for p in dict.fromkeys(out) if not p.startswith("..")]
 
 
@@ -579,7 +580,7 @@ class World:
     def cited_on_main(self, eid):
         r = subprocess.run(["git", "-C", self.store.repo, "grep", "-l", "-F", eid, "origin/main", "--",
                             ":!errands/", ":!sessions/", ":!state/", ":!user-calls/", ":!notes/",
-                            ":!tracker/inquiries/"],
+                            ":!inquiries/", ":!tracker/inquiries/"],
                            capture_output=True)
         if r.returncode not in (0, 1):
             raise ReadFailed(f"git grep {eid}: {r.stderr.decode()[:120]}")

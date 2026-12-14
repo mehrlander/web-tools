@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -15,16 +16,21 @@ namespace WebTools.Desktop;
 
 public partial class MainWindow : Window
 {
+    private enum DesktopTab { Web, Now, Companion }
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly UserSettings settings = UserSettings.Load();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly DispatcherTimer loadingTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly HttpClient companion = CompanionAccess.Client();
     private LenovoSnapshot? snapshot;
-    private bool refreshing, lenovoReady, closing, lenovoSelected, webNavigating;
-    private DateTimeOffset refreshStarted, navigationStarted, restartAttempt;
+    private bool refreshing, lenovoReady, closing, webNavigating, companionNavigating, companionConfigured, companionReady;
+    private DesktopTab selectedTab;
+    private Task<CoreWebView2Environment>? browserEnvironment;
+    private Task? webInitialization, lenovoInitialization, companionInitialization;
+    private DateTimeOffset refreshStarted, navigationStarted, companionNavigationStarted, restartAttempt;
+    private int companionStartupRetries = 2;
     private double syncMilliseconds;
-    private string? webError;
+    private string? webError, lenovoError, companionError;
     private readonly string? diagnosticsPath;
 
     public MainWindow()
@@ -49,18 +55,43 @@ public partial class MainWindow : Window
         timer.Tick += async (_, _) => await Refresh();
         loadingTimer.Tick += (_, _) => {
             var now = DateTimeOffset.UtcNow;
-            var loading = refreshing && snapshot is null && now - refreshStarted > TimeSpan.FromMilliseconds(700)
-                || webNavigating && !lenovoSelected && now - navigationStarted > TimeSpan.FromMilliseconds(700);
+            var loading = refreshing && snapshot is null && selectedTab != DesktopTab.Companion && now - refreshStarted > TimeSpan.FromMilliseconds(700)
+                || webNavigating && selectedTab == DesktopTab.Web && now - navigationStarted > TimeSpan.FromMilliseconds(700)
+                || companionNavigating && selectedTab == DesktopTab.Companion && now - companionNavigationStarted > TimeSpan.FromMilliseconds(700);
             LoadingProgress.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
         };
     }
 
     private async void WindowLoaded(object sender, RoutedEventArgs e)
     {
+        try { CompanionAccess.Start(); } catch { /* Each view can retry the local service. */ }
+        browserEnvironment = CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(UserSettings.DataDirectory, "browser"));
+        _ = Refresh();
+        timer.Start();
+        loadingTimer.Start();
+        var cliArgs = Environment.GetCommandLineArgs();
+        if (cliArgs.Contains("--companion")) SelectTab(DesktopTab.Companion);
+        else if (cliArgs.Contains("--lenovo") || cliArgs.Contains("--laptop")) SelectLenovo(true);
+        await Task.WhenAll(EnsureLenovoAsync(), EnsureWebAsync());
+    }
+
+    private async Task EnsureLenovoAsync()
+    {
+        if (closing || browserEnvironment is null || lenovoReady) return;
+        if (lenovoInitialization is not null) { await lenovoInitialization; return; }
+        if (browserEnvironment.IsFaulted) browserEnvironment = CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(UserSettings.DataDirectory, "browser"));
+        lenovoInitialization = InitializeLenovoAsync();
+        try { await lenovoInitialization; } finally { lenovoInitialization = null; }
+    }
+
+    private async Task InitializeLenovoAsync()
+    {
         try {
-            CompanionAccess.Start();
-            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(UserSettings.DataDirectory, "browser"));
+            lenovoError = null;
+            var environment = await browserEnvironment!;
+            if (closing) return;
             await LenovoView.EnsureCoreWebView2Async(environment);
+            if (closing) return;
             var local = LenovoView.CoreWebView2;
             local.SetVirtualHostNameToFolderMapping("desktop.web-tools.local", Path.Combine(AppContext.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.DenyCors);
             local.NavigationStarting += (_, a) => {
@@ -76,12 +107,34 @@ public partial class MainWindow : Window
             local.NavigationCompleted += async (_, a) => {
                 lenovoReady = a.IsSuccess;
                 if (lenovoReady) await SendSnapshot();
+                else lenovoError = "The desktop Now view could not open. Try again or choose Companion.";
+                UpdateSelectedView();
             };
             LenovoView.Source = new Uri(NavigationPolicy.LocalUrl);
-            _ = Refresh();
-            timer.Start();
-            loadingTimer.Start();
+        } catch {
+            lenovoError = "The desktop browser could not initialize. Check that Microsoft Edge WebView2 Runtime is installed.";
+            UpdateSelectedView();
+            WriteDiagnostics();
+        }
+    }
+
+    private async Task EnsureWebAsync()
+    {
+        if (closing || browserEnvironment is null || WebView.CoreWebView2 is not null) return;
+        if (webInitialization is not null) { await webInitialization; return; }
+        if (browserEnvironment.IsFaulted) browserEnvironment = CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(UserSettings.DataDirectory, "browser"));
+        webInitialization = InitializeWebAsync();
+        try { await webInitialization; } finally { webInitialization = null; }
+    }
+
+    private async Task InitializeWebAsync()
+    {
+        try {
+            webError = null;
+            var environment = await browserEnvironment!;
+            if (closing) return;
             await WebView.EnsureCoreWebView2Async(environment);
+            if (closing) return;
             var web = WebView.CoreWebView2;
             web.Settings.IsWebMessageEnabled = false;
             // Seed the existing Web Tools login from GitHub CLI. No token enters
@@ -95,7 +148,7 @@ public partial class MainWindow : Window
             web.NavigationStarting += (_, a) => {
                 if (NavigationPolicy.IsWebTools(a.Uri)) {
                     webNavigating = true; navigationStarted = DateTimeOffset.UtcNow;
-                    webError = null; ErrorPanel.Visibility = Visibility.Collapsed;
+                    webError = null; UpdateSelectedView();
                 }
                 else { a.Cancel = true; OpenExternal(a.Uri); }
             };
@@ -107,18 +160,102 @@ public partial class MainWindow : Window
             web.NavigationCompleted += (_, a) => {
                 webNavigating = false;
                 webError = a.IsSuccess ? null : "The hosted Web Tools page could not be reached (" + a.WebErrorStatus + "). Lenovo activity remains available.";
-                if (!a.IsSuccess && !lenovoSelected) ShowWebError();
+                UpdateSelectedView();
                 WriteDiagnostics();
             };
             web.SourceChanged += (_, _) => {
                 if (NavigationPolicy.IsWebTools(web.Source)) settings.WebUrl = web.Source;
             };
             WebView.Source = new Uri(NavigationPolicy.IsWebTools(settings.WebUrl) ? settings.WebUrl : NavigationPolicy.AppUrl);
-            var cliArgs = Environment.GetCommandLineArgs();
-            if (cliArgs.Contains("--lenovo") || cliArgs.Contains("--laptop")) SelectLenovo(true);
-        } catch (Exception ex) {
-            webError = "The desktop browser could not initialize. Check that Microsoft Edge WebView2 Runtime is installed. " + ex.Message;
-            ShowWebError();
+        } catch {
+            webError = "The desktop browser could not initialize. Check that Microsoft Edge WebView2 Runtime is installed. Now and Companion can be selected separately.";
+            UpdateSelectedView();
+            WriteDiagnostics();
+        }
+    }
+
+    private async Task EnsureCompanionAsync()
+    {
+        if (closing || companionConfigured) return;
+        if (companionInitialization is not null) { await companionInitialization; return; }
+        companionInitialization = InitializeCompanionAsync();
+        try { await companionInitialization; } finally { companionInitialization = null; }
+    }
+
+    private async Task InitializeCompanionAsync()
+    {
+        companionNavigating = true;
+        companionNavigationStarted = DateTimeOffset.UtcNow;
+        companionError = null;
+        UpdateSelectedView();
+        try {
+            // Keep the phone's storage separate from the hosted app and its
+            // GitHub login. Reuse an initialized view when preparation is retried.
+            if (CompanionView.CoreWebView2 is null) {
+                var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(UserSettings.DataDirectory, "browser-companion"));
+                if (closing) return;
+                await CompanionView.EnsureCoreWebView2Async(environment);
+            }
+            if (closing) return;
+            var phone = CompanionView.CoreWebView2 ?? throw new InvalidOperationException("Companion browser is not initialized.");
+            phone.Settings.IsWebMessageEnabled = false;
+            // A persisted phone service worker can handle the first navigation
+            // before the native request broker is associated with that worker.
+            // Use direct network requests in this view, preserving saved browser
+            // data and the phone's own offline behavior at its Tailscale origin.
+            await phone.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
+            await phone.CallDevToolsProtocolMethodAsync("Network.setBypassServiceWorker", "{\"bypass\":true}");
+            if (closing) return;
+            phone.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
+            phone.WebResourceRequested += (_, a) => {
+                if (a.Request.Headers.Contains("Authorization")) a.Request.Headers.RemoveHeader("Authorization");
+                if (!DesktopCompanionPolicy.MayAttachCredentials(a.Request.Uri, a.Request.Method)) return;
+                var access = CompanionAccess.Load();
+                if (access.LocalToken.Length >= 32) a.Request.Headers.SetHeader("Authorization", "Bearer " + access.LocalToken);
+            };
+            phone.NavigationStarting += (_, a) => {
+                if (!DesktopCompanionPolicy.IsNavigation(a.Uri)) {
+                    a.Cancel = true;
+                    OpenCompanionLink(a.Uri);
+                    return;
+                }
+                companionNavigating = true;
+                companionNavigationStarted = DateTimeOffset.UtcNow;
+                companionReady = false;
+                companionError = null;
+                UpdateSelectedView();
+            };
+            phone.FrameNavigationStarting += (_, a) => a.Cancel = true;
+            phone.NewWindowRequested += (_, a) => {
+                a.Handled = true;
+                if (DesktopCompanionPolicy.IsNavigation(a.Uri)) phone.Navigate(a.Uri);
+                else OpenCompanionLink(a.Uri);
+            };
+            phone.NavigationCompleted += async (_, a) => {
+                if (closing || a.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                companionReady = a.IsSuccess && a.HttpStatusCode is >= 200 and < 400;
+                if (!companionReady && a.HttpStatusCode == 0 && companionStartupRetries > 0
+                    && a.WebErrorStatus is CoreWebView2WebErrorStatus.CannotConnect or CoreWebView2WebErrorStatus.ConnectionReset
+                        or CoreWebView2WebErrorStatus.ServerUnreachable or CoreWebView2WebErrorStatus.Timeout) {
+                    companionStartupRetries--;
+                    await Task.Delay(750);
+                    if (!closing) phone.Reload();
+                    return;
+                }
+                companionNavigating = false;
+                companionError = companionReady ? null : a.HttpStatusCode == 403
+                    ? "The local companion denied access. Try again to reload this computer's access settings."
+                    : "The local companion could not be reached. The background service may still be starting. Try again; a Tailscale connection is not required on this computer.";
+                UpdateSelectedView();
+                WriteDiagnostics();
+            };
+            phone.SourceChanged += (_, _) => { UpdateBrowserButton(); WriteDiagnostics(); };
+            companionConfigured = true;
+            phone.Navigate(DesktopCompanionPolicy.LocalUrl);
+        } catch {
+            companionNavigating = false;
+            companionError = "The local Companion interface could not initialize. Try again, or reopen Web Tools Desktop.";
+            UpdateSelectedView();
             WriteDiagnostics();
         }
     }
@@ -154,8 +291,8 @@ public partial class MainWindow : Window
             ActivityDot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(
                 !snapshot.Activity.Connected || attention > 0 ? "#BD8540" : working > 0 || claimed > 0 || arriving > 0 ? "#4C8069" : "#809489"));
             SyncText.Text = stale ? "Last observation" : snapshot.Activity.Connected ? "Live" : "Records offline";
-            SyncText.ToolTip = "Local activity every 2 seconds; errands every 5 seconds.\n"
-                + $"Cloud records every 30 seconds. Local scan: {snapshot.ScanMilliseconds:F0} ms · Last record sync: {syncMilliseconds:F0} ms\n"
+            SyncText.ToolTip = $"Local activity every 2 seconds; errands every {ErrandReader.RefreshIntervalSeconds} seconds.\n"
+                + $"Cloud records every {ErrandReader.RefreshIntervalSeconds} seconds. Local scan: {snapshot.ScanMilliseconds:F0} ms · Last record sync: {syncMilliseconds:F0} ms\n"
                 + (snapshot.Activity.SyncedAt is { } at ? "Last record sync: " + at.ToLocalTime().ToString("h:mm:ss tt") : "No completed record sync yet.");
             await SendSnapshot();
             WriteDiagnostics();
@@ -240,23 +377,98 @@ public partial class MainWindow : Window
         } catch (Exception ex) { MessageBox.Show(this, ex.Message, "Web Tools Desktop", MessageBoxButton.OK, MessageBoxImage.Information); }
     }
 
-    private void SelectLenovo(bool selected)
+    private void SelectLenovo(bool selected) => SelectTab(selected ? DesktopTab.Now : DesktopTab.Web);
+
+    private void SelectTab(DesktopTab tab)
     {
-        lenovoSelected = selected;
-        WebView.Visibility = selected ? Visibility.Hidden : Visibility.Visible;
-        LenovoView.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
-        WebTab.Background = selected ? Brushes.Transparent : Brushes.White;
-        LenovoTab.Background = selected ? Brushes.White : Brushes.Transparent;
-        ErrorPanel.Visibility = !selected && webError is not null ? Visibility.Visible : Visibility.Collapsed;
+        selectedTab = tab;
+        UpdateSelectedView();
+        if (tab == DesktopTab.Companion) _ = EnsureCompanionAsync();
         WriteDiagnostics();
+    }
+
+    private void UpdateSelectedView()
+    {
+        if (closing) return;
+        var error = selectedTab switch {
+            DesktopTab.Now => lenovoError,
+            DesktopTab.Companion => companionError,
+            _ => webError
+        };
+        WebView.Visibility = selectedTab == DesktopTab.Web && error is null ? Visibility.Visible : Visibility.Hidden;
+        LenovoView.Visibility = selectedTab == DesktopTab.Now && error is null ? Visibility.Visible : Visibility.Hidden;
+        CompanionView.Visibility = selectedTab == DesktopTab.Companion && error is null ? Visibility.Visible : Visibility.Hidden;
+        WebTab.Background = selectedTab == DesktopTab.Web ? Brushes.White : Brushes.Transparent;
+        LenovoTab.Background = selectedTab == DesktopTab.Now ? Brushes.White : Brushes.Transparent;
+        CompanionTab.Background = selectedTab == DesktopTab.Companion ? Brushes.White : Brushes.Transparent;
+        ErrorTitle.Text = selectedTab switch {
+            DesktopTab.Now => "Desktop Now could not open",
+            DesktopTab.Companion => "Companion could not open",
+            _ => "Web Tools could not open"
+        };
+        ErrorText.Text = error;
+        ErrorPanel.Visibility = error is not null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBrowserButton();
+    }
+
+    private void UpdateBrowserButton()
+    {
+        var phoneSelected = selectedTab == DesktopTab.Companion;
+        BrowserButton.IsEnabled = !phoneSelected || DesktopCompanionPolicy.BrowserUrl(
+            CompanionView.Source?.AbsoluteUri ?? DesktopCompanionPolicy.LocalUrl, CompanionAccess.Load().PhoneUrl) is not null;
+        var description = phoneSelected ? BrowserButton.IsEnabled ? "Open this view at the private Tailscale address"
+            : "Set up the private Tailscale address to open Companion in a browser"
+            : "Open Web Tools in browser";
+        BrowserButton.ToolTip = description;
+        AutomationProperties.SetName(BrowserButton, description);
     }
 
     private void ShowWeb(object sender, RoutedEventArgs e) => SelectLenovo(false);
     private void ShowLenovo(object sender, RoutedEventArgs e) => SelectLenovo(true);
-    private void OpenBrowser(object sender, RoutedEventArgs e) => OpenExternal(WebView.Source?.AbsoluteUri ?? NavigationPolicy.AppUrl);
-    private void RetryWeb(object sender, RoutedEventArgs e) {
-        ErrorPanel.Visibility = Visibility.Collapsed;
-        if (WebView.CoreWebView2 is not null) WebView.Reload();
+    private void ShowCompanion(object sender, RoutedEventArgs e) => SelectTab(DesktopTab.Companion);
+    private void OpenBrowser(object sender, RoutedEventArgs e)
+    {
+        if (selectedTab == DesktopTab.Companion) {
+            if (DesktopCompanionPolicy.BrowserUrl(CompanionView.Source?.AbsoluteUri ?? DesktopCompanionPolicy.LocalUrl,
+                CompanionAccess.Load().PhoneUrl) is { } url) OpenExternal(url);
+        } else OpenExternal(WebView.Source?.AbsoluteUri ?? NavigationPolicy.AppUrl);
+    }
+
+    private void OpenCompanionLink(string address)
+    {
+        if (DesktopCompanionPolicy.BrowserUrl(address, CompanionAccess.Load().PhoneUrl) is { } phoneUrl) {
+            OpenExternal(phoneUrl);
+            return;
+        }
+        // A browser opened outside this view has no native bearer. Never send
+        // a raw loopback API address into that browser or out to another app.
+        if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && !uri.IsLoopback) OpenExternal(address);
+    }
+
+    private async void RetrySelected(object sender, RoutedEventArgs e)
+    {
+        switch (selectedTab) {
+            case DesktopTab.Companion:
+                companionError = null;
+                companionStartupRetries = 2;
+                UpdateSelectedView();
+                try { CompanionAccess.Start(); } catch { }
+                if (companionConfigured) CompanionView.Reload();
+                else await EnsureCompanionAsync();
+                break;
+            case DesktopTab.Now:
+                lenovoError = null;
+                UpdateSelectedView();
+                if (LenovoView.CoreWebView2 is not null) LenovoView.Reload();
+                else await EnsureLenovoAsync();
+                break;
+            default:
+                webError = null;
+                UpdateSelectedView();
+                if (WebView.CoreWebView2 is not null) WebView.Reload();
+                else await EnsureWebAsync();
+                break;
+        }
     }
 
     private void OpenSettings(object sender, RoutedEventArgs e)
@@ -270,17 +482,18 @@ public partial class MainWindow : Window
 
     private void HandleKeys(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers == ModifierKeys.Alt && !lenovoSelected) {
+        if (Keyboard.Modifiers == ModifierKeys.Alt && selectedTab != DesktopTab.Now) {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (key == Key.Left && WebView.CanGoBack) { WebView.GoBack(); e.Handled = true; }
-            if (key == Key.Right && WebView.CanGoForward) { WebView.GoForward(); e.Handled = true; }
+            var view = selectedTab == DesktopTab.Companion ? CompanionView : WebView;
+            if (key == Key.Left && view.CanGoBack) { view.GoBack(); e.Handled = true; }
+            if (key == Key.Right && view.CanGoForward) { view.GoForward(); e.Handled = true; }
         }
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         if (e.Key == Key.D1) { SelectLenovo(false); e.Handled = true; }
         if (e.Key == Key.D2) { SelectLenovo(true); e.Handled = true; }
+        if (e.Key == Key.D3) { SelectTab(DesktopTab.Companion); e.Handled = true; }
     }
 
-    private void ShowWebError() { ErrorText.Text = webError; ErrorPanel.Visibility = Visibility.Visible; }
     private static void OpenFolder(string path) {
         if (Directory.Exists(path)) Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { path } });
     }
@@ -295,8 +508,10 @@ public partial class MainWindow : Window
         try {
             Directory.CreateDirectory(Path.GetDirectoryName(diagnosticsPath)!);
             File.WriteAllText(diagnosticsPath, JsonSerializer.Serialize(new {
-                tab = lenovoSelected ? "lenovo" : "web", webUrl = WebView.Source?.AbsoluteUri,
-                webError, lenovoReady, activity = snapshot, observedAt = DateTimeOffset.UtcNow
+                tab = selectedTab == DesktopTab.Companion ? "companion" : selectedTab == DesktopTab.Now ? "lenovo" : "web",
+                webUrl = WebView.Source?.AbsoluteUri, companionUrl = CompanionView.Source?.AbsoluteUri,
+                webError, lenovoError, companionError, lenovoReady, companionReady,
+                activity = snapshot, observedAt = DateTimeOffset.UtcNow
             }, Json));
         } catch { }
     }
@@ -311,6 +526,6 @@ public partial class MainWindow : Window
         settings.Height = bounds.Height;
         settings.Maximized = WindowState == WindowState.Maximized;
         try { settings.Save(); } catch { }
-        WebView.Dispose(); LenovoView.Dispose(); companion.Dispose();
+        WebView.Dispose(); LenovoView.Dispose(); CompanionView.Dispose(); companion.Dispose();
     }
 }

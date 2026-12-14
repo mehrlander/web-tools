@@ -15,6 +15,7 @@ test('each kind the open documentation calls hold is told from its path', () => 
     ['plugins/h/skills/tasks/SKILL.md', 'skills', 'tasks'],
     ['skills/agents/owner-proxy.md', 'agents', 'owner-proxy'],
     ['.claude/agents/naming.md', 'agents', 'naming'],
+    ['inquiries/calls-docs-list-2cdqyz.md', 'inquiries', 'calls-docs-list-2cdqyz'],
     ['tracker/inquiries/calls-docs-list-2cdqyz.md', 'inquiries', 'calls-docs-list-2cdqyz'],
     ['tracker/tasks/fix-x.md', 'tasks', 'fix-x'],
     ['user-calls/abc-slug.json', 'calls', 'abc-slug'],

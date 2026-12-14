@@ -52,19 +52,23 @@ export function renderables(files, manifest = routeManifest()) {
 // What the guide says about a Walkthrough. `guide`: the body has both guide
 // markers in order. `walk`: the Walkthrough link inside them ('' when none;
 // R.walkthrough reads the whole body when markers are missing, so it is
-// asked only when they are present). `placed`: the line is the first
-// non-blank line under "## What this PR does".
+// asked only when they are present). `placed`: the link is under "What this
+// PR does", optionally after the capability sentence the guide template shows.
 export function guideWalk(body) {
   const text = String(body || '');
   const a = text.indexOf('[//]: # (guide)'), b = text.indexOf('[//]: # (/guide)');
   const guide = a >= 0 && b > a;
-  const walk = guide ? R.walkthrough(text) : '';
+  const candidate = guide ? R.walkthrough(text) : '';
+  const walk = /[#&?]look=\d{6}-[a-z0-9]{6}(?:&|$)/.test(candidate) ? candidate : '';
   let placed = false;
   if (walk) {
     const lines = text.slice(a, b).split(/\r?\n/);
     const h = lines.findIndex(l => /^#{1,6}\s*What this PR does\s*$/i.test(l.trim()));
-    const next = h < 0 ? '' : (lines.slice(h + 1).find(l => l.trim()) || '');
-    placed = /\[Walkthrough\]\([^)\s]*[#&?]look=/.test(next);
+    const section = h < 0 ? [] : lines.slice(h + 1).filter(l => l.trim());
+    const next = section[0] || '';
+    const afterSentence = section[1] || '';
+    const isWalk = l => l.includes('[Walkthrough](' + walk + ')');
+    placed = isWalk(next) || (!/^\s*(?:#|[-*]|\d+\.)/.test(next) && isWalk(afterSentence));
   }
   return { guide, walk, placed };
 }

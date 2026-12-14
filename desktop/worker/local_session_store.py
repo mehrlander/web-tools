@@ -275,27 +275,33 @@ def summaries(state):
 def pending(state, max_records=16, max_bytes=32 * 1024 * 1024, load_chunk=None):
     """Yield bounded publication batches, closing the read before networking.
 
-    A single large record travels alone. Collection limits never discard any
-    portion of that record. Unacknowledged entries survive a provider deletion
-    or disappearance from the next collection window.
+    Normal records travel in size-bounded batches ahead of any oversized solo
+    record so one huge session never starves smaller pending captures.
+    Unacknowledged entries survive a provider deletion or disappearance from
+    the next collection window.
     """
-    after = 0
-    while True:
-        batch, size = [], 0
-        with closing(connect(state)) as conn:
-            for rowid, body, sha in conn.execute(
-                    'select rowid,body,body_digest from captured where rowid>? '
-                    'and (published_digest is null or body_digest!=published_digest) order by rowid limit ?',
-                    (after, max_records)):
-                if batch and size + len(body) > max_bytes:
-                    break
-                record = codec.decode(body, load_chunk=load_chunk)
-                batch.append((local_sessions.record_path(record), record, sha or hashlib.sha256(body).hexdigest()))
-                size += len(body)
-                after = rowid
-        if not batch:
-            return
-        yield batch
+    clauses = (
+        ('length(body)<=?', max_records),
+        ('length(body)>?', 1),
+    )
+    for filter_sql, row_limit in clauses:
+        after = 0
+        while True:
+            batch, size = [], 0
+            with closing(connect(state)) as conn:
+                for rowid, body, sha in conn.execute(
+                        f'select rowid,body,body_digest from captured where rowid>? and {filter_sql} '
+                        'and (published_digest is null or body_digest!=published_digest) order by rowid limit ?',
+                        (after, max_bytes, row_limit)):
+                    if batch and size + len(body) > max_bytes:
+                        break
+                    record = codec.decode(body, load_chunk=load_chunk)
+                    batch.append((local_sessions.record_path(record), record, sha or hashlib.sha256(body).hexdigest()))
+                    size += len(body)
+                    after = rowid
+            if not batch:
+                break
+            yield batch
 
 
 def acknowledge(state, batch):
@@ -347,6 +353,7 @@ def prior_records(repository, revision, records, git):
         if key in found:
             raise ValueError('Session identity has multiple existing archive paths')
         found[key] = path, value
+    del bodies
     return found
 
 
@@ -356,7 +363,7 @@ def reconcile(repository, revision, records, git):
     prior = prior_records(repository, revision, records, git)
     found = []
     for path, current in records:
-        previous = prior.get(identity(current))
+        previous = prior.pop(identity(current), None)
         if previous:
             path, old = previous
             current = merge(old, current)
