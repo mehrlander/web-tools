@@ -37,8 +37,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11921,
-   "bytes": 715760,
+   "lines": 11925,
+   "bytes": 716003,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -137,8 +137,8 @@
    "path": "lib/alpineComponents/context-lists.js",
    "layer": "component",
    "family": "alpineComponents/context-lists",
-   "lines": 163,
-   "bytes": 8887,
+   "lines": 162,
+   "bytes": 8855,
    "reads": [
     "docs/context-sources.csv",
     "lists/invocations.json"
