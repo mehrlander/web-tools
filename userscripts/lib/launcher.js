@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '5154c88';
-const BUILT = '2026-12-14T04:59:42Z';
+const BUILD = 'd0cffe9';
+const BUILT = '2026-12-14T05:10:24Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -2780,6 +2780,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
                     <span class="meta-bridge-val none" data-bridge-display>Not set (visit Bridge to register)</span>
                   </div>
                   <button type="button" class="meta-pref-btn off" data-edit-bridge>Set</button>
+                </div>
+                <div class="meta-pref-row">
+                  <span class="k">GM STORAGE</span>
+                  <span class="meta-pref-btn ${hasRealGm ? 'on' : 'off'}" data-gm-status>${hasRealGm ? `Active · ${BUILD}` : `Unavailable · ${BUILD}`}</span>
                 </div>
               </div>
             </div>
@@ -5976,7 +5980,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     const el = q('.stale');
     try {
       const raw = await fetchText(MANIFEST + '?_=' + Date.now(), { Accept: 'application/json, */*' });
-      const current = JSON.parse(raw)?.launcher?.build;
+      const info = JSON.parse(raw)?.launcher;
+      const current = info?.build;
+      const currentBuilt = info?.built || '';
       if (!current || (current === BUILD && hasRealGm)) {
         if (el) {
           if (force) {
@@ -6012,6 +6018,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
           if (freshCode && freshCode.includes('window.wtLauncher')) {
             await setVal('wt_launcher_code', freshCode);
             await setVal('wt_launcher_build', current);
+            if (currentBuilt) await setVal('wt_launcher_built', currentBuilt);
             if (el) {
               el.innerHTML = `Build ${current} downloaded · <a href="#" style="color:inherit;text-decoration:underline">Reload page to apply</a>`;
               el.style.color = 'oklch(60% .18 140)';
