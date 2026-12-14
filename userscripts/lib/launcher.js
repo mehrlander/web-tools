@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'de41eb2';
-const BUILT = '2026-12-13T00:19:18Z';
+const BUILD = 'f9a374a';
+const BUILT = '2026-12-14T00:23:09Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -70,6 +70,43 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   const ID = 'wt-launcher';
   if (document.getElementById(ID) || window.__wtLauncherMounting || window.__wtLauncherMounted) return;
   window.__wtLauncherMounting = true;
+
+  const BRIDGE_KEY = 'wt_bridge_url';
+  const readGm = key => {
+    if (typeof GM !== 'undefined' && typeof GM.getValue === 'function') return Promise.resolve(GM.getValue(key));
+    if (typeof GM_getValue === 'function') return Promise.resolve(GM_getValue(key));
+    try { return Promise.resolve(localStorage.getItem(key)); } catch { return Promise.resolve(null); }
+  };
+  const writeGm = (key, val) => {
+    if (typeof GM !== 'undefined' && typeof GM.setValue === 'function') return Promise.resolve(GM.setValue(key, val));
+    if (typeof GM_setValue === 'function') return Promise.resolve(GM_setValue(key, val));
+    try {
+      if (val) localStorage.setItem(key, String(val));
+      else localStorage.removeItem(key);
+    } catch {}
+    return Promise.resolve();
+  };
+  const normalizeBridgeUrl = raw => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    const withScheme = (!trimmed.includes('://') && /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(trimmed))
+      ? 'https://' + trimmed
+      : trimmed;
+    let parsed;
+    try { parsed = new URL(withScheme); } catch { return ''; }
+    const isLocal = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) return '';
+    return parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
+  };
+  const detectBridgeOrigin = () => {
+    const host = (location.hostname || '').toLowerCase();
+    if (location.protocol !== 'https:' || !host.endsWith('.ts.net') || host.length <= 7) return '';
+    const isBridgeDom = !!document.querySelector('meta[name="wt-bridge"]') ||
+      !!(document.getElementById('web-tools-link') && document.getElementById('view-menu') && document.getElementById('panel-now'));
+    return isBridgeDom ? (location.origin + '/') : '';
+  };
+  const detectedBridge = detectBridgeOrigin();
+  if (detectedBridge) writeGm(BRIDGE_KEY, detectedBridge).catch(() => {});
 
   // Detect Web Tools app origin or pages
   const isWebToolsOrigin = () => {
@@ -569,6 +606,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     formattedHtml: null, htmlLines: 0,
     shadowRoots: [], frames: [], activeFrameIndex: -1,
     fullscreen: false, headMenuOpen: false, autoCheck: getPref('autocheck_updates'),
+    bridgeUrl: detectedBridge || '',
     pastedItems: [], sandboxOpen: false, sandboxView: 'cards', pasteComposerOpen: false,
     snapEngine: 'canvas', snapDataUrl: '', snapBlob: null, snapMeta: '', snapZoom: false, snapBusy: false,
     lastPageCopy: '', lastPageCopyAt: 0,
@@ -1667,6 +1705,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     .meta-pref-btn.off {
       background: var(--wt-b100); color: ${mix('var(--wt-bc)', 50)};
     }
+    .meta-bridge-row { gap: .5rem; }
+    .meta-bridge-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: .1rem; }
+    .meta-bridge-val {
+      font: 11px ui-monospace, monospace; color: ${mix('var(--wt-bc)', 80)};
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     .quote { border-left: 2px solid ${mix(P, 40)}; padding-left: .625rem;
              color: ${mix('var(--wt-bc)', 80)}; }
     .none { color: ${mix('var(--wt-bc)', 50)}; font-style: italic; }
@@ -2251,6 +2295,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       color: ${mix('var(--wt-bc)', 78)};
       white-space: nowrap;
     }
+    .dock-link.is-unset { opacity: .68; }
     .dock-icon {
       display: inline-flex;
       align-items: center;
@@ -2274,16 +2319,17 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       .dock-icon { width: 2.35rem; height: 2.35rem; }
     }
     @media (max-width: 350px) {
-      .dock { padding-left: .375rem; padding-right: 4.9rem; gap: .25rem; }
-      .dock-link { padding: .2rem .28rem; }
-      .dock-icon { width: 1.85rem; height: 1.85rem; }
+      .dock { padding-left: .35rem; padding-right: 4.85rem; gap: .2rem; }
+      .dock-link { padding: .2rem .22rem; }
+      .dock-icon { width: 1.75rem; height: 1.75rem; }
     }
   `);
   root.adoptedStyleSheets = [sheet];
 
   const DOCK_MARK = {
     webTools: '<svg viewBox="4.5 4.5 23 23" fill="#2563eb" aria-hidden="true"><path d="M10.5 6.474 H14.6 V11.723 A4.5 4.5 0 0 0 14.6 20.277 V25.526 H10.5 L5 16 Z M17.4 6.474 H21.5 L27 16 L21.5 25.526 H17.4 V20.277 A4.5 4.5 0 0 0 17.4 11.723 Z"/></svg>',
-    antigravity: '<svg viewBox="0 0 24 24" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M2.6,16.5 A10.5,3.8 -28 1,0 21.4,7.5 A10.5,3.8 -28 1,0 2.6,16.5"/></svg>',
+    bridge: '<svg viewBox="0 0 24 24" stroke="#0f766e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M2 15h20M6 8v11M18 8v11M2 15c2.2 0 4-3 4-7 2 4.5 4 6 6 6s4-1.5 6-6c0 4 1.8 7 4 7M10 15v-2.2M14 15v-2.2"/></svg>',
+    antigravity: '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="wt-ag-clip"><path d="M12 2.2C14.5 2.2 15.9 5.3 17.1 10.6C18.1 15.1 19.6 18.2 21.2 20.0C21.9 20.8 21.3 21.8 20.2 21.8C18.6 21.8 17.1 20.3 15.7 17.7C14.6 15.6 13.5 13.8 12 13.8C10.5 13.8 9.4 15.6 8.3 17.7C6.9 20.3 5.4 21.8 3.8 21.8C2.7 21.8 2.1 20.8 2.8 20.0C4.4 18.2 5.9 15.1 6.9 10.6C8.1 5.3 9.5 2.2 12 2.2Z"/></clipPath><linearGradient id="wt-ag-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1d75ff"/></linearGradient><radialGradient id="wt-ag-green" cx="28%" cy="34%" r="45%"><stop offset="0%" stop-color="#57c84d"/><stop offset="55%" stop-color="#34a853" stop-opacity=".85"/><stop offset="100%" stop-color="#34a853" stop-opacity="0"/></radialGradient><radialGradient id="wt-ag-red" cx="70%" cy="30%" r="44%"><stop offset="0%" stop-color="#ee4b3f"/><stop offset="55%" stop-color="#ea4335" stop-opacity=".85"/><stop offset="100%" stop-color="#ea4335" stop-opacity="0"/></radialGradient><radialGradient id="wt-ag-gold" cx="47%" cy="13%" r="32%"><stop offset="0%" stop-color="#ffbe0b"/><stop offset="55%" stop-color="#f59e0b" stop-opacity=".85"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></radialGradient></defs><g clip-path="url(#wt-ag-clip)"><rect width="24" height="24" fill="url(#wt-ag-blue)"/><rect width="24" height="24" fill="url(#wt-ag-green)"/><rect width="24" height="24" fill="url(#wt-ag-red)"/><rect width="24" height="24" fill="url(#wt-ag-gold)"/></g></svg>',
     claude: '<svg viewBox="0 0 24 24" stroke="#d97757" stroke-width="2.2" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12,12 L12.0,1.6 M12,12 L17.62,3.25 M12,12 L21.46,7.68 M12,12 L22.29,13.48 M12,12 L19.86,18.81 M12,12 L14.93,21.98 M12,12 L9.07,21.98 M12,12 L4.14,18.81 M12,12 L1.71,13.48 M12,12 L2.54,7.68 M12,12 L6.38,3.25"/></svg>',
     codex: '<svg viewBox="0 0 24 24" stroke="#10a37f" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M14.58,4.09 A4.59,4.59 0 0,0 6.32,6.84 L6.32,11.88 L12.00,15.16 M20.14,10.28 A4.59,4.59 0 0,0 13.63,4.51 L9.26,7.03 L9.26,13.58 M17.56,18.19 A4.59,4.59 0 0,0 19.31,9.66 L14.94,7.14 L9.26,10.42 M9.42,19.91 A4.59,4.59 0 0,0 17.68,17.16 L17.68,12.12 L12.00,8.84 M3.86,13.72 A4.59,4.59 0 0,0 10.37,19.49 L14.74,16.97 L14.74,10.42 M6.44,5.81 A4.59,4.59 0 0,0 4.69,14.34 L9.06,16.86 L14.74,13.58"/></svg>',
     gemini: '<svg viewBox="0 0 24 24" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12,2 C12,8.5 15.5,12 22,12 C15.5,12 12,15.5 12,22 C12,15.5 8.5,12 2,12 C8.5,12 12,8.5 12,2 Z"/></svg>',
@@ -2632,6 +2678,13 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
                   <span class="k">AUTO-CHECK UPDATES</span>
                   <button type="button" class="meta-pref-btn on" data-toggle-autocheck>ON</button>
                 </div>
+                <div class="meta-pref-row meta-bridge-row">
+                  <div class="meta-bridge-info">
+                    <span class="k">BRIDGE URL</span>
+                    <span class="meta-bridge-val none" data-bridge-display>Not set (visit Bridge to register)</span>
+                  </div>
+                  <button type="button" class="meta-pref-btn off" data-edit-bridge>Set</button>
+                </div>
               </div>
             </div>
           </div>
@@ -2640,6 +2693,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       <nav class="dock" data-wt-dock aria-label="Favorite links">
         <div class="dock-pair">
           <a class="dock-link" href="${app}" target="_blank" rel="noopener noreferrer" aria-label="Web Tools" title="Open Web Tools">${DOCK_MARK.webTools}<span>Tools</span></a>
+          <a class="dock-link is-unset" data-bridge-link target="_blank" rel="noopener noreferrer" aria-label="Bridge" title="Set up Bridge">${DOCK_MARK.bridge}<span>Bridge</span></a>
           <a class="dock-link" href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Antigravity" title="Open Antigravity">${DOCK_MARK.antigravity}<span>Antigravity</span></a>
         </div>
         <span class="dock-sep" aria-hidden="true"></span>
@@ -4639,6 +4693,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     highlightOnPage(true);
     if (!read) { readPage(); read = true; }
     if (state.autoCheck) checkBuild();
+    refreshBridgeUrl().catch(() => {});
 
     const hasSel = !!(state.sel && state.sel.trim());
     syncDynamicSlides();
@@ -5552,6 +5607,75 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   };
   updateAutoCheckUI();
   updateTtsUI();
+
+  const updateBridgeUI = () => {
+    const u = state.bridgeUrl || '';
+    const link = q('[data-bridge-link]');
+    if (link) {
+      if (u) {
+        link.setAttribute('href', u);
+        link.classList.remove('is-unset');
+        link.title = 'Open Bridge';
+      } else {
+        link.removeAttribute('href');
+        link.classList.add('is-unset');
+        link.title = 'Set up Bridge';
+      }
+    }
+    const disp = q('[data-bridge-display]');
+    if (disp) {
+      disp.textContent = u || 'Not set (visit Bridge to register)';
+      disp.classList.toggle('none', !u);
+    }
+    const btnEdit = q('[data-edit-bridge]');
+    if (btnEdit) {
+      btnEdit.textContent = u ? 'Edit' : 'Set';
+      btnEdit.classList.toggle('on', !!u);
+      btnEdit.classList.toggle('off', !u);
+    }
+  };
+  const refreshBridgeUrl = async () => {
+    try {
+      const saved = await readGm(BRIDGE_KEY);
+      const norm = normalizeBridgeUrl(saved);
+      if (norm !== state.bridgeUrl) {
+        state.bridgeUrl = norm;
+        updateBridgeUI();
+      }
+    } catch {}
+  };
+  const promptBridgeUrl = async () => {
+    const val = window.prompt('Bridge URL (leave blank to clear, or open your Bridge Tailscale page once to register):', state.bridgeUrl || '');
+    if (val === null) return;
+    if (!val.trim()) {
+      state.bridgeUrl = '';
+      await writeGm(BRIDGE_KEY, '');
+      updateBridgeUI();
+      return;
+    }
+    const norm = normalizeBridgeUrl(val);
+    if (!norm) {
+      window.alert('Enter a valid https:// Bridge URL (or http://127.0.0.1 / http://localhost).');
+      return;
+    }
+    state.bridgeUrl = norm;
+    await writeGm(BRIDGE_KEY, norm);
+    updateBridgeUI();
+  };
+  updateBridgeUI();
+  if (!detectedBridge) refreshBridgeUrl().catch(() => {});
+
+  q('[data-bridge-link]')?.addEventListener('click', e => {
+    if (!state.bridgeUrl) {
+      e.preventDefault();
+      e.stopPropagation();
+      promptBridgeUrl();
+    }
+  });
+  q('[data-edit-bridge]')?.addEventListener('click', e => {
+    e.stopPropagation();
+    promptBridgeUrl();
+  });
 
   qa('[data-toggle-autocheck]').forEach(btnEl => {
     btnEl.onclick = e => {
