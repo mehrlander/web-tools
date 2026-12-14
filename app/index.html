@@ -158,6 +158,9 @@
   // What the app's calls did that is worth reading, filed to
   // web-tools-private's logs/traffic/ (started in init).
   await gh.load('kits/traffic-log.js');
+  // How long the page and each view took to show, read off gh-boot's
+  // load-timing ledger; traffic-log keeps and files it (kits/load-timing.js).
+  await gh.load('kits/load-timing.js');
   // What kind of browser this is, and the reader's name for it: the Here view,
   // the Traffic pane and the traffic log name a browser the same way.
   await gh.load('kits/browser-kind.js');
@@ -3586,6 +3589,14 @@ function app(){ return {
     // claims.
     window.__trafficWhere = () => this.view;
     window.TrafficLog?.start();
+    // Load timing (kits/load-timing.js): each view switched to is asked for
+    // as its key changes and marked drawn once the browser has painted the
+    // frame after it, which a timeout queued from the frame's callback
+    // follows. The view the page opened on is marked the same way from here,
+    // timed from navigation start.
+    const drawn = (view) => requestAnimationFrame(() => setTimeout(() => window.__loadReady?.(view), 0));
+    drawn(this.view);
+    this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); });
   },
 
   async loadRecent(){
