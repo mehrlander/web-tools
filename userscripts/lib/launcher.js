@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'd0cffe9';
-const BUILT = '2026-12-14T05:10:24Z';
+const BUILD = '128db55';
+const BUILT = '2026-12-14T05:33:24Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -2330,12 +2330,15 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
       flex: none;
       display: flex;
       align-items: center;
-      gap: .375rem;
+      gap: .25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
       border-top: 1px solid var(--wt-b300);
       background: var(--wt-b100);
-      padding: .28rem 5.25rem max(.32rem, env(safe-area-inset-bottom, 0px)) .5rem;
+      padding: .3rem 5rem max(.34rem, env(safe-area-inset-bottom, 0px)) .45rem;
       box-sizing: border-box;
     }
+    .dock::-webkit-scrollbar { display: none; }
     .panel.fullscreen .dock { display: none !important; }
     .dock-pair {
       display: inline-flex;
@@ -2343,20 +2346,20 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
       gap: 2px;
       flex: none;
     }
-    .dock-sep { width: 1px; height: 1.15rem; background: var(--wt-b300); flex: none; }
+    .dock-sep { width: 1px; height: 1.45rem; background: var(--wt-b300); flex: none; }
     .dock-trio {
       display: inline-flex;
       align-items: center;
       gap: 2px;
-      min-width: 0;
+      flex: none;
     }
     .dock-link {
       display: inline-flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      padding: .2rem .4rem;
+      gap: 3px;
+      padding: .24rem .32rem;
       border-radius: .45rem;
       border: 1px solid transparent;
       background: transparent;
@@ -2369,7 +2372,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     }
     .dock-link:hover, .dock-link:focus-visible { background: var(--wt-b200); outline: none; }
     .dock-link:focus-visible { border-color: ${mix(P, 55)}; }
-    .dock-link svg { width: 15px; height: 15px; flex: none; display: block; }
+    .dock-link svg { width: 20px; height: 20px; flex: none; display: block; }
     .dock-link span {
       font: 600 9.5px/1 ui-sans-serif, -apple-system, system-ui, sans-serif;
       letter-spacing: .01em;
@@ -2394,14 +2397,14 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     }
     .dock-icon:hover, .dock-icon:focus-visible { background: var(--wt-b200); outline: none; }
     .dock-icon:focus-visible { border-color: ${mix(P, 55)}; }
-    .dock-icon svg { width: 15px; height: 15px; flex: none; display: block; }
+    .dock-icon svg { width: 20px; height: 20px; flex: none; display: block; }
     @media (pointer: coarse) {
-      .dock-link { min-height: 38px; }
+      .dock-link { min-height: 42px; }
       .dock-icon { width: 2.35rem; height: 2.35rem; }
     }
     @media (max-width: 350px) {
       .dock { padding-left: .35rem; padding-right: 4.85rem; gap: .2rem; }
-      .dock-link { padding: .2rem .22rem; }
+      .dock-link { padding: .22rem .24rem; }
       .dock-icon { width: 1.75rem; height: 1.75rem; }
     }
   `);
@@ -2798,9 +2801,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
         </div>
         <span class="dock-sep" aria-hidden="true"></span>
         <div class="dock-trio" role="group" aria-label="AI tools">
-          <a class="dock-icon" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}</a>
-          <a class="dock-icon" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}</a>
-          <a class="dock-icon" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}</a>
+          <a class="dock-link" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}<span>Claude Code</span></a>
+          <a class="dock-link" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}<span>Codex</span></a>
+          <a class="dock-link" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}<span>Gemini</span></a>
         </div>
       </nav>
       <div class="foot">

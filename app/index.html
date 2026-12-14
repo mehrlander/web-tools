@@ -3967,6 +3967,7 @@ function app(){ return {
     if (!clean) {
       this.bridgeGmSync = '';
       root.removeAttribute('data-wt-bridge-url');
+      try { localStorage.removeItem('wt_bridge_url'); } catch {}
       return;
     }
     let target = clean;
@@ -3974,6 +3975,7 @@ function app(){ return {
       const parsed = new URL(clean);
       target = parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
     } catch {}
+    try { localStorage.setItem('wt_bridge_url', target); } catch {}
     const checkAck = () => {
       const synced = String(root.getAttribute('data-wt-bridge-synced') || '').trim().replace(/\/+$/, '');
       this.bridgeGmSync = (synced && synced === clean) ? 'synced' : 'missing';

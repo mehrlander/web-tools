@@ -149,6 +149,7 @@ test('launcher body includes the swipe deck and artifact definitions, and no err
   assert.match(text, /const renderViewportCanvas =/, 'launcher must include Canvas 2D DOM/Range viewport painter');
   assert.match(text, /const renderViewportSvg =/, 'launcher must include SVG foreignObject viewport cloner');
   assert.match(text, /data-wt-dock/, 'launcher drawer must include the bottom quick-links dock');
+  assert.match(text, /\.dock-link svg\s*\{\s*width:\s*20px;\s*height:\s*20px;/, 'launcher dock icons must be 20px');
   assert.match(text, /data-bridge-link/, 'launcher quick-links dock must include Bridge slot');
   assert.match(text, /wt-ag-clip/, 'launcher Antigravity mark must use rainbow arch SVG');
   assert.match(text, /wt_bridge_url/, 'launcher must store Bridge URL in GM storage');
@@ -560,6 +561,9 @@ test('Web Tools hub syncs Bridge URL into passed gm bridge without mounting a se
   try {
     await flush();
     assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    const trioLinks = Array.from(offSiteMount.root.querySelectorAll('.dock-trio .dock-link'));
+    assert.equal(trioLinks.length, 3, 'all three AI tools must render as labeled dock-link tiles');
+    assert.deepEqual(trioLinks.map(el => el.querySelector('span')?.textContent), ['Claude Code', 'Codex', 'Gemini']);
   } finally {
     offSiteMount.dom.window.close();
   }
