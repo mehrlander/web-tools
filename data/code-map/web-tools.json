@@ -71,8 +71,8 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 221,
-   "bytes": 14344
+   "lines": 293,
+   "bytes": 20398
   },
   {
    "path": "lib/alpineComponents/compactions.js",
