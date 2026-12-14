@@ -308,8 +308,8 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 3730,
-   "bytes": 238977,
+   "lines": 3731,
+   "bytes": 239173,
    "reads": [
     "lists/jot.json",
     "lists/pin.json",
@@ -1362,8 +1362,8 @@
    "path": "lib/kits/notes.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 261,
-   "bytes": 13497
+   "lines": 282,
+   "bytes": 14550
   },
   {
    "path": "lib/kits/page-reach.js",

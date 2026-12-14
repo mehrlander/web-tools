@@ -274,3 +274,25 @@ test('a note may be a run note, the record a program run leaves, and no other ki
   assert.equal('kind' in note('a/b', 'plain'), false, 'a plain note carries no kind');
   assert.throws(() => N.make({ about: 'a/b', text: 'x', author: 'me', kind: 'chat' }), /kind/);
 });
+
+test('a note may name its readers in `to`, a bare short read as claude:<short>, and nothing else', () => {
+  const n = N.make({ about: 'a/b', text: 'x', author: 'me', to: ['0a1b2c3d', 'testing', 'owner', 'claude:0a1b2c3d'] });
+  assert.deepEqual(n.to, ['claude:0a1b2c3d', 'testing', 'owner']);
+  assert.equal('to' in N.make({ about: 'a/b', text: 'x', author: 'me' }), false);
+  assert.equal('to' in N.make({ about: 'a/b', text: 'x', author: 'me', to: [] }), false);
+  assert.deepEqual(N.make({ about: 'a/b', text: 'x', author: 'me', to: 'codex' }).to, ['codex']);
+  for (const bad of ['claude:xyz', 'Owner', 'some one', '']) assert.throws(() => N.make({ about: 'a/b', text: 'x', author: 'me', to: [bad] }), bad);
+  assert.deepEqual(N.parse(JSON.stringify(n)).at(0).to, n.to, 'parse keeps it');
+});
+
+test('the browser and note.py read a reader the same way', () => {
+  const cases = ['0a1b2c3d', 'claude:0a1b2c3d', 'claude:01Ug8CX8', 'claude:xyz', 'testing', 'owner', 'codex', 'gemini',
+    'Owner', 'some one', '', '0A1B2C3D', 'a-b'];
+  const py = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(path.join(repoRoot, 'skills/notes'))})
+import note
+print(json.dumps([note.reader(s) or '' for s in json.loads(sys.argv[1])]))
+`, JSON.stringify(cases)], { encoding: 'utf8' }));
+  cases.forEach((s, i) => assert.equal(py[i], N.reader(s), JSON.stringify(s)));
+});

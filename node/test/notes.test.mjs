@@ -196,3 +196,47 @@ test('a note may be marked a run note, and no other kind', () => {
   assert.equal('kind' in onMain().at(-1), false, 'unmarked, a note has no kind');
   assert.notEqual(run('add', about, 'x', '--author', 'claude:abc', '--kind', 'chat').status, 0);
 });
+
+test('a note may name its readers in `to`, checked by form and against the declared programs', () => {
+  const about = 'mehrlander/web-tools:docs/APP.md';
+  const before = onMain().length;
+  // The store declares no programs yet, so any program-shaped name passes.
+  const r = run('add', about, 'For you.', '--author', 'claude:abc', '--to', '0a1b2c3d', '--to', 'testing',
+    '--to', 'owner', '--to', 'claude:0a1b2c3d');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(onMain().at(-1).to, ['claude:0a1b2c3d', 'testing', 'owner'], 'a bare short is claude:<short>, once');
+  assert.equal(run('add', about, 'No readers.', '--author', 'claude:abc').status, 0);
+  assert.equal('to' in onMain().at(-1), false, 'with no reader the field is left out');
+  for (const bad of ['claude:xyz', 'Owner', 'some one', '']) {
+    const no = run('add', about, 'x', '--author', 'claude:abc', '--to', bad);
+    assert.notEqual(no.status, 0, bad);
+    assert.match(no.stderr, /not a reader/);
+  }
+  git(store, 'fetch', '-q', 'origin', 'main');
+  git(store, 'checkout', '-qB', 'declare', 'origin/main');
+  writeFileSync(path.join(store, '.web-tools.json'), '{"notes": "notes", "programs": [{"name": "testing"}]}\n');
+  git(store, 'commit', '-qam', 'programs');
+  git(store, 'push', '-q', 'origin', 'HEAD:main');
+  git(store, 'checkout', '-q', 'claude/elsewhere');
+  assert.equal(run('add', about, 'x', '--author', 'claude:abc', '--to', 'tasting').status, 1, 'an undeclared program is refused');
+  assert.equal(run('add', about, 'Again.', '--author', 'claude:abc', '--to', 'testing').status, 0);
+  assert.equal(onMain().length, before + 3);
+});
+
+test('to lists the notes addressed to a reader, newest first, and show prints one note by id', () => {
+  const listed = run('to', 'testing');
+  assert.equal(listed.status, 0, listed.stderr);
+  const ids = [...listed.stdout.matchAll(/^(n[0-9a-z]+) {2}/gm)].map((m) => m[1]);
+  // Newest first; notes written in one second keep the order they were written in, as Python's stable sort leaves them.
+  const want = onMain().filter((n) => (n.to || []).includes('testing')).sort((a, b) => b.at.localeCompare(a.at)).map((n) => n.id);
+  assert.deepEqual(ids, want);
+  assert.match(run('to', '0a1b2c3d').stdout, /For you\./, 'a bare short reads as claude:<short>');
+  assert.equal(run('to', 'codex').stdout, '');
+  const id = onMain().find((n) => n.text === 'For you.').id;
+  run('reply', id, 'Seen.', '--author', 'claude:0a1b2c3d');
+  const one = run('show', id).stdout.split('\n');
+  assert.match(one[0], new RegExp(`^${id} .* mehrlander/web-tools:docs/APP\\.md  to claude:0a1b2c3d, testing, owner$`));
+  assert.equal(one[1], '  For you.');
+  assert.match(one[2], /^ {2}n[0-9a-z]+ .* claude:0a1b2c3d$/, 'the reply nests under it');
+  assert.notEqual(run('show', 'nzzzzzzzzzzzz').status, 0);
+});

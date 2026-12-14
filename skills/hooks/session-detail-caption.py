@@ -85,6 +85,17 @@ part of the caption, names each of the session's calls that gained an answer
 or a comment since the last prompt; heard() below says how, and why it reads
 the archive's fetched origin/main rather than the checkout.
 
+NOTES ADDRESSED TO THE SESSION. The same read of the archive's notes (one
+`git cat-file --batch` a prompt) also yields the notes whose `to` names this
+session (skills/notes/note.py, READER_FORMS): `claude:<short>` for the first
+eight characters of its local id or of its claude.ai id, or the name of a
+program whose standing session it is (standing_programs(), below). A note it
+wrote itself, or has been shown before, is passed over, and so is one older
+than TO_DAYS, since the seen ids live in the temp state file, which a new
+container starts without. Each note is one line: its id, author and subject,
+and its text cut at TO_CHARS, with the note.py command that prints it whole.
+At most TO_MAX print, then the command that lists the rest.
+
 THE OWNER'S MESSAGES are told by the harness's own test for a person's words.
 A `user` entry whose origin is {"kind": "human"} is a message typed between
 turns. A message sent while the model was working is an `attachment` entry of
@@ -265,6 +276,16 @@ def standing(environ):
         if "_" in declared and declared.split("_", 1)[1] == key and program.get("name"):
             return program
     return None
+
+
+def standing_programs(environ):
+    """The names of every program whose declared `session` is this cloud session."""
+    remote = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
+    key = remote.split("_", 1)[1] if "_" in remote else ""
+    if not key:
+        return []
+    return [str(p["name"]) for p in declarations(environ)
+            if p.get("name") and "_" in str(p.get("session") or "") and str(p["session"]).split("_", 1)[1] == key]
 
 
 def closing(environ):
@@ -673,9 +694,57 @@ def waiting(calls, repos, names, short, releases=None):
 HEARD_EVERY = 120  # seconds between background fetches of the archive
 
 
-def heard(store, short, state, now):
+TO_DAYS = 30     # a note addressed to the session older than this is not shown
+TO_CHARS = 280   # how much of a note's text the line carries
+TO_MAX = 5       # notes shown a prompt
+NOTE_PY = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "notes", "note.py")
+
+
+def addressed(notes, readers, own, state, now):
+    """One line showing the notes whose `to` names any of `readers`, not
+    written by `own` and not shown before, oldest first; or "". The ids shown
+    are kept in the state under "to_seen"."""
+    seen = state.get("to_seen") if isinstance(state.get("to_seen"), list) else []
+    known, fresh = set(seen), []
+    floor = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now - TO_DAYS * 86400))
+    for line in notes.splitlines():
+        if '"to"' not in line:
+            continue
+        try:
+            n = json.loads(line)
+        except ValueError:
+            continue
+        to = n.get("to") if isinstance(n, dict) else None
+        if not isinstance(to, list) or not any(r in readers for r in to):
+            continue
+        nid, author = str(n.get("id") or ""), str(n.get("author") or "")
+        if not nid or nid in known or str(n.get("at") or "") < floor:
+            continue
+        if any(o and (author == f"claude:{o}" or o in author) for o in own):
+            continue
+        known.add(nid)
+        fresh.append(n)
+    if not fresh:
+        return ""
+    state["to_seen"] = (seen + [n["id"] for n in fresh])[-500:]
+    fresh.sort(key=lambda n: str(n.get("at") or ""))
+    cmd = f"python3 {os.path.normpath(NOTE_PY)}"
+    shown = []
+    for n in fresh[:TO_MAX]:
+        text = " ".join(str(n.get("text") or "").split())
+        if len(text) > TO_CHARS:
+            text = text[:TO_CHARS - 1].rstrip() + "…"
+        shown.append(f"{n['id']} from {n.get('author')} about {n.get('about')}: \"{text}\" ({cmd} show {n['id']})")
+    more = len(fresh) - TO_MAX
+    tail = f" {more} more: {cmd} to {readers[0]}." if more > 0 else ""
+    return (f"Notes addressed to you ({', '.join(readers)}) that you have not seen: "
+            + "; ".join(shown) + "." + tail)
+
+
+def heard(store, short, state, now, readers=(), own=()):
     """One line naming this session's calls or doc-releases that gained an answer,
-    decision, or comment since the last prompt, or ""."""
+    decision, or comment since the last prompt, and the notes addressed to the
+    session it has not been shown (addressed(), above), or ""."""
     def git(*args, data=None):
         try:
             return subprocess.run(["git", "-c", "gc.auto=0", "-C", store, *args], input=data, capture_output=True,
@@ -694,8 +763,6 @@ def heard(store, short, state, now):
     mine_calls = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
                   and not p.endswith(".answers.json")]
     mine_rels = [p[len("doc-releases/"):-5] for p in listed if p.startswith(f"doc-releases/{short}-") and p.endswith(".json")]
-    if not mine_calls and not mine_rels:
-        return ""
     answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.startswith("user-calls/") and p.endswith(".answers.jsonl")}
     decisions = {p[len("doc-releases/"):-len(".decisions.jsonl")] for p in listed if p.startswith("doc-releases/") and p.endswith(".decisions.jsonl")}
     want = ([f"origin/main:user-calls/{n}.answers.jsonl" for n in mine_calls if n in answers]
@@ -742,6 +809,10 @@ def heard(store, short, state, now):
             seen[sk] = [a, c]
     state["heard"] = seen
     msgs = []
+    if readers:
+        to_line = addressed(blobs.get("origin/main:notes/notes.jsonl", ""), readers, own, state, now)
+        if to_line:
+            msgs.append(to_line)
     if news:
         msgs.append("Your user calls changed since the last prompt: " + "; ".join(news)
                     + ". Read them with user-call.py answers <id>, which prints the answer and the comments.")
@@ -988,7 +1059,12 @@ def main():
         fetch_main(repos, state, now)
     parts.append(closing(os.environ))
 
-    news = heard(store, session[:8], state, now) if store and event == "UserPromptSubmit" else ""
+    news = ""
+    if store and event == "UserPromptSubmit":
+        cloud = cloud_id(os.environ)
+        own = [session[:8]] + ([cloud[:8]] if cloud else [])
+        readers = [f"claude:{o}" for o in own] + standing_programs(os.environ)
+        news = heard(store, session[:8], state, now, readers, own)
     state["waiting"] = waiting
     save(path, state)
     print(json.dumps({"hookSpecificOutput": {
