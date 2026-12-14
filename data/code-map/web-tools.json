@@ -37,8 +37,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11898,
-   "bytes": 714134,
+   "lines": 11932,
+   "bytes": 716110,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
