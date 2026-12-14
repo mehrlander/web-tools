@@ -4,7 +4,8 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
 
     user-call.py add < call.json [--store D]              write (validates, stamps)
           [--replaces ID[,ID]]                            and close those open calls as Replaced, in one commit
-    user-call.py close <id> <answer> [note] [--store D]   mark it decided
+    user-call.py close <id> <answer> [note] [--by WHO] [--store D]
+                                                          mark it decided; closed.by is WHO, else this session
     user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call
     user-call.py list [session] [--store D]               open user calls, newest first
     user-call.py held [--store D]                         open documentation calls on docs-held branches, by branch
@@ -14,10 +15,14 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
     user-call.py edits --base REF FILE                    the same, from FILE against its text at REF
                                                           (of a list, FILE.json: one edit per entry whose
                                                           text or note changed)
-    user-call.py answered --since T [--json] [--store D]  what happened to calls since T (ISO time), one row per call
-                                                          and kind: its latest answer, its close, or the latest note
-                                                          on it by another than its filer; with the filing session,
-                                                          the inquiry record and its lead, and the call's page
+    user-call.py answered --since T [--json] [--include-unattributed] [--store D]
+                                                          what happened to calls since T (ISO time), one row per call
+                                                          and kind: its latest answer, its close by another than its
+                                                          filer, or the latest note on it by another than its filer;
+                                                          with the filing session, the inquiry record and its lead,
+                                                          and the call's page. A close with no closed.by is left out
+                                                          unless --include-unattributed; what was left out, by
+                                                          reason, goes to stderr (under --json, in "skipped")
     user-call.py link <id> [--store D] [--at REPO@REF]    the address of the call's page, where it is answered
     user-call.py patch <id> [--store D]                   the latest answer's recorded patch, for git apply
     user-call.py review DRAFT FILE --spans [OUT]          the call's edits as line ranges of FILE, E1, E2, ..., the
@@ -2103,6 +2108,22 @@ def record_lead(text):
     return lead.group(1).strip().strip("'\"") if lead else None
 
 
+ASSISTANT_PREFIXES = ("claude/", "codex/", "gemini/", "grok/")
+
+
+def closer():
+    """Who is closing a call, for closed.by: claude:<short id> from this
+    session's id (the form a call's `session` takes), else the current branch
+    when it carries an assistant prefix, as note.py's author does; else None,
+    and the close is unattributed."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    if sid:
+        return "claude:" + sid[:8]
+    r = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True, encoding="utf-8")
+    branch = r.stdout.strip() if r.returncode == 0 else ""
+    return branch if branch.startswith(ASSISTANT_PREFIXES) else None
+
+
 def by_session(author, session):
     """Whether a note's author names the filing session: its short id as a
     word of the author, as in claude:b2664d00 or a branch ending -b2664d00.
@@ -2110,16 +2131,24 @@ def by_session(author, session):
     return bool(session) and session in re.split(r"[^0-9a-z]+", str(author or "").lower())
 
 
-def answered_rows(calls, answer_files, notes, cutoff, record, page, folder="user-calls"):
+def answered_rows(calls, answer_files, notes, cutoff, record, page, folder="user-calls",
+                  unattributed=False, skipped=None):
     """What happened to calls since `cutoff`, newest first, at most one row per
     call and kind, each that kind's latest event:
       answer  the last line of <id>.answers.jsonl, as the page writes it, after the cutoff
-      close   a call no longer open whose close stamp (closed.at, else updated) is after it
+      close   a call no longer open whose close stamp (closed.at, else updated) is
+              after it, closed by someone other than its filer (closed.by); a close
+              with no closed.by only when `unattributed`
       note    a note in the notes store about the call's file, at or after it, by
               someone other than the filing session
     `calls` and `answer_files` map an id to its text; `notes` is the notes
     store's rows; `record(rid)` is an inquiry record's text or None;
-    `page(call, id)` is the call's page."""
+    `page(call, id)` is the call's page. `skipped`, a dict, counts the events
+    left out by reason."""
+    skipped = {} if skipped is None else skipped
+
+    def skip(reason):
+        skipped[reason] = skipped.get(reason, 0) + 1
     def stamp_of(x):
         try:
             return when(x) if x else None
@@ -2163,8 +2192,15 @@ def answered_rows(calls, answer_files, notes, cutoff, record, page, folder="user
         at = stamp_of(raw)
         if at is None or at <= cutoff:
             continue
+        by = closed.get("by") or ""
+        if not by and not unattributed:
+            skip("close-unattributed")
+            continue
+        if by_session(by, c.get("session") or cid.split("-", 1)[0]):
+            skip("close-by-filer")
+            continue
         events.append(("close", cid, at, {"answer": closed.get("answer", c.get("status", "")),
-                                          "note": closed.get("note", ""), "at": raw, "by": ""}))
+                                          "note": closed.get("note", ""), "at": raw, "by": by}))
     tail = re.compile(r":" + re.escape(folder) + r"/([^/]+)\.json$")
     for n in notes or []:
         m = tail.search(str(n.get("about", ""))) if isinstance(n, dict) else None
@@ -2173,6 +2209,7 @@ def answered_rows(calls, answer_files, notes, cutoff, record, page, folder="user
             continue
         cid = m.group(1)
         if by_session(n.get("author"), call_of(cid).get("session") or cid.split("-", 1)[0]):
+            skip("note-by-filer")
             continue
         events.append(("note", cid, at, {"answer": f"votes {n['vote']}" if n.get("vote") in ("up", "down") else "",
                                          "note": n.get("text", ""), "at": n.get("at"), "by": n.get("author", "")}))
@@ -2423,15 +2460,22 @@ def main(argv):
     if cmd == "answered":
         argv, since = flag(argv, "--since")
         as_json = "--json" in argv
+        unattributed = "--include-unattributed" in argv
         try:
             cutoff = when(since or "")
         except ValueError:
             sys.exit("user-call: answered needs --since and an ISO time, as 2026-12-07T00:00:00Z")
         store = Store(at_store)
+        skipped = {}
         rows = answered_rows(store.calls(), store.calls(suffix=".answers.jsonl"), store.notes(), cutoff,
-                             store.record, lambda c, cid: page_link(c, cid, store.path), store.path)
+                             store.record, lambda c, cid: page_link(c, cid, store.path), store.path,
+                             unattributed, skipped)
+        if skipped:
+            print("user-call: left out " + ", ".join(f"{n} {k}" for k, n in sorted(skipped.items()))
+                  + ("" if unattributed or "close-unattributed" not in skipped
+                     else " (--include-unattributed lists closes with no closed.by)"), file=sys.stderr)
         if as_json:
-            print(json.dumps(rows, indent=2, ensure_ascii=False))
+            print(json.dumps({"rows": rows, "skipped": skipped}, indent=2, ensure_ascii=False))
         else:
             print("\n".join(answered_lines(rows)) if rows else f"user-call: no call answered, closed or noted since {since}")
         return
@@ -2481,7 +2525,8 @@ def main(argv):
                 sys.exit(f"user-call: --replaces {rid}: " + ("a call cannot replace itself" if rid == cid
                                                               else "no open call has that id"))
             r.update(status="closed", updated=stamp(),
-                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}"})
+                     closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}",
+                             "by": closer() or f"claude:{c['session']}"})
             closing[f"{rid}.json"] = json.dumps(r, indent=2, ensure_ascii=False) + "\n"
         held = [i for i in same_doc(c, calls, cid) if i not in replaces]
         if held:
@@ -2500,10 +2545,14 @@ def main(argv):
             msg += ", replacing " + ", ".join(n[:-5] for n in closing)
         print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg)[0])
     elif cmd == "close":
+        argv, by = flag(argv, "--by")
         store = Store(at_store)
         c = store.call(argv[2])
-        c.update(status="closed", updated=stamp(),
-                 closed={"at": stamp(), "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""})
+        closed = {"at": stamp(), "answer": argv[3], "note": argv[4] if len(argv) > 4 else ""}
+        who = by or closer()
+        if who:
+            closed["by"] = who
+        c.update(status="closed", updated=stamp(), closed=closed)
         print(store.write(f"{argv[2]}.json", json.dumps(c, indent=2, ensure_ascii=False) + "\n",
                           f"user call {argv[2]}: closed, {argv[3]}"))
     elif cmd == "answers":
