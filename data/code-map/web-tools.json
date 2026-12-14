@@ -37,8 +37,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11925,
-   "bytes": 716003,
+   "lines": 11928,
+   "bytes": 716252,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -629,8 +629,8 @@
    "path": "lib/alpineComponents/tools.js",
    "layer": "component",
    "family": "alpineComponents/tools",
-   "lines": 287,
-   "bytes": 16247,
+   "lines": 340,
+   "bytes": 20446,
    "reads": [
     "docs/tools.csv"
    ]
