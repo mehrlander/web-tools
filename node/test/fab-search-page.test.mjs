@@ -42,8 +42,8 @@ const submit = async (host, q) => {
   await tick(3);
 };
 
-test('a floor view, second on the track, after New', async () => {
-  assert.equal(window.FabParts.floorViews.slice(0, 2).map(v => v.key).join(), 'new,search');
+test('a floor view, on the track right after New, which follows the page pill', async () => {
+  assert.equal(window.FabParts.floorViews.slice(0, 3).map(v => v.key).join(), 'branches,new,search');
 });
 
 test('in the app a query asks the estate repos, and a hit opens above as a New row does', async () => {
