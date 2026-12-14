@@ -37,8 +37,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11898,
-   "bytes": 714134,
+   "lines": 11932,
+   "bytes": 716110,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -350,8 +350,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19699,
-   "bytes": 1357981,
+   "lines": 19722,
+   "bytes": 1359800,
    "reads": [
     "data/checks-reading/explanations.csv",
     "data/code-map/web-tools.json",
@@ -492,8 +492,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3469,
-   "bytes": 248747,
+   "lines": 3547,
+   "bytes": 253667,
    "reads": [
     "lists/finds.json",
     "progress/index.json"
