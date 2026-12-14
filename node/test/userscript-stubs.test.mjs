@@ -173,6 +173,8 @@ test('stubs include @version, versioned @require, and auto-update storage loader
     assert.match(src, /@grant\s+GM\.setValue/, `${stub}: missing @grant GM.setValue`);
     assert.match(src, /@grant\s+GM\.xmlHttpRequest/, `${stub}: missing @grant GM.xmlHttpRequest`);
     assert.match(src, new RegExp(`wt_${lib}_code`), `${stub}: missing storage cache key`);
+    assert.match(src, new RegExp(`wt_${lib}_built`), `${stub}: must guard cached code with build timestamp`);
+    assert.match(src, /@inject-into\s+content/, `${stub}: must declare @inject-into content so Safari Userscripts exposes GM.* APIs`);
     assert.match(src, /gmBridge/, `${stub}: must forward gm bridge into launcher body`);
     assert.match(src, /EvalError|Content Security Policy/, `${stub}: must preserve cached code on page CSP eval block`);
   }
@@ -582,5 +584,114 @@ test('sidebar update banner prompts one-tap wrapper reinstall when real GM bridg
     assert.match(link.getAttribute('href'), /\/userscripts\/launcher\.user\.js\?_=/);
   } finally {
     dom.window.close();
+  }
+});
+
+async function runRealStubInJsdom(html, { url = 'https://example.test/article', gmStore = new Map(), cspEvalBlock = false, fetch = null, autoCheck = false } = {}) {
+  const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
+  const stubSrc = fs.readFileSync(path.join(ROOT, 'userscripts', 'launcher.user.js'), 'utf8');
+  const stubExpr = stubSrc.slice(stubSrc.indexOf('(async () =>')).replace(/;\s*$/, '');
+  const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
+  const { window } = dom;
+  window.CSSStyleSheet = class { replaceSync() {} };
+  window.HTMLElement.prototype.setPointerCapture = () => {};
+  window.Element.prototype.scrollTo = () => {};
+  window.HTMLElement.prototype.scrollTo = () => {};
+  window.requestAnimationFrame = () => 0;
+  window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
+  window.fetch = fetch || (async () => ({ ok: false, status: 404, text: async () => '' }));
+  window.localStorage.setItem('wt_autocheck_updates', autoCheck ? 'true' : 'false');
+
+  const ctx = dom.getInternalVMContext();
+  // Simulate @require running launcher.js before the stub IIFE, with window.GM undefined.
+  vm.runInContext(bodyCode, ctx, { filename: 'launcher.js' });
+
+  const closureGm = {
+    getValue: async k => (gmStore.has(k) ? gmStore.get(k) : null),
+    setValue: async (k, v) => { gmStore.set(k, v); },
+    xmlHttpRequest: () => {},
+  };
+  const fnCtor = cspEvalBlock
+    ? function BlockedFunction() {
+        throw new window.EvalError("Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source of script");
+      }
+    : vm.runInContext('Function', ctx);
+
+  await vm.runInContext(`(GM, Function) => (${stubExpr})`, ctx, { filename: 'launcher.user.js' })(closureGm, fnCtor);
+
+  const host = window.document.getElementById('wt-launcher');
+  const root = host ? host.shadowRoot : null;
+  if (root) {
+    const btn = root.querySelector('.btn');
+    const pd = new window.Event('pointerdown');
+    pd.clientX = 10;
+    pd.clientY = 10;
+    pd.pointerId = 1;
+    btn.dispatchEvent(pd);
+    btn.dispatchEvent(new window.Event('pointerup'));
+  }
+
+  return { dom, window, root };
+}
+
+test('real generated launcher.user.js stub passes closure GM across fresh install, cached eval, and strict CSP', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 25));
+  const realBody = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
+  const currentBuild = realBody.match(STAMP)[1];
+  const gmStore = new Map();
+
+  // 1. Fresh reinstall ignores older stale cache and still syncs Bridge URL from Web Tools app.
+  gmStore.set('wt_launcher_code', 'window.wtLauncher = () => { window.__ranStaleCache = true; };');
+  gmStore.set('wt_launcher_built', '2020-01-01T00:00:00Z');
+  const wtMount = await runRealStubInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+    gmStore,
+  });
+  try {
+    assert.equal(wtMount.window.__ranStaleCache, undefined);
+    wtMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+    wtMount.window.dispatchEvent(new wtMount.window.Event('wt:bridge-url'));
+    await flush();
+    assert.equal(gmStore.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), 'https://lenovo.fixture.ts.net/');
+  } finally {
+    wtMount.dom.window.close();
+  }
+
+  // 2. Newer cached code runs via new Function, still receives real { gm }, reads Bridge URL, and hides .stale.
+  gmStore.set('wt_launcher_code', realBody);
+  gmStore.set('wt_launcher_built', '2099-01-01T00:00:00Z');
+  const offSiteMount = await runRealStubInJsdom('<!doctype html><html><body><p>Article</p></body></html>', {
+    url: 'https://example.test/article',
+    gmStore,
+    autoCheck: true,
+    fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ launcher: { build: currentBuild } }) }),
+  });
+  try {
+    await flush();
+    assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(offSiteMount.root.querySelector('[data-gm-status]').textContent, `Active · ${currentBuild}`);
+    assert.equal(offSiteMount.root.querySelector('.stale').hidden, true);
+  } finally {
+    offSiteMount.dom.window.close();
+  }
+
+  // 3. Strict CSP EvalError preserves cached code and still mounts launcher with real GM.
+  const cspMount = await runRealStubInJsdom(`<!doctype html><html><body>
+    <a id="web-tools-link" href="https://example.test/app/">Web Tools</a>
+    <nav id="view-menu"></nav>
+    <section id="panel-now"><p>Now</p></section>
+  </body></html>`, {
+    url: 'https://lenovo.fixture.ts.net/',
+    gmStore,
+    cspEvalBlock: true,
+  });
+  try {
+    await flush();
+    assert.equal(gmStore.get('wt_launcher_code'), realBody);
+    assert.equal(cspMount.root.querySelector('[data-gm-status]').textContent, `Active · ${currentBuild}`);
+    assert.equal(cspMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+  } finally {
+    cspMount.dom.window.close();
   }
 });
