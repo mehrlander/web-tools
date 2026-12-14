@@ -29,7 +29,8 @@
  ],
  "edge_kinds": {
   "loads": "names the file as a lib path",
-  "mounts": "names the component in x-data"
+  "mounts": "names the component in x-data",
+  "reads": "names a repo data file (files[].reads)"
  },
  "files": [
   {
@@ -37,7 +38,15 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 11898,
-   "bytes": 714134
+   "bytes": 714134,
+   "reads": [
+    "docs/README.md",
+    "docs/formats.csv",
+    "state/activity.json",
+    "state/calls.json",
+    "state/configs.json",
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/alpine-bundle.js",
@@ -51,14 +60,23 @@
    "layer": "component",
    "family": "alpineComponents/app-switch",
    "lines": 170,
-   "bytes": 8636
+   "bytes": 8636,
+   "reads": [
+    "docs/apps.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/branch-brief.js",
    "layer": "component",
    "family": "alpineComponents/branch-brief",
    "lines": 2247,
-   "bytes": 140070
+   "bytes": 140070,
+   "reads": [
+    "data/design/content.csv",
+    "docs/app-routes.csv",
+    "docs/map-tabs.csv",
+    "docs/vocabularies.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/cm-editor.js",
@@ -71,8 +89,11 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 293,
-   "bytes": 20438
+   "lines": 451,
+   "bytes": 31957,
+   "reads": [
+    "data/code-map/web-tools.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/compactions.js",
@@ -100,7 +121,10 @@
    "layer": "component",
    "family": "alpineComponents/config",
    "lines": 841,
-   "bytes": 52315
+   "bytes": 52315,
+   "reads": [
+    "docs/manifest-fields.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/console.js",
@@ -135,14 +159,29 @@
    "layer": "component",
    "family": "alpineComponents/default-bundle",
    "lines": 153,
-   "bytes": 10208
+   "bytes": 10208,
+   "reads": [
+    "docs/CONVERSATION.md",
+    "docs/QUALIFIED-WRITING.md",
+    "skills/default/CONVERSATION.md",
+    "skills/default/QUALIFIED-WRITING.md",
+    "skills/default/SKILL.md",
+    "skills/default/cite-kinds.csv",
+    "skills/documentation/SKILL.md"
+   ]
   },
   {
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
    "lines": 1421,
-   "bytes": 93701
+   "bytes": 93701,
+   "reads": [
+    "docs/docs.csv",
+    "state/activity.json",
+    "state/docs.json",
+    "state/session-menu.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/drag-splitter.js",
@@ -163,14 +202,36 @@
    "layer": "component",
    "family": "alpineComponents/estate",
    "lines": 13661,
-   "bytes": 877222
+   "bytes": 877222,
+   "reads": [
+    "docs/assistant-branches.csv",
+    "state/activity.json",
+    "state/configs.json",
+    "state/session-topics.json",
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
    "lines": 14270,
-   "bytes": 900755
+   "bytes": 900755,
+   "reads": [
+    "docs/app-routes.csv",
+    "docs/components.csv",
+    "docs/docs.csv",
+    "docs/harness.csv",
+    "docs/kits.csv",
+    "docs/portable.csv",
+    "docs/tests-authored.csv",
+    "docs/vocabularies.csv",
+    "lists/finds.json",
+    "lists/questions.json",
+    "state/activity.json",
+    "state/docs.json",
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/file-browser.js",
@@ -226,42 +287,171 @@
    "layer": "component",
    "family": "alpineComponents/inquiries",
    "lines": 1127,
-   "bytes": 72684
+   "bytes": 72684,
+   "reads": [
+    "state/session-topics.json",
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
    "lines": 856,
-   "bytes": 56467
+   "bytes": 56467,
+   "reads": [
+    "state/session-topics.json",
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
    "lines": 3730,
-   "bytes": 238977
+   "bytes": 238977,
+   "reads": [
+    "lists/jot.json",
+    "lists/pin.json",
+    "lists/snag.json",
+    "lists/to-do.json",
+    "state/session-topics.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/local-work.js",
    "layer": "component",
    "family": "alpineComponents/local-work",
    "lines": 183,
-   "bytes": 17893
+   "bytes": 17893,
+   "reads": [
+    "state/local-work.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/looks.js",
    "layer": "component",
    "family": "alpineComponents/looks",
    "lines": 376,
-   "bytes": 25382
+   "bytes": 25382,
+   "reads": [
+    "docs/components.csv",
+    "docs/kits.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 19699,
-   "bytes": 1357981
+   "bytes": 1357981,
+   "reads": [
+    "data/checks-reading/explanations.csv",
+    "data/code-map/web-tools.json",
+    "data/comments/web-tools.json",
+    "data/csv-census.csv",
+    "data/design/scheduled-task-stages.csv",
+    "data/design/scheduled-tasks.csv",
+    "data/design/triggers.csv",
+    "data/doc-growth/web-tools.json",
+    "data/doc-overlap/docs.csv",
+    "data/doc-overlap/matches.csv",
+    "data/tests/latest.json",
+    "data/tests/reach.json",
+    "data/ui-units/codebook.md",
+    "data/ui-units/coded.csv",
+    "data/ui-units/codes.csv",
+    "data/ui-units/dimensions.csv",
+    "data/ui-units/instances.csv",
+    "data/ui-units/parts.csv",
+    "data/ui-units/units.csv",
+    "docs/CONSTELLATION.md",
+    "docs/CONVERSATION.md",
+    "docs/MARKETPLACE.md",
+    "docs/QUALIFIED-WRITING.md",
+    "docs/account-skills.csv",
+    "docs/agents.csv",
+    "docs/aims-goals.csv",
+    "docs/aims-initiatives.csv",
+    "docs/aims-reading.csv",
+    "docs/aims.json",
+    "docs/app-routes.csv",
+    "docs/code-layers.md",
+    "docs/column-primitives.md",
+    "docs/commit-rules.csv",
+    "docs/components.csv",
+    "docs/context-links.csv",
+    "docs/context-sources.csv",
+    "docs/context-topics.csv",
+    "docs/credentials.csv",
+    "docs/csv-census.md",
+    "docs/direct-to-main.csv",
+    "docs/docs.csv",
+    "docs/environment/README.md",
+    "docs/environment/container.md",
+    "docs/environment/lifetimes.json",
+    "docs/environment/testing.md",
+    "docs/estate-span.md",
+    "docs/fab-signals.csv",
+    "docs/fab.md",
+    "docs/favicons/README.md",
+    "docs/figures.csv",
+    "docs/forms/README.md",
+    "docs/glossary/README.md",
+    "docs/glossary/senses.csv",
+    "docs/glossary/stats.csv",
+    "docs/glossary/terms.csv",
+    "docs/harness-limits.csv",
+    "docs/harness-tools.csv",
+    "docs/harness.csv",
+    "docs/hook-events.csv",
+    "docs/house-policies.md",
+    "docs/icon-families.csv",
+    "docs/intents.csv",
+    "docs/kits.csv",
+    "docs/machines.csv",
+    "docs/machines.md",
+    "docs/map-tabs.csv",
+    "docs/outposts.csv",
+    "docs/outposts.md",
+    "docs/portable.csv",
+    "docs/properties.csv",
+    "docs/registries.csv",
+    "docs/registries.md",
+    "docs/routes-kinds.csv",
+    "docs/routes-modes.csv",
+    "docs/routes-paste.csv",
+    "docs/routes-routes.csv",
+    "docs/routes.json",
+    "docs/showing-mechanisms.csv",
+    "docs/showing.md",
+    "docs/subjects.csv",
+    "docs/tests-authored.csv",
+    "docs/tests.csv",
+    "docs/text-fields.csv",
+    "docs/themes.csv",
+    "docs/tools.csv",
+    "docs/upstream-skills.csv",
+    "docs/vocabularies.csv",
+    "docs/writers.csv",
+    "environment/account-skills.csv",
+    "environment/context-sources.csv",
+    "lists/peeves.json",
+    "research/2026-11-22-doc-catalog-codes/catalog-view.json",
+    "research/2026-11-22-doc-catalog-codes/group-files.json",
+    "research/README.md",
+    "sessions/peeves/evidence.csv",
+    "skills/hooks/hooks.json",
+    "skills/manifest.csv",
+    "skills/peeves/peeves.csv",
+    "skills/review-panel/SKILL.md",
+    "state/configs.json",
+    "state/doc-reads.json",
+    "state/local-work.json",
+    "state/scheduled-tasks.json",
+    "state/sessions.json",
+    "state/watch.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/mention.js",
@@ -296,7 +486,11 @@
    "layer": "component",
    "family": "alpineComponents/program",
    "lines": 3469,
-   "bytes": 248747
+   "bytes": 248747,
+   "reads": [
+    "lists/finds.json",
+    "progress/index.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/public-browse.js",
@@ -310,7 +504,11 @@
    "layer": "component",
    "family": "alpineComponents/quick-find",
    "lines": 1388,
-   "bytes": 83238
+   "bytes": 83238,
+   "reads": [
+    "lists/jot.json",
+    "state/activity.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/ref-picker.js",
@@ -345,14 +543,20 @@
    "layer": "component",
    "family": "alpineComponents/search-view",
    "lines": 2181,
-   "bytes": 133476
+   "bytes": 133476,
+   "reads": [
+    "lists/finds.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
    "lines": 4121,
-   "bytes": 253377
+   "bytes": 253377,
+   "reads": [
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/session-repos.js",
@@ -380,14 +584,21 @@
    "layer": "component",
    "family": "alpineComponents/state-view",
    "lines": 2905,
-   "bytes": 176678
+   "bytes": 176678,
+   "reads": [
+    "docs/app-routes.csv",
+    "state/calls.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/tasks.js",
    "layer": "component",
    "family": "alpineComponents/tasks",
    "lines": 214,
-   "bytes": 13587
+   "bytes": 13587,
+   "reads": [
+    "state/configs.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/tending.js",
@@ -408,7 +619,10 @@
    "layer": "component",
    "family": "alpineComponents/tools",
    "lines": 287,
-   "bytes": 16247
+   "bytes": 16247,
+   "reads": [
+    "docs/tools.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/traffic-view.js",
@@ -429,7 +643,10 @@
    "layer": "component",
    "family": "alpineComponents/user-call-form",
    "lines": 3233,
-   "bytes": 237360
+   "bytes": 237360,
+   "reads": [
+    "skills/peeves/peeves.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/viewer.js",
@@ -443,7 +660,10 @@
    "layer": "component",
    "family": "alpineComponents/waiting",
    "lines": 2110,
-   "bytes": 148638
+   "bytes": 148638,
+   "reads": [
+    "state/session-menu.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/xlsx-picker.js",
@@ -520,7 +740,10 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 5251,
-   "bytes": 288474
+   "bytes": 288474,
+   "reads": [
+    "lists/jot.json"
+   ]
   },
   {
    "path": "lib/kits/app-views.js",
@@ -660,14 +883,20 @@
    "layer": "kit",
    "family": "kits/content-*",
    "lines": 162,
-   "bytes": 8297
+   "bytes": 8297,
+   "reads": [
+    "state/content-index.json"
+   ]
   },
   {
    "path": "lib/kits/content-registry.js",
    "layer": "kit",
    "family": "kits/content-*",
    "lines": 111,
-   "bytes": 5351
+   "bytes": 5351,
+   "reads": [
+    "data/design/content.csv"
+   ]
   },
   {
    "path": "lib/kits/crawl-runs.js",
@@ -751,7 +980,10 @@
    "layer": "kit",
    "family": "kits/doc-*",
    "lines": 152,
-   "bytes": 7950
+   "bytes": 7950,
+   "reads": [
+    "skills/file-retrieval/sources.csv"
+   ]
   },
   {
    "path": "lib/kits/doc-growth.js",
@@ -765,7 +997,10 @@
    "layer": "kit",
    "family": "kits/doc-*",
    "lines": 144,
-   "bytes": 6889
+   "bytes": 6889,
+   "reads": [
+    "state/docs.json"
+   ]
   },
   {
    "path": "lib/kits/doc-kinds.js",
@@ -821,7 +1056,13 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 820,
-   "bytes": 45312
+   "bytes": 45312,
+   "reads": [
+    "docs/house-policies.md",
+    "state/files.json",
+    "state/session-topics.json",
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/kits/export.js",
@@ -849,14 +1090,20 @@
    "layer": "kit",
    "family": "kits/file-*",
    "lines": 197,
-   "bytes": 9684
+   "bytes": 9684,
+   "reads": [
+    "state/files.json"
+   ]
   },
   {
    "path": "lib/kits/findings.js",
    "layer": "kit",
    "family": "shared:app",
    "lines": 152,
-   "bytes": 7733
+   "bytes": 7733,
+   "reads": [
+    "lists/snag.json"
+   ]
   },
   {
    "path": "lib/kits/format-id.js",
@@ -982,7 +1229,15 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 475,
-   "bytes": 27410
+   "bytes": 27410,
+   "reads": [
+    "lists/finds.json",
+    "lists/jot.json",
+    "lists/pin.json",
+    "lists/snag.json",
+    "lists/to-do.json",
+    "state/list-names.json"
+   ]
   },
   {
    "path": "lib/kits/load-timing.js",
@@ -1003,7 +1258,11 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 2819,
-   "bytes": 151775
+   "bytes": 151775,
+   "reads": [
+    "state/session-menu.json",
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/kits/mark-pad.js",
@@ -1045,7 +1304,10 @@
    "layer": "kit",
    "family": "kits/md-*",
    "lines": 985,
-   "bytes": 52195
+   "bytes": 52195,
+   "reads": [
+    "docs/commit-rules.csv"
+   ]
   },
   {
    "path": "lib/kits/md-history.js",
@@ -1276,7 +1538,10 @@
    "layer": "kit",
    "family": "kits/repo-*",
    "lines": 236,
-   "bytes": 13555
+   "bytes": 13555,
+   "reads": [
+    "state/activity.json"
+   ]
   },
   {
    "path": "lib/kits/repo-address.js",
@@ -1297,7 +1562,10 @@
    "layer": "kit",
    "family": "kits/repo-*",
    "lines": 120,
-   "bytes": 6639
+   "bytes": 6639,
+   "reads": [
+    "state/configs.json"
+   ]
   },
   {
    "path": "lib/kits/repo-mark.js",
@@ -1311,7 +1579,12 @@
    "layer": "kit",
    "family": "kits/repo-*",
    "lines": 2168,
-   "bytes": 123093
+   "bytes": 123093,
+   "reads": [
+    "state/session-menu.json",
+    "state/session-topics.json",
+    "state/sessions.json"
+   ]
   },
   {
    "path": "lib/kits/report-layout.js",
@@ -1353,7 +1626,11 @@
    "layer": "kit",
    "family": "kits/route-*",
    "lines": 143,
-   "bytes": 7005
+   "bytes": 7005,
+   "reads": [
+    "docs/app-routes.csv",
+    "docs/vocabularies.csv"
+   ]
   },
   {
    "path": "lib/kits/row-menu.js",
@@ -1381,7 +1658,11 @@
    "layer": "kit",
    "family": "kits/session-*",
    "lines": 547,
-   "bytes": 27235
+   "bytes": 27235,
+   "reads": [
+    "state/reply-prints.json",
+    "state/search-reach.json"
+   ]
   },
   {
    "path": "lib/kits/session-marks.js",
@@ -1416,7 +1697,11 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 413,
-   "bytes": 23856
+   "bytes": 23856,
+   "reads": [
+    "state/content-index.json",
+    "state/files.json"
+   ]
   },
   {
    "path": "lib/kits/shortcut-evidence.js",
@@ -1703,7 +1988,11 @@
    "layer": "op",
    "family": "ops",
    "lines": 662,
-   "bytes": 37781
+   "bytes": 37781,
+   "reads": [
+    "state/reply-prints.json",
+    "state/session-menu.json"
+   ]
   },
   {
    "path": "lib/vanilla-bundle.js",

@@ -16,6 +16,11 @@
 // Comment-only lines are dropped first, so a doc example is not an edge. A path
 // computed at runtime is invisible here, as it is to both builds.
 //
+// READS are the repo data files a file names by a literal path (a registry
+// CSV, a state or list JSON, a document it fetches), so the map can show two
+// files bound by the data they share as well as by code. A path assembled at
+// runtime is invisible here too.
+//
 // PAGES are scanned but not drawn: the owner counts source code and how it
 // loads, not the page catalog (2026-12-14). A page's loads still decide which
 // audience a shared kit falls in, so "Page kits" means kits only pages use.
@@ -65,12 +70,14 @@ for (const f of libFiles.filter(f => layerOf(f) === 'component'))
 
 const code = src => src.split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n');
 const PATH_RE = /['"`]((?:kits|alpineComponents|ops)\/[\w.-]+\.js|gh-[\w-]+\.js|[\w-]+-bundle\.js|build\.js|entry\.js)['"`]/g;
+const DATA_RE = /['"`]((?:docs|data|state|lists|environment|inquiries|programs|sessions|user-calls|progress|skills|research)\/[\w./-]+\.(?:csv|json|jsonl|md))['"`]/g;
 const XDATA_RE = /x-data(?:=|['"]\s*,\s*)[`'"]\s*([A-Za-z_$][\w$]*)/g;
 
 const src = new Map(files.map(f => [f, text(f)]));
-const edges = [];
+const edges = [], reads = new Map();
 for (const f of files) {
   const c = code(src.get(f)), seen = new Set();
+  reads.set(f, [...new Set([...c.matchAll(DATA_RE)].map(m => m[1]))].sort());
   const add = (to, kind) => { const k = to + '|' + kind; if (to !== f && !seen.has(k)) { seen.add(k); edges.push({ from: f, to, kind }); } };
   for (const m of c.matchAll(PATH_RE)) if (libSet.has(m[1])) add('lib/' + m[1], 'loads');
   for (const m of c.matchAll(XDATA_RE)) { const to = componentByName.get(m[1]); if (to) add(to, 'mounts'); }
@@ -147,8 +154,9 @@ const payload = {
     { key: 'scaffolding', label: 'Scaffolding', note: 'lib/ root: the loader and boot bundles' },
     { key: 'op', label: 'Ops', note: 'lib/ops/: one function expression' },
   ],
-  edge_kinds: { loads: 'names the file as a lib path', mounts: 'names the component in x-data' },
-  files: shown.map(f => ({ path: f, layer: layerOf(f), family: famOf.get(f), lines: lines(f), bytes: bytes(f) })),
+  edge_kinds: { loads: 'names the file as a lib path', mounts: 'names the component in x-data', reads: 'names a repo data file (files[].reads)' },
+  files: shown.map(f => ({ path: f, layer: layerOf(f), family: famOf.get(f), lines: lines(f), bytes: bytes(f),
+    ...(reads.get(f).length ? { reads: reads.get(f) } : {}) })),
   families: families.filter(F => F.files.some(f => !isPage(f))),
   edges: edges.filter(e => !isPage(e.from)),
 };
