@@ -36,8 +36,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11864,
-   "bytes": 711944
+   "lines": 11894,
+   "bytes": 713882
   },
   {
    "path": "pages/annotate.html",
@@ -589,8 +589,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13660,
-   "bytes": 877009
+   "lines": 13661,
+   "bytes": 877222
   },
   {
    "path": "lib/alpineComponents/fab.js",
@@ -625,7 +625,7 @@
    "layer": "component",
    "family": "alpineComponents/here-view",
    "lines": 933,
-   "bytes": 53346
+   "bytes": 53358
   },
   {
    "path": "lib/alpineComponents/idb-importer.js",
@@ -688,7 +688,7 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 19699,
-   "bytes": 1357975
+   "bytes": 1357981
   },
   {
    "path": "lib/alpineComponents/mention.js",
@@ -722,8 +722,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3273,
-   "bytes": 238583
+   "lines": 3469,
+   "bytes": 248747
   },
   {
    "path": "lib/alpineComponents/public-browse.js",
@@ -824,6 +824,13 @@
    "bytes": 16265
   },
   {
+   "path": "lib/alpineComponents/token-usage.js",
+   "layer": "component",
+   "family": "alpineComponents/token-usage",
+   "lines": 843,
+   "bytes": 53948
+  },
+  {
    "path": "lib/alpineComponents/tools.js",
    "layer": "component",
    "family": "alpineComponents/tools",
@@ -843,13 +850,6 @@
    "family": "alpineComponents/transform-workbench",
    "lines": 2484,
    "bytes": 154443
-  },
-  {
-   "path": "lib/alpineComponents/usage.js",
-   "layer": "component",
-   "family": "alpineComponents/usage",
-   "lines": 843,
-   "bytes": 53903
   },
   {
    "path": "lib/alpineComponents/user-call-form.js",
@@ -911,8 +911,8 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 855,
-   "bytes": 45532
+   "lines": 909,
+   "bytes": 48763
   },
   {
    "path": "lib/gh-fetch.js",
@@ -1412,6 +1412,13 @@
    "bytes": 27410
   },
   {
+   "path": "lib/kits/load-timing.js",
+   "layer": "kit",
+   "family": "shared:app",
+   "lines": 167,
+   "bytes": 8198
+  },
+  {
    "path": "lib/kits/local-work.js",
    "layer": "kit",
    "family": "alpineComponents/local-work",
@@ -1766,7 +1773,7 @@
    "layer": "kit",
    "family": "kits/route-*",
    "lines": 361,
-   "bytes": 18292
+   "bytes": 18298
   },
   {
    "path": "lib/kits/route-join.js",
@@ -1961,15 +1968,15 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 191,
-   "bytes": 9665
+   "lines": 265,
+   "bytes": 13896
   },
   {
    "path": "lib/kits/traffic.js",
    "layer": "kit",
    "family": "kits/traffic-*",
    "lines": 693,
-   "bytes": 35212
+   "bytes": 35222
   },
   {
    "path": "lib/kits/treemap.js",
@@ -2009,7 +2016,7 @@
   {
    "path": "lib/kits/usage-readings.js",
    "layer": "kit",
-   "family": "alpineComponents/usage",
+   "family": "alpineComponents/token-usage",
    "lines": 241,
    "bytes": 12936
   },
@@ -2653,6 +2660,17 @@
    "head": "lib/alpineComponents/tending.js"
   },
   {
+   "key": "alpineComponents/token-usage",
+   "title": "token-usage",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/token-usage.js",
+    "lib/kits/usage-readings.js"
+   ],
+   "head": "lib/alpineComponents/token-usage.js"
+  },
+  {
    "key": "alpineComponents/tools",
    "title": "tools",
    "kind": "household",
@@ -2681,17 +2699,6 @@
     "lib/alpineComponents/transform-workbench.js"
    ],
    "head": "lib/alpineComponents/transform-workbench.js"
-  },
-  {
-   "key": "alpineComponents/usage",
-   "title": "usage",
-   "kind": "household",
-   "layer": "component",
-   "files": [
-    "lib/alpineComponents/usage.js",
-    "lib/kits/usage-readings.js"
-   ],
-   "head": "lib/alpineComponents/usage.js"
   },
   {
    "key": "alpineComponents/user-call-form",
@@ -3675,6 +3682,7 @@
     "lib/kits/held-edits.js",
     "lib/kits/json-explorer.js",
     "lib/kits/last-write.js",
+    "lib/kits/load-timing.js",
     "lib/kits/new-material.js",
     "lib/kits/pill-drag.js",
     "lib/kits/portable-align.js",
@@ -3981,6 +3989,11 @@
   {
    "from": "app/index.html",
    "to": "lib/kits/list-filter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/kits/load-timing.js",
    "kind": "loads"
   },
   {
@@ -4370,12 +4383,12 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/traffic-view.js",
+   "to": "lib/alpineComponents/token-usage.js",
    "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/usage.js",
+   "to": "lib/alpineComponents/traffic-view.js",
    "kind": "mounts"
   },
   {
@@ -5115,7 +5128,17 @@
   },
   {
    "from": "lib/alpineComponents/program.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/program.js",
    "to": "lib/kits/inquiry-records.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/program.js",
+   "to": "lib/kits/linked-swiper.js",
    "kind": "loads"
   },
   {
@@ -5504,6 +5527,26 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/session-usage.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/usage-chart.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/token-usage.js",
+   "to": "lib/kits/usage-readings.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/traffic-view.js",
    "to": "lib/kits/panel-tip.js",
    "kind": "loads"
@@ -5521,26 +5564,6 @@
   {
    "from": "lib/alpineComponents/transform-workbench.js",
    "to": "lib/kits/table-stats.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/usage.js",
-   "to": "lib/kits/session-usage.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/usage.js",
-   "to": "lib/kits/title-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/usage.js",
-   "to": "lib/kits/usage-chart.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/usage.js",
-   "to": "lib/kits/usage-readings.js",
    "kind": "loads"
   },
   {
