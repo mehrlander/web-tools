@@ -1325,3 +1325,39 @@ test('Programs.figureList orders rows by band and nests within children under ho
     ['unconfirmed', 0],
   ]);
 });
+
+// ── Per-path reads kept between opens ───────────────────────────────────────
+// The Sessions program read 77 paths' commits on every open. pathReads keeps
+// them by head sha: at the kept head no path is read, past it only the paths
+// a compare names, and where no compare answers, every path, as before.
+test('Programs.pathReads reads a path again only when the files between two heads touch it', async () => {
+  const kept = new Map();
+  const store = {
+    async getMany(keys) { return new Map(keys.filter(k => kept.has(k)).map(k => [k, kept.get(k)])); },
+    async putMany(entries) { for (const [k, v] of entries) kept.set(k, v); },
+  };
+  let head = 'h1', files = [];
+  const read = [];
+  const run = () => window.Programs.pathReads({
+    key: 'heat:o/r@main', paths: ['docs/a.md', 'lib/', 'pages/x.html'], store,
+    head: async () => head, changed: async () => files,
+    read: async p => { read.push(p); return [{ sha: p + '@' + head }]; },
+  });
+  let got = await run();
+  assert.equal(got.reads, 3, 'a first open reads every path');
+  read.length = 0;
+  got = await run();
+  assert.equal(got.reads, 0, 'at the kept head no path is read');
+  assert.equal(JSON.stringify(got.rows.get('lib/')), JSON.stringify([{ sha: 'lib/@h1' }]));
+  head = 'h2'; files = ['lib/kits/x.js'];
+  got = await run();
+  assert.deepEqual(read, ['lib/'], 'a file under a folder path stales the folder, and nothing else');
+  assert.equal(JSON.stringify(got.rows.get('docs/a.md')), JSON.stringify([{ sha: 'docs/a.md@h1' }]));
+  read.length = 0; head = 'h3'; files = null;
+  got = await run();
+  assert.equal(got.reads, 3, 'a compare that cannot list the files reads every path');
+  read.length = 0;
+  got = await window.Programs.pathReads({ key: 'x', paths: ['a'], store, head: async () => '', changed: async () => [], read: async () => [] });
+  assert.equal(got.reads, 1, 'no head: read, and nothing kept');
+  assert.equal(kept.has('x'), false);
+});
