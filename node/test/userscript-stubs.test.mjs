@@ -173,7 +173,17 @@ test('stubs include @version, versioned @require, and auto-update storage loader
     assert.match(src, /@grant\s+GM\.setValue/, `${stub}: missing @grant GM.setValue`);
     assert.match(src, /@grant\s+GM\.xmlHttpRequest/, `${stub}: missing @grant GM.xmlHttpRequest`);
     assert.match(src, new RegExp(`wt_${lib}_code`), `${stub}: missing storage cache key`);
+    assert.match(src, /gmBridge/, `${stub}: must forward gm bridge into launcher body`);
+    assert.match(src, /EvalError|Content Security Policy/, `${stub}: must preserve cached code on page CSP eval block`);
   }
+});
+
+test('app/index.html wires Bridge rail sync status for Safari Userscripts GM storage', () => {
+  const appHtml = fs.readFileSync(path.join(ROOT, 'app', 'index.html'), 'utf8');
+  assert.match(appHtml, /publishBridgeForUserscript/, 'app/index.html must publish Bridge URL to userscript');
+  assert.match(appHtml, /data-wt-bridge-url/, 'app/index.html must set data-wt-bridge-url attribute');
+  assert.match(appHtml, /data-wt-bridge-synced/, 'app/index.html must read data-wt-bridge-synced confirmation');
+  assert.match(appHtml, /data-bridge-gm-status/, 'app/index.html sidebar rail must show Bridge GM sync status pill');
 });
 
 
@@ -195,7 +205,7 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
   }
 });
 
-function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, xhr = null, prompt = null, alert = null } = {}) {
+function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, xhr = null, passGmArg = false, prompt = null, alert = null } = {}) {
   const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
@@ -207,28 +217,31 @@ function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmSt
   window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
   window.fetch = async () => ({ ok: false, status: 404, text: async () => '' });
   window.localStorage.setItem('wt_autocheck_updates', 'false');
-  if (gmStore || xhr) {
-    window.GM = {
-      getValue: async k => (gmStore && gmStore.has(k) ? gmStore.get(k) : null),
-      setValue: async (k, v) => { if (gmStore) gmStore.set(k, v); },
-    };
-    if (xhr) window.GM.xmlHttpRequest = xhr;
+  const gmObj = (gmStore || xhr) ? {
+    getValue: gmStore ? (async k => (gmStore.has(k) ? gmStore.get(k) : null)) : null,
+    setValue: gmStore ? (async (k, v) => { gmStore.set(k, v); }) : null,
+    xmlHttpRequest: xhr || null,
+  } : null;
+  if (gmObj && !passGmArg) {
+    window.GM = gmObj;
   }
   if (prompt) window.prompt = prompt;
   if (alert) window.alert = alert;
 
   vm.runInContext(bodyCode, dom.getInternalVMContext(), { filename: 'launcher.js' });
-  window.wtLauncher();
+  window.wtLauncher(passGmArg && gmObj ? { gm: gmObj } : {});
 
   const host = window.document.getElementById('wt-launcher');
-  const root = host.shadowRoot;
-  const btn = root.querySelector('.btn');
-  const pd = new window.Event('pointerdown');
-  pd.clientX = 10;
-  pd.clientY = 10;
-  pd.pointerId = 1;
-  btn.dispatchEvent(pd);
-  btn.dispatchEvent(new window.Event('pointerup'));
+  const root = host ? host.shadowRoot : null;
+  if (root) {
+    const btn = root.querySelector('.btn');
+    const pd = new window.Event('pointerdown');
+    pd.clientX = 10;
+    pd.clientY = 10;
+    pd.pointerId = 1;
+    btn.dispatchEvent(pd);
+    btn.dispatchEvent(new window.Event('pointerup'));
+  }
 
   return { dom, window, root };
 }
@@ -443,7 +456,7 @@ test('Shortcuts slide loads userscripts/links.json, preserves same-tab shortcuts
   };
 
   const html = '<!doctype html><html><body><p>Hello world article body.</p></body></html>';
-  const mount1 = mountLauncherInJsdom(html, { url: 'https://antigravity.google.com/', gmStore: sharedGm, xhr: mockXhr });
+  const mount1 = mountLauncherInJsdom(html, { url: 'https://antigravity.google.com/', gmStore: sharedGm, xhr: mockXhr, passGmArg: true });
   try {
     const shortcutsTab = mount1.root.querySelector('.deck-tab[data-slide-id="shortcuts"]');
     assert.ok(shortcutsTab, 'Shortcuts deck tab must exist');
@@ -494,5 +507,57 @@ test('Shortcuts slide loads userscripts/links.json, preserves same-tab shortcuts
     assert.match(errEl.textContent, /Refresh failed \(showing cached\): HTTP 500/);
   } finally {
     mount2.dom.window.close();
+  }
+});
+
+test('Web Tools hub syncs Bridge URL into passed gm bridge without mounting a second FAB, and skips ack without real GM', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const sharedGm = new Map();
+
+  // 1. With real { gm } passed into wtLauncher on Web Tools app origin: yields FAB, syncs attribute -> GM, and confirms back.
+  const wtMount = mountLauncherInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+    gmStore: sharedGm,
+    passGmArg: true,
+  });
+  try {
+    assert.equal(wtMount.window.document.getElementById('wt-launcher'), null, 'must not mount duplicate FAB on Web Tools');
+    let syncedEvents = 0;
+    wtMount.window.addEventListener('wt:bridge-synced', () => { syncedEvents += 1; });
+    wtMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+    wtMount.window.dispatchEvent(new wtMount.window.Event('wt:bridge-url'));
+    await flush();
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(wtMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), 'https://lenovo.fixture.ts.net/');
+    assert.ok(syncedEvents >= 1);
+  } finally {
+    wtMount.dom.window.close();
+  }
+
+  // 2. Without real GM (gm = null and no window.GM): must NOT claim sync confirmation.
+  const noGmMount = mountLauncherInJsdom('<!doctype html><html><body><main>Web Tools</main></body></html>', {
+    url: 'https://mehrlander.github.io/web-tools/app/',
+  });
+  try {
+    noGmMount.window.document.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+    noGmMount.window.dispatchEvent(new noGmMount.window.Event('wt:bridge-url'));
+    await flush();
+    assert.equal(noGmMount.window.document.documentElement.getAttribute('data-wt-bridge-synced'), null);
+  } finally {
+    noGmMount.dom.window.close();
+  }
+
+  // 3. Subsequent off-site page receiving only { gm } (simulating new Function isolation) reads synced Bridge URL.
+  const offSiteMount = mountLauncherInJsdom('<!doctype html><html><body><p>Article</p></body></html>', {
+    url: 'https://example.test/article',
+    gmStore: sharedGm,
+    passGmArg: true,
+  });
+  try {
+    await flush();
+    assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+  } finally {
+    offSiteMount.dom.window.close();
   }
 });
