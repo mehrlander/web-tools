@@ -23,7 +23,7 @@ class InventoryError(Exception):
     pass
 
 
-def git(repository, *args, data=None, allowed=(0,)):
+def git(repository, *args, data=None, allowed=(0,), timeout=120):
     redirects = {'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY',
                  'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CEILING_DIRECTORIES', 'GIT_NAMESPACE',
                  'GIT_PREFIX', 'GIT_SUPER_PREFIX', 'GIT_REPLACE_REF_BASE', 'GIT_EXEC_PATH'}
@@ -35,7 +35,7 @@ def git(repository, *args, data=None, allowed=(0,)):
                       'credential.helper=!' + shlex.quote(gh.replace('\\', '/')) + ' auth git-credential'] if gh else []
     result = subprocess.run([GIT_EXECUTABLE, '--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.longpaths=true',
                              '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', *authentication, '-C', str(repository), *args],
-                            input=data, capture_output=True, env=env, timeout=120)
+                            input=data, capture_output=True, env=env, timeout=timeout)
     if result.returncode not in allowed:
         # Git diagnostics can carry credential-helper details and machine paths.
         raise InventoryError('Git metadata unavailable')
