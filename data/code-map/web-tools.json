@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11922,
-   "bytes": 715620,
+   "lines": 11956,
+   "bytes": 717596,
    "tests": 97,
    "reads": [
     "docs/README.md",
@@ -528,8 +528,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3469,
-   "bytes": 248747,
+   "lines": 3547,
+   "bytes": 253667,
    "tests": 7,
    "reads": [
     "lists/finds.json",
