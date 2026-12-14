@@ -36,8 +36,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11894,
-   "bytes": 713882
+   "lines": 11898,
+   "bytes": 714134
   },
   {
    "path": "lib/alpine-bundle.js",
@@ -484,8 +484,8 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 909,
-   "bytes": 48763
+   "lines": 998,
+   "bytes": 53293
   },
   {
    "path": "lib/gh-fetch.js",
@@ -988,8 +988,8 @@
    "path": "lib/kits/load-timing.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 167,
-   "bytes": 8198
+   "lines": 179,
+   "bytes": 9080
   },
   {
    "path": "lib/kits/local-work.js",
@@ -1541,8 +1541,8 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 265,
-   "bytes": 13896
+   "lines": 268,
+   "bytes": 14101
   },
   {
    "path": "lib/kits/traffic.js",
