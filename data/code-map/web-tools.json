@@ -485,8 +485,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3469,
-   "bytes": 248747,
+   "lines": 3547,
+   "bytes": 253667,
    "reads": [
     "lists/finds.json",
     "progress/index.json"
