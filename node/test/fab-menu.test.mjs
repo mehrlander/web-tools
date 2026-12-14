@@ -331,7 +331,7 @@ test('a re-pointed shell goes home to its own base', async () => {
     'writing the address out a second time is how the two copies part');
 });
 
-test('the opened drawer shows the bottom quick-links dock with Tools, Antigravity, and the AI trio', async () => {
+test('the opened drawer shows the bottom quick-links dock with Tools, Bridge, Antigravity, and labeled AI links', async () => {
   clearPages();
   const d = await mountFab();
   d.toggle();
@@ -340,11 +340,41 @@ test('the opened drawer shows the bottom quick-links dock with Tools, Antigravit
   assert.ok(dock, 'bottom quick-links dock mounts inside the opened drawer');
   const home = dock.querySelector('[data-fab-dock-home]');
   assert.equal(home?.getAttribute('href'), d.homeUrl);
-  for (const url of ['https://antigravity.google.com/', 'https://claude.ai/code', 'https://chatgpt.com/codex', 'https://gemini.google.com']) {
+  assert.ok(home?.querySelector('svg.size-5'), 'Tools link uses larger 20px icon');
+  assert.equal(home?.querySelector('span')?.textContent, 'Tools');
+
+  const bridge = dock.querySelector('[data-fab-dock-bridge]');
+  assert.ok(bridge, 'dock includes Bridge button');
+  assert.equal(bridge.getAttribute('href'), null);
+  assert.equal(bridge.querySelector('svg')?.classList.contains('size-5'), true);
+  assert.equal(bridge.querySelectorAll('span')[1]?.textContent, 'Bridge');
+
+  doc.documentElement.setAttribute('data-wt-bridge-url', 'https://lenovo.fixture.ts.net/');
+  try {
+    window.dispatchEvent(new window.Event('wt:bridge-url'));
+    await tick(2);
+    assert.equal(bridge.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(bridge.classList.contains('opacity-60'), false);
+  } finally {
+    doc.documentElement.removeAttribute('data-wt-bridge-url');
+  }
+
+  const expectedLinks = [
+    ['https://antigravity.google.com/', 'Antigravity'],
+    ['https://claude.ai/code', 'Claude Code'],
+    ['https://chatgpt.com/codex', 'Codex'],
+    ['https://gemini.google.com', 'Gemini'],
+  ];
+  for (const [url, label] of expectedLinks) {
     const link = dock.querySelector(`a[href="${url}"]`);
     assert.ok(link, `dock links to ${url}`);
-    assert.ok(link.querySelector('svg'), `dock link ${url} renders an SVG mark`);
+    const svgEl = link.querySelector('svg');
+    assert.ok(svgEl, `dock link ${url} renders an SVG mark`);
+    assert.equal(svgEl.classList.contains('size-5'), true, `dock link ${label} uses larger size-5 icon`);
+    const spans = link.querySelectorAll('span');
+    assert.equal(spans[spans.length - 1]?.textContent, label, `dock link ${url} displays ${label} label`);
   }
+  assert.ok(dock.querySelector('a[href="https://antigravity.google.com/"] clipPath#fab-ag-clip'), 'Antigravity dock mark uses rainbow arch SVG');
 });
 
 test('running a row calls its run', async () => {

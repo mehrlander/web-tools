@@ -1257,6 +1257,16 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                class="flex items-center gap-2 min-w-0 text-base text-base-content/80 hover:text-primary transition-colors">
               <i class="ph text-base shrink-0" :class="it.icon"></i><span class="truncate" x-text="it.title"></span>
             </a>
+            <a x-show="it.isBridge && bridgeGmSync === 'missing'"
+               href="https://raw.githubusercontent.com/mehrlander/web-tools/main/userscripts/launcher.user.js"
+               target="_blank" rel="noopener"
+               data-bridge-gm-status="missing"
+               data-title-tip="Bridge URL is not yet saved in Safari Userscripts GM storage. Tap to update wt launcher."
+               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Not in GM</a>
+            <span x-show="it.isBridge && bridgeGmSync === 'synced'"
+                  data-bridge-gm-status="synced"
+                  data-title-tip="Bridge URL is saved in Safari Userscripts GM storage for off-site pages."
+                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">GM ✓</span>
             <!-- Doors: further ways into the SAME destination, the board's own
                  idiom. They fit here and they do not fit in an icon cluster,
                  which is the other half of why the rail renders twice. -->
@@ -3090,6 +3100,9 @@ function app(){ return {
   // `links` in its own config (loadRail). Outbound destinations, not views, so
   // they sit at the far end of the header rather than in the nav.
   rail: [],         // resolved [{key, title, icon, url|repo, doors, note}]
+  bridgeUrl: '',    // Bridge URL discovered from the private links board
+  bridgeGmSync: '', // 'synced' | 'missing' | '' (whether Safari Userscripts confirmed GM storage)
+  _bridgeSyncBound: false,
   // Estate members for the sidebar Repos index: every repo declaring
   // estate:true in its own config, grouped/ordered like the Repos grid. Read
   // from the same config cache as appViews (loadEstateSidebar), so it is
@@ -3925,6 +3938,7 @@ function app(){ return {
             if (!it.rail || !it.url || it.kind === 'snippet') continue;
             out.push({
               key: d.repo + ':' + (it.id || it.title),
+              id: it.id || '',
               title: it.title, note: it.note || '',
               accent: a.accent || '',
               // Same fallback links.html uses: an item's own icon wins, a plain
@@ -3934,6 +3948,7 @@ function app(){ return {
               // link, so it routes internally rather than reloading the page.
               repo: it.kind === 'repo' ? it.url : '',
               url: it.kind === 'repo' ? '' : it.url,
+              isBridge: (it.id === 'bridge') || (it.kind !== 'repo' && /^https:\/\/[^/]+\.ts\.net(\/|$)/i.test(it.url || '')),
               doors: (it.doors || []).filter(x => x && x.url),
             });
           }
@@ -3941,6 +3956,40 @@ function app(){ return {
       } catch {}
     }
     this.rail = out;
+    const bridgeItem = out.find(x => x.isBridge && x.url);
+    this.publishBridgeForUserscript(bridgeItem ? bridgeItem.url : '');
+  },
+
+  publishBridgeForUserscript(url){
+    const clean = String(url || '').trim().replace(/\/+$/, '');
+    this.bridgeUrl = clean;
+    const root = document.documentElement;
+    if (!clean) {
+      this.bridgeGmSync = '';
+      root.removeAttribute('data-wt-bridge-url');
+      try { localStorage.removeItem('wt_bridge_url'); } catch {}
+      return;
+    }
+    let target = clean;
+    try {
+      const parsed = new URL(clean);
+      target = parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
+    } catch {}
+    try { localStorage.setItem('wt_bridge_url', target); } catch {}
+    const checkAck = () => {
+      const synced = String(root.getAttribute('data-wt-bridge-synced') || '').trim().replace(/\/+$/, '');
+      this.bridgeGmSync = (synced && synced === clean) ? 'synced' : 'missing';
+    };
+    if (!this._bridgeSyncBound) {
+      this._bridgeSyncBound = true;
+      window.addEventListener('wt:bridge-synced', checkAck);
+      if (typeof MutationObserver === 'function') {
+        new MutationObserver(checkAck).observe(root, { attributes: true, attributeFilter: ['data-wt-bridge-synced'] });
+      }
+    }
+    root.setAttribute('data-wt-bridge-url', target);
+    window.dispatchEvent(new Event('wt:bridge-url'));
+    checkAck();
   },
 
   // The config cache carries no visibility, so the sidebar Repos rows get their

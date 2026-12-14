@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "049fb705da44060ba47adf185997ecb4cf20b8e3",
-    "head_sha": "049fb705da44060ba47adf185997ecb4cf20b8e3",
+    "checkout_sha": "34894985514b988fda5fbc44694c5661e20ebe3c",
+    "head_sha": "34894985514b988fda5fbc44694c5661e20ebe3c",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-14T00:37:06.181Z",
+  "finished_at": "2026-12-14T05:57:52.010Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -14320,7 +14320,8 @@
         "skills/doc-audit/references/shorter.json",
         "skills/hooks/hooks.json",
         "skills/passage-reading/references/skill-prefs-description.json",
-        "userscripts/builds.json"
+        "userscripts/builds.json",
+        "userscripts/links.json"
       ],
       "directories": [],
       "missing": [],
@@ -16332,6 +16333,7 @@
         "userscripts/builds.json",
         "userscripts/launcher.user.js",
         "userscripts/lib/launcher.js",
+        "userscripts/links.json",
         "userscripts/setup.html"
       ],
       "directories": [],
@@ -22593,6 +22595,7 @@
         "userscripts/launcher.user.js",
         "userscripts/lib",
         "userscripts/lib/launcher.js",
+        "userscripts/links.json",
         "userscripts/setup.html"
       ],
       "directories": [
@@ -26115,6 +26118,7 @@
         "userscripts/launcher.user.js",
         "userscripts/lib",
         "userscripts/lib/launcher.js",
+        "userscripts/links.json",
         "userscripts/setup.html"
       ],
       "directories": [
@@ -34980,6 +34984,7 @@
         "userscripts/builds.json",
         "userscripts/launcher.user.js",
         "userscripts/lib/launcher.js",
+        "userscripts/links.json",
         "userscripts/setup.html"
       ],
       "directories": [],
@@ -41157,6 +41162,7 @@
         "userscripts/builds.json",
         "userscripts/launcher.user.js",
         "userscripts/lib/launcher.js",
+        "userscripts/links.json",
         "userscripts/setup.html"
       ],
       "directories": [],
@@ -48067,12 +48073,14 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "app/index.html",
         "bookmarklets/launcher.js",
         "node/repo-root.mjs",
         "node/test/userscript-stubs.test.mjs",
         "userscripts/builds.json",
         "userscripts/launcher.user.js",
-        "userscripts/lib/launcher.js"
+        "userscripts/lib/launcher.js",
+        "userscripts/links.json"
       ],
       "directories": [
         "userscripts"

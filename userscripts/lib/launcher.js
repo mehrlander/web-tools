@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'f9a374a';
-const BUILT = '2026-12-14T00:23:09Z';
+const BUILD = '128db55';
+const BUILT = '2026-12-14T05:33:24Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -61,10 +61,12 @@ const REF = 'main';
 // unlooked-up answer reading as a good one is worse than no verdict, which is
 // the rule the shortcut library already runs on its own build manifest.
 const MANIFEST = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/builds.json`;
+const SHORTCUT_LINKS_URL = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/links.json`;
+const SHORTCUT_LINKS_CACHE_KEY = 'wt_shortcut_links';
 const STAGE = 'https://mehrlander.github.io/web-tools/app/';
 const GZ_MAX = 24 * 1024;
 
-window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {}) => {
+window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm = null } = {}) => {
   if (typeof window === 'undefined' || window.top !== window.self) return;
 
   const ID = 'wt-launcher';
@@ -72,14 +74,23 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   window.__wtLauncherMounting = true;
 
   const BRIDGE_KEY = 'wt_bridge_url';
+  const gmGetFn = (gm && typeof gm.getValue === 'function') ? gm.getValue
+    : ((typeof GM !== 'undefined' && typeof GM.getValue === 'function') ? GM.getValue.bind(GM)
+      : (typeof GM_getValue === 'function' ? k => Promise.resolve(GM_getValue(k)) : null));
+  const gmSetFn = (gm && typeof gm.setValue === 'function') ? gm.setValue
+    : ((typeof GM !== 'undefined' && typeof GM.setValue === 'function') ? GM.setValue.bind(GM)
+      : (typeof GM_setValue === 'function' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null));
+  const gmXhrFn = (gm && typeof gm.xmlHttpRequest === 'function') ? gm.xmlHttpRequest
+    : ((typeof GM !== 'undefined' && typeof GM.xmlHttpRequest === 'function') ? GM.xmlHttpRequest.bind(GM)
+      : (typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : null));
+  const hasRealGm = !!(gmGetFn && gmSetFn);
+
   const readGm = key => {
-    if (typeof GM !== 'undefined' && typeof GM.getValue === 'function') return Promise.resolve(GM.getValue(key));
-    if (typeof GM_getValue === 'function') return Promise.resolve(GM_getValue(key));
+    if (gmGetFn) return Promise.resolve(gmGetFn(key));
     try { return Promise.resolve(localStorage.getItem(key)); } catch { return Promise.resolve(null); }
   };
   const writeGm = (key, val) => {
-    if (typeof GM !== 'undefined' && typeof GM.setValue === 'function') return Promise.resolve(GM.setValue(key, val));
-    if (typeof GM_setValue === 'function') return Promise.resolve(GM_setValue(key, val));
+    if (gmSetFn) return Promise.resolve(gmSetFn(key, val));
     try {
       if (val) localStorage.setItem(key, String(val));
       else localStorage.removeItem(key);
@@ -97,6 +108,24 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     const isLocal = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
     if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) return '';
     return parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
+  };
+  const normalizeShortcutLink = item => {
+    if (!item || typeof item !== 'object') return null;
+    const label = clean(item.label || item.name || '');
+    const url = String(item.url || item.href || '').trim();
+    if (!label || !/^(shortcuts:\/\/|https:\/\/)/i.test(url)) return null;
+    const note = clean(item.note || item.description || '');
+    return note ? { label, note, url } : { label, url };
+  };
+  const parseShortcutLinks = raw => {
+    let parsed = raw;
+    if (typeof raw === 'string') {
+      try { parsed = JSON.parse(raw); } catch { return []; }
+    }
+    const list = Array.isArray(parsed)
+      ? parsed
+      : (parsed && Array.isArray(parsed.links) ? parsed.links : []);
+    return list.map(normalizeShortcutLink).filter(Boolean);
   };
   const detectBridgeOrigin = () => {
     const host = (location.hostname || '').toLowerCase();
@@ -117,6 +146,28 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     if (location.hostname === 'mehrlander.github.io' && location.pathname.startsWith('/web-tools')) return true;
     return false;
   };
+
+  if (isWebToolsOrigin()) {
+    const syncBridgeFromWebTools = async () => {
+      const candidate = normalizeBridgeUrl(document.documentElement.getAttribute('data-wt-bridge-url'));
+      if (!candidate || !hasRealGm) return;
+      await writeGm(BRIDGE_KEY, candidate);
+      const confirmed = normalizeBridgeUrl(await readGm(BRIDGE_KEY));
+      if (confirmed === candidate) {
+        document.documentElement.setAttribute('data-wt-bridge-synced', confirmed);
+        window.dispatchEvent(new Event('wt:bridge-synced'));
+      }
+    };
+    if (!window.__wtBridgeSyncBound) {
+      window.__wtBridgeSyncBound = true;
+      window.addEventListener('wt:bridge-url', () => { syncBridgeFromWebTools().catch(() => {}); });
+      if (typeof MutationObserver === 'function') {
+        new MutationObserver(() => { syncBridgeFromWebTools().catch(() => {}); })
+          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-wt-bridge-url'] });
+      }
+    }
+    syncBridgeFromWebTools().catch(() => {});
+  }
 
   // Detect real Web Tools FAB or scripts in DOM (which cross the Isolated World barrier)
   const realFab = () => document.querySelector('[aria-label="Web-tools panel"], [x-data*="fab"][data-fab-root], [x-data*="fab"].fab-root');
@@ -559,6 +610,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     { id: 'md', label: 'Markdown', ext: 'md', icon: 'note' },
     { id: 'sel', label: 'Selection', ext: 'txt', icon: 'cursor' },
     { id: 'sandbox', label: 'Sandbox', ext: 'json', icon: 'clipboardText' },
+    { id: 'shortcuts', label: 'Shortcuts', ext: 'json', icon: 'play' },
     { id: 'links', label: 'Links', ext: 'md', icon: 'link' },
     { id: 'html', label: 'HTML', ext: 'html', icon: 'code' },
     { id: 'json', label: 'JSON', ext: 'json', icon: 'tree' },
@@ -592,9 +644,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   };
   const setPref = (key, val) => {
     try { localStorage.setItem('wt_' + key, String(val)); } catch {}
-    const setGm = (typeof GM !== 'undefined' && GM.setValue) ? GM.setValue.bind(GM)
-      : (typeof GM_setValue !== 'undefined' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null);
-    if (setGm) setGm('wt_' + key, val).catch(() => {});
+    if (gmSetFn) Promise.resolve(gmSetFn('wt_' + key, val)).catch(() => {});
   };
 
   let nextSandboxUid = 1;
@@ -607,6 +657,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     shadowRoots: [], frames: [], activeFrameIndex: -1,
     fullscreen: false, headMenuOpen: false, autoCheck: getPref('autocheck_updates'),
     bridgeUrl: detectedBridge || '',
+    shortcutLinks: [], shortcutLinksLoaded: false, shortcutLinksBusy: false,
+    shortcutLinksStatus: '', shortcutLinksError: '',
     pastedItems: [], sandboxOpen: false, sandboxView: 'cards', pasteComposerOpen: false,
     snapEngine: 'canvas', snapDataUrl: '', snapBlob: null, snapMeta: '', snapZoom: false, snapBusy: false,
     lastPageCopy: '', lastPageCopyAt: 0,
@@ -2176,6 +2228,35 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
               color: ${mix('var(--wt-bc)', 50)};
               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+    .shortcuts-list { display: flex; flex-direction: column; gap: .375rem; }
+    .shortcut-row {
+      display: flex; align-items: center; gap: .5rem; padding: .5rem .625rem; min-height: 44px;
+      border: 1px solid var(--wt-b300); border-radius: .5rem;
+      background: var(--wt-b100); color: var(--wt-bc); text-decoration: none;
+      transition: background .15s, border-color .15s;
+    }
+    .shortcut-row:hover { background: var(--wt-b200); border-color: ${mix(P, 40)}; }
+    .shortcut-row-icon {
+      flex: none; width: 1.5rem; height: 1.5rem; border-radius: .375rem;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: ${mix(P, 12)}; color: var(--wt-p);
+    }
+    .shortcut-row-icon svg { width: 13px; height: 13px; }
+    .shortcut-row-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: .125rem; }
+    .shortcut-row-label {
+      font: 600 12.5px/1.3 ui-sans-serif, system-ui, sans-serif;
+      color: var(--wt-bc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .shortcut-row-note {
+      font: 400 11px/1.35 ui-sans-serif, system-ui, sans-serif;
+      color: ${mix('var(--wt-bc)', 60)}; word-break: break-word;
+    }
+    .shortcuts-error {
+      margin: 0 0 .5rem; padding: .375rem .5rem; border-radius: .375rem;
+      font: 11px/1.4 ui-sans-serif, system-ui, sans-serif;
+      color: oklch(52% .18 30); background: oklch(55% .18 30 / 10%);
+    }
+
     .text { font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap;
             overflow-wrap: break-word; color: ${mix('var(--wt-bc)', 85)}; }
     .html-code-wrap {
@@ -2249,12 +2330,15 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       flex: none;
       display: flex;
       align-items: center;
-      gap: .375rem;
+      gap: .25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
       border-top: 1px solid var(--wt-b300);
       background: var(--wt-b100);
-      padding: .28rem 5.25rem max(.32rem, env(safe-area-inset-bottom, 0px)) .5rem;
+      padding: .3rem 5rem max(.34rem, env(safe-area-inset-bottom, 0px)) .45rem;
       box-sizing: border-box;
     }
+    .dock::-webkit-scrollbar { display: none; }
     .panel.fullscreen .dock { display: none !important; }
     .dock-pair {
       display: inline-flex;
@@ -2262,20 +2346,20 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       gap: 2px;
       flex: none;
     }
-    .dock-sep { width: 1px; height: 1.15rem; background: var(--wt-b300); flex: none; }
+    .dock-sep { width: 1px; height: 1.45rem; background: var(--wt-b300); flex: none; }
     .dock-trio {
       display: inline-flex;
       align-items: center;
       gap: 2px;
-      min-width: 0;
+      flex: none;
     }
     .dock-link {
       display: inline-flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      padding: .2rem .4rem;
+      gap: 3px;
+      padding: .24rem .32rem;
       border-radius: .45rem;
       border: 1px solid transparent;
       background: transparent;
@@ -2288,7 +2372,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     }
     .dock-link:hover, .dock-link:focus-visible { background: var(--wt-b200); outline: none; }
     .dock-link:focus-visible { border-color: ${mix(P, 55)}; }
-    .dock-link svg { width: 15px; height: 15px; flex: none; display: block; }
+    .dock-link svg { width: 20px; height: 20px; flex: none; display: block; }
     .dock-link span {
       font: 600 9.5px/1 ui-sans-serif, -apple-system, system-ui, sans-serif;
       letter-spacing: .01em;
@@ -2313,14 +2397,14 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     }
     .dock-icon:hover, .dock-icon:focus-visible { background: var(--wt-b200); outline: none; }
     .dock-icon:focus-visible { border-color: ${mix(P, 55)}; }
-    .dock-icon svg { width: 15px; height: 15px; flex: none; display: block; }
+    .dock-icon svg { width: 20px; height: 20px; flex: none; display: block; }
     @media (pointer: coarse) {
-      .dock-link { min-height: 38px; }
+      .dock-link { min-height: 42px; }
       .dock-icon { width: 2.35rem; height: 2.35rem; }
     }
     @media (max-width: 350px) {
       .dock { padding-left: .35rem; padding-right: 4.85rem; gap: .2rem; }
-      .dock-link { padding: .2rem .22rem; }
+      .dock-link { padding: .22rem .24rem; }
       .dock-icon { width: 1.75rem; height: 1.75rem; }
     }
   `);
@@ -2518,11 +2602,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           <button class="deck-tab on" data-slide="0" data-slide-id="md">Markdown</button>
           <button class="deck-tab" data-slide="1" data-slide-id="sel">Selection</button>
           <button class="deck-tab" data-slide="2" data-slide-id="sandbox" hidden>Sandbox</button>
-          <button class="deck-tab" data-slide="3" data-slide-id="links">Links</button>
-          <button class="deck-tab" data-slide="4" data-slide-id="html" data-take-html>HTML</button>
-          <button class="deck-tab" data-slide="5" data-slide-id="json">JSON</button>
-          <button class="deck-tab" data-slide="6" data-slide-id="snap">Image</button>
-          <button class="deck-tab" data-slide="7" data-slide-id="meta">Details</button>
+          <button class="deck-tab" data-slide="3" data-slide-id="shortcuts">Shortcuts</button>
+          <button class="deck-tab" data-slide="4" data-slide-id="links">Links</button>
+          <button class="deck-tab" data-slide="5" data-slide-id="html" data-take-html>HTML</button>
+          <button class="deck-tab" data-slide="6" data-slide-id="json">JSON</button>
+          <button class="deck-tab" data-slide="7" data-slide-id="snap">Image</button>
+          <button class="deck-tab" data-slide="8" data-slide-id="meta">Details</button>
         </div>
       </div>
       <div class="deck-track" tabindex="0">
@@ -2603,8 +2688,22 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 3: Links -->
-        <div class="deck-slide" data-slide-i="3" data-slide-id="links">
+        <!-- Slide 3: Shortcuts -->
+        <div class="deck-slide" data-slide-i="3" data-slide-id="shortcuts">
+          <div class="slide-tools">
+            <div class="slide-tools-inner">
+              <button type="button" class="tool-btn shortcuts-refresh-btn" data-shortcuts-refresh title="Refresh shortcut links from GitHub">${svg(ICON.refresh)}<span>Refresh</span></button>
+              <span class="tool-meta shortcuts-status"></span>
+            </div>
+          </div>
+          <div class="slide-body">
+            <div class="slide-body-inner">
+              <div class="shortcuts-list" data-shortcuts-list></div>
+            </div>
+          </div>
+        </div>
+        <!-- Slide 4: Links -->
+        <div class="deck-slide" data-slide-i="4" data-slide-id="links">
           <div class="slide-tools">
             <div class="slide-tools-inner">
               <button class="tool-btn" data-all>All</button>
@@ -2618,8 +2717,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 4: HTML -->
-        <div class="deck-slide" data-slide-i="4" data-slide-id="html" data-take-html>
+        <!-- Slide 5: HTML -->
+        <div class="deck-slide" data-slide-i="5" data-slide-id="html" data-take-html>
           <div class="slide-tools">
             <div class="slide-tools-inner">
               <span class="tool-meta html-meta"></span>
@@ -2631,16 +2730,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 5: JSON -->
-        <div class="deck-slide" data-slide-i="5" data-slide-id="json">
+        <!-- Slide 6: JSON -->
+        <div class="deck-slide" data-slide-i="6" data-slide-id="json">
           <div class="slide-body">
             <div class="slide-body-inner">
               <div class="text slide-content json-content"></div>
             </div>
           </div>
         </div>
-        <!-- Slide 6: Image -->
-        <div class="deck-slide" data-slide-i="6" data-slide-id="snap">
+        <!-- Slide 7: Image -->
+        <div class="deck-slide" data-slide-i="7" data-slide-id="snap">
           <div class="slide-tools">
             <div class="slide-tools-inner">
               <button type="button" class="icon-btn snap-refresh-btn" aria-label="Retake viewport image" title="Retake viewport image">${svg(ICON.refresh)}</button>
@@ -2663,8 +2762,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             </div>
           </div>
         </div>
-        <!-- Slide 7: Details -->
-        <div class="deck-slide" data-slide-i="7" data-slide-id="meta">
+        <!-- Slide 8: Details -->
+        <div class="deck-slide" data-slide-i="8" data-slide-id="meta">
           <div class="slide-body">
             <div class="slide-body-inner">
               <div class="page-meta">
@@ -2685,6 +2784,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
                   </div>
                   <button type="button" class="meta-pref-btn off" data-edit-bridge>Set</button>
                 </div>
+                <div class="meta-pref-row">
+                  <span class="k">GM STORAGE</span>
+                  <span class="meta-pref-btn ${hasRealGm ? 'on' : 'off'}" data-gm-status>${hasRealGm ? `Active · ${BUILD}` : `Unavailable · ${BUILD}`}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -2698,9 +2801,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         </div>
         <span class="dock-sep" aria-hidden="true"></span>
         <div class="dock-trio" role="group" aria-label="AI tools">
-          <a class="dock-icon" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}</a>
-          <a class="dock-icon" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}</a>
-          <a class="dock-icon" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}</a>
+          <a class="dock-link" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer" aria-label="Claude Code" title="Open Claude Code">${DOCK_MARK.claude}<span>Claude Code</span></a>
+          <a class="dock-link" href="https://chatgpt.com/codex" target="_blank" rel="noopener noreferrer" aria-label="Codex" title="Open Codex">${DOCK_MARK.codex}<span>Codex</span></a>
+          <a class="dock-link" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" aria-label="Gemini" title="Open Gemini">${DOCK_MARK.gemini}<span>Gemini</span></a>
         </div>
       </nav>
       <div class="foot">
@@ -2712,11 +2815,12 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
             <button class="dot on" data-go="0" data-slide-id="md" aria-label="Slide 1: Markdown"></button>
             <button class="dot" data-go="1" data-slide-id="sel" aria-label="Slide 2: Selection"></button>
             <button class="dot" data-go="2" data-slide-id="sandbox" aria-label="Slide 3: Sandbox" hidden></button>
-            <button class="dot" data-go="3" data-slide-id="links" aria-label="Slide 4: Links"></button>
-            <button class="dot" data-go="4" data-slide-id="html" aria-label="Slide 5: HTML"></button>
-            <button class="dot" data-go="5" data-slide-id="json" aria-label="Slide 6: JSON"></button>
-            <button class="dot" data-go="6" data-slide-id="snap" aria-label="Slide 7: Image"></button>
-            <button class="dot" data-go="7" data-slide-id="meta" aria-label="Slide 8: Details"></button>
+            <button class="dot" data-go="3" data-slide-id="shortcuts" aria-label="Slide 4: Shortcuts"></button>
+            <button class="dot" data-go="4" data-slide-id="links" aria-label="Slide 5: Links"></button>
+            <button class="dot" data-go="5" data-slide-id="html" aria-label="Slide 6: HTML"></button>
+            <button class="dot" data-go="6" data-slide-id="json" aria-label="Slide 7: JSON"></button>
+            <button class="dot" data-go="7" data-slide-id="snap" aria-label="Slide 8: Image"></button>
+            <button class="dot" data-go="8" data-slide-id="meta" aria-label="Slide 9: Details"></button>
           </div>
           <span class="size" hidden></span>
         </div>
@@ -2964,8 +3068,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   };
 
   const fetchText = async (url, headers = { Accept: 'application/vnd.github.raw' }) => {
-    const xhr = (typeof GM !== 'undefined' && GM.xmlHttpRequest) ? GM.xmlHttpRequest.bind(GM)
-      : (typeof GM_xmlhttpRequest !== 'undefined' ? GM_xmlhttpRequest : null);
+    const xhr = gmXhrFn;
     if (xhr) {
       return new Promise((resolve, reject) => {
         xhr({
@@ -3009,6 +3112,8 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       }
       case 'sandbox':
         return state.sandboxView === 'json' ? getSandboxJson() : (getHeldPasteText() || getSandboxJson());
+      case 'shortcuts':
+        return JSON.stringify({ links: state.shortcutLinks }, null, 2);
       case 'links': {
         const activeLinks = getActiveLinks();
         const target = state.picked.size
@@ -4137,6 +4242,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       case 'sandbox':
         renderSandbox();
         break;
+      case 'shortcuts':
+        renderShortcutLinks();
+        if (!state.shortcutLinksLoaded && !state.shortcutLinksBusy) loadShortcutLinks(false);
+        break;
       case 'links':
         renderLinks();
         break;
@@ -4307,6 +4416,81 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         <span><i>${esc(text)}</i><u>${esc(href.replace(/^https?:\/\//, ''))}</u></span>
       </button>`).join('') ||
       '<p class="none">No links found.</p>';
+  };
+
+  const renderShortcutLinks = () => {
+    const container = q('[data-shortcuts-list]');
+    const statusEl = q('.shortcuts-status');
+    const refreshBtn = q('[data-shortcuts-refresh]');
+    if (statusEl) {
+      statusEl.textContent = state.shortcutLinksStatus ||
+        (state.shortcutLinksBusy && !state.shortcutLinks.length
+          ? 'Loading…'
+          : `${state.shortcutLinks.length} link${state.shortcutLinks.length === 1 ? '' : 's'}`);
+    }
+    if (refreshBtn) refreshBtn.disabled = !!state.shortcutLinksBusy;
+    if (!container) return;
+
+    const errHtml = state.shortcutLinksError
+      ? `<p class="shortcuts-error">${esc(state.shortcutLinksError)}</p>`
+      : '';
+    if (!state.shortcutLinks.length) {
+      container.innerHTML = errHtml + `<p class="none">${state.shortcutLinksBusy ? 'Loading shortcuts…' : 'No shortcut links available.'}</p>`;
+      return;
+    }
+    container.innerHTML = errHtml + state.shortcutLinks.map(item => {
+      const isShortcut = /^shortcuts:\/\//i.test(item.url);
+      // Same-tab anchors for shortcuts:// prevent Safari from opening a blank tab behind the handoff.
+      const attrs = isShortcut ? '' : ' target="_blank" rel="noopener noreferrer"';
+      const iconSvg = svg(isShortcut ? ICON.play : ICON.out);
+      const noteText = item.note || item.url;
+      return `<a class="shortcut-row" data-shortcut-item href="${esc(item.url)}"${attrs}>` +
+        `<span class="shortcut-row-icon" aria-hidden="true">${iconSvg}</span>` +
+        `<span class="shortcut-row-body"><span class="shortcut-row-label">${esc(item.label)}</span>` +
+        `<span class="shortcut-row-note">${esc(noteText)}</span></span></a>`;
+    }).join('');
+  };
+
+  const loadShortcutLinks = async (force = false) => {
+    if (state.shortcutLinksBusy) return;
+    if (!force && !state.shortcutLinksLoaded) {
+      try {
+        const cachedRaw = await readGm(SHORTCUT_LINKS_CACHE_KEY);
+        const cached = parseShortcutLinks(cachedRaw);
+        if (cached.length) {
+          state.shortcutLinks = cached;
+          state.shortcutLinksStatus = `${cached.length} cached`;
+          renderShortcutLinks();
+        }
+      } catch {}
+    }
+
+    state.shortcutLinksBusy = true;
+    state.shortcutLinksError = '';
+    state.shortcutLinksStatus = state.shortcutLinks.length ? 'Refreshing…' : 'Loading…';
+    renderShortcutLinks();
+
+    try {
+      const raw = await fetchText(SHORTCUT_LINKS_URL + '?_=' + Date.now(), { Accept: 'application/json, */*' });
+      const items = parseShortcutLinks(raw);
+      state.shortcutLinks = items;
+      state.shortcutLinksLoaded = true;
+      state.shortcutLinksError = '';
+      state.shortcutLinksStatus = `${items.length} link${items.length === 1 ? '' : 's'}`;
+      writeGm(SHORTCUT_LINKS_CACHE_KEY, JSON.stringify(items)).catch(() => {});
+    } catch (err) {
+      state.shortcutLinksError = state.shortcutLinks.length
+        ? `Refresh failed (showing cached): ${err.message || 'offline'}`
+        : `Could not load links: ${err.message || 'offline'}`;
+      state.shortcutLinksStatus = state.shortcutLinks.length
+        ? `${state.shortcutLinks.length} cached`
+        : 'Offline';
+    } finally {
+      state.shortcutLinksBusy = false;
+      renderShortcutLinks();
+      const cur = getSlides()[state.slide];
+      if (cur && cur.id === 'shortcuts') refresh();
+    }
   };
 
   // ---- Read Aloud Player & Customizer -------------------------------------
@@ -5676,6 +5860,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     e.stopPropagation();
     promptBridgeUrl();
   });
+  q('[data-shortcuts-refresh]')?.addEventListener('click', e => {
+    e.stopPropagation();
+    loadShortcutLinks(true);
+  });
 
   qa('[data-toggle-autocheck]').forEach(btnEl => {
     btnEl.onclick = e => {
@@ -5795,8 +5983,10 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     const el = q('.stale');
     try {
       const raw = await fetchText(MANIFEST + '?_=' + Date.now(), { Accept: 'application/json, */*' });
-      const current = JSON.parse(raw)?.launcher?.build;
-      if (!current || current === BUILD) {
+      const info = JSON.parse(raw)?.launcher;
+      const current = info?.build;
+      const currentBuilt = info?.built || '';
+      if (!current || (current === BUILD && hasRealGm)) {
         if (el) {
           if (force) {
             const sCount = (state.shadowRoots && state.shadowRoots.length) || 0;
@@ -5817,10 +6007,9 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         return { type: 'current', build: BUILD };
       }
 
-      const setVal = (typeof GM !== 'undefined' && GM.setValue) ? GM.setValue.bind(GM)
-        : (typeof GM_setValue !== 'undefined' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null);
+      const setVal = gmSetFn;
 
-      if (setVal) {
+      if (setVal && current !== BUILD) {
         if (el) {
           el.textContent = `Downloading build ${current}…`;
           el.style.color = 'var(--wt-p)';
@@ -5832,6 +6021,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
           if (freshCode && freshCode.includes('window.wtLauncher')) {
             await setVal('wt_launcher_code', freshCode);
             await setVal('wt_launcher_build', current);
+            if (currentBuilt) await setVal('wt_launcher_built', currentBuilt);
             if (el) {
               el.innerHTML = `Build ${current} downloaded · <a href="#" style="color:inherit;text-decoration:underline">Reload page to apply</a>`;
               el.style.color = 'oklch(60% .18 140)';
@@ -5844,13 +6034,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
       }
 
       const updateUrl = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/launcher.user.js?_=${Date.now()}`;
+      const label = (current && current !== BUILD)
+        ? `Build ${current} available · Tap to update`
+        : 'Wrapper update available · Tap to update';
       if (el) {
-        el.innerHTML = `<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Build ${current} available · Tap to update</a>`;
+        el.innerHTML = `<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${label}</a>`;
         el.style.color = '';
         el.hidden = false;
       }
-      if (headSubSpan) headSubSpan.textContent = `Build ${current} available`;
-      return { type: 'available', build: current, url: updateUrl };
+      if (headSubSpan) headSubSpan.textContent = (current && current !== BUILD) ? `Build ${current} available` : 'Wrapper update available';
+      return { type: 'available', build: current || BUILD, url: updateUrl };
     } catch (err) {
       if (force) {
         if (el) {
