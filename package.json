@@ -131,6 +131,7 @@
     "test:data-view-links": "node node/test/data-view-links.mjs",
     "tests-index": "node node/build/tests-index.mjs",
     "kits-index": "node node/build/kits-index.mjs",
+    "code-map": "node node/build/code-map.mjs",
     "components-index": "node node/build/components-index.mjs",
     "ui-units": "node node/ui-units.mjs",
     "new-material": "node node/new-material.mjs",

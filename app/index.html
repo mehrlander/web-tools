@@ -158,6 +158,13 @@
   // What the app's calls did that is worth reading, filed to
   // web-tools-private's logs/traffic/ (started in init).
   await gh.load('kits/traffic-log.js');
+  // The app is the ledger host: a page it frames (an app view, through
+  // toss-render) hands its calls and load timing up here, so the Traffic
+  // view, the stores and the logs count them (gh-boot.js, "Framed pages").
+  window.__ledgerHost = true;
+  // How long the page and each view took to show, read off gh-boot's
+  // load-timing ledger; traffic-log keeps and files it (kits/load-timing.js).
+  await gh.load('kits/load-timing.js');
   // What kind of browser this is, and the reader's name for it: the Here view,
   // the Traffic pane and the traffic log name a browser the same way.
   await gh.load('kits/browser-kind.js');
@@ -2764,7 +2771,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -3191,7 +3198,7 @@ function app(){ return {
   programItem: '',  // a figure's selected node id on a figure tab
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
-  usageSeen: false, // mount the Usage pane on its first visit, and keep it
+  tokenUsageSeen: false, // mount the Token usage pane on its first visit, and keep it
   renderedSeen: false, // mount the Rendered pane on its first visit, and keep it
   renderedTab: '',  // '' (By page) | 'walkthroughs'
   renderedItem: '', // the open row's target, as pages/<name>.html or view/<key>
@@ -3586,6 +3593,14 @@ function app(){ return {
     // claims.
     window.__trafficWhere = () => this.view;
     window.TrafficLog?.start();
+    // Load timing (kits/load-timing.js): each view switched to is asked for
+    // as its key changes and marked drawn once the browser has painted the
+    // frame after it, which a timeout queued from the frame's callback
+    // follows. The view the page opened on is marked the same way from here,
+    // timed from navigation start.
+    const drawn = (view) => requestAnimationFrame(() => setTimeout(() => window.__loadReady?.(view), 0));
+    drawn(this.view);
+    this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); });
   },
 
   async loadRecent(){
@@ -7234,9 +7249,10 @@ function app(){ return {
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
-    // Usage: where token spending goes across the sessions, an Activity pill.
+    // Token usage: where token spending goes across the sessions, an Activity
+    // pill. ?view=usage, its key until 2026-12-14, opens it (parseUrl).
     // Its five readings are pills inside the pane, with no address.
-    { key: 'usage', open(){ this.goUsage(); } },
+    { key: 'token-usage', open(){ this.goTokenUsage(); } },
     // Rendered: each page or app view with the merged changes that reached it
     // and the walkthroughs that open on it, an Activity pill
     // (lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not
@@ -7431,6 +7447,9 @@ function app(){ return {
     // ?view=looks is the Walkthroughs view's key until 2026-12-04, when its
     // list became the Rendered view's Walkthroughs tab: read as that tab.
     if (p.get('view') === 'looks') { p.set('view', 'rendered'); if (!p.get('tab')) p.set('tab', 'walkthroughs'); }
+    // ?view=usage is the Token usage view's key until 2026-12-14, when the
+    // name went to the token spending it reads: read as token-usage.
+    if (p.get('view') === 'usage') p.set('view', 'token-usage');
     // Local work and Compactions left Activity's row on 2026-12-09 (owner).
     // ?view=compactions opens the Sessions view's Compactions tab, keeping
     // &item= (the open summary). ?view=local, whose first pane was the
@@ -7929,7 +7948,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'token-usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -8006,7 +8025,7 @@ function app(){ return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
@@ -8613,8 +8632,8 @@ function app(){ return {
     try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
   // Usage reads the session store's usage extracts itself, on its first
-  // visit; mounted then and kept (usageSeen), as Compactions is.
-  goUsage(){ this.estateSeen = true; this.usageSeen = true; this.view = 'usage'; this.syncUrl(); },
+  // visit; mounted then and kept (tokenUsageSeen), as Compactions is.
+  goTokenUsage(){ this.estateSeen = true; this.tokenUsageSeen = true; this.view = 'token-usage'; this.syncUrl(); },
   // Rendered reads the merged pull requests and the registry's looks/ folder
   // itself, on its first visit; mounted then and kept (renderedSeen), as
   // Usage is.
