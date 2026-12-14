@@ -37,8 +37,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11898,
-   "bytes": 714134,
+   "lines": 11921,
+   "bytes": 715760,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -132,6 +132,17 @@
    "family": "alpineComponents/console",
    "lines": 251,
    "bytes": 11758
+  },
+  {
+   "path": "lib/alpineComponents/context-lists.js",
+   "layer": "component",
+   "family": "alpineComponents/context-lists",
+   "lines": 163,
+   "bytes": 8887,
+   "reads": [
+    "docs/context-sources.csv",
+    "lists/invocations.json"
+   ]
   },
   {
    "path": "lib/alpineComponents/counter.js",
@@ -2094,6 +2105,16 @@
    "head": "lib/alpineComponents/console.js"
   },
   {
+   "key": "alpineComponents/context-lists",
+   "title": "context-lists",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/context-lists.js"
+   ],
+   "head": "lib/alpineComponents/context-lists.js"
+  },
+  {
    "key": "alpineComponents/counter",
    "title": "counter",
    "kind": "household",
@@ -3040,6 +3061,11 @@
   },
   {
    "from": "app/index.html",
+   "to": "lib/alpineComponents/context-lists.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "app/index.html",
    "to": "lib/alpineComponents/crumb-bar.js",
    "kind": "mounts"
   },
@@ -3516,6 +3542,16 @@
   {
    "from": "lib/alpineComponents/console.js",
    "to": "lib/kits/json-explorer.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/context-lists.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/context-lists.js",
+   "to": "lib/kits/lists.js",
    "kind": "loads"
   },
   {
