@@ -6,7 +6,7 @@ Reference docs that don't belong at the repo root. This index is generated from 
 
 **Reach** (derived by `node/build/docs-reach.mjs`, gated against the registry):
 2 arrive in every session's context, 17 are named by CLAUDE.md,
-30 by a skill, 45 by a page or component. The remaining 52 are
+30 by a skill, 46 by a page or component. The remaining 52 are
 marked *(orphan)* below: nothing points at them except this index.
 
 ## docs/
@@ -98,7 +98,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`credentials.csv`](credentials.csv) — the credentials writers commit with, one row each: its kind, the venue that holds it and whose name its commits carry
 - [`machines.csv`](machines.csv) — the machines work runs on, one row per machine: what each is and what work there reaches
 - [`machines.md`](machines.md) *(measured)* — dated observations about the machines docs/machines.csv lists: what each product needs to keep running, and where unattended work fits
-- [`formats.csv`](formats.csv) *(orphan)* — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
+- [`formats.csv`](formats.csv) — the JSON formats web-tools defines or renders: each one's contract, schema, id key, producer and envelope membership
 - [`apps.csv`](apps.csv) — the owner's apps the app switcher lists, one row per app: its name, its mark and the address of its home
 
 ## docs/envelopes/
@@ -167,6 +167,7 @@ marked *(orphan)* below: nothing points at them except this index.
 - [`content-maturity-ideas.json`](prototypes/content-maturity-ideas.json) *(record, orphan)* — the idea board for a diagram of content maturity: eight ways to draw four levels from Markdown notes to a view in the app, and the staircase selected with three grafts
 - [`fab-front-ideas.json`](prototypes/fab-front-ideas.json) *(record, orphan)* — the idea board for the FAB bottom panel's Front tab: eight ways to give one overview of open calls, Gemini summaries, material to render and the standing sessions that docks well, and a column per source selected with three grafts
 - [`fab-recent-ideas.json`](prototypes/fab-recent-ideas.json) *(record, orphan)* — the idea board for the FAB bottom panel's Recent tab: eight ways to lay out recent work on open pull requests for a wide screen, and an up-next card over a grid selected with three grafts
+- [`gemini-figure-ideas.json`](prototypes/gemini-figure-ideas.json) *(record, orphan)* — the idea board for the Sessions Gemini figure on narrow screens: eight ways to preserve chunking, level bands, and flow above a swipeable detail strip, and Focus + Context selected with two grafts
 - [`md-edit-ideas.json`](prototypes/md-edit-ideas.json) *(record, orphan)* — the idea board for the Markdown section editor: eight concepts drawn over the Intake section of docs/stage.md, and the selection the two built editors came from
 - [`session-repos-ideas.json`](prototypes/session-repos-ideas.json) *(record, orphan)* — the idea board for the Sessions view's Repos tab: eight ways to draw which repos one repo is worked alongside and how heavily
 - [`harness-map-ideas.json`](prototypes/harness-map-ideas.json) *(record, orphan)* — the idea board for the harness picture: eight ways to draw how writers, the credentials they commit with and the machines they run on reach GitHub, and the selection docs/prototypes/harness-map.html builds

@@ -74,6 +74,10 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" crossorigin="anonymous" data-prune-root-has />
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<!-- Alpine and its collapse plugin, which lib/alpine-bundle.js inserts once
+     the bundle has run: fetched from the first byte instead. -->
+<link rel="preload" as="script" href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
+<link rel="preload" as="script" href="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js">
 <script type="module">
   // The pre-build: one same-origin import carries the whole lib/ (the loader,
   // the gh-boot chain, every Alpine component, alpine-bundle) — no per-file
@@ -154,6 +158,13 @@
   // What the app's calls did that is worth reading, filed to
   // web-tools-private's logs/traffic/ (started in init).
   await gh.load('kits/traffic-log.js');
+  // The app is the ledger host: a page it frames (an app view, through
+  // toss-render) hands its calls and load timing up here, so the Traffic
+  // view, the stores and the logs count them (gh-boot.js, "Framed pages").
+  window.__ledgerHost = true;
+  // How long the page and each view took to show, read off gh-boot's
+  // load-timing ledger; traffic-log keeps and files it (kits/load-timing.js).
+  await gh.load('kits/load-timing.js');
   // What kind of browser this is, and the reader's name for it: the Here view,
   // the Traffic pane and the traffic log name a browser the same way.
   await gh.load('kits/browser-kind.js');
@@ -233,6 +244,10 @@
   // The estate's search calls (trees, file-name index, content index, session grep) with one
   // shared cache, behind the sidebar finder and the Search view.
   await gh.load('kits/estate-search.js');
+  // The views' declarations (window.ViewDeclarations is BOOT's): each view's
+  // search prefix, which the sidebar finder reads (kits/app-views.js).
+  await gh.load('kits/view-declarations.js');
+  await gh.load('kits/app-views.js');
   // Pure alignment assessment behind the Distribution/Repos view (window.PortableAlign).
   await gh.load('kits/portable-align.js');
   // Declared staleness checks, evaluated on sight from a repo's own config.
@@ -1249,6 +1264,16 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
                class="flex items-center gap-2 min-w-0 text-base text-base-content/80 hover:text-primary transition-colors">
               <i class="ph text-base shrink-0" :class="it.icon"></i><span class="truncate" x-text="it.title"></span>
             </a>
+            <a x-show="it.isBridge && bridgeGmSync === 'missing'"
+               href="https://raw.githubusercontent.com/mehrlander/web-tools/main/userscripts/launcher.user.js"
+               target="_blank" rel="noopener"
+               data-bridge-gm-status="missing"
+               data-title-tip="Bridge URL is not yet saved in Safari Userscripts GM storage. Tap to update wt launcher."
+               class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-warning/15 text-warning hover:bg-warning/25 transition-colors shrink-0">Not in GM</a>
+            <span x-show="it.isBridge && bridgeGmSync === 'synced'"
+                  data-bridge-gm-status="synced"
+                  data-title-tip="Bridge URL is saved in Safari Userscripts GM storage for off-site pages."
+                  class="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">GM ✓</span>
             <!-- Doors: further ways into the SAME destination, the board's own
                  idiom. They fit here and they do not fit in an icon cluster,
                  which is the other half of why the rail renders twice. -->
@@ -2447,13 +2472,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          Above it, one row of small pills: Documents, the list, and the
          sections that were the Map's Docs group until 2026-12-08 (inquiry
          doc-release-u24wev, phase 3), each drawn by the Map component pinned
-         to them, map({ host: 'docs' }), in a pane that scrolls. -->
+         to them, map({ host: 'docs' }), in a pane that scrolls. Default,
+         second, is its own component, defaultBundle(): the portable default
+         skill's parts beside the selected one. -->
     <div x-show="view==='docs'" data-pane="docs" class="h-full flex flex-col overflow-hidden">
       <template x-if="docsSeen">
         <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
           <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
                role="tablist" aria-label="Docs sections" data-docs-sections data-slot="frame:tabs">
-            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
+            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
               <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
                       class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                       :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
@@ -2467,8 +2494,15 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           <div x-data="waiting({ mode: 'docs' })" class="h-full"></div>
         </div>
       </template>
+      <template x-if="docsDefaultSeen">
+        <div x-show="docsTab === 'default'" class="flex-1 min-h-0 overflow-y-auto" data-docs-default>
+          <div class="px-4 lg:px-6 pt-2 pb-8">
+            <div x-data="defaultBundle()"></div>
+          </div>
+        </div>
+      </template>
       <template x-if="docsSectionSeen">
-        <div x-show="docsTab" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
+        <div x-show="docsTab && docsTab !== 'default'" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
           <div class="mx-auto px-4 lg:px-6 pt-2 pb-8 !max-w-none">
             <div x-data="map({ host: 'docs' })"></div>
           </div>
@@ -2766,6 +2800,10 @@ const DOCS_TABS = ['held', 'documents'];
 // key, so &tab= and the sub-addresses in MAP_CTX_TAB (growthrepo, h, about)
 // read as they did. The list is the view's home and has no section key.
 const DOCS_SECTIONS = ['growth', 'policy', 'themes', 'glossary', 'comments', 'categories'];
+// The Docs view's tabs drawn by a component of their own rather than the Map:
+// Default, the portable default skill as one bundle
+// (lib/alpineComponents/default-bundle.js), its selected part as `item`.
+const DOCS_OWN = ['default'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
 const CALLS_TABS = ['decision', 'merge', 'other'];
@@ -2790,6 +2828,22 @@ const LISTS_TAB = /^[a-z0-9][a-z0-9-]{0,80}$/;
 // writes it back as `tab`. Only on ?view=sessions, since another view's
 // `tab` names that view's tab.
 const sessionTabOf = p => p.get('view') === 'sessions' ? p.get('tab') || p.get('lens') || '' : '';
+// The Sessions Table's grain off an address: `edge` (one row per session and
+// branch pair) or the default. Any other value reads as the default.
+const sessionGrainOf = p => p.get('view') === 'sessions' && p.get('grain') === 'edge' ? 'edge' : '';
+// The Sessions Table's branch grain became the Branches view's Table on
+// 2026-12-13 (inquiry sessions-list-table-0pgckp), so an address that asks
+// Sessions for it, under `tab=`, `lens=` or none, opens that Table instead.
+// Rewrites the params in place; parseUrl and the shell's seeds both read
+// through it, so a cold load and a restore land alike.
+const branchGrainRedirect = p => {
+  if (p.get('view') !== 'sessions' || p.get('grain') !== 'branch') return p;
+  p.set('view', 'branches'); p.set('tab', 'table');
+  p.delete('grain'); p.delete('lens');
+  return p;
+};
+// The Branches view's layout off an address: `table`, or Cards by default.
+const branchesTabOf = p => p.get('view') === 'branches' && p.get('tab') === 'table' ? 'table' : '';
 // The open record (docs/APP.md, Addresses): `&item=` on every view that opens
 // one, read here for the view the address names. `legacy` is the key the view
 // stamped before 2026-12-04 (Branches `detail`, Sessions `session`, Calls
@@ -3053,6 +3107,9 @@ function app(){ return {
   // `links` in its own config (loadRail). Outbound destinations, not views, so
   // they sit at the far end of the header rather than in the nav.
   rail: [],         // resolved [{key, title, icon, url|repo, doors, note}]
+  bridgeUrl: '',    // Bridge URL discovered from the private links board
+  bridgeGmSync: '', // 'synced' | 'missing' | '' (whether Safari Userscripts confirmed GM storage)
+  _bridgeSyncBound: false,
   // Estate members for the sidebar Repos index: every repo declaring
   // estate:true in its own config, grouped/ordered like the Repos grid. Read
   // from the same config cache as appViews (loadEstateSidebar), so it is
@@ -3114,6 +3171,7 @@ function app(){ return {
   // branch,folder, none; '' leaves it to the browser's last choice). Kept
   // apart from Calls' so a call picked in one view does not move the other.
   docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS,
+  docsDefaultSeen: false, docsDefaultItem: '',
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
@@ -3137,9 +3195,10 @@ function app(){ return {
   programBoard: new URLSearchParams(location.search).get('board') || '',
   programPick: new URLSearchParams(location.search).get('pick') || '',
   programArea: '',  // an area's name, picked on a wide pane; '' is every area
+  programItem: '',  // a figure's selected node id on a figure tab
   compactionsSeen: false,
   compactionsItem: '', // the open summary's file name, without .json, once a reader picks one
-  usageSeen: false, // mount the Usage pane on its first visit, and keep it
+  tokenUsageSeen: false, // mount the Token usage pane on its first visit, and keep it
   renderedSeen: false, // mount the Rendered pane on its first visit, and keep it
   renderedTab: '',  // '' (By page) | 'walkthroughs'
   renderedItem: '', // the open row's target, as pages/<name>.html or view/<key>
@@ -3482,6 +3541,7 @@ function app(){ return {
     this.wireTabDrag();
     this.wireAppPaste();
     this.wireAppTypeahead();
+    this.wireViewRefresh();
     this.guardFocusZoom();
     // PRELOAD THE CLIPBOARD KIT, because the header's Paste button cannot
     // afford to fetch it. Reading the clipboard needs the tap's own user
@@ -3533,6 +3593,14 @@ function app(){ return {
     // claims.
     window.__trafficWhere = () => this.view;
     window.TrafficLog?.start();
+    // Load timing (kits/load-timing.js): each view switched to is asked for
+    // as its key changes and marked drawn once the browser has painted the
+    // frame after it, which a timeout queued from the frame's callback
+    // follows. The view the page opened on is marked the same way from here,
+    // timed from navigation start.
+    const drawn = (view) => requestAnimationFrame(() => setTimeout(() => window.__loadReady?.(view), 0));
+    drawn(this.view);
+    this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); });
   },
 
   async loadRecent(){
@@ -3886,6 +3954,7 @@ function app(){ return {
             if (!it.rail || !it.url || it.kind === 'snippet') continue;
             out.push({
               key: d.repo + ':' + (it.id || it.title),
+              id: it.id || '',
               title: it.title, note: it.note || '',
               accent: a.accent || '',
               // Same fallback links.html uses: an item's own icon wins, a plain
@@ -3895,6 +3964,7 @@ function app(){ return {
               // link, so it routes internally rather than reloading the page.
               repo: it.kind === 'repo' ? it.url : '',
               url: it.kind === 'repo' ? '' : it.url,
+              isBridge: (it.id === 'bridge') || (it.kind !== 'repo' && /^https:\/\/[^/]+\.ts\.net(\/|$)/i.test(it.url || '')),
               doors: (it.doors || []).filter(x => x && x.url),
             });
           }
@@ -3902,6 +3972,40 @@ function app(){ return {
       } catch {}
     }
     this.rail = out;
+    const bridgeItem = out.find(x => x.isBridge && x.url);
+    this.publishBridgeForUserscript(bridgeItem ? bridgeItem.url : '');
+  },
+
+  publishBridgeForUserscript(url){
+    const clean = String(url || '').trim().replace(/\/+$/, '');
+    this.bridgeUrl = clean;
+    const root = document.documentElement;
+    if (!clean) {
+      this.bridgeGmSync = '';
+      root.removeAttribute('data-wt-bridge-url');
+      try { localStorage.removeItem('wt_bridge_url'); } catch {}
+      return;
+    }
+    let target = clean;
+    try {
+      const parsed = new URL(clean);
+      target = parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
+    } catch {}
+    try { localStorage.setItem('wt_bridge_url', target); } catch {}
+    const checkAck = () => {
+      const synced = String(root.getAttribute('data-wt-bridge-synced') || '').trim().replace(/\/+$/, '');
+      this.bridgeGmSync = (synced && synced === clean) ? 'synced' : 'missing';
+    };
+    if (!this._bridgeSyncBound) {
+      this._bridgeSyncBound = true;
+      window.addEventListener('wt:bridge-synced', checkAck);
+      if (typeof MutationObserver === 'function') {
+        new MutationObserver(checkAck).observe(root, { attributes: true, attributeFilter: ['data-wt-bridge-synced'] });
+      }
+    }
+    root.setAttribute('data-wt-bridge-url', target);
+    window.dispatchEvent(new Event('wt:bridge-url'));
+    checkAck();
   },
 
   // The config cache carries no visibility, so the sidebar Repos rows get their
@@ -6928,6 +7032,8 @@ function app(){ return {
       stamp(p){ if (this.listsTab && this.listsTab !== LISTS_HOME) p.set('tab', this.listsTab); } },
     { key: 'branches', open(u = {}){
         this.detailSpec = u.item || u.detail || ''; this.deckSpec = u.branches || '';
+        // The layout: `&tab=table` is the Table, anything else the Cards.
+        this.branchesTab = u.tab === 'table' ? 'table' : '';
         this.goBranches();
         // As the Sessions row below does for its swiper: the estate opens the
         // named branches once per load, so a restore asks it to read again.
@@ -6943,6 +7049,8 @@ function app(){ return {
         // The set the deck swipes through, when a link named one (&branches=):
         // kept while the deck is open, so a reload reopens the same set.
         if (this.deckSpec) p.set('branches', this.deckSpec);
+        // The Table layout; Cards, the default, stays out of the address.
+        if (this.branchesTab === 'table') p.set('tab', 'table');
         // The window is a reading parameter, so it travels with the link:
         // without it a shared ?view=branches silently lands the reader on a
         // different slice than the one that was being discussed.
@@ -6956,7 +7064,7 @@ function app(){ return {
         // `lens` is the tab's key before 2026-11-20 (sessionTabOf).
         const tab = u.tab || u.lens || '';
         this.sessionTab = tab;
-        this.sessionGrain = u.grain || '';
+        this.sessionGrain = u.grain === 'edge' ? 'edge' : '';
         // `item` is the open session, but on the Repos tab the tab's repo
         // (sessionOf); `session` is the session's key before 2026-12-04.
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
@@ -7053,14 +7161,16 @@ function app(){ return {
       } },
     // A program is estate-level, so its link stands alone, as Waiting's does:
     // the name, a tab other than its first, and on that first tab the area
-    // its side panel is narrowed to.
+    // its side panel is narrowed to; a figure tab carries its selected node as
+    // &item=.
     { key: 'program', when: u => !!u.program,
-      open(u){ this.goProgram(u.program, u.tab, u.area); },
+      open(u){ this.goProgram(u.program, u.tab, u.area, u.item); },
       ready(){ return !!this.programName; },
       stamp(p){
         p.set('program', this.programName);
         if (this.programTab && this.programTab !== PROGRAM_TABS[0]) p.set('tab', this.programTab);
         else if (this.programArea) p.set('area', this.programArea);
+        if (this.programTab && this.programTab !== PROGRAM_TABS[0] && this.programItem) p.set('item', this.programItem);
         if (this.programPick) p.set('pick', this.programPick);
         else if (this.programBoard) p.set('board', this.programBoard);
       } },
@@ -7095,13 +7205,15 @@ function app(){ return {
     // view as `item`, `session` and the Docs list's `group`; Documents is the
     // documents inventory, its marked document as `doc`. A section from the
     // Map's old Docs group (DOCS_SECTIONS) is `tab` with its own sub-address
-    // keys (MAP_CTX_TAB), and stamps nothing of the list's.
+    // keys (MAP_CTX_TAB), and stamps nothing of the list's. Default
+    // (DOCS_OWN) is `tab` with its selected part as `item`.
     { key: 'docs',
       open(u){
         if (DOCS_SECTIONS.includes(u.tab)) {
           for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
           return this.goDocs(u.tab);
         }
+        if (DOCS_OWN.includes(u.tab)) return this.goDocs(u.tab, { item: u.item || '' });
         this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
                                    picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch, author: u.author || '' } });
       },
@@ -7110,6 +7222,11 @@ function app(){ return {
           p.set('tab', this.docsTab);
           for (const [k, tab] of Object.entries(MAP_CTX_TAB))
             if (tab === this.docsTab && this.mapCtx[k]) p.set(k, this.mapCtx[k]);
+          return;
+        }
+        if (DOCS_OWN.includes(this.docsTab)) {
+          p.set('tab', this.docsTab);
+          if (this.docsDefaultItem) p.set('item', this.docsDefaultItem);
           return;
         }
         if (this.docsGroup) p.set('group', this.docsGroup);
@@ -7132,9 +7249,10 @@ function app(){ return {
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
     { key: 'traffic', open(){ this.goTraffic(); } },
-    // Usage: where token spending goes across the sessions, an Activity pill.
+    // Token usage: where token spending goes across the sessions, an Activity
+    // pill. ?view=usage, its key until 2026-12-14, opens it (parseUrl).
     // Its five readings are pills inside the pane, with no address.
-    { key: 'usage', open(){ this.goUsage(); } },
+    { key: 'token-usage', open(){ this.goTokenUsage(); } },
     // Rendered: each page or app view with the merged changes that reached it
     // and the walkthroughs that open on it, an Activity pill
     // (lib/alpineComponents/looks.js). `tab` is its Walkthroughs tab when not
@@ -7329,12 +7447,16 @@ function app(){ return {
     // ?view=looks is the Walkthroughs view's key until 2026-12-04, when its
     // list became the Rendered view's Walkthroughs tab: read as that tab.
     if (p.get('view') === 'looks') { p.set('view', 'rendered'); if (!p.get('tab')) p.set('tab', 'walkthroughs'); }
+    // ?view=usage is the Token usage view's key until 2026-12-14, when the
+    // name went to the token spending it reads: read as token-usage.
+    if (p.get('view') === 'usage') p.set('view', 'token-usage');
     // Local work and Compactions left Activity's row on 2026-12-09 (owner).
     // ?view=compactions opens the Sessions view's Compactions tab, keeping
     // &item= (the open summary). ?view=local, whose first pane was the
     // checkouts, opens the Map's Checkouts tab; its conversations are the
     // Sessions view's Local tab (?view=sessions&tab=local).
     if (p.get('view') === 'compactions') { p.set('view', 'sessions'); p.set('tab', 'compactions'); }
+    branchGrainRedirect(p);
     if (p.get('view') === 'local') { p.set('view', 'map'); p.set('tab', 'checkouts'); }
     // Documentation left Calls and the Map for the Docs view on 2026-12-06.
     // Calls' Docs tab (&tab=docs, or a Docs list grouping such as
@@ -7407,6 +7529,10 @@ function app(){ return {
     // switch mints (which starts from an empty base, where ?use= must not
     // survive but this must, or a ref switch would silently reframe the page).
     if (!this.headerOn) p.set('header', '0'); else p.delete('header');
+    // The FAB's standing footer reads ?footer=0 once, at load (fab.js,
+    // fabFooterOn), so it travels as the header's flag does: kept while this
+    // visit's address says so, and carried across the ref switch's empty base.
+    if (new URLSearchParams(location.search).get('footer') === '0') p.set('footer', '0'); else p.delete('footer');
     if (this.sidebarStart && (this.sidebarStart === '1') !== this.defaultSidebarOpen)
       p.set('sidebar', this.sidebarStart);
     else p.delete('sidebar');
@@ -7472,9 +7598,15 @@ function app(){ return {
   //
   // Defaults stay OUT of the address (see the stamp below), so a plain
   // ?view=sessions link keeps meaning what it has always meant.
-  sessionTab: sessionTabOf(new URLSearchParams(location.search)),
-  sessionGrain: new URLSearchParams(location.search).get('grain') || '',
+  sessionTab: sessionTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
+  sessionGrain: sessionGrainOf(new URLSearchParams(location.search)),
   sessionReposItem: (p => sessionTabOf(p) === 'repos' ? p.get('item') || '' : '')(new URLSearchParams(location.search)),
+  // The Branches view's layout, held here for the reason sessionTab is.
+  branchesTab: branchesTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
+  goBranchesTab(tab){
+    this.branchesTab = tab === 'table' ? 'table' : '';
+    this.syncUrl();
+  },
   // The Repos tab picked a repo. Browsing (a list tap, a swipe, a step)
   // updates the address in place, so Back leaves the tab in one step;
   // following a link (a companion tapped in the orbit) adds an entry, so Back
@@ -7816,7 +7948,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'token-usage', 'state', 'traffic'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7893,7 +8025,7 @@ function app(){ return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'usage', 'state', 'traffic', 'tending'],
+      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'state', 'traffic', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
@@ -8117,11 +8249,18 @@ function app(){ return {
   // (the Docs list's grouping) as goWaiting takes them.
   //
   // A tab in DOCS_SECTIONS opens that section instead of the list (the Map's
-  // Docs group, moved 2026-12-08), and any other tab given opens the list;
+  // Docs group, moved 2026-12-08), a tab in DOCS_OWN opens its own pane
+  // with opts.item as its selection, and any other tab given opens the list;
   // no tab, as the nav's call, keeps the section or list in view.
   goDocs(tab, opts = {}){
     if (DOCS_SECTIONS.includes(tab)) {
       this.docsTab = tab; this.docsSectionSeen = true;
+      this.docsSeen = true; this.view = 'docs'; this.syncUrl();
+      return;
+    }
+    if (DOCS_OWN.includes(tab)) {
+      this.docsTab = tab; this.docsDefaultSeen = true;
+      if (opts.item !== undefined) this.docsDefaultItem = opts.item;
       this.docsSeen = true; this.view = 'docs'; this.syncUrl();
       return;
     }
@@ -8493,8 +8632,8 @@ function app(){ return {
     try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
   // Usage reads the session store's usage extracts itself, on its first
-  // visit; mounted then and kept (usageSeen), as Compactions is.
-  goUsage(){ this.estateSeen = true; this.usageSeen = true; this.view = 'usage'; this.syncUrl(); },
+  // visit; mounted then and kept (tokenUsageSeen), as Compactions is.
+  goTokenUsage(){ this.estateSeen = true; this.tokenUsageSeen = true; this.view = 'token-usage'; this.syncUrl(); },
   // Rendered reads the merged pull requests and the registry's looks/ folder
   // itself, on its first visit; mounted then and kept (renderedSeen), as
   // Usage is.
@@ -8531,7 +8670,7 @@ function app(){ return {
   // the switcher keeps it, costs nothing. An area is one program's, so only
   // an address that names it keeps one.
   // The open board stays while the program does and goes with it.
-  goProgram(name, tab, area){
+  goProgram(name, tab, area, item){
     const n = String(name || '').trim();
     if (!n) return this.goMap('programs');
     if (this.programName && n !== this.programName) { this.programBoard = ''; this.programPick = ''; }
@@ -8539,6 +8678,7 @@ function app(){ return {
     tab = programTabOf(tab);
     this.programTab = programTabOk(tab) && tab !== PROGRAM_TABS[0] ? tab : '';
     this.programArea = !this.programTab && area ? String(area) : '';
+    this.programItem = this.programTab && item ? String(item) : '';
     this.programSeen = true; this.view = 'program'; this.syncUrl();
   },
   // The board takeover opened or closed (program.js, openBoard): stamped while
@@ -8549,14 +8689,25 @@ function app(){ return {
     this.syncUrl();
   },
   // A tab tap from inside program(): stamped, so back and forward walk the
-  // tabs. A tab leaves the picked area behind, as the address does.
-  goProgramTab(tab){
+  // tabs. A tab leaves the picked area and figure selection behind, as the address does.
+  goProgramTab(tab, item = ''){
     tab = programTabOf(tab);
     if (!programTabOk(tab)) return;
     const next = tab === PROGRAM_TABS[0] ? '' : tab;
-    if (next !== this.programTab) this.programArea = '';
+    if (next !== this.programTab) { this.programArea = ''; this.programItem = next && item ? String(item) : ''; }
     this.programTab = next;
     this.syncUrl();
+  },
+  // A figure's selected node follows in place without adding a history entry,
+  // matching how other linked-swiper views stamp &item=.
+  setProgramItem(item = ''){
+    const next = String(item || '');
+    if (next === this.programItem) return;
+    this.programItem = next;
+    if (this.view !== 'program') return;
+    const restoring = this._restoring;
+    this._restoring = true;
+    try { this.syncUrl(); } finally { this._restoring = restoring; }
   },
   // An area picked on the Areas tab, or '' for every area: stamped, so Back
   // clears it.
@@ -9460,6 +9611,32 @@ function app(){ return {
     } catch {}
   },
 
+  // THE VIEW'S REFRESH, declared (kits/view-declarations.js). The registry
+  // reads which view is on screen from here, the views whose crawl caches the
+  // shell keeps (VIEW_CACHES) declare a re-read of them, and Ctrl or Cmd+R
+  // runs the on-screen view's re-read: a second press within 1.5 s, or Shift
+  // with it, is left to the browser, and a view with no re-read declared never
+  // takes the key. The re-read is confirmCache, one listing of state/ and a
+  // read of any file that moved; the crawl that may write stays a named
+  // control (State's Refresh), never this key. Inquiry refresh-shortcut-k8qopw.
+  wireViewRefresh(){
+    const D = window.ViewDeclarations;
+    if (!D) return;
+    D.current = () => this.view;
+    for (const [view, keys] of Object.entries(this.VIEW_CACHES)) {
+      D.declare(view, { refresh: [{
+        label: 'Re-read the ' + keys.map(k => this.CHECK_LABEL[k] || k).join(', ') + ' cache' + (keys.length > 1 ? 's' : ''),
+        kind: 're-read',
+        run: () => Promise.all(keys.map(k => this.confirmCache(k))),
+        last: () => Math.min(...keys.map(k => this.cacheCheck[k]?.at || 0)),
+      }] });
+    }
+    window.addEventListener('keydown', (e) => {
+      if (window.swipeDeck?.stack?.length || document.querySelector('dialog[open]')) return;
+      D.onKey(e);
+    });
+  },
+
   wireAppTypeahead(){
     window.addEventListener('keydown', (e) => {
       // CTRL OR CMD+F OPENS THE VIEW'S OWN FILTER, where the view has one:
@@ -9683,11 +9860,32 @@ function app(){ return {
   // address that names the app itself is the one answer nobody pasting it wants.
   // The address's `?query` tail rides along as that view's query, which is what
   // carries a deep link like ?data=<table> through to the framed page.
+  // A JSON document of a format in docs/formats.csv opens in that format's
+  // page, framed here, the way pages/open.html sends it (kits/format-id.js).
+  // Any failure returns false, and the address opens as a file.
+  async openFormat(addr){
+    try {
+      if (!window.FormatId) await window.gh.load('kits/format-id.js');
+      const use = new URLSearchParams(location.search).get('use') || 'main';
+      const read = (repo, ref, path) => new window.GH({ token: window.TOKEN, repo, ref }).get(path).then(f => f.text);
+      const [text, registry] = await Promise.all([
+        read(addr.repo, addr.ref || 'main', addr.path),
+        read(this.DEFAULT_REPO, use, 'docs/formats.csv'),
+      ]);
+      const hit = window.FormatId.pick(JSON.parse(text), window.Csv.rows(registry));
+      const t = hit && window.FormatId.target(hit.row, window.RepoAddress.fmt(addr));
+      if (!t) return false;
+      const url = new URL('../' + t, location.href);
+      if (use !== 'main') url.searchParams.set('use', use);
+      return await this.openLinkRoute(this.linkRoute(url.href, 'paste'));
+    } catch (e) { return false; }
+  },
   async openAddress(addr){
     await this.appViewsReady;
     const key = addr.repo + (addr.ref ? '@' + addr.ref : '') + ':' + addr.path;
     const v = this.appViews.find(x => x.key === key);
     if (v) { this.goAppView(addr.query ? { ...v, query: addr.query } : v); return true; }
+    if (/\.(json|surface)$/.test(addr.path) && await this.openFormat(addr)) return true;
     await this.ensureBrowser(addr.repo, addr.ref || undefined);
     if (Alpine.store('browser').repo !== addr.repo) return false;
     this.openFile(addr.path);

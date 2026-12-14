@@ -72,8 +72,8 @@ test('the strip is data, and every tab in it has a pane', async () => {
   // Joined rather than deep-compared: Alpine hands back a reactive Proxy, and
   // deepEqual checks the prototype before it checks the contents.
   const keys = [...d.TABS].map(t => t.key);
-  assert.equal(keys.join(','), 'about,render,inspect,traffic,text',
-    'About combines page information and notes; the remaining tabs describe delivery and text');
+  assert.equal(keys.join(','), 'render,inspect,traffic,text',
+    'Render leads, with About this page under its guide; the remaining tabs describe delivery and text');
 
   // The pane list lives in the template, so read it from the source the
   // component was built from rather than from a second list here.
@@ -104,7 +104,7 @@ test('About reads the page’s about live, skips one not on screen, and steps as
   page.getClientRects = () => [{}];
   try {
     const d = await mountFab();
-    assert.equal(d.activeTab, 'about', 'the drawer opens on About');
+    assert.equal(d.activeTab, 'render', 'the drawer opens on Render');
     d.detect();
     assert.equal(d.pageAbout.title, 'Tab one', 'a component not on screen says nothing about this page');
     Alpine.$data(page).tab = 'two';
