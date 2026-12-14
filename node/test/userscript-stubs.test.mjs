@@ -157,6 +157,9 @@ test('launcher body includes the swipe deck and artifact definitions, and no err
   assert.match(text, /https:\/\/claude\.ai\/code/, 'launcher quick-links dock must link Claude Code');
   assert.match(text, /https:\/\/chatgpt\.com\/codex/, 'launcher quick-links dock must link Codex');
   assert.match(text, /https:\/\/gemini\.google\.com/, 'launcher quick-links dock must link Gemini');
+  assert.match(text, /data-slide-id="shortcuts"/, 'launcher must provide a Shortcuts slide');
+  assert.match(text, /userscripts\/links\.json/, 'launcher Shortcuts slide must read userscripts/links.json');
+  assert.match(text, /wt_shortcut_links/, 'launcher Shortcuts slide must cache links in GM storage');
 });
 
 test('stubs include @version, versioned @require, and auto-update storage loader', () => {
@@ -192,7 +195,7 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
   }
 });
 
-function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, prompt = null, alert = null } = {}) {
+function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, xhr = null, prompt = null, alert = null } = {}) {
   const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
@@ -204,11 +207,12 @@ function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmSt
   window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
   window.fetch = async () => ({ ok: false, status: 404, text: async () => '' });
   window.localStorage.setItem('wt_autocheck_updates', 'false');
-  if (gmStore) {
+  if (gmStore || xhr) {
     window.GM = {
-      getValue: async k => (gmStore.has(k) ? gmStore.get(k) : null),
-      setValue: async (k, v) => { gmStore.set(k, v); },
+      getValue: async k => (gmStore && gmStore.has(k) ? gmStore.get(k) : null),
+      setValue: async (k, v) => { if (gmStore) gmStore.set(k, v); },
     };
+    if (xhr) window.GM.xmlHttpRequest = xhr;
   }
   if (prompt) window.prompt = prompt;
   if (alert) window.alert = alert;
@@ -393,5 +397,102 @@ test('Bridge dock link auto-registers from .ts.net Bridge DOM, rejects spoofing,
     assert.equal(editBtn.textContent, 'Edit');
   } finally {
     pubMount.dom.window.close();
+  }
+});
+
+test('Shortcuts slide loads userscripts/links.json, preserves same-tab shortcuts:// links, refreshes, and falls back to GM cache', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const linksPath = path.join(ROOT, 'userscripts', 'links.json');
+  assert.ok(fs.existsSync(linksPath), 'userscripts/links.json must exist');
+  const committed = JSON.parse(fs.readFileSync(linksPath, 'utf8'));
+  assert.ok(Array.isArray(committed.links) && committed.links.length >= 1, 'userscripts/links.json must have at least one link');
+  for (const item of committed.links) {
+    assert.ok(typeof item.label === 'string' && item.label.trim(), 'each link in links.json must have a non-empty label');
+    assert.match(String(item.url || ''), /^(shortcuts:\/\/|https:\/\/)/i, `invalid URL scheme in links.json: ${item.url}`);
+  }
+
+  const sharedGm = new Map();
+  let mode = 'initial';
+  let fetches = 0;
+  const mockXhr = req => {
+    if (!req.url.includes('/userscripts/links.json')) {
+      req.onload({ status: 404, responseText: '' });
+      return;
+    }
+    fetches += 1;
+    if (mode === 'fail') {
+      req.onload({ status: 500, responseText: 'upstream error' });
+      return;
+    }
+    const baseLinks = committed.links.slice();
+    if (mode === 'refreshed') {
+      baseLinks.push({
+        label: 'Added Later',
+        note: 'Freshly committed shortcut',
+        url: 'shortcuts://run-shortcut?name=Added-Later',
+      });
+    }
+    const payload = {
+      links: [
+        ...baseLinks,
+        { label: 'Web Tools Home', note: 'HTTPS link', url: 'https://mehrlander.github.io/web-tools/' },
+        { label: 'Blocked XSS', note: 'Must be filtered', url: 'javascript:alert(1)' },
+      ],
+    };
+    req.onload({ status: 200, responseText: JSON.stringify(payload) });
+  };
+
+  const html = '<!doctype html><html><body><p>Hello world article body.</p></body></html>';
+  const mount1 = mountLauncherInJsdom(html, { url: 'https://antigravity.google.com/', gmStore: sharedGm, xhr: mockXhr });
+  try {
+    const shortcutsTab = mount1.root.querySelector('.deck-tab[data-slide-id="shortcuts"]');
+    assert.ok(shortcutsTab, 'Shortcuts deck tab must exist');
+    shortcutsTab.click();
+    await flush();
+    await flush();
+
+    assert.equal(fetches, 1);
+    const items1 = Array.from(mount1.root.querySelectorAll('[data-shortcut-item]'));
+    assert.equal(items1.length, committed.links.length + 1);
+    assert.equal(items1.some(a => a.textContent.includes('Blocked XSS')), false, 'javascript: links must be rejected');
+
+    for (const a of items1) {
+      const href = a.getAttribute('href');
+      if (/^shortcuts:\/\//i.test(href)) {
+        assert.equal(a.getAttribute('target'), null, `shortcuts:// anchor ${href} must omit target so Safari does not leave a blank tab`);
+      } else {
+        assert.equal(a.getAttribute('target'), '_blank', `https:// anchor ${href} should open in a new tab`);
+      }
+    }
+
+    const cached = JSON.parse(sharedGm.get('wt_shortcut_links'));
+    assert.equal(cached.length, committed.links.length + 1);
+
+    mode = 'refreshed';
+    mount1.root.querySelector('[data-shortcuts-refresh]').click();
+    await flush();
+    await flush();
+    assert.equal(fetches, 2);
+    const items2 = Array.from(mount1.root.querySelectorAll('[data-shortcut-item]'));
+    assert.equal(items2.length, committed.links.length + 2);
+    assert.ok(items2.some(a => a.textContent.includes('Added Later')));
+  } finally {
+    mount1.dom.window.close();
+  }
+
+  mode = 'fail';
+  const mount2 = mountLauncherInJsdom(html, { url: 'https://antigravity.google.com/', gmStore: sharedGm, xhr: mockXhr });
+  try {
+    mount2.root.querySelector('.deck-tab[data-slide-id="shortcuts"]').click();
+    await flush();
+    await flush();
+
+    const cachedItems = Array.from(mount2.root.querySelectorAll('[data-shortcut-item]'));
+    assert.equal(cachedItems.length, committed.links.length + 2, 'offline fallback should keep cached links visible');
+    const errEl = mount2.root.querySelector('.shortcuts-error');
+    assert.ok(errEl, 'failed refresh should show a non-fatal error banner');
+    assert.match(errEl.textContent, /Refresh failed \(showing cached\): HTTP 500/);
+  } finally {
+    mount2.dom.window.close();
   }
 });
