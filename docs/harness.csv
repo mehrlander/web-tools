@@ -430,7 +430,7 @@ python/swarm/swarm.py,,python/swarm,305,argv,python/swarm/README.md;python/swarm
 python/text-carriers.py,"inventory the CSV and JSON files that already hold authored prose, and registry their field names to show how much vocabulary those files share",python,553,imported,docs/text-content.md;node/test/,no,yes,yes
 python/unclaimed-code.py,"per-layer counts of files, files prose names, and files a test exercises; the code-scan behind code-layers.md",python,187,npm:code-scan,,no,yes,no
 python/upstream-skills.py,"compares each outside skill's pinned version with what its author holds now, and every held or vendored copy with its pin; --pin records a new pin",python,194,npm:upstreams,,yes,yes,yes
-python/userscript-stub.py,,python,217,argv,node/test/;skills/userscripts/SKILL.md;userscripts/README.md,no,yes,yes
+python/userscript-stub.py,,python,229,argv,node/test/;skills/userscripts/SKILL.md;userscripts/README.md,no,yes,yes
 python/vba-project.py,"list, extract and build the VBA project in an .xlsm without Excel: writes a source-only xl/vbaProject.bin in the form of an Excel-tested example and turns an .xlsx into an .xlsm",python,994,argv,,yes,no,yes
 python/vendored-copies.py,"names each staged file data/vendored-copies.txt lists, for the vendored check in docs/commit-rules.csv",python,41,imported,node/build/commit-rules.mjs,no,no,no
 python/web_tools_workspace_paths.py,"shared mixed-layout checkout discovery, estate roots and repository lookup for public Python CLIs",python,128,imported,python/annotate/anchors.py;python/dead-links.py;python/declared-paths.py;python/doc-catalog.py;python/look-link.py;python/session-render-links.py;python/showing.py,no,no,yes

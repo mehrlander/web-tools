@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = 'f9a374a';
-const BUILT = '2026-12-14T00:23:09Z';
+const BUILD = '8699dbe';
+const BUILT = '2026-12-14T01:43:26Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -64,7 +64,7 @@ const MANIFEST = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/
 const STAGE = 'https://mehrlander.github.io/web-tools/app/';
 const GZ_MAX = 24 * 1024;
 
-window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {}) => {
+window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm = null } = {}) => {
   if (typeof window === 'undefined' || window.top !== window.self) return;
 
   const ID = 'wt-launcher';
@@ -72,14 +72,23 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   window.__wtLauncherMounting = true;
 
   const BRIDGE_KEY = 'wt_bridge_url';
+  const gmGetFn = (gm && typeof gm.getValue === 'function') ? gm.getValue
+    : ((typeof GM !== 'undefined' && typeof GM.getValue === 'function') ? GM.getValue.bind(GM)
+      : (typeof GM_getValue === 'function' ? k => Promise.resolve(GM_getValue(k)) : null));
+  const gmSetFn = (gm && typeof gm.setValue === 'function') ? gm.setValue
+    : ((typeof GM !== 'undefined' && typeof GM.setValue === 'function') ? GM.setValue.bind(GM)
+      : (typeof GM_setValue === 'function' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null));
+  const gmXhrFn = (gm && typeof gm.xmlHttpRequest === 'function') ? gm.xmlHttpRequest
+    : ((typeof GM !== 'undefined' && typeof GM.xmlHttpRequest === 'function') ? GM.xmlHttpRequest.bind(GM)
+      : (typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : null));
+  const hasRealGm = !!(gmGetFn && gmSetFn);
+
   const readGm = key => {
-    if (typeof GM !== 'undefined' && typeof GM.getValue === 'function') return Promise.resolve(GM.getValue(key));
-    if (typeof GM_getValue === 'function') return Promise.resolve(GM_getValue(key));
+    if (gmGetFn) return Promise.resolve(gmGetFn(key));
     try { return Promise.resolve(localStorage.getItem(key)); } catch { return Promise.resolve(null); }
   };
   const writeGm = (key, val) => {
-    if (typeof GM !== 'undefined' && typeof GM.setValue === 'function') return Promise.resolve(GM.setValue(key, val));
-    if (typeof GM_setValue === 'function') return Promise.resolve(GM_setValue(key, val));
+    if (gmSetFn) return Promise.resolve(gmSetFn(key, val));
     try {
       if (val) localStorage.setItem(key, String(val));
       else localStorage.removeItem(key);
@@ -117,6 +126,28 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
     if (location.hostname === 'mehrlander.github.io' && location.pathname.startsWith('/web-tools')) return true;
     return false;
   };
+
+  if (isWebToolsOrigin()) {
+    const syncBridgeFromWebTools = async () => {
+      const candidate = normalizeBridgeUrl(document.documentElement.getAttribute('data-wt-bridge-url'));
+      if (!candidate || !hasRealGm) return;
+      await writeGm(BRIDGE_KEY, candidate);
+      const confirmed = normalizeBridgeUrl(await readGm(BRIDGE_KEY));
+      if (confirmed === candidate) {
+        document.documentElement.setAttribute('data-wt-bridge-synced', confirmed);
+        window.dispatchEvent(new Event('wt:bridge-synced'));
+      }
+    };
+    if (!window.__wtBridgeSyncBound) {
+      window.__wtBridgeSyncBound = true;
+      window.addEventListener('wt:bridge-url', () => { syncBridgeFromWebTools().catch(() => {}); });
+      if (typeof MutationObserver === 'function') {
+        new MutationObserver(() => { syncBridgeFromWebTools().catch(() => {}); })
+          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-wt-bridge-url'] });
+      }
+    }
+    syncBridgeFromWebTools().catch(() => {});
+  }
 
   // Detect real Web Tools FAB or scripts in DOM (which cross the Isolated World barrier)
   const realFab = () => document.querySelector('[aria-label="Web-tools panel"], [x-data*="fab"][data-fab-root], [x-data*="fab"].fab-root');
@@ -592,9 +623,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   };
   const setPref = (key, val) => {
     try { localStorage.setItem('wt_' + key, String(val)); } catch {}
-    const setGm = (typeof GM !== 'undefined' && GM.setValue) ? GM.setValue.bind(GM)
-      : (typeof GM_setValue !== 'undefined' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null);
-    if (setGm) setGm('wt_' + key, val).catch(() => {});
+    if (gmSetFn) Promise.resolve(gmSetFn('wt_' + key, val)).catch(() => {});
   };
 
   let nextSandboxUid = 1;
@@ -2964,8 +2993,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
   };
 
   const fetchText = async (url, headers = { Accept: 'application/vnd.github.raw' }) => {
-    const xhr = (typeof GM !== 'undefined' && GM.xmlHttpRequest) ? GM.xmlHttpRequest.bind(GM)
-      : (typeof GM_xmlhttpRequest !== 'undefined' ? GM_xmlhttpRequest : null);
+    const xhr = gmXhrFn;
     if (xhr) {
       return new Promise((resolve, reject) => {
         xhr({
@@ -5817,8 +5845,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/' } = {
         return { type: 'current', build: BUILD };
       }
 
-      const setVal = (typeof GM !== 'undefined' && GM.setValue) ? GM.setValue.bind(GM)
-        : (typeof GM_setValue !== 'undefined' ? (k, v) => Promise.resolve(GM_setValue(k, v)) : null);
+      const setVal = gmSetFn;
 
       if (setVal) {
         if (el) {
