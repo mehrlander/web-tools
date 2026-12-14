@@ -269,7 +269,7 @@ test('fetchPullTarget on a PR with no head returns null rather than half a targe
 // ── the authored layer ──────────────────────────────────────────────────────
 
 test('readAuthored takes the tagged envelope', () => {
-  const a = BB.readAuthored({ kind: 'branch-brief/1', intent: 'why', open: ['a', 'b'] });
+  const a = BB.readAuthored({ schema: 'branch-brief/1', intent: 'why', open: ['a', 'b'] });
   assert.equal(a.intent, 'why');
   assert.deepEqual(a.open, ['a', 'b']);
 });

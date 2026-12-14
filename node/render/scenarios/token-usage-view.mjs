@@ -1,11 +1,11 @@
-// The Activity row's Usage tab over stand-in usage extracts, so it can be shot
+// The Activity row's Token usage tab over stand-in usage extracts, so it can be shot
 // without a token: the pane reads the private session store, which the sandbox
 // cannot reach.
 //
-//   npm run shot -- app/index.html --query view=usage \
-//     --script node/render/scenarios/usage-view.mjs --full
-//   npm run shot -- app/index.html --query view=usage --width 390 --height 844 --touch \
-//     --script node/render/scenarios/usage-view.mjs --full
+//   npm run shot -- app/index.html --query view=token-usage \
+//     --script node/render/scenarios/token-usage-view.mjs --full
+//   npm run shot -- app/index.html --query view=token-usage --width 390 --height 844 --touch \
+//     --script node/render/scenarios/token-usage-view.mjs --full
 //
 // The extracts are the made-up ones the suite reads, node/test/fixtures/usage.
 // USAGE_EXTRACTS names another folder of them instead, read through every
@@ -46,7 +46,7 @@ export default async (page, ctx) => {
     const name = path.basename(f), data = JSON.parse(bytes.toString('utf8'));
     return { name, month: String(data.day || '').slice(0, 7).replace('-', '/'), sha: blobSha(bytes), text: bytes.toString('utf8'), last: data.last_step_at || '' };
   }).filter((f) => /^\d{4}\/\d{2}$/.test(f.month));
-  if (!files.length) throw new Error('usage-view scenario: no usage extracts under ' + dir);
+  if (!files.length) throw new Error('token-usage-view scenario: no usage extracts under ' + dir);
   const newest = files.map((f) => Date.parse(f.last)).filter(Number.isFinite).sort((a, b) => b - a)[0];
   const now = process.env.USAGE_NOW ? Date.parse(process.env.USAGE_NOW) : newest + 20 * 60000;
   const pane = process.env.USAGE_PANE || '';
@@ -74,11 +74,11 @@ export default async (page, ctx) => {
       if (!f) return req.call(this, p, ...rest);
       return { sha: f.sha, encoding: 'base64', content: window.GH.toBase64(f.text) };
     };
-    window.__app.goUsage();
+    window.__app.goTokenUsage();
   }, { files, now });
 
   const usage = () => {
-    const el = document.querySelector('[x-data="usage(usageCfg)"]');
+    const el = document.querySelector('[x-data="tokenUsage(tokenUsageCfg)"]');
     return el && window.Alpine.$data(el);
   };
   // Opened by its address, the pane has already tried the real store. That
@@ -119,7 +119,7 @@ export default async (page, ctx) => {
       const x = hit.box.left + hit.box.width / 2, y = hit.box.top + hit.box.height / 2;
       return { x, y, onScreen: y >= 0 && y <= innerHeight && x >= 0 && x <= innerWidth };
     }, { sel: process.env.USAGE_TAP, nth: process.env.USAGE_TAP_NTH || '' });
-    if (!at || !at.onScreen) throw new Error('usage-view scenario: nothing on screen to tap for ' + process.env.USAGE_TAP);
+    if (!at || !at.onScreen) throw new Error('token-usage-view scenario: nothing on screen to tap for ' + process.env.USAGE_TAP);
     const touch = await page.evaluate(() => matchMedia('(hover: none)').matches);
     if (touch) await page.touchscreen.tap(at.x, at.y); else await page.mouse.click(at.x, at.y);
     await page.waitForTimeout(600);

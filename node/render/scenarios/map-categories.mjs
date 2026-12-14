@@ -4,7 +4,14 @@
 // one file rendered. Every card is checked: its kinds sum to its count, a
 // pick keeps it on its summary, the first and last page of each kind show
 // that page's pills without scrolling, and the card keeps one height on
-// every page. ArrowDown moves to the next card. A step in the content pane
+// every page. ArrowDown moves to the next card. Right and Left turn a card
+// one page from its summary and from every pill page alike, with focus on
+// the card, on a pill, or with only the pointer over it, and each press is
+// taken by the card's swipeDeck.keys, not by the browser scrolling the strip
+// natively. The card picked is the one target: Up and Down change it and
+// move focus with it, Left and Right turn it wherever the pointer rests, and
+// it shows by its band's tint, with no focus outline or ring. Every card is
+// one height. A step in the content pane
 // moves the pill picked. The page must not scroll sideways.
 //
 //   npm run shot -- app/index.html --query "view=docs&tab=categories" \
@@ -147,6 +154,93 @@ export default async (page, ctx) => {
     await page.waitForTimeout(300);
     assert.equal((await state()).card, next[1], 'ArrowDown moves to the next card');
     assert.equal(await page.locator(`[data-cat-card-id="${next[1]}"]`).getAttribute('data-cat-page'), '0', 'the next card opens on its summary');
+    // The card picked is the card holding focus, marked by its tint and
+    // aria-current, with no focus outline and no ring; Left and Right turn it.
+    const mark = await page.evaluate(() => {
+      const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => /^map\(/.test(e.getAttribute('x-data'))));
+      const a = document.activeElement, cs = getComputedStyle(a);
+      return { picked: d.catCardNow?.id, focused: a?.closest?.('[data-cat-card-id]')?.dataset.catCardId, current: [...document.querySelectorAll('[data-cat-card-id][aria-current="true"]')].map(e => e.dataset.catCardId),
+        outline: cs.outlineStyle === 'none' || /rgba\(0, 0, 0, 0\)|transparent/.test(cs.outlineColor) || parseFloat(cs.outlineWidth) === 0, shadow: cs.boxShadow };
+    });
+    assert.equal(mark.focused, mark.picked, 'after ArrowDown the card holding focus is the card picked');
+    assert.deepEqual(mark.current, [mark.picked], 'only the card picked is marked current');
+    assert.ok(mark.outline, 'the card picked draws no focus outline');
+    assert.ok(!mark.shadow || mark.shadow === 'none', 'the card picked draws no ring: ' + mark.shadow);
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(300);
+    assert.equal((await state()).card, next[0], 'ArrowUp moves back to the card above');
+    assert.equal(await page.evaluate(() => document.activeElement?.closest?.('[data-cat-card-id]')?.dataset.catCardId), next[0], 'focus follows ArrowUp');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator(`[data-cat-card-id="${next[0]}"]`).getAttribute('data-cat-page'), '1', 'ArrowRight turns the card ArrowUp picked');
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator(`[data-cat-card-id="${next[0]}"]`).getAttribute('data-cat-page'), '0', 'ArrowLeft turns it back');
+  }
+  // Every card is one height, so paging and moving between cards keep the layout.
+  const tall = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-cat-card-id]')]
+    .map(e => Math.round(e.getBoundingClientRect().height)).filter(Boolean))]);
+  assert.ok(tall.length <= 1, 'every card is one height: ' + tall);
+
+  // Right and Left turn a card a page on its summary and on every pill page.
+  // A pill holding focus left with its page, so the second press found no
+  // card: each press here must be the card's (swipeDeck.keys stops the event,
+  // so a listener on document never hears it) and land on the next page.
+  const deep = await page.evaluate(() => {
+    const d = window.Alpine.$data([...document.querySelectorAll('[x-data]')].find(e => /^map\(/.test(e.getAttribute('x-data'))));
+    const c = d.catCards.find(k => d.catPagesOf(k).pages.length >= 4);
+    if (!c) return null;
+    d.catPickCard(c, 'step', 0);
+    window.__catKeyMissed = 0;
+    if (!window.__catKeyWatch) {
+      window.__catKeyWatch = true;
+      document.addEventListener('keydown', e => { if (/^Arrow(Left|Right)$/.test(e.key)) window.__catKeyMissed++; }, true);
+    }
+    return c.id;
+  });
+  if (deep && await page.locator(`[data-cat-card-id="${deep}"]`).isVisible()) {
+    const card = page.locator(`[data-cat-card-id="${deep}"]`);
+    const press = async (key, want, how) => {
+      await page.keyboard.press(key);
+      await card.evaluate((e, want) => new Promise(ok => {
+        const t0 = Date.now(), f = e.querySelector('[data-cat-faces]');
+        const tick = () => (e.dataset.catPage === String(want) && Math.round(f.scrollLeft / f.clientWidth) === want) || Date.now() - t0 > 2000 ? ok() : requestAnimationFrame(tick);
+        tick();
+      }), want);
+      const r = await card.evaluate(e => {
+        const f = e.querySelector('[data-cat-faces]');
+        return { page: e.dataset.catPage, shown: Math.round(f.scrollLeft / f.clientWidth),
+          missed: window.__catKeyMissed, focus: e.contains(document.activeElement) };
+      });
+      assert.equal(r.missed, 0, `${deep}: ${key} ${how} is the card's, not a native scroll`);
+      assert.equal(r.page, String(want), `${deep}: ${key} ${how} turns to page ${want}`);
+      assert.equal(r.shown, want, `${deep}: ${key} ${how}: the strip shows page ${want}, at ${r.shown}`);
+      return r;
+    };
+    await page.waitForTimeout(300);
+    await card.locator('[data-cat-head]').click();
+    await page.mouse.move(0, 0);
+    for (const p of [1, 2, 3]) await press('ArrowRight', p, 'with focus on the card');
+    await press('ArrowLeft', 2, 'with focus on the card');
+    await card.locator('[data-cat-pills] [data-row]').nth(1).click();
+    await page.mouse.move(0, 0);
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'option', 'a tapped pill takes focus');
+    await press('ArrowRight', 3, 'from a focused pill');
+    const r = await press('ArrowRight', 4, 'after the pill left');
+    assert.ok(r.focus, `${deep}: the card keeps focus when its page takes the pill away`);
+    for (const p of [3, 2, 1, 0]) await press('ArrowLeft', p, 'back to the summary');
+    await page.evaluate(() => document.activeElement?.blur());
+    await card.locator('[data-cat-head]').hover();
+    for (const p of [1, 2]) await press('ArrowRight', p, 'under the pointer');
+    await press('ArrowLeft', 1, 'under the pointer');
+    // The pointer on another card does not take the keys from the card picked.
+    const other = await page.evaluate(id => [...document.querySelectorAll('[data-cat-card-id]')].map(e => e.dataset.catCardId).find(k => k !== id), deep);
+    await card.locator('[data-cat-head]').click();
+    await page.locator(`[data-cat-card-id="${other}"] [data-cat-head]`).hover();
+    await press('ArrowRight', 2, 'with the pointer on another card');
+    assert.equal((await state()).card, deep, 'the card picked stays picked');
+    assert.equal(await page.locator(`[data-cat-card-id="${other}"]`).getAttribute('data-cat-page'), '0', 'the card under the pointer does not turn');
+    await page.mouse.move(0, 0);
   }
 
   const target = /^r:/.test(group) ? group : 'g:' + group;
