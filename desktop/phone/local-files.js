@@ -16,7 +16,7 @@
   const imageTypes=new Set(['image/png','image/jpeg','image/gif','image/webp']);
   const textLimit=1024*1024,imageLimit=32*1024*1024;
   let current=null,rootId='downloads',openedFile='',filter='all',query='',listing,snapshot,live=false,active=false,timer,controller,failed=false,denied=false,signature='';
-  let contentController,previewUrl='',contentState;
+  let contentController,previewUrl='',contentState,previewFocus;
   const cache=new Map();
   const folderStates=new Map();
   const cacheKey=(root,path)=>root+'\0'+path;
@@ -34,6 +34,8 @@
     el('file-preview')?.replaceChildren();
   }
   function clearContent(){
+    if(window.NowFilePreview?.active())previewFocus={root:rootId,path:openedFile};
+    window.NowFilePreview?.stop();
     contentController?.abort();contentController=null;disposePreview();contentState=undefined;
   }
   function clearPrivate(){
@@ -88,6 +90,10 @@
     }finally{if(!done)await reader.cancel().catch(()=>{});reader.releaseLock();}
   }
   async function readContent(){
+    if(window.NowFilePreview&&window.swipeDeck?.core){
+      if(window.NowFilePreview.active())window.NowFilePreview.refresh();else if(!contentController)openFilePreview();
+      return;
+    }
     if(!active||!openedFile||contentController)return;
     window.NowRepositories?.fileLayout?.();
     const request=new AbortController(),path=openedFile,root=rootId;
@@ -133,7 +139,30 @@
   function contentShell(){
     const parts=openedFile.split('/'),name=parts.pop();
     el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><nav aria-label="Folder path" class="flex flex-wrap items-center gap-x-1.5 text-xs"><button data-folder="" class="min-h-9 font-medium text-emerald-800">${escape(roots[rootId]||rootId)}</button>${parts.map((part,i)=>`<span aria-hidden="true" class="text-stone-400">/</span><button data-folder="${escape(parts.slice(0,i+1).join('/'))}" class="min-h-9 break-all text-left text-emerald-800">${escape(part)}</button>`).join('')}</nav><h2 class="break-all text-base font-semibold">${escape(name)}</h2><p id="file-meta" class="mt-1 text-xs text-stone-500"></p><div id="file-actions" hidden class="mt-2 flex flex-wrap items-center gap-4 text-sm text-emerald-800"><a id="file-open" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a id="file-download" class="inline-flex min-h-9 items-center">Download</a><button data-file-copy class="min-h-9">Copy link</button><button id="file-review-script" data-file-review-script hidden class="min-h-9 font-medium">Review and run</button></div><p id="file-status" role="status" class="min-h-5 text-xs text-stone-500"></p></div><div id="file-preview" class="min-w-0 overflow-x-auto"></div></section>`;
-    document.title=name+' | Files | Web Tools';renderContent();readContent();
+    document.title=name+' | Files | Web Tools';renderContent();
+    if(window.NowFilePreview&&window.swipeDeck?.core)openFilePreview();else readContent();
+  }
+  async function openFilePreview(){
+    const path=openedFile,root=rootId,parent=path.split('/').slice(0,-1).join('/'),request=new AbortController();
+    contentController=request;const timeout=setTimeout(()=>request.abort(),5000);
+    let source=cache.get(cacheKey(root,parent));
+    try{
+      if(!source){
+        const response=await fetch('/api/v1/files?'+new URLSearchParams({root,path:parent}),{cache:'no-store',signal:request.signal});
+        if(!active||openedFile!==path||rootId!==root||contentController!==request)return;
+        if(response.status===403){contentController=null;denied=true;clearPrivate();contentState={state:'error',message:'Access unavailable'};renderContent();return;}
+        if(response.ok){const value=await response.json();if(validListing(value,parent))source=value;}
+      }
+    }catch{}finally{clearTimeout(timeout);}
+    if(!active||openedFile!==path||rootId!==root||contentController!==request)return;
+    contentController=null;
+    const saved=folderStates.get(cacheKey(root,parent)),filter=saved?.filter||'all',query=saved?.query||'';
+    const files=(source?.entries||[]).filter(entry=>(filter==='all'||entry.gitState===filter)&&entry.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    window.NowFilePreview.open({root,path,files,
+      onSelect:value=>window.NowRepositories.selectFile(value),
+      onClose:()=>{previewFocus={root,path:openedFile};window.NowRepositories.back();},
+      onDenied:()=>{denied=true;clearPrivate();},
+    });
   }
   const expanded=new Set(),searchCollapsed=new Set();
   function valid(value,key){
@@ -256,6 +285,10 @@
     if(el('repository-sync-panel'))el('repository-sync-panel').scrollTop=syncScroll;
     requestAnimationFrame(()=>window.NowRepositories.positionPanels());
     window.NowViews?.refreshContext?.();
+    if(previewFocus?.root===rootId&&!openedFile){
+      const target=[...document.querySelectorAll('[data-file]')].find(node=>node.dataset.file===previewFocus.path);
+      if(target){target.focus({preventScroll:true});previewFocus=undefined;}
+    }
   }
   async function poll(){
     clearTimeout(timer);if(!active||document.hidden||controller)return;
@@ -277,6 +310,9 @@
   function render(value,path,isLive,options={}){
     const nextRoot=options.root||'downloads',nextFile=options.file||'';
     snapshot=value;live=isLive;header(Boolean(path)||Boolean(nextFile));
+    if(active&&openedFile&&nextFile&&rootId===nextRoot&&window.NowFilePreview?.select(nextRoot,nextFile)){
+      current=path;openedFile=nextFile;return;
+    }
     if(current!==path||rootId!==nextRoot||openedFile!==nextFile||!active){
       stop();active=true;current=path;rootId=nextRoot;openedFile=nextFile;signature='';failed=false;denied=false;
       if(openedFile){contentShell();return;}

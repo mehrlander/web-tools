@@ -194,6 +194,7 @@ var assets = new Dictionary<string, (string File, string Type)> {
     ["/views.js"] = ("views.js", "text/javascript; charset=utf-8"),
     ["/repositories.js"] = ("repositories.js", "text/javascript; charset=utf-8"),
     ["/local-files.js"] = ("local-files.js", "text/javascript; charset=utf-8"),
+    ["/file-preview.js"] = ("file-preview.js", "text/javascript; charset=utf-8"),
     ["/scripts.js"] = ("scripts.js", "text/javascript; charset=utf-8"),
     ["/sw.js"] = ("sw.js", "text/javascript; charset=utf-8"),
     ["/reading.js"] = ("reading.js", "text/javascript; charset=utf-8"),
