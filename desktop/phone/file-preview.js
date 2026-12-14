@@ -24,7 +24,7 @@
     const host=document.createElement('section');host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.setAttribute('aria-labelledby','file-preview-title');host.dataset.fileDeck='';
     host.className='fixed inset-0 z-50 flex min-h-0 flex-col bg-stone-50 text-stone-900';
     const button='inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-emerald-800 focus-visible:outline-2 focus-visible:outline-sky-700 disabled:opacity-30';
-    host.innerHTML=`<header class="flex-none border-b border-stone-200 bg-stone-100 px-3 pb-1 pt-1"><div class="flex min-w-0 items-center gap-1"><button data-preview-close aria-label="Back to folder" class="${button}">${closeIcon}</button><h2 id="file-preview-title" class="min-w-0 flex-1 truncate text-base font-semibold"></h2><span data-preview-position class="shrink-0 px-1 text-[13px] tabular-nums text-stone-600" aria-live="polite"></span><button data-preview-previous aria-label="Previous file" class="${button}">${chevron(false)}</button><button data-preview-next aria-label="Next file" class="${button}">${chevron(true)}</button></div><div data-preview-actions hidden class="flex flex-wrap items-center gap-x-4 px-10 text-sm text-emerald-800"><a data-preview-open target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a data-preview-download class="inline-flex min-h-9 items-center">Download</a><button data-preview-copy class="min-h-9">Copy link</button><button data-preview-script hidden class="min-h-9 font-medium">Review and run</button></div><p data-preview-meta class="px-10 text-xs text-stone-500"></p><p data-preview-status role="status" class="px-10 text-xs text-stone-500"></p></header><div data-preview-track class="min-h-0 min-w-0 flex-1"></div>`;
+    host.innerHTML=`<header class="flex-none border-b border-stone-200 bg-stone-100 px-3 py-1"><div class="flex min-w-0 items-center gap-1"><button data-preview-close aria-label="Back to folder" class="${button}">${closeIcon}</button><h2 id="file-preview-title" class="min-w-0 flex-1 truncate text-base font-semibold"></h2><span data-preview-position class="shrink-0 px-1 text-[13px] tabular-nums text-stone-600" aria-live="polite"></span><button data-preview-previous aria-label="Previous file" class="${button}">${chevron(false)}</button><button data-preview-next aria-label="Next file" class="${button}">${chevron(true)}</button></div><div data-preview-actions hidden class="flex min-h-9 min-w-0 items-center gap-3 text-sm text-emerald-800"><a data-preview-open target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 shrink-0 items-center">Open ↗</a><a data-preview-download class="inline-flex min-h-9 shrink-0 items-center">Download</a><button data-preview-copy class="min-h-9 shrink-0">Copy link</button><button data-preview-script hidden class="min-h-9 shrink-0 font-medium">Review and run</button><span data-preview-meta class="ml-auto shrink-0 text-xs tabular-nums text-stone-500"></span></div><p data-preview-status role="status" class="text-xs text-stone-500"></p></header><div data-preview-track class="min-h-0 min-w-0 flex-1"></div>`;
     const q=selector=>host.querySelector(selector),start=paths.indexOf(path),background=document.getElementById('overview'),priorInert=background?.inert;
     let selected=start,dead=false,denied=false,deck;
     const url=(index,download=false)=>{const params=new URLSearchParams({root,path:paths[index]});if(download)params.set('download','1');return '/api/v1/files/content?'+params;};
@@ -32,28 +32,49 @@
     function chrome(){
       if(dead)return;
       const state=states.get(selected)||{},name=selectedPath().split('/').at(-1);
-      q('#file-preview-title').textContent=name;document.title=name+' | Files | Web Tools';
+      q('#file-preview-title').textContent=name;q('#file-preview-title').title=name;document.title=name+' | Files | Web Tools';
       q('[data-preview-position]').textContent=(selected+1)+' of '+paths.length;
       q('[data-preview-position]').hidden=paths.length===1;
       q('[data-preview-previous]').hidden=paths.length===1;q('[data-preview-next]').hidden=paths.length===1;
       q('[data-preview-previous]').disabled=denied||selected===0;q('[data-preview-next]').disabled=denied||selected===paths.length-1;
-      for(const [index,slide]of [...deck.track.children].entries()){slide.inert=index!==selected;slide.setAttribute('aria-hidden',String(index!==selected));}
+      const readingFocus=[...deck.track.children].some((slide,index)=>index!==selected&&slide.contains(document.activeElement));
+      for(const [index,slide]of [...deck.track.children].entries()){
+        const active=index===selected;slide.inert=!active;slide.setAttribute('aria-hidden',String(!active));slide.tabIndex=active?0:-1;
+        for(const node of slide.querySelectorAll('pre,table,[data-preview-image]')){
+          const scroller=node.localName==='table'?node.parentElement:node;
+          scroller.dataset.fileHorizontal='';scroller.style.overscrollBehaviorX='contain';scroller.tabIndex=active?0:-1;
+        }
+        if(active&&readingFocus)slide.focus({preventScroll:true});
+      }
       q('[data-preview-actions]').hidden=state.status!=='ready'||denied;
-      q('[data-preview-meta]').textContent=state.status==='ready'?[state.mime,bytesLabel(state.bytes)].filter(Boolean).join(' · '):'';
+      q('[data-preview-meta]').textContent=state.status==='ready'?bytesLabel(state.bytes):'';
+      q('[data-preview-meta]').title=state.mime||'';
       q('[data-preview-status]').textContent=state.message||(state.status==='loading'?'Reading file…':'');
       const markdown=/\.md$/i.test(name)&&state.text!==undefined;
-      q('[data-preview-open]').textContent=markdown?'Open source ↗':'Open ↗';q('[data-preview-open]').href=url(selected);
+      q('[data-preview-open]').textContent=markdown?'Source ↗':'Open ↗';q('[data-preview-open]').href=url(selected);
       q('[data-preview-download]').href=url(selected,true);q('[data-preview-download]').download=name;
-      q('[data-preview-script]').hidden=!(window.NowScripts&&/\.ps1$/i.test(name)&&state.text!==undefined&&state.bytes<=65536);
+      const script=Boolean(window.NowScripts&&/\.ps1$/i.test(name)&&state.text!==undefined&&state.bytes<=65536);
+      q('[data-preview-script]').hidden=!script;q('[data-preview-meta]').hidden=script;
     }
     function release(index){const state=states.get(index);if(!state)return;if(!denied){if(positions.size>=128)positions.delete(positions.keys().next().value);positions.set(root+'\0'+paths[index],state.slide.parentElement?.scrollTop||0);}state.request?.abort();if(state.imageUrl)URL.revokeObjectURL(state.imageUrl);states.delete(index);}
     function paint(index){
       const state=states.get(index);if(!state||dead)return;
-      const {slide}=state;slide.replaceChildren();
+      const {slide}=state;slide.replaceChildren();slide.style.height='';
       if(state.status==='ready'){
-        if(state.imageUrl){const image=document.createElement('img');image.src=state.imageUrl;image.alt=paths[index].split('/').at(-1);image.className='mx-auto block h-auto max-w-full';image.onload=()=>restore(true);image.onerror=()=>{if(states.get(index)===state){state.message='Image unavailable';if(index===selected)chrome();}};slide.append(image);}
-        else if(state.text!==undefined){const markdown=/\.md$/i.test(paths[index])&&window.NowReading?.document;const node=document.createElement(markdown?'article':'pre');node.className=markdown?'min-w-0 break-words px-4 py-3 text-base leading-7':'m-0 whitespace-pre-wrap break-words p-3 text-base leading-7';if(markdown)node.innerHTML=window.NowReading.document(state.text);else node.textContent=state.text;slide.append(node);}
-        else{const note=document.createElement('p');note.className='p-6 text-sm text-stone-500';note.textContent='Preview unavailable for this file. Use Open or Download.';slide.append(note);}
+        if(state.imageUrl){
+          slide.style.height='100%';
+          const canvas=document.createElement('div');canvas.className='relative h-full min-h-0 bg-stone-100';
+          const viewport=document.createElement('div');viewport.dataset.previewImage='';viewport.className='flex h-full w-full items-center justify-center overflow-auto overscroll-contain p-3';
+          const image=document.createElement('img');image.src=state.imageUrl;image.alt=paths[index].split('/').at(-1);image.draggable=false;image.className='block max-h-full max-w-full object-contain';
+          const zoom=document.createElement('button');zoom.dataset.previewZoom='';zoom.className='absolute right-3 top-3 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 text-sm font-medium text-emerald-800 shadow-sm focus-visible:outline-2 focus-visible:outline-sky-700';zoom.textContent='＋ Zoom';zoom.setAttribute('aria-label','Zoom into image');zoom.setAttribute('aria-pressed','false');
+          let enlarged=false;
+          const toggle=()=>{enlarged=!enlarged;viewport.classList.toggle('flex',!enlarged);image.style.maxHeight=enlarged?'none':'';image.style.maxWidth=enlarged?'none':'';image.style.width=enlarged?Math.max(image.naturalWidth,viewport.clientWidth*2)+'px':'';viewport.scrollLeft=0;viewport.scrollTop=0;zoom.textContent=enlarged?'Fit image':'＋ Zoom';zoom.setAttribute('aria-label',enlarged?'Fit image to screen':'Zoom into image');zoom.setAttribute('aria-pressed',String(enlarged));};
+          zoom.addEventListener('click',toggle);image.addEventListener('dblclick',toggle);
+          image.onload=()=>restore(true);image.onerror=()=>{if(states.get(index)===state){state.message='Image unavailable';if(index===selected)chrome();}};
+          viewport.append(image);canvas.append(viewport,zoom);slide.append(canvas);
+        }
+        else if(state.text!==undefined){const markdown=/\.md$/i.test(paths[index])&&window.NowReading?.document;const node=document.createElement(markdown?'article':'pre');node.className=markdown?'mx-auto max-w-3xl min-w-0 break-words px-4 py-4 sm:px-8 sm:py-6 text-base leading-7':'mx-auto max-w-5xl m-0 whitespace-pre-wrap break-words p-4 text-base leading-7';if(markdown)node.innerHTML=window.NowReading.document(state.text);else node.textContent=state.text;slide.append(node);}
+        else{slide.style.height='100%';const note=document.createElement('div');note.className='flex h-full min-h-0 items-center justify-center px-6 py-8';note.innerHTML=`<div class="max-w-sm text-center"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" class="mx-auto mb-4 size-12 text-stone-400" aria-hidden="true"><path d="M13 6h15l8 8v28H13zM28 6v9h8M19 24h11M19 30h11"/></svg><p class="text-base font-medium">Preview unavailable for this file.</p><p class="mt-2 text-sm leading-6 text-stone-500">Open it in another app, or download a copy.</p><a class="mt-5 inline-flex min-h-10 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-emerald-800" download>Download</a></div>`;const link=note.querySelector('a');link.href=url(index,true);link.download=paths[index].split('/').at(-1);slide.append(note);}
       }else{const note=document.createElement('p');note.className='p-6 text-sm text-stone-500';note.textContent=state.message||'Reading file…';slide.append(note);}
       const restore=force=>{if(states.get(index)!==state||state.status!=='ready'||state.restored)return;const scroller=slide.parentElement;if(!scroller)return;const top=positions.get(root+'\0'+paths[index])||0;scroller.scrollTop=top;if(force||!top||scroller.scrollTop===top)state.restored=true;};
       if(state.status==='ready')requestAnimationFrame(()=>restore(false));
@@ -98,12 +119,14 @@
     const key=event=>{
       if(dead||event.defaultPrevented)return;
       if(event.key==='Tab'){
-        const controls=[...host.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled])')].filter(node=>!node.closest('[hidden],[inert],[aria-hidden="true"]'));
+        const controls=[...host.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(node=>!node.closest('[hidden],[inert],[aria-hidden="true"]'));
         const index=controls.indexOf(document.activeElement);
         if(controls.length&&(event.shiftKey?index<=0:index<0||index===controls.length-1)){event.preventDefault();controls[event.shiftKey?controls.length-1:0].focus();}
         return;
       }
       if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+      const horizontal=event.target.closest?.('[data-file-horizontal]');
+      if(horizontal&&horizontal.scrollWidth>horizontal.clientWidth&&['ArrowLeft','ArrowRight'].includes(event.key))return;
       if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}else if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();move(event.key==='ArrowRight'?1:-1);}
     };
     host.addEventListener('click',async event=>{

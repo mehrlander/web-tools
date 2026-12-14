@@ -311,12 +311,20 @@ try{
   const modifiedArrow=new w.KeyboardEvent('keydown',{key:'ArrowLeft',altKey:true,bubbles:true,cancelable:true});
   doc.activeElement.dispatchEvent(modifiedArrow);await settle();
   check(!modifiedArrow.defaultPrevented&&host.querySelector('#file-preview-title').textContent==='alpha.md','Alt+Left remains a browser navigation shortcut rather than moving the file reader.');
-  const firstControl=host.querySelector('[data-preview-close]'),lastControl=host.querySelector('[data-preview-copy]');
+  const firstControl=host.querySelector('[data-preview-close]'),copyControl=host.querySelector('[data-preview-copy]'),lastControl=host.querySelector('.sd-slide[aria-hidden="false"]');
+  check(lastControl.tabIndex===0&&[...host.querySelectorAll('.sd-slide')].every(slide=>slide===lastControl||slide.tabIndex===-1),
+    'The selected reading surface is a keyboard stop and neighboring file surfaces are excluded.');
+  copyControl.focus();const intoReading=new w.KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true});copyControl.dispatchEvent(intoReading);
+  check(!intoReading.defaultPrevented,'Tab can leave the header controls for the selected reading surface.');
+  lastControl.focus();const pageDown=new w.KeyboardEvent('keydown',{key:'PageDown',bubbles:true,cancelable:true});lastControl.dispatchEvent(pageDown);
+  check(!pageDown.defaultPrevented&&host.querySelector('#file-preview-title').textContent==='alpha.md','PageDown remains native on the focused reading surface without changing files.');
   lastControl.focus();const tab=new w.KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true});lastControl.dispatchEvent(tab);
   const forwardWrapped=tab.defaultPrevented&&doc.activeElement===firstControl;
   const shiftTab=new w.KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true});firstControl.dispatchEvent(shiftTab);
-  check(forwardWrapped&&shiftTab.defaultPrevented&&doc.activeElement===lastControl,'Tab and Shift+Tab wrap inside visible reader controls without entering the inert background.');
-  click('[data-preview-next]');await settle();
+  check(forwardWrapped&&shiftTab.defaultPrevented&&doc.activeElement===lastControl,'Tab and Shift+Tab include the reading surface and wrap without entering the inert background.');
+  lastControl.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));await settle();
+  check(doc.activeElement===host.querySelector('.sd-slide[aria-hidden="false"]')&&lastControl.tabIndex===-1,
+    'Keyboard paging carries reading focus to the new file and removes the previous surface from tab order.');
   check(host===doc.querySelector('[data-file-deck]')&&host.querySelector('#file-preview-title').textContent==='notes.bin'
     &&host.querySelector('[data-preview-position]').textContent==='3 of 5','Next reuses the same reader and preserves the folder-provided file order.');
   check(host.textContent.includes('Preview unavailable for this file.')&&!host.querySelector('[data-preview-actions]').hidden
@@ -325,6 +333,12 @@ try{
     &&w.history.state.filesBack===folder&&new URLSearchParams(w.location.hash.slice(1)).get('file')==='run/notes.bin','Swiping replaces the selected-file route while retaining its original folder return state.');
   click('[data-preview-previous]');await settle();click('[data-preview-previous]');await settle();
   check(host.querySelector('#file-preview-title').textContent==='zeta.png'&&host.querySelector('[data-preview-previous]').disabled,'The first folder file disables Previous instead of wrapping or entering its subfolder.');
+  const imagePane=host.querySelector('.sd-slide[aria-hidden="false"] [data-preview-image]');
+  check(imagePane.tabIndex===0,'The image viewport is reachable from the keyboard for native zoomed-image scrolling.');
+  Object.defineProperties(imagePane,{clientWidth:{value:100},scrollWidth:{value:400}});
+  imagePane.focus();const imageArrow=new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true});imagePane.dispatchEvent(imageArrow);await settle();
+  check(!imageArrow.defaultPrevented&&host.querySelector('#file-preview-title').textContent==='zeta.png',
+    'An overflowing image viewport keeps horizontal keys for native scrolling rather than changing files.');
   for(let i=0;i<4;i++){click('[data-preview-next]');await settle();}
   check(host.querySelector('#file-preview-title').textContent==='last.txt'&&host.querySelector('[data-preview-next]').disabled
     &&w.NowViews.current()==='files','The last file disables Next and file navigation never changes the app view.');
@@ -338,6 +352,23 @@ try{
   await mixed.travel('forward');
   check(doc.querySelector('[data-file-deck] #file-preview-title')?.textContent==='last.txt','Forward reopens the last selected file recorded in the one preview entry.');
 }finally{mixed.close();}
+
+const horizontal=await fixture('#view=files&root=outputs&folder=run',{deck:true,entries:['wide.md','next.txt']});
+try{
+  const {w,doc,state,click,settle}=horizontal;
+  state.files.set('run/wide.md',{mime:'text/plain',bytes:encoder.encode('# Wide content\n\n```text\na long code row\n```\n\n| Column | Value |\n| --- | --- |\n| Example | A long table cell |\n')});
+  const outside=doc.createElement('pre');doc.body.append(outside);
+  click('[data-file="run/wide.md"]');await settle();
+  const host=doc.querySelector('[data-file-deck]'),code=host.querySelector('pre'),table=host.querySelector('table').parentElement;
+  check([code,table].every(node=>node.style.overscrollBehaviorX==='contain'&&node.tabIndex===0)&&outside.style.overscrollBehaviorX==='',
+    'Code and table horizontal scrollers are keyboard stops contained within the file preview only.');
+  for(const scroller of [code,table]){
+    Object.defineProperties(scroller,{clientWidth:{value:100},scrollWidth:{value:400}});
+    scroller.focus();const arrow=new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true});scroller.dispatchEvent(arrow);await settle();
+    check(!arrow.defaultPrevented&&host.querySelector('#file-preview-title').textContent==='wide.md',
+      'An overflowing '+(scroller===code?'code block':'table')+' keeps horizontal arrow keys for native scrolling rather than changing files.');
+  }
+}finally{horizontal.close();}
 
 const filtered=await fixture('#view=files&root=outputs&folder=run',{deck:true,entries:[
   {name:'nested',kind:'folder',gitState:'tracked'},

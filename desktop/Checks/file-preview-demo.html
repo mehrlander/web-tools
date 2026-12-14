@@ -22,7 +22,7 @@
     <ol class="mt-5 list-decimal space-y-2 pl-5 text-sm text-stone-600"><li>01-diagram.png: image preview</li><li>02-notes.md: rendered Markdown</li><li>03-download.bin: Open and Download fallback</li></ol>
   </main>
   <script type="application/json" id="look-walkthroughs">
-  {"file-preview":[{"at":"css:#file-preview-title","say":"The filename and position belong to the current file in this folder."},{"at":"css:[data-preview-next]","tap":"Next file","say":"Move to the next file while staying in the same folder."},{"at":"css:[data-preview-track] .sd-slide[aria-hidden=false]","say":"The next file renders as Markdown; keep swiping to reach the download-only file."}]}
+  {"file-preview":[{"at":"css:#file-preview-title","say":"The filename and position belong to the current file in this folder."},{"at":"css:.sd-slide[aria-hidden=false] [data-preview-zoom]","say":"Zoom into an image and pan without changing files. Fit image returns to the full view."},{"at":"css:[data-preview-next]","tap":"Next file","say":"Drag left or use Next to move through this folder."},{"at":"css:[data-preview-track] .sd-slide[aria-hidden=false]","say":"Markdown stays readable in its own column. Keep swiping to reach the download-only file."}]}
   </script>
   <script>
   addEventListener('DOMContentLoaded', async () => {
@@ -36,7 +36,7 @@
       if(index<2){ctx.strokeStyle='#64766c';ctx.beginPath();ctx.moveTo(450,y+143);ctx.lineTo(450,y+190);ctx.moveTo(440,y+178);ctx.lineTo(450,y+190);ctx.lineTo(460,y+178);ctx.stroke();}
     });
     const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    const note='# A quick note\n\nEach file keeps its own preview and scroll position. The folder supplies the order.\n\n## Try the controls\n\n- Swipe left or right to move between files.\n- Use the arrow keys on a desktop.\n- Choose Back to return to the folder.\n\nUnsupported files keep **Open** and **Download** available. No collection envelope is needed.\n';
+    const note='# A quick note\n\nEach file keeps its own preview and scroll position. The folder supplies the order.\n\n## Try the controls\n\n- Swipe left or right to move between files.\n- Zoom into an image, then choose **Fit image** to see it all.\n- Use the arrow keys on a desktop.\n- Choose **Close** to return to the folder.\n\nUnsupported files keep **Open** and **Download** available. No collection envelope is needed.\n';
     const records=new Map([
       ['demo/01-diagram.png',image],
       ['demo/02-notes.md',new Blob([note],{type:'text/plain;charset=utf-8'})],
