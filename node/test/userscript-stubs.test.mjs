@@ -149,6 +149,10 @@ test('launcher body includes the swipe deck and artifact definitions, and no err
   assert.match(text, /const renderViewportCanvas =/, 'launcher must include Canvas 2D DOM/Range viewport painter');
   assert.match(text, /const renderViewportSvg =/, 'launcher must include SVG foreignObject viewport cloner');
   assert.match(text, /data-wt-dock/, 'launcher drawer must include the bottom quick-links dock');
+  assert.match(text, /data-bridge-link/, 'launcher quick-links dock must include Bridge slot');
+  assert.match(text, /wt-ag-clip/, 'launcher Antigravity mark must use rainbow arch SVG');
+  assert.match(text, /wt_bridge_url/, 'launcher must store Bridge URL in GM storage');
+  assert.doesNotMatch(text, /https:\/\/[a-z0-9.-]+\.ts\.net/i, 'public launcher must not hardcode a .ts.net URL');
   assert.match(text, /https:\/\/antigravity\.google\.com\//, 'launcher quick-links dock must link Antigravity');
   assert.match(text, /https:\/\/claude\.ai\/code/, 'launcher quick-links dock must link Claude Code');
   assert.match(text, /https:\/\/chatgpt\.com\/codex/, 'launcher quick-links dock must link Codex');
@@ -188,7 +192,7 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
   }
 });
 
-function mountLauncherInJsdom(html, { url = 'https://example.test/article' } = {}) {
+function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, prompt = null, alert = null } = {}) {
   const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
@@ -200,6 +204,14 @@ function mountLauncherInJsdom(html, { url = 'https://example.test/article' } = {
   window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
   window.fetch = async () => ({ ok: false, status: 404, text: async () => '' });
   window.localStorage.setItem('wt_autocheck_updates', 'false');
+  if (gmStore) {
+    window.GM = {
+      getValue: async k => (gmStore.has(k) ? gmStore.get(k) : null),
+      setValue: async (k, v) => { gmStore.set(k, v); },
+    };
+  }
+  if (prompt) window.prompt = prompt;
+  if (alert) window.alert = alert;
 
   vm.runInContext(bodyCode, dom.getInternalVMContext(), { filename: 'launcher.js' });
   window.wtLauncher();
@@ -299,5 +311,87 @@ test('combined Markdown tab handles Local links, Text mode, and multi-article Au
     assert.match(fullRaw, /Multi-line Card Title/);
   } finally {
     dom.window.close();
+  }
+});
+
+test('Bridge dock link auto-registers from .ts.net Bridge DOM, rejects spoofing, and supports manual edit/clear', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const sharedGm = new Map();
+  const bridgeDomHtml = `<!doctype html><html><head><title>Now | Bridge</title></head><body>
+    <a id="web-tools-link" href="https://example.test/app/">Web Tools</a>
+    <nav id="view-menu"></nav>
+    <section id="panel-now"><p>Now</p></section>
+  </body></html>`;
+
+  // 1. Non-.ts.net origin carrying identical Bridge markers must NOT register Bridge URL.
+  const spoofMount = mountLauncherInJsdom(bridgeDomHtml, { url: 'https://evil.test/', gmStore: sharedGm });
+  try {
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), undefined);
+    const link = spoofMount.root.querySelector('[data-bridge-link]');
+    assert.equal(link.getAttribute('href'), null);
+    assert.equal(link.classList.contains('is-unset'), true);
+    assert.ok(spoofMount.root.querySelector('[aria-label="Antigravity"] svg clipPath#wt-ag-clip'));
+  } finally {
+    spoofMount.dom.window.close();
+  }
+
+  // 2. Real https://*.ts.net Bridge page auto-registers location.origin + '/' into GM storage.
+  const bridgeMount = mountLauncherInJsdom(bridgeDomHtml, { url: 'https://lenovo.fixture.ts.net/', gmStore: sharedGm });
+  try {
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(bridgeMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+  } finally {
+    bridgeMount.dom.window.close();
+  }
+
+  // 3. Another origin sharing GM storage picks up Bridge link and supports validation/edit/clear.
+  let promptReply = null;
+  let alertCount = 0;
+  const pubMount = mountLauncherInJsdom('<!doctype html><html><body><p>Hello world article body.</p></body></html>', {
+    url: 'https://example.test/article',
+    gmStore: sharedGm,
+    prompt: () => promptReply,
+    alert: () => { alertCount += 1; },
+  });
+  try {
+    await flush();
+    const link = pubMount.root.querySelector('[data-bridge-link]');
+    const disp = pubMount.root.querySelector('[data-bridge-display]');
+    const editBtn = pubMount.root.querySelector('[data-edit-bridge]');
+    assert.equal(link.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(link.classList.contains('is-unset'), false);
+    assert.equal(disp.textContent, 'https://lenovo.fixture.ts.net/');
+    assert.equal(editBtn.textContent, 'Edit');
+
+    // Clearing via Details Edit button removes href and restores unset state.
+    promptReply = '';
+    editBtn.click();
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), '');
+    assert.equal(link.getAttribute('href'), null);
+    assert.equal(link.classList.contains('is-unset'), true);
+    assert.equal(editBtn.textContent, 'Set');
+
+    // Invalid URL when clicking unset dock link triggers alert and remains unset.
+    promptReply = 'javascript:alert(1)';
+    link.click();
+    await flush();
+    assert.equal(alertCount, 1);
+    assert.equal(link.getAttribute('href'), null);
+    assert.equal(link.classList.contains('is-unset'), true);
+
+    // Hostname without scheme normalizes to https://.../ and updates dock + Details.
+    promptReply = 'lenovo.fixture.ts.net';
+    link.click();
+    await flush();
+    assert.equal(sharedGm.get('wt_bridge_url'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(link.getAttribute('href'), 'https://lenovo.fixture.ts.net/');
+    assert.equal(link.classList.contains('is-unset'), false);
+    assert.equal(disp.textContent, 'https://lenovo.fixture.ts.net/');
+    assert.equal(editBtn.textContent, 'Edit');
+  } finally {
+    pubMount.dom.window.close();
   }
 });
