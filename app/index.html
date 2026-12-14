@@ -3491,7 +3491,10 @@ function app(){ return {
     // then the default view (a repo landing) would paint and be replaced, so
     // the app view takes the screen at once, empty, and a remembered full app
     // hides this shell's chrome from the first paint (fullAppPending).
-    if (url && url.view === 'app') { this.view = 'app'; this.fullAppPending = this.fullAppHinted(url); }
+    // A view this browser has resolved before is seated at once too
+    // (seatAppView), so its frame starts loading beside the boot's reads
+    // rather than after them.
+    if (url && url.view === 'app') { this.view = 'app'; this.fullAppPending = this.fullAppHinted(url); this.seatAppView(url); }
     try {
       if (url && url.window) this.branchWindow = url.window;
       await this.ensureBrowser(url?.repo, url?.ref);
@@ -3875,6 +3878,7 @@ function app(){ return {
       this.fullAppKeys = fullApps;
       this.appViews = views;
       this.saveFullAppHint(views);
+      this.saveAppViewHint(views);
       this.estateRepos = repos;
       this.estateConfigs = configs;
       this.accountRepoNames = names;
@@ -7361,7 +7365,8 @@ function app(){ return {
         // rather than on an app view with no page in it. Silent, because a
         // stale bookmark is not an error worth a dialog, and the estate shows
         // what the reader can reach instead.
-        if (v) this.goAppView(v); else this.goDashboard();
+        // A view seated at boot from a stale hint (seatAppView) goes with it.
+        if (v) this.goAppView(v); else { if (this._bootRouting) this.appView = null; this.goDashboard(); }
         if (reload) this.reloadAppFrame();
       },
       ready(){ return !!this.appView; },
@@ -10037,7 +10042,9 @@ function app(){ return {
   // An app view that is a full app, framed with the shell's chrome hidden.
   // Read by the header and the sidebar.
   get fullAppFramed(){
-    if (this.fullAppPending && !this.appView) return true;
+    // While the hint holds, a view seated from it (seatAppView) is not yet
+    // known to the crawl's fullAppKeys, so the hint answers for it too.
+    if (this.fullAppPending) return true;
     const v = this.view === 'app' && this.appView;
     return !!v && this.isFullApp(v.repo, v.path);
   },
@@ -10063,6 +10070,28 @@ function app(){ return {
   saveFullAppHint(views){
     const names = views.filter(v => v.fullApp).flatMap(v => [v.repo + ':' + v.path].concat(v.slug ? [v.slug] : []));
     try { localStorage.setItem(this.FULL_APP_HINT, JSON.stringify(names)); } catch {}
+  },
+  // WHERE AN APP LINK POINTS, REMEMBERED. A slug resolves only after the
+  // estate crawl, and every app link routes only after ensureBrowser, so the
+  // frame used to start 1.2 s into a warm load. This browser keeps the views
+  // the crawl last resolved, and the boot seats the addressed one from them
+  // before any request. The route then resolves the same view to the same
+  // frame address, and the keyed frame is kept rather than reloaded. A stale
+  // entry costs one frame, replaced when the route resolves.
+  APP_VIEW_HINT: 'wt:appViews',
+  saveAppViewHint(views){
+    const keep = ['repo', 'ref', 'path', 'declaredBy', 'label', 'baseLabel', 'icon', 'order', 'slug', 'query', 'key', 'fullApp'];
+    const slim = views.map(v => Object.fromEntries(keep.filter(k => v[k] !== undefined).map(k => [k, v[k]])));
+    try { localStorage.setItem(this.APP_VIEW_HINT, JSON.stringify(slim)); } catch {}
+  },
+  seatAppView(url){
+    let views = [];
+    try { views = JSON.parse(localStorage.getItem(this.APP_VIEW_HINT) || '[]'); } catch {}
+    if (!Array.isArray(views)) return;
+    const v = this.appViewIn(url, views);
+    if (!v) return;
+    if (!v.query) v.query = this.subjectParamsFor(url);
+    this.appView = v;
   },
   fullAppHinted(url){
     let names = [];
@@ -10174,12 +10203,18 @@ function app(){ return {
   // than a slug regex of my own, so the grammar keeps one implementation and a
   // slug is simply "not an address".
   async appViewFromUrl(url){
+    if (url.app && !(window.RepoAddress && window.RepoAddress.parse(url.app))) await this.appViewsReady;
+    return this.appViewIn(url, this.appViews);
+  },
+  // The view an app address names among `views`: the crawl's list, or the
+  // remembered one the boot seats from (seatAppView).
+  appViewIn(url, views){
     if (url.app) {
       const addr = window.RepoAddress && window.RepoAddress.parse(url.app);
       if (!addr) {
         // A slug is a lookup, and the table is loaded asynchronously, so this
-        // is the one address form that must wait. It waits HERE rather than at
-        // boot, so every other address still routes at first paint: the cost is
+        // is the one address form that must wait. It waits in appViewFromUrl
+        // rather than at boot, so every other address still routes at first paint: the cost is
         // paid only by the form that cannot be resolved without paying it.
         // A slug that resolves to nothing falls through to null, and the caller
         // (routeFromUrl) then lands on the estate rather than an empty frame.
@@ -10187,9 +10222,8 @@ function app(){ return {
         // `<slug>@<branch>@<commit>` (the full-app-address inquiry, question 3),
         // read by the same splitPin. A slug holds no `@`, so the first one
         // ends it.
-        await this.appViewsReady;
         const at = url.app.indexOf('@');
-        const v = this.appViews.find(v => v.slug === (at < 0 ? url.app : url.app.slice(0, at))) || null;
+        const v = views.find(v => v.slug === (at < 0 ? url.app : url.app.slice(0, at))) || null;
         if (!v || at < 0) return v;
         const rest = url.app.slice(at + 1);
         const pin = window.RepoAddress ? window.RepoAddress.splitPin(rest) : { ref: rest };
@@ -10199,13 +10233,13 @@ function app(){ return {
       // A pinned address of a page that has a slug becomes that slug pinned, so
       // the stamp writes the short form (a dropped render link lands on it).
       // Only from the views already loaded: this form routes at first paint.
-      const slugged = addr.ref && this.appViews.find(v => v.slug && !v.ref && v.repo === addr.repo && v.path === addr.path);
+      const slugged = addr.ref && views.find(v => v.slug && !v.ref && v.repo === addr.repo && v.path === addr.path);
       if (slugged) return this.pinnedView(slugged, addr.ref, addr.branch || '');
       // `labelFrom` says whether the name below is one somebody CHOSE or one
       // this line invented from the path; the tab caption is the only reader,
       // and it needs to know which so it can prefer the page's own title over
       // a filename. See appTabName().
-      return this.appViews.find(v => v.key === key) || {
+      return views.find(v => v.key === key) || {
         repo: addr.repo, ref: addr.ref, path: addr.path,
         // A pinned address (branch@commit) reads as ref = the commit; the
         // branch rides beside it so the frame's #gh= keeps the label.
@@ -10219,7 +10253,7 @@ function app(){ return {
     // that still renders (label from the filename, a default icon).
     const pin = window.RepoAddress ? window.RepoAddress.splitPin(url.appRef) : { ref: url.appRef || '' };
     const key = url.appRepo + (pin.ref ? '@' + pin.ref : '') + ':' + url.appPath;
-    return this.appViews.find(v => v.key === key) || {
+    return views.find(v => v.key === key) || {
       repo: url.appRepo, ref: pin.ref, branch: pin.branch || '', path: url.appPath,
       label: url.appLabel || url.appPath.split('/').pop(),
       icon: url.appIcon || 'ph-app-window', key,
