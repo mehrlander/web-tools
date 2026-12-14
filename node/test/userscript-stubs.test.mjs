@@ -181,6 +181,7 @@ test('app/index.html wires Bridge rail sync status for Safari Userscripts GM sto
   assert.match(appHtml, /data-wt-bridge-url/, 'app/index.html must set data-wt-bridge-url attribute');
   assert.match(appHtml, /data-wt-bridge-synced/, 'app/index.html must read data-wt-bridge-synced confirmation');
   assert.match(appHtml, /data-bridge-gm-status/, 'app/index.html sidebar rail must show Bridge GM sync status pill');
+  assert.match(appHtml, /<a\b[^>]*href="https:\/\/raw\.githubusercontent\.com\/mehrlander\/web-tools\/main\/userscripts\/launcher\.user\.js"[^>]*data-bridge-gm-status="missing"/s, 'Not in GM badge must link directly to launcher.user.js');
 });
 
 
@@ -202,7 +203,7 @@ test('each stub pins the same ref as its body and both of its auto-update fetche
   }
 });
 
-function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, passGmArg = false, prompt = null, alert = null } = {}) {
+function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmStore = null, passGmArg = false, prompt = null, alert = null, autoCheck = false, fetch = null } = {}) {
   const bodyCode = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8');
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   const { window } = dom;
@@ -212,8 +213,8 @@ function mountLauncherInJsdom(html, { url = 'https://example.test/article', gmSt
   window.HTMLElement.prototype.scrollTo = () => {};
   window.requestAnimationFrame = () => 0;
   window.visualViewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0, addEventListener() {} };
-  window.fetch = async () => ({ ok: false, status: 404, text: async () => '' });
-  window.localStorage.setItem('wt_autocheck_updates', 'false');
+  window.fetch = fetch || (async () => ({ ok: false, status: 404, text: async () => '' }));
+  window.localStorage.setItem('wt_autocheck_updates', autoCheck ? 'true' : 'false');
   const gmObj = gmStore ? {
     getValue: async k => (gmStore.has(k) ? gmStore.get(k) : null),
     setValue: async (k, v) => { gmStore.set(k, v); },
@@ -458,5 +459,27 @@ test('Web Tools hub syncs Bridge URL into passed gm bridge without mounting a se
     assert.equal(offSiteMount.root.querySelector('[data-bridge-link]').getAttribute('href'), 'https://lenovo.fixture.ts.net/');
   } finally {
     offSiteMount.dom.window.close();
+  }
+});
+
+test('sidebar update banner prompts one-tap wrapper reinstall when real GM bridge is missing', async () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 20));
+  const currentBuild = fs.readFileSync(path.join(ROOT, 'userscripts', 'lib', 'launcher.js'), 'utf8').match(STAMP)[1];
+  const { dom, root } = mountLauncherInJsdom('<!doctype html><html><body><p>Article</p></body></html>', {
+    url: 'https://example.test/article',
+    gmStore: null,
+    autoCheck: true,
+    fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ launcher: { build: currentBuild } }) }),
+  });
+  try {
+    await flush();
+    const banner = root.querySelector('.stale');
+    const link = banner.querySelector('a');
+    assert.equal(banner.hidden, false);
+    assert.ok(link);
+    assert.match(link.textContent, /Wrapper update available/);
+    assert.match(link.getAttribute('href'), /\/userscripts\/launcher\.user\.js\?_=/);
+  } finally {
+    dom.window.close();
   }
 });

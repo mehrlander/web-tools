@@ -44,8 +44,8 @@
 // the stub is pinned to a BRANCH and never changes again: that is what removes
 // the reinstall, and it costs the one thing a SHA pin gave for free, namely
 // knowing which copy ran. The stamp buys that back, and the drawer shows it.
-const BUILD = '8699dbe';
-const BUILT = '2026-12-14T01:43:26Z';
+const BUILD = 'e0ac956';
+const BUILT = '2026-12-14T03:56:39Z';
 const REF = 'main';
 
 // Where the current build id is published. The launcher compares its own stamp
@@ -5824,7 +5824,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
     try {
       const raw = await fetchText(MANIFEST + '?_=' + Date.now(), { Accept: 'application/json, */*' });
       const current = JSON.parse(raw)?.launcher?.build;
-      if (!current || current === BUILD) {
+      if (!current || (current === BUILD && hasRealGm)) {
         if (el) {
           if (force) {
             const sCount = (state.shadowRoots && state.shadowRoots.length) || 0;
@@ -5847,7 +5847,7 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
 
       const setVal = gmSetFn;
 
-      if (setVal) {
+      if (setVal && current !== BUILD) {
         if (el) {
           el.textContent = `Downloading build ${current}…`;
           el.style.color = 'var(--wt-p)';
@@ -5871,13 +5871,16 @@ window.wtLauncher = ({ app = 'https://mehrlander.github.io/web-tools/app/', gm =
       }
 
       const updateUrl = `https://raw.githubusercontent.com/mehrlander/web-tools/${REF}/userscripts/launcher.user.js?_=${Date.now()}`;
+      const label = (current && current !== BUILD)
+        ? `Build ${current} available · Tap to update`
+        : 'Wrapper update available · Tap to update';
       if (el) {
-        el.innerHTML = `<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Build ${current} available · Tap to update</a>`;
+        el.innerHTML = `<a href="${updateUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${label}</a>`;
         el.style.color = '';
         el.hidden = false;
       }
-      if (headSubSpan) headSubSpan.textContent = `Build ${current} available`;
-      return { type: 'available', build: current, url: updateUrl };
+      if (headSubSpan) headSubSpan.textContent = (current && current !== BUILD) ? `Build ${current} available` : 'Wrapper update available';
+      return { type: 'available', build: current || BUILD, url: updateUrl };
     } catch (err) {
       if (force) {
         if (el) {
