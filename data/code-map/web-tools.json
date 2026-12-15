@@ -44,7 +44,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 11951,
-   "bytes": 718972,
+   "bytes": 718982,
    "tests": 98,
    "reads": [
     "docs/README.md",
@@ -215,8 +215,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1497,
-   "bytes": 99220,
+   "lines": 1498,
+   "bytes": 99326,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -260,9 +260,9 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14609,
-   "bytes": 919974,
-   "tests": 48,
+   "lines": 14612,
+   "bytes": 920212,
+   "tests": 49,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -1474,7 +1474,7 @@
    "family": "shared:app",
    "lines": 113,
    "bytes": 5960,
-   "tests": 1
+   "tests": 2
   },
   {
    "path": "lib/kits/md-diff.js",

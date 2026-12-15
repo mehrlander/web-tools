@@ -78,7 +78,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Threads,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -137,11 +137,15 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,threads,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
-      assert.match(p.className, /\bsnap-start\b/); assert.match(p.className, /\boverflow-y-auto\b/);
+      assert.match(p.className, /\bsnap-start\b/);
+      // A page scrolls on its own, or (Matters) holds its head still and
+      // scrolls one list inside its bounded height.
+      if (/\boverflow-hidden\b/.test(p.className)) assert.ok(p.querySelector('.min-h-0.overflow-y-auto'), p.dataset.fabFloorPage + ': a bounded page scrolls a list inside');
+      else assert.match(p.className, /\boverflow-y-auto\b/);
       assert.match(p.className, /\bw-full\b/);
     }
     assert.equal(host.querySelector('[data-fab-front]'), null, 'Front\'s stacked scroll is gone');
@@ -164,7 +168,7 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.equal(d.bottom, 'threads', 'a swipe that settles on the fourth page names Threads');
     assert.equal(head(host).querySelector('[data-fab-bottom-threads]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
     left = 4 * 390 - 40; await settle();
-    assert.equal(d.bottom, 'standing', 'the page nearest the track\'s edge is the one named');
+    assert.equal(d.bottom, 'matters', 'the page nearest the track\'s edge is the one named');
     d.openFloor('console'); await tick(2);
     await new Promise(r => window.setTimeout(r, 20));
     assert.equal(track.style.display, 'none', 'a tool hides the track');
