@@ -215,8 +215,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1516,
-   "bytes": 100549,
+   "lines": 1520,
+   "bytes": 100993,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -748,7 +748,7 @@
    "layer": "component",
    "family": "alpineComponents/user-call-form",
    "lines": 3248,
-   "bytes": 238353,
+   "bytes": 238385,
    "tests": 11,
    "reads": [
     "skills/peeves/peeves.csv"
@@ -925,7 +925,7 @@
    "layer": "kit",
    "family": "kits/call-*",
    "lines": 268,
-   "bytes": 16073,
+   "bytes": 16089,
    "tests": 9
   },
   {
@@ -1176,8 +1176,8 @@
    "path": "lib/kits/doc-releases.js",
    "layer": "kit",
    "family": "kits/doc-*",
-   "lines": 104,
-   "bytes": 4714,
+   "lines": 130,
+   "bytes": 6414,
    "tests": 6
   },
   {
@@ -1341,7 +1341,7 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 352,
-   "bytes": 20587,
+   "bytes": 20672,
    "tests": 2
   },
   {
@@ -3768,8 +3768,8 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 574,
-   "bytes": 28073,
+   "lines": 568,
+   "bytes": 27777,
    "tests": 6,
    "invocation": "hook:PreToolUse"
   },
@@ -3966,8 +3966,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 1004,
-   "bytes": 45882,
+   "lines": 1011,
+   "bytes": 46172,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },

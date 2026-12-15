@@ -129,7 +129,7 @@ test('hold requires a matter, writes it to matters/ in the same commit, matters 
     const mid = r.stdout.match(/^Matter: (plain-openings-[a-z0-9]{6}) \(open\)/m)?.[1];
     assert.ok(mid, r.stdout);
     git(store, 'fetch', '-q', 'origin');
-    assert.match(git(store, 'log', '-1', '--format=%s', 'origin/main'), new RegExp('doc release aaaa1111-a-plain: held; matter ' + mid));
+    assert.match(git(store, 'log', '-1', '--format=%s', 'origin/main'), new RegExp('doc hold aaaa1111-a-plain: held; matter ' + mid));
     let m = fileAt(`matters/${mid}.json`);
     assert.deepEqual(M.check(m), []);
     assert.deepEqual(m.releases, [{ id: 'aaaa1111-a-plain', edits: [1, 2] }]);

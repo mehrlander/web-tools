@@ -674,3 +674,33 @@ test('✍️ counts branch-free doc-releases in archive/doc-releases and surface
     assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
   } finally { s.done(); }
 });
+
+test('✍️ counts a doc hold in archive/doc-holds, the new folder name, and surfaces its decisions', () => {
+  const s = scratch();
+  try {
+    const entries = [typed('one'), reply(50_000)];
+    const arch = path.join(s.root, 'archive');
+    const relDir = path.join(arch, 'doc-holds');
+    mkdirSync(relDir, { recursive: true });
+    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.json'), JSON.stringify({
+      schema: 'doc-hold/1', id: 'f701fa79-guide-rel', status: 'held',
+      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md',
+      created: '2026-12-12T10:00:00+00:00',
+    }));
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'init', '-q', '-b', 'main'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
+    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
+    const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
+    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=docs&session=f701fa79&item=f701fa79-guide-rel\)/);
+
+    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
+      JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'dec'], { env: ENV });
+    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
+
+    const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
+    assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
+  } finally { s.done(); }
+});

@@ -1,5 +1,6 @@
-// skills/documentation/doc-release.py: branch-free doc-release/1 workflow in a
-// throwaway checkout and private store.
+// skills/documentation/doc-hold.py: the branch-free doc hold workflow in a
+// throwaway checkout and private store, read from doc-holds/ and doc-releases/,
+// and doc-release.py, the old name, forwarding to it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -8,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
-const SCRIPT = join(repoRoot, 'skills/documentation/doc-release.py');
+const SCRIPT = join(repoRoot, 'skills/documentation/doc-hold.py');
+const ALIAS = join(repoRoot, 'skills/documentation/doc-release.py');
 const ENV = {
   ...process.env,
   GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t',
@@ -50,10 +52,11 @@ function sandbox() {
   const { work: repo } = initRepo(owner, 'widget', {
     'docs/guide.md': '# Guide\n\nFirst sentence.\n\nSecond sentence.\n',
   });
-  const run = (cwd, args, extraEnv = {}) => spawnSync('python3', [SCRIPT, ...args], {
+  const run = (cwd, args, extraEnv = {}, script = SCRIPT) => spawnSync('python3', [script, ...args], {
     cwd,
     encoding: 'utf8',
     env: { ...ENV, ...extraEnv },
+    timeout: 60000,
   });
   const passReport = (draftPath, filePath) => {
     const spans = run(repo, ['review', draftPath, filePath, '--spans']);
@@ -67,7 +70,7 @@ function sandbox() {
     const rec = run(repo, ['review', draftPath, filePath, reportPath]);
     assert.equal(rec.status, 0, rec.stderr || rec.stdout);
   };
-  return { box, store, storeDir, repo, run, passReport, done: () => rmSync(box, { recursive: true, force: true }) };
+  return { box, owner, store, storeDir, repo, run, passReport, done: () => rmSync(box, { recursive: true, force: true }) };
 }
 
 // Every hold names a matter; these tests start one each time.
@@ -189,5 +192,133 @@ test('draft --new holds full file content without base edits and apply recreates
     assert.equal(ap.status, 0, ap.stderr);
     assert.match(ap.stdout, /Applied new document docs\/brand-new\.md/);
     assert.equal(readFileSync(fresh, 'utf8'), '# Brand New\n\nShort and clear.\n');
+  } finally { s.done(); }
+});
+
+// A hold drafted, critic-passed and held, as SKILL.md's Review runs it.
+function holdOne(s, { session, slug, about, holdArgs = [], script } = {}) {
+  const guide = join(s.repo, 'docs/guide.md');
+  writeFileSync(guide, '# Guide\n\nClear first sentence.\n\nSecond sentence.\n');
+  const draft = join(s.box, slug + '.json');
+  const dr = s.run(s.repo, ['draft', guide, '--session', session, '--slug', slug,
+    '--summary', 'Clarify the first sentence', ...(about ? ['--about', about] : []), '-o', draft]);
+  assert.equal(dr.status, 0, dr.stderr);
+  s.passReport(draft, guide);
+  const h = s.run(s.repo, ['hold', draft, ...holdArgs, '--store', s.storeDir], {}, script);
+  git(s.repo, 'checkout', '--', 'docs/guide.md');
+  return { draft, h };
+}
+
+const lastMessage = (s) => git(s.store, 'log', '-1', '--format=%B', 'origin/main');
+
+test('about: --about on draft and hold is stored, validated, and committed as an About: trailer', () => {
+  const s = sandbox();
+  try {
+    const { draft, h } = holdOne(s, { session: 'aa11bb22', slug: 'about-one', about: 'Rename doc-release to doc-hold' });
+    assert.equal(h.status, 0, h.stderr);
+    assert.equal(JSON.parse(readFileSync(draft, 'utf8')).about, 'Rename doc-release to doc-hold');
+    git(s.store, 'fetch', '-q', 'origin');
+    assert.match(lastMessage(s), /^doc hold aa11bb22-about-one: held\n\nAbout: Rename doc-release to doc-hold$/m);
+    const [row] = JSON.parse(s.run(s.repo, ['list', '--json', '--store', s.storeDir]).stdout);
+    assert.equal(row.about, 'Rename doc-release to doc-hold');
+
+    // hold --about replaces the draft's, and close carries it on.
+    const again = s.run(s.repo, ['hold', draft, '--about', 'The doc-hold rename', '--store', s.storeDir]);
+    assert.equal(again.status, 0, again.stderr);
+    git(s.store, 'fetch', '-q', 'origin');
+    assert.match(lastMessage(s), /: updated\n\nAbout: The doc-hold rename$/m);
+    assert.equal(s.run(s.repo, ['close', 'aa11bb22-about-one', 'closed', '--store', s.storeDir]).status, 0);
+    git(s.store, 'fetch', '-q', 'origin');
+    assert.match(lastMessage(s), /closed, closed\n\nAbout: The doc-hold rename$/m);
+
+    // A multi-line about is refused.
+    const bad = s.run(s.repo, ['hold', draft, '--about', 'two\nlines', '--store', s.storeDir]);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /about is one line/);
+  } finally { s.done(); }
+});
+
+test('both names: records in doc-holds/ are read, decided and closed where they lie; new holds go to doc-releases/', () => {
+  const s = sandbox();
+  try {
+    // The old name still runs every command, through the forwarder.
+    const { h } = holdOne(s, { session: 'cc33dd44', slug: 'via-alias', script: ALIAS });
+    assert.equal(h.status, 0, h.stderr);
+    assert.match(h.stdout, /^doc-releases\/cc33dd44-via-alias\.json$/m);
+
+    // A record already moved to doc-holds/, with its decision log beside it,
+    // and a stale copy of the same id left in doc-releases/.
+    git(s.store, 'pull', '-q', '--rebase', 'origin', 'main');
+    mkdirSync(join(s.store, 'doc-holds'), { recursive: true });
+    const moved = { schema: 'doc-hold/1', id: 'ee55ff66-moved', status: 'held', created: '2026-12-14T00:00:00Z',
+      session: 'ee55ff66', slug: 'moved', file: 'acme/other:docs/x.md', summary: 'Moved record', about: 'Moved first',
+      edits: [{ from: 'a', to: 'b' }] };
+    writeFileSync(join(s.store, 'doc-holds/ee55ff66-moved.json'), JSON.stringify(moved, null, 2) + '\n');
+    writeFileSync(join(s.store, 'doc-holds/ee55ff66-moved.decisions.jsonl'),
+      JSON.stringify({ at: '2026-12-14T01:00:00Z', answer: 'keep it', decisions: [] }) + '\n');
+    writeFileSync(join(s.store, 'doc-releases/ee55ff66-moved.json'), JSON.stringify({ ...moved, summary: 'Stale copy' }) + '\n');
+    git(s.store, 'add', '-A');
+    git(s.store, 'commit', '-qm', 'move one record');
+    git(s.store, 'push', '-q', 'origin', 'main');
+
+    const rows = JSON.parse(s.run(s.repo, ['list', '--json', '--store', s.storeDir]).stdout);
+    assert.deepEqual(rows.map((r) => r.id).sort(), ['cc33dd44-via-alias', 'ee55ff66-moved']);
+    assert.equal(rows.find((r) => r.id === 'ee55ff66-moved').summary, 'Moved record', 'doc-holds/ wins on a shared id');
+    const dec = s.run(s.repo, ['decisions', 'ee55ff66-moved', '--store', s.storeDir]);
+    assert.match(dec.stdout, /keep it/);
+
+    const cl = s.run(s.repo, ['close', 'ee55ff66-moved', 'closed', 'done', '--store', s.storeDir]);
+    assert.equal(cl.status, 0, cl.stderr);
+    assert.equal(cl.stdout.trim(), 'doc-holds/ee55ff66-moved.json');
+    git(s.store, 'pull', '-q', '--rebase', 'origin', 'main');
+    const log = readFileSync(join(s.store, 'doc-holds/ee55ff66-moved.decisions.jsonl'), 'utf8').trim().split('\n');
+    assert.equal(log.length, 2);
+    assert.equal(JSON.parse(readFileSync(join(s.store, 'doc-holds/ee55ff66-moved.json'), 'utf8')).status, 'closed');
+  } finally { s.done(); }
+});
+
+test('a --filter=blob:none store clone lists and holds without fetching blobs outside the store folder', () => {
+  const s = sandbox();
+  try {
+    // Fill the store's origin with files outside doc-releases/, then clone it blobless.
+    git(s.store, 'pull', '-q', '--rebase', 'origin', 'main');
+    mkdirSync(join(s.store, 'other'), { recursive: true });
+    for (let i = 0; i < 40; i++) writeFileSync(join(s.store, 'other', `f${i}.txt`), `unrelated ${i}\n`);
+    writeFileSync(join(s.store, 'doc-releases/11aa22bb-seed.json'), JSON.stringify({
+      schema: 'doc-release/1', id: '11aa22bb-seed', status: 'held', created: '2026-12-13T00:00:00Z',
+      session: '11aa22bb', slug: 'seed', file: 'acme/other:docs/y.md', summary: 'Seed', edits: [{ from: 'a', to: 'b' }],
+    }) + '\n');
+    git(s.store, 'add', '-A');
+    git(s.store, 'commit', '-qm', 'unrelated files');
+    git(s.store, 'push', '-q', 'origin', 'main');
+    const origin = join(s.owner, 'store.git');
+    git(origin, 'config', 'uploadpack.allowFilter', 'true');
+    const thin = join(s.owner, 'thin');
+    git(s.owner, 'clone', '-q', '--no-checkout', '--filter=blob:none', 'file://' + origin, thin);
+    const missing = () => git(thin, 'rev-list', '--objects', '--missing=print', 'origin/main')
+      .split('\n').filter((l) => l.startsWith('?')).length;
+    const before = missing();
+    assert.ok(before >= 40, `blobless clone misses the unrelated blobs (${before})`);
+
+    const storeDir = join(thin, 'doc-releases');
+    const listed = s.run(s.repo, ['list', '--json', '--store', storeDir]);
+    assert.equal(listed.status, 0, listed.stderr || String(listed.error));
+    assert.deepEqual(JSON.parse(listed.stdout).map((r) => r.id), ['11aa22bb-seed']);
+
+    const guide = join(s.repo, 'docs/guide.md');
+    writeFileSync(guide, '# Guide\n\nClear first sentence.\n\nSecond sentence.\n');
+    const draft = join(s.box, 'thin.json');
+    assert.equal(s.run(s.repo, ['draft', guide, '--session', '33cc44dd', '--slug', 'thin', '-o', draft]).status, 0);
+    s.passReport(draft, guide);
+    const h = s.run(s.repo, ['hold', draft, '--store', storeDir]);
+    assert.equal(h.status, 0, h.stderr || String(h.error));
+
+    // Nothing outside the store folder was fetched, and the pushed tree kept every other file.
+    assert.ok(missing() >= 40, 'the unrelated blobs are still missing after list and hold');
+    const files = git(origin, 'ls-tree', '-r', '--name-only', 'main').split('\n');
+    assert.ok(files.includes('other/f39.txt'));
+    assert.ok(files.includes('doc-releases/33cc44dd-thin.json'));
+    assert.ok(files.includes('doc-releases/11aa22bb-seed.json'));
+    assert.ok(files.includes('.web-tools.json'));
   } finally { s.done(); }
 });
