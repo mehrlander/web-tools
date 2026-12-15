@@ -97,7 +97,7 @@ test('a slug waits for the crawl it can only be resolved against', () => {
     'the slug, up to any @<ref>, resolves against the list it is handed');
   // And the promise has to be held, not dropped, or the await never settles
   // against anything real.
-  assert.match(shell, /this\.appViewsReady = this\.loadEstateSidebar\(\)/,
+  assert.match(shell, /this\.appViewsReady = this\.asJob\('[^']+', 'boot', \(\) => this\.loadEstateSidebar\(\)\)/,
     'loadEstateSidebar must be held as appViewsReady');
   assert.match(shell, /appViewsReady: Promise\.resolve\(\)/,
     'appViewsReady needs a resolved default so a pre-init caller awaits nothing');

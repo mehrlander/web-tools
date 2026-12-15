@@ -14,7 +14,10 @@
 // the kind's files in full, and a file picked there is picked in the row.
 // Up and Down move between kind rows, Left and Right between pills, focus on
 // the pill picked, with no focus outline or ring. A step in the content pane
-// moves the pill picked. The page must not scroll sideways.
+// moves the pill picked. Every pill carries its folder's zoning class, and
+// every kind row a first desk keeps carries that desk, as do the pills a
+// desk keeps by path (zoning.csv, first-desks.csv, read when the store holds
+// them). The page must not scroll sideways.
 //
 //   npm run shot -- app/index.html --query "view=docs&tab=categories" \
 //     --script node/render/scenarios/map-categories.mjs --width 1440 --height 1000
@@ -43,7 +46,7 @@ export default async (page, ctx) => {
   const store = process.env.CATALOG_STORE || findRepositoryCheckout(root, 'web-tools-private') || path.resolve(root, '..', 'web-tools-private');
   const read = f => readFileSync(path.join(store, f), 'utf8');
   const files = { [DIR + '/catalog-view.json']: read(DIR + '/catalog-view.json') };
-  if (existsSync(path.join(store, DIR, 'group-files.json'))) files[DIR + '/group-files.json'] = read(DIR + '/group-files.json');
+  for (const f of ['group-files.json', 'zoning.csv', 'first-desks.csv']) if (existsSync(path.join(store, DIR, f))) files[DIR + '/' + f] = read(DIR + '/' + f);
   const group = process.env.CAT_GROUP || 'description';
 
   await page.waitForFunction(() => window.Alpine && window.GH
@@ -72,6 +75,8 @@ export default async (page, ctx) => {
     d._docCatalogTried = false; d._catExtraTried = false;
     await d.loadDocCatalog();
     await d.loadCatGroupFiles();
+    d._catMarksTried = false;
+    await d.loadCatMarks();
   }, files);
   await page.waitForSelector('[data-cat-kind-row]', { state: 'attached', timeout: 20000 });
   await page.waitForTimeout(800);
@@ -147,6 +152,62 @@ export default async (page, ctx) => {
   }
   if (!wide) assert.ok(scrolls > 0, 'below sm some line runs past the screen and scrolls');
   if (wide) assert.ok(bands.some(b => b.rows.some(r => r.more)), 'from sm up a long kind ends in a +N chip');
+
+  // Zoning: every pill drawn carries its folder's class as a glyph and in
+  // its tip, the legend names the four classes, and no zoning row is left
+  // unresolved. Desks: each documentation desk's kind_rows mark the rows
+  // they name with its persona; a desk's also_by_path in the "N files the
+  // tab files under Band: Kind" form marks that row and exactly the pills
+  // under its folder there; a review list and a band no desk keeps show
+  // none. Runs only where the store holds the two CSVs.
+  if (files[DIR + '/zoning.csv'] && files[DIR + '/first-desks.csv']) {
+    const marks = await page.evaluate(([zcsv, dcsv]) => {
+      const d = window.__catMap(), zones = ['garden', 'stream', 'scaffold', 'generated'];
+      const pills = [...document.querySelectorAll('[data-cat-cards] [data-cat-pill]')];
+      const bad = pills.filter(p => !zones.includes(p.dataset.catZone) || !p.querySelector('[data-cat-zone-mark]')
+        || !p.dataset.titleTip?.includes('zoning: ' + p.dataset.catZone)).map(p => p.dataset.catPill);
+      const legend = [...document.querySelectorAll('[data-cat-legend] [data-cat-legend-zone]')].map(e => e.dataset.catLegendZone);
+      const rowOf = (c, label) => document.querySelector(`[data-cat-card-id="${CSS.escape(c.id)}"] [data-cat-kind="${CSS.escape(d.catKinds(c).list.find(k => k.label.toLowerCase() === label)?.key || '-')}"]`);
+      const personas = r => r ? [...r.querySelectorAll('[data-cat-desk]')].map(e => e.dataset.catDeskPersona + ':' + e.dataset.catDeskBy) : null;
+      const want = [], got = [], paths = [];
+      for (const r of window.Csv.rows(dcsv).filter(r => r.remit_kind === 'documentation kind' && r.band)) {
+        for (const item of r.kind_rows.split(';')) {
+          const m = item.trim().match(/^(.*?)\s+(\d+)(?:\s+\((.*)\))?$/), band = m[3]?.match(/^(\w+) band$/)?.[1] || r.band;
+          const c = d.catCards.find(x => !x.review && x.key === band);
+          want.push(band + '/' + m[1]);
+          if ((personas(c && rowOf(c, m[1].toLowerCase())) || []).includes(r.persona + ':kind')) got.push(band + '/' + m[1]);
+        }
+        const p = (r.also_by_path || '').match(/^(\S+) (\S+\/) \((\d+) files the tab files under (.+?): (.+)\)$/);
+        if (!p) continue;
+        const c = d.catCards.find(x => !x.review && x.label === p[4]), k = c && d.catKinds(c).list.find(x => x.label === p[5]), row = c && rowOf(c, p[5].toLowerCase());
+        const under = f => f.repo === p[1] && f.path.startsWith(p[2]);
+        const drawn = row ? [...row.querySelectorAll('[data-cat-pill]')] : [];
+        paths.push({ persona: r.persona, n: +p[3], badge: (personas(row) || []).includes(r.persona + ':path'),
+          marked: k ? k.files.filter(f => d.catPillDesk(f, c, k)?.persona === r.persona).length : -1,
+          under: k ? k.files.filter(under).length : -1,
+          drawnOk: drawn.every(e => (e.dataset.catPillDesk === r.persona) === under(k.files.find(f => f.id === e.dataset.catPill))) });
+      }
+      const quiet = d.catCards.filter(c => c.review || c.key === 'domain' || c.key === 'records')
+        .flatMap(c => [...document.querySelectorAll(`[data-cat-card-id="${CSS.escape(c.id)}"] [data-cat-desk]`)].map(() => c.id));
+      return { pills: pills.length, bad, legend, unresolved: d.catZoneUnresolved, want, got, paths, quiet,
+        zoneRows: window.Csv.rows(zcsv).length };
+    }, [files[DIR + '/zoning.csv'], files[DIR + '/first-desks.csv']]);
+    assert.ok(marks.pills > 50, 'pills are drawn: ' + marks.pills);
+    assert.deepEqual(marks.bad, [], 'every pill carries its zoning glyph and class');
+    assert.deepEqual(marks.legend, ['garden', 'stream', 'scaffold', 'generated'], 'the legend names the four classes');
+    assert.deepEqual(marks.unresolved, [], 'every zoning row resolves to a folder');
+    assert.deepEqual(marks.got, marks.want, 'every kind row a desk names carries its desk');
+    assert.ok(marks.want.length >= 20, 'the desks name their kind rows: ' + marks.want.length);
+    assert.equal(marks.paths.length, 2, 'two desks keep files by path');
+    for (const p of marks.paths) {
+      assert.ok(p.badge, `${p.persona}: the row shows the desk by path`);
+      assert.equal(p.marked, p.under, `${p.persona}: exactly the files under its folder carry its mark`);
+      assert.equal(p.marked, p.n, `${p.persona}: the sheet's ${p.n} files carry its mark`);
+      assert.ok(p.drawnOk, `${p.persona}: the pills drawn carry the mark only under its folder`);
+    }
+    assert.deepEqual(marks.quiet, [], 'review lists, Domain and Records show no desk');
+    console.log('Marks checks:', JSON.stringify({ pills: marks.pills, deskRows: marks.want.length, paths: marks.paths.map(p => p.persona + ' ' + p.marked) }));
+  }
 
   // Each band has its own hue: its edge, its row picked, and its pill picked.
   const tints = { edge: new Set(), pick: new Set(), pill: new Set() };
@@ -225,7 +286,9 @@ export default async (page, ctx) => {
   const at = process.env.CAT_FILE || '';
   if (at && at !== '0') {
     const row = /^\d+$/.test(at) ? page.locator('[data-cat-cards] [data-row]').nth(Number(at)) : page.locator(`[data-cat-cards] [data-row="${at}"]`);
-    await row.click();
+    // A file past the pills that fit is picked as the panel-tip picks it.
+    if (await row.count()) await row.click();
+    else await page.evaluate(id => { const d = window.__catMap(); d.catPick(d.catCardNow, d.catKind, id); }, at);
     await page.waitForFunction(() => {
       const on = document.querySelector('[data-cat-cards] [data-row][aria-selected="true"]');
       return on && document.querySelector('[data-cat-root] [data-ls="head"]')?.textContent.includes(on.getAttribute('data-row').split('/').pop());

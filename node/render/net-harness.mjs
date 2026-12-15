@@ -10,6 +10,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolveCdn, typeFor } from './cdn.mjs';
+import { armTally, noteApi, watchPage } from './api-tally.mjs';
 
 /** Serve `root` on 127.0.0.1 at a free port. Returns { origin, close }. */
 export async function serveRepo(root) {
@@ -61,6 +62,8 @@ export function siblingTree(url, root) {
  * a sibling checkout's recursive tree is answered by siblingTree above.
  */
 export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now(), siblingTrees = false }) {
+  armTally();
+  watchPage(page);
   await page.route('**/*', route => {
     const r = route.request();
     const url = r.url();
@@ -72,10 +75,11 @@ export async function guardAndRecord(page, { origin, root, reqs, t0 = Date.now()
     let host = ''; try { host = new URL(url).host; } catch {}
     if (host === 'api.github.com' && r.method() !== 'GET' && !(r.method() === 'POST' && /\/graphql/.test(url))) {
       rec.kind = 'WRITE-BLOCKED';
+      noteApi(url, 'blocked');
       return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"blocked by harness"}' });
     }
     const tree = siblingTrees && r.method() === 'GET' && siblingTree(url, root);
-    if (tree) { rec.kind = 'fulfill'; rec.bytes = tree.length; return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
+    if (tree) { noteApi(url, 'local'); rec.kind = 'fulfill'; rec.bytes = tree.length; return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: tree }); }
     const c = resolveCdn(url, root, null);
     rec.kind = c.kind;
     if (c.kind === 'continue') return route.continue();

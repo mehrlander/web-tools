@@ -1,5 +1,5 @@
 // fab-bottom.test.mjs — the FAB's floor panel: a band along the foot of the
-// window that holds the subjects (New, Branches, Topics, Standing), the tools
+// window that holds the subjects (New, Branches, Threads, Standing), the tools
 // (the console, the probe, notes) and Peek's readings when the
 // menu's Peek starts it, opened on Front from the sidebar's one footer
 // button. It takes turns with the sidebar on a phone, its header is the
@@ -78,7 +78,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Topics,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -108,7 +108,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.equal(tools.querySelector('[data-fab-bottom-console]').getAttribute('aria-selected'), 'true', 'the tool showing is marked');
     d.noteLoaded = true; d.notesList = [{ text: 'a' }, { text: 'b' }]; await tick(2);
     assert.equal(tools.querySelector('[data-fab-notes-count]').textContent, '2', 'the Notes tool counts the page\'s notes');
-    d.openFloor('topics'); await tick(2);
+    d.openFloor('threads'); await tick(2);
     assert.notEqual(tools.style.display, 'none', 'a subject keeps the footer');
     d.openFloor('console'); await tick(2);
     d.closeFloor(); await tick(2);
@@ -137,11 +137,15 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,topics,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
-      assert.match(p.className, /\bsnap-start\b/); assert.match(p.className, /\boverflow-y-auto\b/);
+      assert.match(p.className, /\bsnap-start\b/);
+      // A page scrolls on its own, or (Matters) holds its head still and
+      // scrolls one list inside its bounded height.
+      if (/\boverflow-hidden\b/.test(p.className)) assert.ok(p.querySelector('.min-h-0.overflow-y-auto'), p.dataset.fabFloorPage + ': a bounded page scrolls a list inside');
+      else assert.match(p.className, /\boverflow-y-auto\b/);
       assert.match(p.className, /\bw-full\b/);
     }
     assert.equal(host.querySelector('[data-fab-front]'), null, 'Front\'s stacked scroll is gone');
@@ -161,10 +165,10 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     // scrolls the track back to Branches.
     await until(() => left === 2 * 390, 'the opening jump to Branches');
     left = 3 * 390; await settle();
-    assert.equal(d.bottom, 'topics', 'a swipe that settles on the fourth page names Topics');
-    assert.equal(head(host).querySelector('[data-fab-bottom-topics]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
+    assert.equal(d.bottom, 'threads', 'a swipe that settles on the fourth page names Threads');
+    assert.equal(head(host).querySelector('[data-fab-bottom-threads]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
     left = 4 * 390 - 40; await settle();
-    assert.equal(d.bottom, 'standing', 'the page nearest the track\'s edge is the one named');
+    assert.equal(d.bottom, 'matters', 'the page nearest the track\'s edge is the one named');
     d.openFloor('console'); await tick(2);
     await new Promise(r => window.setTimeout(r, 20));
     assert.equal(track.style.display, 'none', 'a tool hides the track');
@@ -256,15 +260,15 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     const head = host.querySelector('[data-fab-bottom-head]');
     const vp = host.querySelector('[data-fab-bottom-viewport]');
     vp.getBoundingClientRect = () => ({ top: 0, left: 0, width: 400, height: 1000, right: 400, bottom: 1000 });
-    const topics = head.querySelector('[data-fab-bottom-topics]');
+    const threads = head.querySelector('[data-fab-bottom-threads]');
     // A tap: down and up with no movement switches views.
-    topics.dispatchEvent(pointer('pointerdown', 600)); topics.dispatchEvent(pointer('pointerup', 600));
-    topics.click(); await tick(2);
-    assert.equal(d.bottom, 'topics', 'a tap on a pill switches views');
+    threads.dispatchEvent(pointer('pointerdown', 600)); threads.dispatchEvent(pointer('pointerup', 600));
+    threads.click(); await tick(2);
+    assert.equal(d.bottom, 'threads', 'a tap on a pill switches views');
     // A sideways move is not a drag.
-    topics.dispatchEvent(pointer('pointerdown', 600, 100)); topics.dispatchEvent(pointer('pointermove', 603, 160));
+    threads.dispatchEvent(pointer('pointerdown', 600, 100)); threads.dispatchEvent(pointer('pointermove', 603, 160));
     assert.equal(d.floorDragging, false, 'sideways is the pills\' scroll');
-    topics.dispatchEvent(pointer('pointerup', 603, 160));
+    threads.dispatchEvent(pointer('pointerup', 603, 160));
     // A drag up by 200px of a 1000px layer adds 20 points.
     const front = head.querySelector('[data-fab-bottom-branches]');
     front.dispatchEvent(pointer('pointerdown', 600));
@@ -274,7 +278,7 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.equal(Math.round(d.bottomPct), 58);
     front.dispatchEvent(pointer('pointerup', 400));
     front.click(); await tick(2);
-    assert.equal(d.bottom, 'topics', 'the click a drag ends with does not switch views');
+    assert.equal(d.bottom, 'threads', 'the click a drag ends with does not switch views');
     assert.equal(window.localStorage.getItem('wt:fab-bottom-height:narrow'), '58', 'and the height is kept');
     // Dragged under 15%, the panel goes away and the kept height stands.
     head.dispatchEvent(pointer('pointerdown', 400));
@@ -486,9 +490,14 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     assert.equal(page.querySelector('[data-fab-floor-traffic-loading]').style.display, 'none', 'the loading line is put away');
     const view = page.querySelector('[data-fab-floor-traffic-view]');
     assert.equal(view.querySelector('.ph-arrows-down-up'), null, 'the view drops its own title line under the floor\'s pill');
-    // The counter strip reads the store, not the network.
-    assert.match(strip.textContent, /140 of 5,000 used · .* · last hour: 40 charged · 25 sent from this browser/);
-    // The jobs, and the calls no job made, under the view that made them.
+    // The page opens on Now: the budget and the counter strip read the
+    // store, not the network.
+    assert.match(view.querySelector('[data-budget]').textContent, /140 of 5,000/);
+    assert.match(strip.textContent, /40 charged · 25 sent from this browser/);
+    // This tab's pill: the jobs, and the calls no job made, under the view
+    // that made them.
+    view.querySelector('[data-traffic-pill="tab"]').click();
+    await until(() => view.querySelector('[data-part="list"]'), 'the This tab page');
     const items = () => [...view.querySelectorAll('[data-part="list"] [data-part="item"]')].map(b => b.querySelector('[data-part="title"]').textContent.trim());
     assert.deepEqual(items(), ['Sessions crawl', 'Page load', 'sessions'], 'a job row, the page load, then a view row');
     assert.match(view.querySelector('[data-part="detail"]').textContent, /3 calls/, 'every call is listed under the rows');
@@ -500,7 +509,7 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     assert.equal(fetched, 0, 'a redraw fetched');
     // Another page puts the view away, and its clock with it.
     assert.ok(live.size > 0, 'the open view runs its clock');
-    d.openFloor('topics'); await tick(3);
+    d.openFloor('threads'); await tick(3);
     assert.equal(page.querySelector('[data-counter-strip]'), null, 'leaving the page unmounts the view');
     d.openFloor('traffic');
     await until(() => page.querySelector('[data-counter-strip]'), 'the strip again');

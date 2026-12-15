@@ -139,7 +139,7 @@
   function contentShell(){
     const parts=openedFile.split('/'),name=parts.pop();
     el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><nav aria-label="Folder path" class="flex flex-wrap items-center gap-x-1.5 text-xs"><button data-folder="" class="min-h-9 font-medium text-emerald-800">${escape(roots[rootId]||rootId)}</button>${parts.map((part,i)=>`<span aria-hidden="true" class="text-stone-400">/</span><button data-folder="${escape(parts.slice(0,i+1).join('/'))}" class="min-h-9 break-all text-left text-emerald-800">${escape(part)}</button>`).join('')}</nav><h2 class="break-all text-base font-semibold">${escape(name)}</h2><p id="file-meta" class="mt-1 text-xs text-stone-500"></p><div id="file-actions" hidden class="mt-2 flex flex-wrap items-center gap-4 text-sm text-emerald-800"><a id="file-open" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a id="file-download" class="inline-flex min-h-9 items-center">Download</a><button data-file-copy class="min-h-9">Copy link</button><button id="file-review-script" data-file-review-script hidden class="min-h-9 font-medium">Review and run</button></div><p id="file-status" role="status" class="min-h-5 text-xs text-stone-500"></p></div><div id="file-preview" class="min-w-0 overflow-x-auto"></div></section>`;
-    document.title=name+' | Files | Web Tools';renderContent();
+    document.title=name+' | Files | Bridge';renderContent();
     if(window.NowFilePreview&&window.swipeDeck?.core)openFilePreview();else readContent();
   }
   async function openFilePreview(){
@@ -181,7 +181,7 @@
   function header(show,enabled=true){
     if(el('repository-back')){el('repository-back').hidden=!show;el('repository-back').setAttribute('aria-label','Back');}
     if(el('app-mark'))el('app-mark').hidden=show;
-    if(enabled){el('view-title').textContent='Files';document.title='Files | Web Tools';}
+    if(enabled){el('view-title').textContent='Files';document.title='Files | Bridge';}
   }
   const checkouts=()=>rootId==='gh'?snapshot?.repositories.flatMap(r=>r.checkouts)||[]:[];
   const checkoutAt=(path,exact=false)=>checkouts().filter(c=>path===checkoutPath(c)||!exact&&path.startsWith(checkoutPath(c)+'/')).sort((a,b)=>checkoutPath(b).length-checkoutPath(a).length)[0];
@@ -321,7 +321,7 @@
       el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><div class="flex min-w-0 items-start"><nav id="local-breadcrumb" aria-label="Folder path" class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-xs [&>button]:inline-flex [&>button]:items-center [&>button]:gap-1.5"></nav><div id="folder-actions" class="-mr-3 shrink-0"></div></div><div id="local-context"></div><div class="flex items-center gap-2"><input data-local-search aria-label="Find in this folder" type="search" placeholder="Find in this folder" class="h-8 min-w-0 flex-1 rounded-md border border-stone-200 bg-stone-50 px-2 text-base"><span id="local-observed" class="shrink-0 text-[10px] text-stone-500"></span></div><div id="file-filters" hidden class="mt-1.5 flex rounded-lg bg-stone-200 p-0.5" role="group" aria-label="Git file status">${['all','tracked','untracked','ignored'].map(k=>`<button data-file-filter="${k}" aria-pressed="${k===filter}" class="min-h-7 flex-1 rounded-md px-1.5 text-xs">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div><p id="local-notice" class="empty:hidden pt-1 text-[11px] text-amber-800"></p><div id="repository-sync"></div></div><div id="local-results"></div></section>`;
       el('repositories').querySelector('[data-local-search]').value=query;
       results();poll();
-    }else if(openedFile){document.title=openedFile.split('/').at(-1)+' | Files | Web Tools';}
+    }else if(openedFile){document.title=openedFile.split('/').at(-1)+' | Files | Bridge';}
     else {results();if(!timer&&!controller)poll();}
   }
   function stop(clear=false){

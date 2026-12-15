@@ -120,7 +120,7 @@
     else if (next === 'scripts') scriptsRoute = location.hash;
     closeMenu();
     el('view-title').textContent = names[next];
-    document.title = names[next] + ' | Web Tools';
+    document.title = names[next] + ' | Bridge';
     el('overview').hidden = false;
     el('detail').hidden = true;
     for (const [id,target] of panels) {

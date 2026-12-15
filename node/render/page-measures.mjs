@@ -34,6 +34,7 @@ import { readFile, readdir, writeFile, appendFile, mkdir, rm } from 'node:fs/pro
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { forwardTally } from './api-tally.mjs';
 
 const SHOT = path.join(repoRoot, 'node/render/screenshot.mjs');
 const OUT = path.join(repoRoot, 'node/.preview/page-measures');
@@ -83,7 +84,7 @@ async function shoot(page) {
     const c = spawn(process.execPath, [SHOT, page, '--measure', '--width', '1000', '--height', '625', '--out', png,
       ...(q ? ['--query', q[1]] : [])], { cwd: repoRoot });
     c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d);
-    c.on('close', code => done({ code, out }));
+    c.on('close', code => done({ code, out: forwardTally(out) }));
   });
   const json = png.replace(/\.png$/, '.measures.json');
   const m = existsSync(json) ? JSON.parse(await readFile(json, 'utf8')) : null;

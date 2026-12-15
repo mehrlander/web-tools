@@ -30,6 +30,7 @@ import { readFile, appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
 import { serveRepo, guardAndRecord } from './net-harness.mjs';
+import { endRender } from './api-tally.mjs';
 import { summarize, bootTable } from './boot-stats.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -87,6 +88,7 @@ async function loadOnce(browser, origin, page, query) {
     return { ...marks, capped };
   } finally {
     await ctx.close();
+    endRender();
   }
 }
 

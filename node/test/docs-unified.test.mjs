@@ -22,6 +22,8 @@ window.TOKEN = 'tkn';
 let selected = '';
 window.cfg = { activity: () => ({}), registry: () => 'me/store', selected: () => selected };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+// The Docs view's held items are doc-release records (kits/doc-releases.js).
+window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // A resolver fixture: these contributors come from indexed file evidence,
 // independently of the open call and its filing session.
 window.DocAuthors = { resolve: (_index, repo, path) => {
@@ -40,7 +42,7 @@ window.GH = class {
   async req() { throw new Error('no'); }
 };
 window.RepoAddress = { github: { pull: (r, n) => 'pr', blob: (r, ref, p) => 'https://github.com/' + r + '/blob/' + ref + '/' + p } };
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js',
   'lib/kits/claude-mark.js', 'lib/kits/assistant-mark.js', 'lib/alpineComponents/docs-held.js']);
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);

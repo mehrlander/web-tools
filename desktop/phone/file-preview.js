@@ -32,7 +32,7 @@
     function chrome(){
       if(dead)return;
       const state=states.get(selected)||{},name=selectedPath().split('/').at(-1);
-      q('#file-preview-title').textContent=name;q('#file-preview-title').title=name;document.title=name+' | Files | Web Tools';
+      q('#file-preview-title').textContent=name;q('#file-preview-title').title=name;document.title=name+' | Files | Bridge';
       q('[data-preview-position]').textContent=(selected+1)+' of '+paths.length;
       q('[data-preview-position]').hidden=paths.length===1;
       q('[data-preview-previous]').hidden=paths.length===1;q('[data-preview-next]').hidden=paths.length===1;
