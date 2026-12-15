@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "6c24ed1988f7b37d6405b0fcf6631f64f667c9b8",
-    "head_sha": "6c24ed1988f7b37d6405b0fcf6631f64f667c9b8",
+    "checkout_sha": "3e7042be6c74f2a68fa6af3bac257749f92d167e",
+    "head_sha": "3e7042be6c74f2a68fa6af3bac257749f92d167e",
     "base_sha": null,
     "dirty": false
   },
@@ -12,12 +12,12 @@
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
-    "dependency_fingerprint": "08d3077d64a513f9cd0217443ff7f868de513f632e85246371be4c14b811d257"
+    "dependency_fingerprint": "03a30954845bf8e54b9d2d0a05c7af974b7196d80da84f4bfd0111b3ac048e4d"
   },
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T01:26:28.068Z",
+  "finished_at": "2026-12-15T04:18:42.717Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -25,13 +25,16 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        ".github/workflows/activity-cache.yml",
         "app/index.html",
+        "lib/gh-api.js",
         "lib/kits/activity-crawl.js",
         "lib/kits/branch-status.js",
         "lib/kits/repo-activity-cache.js",
         "node/activity-crawl.mjs",
         "node/repo-root.mjs",
-        "node/test/activity-crawl.test.mjs"
+        "node/test/activity-crawl.test.mjs",
+        "node/test/bootstrap.mjs"
       ],
       "directories": [],
       "missing": [],
@@ -1214,6 +1217,7 @@
         "docs/vocabularies.csv",
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/chats-view.js",
+        "lib/alpineComponents/code-map.js",
         "lib/alpineComponents/compactions.js",
         "lib/alpineComponents/config.js",
         "lib/alpineComponents/context-lists.js",
@@ -1287,6 +1291,7 @@
         "lib/kits/usage-readings.js",
         "lib/kits/user-calls.js",
         "lib/kits/write-kinds.js",
+        "node/build/code-map.mjs",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
