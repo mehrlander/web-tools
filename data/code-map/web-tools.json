@@ -731,8 +731,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1079,
-   "bytes": 71354,
+   "lines": 1082,
+   "bytes": 71726,
    "tests": 1
   },
   {
@@ -1422,7 +1422,7 @@
    "family": "shared:both",
    "lines": 475,
    "bytes": 27410,
-   "tests": 21,
+   "tests": 22,
    "reads": [
     "lists/finds.json",
     "lists/jot.json",
@@ -2106,8 +2106,8 @@
    "path": "lib/kits/traffic-store.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 288,
-   "bytes": 16472,
+   "lines": 295,
+   "bytes": 17209,
    "tests": 1
   },
   {

@@ -31,13 +31,14 @@ test('an address is readable and carries no credential', () => {
 test('a tab keeps its settled calls in order, carries a pending one, and counts what was trimmed', () => {
   const now = 10 * MIN;
   const ledger = [
-    { n: 1, t: now - 5000, url: 'https://api.github.com/rate_limit', method: 'GET', status: 200, ms: 40, wire: 300, job: 3 },
+    { n: 1, t: now - 5000, url: 'https://api.github.com/rate_limit', method: 'GET', status: 200, ms: 40, wire: 300, job: 3, caller: 'kits/traffic-log.js' },
     { n: 2, t: now - 4000, url: 'https://api.github.com/repos/o/r/contents/a', method: 'PUT', status: 409, msg: 'sha mismatch', sent: 90, hidden: true, where: 'program' },
     { n: 3, t: now - 3000, url: 'https://api.github.com/repos/o/r/contents/b', method: 'GET', status: 0 },
     { n: 4, t: now - 2000, url: 'https://api.github.com/repos/o/r/contents/c', method: 'GET', status: 200 },
   ];
   const ctx = { tab: 'ab12', page: '/app/', opened: 0, now, job: id => id === 3 ? { name: 'Check repo configs', cause: 'timer' } : null };
   const { rows, after, pending } = S.keepRows(ledger, 0, ctx);
+  assert.deepEqual(rows.map(r => r.code), ['kits/traffic-log.js', null, null], 'the code that made the call is kept');
   assert.deepEqual([after, pending], [4, [3]], 'the pending third call is carried, and the fourth is not held behind it');
   assert.deepEqual(rows.map(r => [r.job, r.view, r.method, r.in, r.out, r.hidden, r.err || null]), [
     ['job:Check repo configs (timer)', 'page load', 0, 300, -1, false, null],
@@ -54,13 +55,16 @@ test('a tab keeps its settled calls in order, carries a pending one, and counts 
 
 test('the file encodes rows against dictionaries, from the first call', () => {
   const c = (t, o = {}) => ({ t, tab: 'a', page: '/app/', opened: 1000, addr: 'gh:rate_limit', method: 0, status: 200, ms: 5, in: 10, out: -1, hidden: false, via: false, job: null, view: 'page load', ...o });
-  const calls = [c(5000), c(6000, { addr: 'gh:o/r:contents/x', job: 'job:Poll (timer)', hidden: true, via: true, status: 502, err: 'Bad gateway' }), c(7000, { tab: 'b' })];
+  const calls = [c(5000), c(6000, { addr: 'gh:o/r:contents/x', job: 'job:Poll (timer)', code: 'kits/lists.js', hidden: true, via: true, status: 502, err: 'Bad gateway' }), c(7000, { tab: 'b' })];
   const doc = S.encode(calls, [{ t: 0, used: 12, mine: 2 }, { t: MIN, used: null, mine: 0 }], { browser: 'zz', browserKind: 'Mac Chrome' });
   assert.equal(doc.from, new Date(5000).toISOString());
   assert.deepEqual(doc.addrs, ['gh:rate_limit', 'gh:o/r:contents/x']);
   assert.deepEqual(doc.callers, ['page load', 'job:Poll (timer)']);
   assert.deepEqual(doc.tabs.map(t => t.id), ['a', 'b']);
-  assert.deepEqual(doc.rows[1], [1000, 0, 1, 1, 0, 0, 502, 5, 10, -1, 3]);
+  assert.equal(doc.v, 2);
+  assert.deepEqual(doc.codes, ['kits/lists.js']);
+  assert.deepEqual(doc.rows[1], [1000, 0, 1, 1, 0, 0, 502, 5, 10, -1, 3, 0]);
+  assert.equal(doc.rows[0][11], -1, 'a call no code was named for');
   assert.deepEqual(doc.errors, { 1: 'Bad gateway' });
   assert.deepEqual(doc.minutes.rows, [[-5000, 12, 2], [MIN - 5000, -1, 0]]);
   const back = JSON.parse(S.text(doc));
@@ -171,14 +175,14 @@ test('a span finds the stored files covering it, the last minute through its end
   assert.deepEqual(S.covering(list, h(10, 0, 0), h(15, 0, 0)).map(f => f.sha), ['b2', 'a1']);
 });
 
-test('a hand-written v1 file decodes to calls with the live list\'s columns and minute rows', () => {
+test('a hand-written v1 file, which has no code column, decodes to calls with the live list\'s columns and minute rows', () => {
   const dec = S.decode(readFileSync(path.join(repoRoot, FIX), 'utf8'));
   const from = Date.parse('2026-12-14T23:26:05Z');
   assert.equal(dec.browser, 'quiet-fox');
   assert.equal(dec.browserKind, 'iPhone Safari');
   assert.equal(dec.calls.length, 5);
   assert.deepEqual(dec.calls[0], { i: 0, t: from, tab: 'ab12cd', page: '/web-tools/app/?view=program',
-    addr: 'jsdelivr:npm/alpinejs@3/dist/cdn.min.js', job: null, view: 'page load', method: 'GET', status: 200,
+    addr: 'jsdelivr:npm/alpinejs@3/dist/cdn.min.js', job: null, view: 'page load', code: null, method: 'GET', status: 200,
     ms: 120, in: 46000, out: null, hidden: false, via: true, err: null });
   assert.equal(dec.calls[1].job, 'job:Count open calls (boot)');
   assert.equal(dec.calls[2].method, 'POST');
@@ -203,14 +207,14 @@ test('a span of a decoded file holds its calls and minutes newest first', () => 
 test('what encode files, decode reads back', () => {
   const t = Date.UTC(2026, 11, 14, 12, 0, 30);
   const calls = [
-    { t, tab: 'x1', page: '/app/', opened: t - 1000, addr: 'gh:rate_limit', method: 0, status: 200, ms: 9, in: 300, out: -1, hidden: true, via: false, job: 'job:Poll (timer)', view: 'view:map' },
+    { t, tab: 'x1', page: '/app/', opened: t - 1000, addr: 'gh:rate_limit', method: 0, status: 200, ms: 9, in: 300, out: -1, hidden: true, via: false, job: 'job:Poll (timer)', view: 'view:map', code: 'kits/traffic-log.js' },
     { t: t + 5000, tab: 'x1', page: '/app/', opened: t - 1000, addr: 'gh:o/r:contents/a', method: 1, status: 409, ms: 30, in: -1, out: 50, hidden: false, via: false, job: null, view: 'view:map', err: 'sha mismatch' },
   ];
   const dec = S.decode(S.text(S.encode(calls, [{ t: t - 30000, used: 7, mine: 2 }], { browser: 'b' })));
-  assert.deepEqual(dec.calls.map(c => [c.t, c.addr, c.method, c.status, c.in, c.out, c.hidden, c.job, c.view, c.err]), [
-    [t, 'gh:rate_limit', 'GET', 200, 300, null, true, 'job:Poll (timer)', 'view:map', null],
-    [t + 5000, 'gh:o/r:contents/a', 'PUT', 409, null, 50, false, null, 'view:map', 'sha mismatch'],
+  assert.deepEqual(dec.calls.map(c => [c.t, c.addr, c.method, c.status, c.in, c.out, c.hidden, c.job, c.view, c.code, c.err]), [
+    [t, 'gh:rate_limit', 'GET', 200, 300, null, true, 'job:Poll (timer)', 'view:map', 'kits/traffic-log.js', null],
+    [t + 5000, 'gh:o/r:contents/a', 'PUT', 409, null, 50, false, null, 'view:map', null, 'sha mismatch'],
   ]);
   assert.deepEqual(dec.minutes.map(m => [m.t, m.tokenUsed, m.mine]), [[t - 30000, 7, 2]]);
-  assert.throws(() => S.decode({ v: 2, rows: [] }));
+  assert.throws(() => S.decode({ v: 3, rows: [] }));
 });
