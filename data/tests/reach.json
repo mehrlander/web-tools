@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "7425e615785752f35889074e5f24c85e5c9daf7d",
-    "head_sha": "7425e615785752f35889074e5f24c85e5c9daf7d",
+    "checkout_sha": "d234e3d24b5c7163a38b8f9f4fb4957b741900cd",
+    "head_sha": "d234e3d24b5c7163a38b8f9f4fb4957b741900cd",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T02:59:41.616Z",
+  "finished_at": "2026-12-15T03:17:29.835Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -25,13 +25,16 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        ".github/workflows/activity-cache.yml",
         "app/index.html",
+        "lib/gh-api.js",
         "lib/kits/activity-crawl.js",
         "lib/kits/branch-status.js",
         "lib/kits/repo-activity-cache.js",
         "node/activity-crawl.mjs",
         "node/repo-root.mjs",
-        "node/test/activity-crawl.test.mjs"
+        "node/test/activity-crawl.test.mjs",
+        "node/test/bootstrap.mjs"
       ],
       "directories": [],
       "missing": [],
