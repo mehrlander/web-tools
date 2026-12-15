@@ -2767,6 +2767,27 @@ const ThumbCache = (() => {
 // Project icon files already asked for, so a render that wants one asks once
 // (projectIconSrc). Outside the shell's data because it is bookkeeping no view
 // draws, and a reactive copy would re-run every binding that consulted it.
+// A tab opened hidden holds the shell's own background reads (the user-calls
+// count, the repo-checks probe, Check repo configs) until it is first shown.
+// afterShown(key, fn) runs fn at once in a visible tab; in a hidden one it
+// keeps the latest fn per key and runs each on the first visibilitychange
+// that leaves the tab visible. Returns a promise of fn's result (null for a
+// fn a later one under the same key replaced).
+const SHOWN = new Map();
+const afterShown = (key, fn) => {
+  if (!document.hidden) { try { return Promise.resolve(fn()); } catch (e) { return Promise.reject(e); } }
+  if (!SHOWN.size) {
+    const h = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', h);
+      const runs = [...SHOWN.values()]; SHOWN.clear();
+      for (const r of runs) Promise.resolve().then(r.fn).then(r.resolve, r.reject);
+    };
+    document.addEventListener('visibilitychange', h);
+  }
+  SHOWN.get(key)?.resolve(null);
+  return new Promise((resolve, reject) => SHOWN.set(key, { fn, resolve, reject }));
+};
 const PROJECT_ICONS_ASKED = new Set();
 // The same bookkeeping for the hub's drawn marks (hubMarkSrc), and for the
 // mark files repoMarkHtml reads, by file.
@@ -3438,7 +3459,7 @@ function app(){ return {
         // committed, so the re-read costs one cache GET on the loads that
         // changed something and nothing on the rest.
         Promise.resolve(sidebar)
-          .then(() => this.asJob('Check repo configs', 'boot', () => this.refreshConfigCache()))
+          .then(() => afterShown('configs', () => this.asJob('Check repo configs', 'boot', () => this.refreshConfigCache())))
           .then(r => r?.committed ? this.loadEstateSidebar() : null)
           .catch(() => {});
         // Only what the pane on screen reads (ensureFresh), once the address
@@ -3448,7 +3469,7 @@ function app(){ return {
         this._routed.then(() => this.ensureFresh('boot'));
         if (this._inboxToken !== window.TOKEN) {
           this._inboxToken = window.TOKEN;
-          this.loadWaitingCount();
+          afterShown('waiting', () => this.loadWaitingCount());
         }
       }
       // Announced for views that mount before auth resolves and would otherwise
@@ -3484,7 +3505,7 @@ function app(){ return {
     // from both places was the double-fire the watcher's note describes.
     this._sidebarToken = this.hasToken() ? window.TOKEN : '';
     this._inboxToken = this._sidebarToken;
-    this.loadWaitingCount();
+    afterShown('waiting', () => this.loadWaitingCount());
     this.loadNew();
 
     // A ref switch keeps the ?ref deep link honest. It used to fire only in the
@@ -3694,7 +3715,7 @@ function app(){ return {
       const parsed = JSON.parse((await s.gh.get('.web-tools.json')).text);
       if (typeof parsed === 'object' && !Array.isArray(parsed)) { cfg = parsed; name = '.web-tools.json'; }
     } catch {}
-    if (this._configKey === key) { s.config = cfg; s.configName = name; this.runChecks(key); }
+    if (this._configKey === key) { s.config = cfg; s.configName = name; afterShown('checks', () => this.runChecks(key)); }
   },
 
   // ── Declared staleness checks (lib/kits/repo-checks.js) ────────────────────────
