@@ -116,11 +116,19 @@
   if (ref) {
     let sha = /^[0-9a-f]{40}$/.test(ref) ? ref : '';
     if (!sha) {
+      // Before the bundle, so before the traffic ledger exists: the call is
+      // kept here and gh-boot.js files it as the ledger's first row.
+      const url = `https://api.github.com/repos/mehrlander/web-tools/commits/${encodeURIComponent(ref)}`;
+      const row = { url, method: 'GET', t: Date.now(), ms: 0, status: 0, error: null, caller: 'app/index.html' };
+      (window.__preTraffic ||= []).push(row);
       try {
-        const r = await fetch(`https://api.github.com/repos/mehrlander/web-tools/commits/${encodeURIComponent(ref)}`,
-                              { headers: { Accept: 'application/vnd.github.sha' } });
+        const r = await fetch(url, { headers: { Accept: 'application/vnd.github.sha' } });
+        row.status = r.status;
+        const rem = r.headers.get('x-ratelimit-remaining');
+        if (rem != null && rem !== '') row.rate = Number(rem);
         if (r.ok) sha = (await r.text()).trim();
-      } catch {}
+      } catch (e) { row.error = String(e?.message || e); }
+      row.ms = Date.now() - row.t;
     }
     const at = sha || ref;
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/app.js`, sha ? {} : { cache: 'no-store' });
@@ -8429,6 +8437,9 @@ function app(){ return {
   // and arms nothing; its return is a visibilitychange, which calls this.
   ensureFresh(cause = 'arrival'){
     if (!this.hasToken() || document.hidden) return;
+    // A spent counter: every check would fail at its first call, so none
+    // runs and the timer is set for the reset (gh-boot.js, __ghRateWait).
+    if (window.__ghRateWait?.() > 0) return this.scheduleFresh();
     const due = this.freshKeys().filter(k => this.freshDue(k) <= Date.now() && !this.crawlChecking[k]);
     // The settled pass makes the State view re-read its commit dates (a call
     // per file), and that view stays mounted once seen, so it is announced
@@ -8444,7 +8455,7 @@ function app(){ return {
     window.__jobDisarm?.('fresh');
     const keys = this.freshKeys();
     if (!keys.length || !this.hasToken()) return;
-    const next = Math.min(...keys.map(k => this.freshDue(k)));
+    const next = Math.max(Math.min(...keys.map(k => this.freshDue(k))), Date.now() + (window.__ghRateWait?.() || 0));
     const at = Date.now() + Math.max(1000, next - Date.now());
     this._freshTimer = setTimeout(() => { window.__jobDisarm?.('fresh'); this.ensureFresh('timer'); }, at - Date.now());
     this._freshTimer?.unref?.();
