@@ -1,0 +1,96 @@
+{
+  "title": "Traffic page: what to show at a glance",
+  "subject": "The floor panel's Traffic page (lib/alpineComponents/traffic-view.js)",
+  "made": "2026-12-15",
+  "brief": {
+    "background": "The Traffic page grew in a day to eight stacked sections (lane, store, stored files, counter, callers, tripwires, jobs, calls), and the owner reads it for three questions: is something burning the API budget now and what, was the last day normal, and is the traffic stored.",
+    "methodology": "Eight concepts were written from the three questions before any was judged, each differing in information structure, mechanism, metaphor or borrowed form; the house style rules out stat cards, accordions and modal dialogs, so detail goes into tabs and panel-tips."
+  },
+  "ideas": [
+    {
+      "n": 1,
+      "title": "Answer pills over tabbed panels",
+      "kind": "information structure",
+      "commentary": "The tab strip itself is the summary: **Now**, **Day**, **Stored** and **This tab** each carry their one figure, colored when it needs a look, and only the open tab's panel is drawn.",
+      "sketch": "<div class=\"rounded-box border border-base-300 p-2 grid gap-1.5 text-sm\"><div class=\"flex gap-1 flex-wrap\"><span class=\"badge badge-sm badge-warning\">Now 348/h</span><span class=\"badge badge-sm \">Day 12.3k +31%</span><span class=\"badge badge-sm \">Stored 2h ago</span><span class=\"badge badge-sm \">This tab 999</span></div><div class=\"h-2 rounded bg-base-200\"><div class=\"h-2 rounded bg-warning\" style=\"width:45%\"></div></div><div class=\"font-mono text-xs\">2,260 of 5,000 · resets 7:46 PM · at this rate, 5,000 at 9:10 PM</div><div class=\"flex items-end gap-px h-8\"><div class=\"flex-1 bg-primary/60\" style=\"height:20%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:30%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:25%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:40%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:35%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:60%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:30%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:20%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:45%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:50%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:30%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:25%\"></div></div></div>"
+    },
+    {
+      "n": 2,
+      "title": "Ranked callers",
+      "kind": "information structure",
+      "commentary": "One list, callers ranked by calls in the range, each with a bar and its share; the reader learns **what** is spending before **how much**, and a caller's panel-tip holds its hours and its failures.",
+      "sketch": "<div class=\"rounded-box border border-base-300 p-2 grid gap-1.5 text-sm\"><div class=\"grid grid-cols-[1fr_6rem] gap-2 items-center\"><span class=\"font-mono text-xs truncate\">views/sessions.js</span><div class=\"h-1.5 bg-primary/60\" style=\"width:100%\"></div></div><div class=\"grid grid-cols-[1fr_6rem] gap-2 items-center\"><span class=\"font-mono text-xs truncate\">kits/activity.js</span><div class=\"h-1.5 bg-primary/60\" style=\"width:62%\"></div></div><div class=\"grid grid-cols-[1fr_6rem] gap-2 items-center\"><span class=\"font-mono text-xs truncate\">kits/traffic-log.js</span><div class=\"h-1.5 bg-primary/60\" style=\"width:30%\"></div></div><div class=\"grid grid-cols-[1fr_6rem] gap-2 items-center\"><span class=\"font-mono text-xs truncate\">other</span><div class=\"h-1.5 bg-primary/60\" style=\"width:18%\"></div></div></div>"
+    },
+    {
+      "n": 3,
+      "title": "One timeline, panels on tap",
+      "kind": "explanatory mechanism",
+      "commentary": "A single 24-hour lane carries calls, the account counter as a line and tripwire flags as marks; everything else (callers, minutes, stored spans) opens in a **panel-tip** from the bar tapped.",
+      "sketch": "<div class=\"rounded-box border border-base-300 p-2 grid gap-1.5 text-sm\"><div class=\"flex items-end gap-px h-8\"><div class=\"flex-1 bg-primary/60\" style=\"height:10%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:12%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:9%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:8%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:7%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:7%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:9%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:12%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:15%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:20%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:22%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:18%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:16%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:19%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:24%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:30%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:28%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:26%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:22%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:18%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:40%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:62%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:70%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:35%\"></div></div><div class=\"flex justify-between font-mono text-xs text-base-content/60\"><span>12 AM</span><span>⚑</span><span>12 PM</span><span>now</span></div></div>"
+    },
+    {
+      "n": 4,
+      "title": "Fuel gauge with projection",
+      "kind": "metaphor",
+      "commentary": "The rate budget as a tank: used, left and the reset, with the current burn rate projected to the moment it runs dry, so **is something burning the budget now** reads as one line.",
+      "sketch": "<div class=\"rounded-box border border-base-300 p-2 grid gap-1.5 text-sm\"><div class=\"h-3 rounded bg-base-200\"><div class=\"h-3 rounded bg-warning\" style=\"width:45%\"></div></div><div class=\"font-mono text-xs\">45% used · resets in 31m · dry at 9:10 PM at 348/h</div></div>"
+    },
+    {
+      "n": 5,
+      "title": "Verdict checklist",
+      "kind": "information structure",
+      "commentary": "Three rows, one per question the owner asks (**burning now**, **day normal**, **stored**), each with a verdict glyph, a one-line answer and a tiny trend; a row's panel-tip holds the evidence.",
+      "sketch": "<div class=\"rounded-box border border-base-300 p-2 grid gap-1.5 text-sm\"><div class=\"flex gap-2 items-baseline\"><span>🟠</span><span class=\"font-medium\">Now</span><span class=\"font-mono text-xs text-base-content/60 truncate\">348/h, sessions.js 61%</span></div><div class=\"flex gap-2 items-baseline\"><span>🟢</span><span class=\"font-medium\">Day</span><span class=\"font-mono text-xs text-base-content/60 truncate\">12.3k, +31% on the week</span></div><div class=\"flex gap-2 items-baseline\"><span>🟢</span><span class=\"font-medium\">Stored</span><span class=\"font-mono text-xs text-base-content/60 truncate\">2h ago, 412 since</span></div></div>"
+    },
+    {
+      "n": 6,
+      "title": "Sentence summary",
+      "kind": "borrowed form",
+      "commentary": "A status line in words, like a weather report (\"Busy: 348 calls in the last hour, most from sessions.js; nothing flagged; stored 2 hours ago\"), with each noun a link to its detail.",
+      "sketch": "<div class=\"rounded-box border border-base-300 p-2 grid gap-1.5 text-sm\"><p class=\"text-sm\"><b>Busy:</b> 348 calls in the last hour, most from <u>sessions.js</u>; <u>nothing flagged</u>; stored <u>2 hours ago</u>.</p></div>"
+    },
+    {
+      "n": 7,
+      "title": "Now / today / week triptych",
+      "kind": "information structure",
+      "commentary": "Three small multiples side by side at the same scale per minute, so the reader compares the last hour with the day and the week without switching anything; narrow screens swipe between them.",
+      "sketch": "<div class=\"rounded-box border border-base-300 p-2 grid gap-1.5 text-sm\"><div class=\"grid grid-cols-3 gap-2\"><div><div class=\"font-mono text-xs\">hour</div><div class=\"flex items-end gap-px h-8\"><div class=\"flex-1 bg-primary/60\" style=\"height:30%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:40%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:60%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:70%\"></div></div></div><div><div class=\"font-mono text-xs\">day</div><div class=\"flex items-end gap-px h-8\"><div class=\"flex-1 bg-primary/60\" style=\"height:10%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:20%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:30%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:40%\"></div></div></div><div><div class=\"font-mono text-xs\">week</div><div class=\"flex items-end gap-px h-8\"><div class=\"flex-1 bg-primary/60\" style=\"height:20%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:25%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:22%\"></div><div class=\"flex-1 bg-primary/60\" style=\"height:30%\"></div></div></div></div></div>"
+    },
+    {
+      "n": 8,
+      "title": "Week heatmap",
+      "kind": "borrowed form",
+      "commentary": "Seven rows of 24 hour cells shaded by calls, the calendar-heatmap form, so an abnormal hour stands out against the same hour on other days; a cell's panel-tip lists its callers.",
+      "sketch": "<div class=\"rounded-box border border-base-300 p-2 grid gap-1.5 text-sm\"><div class=\"grid grid-cols-12 gap-px\"><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.0)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.7)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.4)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.1)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.8)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.5)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.2)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.9)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.6)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.3)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.0)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.7)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.4)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.1)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.8)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.5)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.2)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.9)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.6)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.3)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.0)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.7)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.4)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.1)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.8)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.5)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.2)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.9)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.6)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.3)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.0)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.7)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.4)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.1)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.8)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.5)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.2)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.9)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.6)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.3)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.0)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.7)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.4)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.1)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.8)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.5)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.2)\"></div><div class=\"h-3\" style=\"background:rgb(37 99 235 / 0.9)\"></div></div></div>"
+    }
+  ],
+  "selection": {
+    "pick": [
+      1
+    ],
+    "grafts": [
+      [
+        4,
+        "the budget meter and its burn-rate projection, in Now"
+      ],
+      [
+        2,
+        "the top callers as ranked bars, in Now and Day"
+      ],
+      [
+        3,
+        "tap a lane bar for its panel-tip"
+      ],
+      [
+        5,
+        "each pill colored by its verdict"
+      ]
+    ],
+    "rationale": "The pills answer the three questions before anything is opened, and drawing only the open tab keeps the page inside the floor's footprint and its cost bounded.",
+    "assumptions": [
+      "Is the last hour the right window for Now, or the last 15 minutes?",
+      "Is the mean of the 7 days before the right baseline for a normal day?",
+      "Does the owner still want This tab's jobs and calls once Now names the callers?"
+    ]
+  }
+}
