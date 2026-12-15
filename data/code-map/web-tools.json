@@ -757,7 +757,7 @@
    "family": "alpineComponents/viewer",
    "lines": 6544,
    "bytes": 374419,
-   "tests": 19
+   "tests": 17
   },
   {
    "path": "lib/alpineComponents/waiting.js",
@@ -1778,7 +1778,7 @@
    "family": "kits/repo-*",
    "lines": 236,
    "bytes": 13572,
-   "tests": 7,
+   "tests": 9,
    "reads": [
     "state/activity.json"
    ]
