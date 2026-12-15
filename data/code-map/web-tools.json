@@ -3073,8 +3073,8 @@
    "path": "node/testing/daily.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 124,
-   "bytes": 5889,
+   "lines": 134,
+   "bytes": 6647,
    "tests": 1,
    "invocation": "imported"
   },
@@ -3136,8 +3136,8 @@
    "path": "node/testing/summary.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 78,
-   "bytes": 4621,
+   "lines": 115,
+   "bytes": 6573,
    "tests": 1,
    "invocation": "imported"
   },
@@ -8914,6 +8914,11 @@
   {
    "from": "node/testing/daily.mjs",
    "to": "node/testing/records.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/daily.mjs",
+   "to": "node/testing/summary.mjs",
    "kind": "calls"
   },
   {
