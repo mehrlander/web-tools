@@ -40,7 +40,7 @@ test('the page pill leads the strip, keyed branches, its face the page\'s file n
     assert.match(p.querySelector('[data-fab-page-ident]').className, /\bmax-sm:hidden\b/);
     assert.match(p.querySelector('[data-fab-page-ident-short]').className, /\bsm:hidden\b/);
     for (const s of p.querySelectorAll('span')) assert.match(s.className, /\btruncate\b/, 'each face ends in an ellipsis when too long');
-    assert.equal(window.FabParts.floorViews[0].label, 'This page', 'the Map\'s Structure chart names it generically');
+    assert.equal(window.FabParts.floorViews[0].label, 'Page', 'the Map\'s Structure chart names it generically');
     d.openFloor('branches'); await tick(3);
     assert.equal(d.bottom, 'branches', 'the key opens the page\'s page');
     assert.equal(p.getAttribute('aria-selected'), 'true');

@@ -216,7 +216,7 @@
    "layer": "component",
    "family": "alpineComponents/fab",
    "lines": 14368,
-   "bytes": 907103,
+   "bytes": 907098,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
