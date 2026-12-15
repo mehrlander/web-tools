@@ -262,7 +262,7 @@
    "family": "alpineComponents/fab",
    "lines": 14908,
    "bytes": 940753,
-   "tests": 48,
+   "tests": 49,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -582,7 +582,7 @@
    "family": "alpineComponents/quick-find",
    "lines": 1388,
    "bytes": 83899,
-   "tests": 5,
+   "tests": 6,
    "reads": [
     "lists/jot.json",
     "state/activity.json"
@@ -670,8 +670,8 @@
    "path": "lib/alpineComponents/state-view.js",
    "layer": "component",
    "family": "alpineComponents/state-view",
-   "lines": 2904,
-   "bytes": 176752,
+   "lines": 2907,
+   "bytes": 176979,
    "tests": 9,
    "reads": [
     "docs/app-routes.csv",
@@ -1215,7 +1215,7 @@
    "family": "shared:both",
    "lines": 826,
    "bytes": 45745,
-   "tests": 9,
+   "tests": 10,
    "reads": [
     "docs/house-policies.md",
     "state/files.json",
