@@ -458,8 +458,8 @@ floor-anatomy,template,computed,node/build/floor-anatomy.mjs,value,column,yes,,,
 floor-anatomy,pattern,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook Body pattern the tab's template is closest to
 floor-anatomy,departs,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,how the tab departs from its Body pattern; blank where it does not
 floor-anatomy,loaders,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the component methods in fab.js that read the tab's data, `;`-joined"
-floor-anatomy,kind,computed,node/build/floor-anatomy.mjs,value,column,yes,file;endpoint;context;derived,,label,"what the field's binding is: a file in a repository, a GitHub endpoint, the page in front of the reader, or another field it is derived from"
-floor-anatomy,from,computed,node/build/floor-anatomy.mjs,value,column,yes,,,locator,"the binding's source: repo:path for a file, the method and path for an endpoint, the context value, or the field a derived value is computed from"
+floor-anatomy,kind,computed,node/build/floor-anatomy.mjs,value,column,yes,file;endpoint;browser;derived,,label,"what the field's binding is: a file in a repository, a GitHub endpoint, what the browser holds, or another field it is derived from"
+floor-anatomy,from,computed,node/build/floor-anatomy.mjs,value,column,yes,,,locator,"the binding's source: repo:path for a file, the method and path for an endpoint, what the browser holds, or the field a derived value is computed from"
 floor-anatomy,key,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,the JSON key path read within a file source; blank where the field reads the whole source or is derived
 floor-anatomy,note,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,"a remark the declaration makes on the field, such as a source not written yet; blank where none"
 floor-anatomy,tab,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the floor tab's key in FLOOR_VIEWS, which openFloor takes"

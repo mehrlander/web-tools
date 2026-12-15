@@ -24,7 +24,7 @@ import { writeCsv } from './registries-load.mjs';
 export const FAB = 'lib/alpineComponents/fab.js';
 export const OUT = 'docs/floor-anatomy.csv';
 export const COLS = ['id', 'tab', 'label', 'template', 'pattern', 'departs', 'loaders', 'part', 'field', 'kind', 'from', 'key', 'note'];
-export const KINDS = ['file', 'endpoint', 'context', 'derived'];
+export const KINDS = ['file', 'endpoint', 'browser', 'derived'];
 
 const START = 'const FLOOR_ANATOMY = ';
 const END = '}; // FLOOR_ANATOMY end';

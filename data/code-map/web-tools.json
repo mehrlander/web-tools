@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14779,
-   "bytes": 927924,
+   "lines": 14780,
+   "bytes": 927968,
    "tests": 49,
    "reads": [
     "docs/app-routes.csv",
@@ -299,8 +299,8 @@
    "path": "lib/alpineComponents/floor-anatomy.js",
    "layer": "component",
    "family": "alpineComponents/floor-anatomy",
-   "lines": 205,
-   "bytes": 11976,
+   "lines": 206,
+   "bytes": 11971,
    "tests": 0,
    "reads": [
     "docs/floor-anatomy.csv"
