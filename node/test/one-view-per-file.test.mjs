@@ -6,7 +6,8 @@
 // state another view depended on. The inquiry one-view-per-file-exc9kl in
 // web-tools-private (inquiries/) splits them along the sitemap, starting with
 // the Lists view (lists-view.js, 2026-12-10), then Chats (chats-view.js,
-// 2026-12-14).
+// 2026-12-14) and Repos (repos-view.js, 2026-12-15), which left estate.js
+// rendering the Branches and Sessions set alone.
 //
 // The rule, read off the `files` column for files under lib/alpineComponents/:
 // - EMBEDDED lists pieces that several views embed, such as the file viewer.
@@ -40,9 +41,8 @@ const SETS = {
   activity: ['branches', 'sessions'], // one activity source; Cards and Table over the same rows
 };
 
-const REMAINDER = {
-  'lib/alpineComponents/estate.js': ['repos', 'branches', 'sessions'],
-};
+// Empty: estate.js renders the activity set, which the rule allows.
+const REMAINDER = {};
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8'));
 const routesOf = new Map();

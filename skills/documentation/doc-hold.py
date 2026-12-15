@@ -13,7 +13,9 @@ shared id); new holds are written to the folder .web-tools.json declares
     doc-hold.py review DRAFT FILE --spans [OUT]
     doc-hold.py review DRAFT FILE [REPORT]
     doc-hold.py review DRAFT --answers [RUN.]cN T[,T] | --kept [RUN.]N WHY | --note TEXT
-    doc-hold.py hold [DRAFT] [--replaces ID[,ID]] [--about TEXT] [--store D]
+    doc-hold.py hold [DRAFT] (--matter ID[,ID] | --new-matter TITLE --matter-why WHY)
+                    [--replaces ID[,ID]] [--about TEXT] [--store D]
+    doc-hold.py matters [--all] [--json] [--store D]
     doc-hold.py list [--repo R] [--path P] [--session S] [--all] [--json] [--store D]
     doc-hold.py decisions <id> [--store D]
     doc-hold.py apply <id> [--repo-dir DIR] [--matter M] [--all-edits] [--store D]
@@ -53,6 +55,16 @@ def _load_uc():
 
 
 UC = _load_uc()
+
+
+def _load_matters():
+    spec = importlib.util.spec_from_file_location("matters", HERE / "matters.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+MT = _load_matters()
 
 
 def git(repo, *args, env=None, check=True, data=None):
@@ -262,6 +274,15 @@ class HoldStore:
         self.repo, self.path = self.find(explicit)
         self.folders = read_folders(self.path)
         git(self.repo, "fetch", "-q", "origin", "main")
+        # The matter store (matters.py): .web-tools.json "matters" on main,
+        # else matters/ beside the hold folder.
+        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
+        try:
+            declared = json.loads(r.stdout).get("matters") if r.returncode == 0 else None
+        except (ValueError, AttributeError):
+            declared = None
+        self.matters_path = (declared.strip("/") if isinstance(declared, str) and declared.strip("/")
+                             else posixpath.join(posixpath.dirname(self.path), "matters"))
 
     @staticmethod
     def find(explicit=None):
@@ -374,6 +395,20 @@ class HoldStore:
         return out
 
     holds = releases
+
+    def matters(self):
+        """The matter store, id -> matter; a file that does not parse is skipped."""
+        out = {}
+        for name, text in folder_files(self.repo, self.matters_path).items():
+            try:
+                out[name[:-5]] = json.loads(text)
+            except ValueError:
+                pass
+        return out
+
+    def matter_files(self, ms):
+        """{repo path: text} for matters to write, beside a hold in write_many."""
+        return {f"{self.matters_path}/{m['id']}.json": json.dumps(m, indent=2, ensure_ascii=False) + "\n" for m in ms}
 
     def write(self, path, text, msg, attempts=5):
         return self.write_many({path: text}, msg, attempts)[0]
@@ -647,6 +682,10 @@ def about_trailer(r):
 def cmd_hold(argv, store_dir):
     argv, replaces = UC.flag(argv, "--replaces")
     argv, about = UC.flag(argv, "--about")
+    argv, picked = UC.flag(argv, "--matter")
+    argv, new_title = UC.flag(argv, "--new-matter")
+    argv, new_why = UC.flag(argv, "--matter-why")
+    picked = [x.strip() for x in (picked or "").split(",") if x.strip()]
     replaces = [x.strip() for x in (replaces or "").split(",") if x.strip()]
     if len(argv) > 2:
         r = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
@@ -670,6 +709,15 @@ def cmd_hold(argv, store_dir):
 
     rid = f"{r['session']}-{r['slug']}"
     store = HoldStore(store_dir)
+    # Every held edit belongs to a matter (matters.py): name the matters
+    # before anything is written, so a refusal writes nothing.
+    try:
+        r, touched = MT.assign(r, store.matters(), picked, new_title, new_why, UC.stamp())
+    except ValueError as e:
+        sys.exit(f"doc-hold: {e}")
+    errs = check(r) + [f"matter {mid}: {x}" for mid, m in touched.items() for x in MT.errors(m)]
+    if errs:
+        sys.exit("doc-hold: " + "; ".join(errs))
     if r.get("inquiry_record"):
         m = re.fullmatch(UC.INQUIRY_RECORD, str(r["inquiry_record"]))
         rec = store.record(m.group(1)) if m else None
@@ -704,9 +752,21 @@ def cmd_hold(argv, store_dir):
     msg = f"doc hold {rid}: " + ("updated" if prev else "held")
     if closing:
         msg += ", replacing " + ", ".join(posixpath.basename(n)[:-5] for n in closing)
+    # A matter left covering only closed holds by --replaces settles.
+    status_of = lambda i: "held" if i == rid else (json.loads(existing[i]).get("status") if i in existing else None)
+    replaced = set(replaces)
+    for mid, m in store.matters().items():
+        if mid not in touched and any(x.get("id") in replaced for x in m.get("releases") or []):
+            st = MT.settle(m, lambda i: "closed" if i in replaced else status_of(i))
+            if st != m.get("status"):
+                touched[mid] = {**m, "status": st, "updated": UC.stamp()}
+    msg += "; matter " + ", ".join(sorted(touched))
     msg += about_trailer(r)
-    written = store.write_many({store.at(rid): json.dumps(r, indent=2, ensure_ascii=False) + "\n", **closing}, msg)[0]
+    written = store.write_many({store.at(rid): json.dumps(r, indent=2, ensure_ascii=False) + "\n", **closing,
+                                **store.matter_files(touched.values())}, msg)[0]
     print(written)
+    for mid in touched:
+        print(f"Matter: {mid} ({touched[mid]['status']}): {touched[mid]['title']}")
     print(f"Docs view: {APP_DOCS}{rid}")
     t = target_key(r)
     if t and not t[1]:
@@ -849,11 +909,43 @@ def cmd_close(argv, store_dir):
     existing = got.stdout.decode("utf-8") if got.returncode == 0 else ""
     entry = {"answer": decision, "decision": decision, "note": note, "at": now, "file": r.get("file", "")}
     next_log = existing + ("" if not existing or existing.endswith("\n") else "\n") + json.dumps(entry, ensure_ascii=False) + "\n"
+    # Each matter covering the hold settles: released or dropped once no hold
+    # it covers is held.
+    statuses = {i: (json.loads(t).get("status") if t else None) for i, t in store.releases().items()}
+    statuses[rid] = status
+    settled = []
+    for m in store.matters().values():
+        if any(x.get("id") == rid for x in m.get("releases") or []):
+            st = MT.settle(m, statuses.get)
+            if st != m.get("status"):
+                settled.append({**m, "status": st, "updated": now})
     written = store.write_many(
-        {store.at(rid): json.dumps(r, indent=2, ensure_ascii=False) + "\n", log: next_log},
+        {store.at(rid): json.dumps(r, indent=2, ensure_ascii=False) + "\n", log: next_log, **store.matter_files(settled)},
         f"doc hold {rid}: {status}, {decision}" + about_trailer(r),
     )
     print(written[0])
+    for m in settled:
+        print(f"Matter: {m['id']} is now {m['status']}")
+
+
+def cmd_matters(argv, store_dir):
+    """The open matters, so a session joins one rather than starting a
+    duplicate: id, documents and edits covered, title, why."""
+    show_all = "--all" in argv
+    as_json = "--json" in argv
+    store = HoldStore(store_dir)
+    rows = [m for m in store.matters().values() if show_all or m.get("status") == "open"]
+    rows.sort(key=lambda m: m.get("updated", ""), reverse=True)
+    if as_json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return
+    if not rows:
+        print("doc-hold: no open matter; start one with hold --new-matter TITLE --matter-why WHY")
+    for m in rows:
+        rels = m.get("releases") or []
+        n = sum(len(x["edits"]) if "edits" in x else 1 for x in rels)
+        mark = " drafted" if m.get("drafted") else ""
+        print(f"{m['id']} [{m.get('status')}{mark}, {len(rels)} doc(s), {n} edit(s)] {m.get('title')}\n    {m.get('why')}")
 
 
 def cmd_closure(argv, store_dir):
@@ -899,7 +991,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -920,6 +1012,8 @@ def main(argv):
         return cmd_closure(argv, store_dir)
     if cmd == "patch":
         return cmd_patch(argv, store_dir)
+    if cmd == "matters":
+        return cmd_matters(argv, store_dir)
 
 
 if __name__ == "__main__":
