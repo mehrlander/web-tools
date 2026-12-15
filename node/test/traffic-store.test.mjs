@@ -137,3 +137,79 @@ test('the log keeps calls, prunes past 7 days, and files each call once on a tap
   U.disable();
   assert.equal((await U.store()).why, 'off');
 });
+
+// Reading stored files back: the Traffic page lists logs/traffic-store/ by
+// name and decodes a file on a tap. The fixture is written by hand from the
+// format in traffic-store.js's header, so it checks the reader against the
+// spec rather than against encode().
+const FIX = 'node/test/fixtures/traffic-store/20261214T2326Z--20261214T2329Z-quiet-fox.json';
+
+test('a stored file name gives its span and browser', () => {
+  assert.deepEqual(S.parseName('logs/traffic-store/20261214T2326Z--20261215T0102Z-quiet-fox.json'),
+    { from: Date.UTC(2026, 11, 14, 23, 26), to: Date.UTC(2026, 11, 15, 1, 2), browser: 'quiet-fox' });
+  assert.equal(S.parseName('README.md'), null);
+  assert.equal(S.parseName('20261214T2326Z-quiet-fox.json'), null);
+});
+
+test('a tree listing becomes the stored files, newest first, and a span finds the files covering it', () => {
+  const tree = [
+    { path: '20261210T0100Z--20261210T0300Z-amber-owl.json', type: 'blob', sha: 'a1', size: 900 },
+    { path: 'README.md', type: 'blob', sha: 'r' },
+    { path: 'old', type: 'tree', sha: 't' },
+    { path: '20261214T2326Z--20261214T2329Z-quiet-fox.json', type: 'blob', sha: 'b2', size: 1200 },
+  ];
+  const list = S.files(tree);
+  assert.deepEqual(list.map(f => f.sha), ['b2', 'a1']);
+  assert.equal(list[0].path, 'logs/traffic-store/20261214T2326Z--20261214T2329Z-quiet-fox.json');
+  assert.equal(list[0].browser, 'quiet-fox');
+  // The last minute counts as covered through its end.
+  const h = (d, H, M) => Date.UTC(2026, 11, d, H, M);
+  assert.deepEqual(S.covering(list, h(14, 23, 29) + 30000, h(14, 23, 45)).map(f => f.sha), ['b2']);
+  assert.deepEqual(S.covering(list, h(14, 23, 30), h(14, 23, 45)), []);
+  assert.deepEqual(S.covering(list, h(10, 0, 0), h(15, 0, 0)).map(f => f.sha), ['b2', 'a1']);
+});
+
+test('a hand-written v1 file decodes to calls with the live list\'s columns and minute rows', () => {
+  const dec = S.decode(readFileSync(path.join(repoRoot, FIX), 'utf8'));
+  const from = Date.parse('2026-12-14T23:26:05Z');
+  assert.equal(dec.browser, 'quiet-fox');
+  assert.equal(dec.browserKind, 'iPhone Safari');
+  assert.equal(dec.calls.length, 5);
+  assert.deepEqual(dec.calls[0], { i: 0, t: from, tab: 'ab12cd', page: '/web-tools/app/?view=program',
+    addr: 'jsdelivr:npm/alpinejs@3/dist/cdn.min.js', job: null, view: 'page load', method: 'GET', status: 200,
+    ms: 120, in: 46000, out: null, hidden: false, via: true, err: null });
+  assert.equal(dec.calls[1].job, 'job:Count open calls (boot)');
+  assert.equal(dec.calls[2].method, 'POST');
+  assert.equal(dec.calls[2].out, 180);
+  assert.deepEqual([dec.calls[3].status, dec.calls[3].in, dec.calls[3].hidden, dec.calls[3].err], [401, null, true, 'Bad credentials']);
+  assert.deepEqual([dec.calls[4].method, dec.calls[4].job, dec.calls[4].view], ['PUT', 'job:Traffic store (tap)', 'view:program']);
+  // Minutes: a rise is read only between two readings a minute apart, and not
+  // across the hourly reset; `other` is the rise this browser did not spend.
+  assert.deepEqual(dec.minutes.map(m => [m.tokenUsed, m.mine, m.rise, m.other]),
+    [[100, 2, null, null], [104, 2, 4, 2], [null, 0, null, null], [3, 1, null, null], [9, 1, 6, 5]]);
+  assert.equal(dec.minutes[0].t, Date.parse('2026-12-14T23:26:00Z'));
+});
+
+test('a span of a decoded file holds its calls and minutes newest first', () => {
+  const dec = S.decode(JSON.parse(readFileSync(path.join(repoRoot, FIX), 'utf8')));
+  const t0 = Date.parse('2026-12-14T23:27:00Z'), t1 = Date.parse('2026-12-14T23:28:00Z');
+  const w = S.within(dec, t0, t1);
+  assert.deepEqual(w.calls.map(c => c.i), [3, 2]);
+  assert.deepEqual(w.minutes.map(m => m.tokenUsed), [104]);
+  assert.equal(S.within(dec).calls[0].i, 4);
+});
+
+test('what encode files, decode reads back', () => {
+  const t = Date.UTC(2026, 11, 14, 12, 0, 30);
+  const calls = [
+    { t, tab: 'x1', page: '/app/', opened: t - 1000, addr: 'gh:rate_limit', method: 0, status: 200, ms: 9, in: 300, out: -1, hidden: true, via: false, job: 'job:Poll (timer)', view: 'view:map' },
+    { t: t + 5000, tab: 'x1', page: '/app/', opened: t - 1000, addr: 'gh:o/r:contents/a', method: 1, status: 409, ms: 30, in: -1, out: 50, hidden: false, via: false, job: null, view: 'view:map', err: 'sha mismatch' },
+  ];
+  const dec = S.decode(S.text(S.encode(calls, [{ t: t - 30000, used: 7, mine: 2 }], { browser: 'b' })));
+  assert.deepEqual(dec.calls.map(c => [c.t, c.addr, c.method, c.status, c.in, c.out, c.hidden, c.job, c.view, c.err]), [
+    [t, 'gh:rate_limit', 'GET', 200, 300, null, true, 'job:Poll (timer)', 'view:map', null],
+    [t + 5000, 'gh:o/r:contents/a', 'PUT', 409, null, 50, false, null, 'view:map', 'sha mismatch'],
+  ]);
+  assert.deepEqual(dec.minutes.map(m => [m.t, m.tokenUsed, m.mine]), [[t - 30000, 7, 2]]);
+  assert.throws(() => S.decode({ v: 2, rows: [] }));
+});
