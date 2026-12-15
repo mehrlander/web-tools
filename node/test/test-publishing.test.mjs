@@ -218,3 +218,60 @@ test('the daily series refuses to replace a file of another shape', async () => 
   assert.throws(() => foldDaily({ schema: 'other' }, record()), /another shape/);
   assert.equal(foldDaily(null, { ...record(), complete: false }), null);
 });
+
+// A full run with two failing files, beside the shadow selection's proposal.
+const failingRun = (candidate, id = '7') => {
+  const row = (file, exit_code) => ({ path: file, elapsed_ms: 100, complete: true, exit_code, files: [], directories: [], missing: [], opaque: [] });
+  return { ...record(id, '2026-12-08T10:00:00Z'), exit_code: 1,
+    tests: [row('node/test/a.test.mjs', 1), row('node/test/b.test.mjs', 0), row('node/test/c.test.mjs', 1), row('node/test/d.test.mjs', 0)],
+    ...(candidate ? { candidate_selection: candidate, candidate_sum_process_wall_ms: 100 } : {}) };
+};
+const subset = { mode: 'selected', reason: 'Selected from observed reach; full preflight remains required.', selected: 1, total: 4,
+  tests: [{ path: 'node/test/a.test.mjs', reasons: ['Reads: lib/a.js'] }] };
+const fallback = { mode: 'full', reason: 'Snapshot dependency fingerprint does not match this checkout.', selected: 4, total: 4,
+  tests: ['a', 'b', 'c', 'd'].map(x => ({ path: `node/test/${x}.test.mjs`, reasons: ['fallback'] })) };
+
+test('the summary lists each failing file and whether the proposed subset ran it', async () => {
+  const { failingFiles, candidateReport } = await import('../testing/summary.mjs');
+  const run = failingRun(subset);
+  assert.deepEqual(failingFiles(run), ['node/test/a.test.mjs', 'node/test/c.test.mjs']);
+  assert.deepEqual(candidateReport(run), { mode: 'selected', reason: subset.reason, selected: 1, total: 4, omitted_failures: ['node/test/c.test.mjs'] });
+  const summary = markdownSummary(run);
+  assert.match(summary, /Failing test files \(2\):/);
+  assert.match(summary, /\| `node\/test\/a\.test\.mjs` \| 1 \| included \|/);
+  assert.match(summary, /\| `node\/test\/c\.test\.mjs` \| 1 \| \*\*omitted\*\* \|/);
+  assert.doesNotMatch(summary, /`node\/test\/b\.test\.mjs` \| 0 \|/);
+  assert.match(summary, /Candidate selected share \| 1\/4 \(25%\)/);
+  assert.match(summary, /Omitted failing files \| 1 \|/);
+  assert.ok(summary.indexOf('Failing test files') < summary.indexOf('| Measure | Value |'), 'failures come before the measures');
+});
+
+test('the summary names a full-suite fallback and its reason, and a passing run says none failed', async () => {
+  const summary = markdownSummary(failingRun(fallback));
+  assert.match(summary, /Candidate selection \| full-suite fallback: Snapshot dependency fingerprint does not match this checkout\. \|/);
+  assert.match(summary, /Omitted failing files \| 0 \|/);
+  assert.match(summary, /\| `node\/test\/c\.test\.mjs` \| 1 \| included \|/);
+  const unproposed = markdownSummary(failingRun(null));
+  assert.match(unproposed, /\| 1 \| no proposal collected \|/);
+  assert.match(unproposed, /Candidate selection \| not collected/);
+  assert.match(markdownSummary(record()), /No test file failed\./);
+});
+
+test('the daily series keeps failing files and the proposal, and an older sample reads as not collected', async () => {
+  const { dailyFromRecords, dailySample, foldDaily } = await import('../testing/daily.mjs');
+  const sample = dailySample(failingRun(subset));
+  assert.deepEqual(sample.failing, ['node/test/a.test.mjs', 'node/test/c.test.mjs']);
+  assert.deepEqual(sample.candidate, { mode: 'selected', reason: subset.reason, selected: 1, total: 4, omitted_failures: ['node/test/c.test.mjs'] });
+  assert.equal(dailySample(record()).candidate, null);
+  const latest = Object.fromEntries(dailyFromRecords([failingRun(fallback)]).latest.rows);
+  assert.equal(latest['Failing files'], 'node/test/a.test.mjs, node/test/c.test.mjs');
+  assert.equal(latest['Proposed subset'], 'full-suite fallback: Snapshot dependency fingerprint does not match this checkout.');
+  assert.equal(latest['Omitted failing files'], 'none');
+  const { failing, candidate, ...older } = dailySample(record('8', '2026-12-08T09:00:00Z'));
+  const held = { ...dailyFromRecords([]), days: [{ day: '2026-12-08', samples: [older] }] };
+  const folded = foldDaily(held, failingRun(subset));
+  assert.deepEqual(folded.days[0].samples.map(s => 'failing' in s), [false, true]);
+  const lastRows = Object.fromEntries(foldDaily(held, { ...record('9', '2026-12-08T08:00:00Z') }).latest.rows);
+  assert.equal(lastRows['Failing files'], 'not collected', 'the latest sample is the older one, built before failures were kept');
+  assert.equal(lastRows['Proposed subset'], 'not collected');
+});
