@@ -556,8 +556,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3577,
-   "bytes": 255155,
+   "lines": 3590,
+   "bytes": 256102,
    "tests": 7,
    "reads": [
     "lists/finds.json",
@@ -751,8 +751,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2110,
-   "bytes": 148638,
+   "lines": 2152,
+   "bytes": 150497,
    "tests": 4,
    "reads": [
     "state/session-menu.json"
@@ -786,8 +786,8 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 752,
-   "bytes": 37489,
+   "lines": 799,
+   "bytes": 39376,
    "tests": 41
   },
   {
@@ -2326,8 +2326,8 @@
    "layer": "script",
    "family": "scripts:.github/workflows",
    "lines": 166,
-   "bytes": 8130,
-   "tests": 2,
+   "bytes": 8220,
+   "tests": 3,
    "invocation": "ci:push+repository_dispatch+workflow_dispatch"
   },
   {
@@ -2424,8 +2424,8 @@
    "path": "node/activity-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 370,
-   "bytes": 18589,
+   "lines": 388,
+   "bytes": 19421,
    "tests": 2,
    "invocation": "npm:activity-refresh"
   },
@@ -6758,6 +6758,11 @@
   {
    "from": "lib/alpineComponents/program.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/program.js",
+   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {

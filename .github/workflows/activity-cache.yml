@@ -31,10 +31,10 @@ on:
   # the three things the cache stores per repo.
   push:
     branches: [main]
-    # The monthly WSL snapshot is a data commit on a cron. It moves pushed_at
-    # like any other push, so the hourly pass below picks it up; it does not
-    # need its own run.
-    paths-ignore: ['pages/wsl-sync/data/**']
+    # The monthly WSL snapshot is a data commit on a cron, and data/tests/reach.json
+    # is updated by the page-measures workflow; pushed_at moves either way so the
+    # hourly pass picks up any real branch work without extra push triggers.
+    paths-ignore: ['pages/wsl-sync/data/**', 'data/tests/reach.json']
 
   # Any other estate repo can fire this the moment it merges, which is the point
   # of the whole workflow. The sender needs a token with contents:write on
