@@ -731,8 +731,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 882,
-   "bytes": 56599,
+   "lines": 1082,
+   "bytes": 71726,
    "tests": 1
   },
   {
@@ -1422,7 +1422,7 @@
    "family": "shared:both",
    "lines": 475,
    "bytes": 27410,
-   "tests": 21,
+   "tests": 22,
    "reads": [
     "lists/finds.json",
     "lists/jot.json",
@@ -2098,16 +2098,16 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 415,
-   "bytes": 22553,
+   "lines": 457,
+   "bytes": 24686,
    "tests": 3
   },
   {
    "path": "lib/kits/traffic-store.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 206,
-   "bytes": 11980,
+   "lines": 295,
+   "bytes": 17209,
    "tests": 1
   },
   {
@@ -8101,6 +8101,11 @@
   {
    "from": "lib/kits/tabular-explorer.js",
    "to": "lib/kits/table-stats.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/traffic-log.js",
+   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {
