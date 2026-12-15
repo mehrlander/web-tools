@@ -44,7 +44,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 11918,
-   "bytes": 716803,
+   "bytes": 716861,
    "tests": 98,
    "reads": [
     "docs/README.md",
@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14479,
-   "bytes": 911491,
+   "lines": 14578,
+   "bytes": 918181,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -1388,8 +1388,8 @@
    "path": "lib/kits/link-route.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 576,
-   "bytes": 33625,
+   "lines": 625,
+   "bytes": 36940,
    "tests": 5
   },
   {
@@ -1784,7 +1784,7 @@
    "family": "kits/repo-*",
    "lines": 270,
    "bytes": 14724,
-   "tests": 90
+   "tests": 91
   },
   {
    "path": "lib/kits/repo-checks.js",

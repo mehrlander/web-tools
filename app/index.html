@@ -9086,8 +9086,8 @@ function app(){ return {
       if (this._ownViewDrag) { e.preventDefault(); return; }
       if (e.defaultPrevented || !mine(e)) return;
       e.preventDefault();
-      // A LINK IS TAKEN ONLY WHERE A TARGET IS LIT: the FAB and its drop
-      // wheel, which say how (fabDropChoice). A dock band that could not dock
+      // A LINK IS TAKEN ONLY WHERE A TARGET IS LIT: the FAB, its drop wheel
+      // and the open floor panel, which say how (fabDropChoice). A dock band that could not dock
       // the link, and the rest of the page, are a missed drop: prevented, so
       // the tab stays, and answered with a toast. Files and dragged text
       // still stage wherever they land.
@@ -9109,7 +9109,7 @@ function app(){ return {
   // address opens here (inquiries/app-link-drop-jur75f.md), anything
   // else stages. 'stage' skips the rules, so even a Web Tools link stages.
   // 'open' leaves the app for the link itself (navigateAway). 'info', the
-  // launcher's disc, opens the FAB's reception card in the floor panel with
+  // launcher's disc or the open floor panel, opens the FAB's reception card in the floor panel with
   // what the address alone says (LinkRoute.describe, over the same route
   // 'go' would take) and what the estate holds for it (dropLookup), and the
   // card's buttons come back here
@@ -9332,10 +9332,10 @@ function app(){ return {
     this._linkDragQuiet = false;
     window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
-  // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
-  // `data-fab-drop` 'info', its ears 'stage', 'go' and 'open', and a page's own
-  // ear 'page:<id>'; the hit area between the ears carries it empty, a miss.
-  // Null off the FAB.
+  // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc and the open
+  // floor panel carry `data-fab-drop` 'info', the ears 'stage', 'go' and
+  // 'open', and a page's own ear 'page:<id>'; the hit area between the ears
+  // carries it empty, a miss. Null off the FAB.
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
     const how = el?.getAttribute?.('data-fab-drop') || '';
@@ -9383,7 +9383,7 @@ function app(){ return {
     history.replaceState(history.state, '', location.pathname + location.search);
     return link.trim();
   },
-  // The reception card's Stage, Go and Open (fab.js, dropCardDo): the drop
+  // The reception card's actions (fab.js, dropCardDo): the drop
   // it holds, read at release, taken as a drop on that ear would have been,
   // so what stages lands on the floor panel's Stage page.
   async takeDropped({ uri = '', text = '' } = {}, how = 'go'){

@@ -7,16 +7,21 @@
 // The repository is served under /web-tools/ as deployed, and every
 // mehrlander.github.io, CDN and GitHub API request resolves to the working
 // tree (node/render/cdn.mjs), so toss-render, its address-mode fetch and the
-// FAB it mounts all run this branch. Four checks:
-//   1. In the app the FAB stands aside: the shell stays the one announcer.
+// FAB it mounts all run this branch. Five checks:
+//   1. In the app the FAB stands aside: the shell stays the one announcer,
+//      and a link let go on the open floor panel opens the reception card
+//      through the app's fabDropChoice, as a drop on the disc does.
 //   2. toss-render in address mode (#gh=, a same-origin frame): a link drag
 //      over the framed page lights the FAB, a drop on the disc opens the
-//      reception card, and a drop on Go opens the link in the app through
-//      the app's #go= address, which the app takes and clears.
+//      reception card, its primary named for what Go does (Open in Repos)
+//      and no lookup line, and a drop on Go opens the link in the app
+//      through the app's #go= address, which the app takes and clears.
 //   3. A Web Tools page link dropped on Go opens its app address directly.
 //   4. toss-render in payload mode (#gz=, sandboxed without same-origin): a
 //      drag over the frame is hidden, and the FAB lights once the drag
 //      reaches it, staying where it stands.
+//   5. toss-render, off the app: a link let go on the open floor panel
+//      opens the reception card; a session link's primary is Open deck.
 // Exits nonzero on any failure. Not part of `npm test` (needs a browser).
 // --shot <png> saves the lit FAB over the toss-render page, mid-drag.
 
@@ -97,6 +102,25 @@ try {
     await page.waitForTimeout(500);
     const s = await page.evaluate(() => ({ app: !!window.__app, recv: !!window.__fabReception }));
     ok('the FAB wires no reception of its own inside the app', s.app && !s.recv, JSON.stringify(s));
+    await page.evaluate(() => Alpine.$data(document.querySelector('[data-fab-wrap]')).openFloor('new'));
+    await page.waitForTimeout(400);
+    const link = `${APP}?view=program&program=content`;
+    await drag(page, ['dragenter', 'dragover'], link);
+    await page.waitForTimeout(200);
+    const panelLit = await page.evaluate(() => document.querySelector('[data-fab-bottom]')?.getAttribute('data-fab-drop') || '');
+    ok('the open floor panel is lit as a target while the link is dragged', panelLit === 'info', panelLit);
+    const onPanel = await drag(page, ['dragover', 'drop'], link, '[data-fab-floor-page="new"]');
+    ok('a drop on the panel is taken', onPanel.drop === true, JSON.stringify(onPanel));
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-primary]'), { timeout: 10000 }).catch(() => {});
+    const card = await page.evaluate(() => ({
+      kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
+      primary: document.querySelector('[data-fab-drop-primary]')?.textContent.trim() || '',
+      lookup: !!document.querySelector('[data-fab-drop-lookup]')?.checkVisibility?.(),
+      opens: [...document.querySelectorAll('[data-fab-drop-rows] dd')].map(d => d.textContent).join(' | '),
+      view: window.__app.view }));
+    ok('the panel opens the reception card, as the disc does', card.kind === 'Web Tools app link' && card.view === 'sessions', JSON.stringify(card));
+    ok('an app link\'s primary is Open here, with no lookup line', card.primary === 'Open here' && !card.lookup, JSON.stringify(card));
+    ok('the card names the destination in words', card.opens === 'Program view, Content', card.opens);
     await page.close();
   }
 
@@ -128,6 +152,12 @@ try {
       uri: document.querySelector('[data-fab-drop-uri]')?.textContent || '',
       cue: document.querySelector('[role="button"][data-link-drop]') ? 'still lit' : 'cleared' }));
     ok('a drop on the disc opens the reception card, read by LinkRoute', card.kind === 'Repository file link' && card.uri === link, JSON.stringify(card));
+    const acts = await page.evaluate(() => ({
+      primary: document.querySelector('[data-fab-drop-primary]')?.textContent.trim() || '',
+      menu: [...document.querySelectorAll('[data-fab-drop-menu] li a')].map(a => a.textContent.trim()),
+      lookup: !!document.querySelector('[data-fab-drop-lookup]')?.checkVisibility?.() }));
+    ok('its primary is named for what Go does, the rest in the menu', acts.primary === 'Open in Repos' && acts.menu.join() === 'Stage,Open on GitHub', JSON.stringify(acts));
+    ok('a kind with no lookup shows no lookup line', !acts.lookup, JSON.stringify(acts));
     ok('the FAB goes back to rest', card.cue === 'cleared', card.cue);
     await page.evaluate(() => document.querySelector('[data-fab-drop-close]')?.click());
 
@@ -188,6 +218,33 @@ try {
     const after = await page.evaluate(() => document.querySelector('[data-fab-wrap]').getBoundingClientRect().toJSON());
     ok('the drag reaching the launcher lights it', ['lit', 'over'].includes(await lit(page)), await lit(page));
     ok('and it stays where it stands, under the pointer', Math.abs(after.left - before.left) < 2 && Math.abs(after.top - before.top) < 2, JSON.stringify([before.left, after.left]));
+    await page.close();
+  }
+
+  console.log('5. toss-render, the open floor panel as a target off the app:');
+  {
+    const page = await fresh();
+    await page.goto(`${TOSS}#gh=mehrlander/web-tools:pages/launcher.html`, { waitUntil: 'domcontentloaded' });
+    await fabReady(page);
+    await page.waitForFunction(() => !!document.getElementById('frame')?.contentDocument?.body?.childElementCount, { timeout: 30000 });
+    await page.evaluate(() => Alpine.$data(document.querySelector('[data-fab-wrap]')).openFloor('new'));
+    await page.waitForTimeout(400);
+    const link = 'https://claude.ai/code/session_01AbcDefGhi';
+    await drag(page, ['dragenter', 'dragover'], link);
+    await page.waitForTimeout(200);
+    ok('the open panel lights', await page.evaluate(() => document.querySelector('[data-fab-bottom]')?.getAttribute('data-fab-drop')) === 'info');
+    if (shotPath) { const p = shotPath.replace(/\.png$/, '') + '-floor.png'; await page.screenshot({ path: p }); console.log(`  shot  ${p}`); }
+    const onPanel = await drag(page, ['dragover', 'drop'], link, '[data-fab-floor-page="new"]');
+    ok('the launcher takes a drop on the panel', onPanel.drop === true, JSON.stringify(onPanel));
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-primary]'), { timeout: 10000 }).catch(() => {});
+    const card = await page.evaluate(() => ({
+      kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
+      primary: document.querySelector('[data-fab-drop-primary]')?.textContent.trim() || '',
+      menu: [...document.querySelectorAll('[data-fab-drop-menu] li a')].map(a => a.getAttribute('href') || a.textContent.trim()),
+      href: location.href }));
+    ok('the reception card opens, and the tab stays', card.kind === 'Claude Code session link' && card.href.startsWith(TOSS), JSON.stringify(card));
+    ok('a session link\'s primary is Open deck, with Stage and claude.ai in the menu',
+      card.primary === 'Open deck' && card.menu.join() === 'Stage,' + link, JSON.stringify(card));
     await page.close();
   }
 } catch (e) {
