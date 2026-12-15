@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11906,
-   "bytes": 715640,
+   "lines": 11908,
+   "bytes": 715781,
    "tests": 97,
    "reads": [
     "docs/README.md",
@@ -729,8 +729,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 721,
-   "bytes": 45445,
+   "lines": 784,
+   "bytes": 49562,
    "tests": 1
   },
   {
@@ -809,7 +809,7 @@
    "family": "loader",
    "lines": 261,
    "bytes": 11907,
-   "tests": 7
+   "tests": 6
   },
   {
    "path": "lib/gh-boot.js",
@@ -1770,7 +1770,7 @@
    "layer": "kit",
    "family": "kits/repo-*",
    "lines": 236,
-   "bytes": 13555,
+   "bytes": 13572,
    "tests": 7,
    "reads": [
     "state/activity.json"
@@ -2096,16 +2096,24 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 327,
-   "bytes": 16988,
+   "lines": 370,
+   "bytes": 19903,
    "tests": 2
+  },
+  {
+   "path": "lib/kits/traffic-store.js",
+   "layer": "kit",
+   "family": "kits/traffic-*",
+   "lines": 199,
+   "bytes": 11483,
+   "tests": 1
   },
   {
    "path": "lib/kits/traffic.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 789,
-   "bytes": 40622,
+   "lines": 724,
+   "bytes": 36548,
    "tests": 4
   },
   {
@@ -2200,8 +2208,8 @@
    "path": "lib/kits/write-kinds.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 129,
-   "bytes": 8127,
+   "lines": 131,
+   "bytes": 8329,
    "tests": 3
   },
   {
@@ -3014,7 +3022,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 258,
+   "tests": 259,
    "invocation": "imported"
   },
   {
@@ -4895,6 +4903,7 @@
    "layer": "kit",
    "files": [
     "lib/kits/traffic-log.js",
+    "lib/kits/traffic-store.js",
     "lib/kits/traffic.js"
    ],
    "head": ""
@@ -5740,6 +5749,11 @@
   {
    "from": "app/index.html",
    "to": "lib/kits/traffic-log.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/kits/traffic-store.js",
    "kind": "loads"
   },
   {
