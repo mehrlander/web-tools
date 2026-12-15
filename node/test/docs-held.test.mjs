@@ -297,6 +297,32 @@ test('branch-free doc-release/1 records load as kind "release" with ref "" and g
   }
 });
 
+test('a hold in doc-holds/ names that folder, and its about line shows under its call in the sessions panel', async () => {
+  CALLS.push({
+    schema: 'doc-hold/1', id: 'ab12cd34-hold', status: 'held', open: true, session: 'ab12cd34',
+    _source: 'doc-release', _path: 'doc-holds/ab12cd34-hold.json', kind: 'documentation', question: 'Rename the hold store',
+    about: 'The doc-hold rename', created: '2026-12-14T10:00:00Z',
+    file: 'mehrlander/web-tools:docs/hold.md', edits: [{ from: 'old', to: 'new' }],
+  });
+  try {
+    await data.load(true);
+    const facts = data.callFacts(CALLS.at(-1));
+    assert.equal(facts.about, 'The doc-hold rename');
+    assert.equal(facts.branch, 'doc-holds');
+    assert.equal(facts.branchTip, 'held in web-tools-private doc-holds/');
+    const row = data.heldRows.find((r) => r.id === 'ab12cd34-hold');
+    data.sessOpen = row.id;
+    let line;
+    for (let i = 0; i < 20 && !(line = el.querySelector('[data-docs-session-about]')); i++) await tick();
+    assert.equal(line?.textContent, 'The doc-hold rename');
+    assert.equal(data.callFacts({ ...CALLS.at(-1), about: undefined }).about, '');
+  } finally {
+    data.sessOpen = '';
+    CALLS.pop();
+    await data.load(true);
+  }
+});
+
 test('direction, size and critic group the held rows from facts each row already carries (calls-docs-list-2cdqyz question 7)', async () => {
   CALLS.push(call('d-shrink', 'mehrlander/web-tools@docs/docs.forms:docs/forms/b.md', {
     edits: [{ from: 'a b c d', to: 'a' }], review: { runs: [{ verdict: 'pass' }] } }));
