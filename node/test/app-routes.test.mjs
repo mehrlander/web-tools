@@ -346,7 +346,9 @@ test('the two sub-tab encodings, counted', () => {
   // repository beside a radial map of one's folders.
   // 78 to 79 on 2026-12-15: Map › Harness › Records, the session-record
   // crosswalk from web-tools-private.
-  assert.equal(params, 79, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 79 to 80 on 2026-12-15: Map › Harness › Lenovo, the Background
+  // program's Gemini jobs figure and where the laptop's material is kept.
+  assert.equal(params, 80, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

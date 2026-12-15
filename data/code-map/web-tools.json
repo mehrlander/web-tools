@@ -363,8 +363,8 @@
    "path": "lib/alpineComponents/lenovo-map.js",
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
-   "lines": 192,
-   "bytes": 12956,
+   "lines": 191,
+   "bytes": 12895,
    "tests": 0,
    "reads": [
     "docs/machines.md"
