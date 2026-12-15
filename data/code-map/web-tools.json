@@ -245,8 +245,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13298,
-   "bytes": 853593,
+   "lines": 13423,
+   "bytes": 861077,
    "tests": 49,
    "reads": [
     "docs/assistant-branches.csv",
@@ -1396,8 +1396,8 @@
    "path": "lib/kits/linked-swiper.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 546,
-   "bytes": 28992,
+   "lines": 610,
+   "bytes": 32438,
    "tests": 11
   },
   {
@@ -2026,8 +2026,8 @@
    "path": "lib/kits/swipe-deck.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2020,
-   "bytes": 117455,
+   "lines": 2025,
+   "bytes": 117573,
    "tests": 60
   },
   {
@@ -6085,6 +6085,11 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/estate-search.js",
    "kind": "loads"
   },
@@ -6096,6 +6101,11 @@
   {
    "from": "lib/alpineComponents/estate.js",
    "to": "lib/kits/guide-render.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
+   "to": "lib/kits/linked-swiper.js",
    "kind": "loads"
   },
   {

@@ -152,6 +152,7 @@ node/render/scenarios/branch-page-cold.mjs,"the branch view mounted as a PAGE, w
 node/render/scenarios/branch-page-subject.mjs,"the branch page announcing which of its documents is showing, and a real fab adopting it: the compare bar that gating hid",node/render/scenarios,126,driver,,no,no,no
 node/render/scenarios/branch-panes.mjs,,node/render/scenarios,103,driver,,no,no,no
 node/render/scenarios/branch-reach.mjs,"shoot the Branches pane's coverage line, patching the scan block after load since only a real crawl writes the fields it reads",node/render/scenarios,28,driver,,no,no,no
+node/render/scenarios/branch-strip.mjs,,node/render/scenarios,56,driver,,no,no,no
 node/render/scenarios/branch-takeover.mjs,the app's branch-detail takeover with the embedded branch page fully rendered,node/render/scenarios,86,driver,,no,no,no
 node/render/scenarios/branch-verdict.mjs,the content verdict as a filter strip in the branch view's Files pane,node/render/scenarios,80,driver,,no,no,no
 node/render/scenarios/branches-window.mjs,the Branches window pill: the reader's time slice over the Recent scope,node/render/scenarios,61,driver,,no,no,no
@@ -198,7 +199,7 @@ node/render/scenarios/estate-card-demo.mjs,screenshot driver: render the estate'
 node/render/scenarios/estate-crawl-progress.mjs,"Branches or Sessions mid-crawl: the pane seeded, then the shell's progress slot written by hand",node/render/scenarios,61,driver,,no,no,no
 node/render/scenarios/estate-jots.mjs,the estate's Jots view with a populated pile,node/render/scenarios,89,driver,,no,no,no
 node/render/scenarios/estate-lists.mjs,"the whole Lists pane with created lists between Jot and Ping, plus switches for the new-list and settings forms",node/render/scenarios,103,driver,,no,no,no
-node/render/scenarios/estate-open.mjs,Activity's Open view seeded token-free so the list renders headlessly,node/render/scenarios,205,driver,node/render/scenarios/estate-crawl-progress.mjs,no,no,no
+node/render/scenarios/estate-open.mjs,Activity's Open view seeded token-free so the list renders headlessly,node/render/scenarios,205,driver,node/render/scenarios/branch-strip.mjs;node/render/scenarios/estate-crawl-progress.mjs,no,no,no
 node/render/scenarios/estate-pins.mjs,the Lists pane with the Pin block populated above To-do and Jot,node/render/scenarios,93,driver,,no,no,no
 node/render/scenarios/estate-rows.mjs,the grouped-grid Repos view with a nested companion card,node/render/scenarios,88,driver,,no,no,no
 node/render/scenarios/estate-sessions.mjs,"the Sessions and Lists panes on fixture data, token-free",node/render/scenarios,810,driver,node/render/scenarios/estate-crawl-progress.mjs,no,no,yes
