@@ -177,3 +177,27 @@ test('refreshConfigCache reports whether it committed, which is what the re-read
   }
   assert.ok(!/return \{ committed: true \}/.test(fn[0]) || true);
 });
+
+test('syncRepoSidebar skips loadRecent and loadConfig on estate views and holds them while hidden', async () => {
+  const h = makeShell({ browserStore: { repo: 'me/home', ref: 'main', gh: {} } });
+  h.doc.removeEventListener = () => {};
+  const calls = [];
+  h.shell.loadRecent = async () => { calls.push('recent'); h.shell._recentKey = 'me/home@main'; };
+  h.shell.loadConfig = async () => { calls.push('config'); h.shell._configKey = 'me/home@main'; };
+  h.shell.view = 'inquiries';
+  assert.equal(h.shell.estateCtx, true);
+  h.shell.syncRepoSidebar();
+  assert.deepEqual(calls, [], 'estate and lens views do not read per-repo recent or config');
+
+  h.doc.hidden = true;
+  h.shell.view = 'landing';
+  assert.equal(h.shell.estateCtx, false);
+  h.shell.syncRepoSidebar();
+  assert.deepEqual(calls, [], 'hidden tab holds per-repo recent and config');
+
+  h.doc.hidden = false;
+  h.fire('document', 'visibilitychange');
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(calls.sort(), ['config', 'recent'], 'visible repo view loads both');
+});
