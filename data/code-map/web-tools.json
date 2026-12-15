@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11943,
-   "bytes": 718421,
+   "lines": 11947,
+   "bytes": 718686,
    "tests": 98,
    "reads": [
     "docs/README.md",
@@ -245,11 +245,12 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13298,
-   "bytes": 853593,
+   "lines": 13327,
+   "bytes": 856039,
    "tests": 49,
    "reads": [
     "docs/assistant-branches.csv",
+    "sessions/tools/topic-areas.csv",
     "state/activity.json",
     "state/configs.json",
     "state/session-topics.json",
@@ -260,8 +261,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14515,
-   "bytes": 911258,
+   "lines": 14519,
+   "bytes": 911739,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -363,8 +364,8 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 3740,
-   "bytes": 239828,
+   "lines": 3764,
+   "bytes": 241841,
    "tests": 17,
    "reads": [
     "lists/jot.json",
@@ -560,8 +561,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3609,
-   "bytes": 257954,
+   "lines": 3627,
+   "bytes": 259388,
    "tests": 7,
    "reads": [
     "lists/finds.json",
@@ -883,7 +884,7 @@
   {
    "path": "lib/kits/authored-tip.js",
    "layer": "kit",
-   "family": "alpineComponents/fab",
+   "family": "shared:app",
    "lines": 58,
    "bytes": 3234,
    "tests": 1
@@ -4235,7 +4236,6 @@
    "layer": "component",
    "files": [
     "lib/alpineComponents/fab.js",
-    "lib/kits/authored-tip.js",
     "lib/kits/brief.js",
     "lib/kits/console.js",
     "lib/kits/doc-kinds.js",
@@ -5000,6 +5000,7 @@
     "lib/kits/activity-crawl.js",
     "lib/kits/app-views.js",
     "lib/kits/assistant-mark.js",
+    "lib/kits/authored-tip.js",
     "lib/kits/browser-kind.js",
     "lib/kits/claude-mark.js",
     "lib/kits/comment-view.js",
@@ -5536,6 +5537,11 @@
   {
    "from": "app/index.html",
    "to": "lib/kits/app-views.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/kits/authored-tip.js",
    "kind": "loads"
   },
   {
