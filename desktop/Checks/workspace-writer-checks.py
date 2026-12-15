@@ -370,6 +370,24 @@ class WriterChecks(unittest.TestCase):
         self.assertEqual(source['mainSync']['reason'], 'workspace-maintenance')
         self.assertFalse(any(call[0] == 'fetch' for call in calls))
 
+    def test_family_demotion_patch_preserves_aliases_and_round_trips(self):
+        before = self.document()
+        aliases = {'project/main': 'project-main', 'project/worktrees/task': 'project-task'}
+        create_patch = layout.prepare_family_layout_patch(self.root, before, self.family(), aliases,
+                                                         store_identity=self.identity, owner='codex:fixture-owner')
+        promoted = layout.apply_family_layout_patch(self.root, before, create_patch, owner='codex:fixture-owner')
+        demote_patch = layout.prepare_family_layout_patch(self.root, promoted, None, aliases,
+                                                         store_identity=self.identity, owner='gemini:fixture-owner')
+        demoted = layout.apply_family_layout_patch(self.root, promoted, demote_patch, owner='gemini:fixture-owner')
+        self.assertNotIn(writer.store_key(self.identity), demoted['families'])
+        self.assertEqual(demoted['aliases'], aliases)
+        layout.validate_layout_document(self.root, demoted)
+        self.assertEqual(layout.apply_family_layout_patch(self.root, demoted, demote_patch,
+                                                          owner='gemini:fixture-owner', reverse=True), promoted)
+        with self.assertRaises(layout.LayoutError):
+            layout.prepare_family_layout_patch(self.root, before, None, aliases,
+                                               store_identity=self.identity, owner='gemini:fixture-owner')
+
 
 if __name__ == '__main__':
     unittest.main()
