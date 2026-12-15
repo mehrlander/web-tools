@@ -817,7 +817,7 @@
    "family": "loader",
    "lines": 1013,
    "bytes": 54055,
-   "tests": 18
+   "tests": 19
   },
   {
    "path": "lib/gh-fetch.js",
@@ -1346,9 +1346,9 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 459,
-   "bytes": 26470,
-   "tests": 6
+   "lines": 464,
+   "bytes": 26776,
+   "tests": 7
   },
   {
    "path": "lib/kits/io.js",
@@ -2160,9 +2160,9 @@
    "path": "lib/kits/user-calls.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 350,
-   "bytes": 21149,
-   "tests": 7
+   "lines": 357,
+   "bytes": 21613,
+   "tests": 8
   },
   {
    "path": "lib/kits/vanilla-demo.js",
@@ -3014,7 +3014,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 258,
+   "tests": 259,
    "invocation": "imported"
   },
   {
