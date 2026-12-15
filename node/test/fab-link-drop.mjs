@@ -125,6 +125,36 @@ try {
   ok('the app opens the address the link names', s.view === 'sessions', JSON.stringify(s));
   ok('history grows by one entry', s.len === res.before + 1, `${res.before} -> ${s.len}`);
   ok('the FAB goes back to rest', s.cue === 'cleared', s.cue);
+
+  // The open floor panel is a target too (inquiries/drop-reception-ty6mwn.md,
+  // question 6 (B)): lit during the drag, and a drop on the element at a
+  // point inside it opens the reception card, as the disc does.
+  console.log('the drop on the open floor panel:');
+  await page.evaluate(() => Alpine.$data(document.querySelector('[data-fab-wrap]')).openFloor('new'));
+  await page.waitForTimeout(400);
+  const floor = await page.evaluate((url) => {
+    const dt = new DataTransfer();
+    dt.setData('text/uri-list', url);
+    dt.setData('text/plain', url);
+    const fire = (el, type) => { const e = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }); el.dispatchEvent(e); return e.defaultPrevented; };
+    fire(document.body, 'dragenter');
+    fire(document.body, 'dragover');
+    return new Promise(res => setTimeout(() => {
+      const panel = document.querySelector('[data-fab-bottom]');
+      const r = panel.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + 40, r.top + r.height / 2);
+      const inside = !!at && panel.contains(at);
+      const lit = panel.getAttribute('data-fab-drop');
+      fire(at, 'dragover');
+      const taken = fire(at, 'drop');
+      res({ inside, lit, taken });
+    }, 150));
+  }, `${origin}/web-tools/app/?view=lists`);
+  ok('the panel is the element at a point inside it, lit as a target', floor.inside && floor.lit === 'info', JSON.stringify(floor));
+  ok('the app takes the drop there', floor.taken === true, JSON.stringify(floor));
+  await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-primary]'), { timeout: 10000 }).catch(() => {});
+  const card = await page.evaluate(() => ({ primary: document.querySelector('[data-fab-drop-primary]')?.textContent.trim() || '', view: window.__app.view }));
+  ok('the reception card opens with Open here, and the view stays', card.primary === 'Open here' && card.view === 'sessions', JSON.stringify(card));
 } catch (e) {
   failures.push(String(e?.message || e));
   console.log(`  FAIL  ${e?.message || e}`);
