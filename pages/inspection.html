@@ -75,7 +75,7 @@
       }),
     });
     return {
-      kind: 'inspection/1', title: 'Sample inspection', question: 'Is the flagged sentence a standing preference, with this stance?',
+      schema: 'inspection/1', title: 'Sample inspection', question: 'Is the flagged sentence a standing preference, with this stance?',
       verdicts: [
         { verdict: 'right', label: 'Right', gloss: 'a standing preference, with the stance the flag gives it', icon: 'ph-check', tone: 'success' },
         { verdict: 'wrong', label: 'Wrong', gloss: 'not a standing preference', icon: 'ph-x', tone: 'error' },
@@ -258,7 +258,8 @@
     if (gz) S.p = JSON.parse(await window.GzPayload.decode(gz));
     else if (src) S.p = JSON.parse((await client(src).get(src.path)).text);
     else S.p = SAMPLE;
-    if (S.p?.kind !== 'inspection/1') throw new Error('not an inspection/1 payload');
+    // Its producer, in mehrlander/home, still writes `kind`.
+    if ((S.p?.schema ?? S.p?.kind) !== 'inspection/1') throw new Error('not an inspection/1 payload');
     adopt(S.p);
     S.target = targetOf(S.p);
     await readAnswers();

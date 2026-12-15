@@ -1,0 +1,88 @@
+// The floor panel's Threads page (inquiry workthreads-15tb14): the open
+// workthreads, a workthread being an open inquiry record. One row a record,
+// newest progress first: its title linking to pages/inquiry.html, its
+// program, the age of its last Progress log entry and that entry's Next:
+// clause. Read through InquiryRecords.readAll once each time the panel opens,
+// again on a tap of the ring, never on the clock's tick, and not without a token.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+
+const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+const Alpine = await startAlpine(window, [
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/inquiry-records.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+]);
+
+const rec = (id, status, program, log) => ({ name: id + '.md', text:
+  `---\nid: ${id}\ntitle: Title of ${id}\nstatus: ${status}\nprogram: ${program}\n---\n# ${id}\n\n## Progress log\n\n${log}\n` });
+const RECORDS = [
+  rec('older-aaaaaa', 'open', 'surfacing', '- 2026-12-01: Opened. Next: read the [crawl](x.md) log.'),
+  rec('newer-bbbbbb', 'open', 'sessions', '- 2026-12-02: First.\n- 2026-12-14 09:30Z: Briefed a worker.\n  Next: the worker opens a `draft` PR.'),
+  rec('shut-cccccc', 'closed', 'sessions', '- 2026-12-15: Closed. Next: nothing.'),
+  rec('quiet-dddddd', 'open', '', '- 2026-12-10: Waiting.'),
+];
+
+const mount = async () => {
+  const host = window.document.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  return { host, d: Alpine.$data(host.firstElementChild) };
+};
+
+test('InquiryRecords.thread reads an open record\'s last entry whole', () => {
+  const R = window.InquiryRecords;
+  assert.deepEqual({ ...R.thread(RECORDS[1].name, RECORDS[1].text) },
+    { id: 'newer-bbbbbb', title: 'Title of newer-bbbbbb', program: 'sessions', at: '2026-12-14T09:30:00Z', next: 'the worker opens a draft PR.' });
+  assert.equal(R.thread(RECORDS[0].name, RECORDS[0].text).next, 'read the crawl log.', 'links and code marks read as plain text');
+  assert.equal(R.thread(RECORDS[2].name, RECORDS[2].text), null, 'a closed record is no thread');
+  assert.equal(R.thread(RECORDS[3].name, RECORDS[3].text).next, '', 'no Next: clause, none shown');
+});
+
+test('the Threads tab replaces Topics and lists the open records, read once per opening', async () => {
+  const { host, d } = await mount();
+  const R = window.InquiryRecords, readAll0 = R.readAll;
+  try {
+    const reads = [];
+    d._savedToken = () => 'token';
+    window.GH = window.GH || function GH(o) { Object.assign(this, o); };
+    d._age = (t) => 'age:' + t.slice(0, 10);
+    R.readAll = async (gh, opt) => { reads.push(!!opt?.fresh); return { dir: 'inquiries', records: RECORDS }; };
+    const labels = window.FabParts.floorViews.map(v => v.label);
+    assert.ok(labels.includes('Threads') && !labels.includes('Topics'), 'Threads in the bar, Topics gone: ' + labels);
+    d.openFloor('topics');
+    await tick(3); await new Promise(r => setTimeout(r, 30));
+    assert.equal(d.bottom, 'threads', 'a saved Topics tab opens Threads');
+    assert.equal(reads.length, 1, 'read on opening: ' + d.floorThreadsError);
+    const page = host.querySelector('[data-fab-floor-page="threads"]');
+    const rows = [...page.querySelectorAll('[data-fab-thread]')];
+    assert.deepEqual(rows.map(r => r.dataset.fabThread), ['newer-bbbbbb', 'quiet-dddddd', 'older-aaaaaa'], 'open only, newest progress first');
+    const link = rows[0].querySelector('[data-fab-thread-link]');
+    assert.equal(link.getAttribute('href'), 'https://mehrlander.github.io/web-tools/pages/inquiry.html#id=newer-bbbbbb');
+    assert.equal(link.textContent, 'Title of newer-bbbbbb');
+    assert.equal(rows[0].querySelector('[data-fab-thread-program]').textContent, 'sessions');
+    assert.equal(rows[0].querySelector('[data-fab-thread-age]').textContent, 'age:2026-12-14');
+    assert.match(rows[0].querySelector('[data-fab-thread-next]').textContent, /the worker opens a draft PR\./);
+
+    d.openFloor('standing'); await tick(2); d.openFloor('threads'); await tick(3);
+    d.floorRefresh(true); await tick(3);
+    assert.equal(reads.length, 1, 'neither a return to the tab nor the clock\'s tick reads again');
+    d.floorRefresh(); await tick(3); await new Promise(r => setTimeout(r, 10));
+    assert.deepEqual([...reads], [false, true], 'a tap of the ring reads fresh');
+    d.closeFloor(); await tick(2); d.openFloor('threads'); await tick(3); await new Promise(r => setTimeout(r, 10));
+    assert.equal(reads.length, 3, 'the panel opened again reads again');
+  } finally { R.readAll = readAll0; host.remove(); await tick(2); }
+});
+
+test('without a token the Threads tab says why and reads nothing', async () => {
+  const { host, d } = await mount();
+  try {
+    d._savedToken = () => '';
+    d.openFloor('threads'); await tick(3);
+    assert.match(host.querySelector('[data-fab-floor-page="threads"]').textContent, /Save a GitHub token to read the threads/);
+  } finally { host.remove(); await tick(2); }
+});

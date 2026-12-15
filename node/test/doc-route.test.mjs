@@ -1,9 +1,9 @@
 // skills/hooks/doc-route.py: where a documentation file is edited, asked by the
 // PreToolUse hook before the first edit, by commit-consent.py at a commit, and
 // by CI on a pull request. Each case is a throwaway origin, a clone of it, and
-// where a case needs one a user-call store beside the clone, since the router
-// reads only local git objects: staging refs from refs/remotes/origin, open
-// calls from the store's origin/main. The one network read, whether a staging
+// where a case needs one a store beside the clone, since the router reads only
+// local git objects: staging refs from refs/remotes/origin, held doc releases
+// from the store's origin/main. The one network read, whether a staging
 // branch has an open pull request, goes to a fake `gh` first on PATH that
 // answers from `prs` (a staged branch not named there has an open one).
 import { test } from 'node:test';
@@ -46,8 +46,8 @@ print(json.dumps([{"number": 1, "state": "open"}] if state == "open" else []))
 `;
 
 /** A sandbox: o/r.git as origin with `seed` on main, cloned to `work`; each
- *  entry of `staged` is a branch pushed with its files; `calls` go into a
- *  store beside the clone; `prs` sets each staged branch's pull request state
+ *  entry of `staged` is a branch pushed with its files; `calls` and
+ *  `releases` go into a store beside the clone; `prs` sets each staged branch's pull request state
  *  for the fake gh. */
 function sandbox({ seed = {}, staged = {}, calls = [], releases = [], prs = {} } = {}) {
   const box = mkdtempSync(join(tmpdir(), 'doc-route-'));
@@ -83,7 +83,7 @@ function sandbox({ seed = {}, staged = {}, calls = [], releases = [], prs = {} }
     git(store, 'checkout', '-q', '-b', 'main');
     put(store, { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }) });
     for (const c of calls) put(store, { [`user-calls/${c.id}.json`]: JSON.stringify(c) });
-    for (const rel of releases) put(store, { [`doc-releases/${rel.id}.json`]: JSON.stringify(rel) });
+    for (const { _dir = 'doc-releases', ...rel } of releases) put(store, { [`${_dir}/${rel.id}.json`]: JSON.stringify(rel) });
     git(store, 'add', '-A');
     git(store, 'commit', '-qm', 'store');
     git(store, 'push', '-q', 'origin', 'main');
@@ -111,8 +111,8 @@ function sandbox({ seed = {}, staged = {}, calls = [], releases = [], prs = {} }
 }
 
 const DOC = 'docs/guide.md';
-const call = (branch, path = DOC) => ({ id: 'abcd1234-guide', kind: 'documentation', status: 'open',
-                                        question: 'Reword the guide?', file: `o/r@${branch}:${path}` });
+const held = (branch, path = DOC) => ({ schema: 'doc-release/1', id: 'abcd1234-guide', status: 'held',
+                                        summary: 'Reword the guide', file: `o/r@${branch}:${path}` });
 
 test('a file that is not documentation routes nowhere and exits 0', () => {
   const s = sandbox({ seed: { 'src/a.js': 'x' } });
@@ -244,7 +244,7 @@ test('a verdict reached without the store or a staging ref says so on its own li
   const s = sandbox({ seed: { [DOC]: 'x' }, staged: { 'docs/docs': { [DOC]: 'y' } } });
   try {
     const noStore = s.run([DOC, '--branch', 'docs/docs']);
-    assert.match(noStore.out, /Holders may be unseen \(open user calls were not read\), so this verdict was reached blind\./);
+    assert.match(noStore.out, /Holders may be unseen \(held doc releases were not read\), so this verdict was reached blind\./);
     // A shallow clone: the staging ref's merge base is a graft point, so its diff is not read.
     const shallow = join(s.box, 'shallow');
     git(s.box, 'clone', '-q', '--depth', '1', `file://${join(s.box, 'o', 'r.git')}`, shallow);
@@ -253,23 +253,38 @@ test('a verdict reached without the store or a staging ref says so on its own li
     const r = spawnSync('python3', [ROUTER, DOC], { cwd: shallow, encoding: 'utf8',
       env: { ...ENV, CLAUDE_PROJECT_DIR: shallow, FAKE_GH_PRS: join(s.box, 'prs.json'), PATH: `${join(s.box, 'bin')};${process.env.PATH}` } });
     assert.equal(r.status, 1, 'unstaged on wrong branch refuses even when blind');
-    assert.match(r.stdout, /Hold documentation changes in doc-releases\/.*Holders may be unseen \(open user calls were not read; 1 staging ref\(s\) have no merge base here\)/);
+    assert.match(r.stdout, /Hold documentation changes in doc-releases\/.*Holders may be unseen \(held doc releases were not read; 1 staging ref\(s\) have no merge base here\)/);
   } finally { s.done(); }
 });
 
 test('a verdict with the store read and every ref read says nothing about blindness', () => {
-  const s = sandbox({ seed: { [DOC]: 'x' }, calls: [call('claude/feature', 'docs/other.md')] });
+  const s = sandbox({ seed: { [DOC]: 'x' }, releases: [held('claude/feature', 'docs/other.md')] });
   try {
     assert.doesNotMatch(s.run([DOC, '--branch', 'claude/x']).out, /unseen/);
   } finally { s.done(); }
 });
 
-test('an open documentation call holds the document on the branch its file names', () => {
-  const s = sandbox({ seed: { [DOC]: 'x' }, calls: [call('claude/feature')] });
+test('a held release that names a branch holds the document there; a documentation call in the user-call store holds nothing', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, releases: [held('claude/feature')] });
   try {
     const r = s.run([DOC, '--branch', 'claude/elsewhere']);
     assert.equal(r.status, 1, r.out);
-    assert.match(r.out, /held on claude\/feature: user call abcd1234-guide/);
+    assert.match(r.out, /held on claude\/feature: doc release abcd1234-guide/);
+    assert.equal(s.run([DOC, '--branch', 'claude/feature']).status, 0);
+  } finally { s.done(); }
+  const old = { id: 'abcd1234-guide', kind: 'documentation', status: 'open', question: 'Reword?', file: `o/r@claude/feature:${DOC}` };
+  const t = sandbox({ seed: { [DOC]: 'x' }, calls: [old] });
+  try {
+    assert.doesNotMatch(t.run([DOC, '--branch', 'claude/elsewhere']).out, /held on claude\/feature/);
+  } finally { t.done(); }
+});
+
+test('a held record in doc-holds/, the new folder name, holds the document as one in doc-releases/ does', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, releases: [{ ...held('claude/feature'), schema: 'doc-hold/1', _dir: 'doc-holds' }] });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/elsewhere']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /held on claude\/feature: doc release abcd1234-guide/);
     assert.equal(s.run([DOC, '--branch', 'claude/feature']).status, 0);
   } finally { s.done(); }
 });
@@ -294,7 +309,7 @@ test('the program whose watches list names the file is shown with its reviewers'
 });
 
 test('the hook holds back the first edit of a document once, with the route, then lets it through', () => {
-  const s = sandbox({ seed: { [DOC]: 'x', 'src/a.js': 'x' }, calls: [call('docs/docs')] });
+  const s = sandbox({ seed: { [DOC]: 'x', 'src/a.js': 'x' }, releases: [held('docs/docs')] });
   try {
     s.git('checkout', '-q', '-b', 'docs/docs');
     const first = s.hook(DOC);
@@ -416,8 +431,8 @@ test('CI fails a pull request whose document another branch holds, unless a comm
     assert.equal(fail.status, 1, fail.out);
     assert.match(fail.out, /::error file=docs\/guide\.md::docs\/docs already holds it/);
     assert.match(fail.out, /::notice file=docs\/guide\.md::No approval trailer/);
-    assert.match(fail.out, /Holders may be unseen \(open user calls are not read in CI\)/, 'CI names the unread store as by design');
-    assert.doesNotMatch(fail.out, /No user-call store checkout was found/);
+    assert.match(fail.out, /Holders may be unseen \(held doc releases are not read in CI\)/, 'CI names the unread store as by design');
+    assert.doesNotMatch(fail.out, /No doc-release store checkout was found/);
     s.git('commit', '-q', '--allow-empty', '-m', 'Note\n\nDoc-branch-approved: "fold it in" -> docs/guide.md');
     assert.equal(s.run(['--ci', 'main', 'HEAD', '--branch', 'claude/work']).status, 0);
     const own = s.run(['--ci', 'main', 'origin/docs/docs', '--branch', 'docs/docs']);

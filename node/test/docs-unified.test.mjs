@@ -22,6 +22,8 @@ window.TOKEN = 'tkn';
 let selected = '';
 window.cfg = { activity: () => ({}), registry: () => 'me/store', selected: () => selected };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+// The Docs view's held items are doc-release records (kits/doc-releases.js).
+window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 // A resolver fixture: these contributors come from indexed file evidence,
 // independently of the open call and its filing session.
 window.DocAuthors = { resolve: (_index, repo, path) => {

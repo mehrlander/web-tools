@@ -1,5 +1,5 @@
 {
- "kind": "ladder/1",
+ "schema": "ladder/1",
  "title": "The pre-build & the build-on-commit hook",
  "source": {
   "path": "CLAUDE.md",

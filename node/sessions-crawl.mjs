@@ -73,7 +73,7 @@ const maxFetch = hasMaxFetch ? Number(maxFetchArg) : undefined;
 
 function writeResult(result, written) {
   if (!resultPath) return;
-  const report = { format: 'sessions-crawl-result/1', complete: result.complete,
+  const report = { schema: 'sessions-crawl-result/1', complete: result.complete,
     total: result.total, requested: result.requested, read: result.read, deferred: result.deferred,
     checkpointed: result.checkpointed, written: [...new Set(written)].sort() };
   mkdirSync(path.dirname(resultPath), { recursive: true });

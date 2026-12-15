@@ -26,11 +26,15 @@ spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const pyMany = (calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, SCRIPT, JSON.stringify(calls)], { encoding: 'utf8' });
+const pyAt = (script, calls) => {
+  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 };
+const pyMany = (calls) => pyAt(SCRIPT, calls);
+// A review is a doc release's now, held to its record by doc-release.py's
+// check through this script's review_errors.
+const checked = (rows) => pyAt(RELEASE_SCRIPT, rows.map(([, c]) => ['check', [c]]));
 const py = (fn, ...args) => pyMany([[fn, args]])[0];
 
 // Reports in the shapes the critic has returned them (a tend pass, 2026-11-19).
@@ -145,12 +149,13 @@ test('a review is held to its report and every trip is answered', () => {
     ['a last run with changes after it', CALL({ runs: [PASS, RUN()] }), 'run the critic again'],
     ['no report', CALL({ runs: [{ ...PASS, report: '' }] }), 'report is the critic'],
     ['no runs', CALL({ runs: [] }), '1 to 30 critic runs'],
-    ['a review on a decision', { session: 'a710e806', slug: 'x', kind: 'decision', question: 'Q?', brief: 'B.', recommend: 'Do it', review: { runs: [PASS] } }, 'documentation call'],
   ];
-  const got = pyMany(rows.map(([, c]) => ['check', [c]]));
+  const got = checked(rows);
   rows.forEach(([what, , words], i) => (words === null
     ? assert.deepEqual(got[i], [], what)
     : assert.ok(got[i].some((e) => e.includes(words)), `${what}: ${JSON.stringify(got[i])}`)));
+  const [onDecision] = pyMany([['check', [{ session: 'a710e806', slug: 'x', kind: 'decision', question: 'Q?', brief: 'B.', recommend: 'Do it', review: { runs: [PASS] } }]]]);
+  assert.ok(onDecision.some((e) => e.includes('not on a user call')), `a review on a decision: ${JSON.stringify(onDecision)}`);
 });
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
@@ -379,7 +384,7 @@ test('the record holds each tag to its report and its spans, each change\'s answ
     ['spans with no lines', CALL({ runs: [R({ edits: [{ lines: [4, 2], edit: 1 }] }), PASS] }), 'edits are up to 40 spans'],
     ['a misquote mark that is not true or false', CALL({ runs: [R({ trips: [T({ misquoted: 'yes' })] }), PASS] }), 'misquoted is true or false'],
   ];
-  const got = pyMany(rows.map(([, c]) => ['check', [c]]));
+  const got = checked(rows);
   rows.forEach(([what, , words], i) => (words === null
     ? assert.deepEqual(got[i], [], what)
     : assert.ok(got[i].some((e) => e.includes(words)), `${what}: ${JSON.stringify(got[i])}`)));

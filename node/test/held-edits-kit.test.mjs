@@ -7,7 +7,7 @@
 // draws past the reader's switch, and `onChange` hears a chip's decision,
 // which `draft` then reads.
 //
-// md-diff, marked and the call list are stubbed: their own suites hold them.
+// md-diff, marked and the release list are stubbed: their own suites hold them.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +25,10 @@ window.TOKEN = 'tkn';
 window.esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 window.gh = { load: async () => {} };
 window.marked = { parse: (s) => String(s).split('\n\n').map((p) => '<p>' + p + '</p>').join('') };
-window.UserCalls = { list: async () => CALLS, fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+window.UserCalls = { fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+// Held edits come from the doc-release store alone; the user-call store holds none.
+const RELEASES = { list: async () => CALLS, href: (c) => '#' + c.id };
+window.DocReleases = RELEASES;
 window.CallAnswer = { summary: (d) => d.join(',') };
 window.mdDiff = {
   blocks: (md) => String(md).split('\n\n').map((text) => ({ text })),
@@ -108,7 +111,7 @@ test('branch-free doc-release/1 records mark on main and pass opts.record direct
     file: 'me/widget:docs/x.md', edits: [{ from: 'Two.', to: '2.' }],
   };
   window.DocReleases = {
-    listAll: async () => [rel],
+    list: async () => [rel],
     href: (c) => '?view=docs&item=' + c.id,
   };
   const box = render();
@@ -119,7 +122,7 @@ test('branch-free doc-release/1 records mark on main and pass opts.record direct
     assert.match(head.textContent, /1 held edit.*in doc-releases\//);
     assert.equal(head.querySelector('a').getAttribute('href'), '?view=docs&item=rel-x');
   } finally {
-    delete window.DocReleases;
+    window.DocReleases = RELEASES;
     box.remove();
   }
 });

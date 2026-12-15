@@ -495,7 +495,7 @@ test('the runner supports --git and --out for local git reads and disk writes', 
     assert.equal(cacheDoc.rows.length, 2);
     assert.equal(cacheDoc.rows[0].id, '00000002');
     const firstReport = JSON.parse(readFileSync(reportPath, 'utf8'));
-    assert.deepEqual(firstReport, { format: 'sessions-crawl-result/1', complete: false,
+    assert.deepEqual(firstReport, { schema: 'sessions-crawl-result/1', complete: false,
       total: 3, requested: 2, read: 2, deferred: 1, checkpointed: false,
       written: ['state/reply-prints.json', 'state/search-reach.json', 'state/session-menu.json', 'state/sessions-index/2026-07.json', 'state/sessions.json'] });
     assert.ok(!existsSync(path.join(out1, 'result.json')), 'the result is outside the publishable output');
@@ -526,7 +526,7 @@ test('the runner supports --git and --out for local git reads and disk writes', 
     assert.match(res3, /No material change; nothing to commit\./);
     assert.ok(!existsSync(path.join(out3, 'state', 'sessions.json')));
     assert.deepEqual(JSON.parse(readFileSync(reportPath, 'utf8')), {
-      format: 'sessions-crawl-result/1', complete: true, total: 3, requested: 0,
+      schema: 'sessions-crawl-result/1', complete: true, total: 3, requested: 0,
       read: 0, deferred: 0, checkpointed: false, written: [] });
 
     assert.throws(() => execFileSync(process.execPath, [runner, '--git', repo, '--out', out3,

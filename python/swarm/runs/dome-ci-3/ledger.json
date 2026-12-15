@@ -1,5 +1,5 @@
 {
- "kind": "dome/1",
+ "schema": "dome/1",
  "title": "The CI paragraph of CLAUDE.md, with complaints and peeves",
  "source": {
   "path": "CLAUDE.md",

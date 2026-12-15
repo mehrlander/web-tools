@@ -11,7 +11,7 @@ import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
 const Alpine = await startAlpine(window, [
-  'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/kits/csv.js', 'lib/kits/repo-address.js', 'lib/kits/guide-render.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
 
 test('a link drag in the app lights the launcher, and the pointer over it marks it', async () => {
@@ -258,9 +258,18 @@ test('a framed page answers the launcher by postMessage and receives the drop', 
   } finally { host.remove(); }
 });
 
-// The reception card (question 1 (B), 2 (A), 3 (A)): a drop on the disc opens
-// it in the floor panel with what the address says, and its buttons act as
-// the ears would; putting it away returns the panel to what it showed.
+// The reception card (question 1 (B), 2 (A), 3 (A), 6 (B)): a drop on the
+// disc opens it in the floor panel with what the address says, one primary
+// button named for what it does for that kind of link, the other choices
+// under the ⋯ menu, and the lookup line only when a lookup has something to
+// say; putting it away returns the panel to what it showed.
+const cardParts = (card) => ({
+  primary: card.querySelector('[data-fab-drop-primary]'),
+  menu: [...card.querySelectorAll('[data-fab-drop-menu] li a')].map(a => a.getAttribute('data-fab-drop-do') || 'link:' + a.getAttribute('href')),
+  menuLabels: [...card.querySelectorAll('[data-fab-drop-menu] li a')].map(a => a.textContent.trim()),
+  lookupShown: card.querySelector('[data-fab-drop-lookup]').style.display !== 'none',
+  rows: [...card.querySelectorAll('[data-fab-drop-rows] > div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
+});
 test('a drop on the disc opens the reception card on the floor panel\'s Stage page', async () => {
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
@@ -274,38 +283,63 @@ test('a drop on the disc opens the reception card on the floor panel\'s Stage pa
     const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
     c.dropExtras = [{ id: 'pin', label: 'Pin to the board', icon: 'ph-push-pin' }];
     c.receiveDrop({ uri: 'https://github.com/mehrlander/web-tools/pull/12', text: '',
-      reading: { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12', opens: '/web-tools/app/?app=x' } });
+      reading: { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12', opens: '/web-tools/app/?app=x',
+        where: 'Branch page, mehrlander/web-tools pull request #12', view: 'Branch page' } });
     await until(() => !!card());
     assert.equal(c.bottom, 'stage');
     assert.ok(card().closest('[data-fab-floor-page="stage"]'), 'the card leads the Stage page');
     assert.equal(card().querySelector('[data-fab-drop-kind]').textContent, 'Pull request link');
     assert.equal(card().querySelector('[data-fab-drop-kind]').getAttribute('data-kind'), 'pull request');
-    assert.equal(card().querySelector('[data-fab-drop-lookup]').getAttribute('data-state'), 'none', 'no lookup for a pull request');
     assert.equal(card().querySelector('[data-fab-drop-uri]').textContent, 'https://github.com/mehrlander/web-tools/pull/12');
-    const rows = [...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent);
-    assert.deepEqual(rows, ['Repository', 'Pull request', 'Go']);
-    assert.deepEqual([...card().querySelectorAll('[data-fab-drop-do]')].map(b => b.getAttribute('data-fab-drop-do')), ['stage', 'go', 'open', 'page:pin']);
-    card().querySelector('[data-fab-drop-do="stage"]').click();
+    await until(() => !cardParts(card()).lookupShown);
+    let p = cardParts(card());
+    assert.equal(p.lookupShown, false, 'no lookup for a pull request: the line says nothing');
+    assert.doesNotMatch(card().textContent, /nothing to look up/, 'the old explanatory sentence is gone');
+    assert.deepEqual(p.rows, [['Repository', 'mehrlander/web-tools'], ['Pull request', '#12'], ['Opens', 'Branch page, mehrlander/web-tools pull request #12']]);
+    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'go');
+    assert.equal(p.primary.textContent.trim(), 'Open branch page', 'the primary is named for where go goes');
+    assert.deepEqual(p.menu, ['stage', 'open']);
+    assert.deepEqual(p.menuLabels, ['Stage', 'Open on GitHub']);
+    assert.ok(card().querySelector('[data-fab-drop-more] .ph-dots-three'), 'the menu opens from a ⋯ button');
+    assert.deepEqual([...card().querySelectorAll('[data-fab-drop-choices] > button[data-fab-drop-do^="page:"]')].map(b => b.getAttribute('data-fab-drop-do')), ['page:pin'], 'a page\'s own button stays beside them');
+    card().querySelector('[data-fab-drop-menu] [data-fab-drop-do="stage"]').click();
     await until(() => taken.length === 1);
     assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);
     assert.equal(c.dropCard, null);
     assert.equal(c.bottom, 'stage', 'the panel stays on the Stage page');
+
+    c.receiveDrop({ uri: 'https://mehrlander.github.io/web-tools/app/?view=program&program=content',
+      reading: { kind: 'app address', opens: '/web-tools/app/?view=program&program=content', where: 'Program view, Content', view: 'Program' } });
+    await until(() => !!card() && !!cardParts(card()).primary);
+    p = cardParts(card());
+    assert.equal(p.primary.textContent.trim(), 'Open here', 'an app link opens here');
+    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'go');
+    assert.deepEqual(p.menu, ['stage'], 'no separate Open: it reaches the same address');
+    assert.deepEqual(p.rows, [['Opens', 'Program view, Content']], 'the destination in words, not the path');
+    p.primary.click();
+    await until(() => taken.length === 2);
+    assert.deepEqual(taken[1], ['https://mehrlander.github.io/web-tools/app/?view=program&program=content', 'go']);
+
     c.openFloor('branches');
     await until(() => c.bottomLast === 'calls');
     c.receiveDrop({ uri: 'https://example.com/a' });
-    await until(() => !!card());
-    assert.deepEqual([...card().querySelectorAll('[data-fab-drop-rows] dt')].map(d => d.textContent), ['Go'], 'an unplaced link opens nothing: it stages');
+    await until(() => !!card() && !!cardParts(card()).primary);
+    p = cardParts(card());
+    assert.deepEqual(p.rows, [], 'an unplaced link has no destination to name');
+    await until(() => card().querySelector('[data-fab-drop-rows]').style.display === 'none');
+    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'stage', 'a link the app does not place stages');
+    assert.deepEqual(p.menuLabels, ['Open the link']);
     card().querySelector('[data-fab-drop-close]').click();
     await until(() => !card());
     assert.equal(c.bottom, 'stage', 'putting the card away leaves the Stage page showing');
-    assert.equal(taken.length, 1, 'and stages nothing');
+    assert.equal(taken.length, 2, 'and stages nothing');
   } finally { delete window.__app; host.remove(); }
 });
 
 // The card's lookup (the owner, 2026-12-11: "show info about the session right
 // there so we can tell if it worked. Or if it matches session format but
 // doesn't match a session it could show that"): pending while the app looks,
-// then the record, or one line and the claude.ai link with Go off.
+// then the record and Open deck, or one line and Open on claude.ai.
 test('the reception card shows a session\'s record, or says it has none yet', async () => {
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
@@ -317,23 +351,35 @@ test('the reception card shows a session\'s record, or says it has none yet', as
   try {
     const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
     let answer;
-    c.receiveDrop({ uri: 'https://claude.ai/code/session_01Known', reading: { kind: 'session', opens: 'its deck in Sessions (session_01Known)' },
+    c.receiveDrop({ uri: 'https://claude.ai/code/session_01Known', reading: { kind: 'session', opens: 'its deck in Sessions (session_01Known)', where: 'Sessions view, session_01Known', view: 'Sessions' },
       lookup: new Promise(r => { answer = r; }) });
     await until(() => state() === 'pending');
+    assert.equal(cardParts(card()).lookupShown, true, 'a running lookup says so');
     assert.equal(card().querySelector('[data-fab-drop-kind]').textContent, 'Claude Code session link');
     answer({ state: 'found', source: 'the sessions cache', rows: [['Title', 'Search'], ['Record', 'a5dce315']] });
     await until(() => state() === 'found');
     assert.match(card().querySelector('[data-fab-drop-lookup]').textContent, /Found in the sessions cache/);
     assert.deepEqual([...card().querySelectorAll('[data-fab-drop-record] dd')].map(d => d.textContent), ['Search', 'a5dce315']);
-    assert.equal(card().querySelector('[data-fab-drop-do="go"]').disabled, false);
-    c.receiveDrop({ uri: 'https://claude.ai/code/session_01Unknown', reading: { kind: 'session', opens: 'its deck in Sessions (session_01Unknown)' },
+    let p = cardParts(card());
+    assert.equal(p.primary.textContent.trim(), 'Open deck');
+    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'go');
+    assert.deepEqual(p.menu, ['stage', 'link:https://claude.ai/code/session_01Known'], 'Stage, and the session on claude.ai');
+    c.receiveDrop({ uri: 'https://claude.ai/code/session_01Unknown', reading: { kind: 'session', opens: 'its deck in Sessions (session_01Unknown)', where: 'Sessions view, session_01Unknown', view: 'Sessions' },
       lookup: { state: 'missing', note: 'No published record yet; records appear when a session stops.', link: 'https://claude.ai/code/session_01Unknown', linkLabel: 'Open on claude.ai' } });
     await until(() => state() === 'missing');
     assert.match(card().querySelector('[data-fab-drop-lookup]').textContent, /No published record yet/);
-    assert.equal(card().querySelector('[data-fab-drop-elsewhere]').getAttribute('href'), 'https://claude.ai/code/session_01Unknown');
-    assert.equal(card().querySelector('[data-fab-drop-do="go"]').disabled, true, 'Go is off: nothing to go to yet');
+    await until(() => cardParts(card()).primary?.tagName === 'A');
+    p = cardParts(card());
+    assert.equal(p.primary.getAttribute('href'), 'https://claude.ai/code/session_01Unknown', 'with no record, the primary is the session on claude.ai');
+    assert.equal(p.primary.textContent.trim(), 'Open on claude.ai');
+    assert.deepEqual(p.menu, ['stage']);
+    assert.equal(card().querySelector('[data-fab-drop-do="go"]'), null, 'nothing in the app to open yet');
     await until(() => card().querySelector('[data-fab-drop-record]').style.display === 'none');
     assert.equal(card().querySelector('[data-fab-drop-record]').style.display, 'none', 'no record rows');
+    c.receiveDrop({ uri: 'mehrlander/web-tools@claude/x-1', reading: { kind: 'branch', repo: 'mehrlander/web-tools', ref: 'claude/x-1', opens: 'the branch deck (mehrlander/web-tools@claude/x-1)' },
+      lookup: { state: 'found', source: 'the activity cache, mehrlander/web-tools', rows: [['Branch', 'claude/x-1']] } });
+    await until(() => state() === 'found' && cardParts(card()).primary?.textContent.trim() === 'Open deck');
+    assert.deepEqual(cardParts(card()).menu, ['stage', 'link:https://github.com/mehrlander/web-tools/tree/claude/x-1'], 'a branch found in the cache: its deck, and GitHub');
   } finally { host.remove(); }
 });
 
@@ -380,4 +426,105 @@ test('a link drag carries the launcher to the centre and back', async () => {
     assert.equal(c.dropShift, null);
     assert.deepEqual([c.x, c.y], at0, 'the resting place itself never moved');
   } finally { host.remove(); }
+});
+
+// RECEPTION OFF THE APP (inquiries/drop-reception-ty6mwn.md, question 5 (A)):
+// with no window.__app the launcher announces a link drag for itself, from
+// this document and from a same-origin frame, and takes a drop on its own
+// targets; with an app present it stands aside. The browser run with
+// toss-render is node/test/fab-drop-reception.mjs.
+const linkDrag = (type, uri) => {
+  const e = new window.Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(e, 'dataTransfer', { value: { types: ['text/uri-list', 'text/plain'], getData: (t) => t === 'text/uri-list' || t === 'text/plain' ? uri : '' } });
+  return e;
+};
+const mountOff = async () => {
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/toss-render.html"></div>';
+  doc.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  await new Promise(r => setTimeout(r, 5));
+  return { host, c: Alpine.$data(host.querySelector('[data-fab-wrap]')), launcher: () => host.querySelector('[role="button"][aria-label]') };
+};
+
+test('off the app, a link drag over the page or a same-origin frame lights the launcher', async () => {
+  const { host, c, launcher } = await mountOff();
+  const frame = doc.createElement('iframe');
+  doc.body.appendChild(frame);
+  await tick(2);
+  try {
+    assert.ok(c._recv, 'this launcher receives');
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
+    await tick(2);
+    assert.equal(launcher().getAttribute('data-link-drop'), 'lit');
+    c._recvEnd(); await tick(2);
+    assert.equal(launcher().getAttribute('data-link-drop'), null);
+    c._recvFrames(doc);
+    const fd = frame.contentWindow.document;
+    fd.body.dispatchEvent(linkDrag('dragover', 'https://example.com/b'));
+    await tick(2);
+    assert.equal(launcher().getAttribute('data-link-drop'), 'lit', 'a drag inside the frame lights the launcher above it');
+    const e = linkDrag('drop', 'https://example.com/b');
+    fd.body.dispatchEvent(e);
+    await tick(2);
+    assert.equal(e.defaultPrevented, false, 'a drop on the framed page stays the page\'s');
+    assert.equal(launcher().getAttribute('data-link-drop'), null);
+  } finally { frame.remove(); host.remove(); await tick(2); }
+});
+
+test('off the app, a drop on an ear is taken by the launcher; in the app it stands aside', async () => {
+  const { host, c } = await mountOff();
+  const went = [];
+  c._recvGo = (href) => went.push(href);
+  try {
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
+    await until(() => !!host.querySelector('[data-fab-drop="stage"]'));
+    const stage = host.querySelector('[data-fab-drop="stage"]');
+    const drop = linkDrag('drop', 'https://example.com/a');
+    stage.dispatchEvent(drop);
+    assert.equal(drop.defaultPrevented, true);
+    await until(() => went.length === 1);
+    assert.equal(went[0], 'https://mehrlander.github.io/web-tools/app/#take=' + encodeURIComponent('https://example.com/a'));
+    const off = linkDrag('drop', 'https://example.com/a');
+    doc.body.dispatchEvent(off);
+    assert.equal(off.defaultPrevented, false, 'off the launcher the page keeps its default');
+    window.__app = {};
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
+    await tick(2);
+    assert.equal(c.linkDrop, false, 'with the app present the launcher announces nothing');
+  } finally { delete window.__app; host.remove(); await tick(2); }
+});
+
+// THE OPEN FLOOR PANEL IS A DROP TARGET (question 6 (B)): while a link drag
+// is in flight it lights and carries data-fab-drop 'info', as the disc does,
+// so the app's fabDropChoice takes a drop there; off the app the launcher
+// takes it itself and opens the reception card. Shut, it is no target.
+test('the open floor panel is a lit link drop target, and off the app takes the drop as the disc does', async () => {
+  const { host, c } = await mountOff();
+  const panel = () => host.querySelector('[data-fab-bottom]');
+  try {
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
+    await tick(2);
+    assert.equal(c.linkDrop, true);
+    assert.equal(panel().getAttribute('data-fab-drop'), null, 'a shut panel is no target');
+    c._recvEnd(); await tick(2);
+    c.openFloor('new');
+    await tick(3);
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
+    await tick(2);
+    assert.equal(panel().getAttribute('data-fab-drop'), 'info', 'the open panel carries the disc\'s choice');
+    assert.match(panel().className, /ring-\[var\(--color-info\)\]/, 'and lights with the disc\'s info ring');
+    const over = linkDrag('dragover', 'https://example.com/a');
+    panel().querySelector('[data-fab-floor-page="new"]').dispatchEvent(over);
+    assert.equal(over.defaultPrevented, true, 'the panel accepts the drag, so the browser delivers a drop');
+    const drop = linkDrag('drop', 'https://example.com/a');
+    panel().querySelector('[data-fab-floor-page="new"]').dispatchEvent(drop);
+    assert.equal(drop.defaultPrevented, true, 'off the app, the launcher takes the drop');
+    await until(() => !!host.querySelector('[data-fab-floor-drop]'));
+    assert.equal(c.bottom, 'stage', 'the reception card opens on the Stage page');
+    assert.equal(host.querySelector('[data-fab-drop-uri]').textContent, 'https://example.com/a');
+    assert.equal(panel().getAttribute('data-fab-drop'), null, 'the drag over, the panel is no target');
+    c.dropCardClose();
+  } finally { host.remove(); await tick(2); }
 });

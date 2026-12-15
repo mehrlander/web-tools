@@ -1,5 +1,5 @@
 // fab-bottom.test.mjs — the FAB's floor panel: a band along the foot of the
-// window that holds the subjects (New, Branches, Topics, Standing), the tools
+// window that holds the subjects (New, Branches, Threads, Standing), the tools
 // (the console, the probe, notes) and Peek's readings when the
 // menu's Peek starts it, opened on Front from the sidebar's one footer
 // button. It takes turns with the sidebar on a phone, its header is the
@@ -7,12 +7,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, withTraffic } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
+withTraffic(window);
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js',
 ]);
 
 async function mountFab() {
@@ -77,7 +78,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Topics,Standing,Finds,Questions,Stage,Visited', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Threads,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -107,7 +108,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.equal(tools.querySelector('[data-fab-bottom-console]').getAttribute('aria-selected'), 'true', 'the tool showing is marked');
     d.noteLoaded = true; d.notesList = [{ text: 'a' }, { text: 'b' }]; await tick(2);
     assert.equal(tools.querySelector('[data-fab-notes-count]').textContent, '2', 'the Notes tool counts the page\'s notes');
-    d.openFloor('topics'); await tick(2);
+    d.openFloor('threads'); await tick(2);
     assert.notEqual(tools.style.display, 'none', 'a subject keeps the footer');
     d.openFloor('console'); await tick(2);
     d.closeFloor(); await tick(2);
@@ -136,7 +137,7 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,topics,standing,finds,questions,stage,visited', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,threads,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -160,8 +161,8 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     // scrolls the track back to Branches.
     await until(() => left === 2 * 390, 'the opening jump to Branches');
     left = 3 * 390; await settle();
-    assert.equal(d.bottom, 'topics', 'a swipe that settles on the fourth page names Topics');
-    assert.equal(head(host).querySelector('[data-fab-bottom-topics]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
+    assert.equal(d.bottom, 'threads', 'a swipe that settles on the fourth page names Threads');
+    assert.equal(head(host).querySelector('[data-fab-bottom-threads]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
     left = 4 * 390 - 40; await settle();
     assert.equal(d.bottom, 'standing', 'the page nearest the track\'s edge is the one named');
     d.openFloor('console'); await tick(2);
@@ -255,15 +256,15 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     const head = host.querySelector('[data-fab-bottom-head]');
     const vp = host.querySelector('[data-fab-bottom-viewport]');
     vp.getBoundingClientRect = () => ({ top: 0, left: 0, width: 400, height: 1000, right: 400, bottom: 1000 });
-    const topics = head.querySelector('[data-fab-bottom-topics]');
+    const threads = head.querySelector('[data-fab-bottom-threads]');
     // A tap: down and up with no movement switches views.
-    topics.dispatchEvent(pointer('pointerdown', 600)); topics.dispatchEvent(pointer('pointerup', 600));
-    topics.click(); await tick(2);
-    assert.equal(d.bottom, 'topics', 'a tap on a pill switches views');
+    threads.dispatchEvent(pointer('pointerdown', 600)); threads.dispatchEvent(pointer('pointerup', 600));
+    threads.click(); await tick(2);
+    assert.equal(d.bottom, 'threads', 'a tap on a pill switches views');
     // A sideways move is not a drag.
-    topics.dispatchEvent(pointer('pointerdown', 600, 100)); topics.dispatchEvent(pointer('pointermove', 603, 160));
+    threads.dispatchEvent(pointer('pointerdown', 600, 100)); threads.dispatchEvent(pointer('pointermove', 603, 160));
     assert.equal(d.floorDragging, false, 'sideways is the pills\' scroll');
-    topics.dispatchEvent(pointer('pointerup', 603, 160));
+    threads.dispatchEvent(pointer('pointerup', 603, 160));
     // A drag up by 200px of a 1000px layer adds 20 points.
     const front = head.querySelector('[data-fab-bottom-branches]');
     front.dispatchEvent(pointer('pointerdown', 600));
@@ -273,7 +274,7 @@ test('the header is the handle: a vertical drag sets the height and keeps it, a 
     assert.equal(Math.round(d.bottomPct), 58);
     front.dispatchEvent(pointer('pointerup', 400));
     front.click(); await tick(2);
-    assert.equal(d.bottom, 'topics', 'the click a drag ends with does not switch views');
+    assert.equal(d.bottom, 'threads', 'the click a drag ends with does not switch views');
     assert.equal(window.localStorage.getItem('wt:fab-bottom-height:narrow'), '58', 'and the height is kept');
     // Dragged under 15%, the panel goes away and the kept height stands.
     head.dispatchEvent(pointer('pointerdown', 400));
@@ -436,4 +437,110 @@ test('retired floor Calls links and saved state recover on New without a Calls p
     d.openPanel(); await tick(2);
     assert.equal(d.bottom, 'new', 'an unavailable last page has the same fallback');
   } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
+});
+
+// THE TRAFFIC PAGE is the Traffic view (alpineComponents/traffic-view.js),
+// mounted by x-if only while the page shows. It reads gh-boot's in-memory
+// ledgers and this browser's localStorage and must not fetch, since a tab
+// switch is meant to be cheap; and it must leave no listener or clock behind
+// once the page or the panel goes, since a self-rearming timer once held this
+// file open until CI's limit.
+test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no timer behind', async () => {
+  const t0 = Date.now() - 5000;
+  window.__jobs = [{ id: 1, name: 'Sessions crawl', t: t0, end: t0 + 900, state: 'done', cause: 'arrival', calls: 2, wire: 2048, result: {} }];
+  window.__traffic = [
+    { n: 1, t: t0 + 100, url: 'https://api.github.com/repos/o/r/contents/a', method: 'GET', status: 200, wire: 1024, job: 1, where: '' },
+    { n: 2, t: t0 + 200, url: 'https://api.github.com/repos/o/r/contents/b', method: 'GET', status: 200, wire: 1024, job: 1, where: '' },
+    { n: 3, t: t0 + 300, url: 'https://api.github.com/repos/o/r/commits', method: 'GET', status: 500, wire: 10, job: null, where: 'sessions' },
+  ];
+  window.__trafficTotals = { calls: 3, wire: 2058, errors: 1 };
+  const fetch0 = window.fetch;
+  let fetched = 0;
+  window.fetch = (...a) => { fetched++; return fetch0 ? fetch0(...a) : Promise.reject(new Error('no fetch')); };
+  // A minute of the counter store an app tab files (kits/traffic-log.js).
+  const m0 = Math.floor(Date.now() / 60000) * 60000 - 120000;
+  const key = (t) => new Date(t).toISOString().slice(0, 16);
+  window.localStorage.setItem('traffic:counter', JSON.stringify({
+    [key(m0)]: { used: 100, limit: 5000, reset: 9e9, at: m0 + 2000 },
+    [key(m0 + 60000)]: { used: 140, limit: 5000, reset: 9e9, at: m0 + 62000, mine: 25 },
+  }));
+  const { d, host } = await mountFab();
+  // Every interval and second-long timeout armed once the panel is up, and
+  // which are still alive.
+  const live = new Set();
+  const si = window.setInterval, ci = window.clearInterval, st = window.setTimeout, ct = window.clearTimeout;
+  window.setInterval = (f, ms, ...a) => { const id = si(f, ms, ...a); live.add('i' + id); return id; };
+  window.clearInterval = (id) => { live.delete('i' + id); return ci(id); };
+  window.setTimeout = (f, ms, ...a) => { let id; id = st(() => { live.delete('t' + id); f(...a); }, ms); if (ms >= 1000) live.add('t' + id); return id; };
+  window.clearTimeout = (id) => { live.delete('t' + id); return ct(id); };
+  try {
+    assert.equal(host.querySelector('[data-counter-strip]'), null, 'nothing is mounted while the page is closed');
+    fetched = 0;
+    d.openFloor('traffic');
+    assert.equal(d.bottom, 'traffic');
+    const page = await until(() => host.querySelector('[data-fab-floor-traffic]'), 'the Traffic page');
+    const strip = await until(() => page.querySelector('[data-counter-strip]'), 'the counter strip');
+    await tick(3);
+    assert.equal(fetched, 0, 'opening the Traffic page fetched');
+    assert.equal(d.floorTrafficReady, true);
+    assert.equal(page.querySelector('[data-fab-floor-traffic-loading]').style.display, 'none', 'the loading line is put away');
+    const view = page.querySelector('[data-fab-floor-traffic-view]');
+    assert.equal(view.querySelector('.ph-arrows-down-up'), null, 'the view drops its own title line under the floor\'s pill');
+    // The page opens on Now: the budget and the counter strip read the
+    // store, not the network.
+    assert.match(view.querySelector('[data-budget]').textContent, /140 of 5,000/);
+    assert.match(strip.textContent, /40 charged · 25 sent from this browser/);
+    // This tab's pill: the jobs, and the calls no job made, under the view
+    // that made them.
+    view.querySelector('[data-traffic-pill="tab"]').click();
+    await until(() => view.querySelector('[data-part="list"]'), 'the This tab page');
+    const items = () => [...view.querySelectorAll('[data-part="list"] [data-part="item"]')].map(b => b.querySelector('[data-part="title"]').textContent.trim());
+    assert.deepEqual(items(), ['Sessions crawl', 'Page load', 'sessions'], 'a job row, the page load, then a view row');
+    assert.match(view.querySelector('[data-part="detail"]').textContent, /3 calls/, 'every call is listed under the rows');
+    // A new call redraws the view while it shows.
+    window.__traffic.push({ n: 4, t: Date.now(), url: 'https://api.github.com/repos/o/r/pulls', method: 'GET', status: 200, wire: 5, job: null, where: 'map' });
+    window.__trafficTotals = { calls: 4, wire: 2063, errors: 1 };
+    window.dispatchEvent(new window.Event('traffic'));
+    await until(() => items().includes('map'), 'the new view row');
+    assert.equal(fetched, 0, 'a redraw fetched');
+    // Another page puts the view away, and its clock with it.
+    assert.ok(live.size > 0, 'the open view runs its clock');
+    d.openFloor('threads'); await tick(3);
+    assert.equal(page.querySelector('[data-counter-strip]'), null, 'leaving the page unmounts the view');
+    d.openFloor('traffic');
+    await until(() => page.querySelector('[data-counter-strip]'), 'the strip again');
+  } finally {
+    host.remove(); await tick(3);
+    const left = [...live];
+    // Cleared either way, so a leak fails here instead of holding the file open.
+    for (const k of left) (k[0] === 'i' ? ci : ct)(Number(k.slice(1)));
+    window.setInterval = si; window.clearInterval = ci; window.setTimeout = st; window.clearTimeout = ct;
+    window.fetch = fetch0;
+    delete window.__jobs; delete window.__traffic; delete window.__trafficTotals;
+    window.localStorage.removeItem('traffic:counter');
+    assert.deepEqual(left, [], 'no interval or long timeout outlives the panel');
+  }
+});
+
+test('Home on main is in the floor header while the view runs off the default branch, and Visited is gone', async () => {
+  const { d, host } = await mountFab();
+  try {
+    assert.equal(host.querySelector('[data-fab-bottom-visited]'), null, 'the Visited pill is back');
+    assert.equal(host.querySelector('[data-fab-visited]'), null, 'the Visited page is back');
+    const home = head(host).querySelector('[data-fab-floor-home]');
+    assert.ok(home, 'the header has no Home on main');
+    assert.equal(home.style.display, 'none', 'Home on main shows on the default branch');
+    let went = '';
+    d._go = (u) => { went = u; };
+    home.click();
+    assert.equal(went, d.appBase, 'Home on main goes to the deployed app');
+  } finally { host.remove(); }
+  // Off the default branch (?use=), it shows, open or put away.
+  const was = window.location.href;
+  window.history.replaceState(null, '', '?use=claude/x');
+  const off = await mountFab();
+  try {
+    assert.equal(off.d.offRef, true, 'the ?use= view is not off the default branch');
+    assert.notEqual(head(off.host).querySelector('[data-fab-floor-home]').style.display, 'none', 'Home on main is hidden off the default branch');
+  } finally { off.host.remove(); window.history.replaceState(null, '', was); }
 });

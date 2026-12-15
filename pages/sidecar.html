@@ -275,7 +275,7 @@
       <ul class="mt-2 space-y-2">
         <template x-for="c in calls.slice(0, CALLS_SHOWN)" :key="c.file">
           <li><a class="block p-2 rounded border-l-4 border-primary bg-base-200 hover:bg-base-300 cursor-pointer" :href="callUrl(c)" target="_blank">
-            <span x-text="(c.kind === 'documentation' ? '✍️ ' : '⚖️ ') + c.question"></span>
+            <span x-text="'⚖️ ' + c.question"></span>
             <span class="font-mono text-xs opacity-60" x-text="' ' + clock(c.created)"></span>
           </a></li>
         </template>

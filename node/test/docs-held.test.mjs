@@ -25,6 +25,8 @@ const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-
 window.TOKEN = 'tkn';
 window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', onAnswer: (id) => window.cfgAnswer(id) };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+// The Docs view's held items are doc-release records (kits/doc-releases.js).
+window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 const released = [], answered = [];
 window.UserCallForm = { releaseCall: async (c) => {
   released.push(c.id);
@@ -295,6 +297,32 @@ test('branch-free doc-release/1 records load as kind "release" with ref "" and g
   }
 });
 
+test('a hold in doc-holds/ names that folder, and its about line shows under its call in the sessions panel', async () => {
+  CALLS.push({
+    schema: 'doc-hold/1', id: 'ab12cd34-hold', status: 'held', open: true, session: 'ab12cd34',
+    _source: 'doc-release', _path: 'doc-holds/ab12cd34-hold.json', kind: 'documentation', question: 'Rename the hold store',
+    about: 'The doc-hold rename', created: '2026-12-14T10:00:00Z',
+    file: 'mehrlander/web-tools:docs/hold.md', edits: [{ from: 'old', to: 'new' }],
+  });
+  try {
+    await data.load(true);
+    const facts = data.callFacts(CALLS.at(-1));
+    assert.equal(facts.about, 'The doc-hold rename');
+    assert.equal(facts.branch, 'doc-holds');
+    assert.equal(facts.branchTip, 'held in web-tools-private doc-holds/');
+    const row = data.heldRows.find((r) => r.id === 'ab12cd34-hold');
+    data.sessOpen = row.id;
+    let line;
+    for (let i = 0; i < 20 && !(line = el.querySelector('[data-docs-session-about]')); i++) await tick();
+    assert.equal(line?.textContent, 'The doc-hold rename');
+    assert.equal(data.callFacts({ ...CALLS.at(-1), about: undefined }).about, '');
+  } finally {
+    data.sessOpen = '';
+    CALLS.pop();
+    await data.load(true);
+  }
+});
+
 test('direction, size and critic group the held rows from facts each row already carries (calls-docs-list-2cdqyz question 7)', async () => {
   CALLS.push(call('d-shrink', 'mehrlander/web-tools@docs/docs.forms:docs/forms/b.md', {
     edits: [{ from: 'a b c d', to: 'a' }], review: { runs: [{ verdict: 'pass' }] } }));
@@ -334,6 +362,7 @@ test('a held row carries its program mark, the empty mark without one, and no ru
   assert.match(row.innerHTML, /ph-circle-dashed/, 'no program reads as the empty mark');
   assert.equal(el.querySelectorAll('[data-docs-age]').length, 0, 'the filing age leaves the row');
   for (const v of el.querySelectorAll('[data-docs-verdict]')) assert.equal(v.textContent.trim(), '', 'the critic shows its icon alone');
+  assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+d ago$/, 'the filing date leads the critic mark\'s tip');
   data.progs = { content: { name: 'content', label: 'Content', icon: 'ph-pen' } };
   assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
   assert.match(data.programMark('content'), /data-title-tip="Content"/);

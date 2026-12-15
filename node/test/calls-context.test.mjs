@@ -1,5 +1,5 @@
-// Calls keep their selected kind when grouped, while documentation remains
-// available to Docs and global inquiry joins. Context derives from current
+// Calls keep their selected kind when grouped, while Docs keeps its own
+// documentation items and global inquiry joins see both. Context derives from current
 // inquiry records and canonical programs, independently of read order.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,12 +44,15 @@ test('linked calls derive canonical ownership; direct program and incomplete cal
 
 test('grouping preserves kind, session, selection and global documentation joins', () => {
   const { data, docs, window, U } = fixture();
-  const calls = [
+  const userCalls = [
     ...Array.from({ length: 18 }, (_, i) => ({ id: 'decision-' + i, kind: 'decision', open: true, inquiry_record: RID, session: i ? 'other' : 'mine' })),
     ...Array.from({ length: 3 }, (_, i) => ({ id: 'pick-' + i, kind: 'pick', open: true, program: 'content' })),
-    ...Array.from({ length: 38 }, (_, i) => ({ id: 'doc-' + i, kind: 'documentation', open: true, inquiry_record: RID, file: 'a/b@docs:x.md' })),
   ];
-  data.calls = calls; docs.calls = calls;
+  // The Docs view's items are doc releases, which DocReleases labels kind
+  // documentation; the Calls view reads user calls, which hold none.
+  const releases = Array.from({ length: 38 }, (_, i) => ({ id: 'doc-' + i, kind: 'documentation', open: true, inquiry_record: RID, file: 'a/b@docs:x.md' }));
+  const calls = [...userCalls, ...releases];
+  data.calls = userCalls; docs.calls = releases;
   data.group = 'inquiry';
   data.picked.inquiry = 'doc-0'; data.ensurePick(); data.syncCount(); docs.syncCount();
   assert.equal(data.inquiryCalls.length, 18);
@@ -61,16 +64,11 @@ test('grouping preserves kind, session, selection and global documentation joins
   assert.equal(data.inquiryCalls.length, 3);
   assert.equal(data.rows.length, 3);
   assert.equal(data.picked.inquiry, 'pick-0');
-  assert.equal(data.calls.length, 59, 'the shared call source is untouched');
+  assert.equal(data.calls.length, 21, 'the call source is untouched');
   assert.equal(U.byInquiry(calls).flatMap((g) => g.calls).filter((c) => c.kind === 'documentation').length, 38);
   assert.equal(docs.openCalls.length, 38);
   data.tab = 'decision'; data.session = 'mine'; data.ensurePick();
   assert.deepEqual(plain(data.rows.map((r) => r.key)), ['decision-0']);
-  let routed;
-  window.__app.goDocs = (...args) => { routed = args; };
-  data.focusCall('doc-0');
-  assert.deepEqual(plain(routed), ['held', { item: 'doc-0' }]);
-  assert.notEqual(data.picked.inquiry, 'doc-0');
   data.focusCall('pick-1');
   assert.equal(data.tab, 'other');
   assert.equal(data.picked.inquiry, 'pick-1');
@@ -145,4 +143,63 @@ test('program and inquiry reads update context whichever arrives first, from the
     assert.match(data.callContextHtml(c), /data-call-program="content"/);
     assert.equal(reads.length, 2);
   }
+});
+
+test('loadInquiryTitles batches missing records with InquiryRecords.readAll, deduplicates concurrent callers, and falls back to per-file reads', async () => {
+  const makeInst = (recordsImpl, getImpl) => {
+    const { data, window } = fixture();
+    window.TOKEN = 'tok';
+    window.GH = class {
+      constructor(opts) { this.opts = opts; }
+      async req() { return {}; }
+      async _blobBytes() { return new Uint8Array(); }
+    };
+    window.GH.FRESH = { cache: 'no-store' };
+    window.UserCalls = { inquiryRecord: (c) => ({ id: c.inqId }) };
+    window.InquiryRecords = {
+      readAll: recordsImpl,
+      get: getImpl,
+      read: (text) => {
+        const id = /id: (\S+)/.exec(text)?.[1] || '';
+        const title = /title: (.+)/.exec(text)?.[1] || '';
+        return { id, title };
+      },
+      parse: (_n, text) => window.InquiryRecords.read(text),
+    };
+    data.calls = [
+      { kind: 'decision', inqId: 'first-111111' },
+      { kind: 'decision', inqId: 'second-222222' },
+    ];
+    return data;
+  };
+
+  let readAllCalls = 0, getCalls = 0;
+  const inst = makeInst(
+    async () => {
+      readAllCalls++;
+      await new Promise((r) => setTimeout(r, 10));
+      return {
+        dir: 'inquiries',
+        records: [
+          { name: 'first-111111.md', text: '---\nid: first-111111\ntitle: First Title\n---\n' },
+          { name: 'second-222222.md', text: '---\nid: second-222222\ntitle: Second Title\n---\n' },
+        ],
+      };
+    },
+    async () => { getCalls++; throw new Error('should not call get'); },
+  );
+  await Promise.all([inst.loadInquiryTitles(), inst.loadInquiryTitles()]);
+  assert.equal(readAllCalls, 1, 'overlapping batch calls share one InquiryRecords.readAll request');
+  assert.equal(getCalls, 0);
+  assert.equal(inst.inqTitles['first-111111'], 'First Title');
+  assert.equal(inst.inqTitles['second-222222'], 'Second Title');
+
+  let fbGets = 0;
+  const fallbackInst = makeInst(
+    async () => { throw new Error('tree failed'); },
+    async (_g, id) => { fbGets++; return { text: `---\nid: ${id}\ntitle: Fallback ${id}\n---\n` }; },
+  );
+  await fallbackInst.loadInquiryTitles();
+  assert.equal(fbGets, 2, 'falls back to per-file InquiryRecords.get when readAll fails');
+  assert.equal(fallbackInst.inqTitles['first-111111'], 'Fallback first-111111');
 });

@@ -22,8 +22,8 @@ WHAT IT PRINTS for PATH, inside the checkout that holds it:
     folder's branch, FOLDER_PREFIX plus the folder with "/" written as ".";
   - the steps in force, each linking the rule that owns it (STEPS).
 
-WHERE "HOLDS" COMES FROM. A branch holds PATH when an open documentation user
-call names PATH on it (the call's `file`, owner/repo@branch:path), or when a
+WHERE "HOLDS" COMES FROM. A branch holds PATH when a held doc-release record
+names PATH on it (the record's `file`, owner/repo@branch:path), or when a
 staging ref, refs/remotes/origin/docs/*, changes PATH against the default
 branch and that branch has an open pull request. Both are read from local git
 objects: the store from its checkout's origin/main, the refs from their merge
@@ -50,7 +50,6 @@ flattened rather than nested.
 """
 import hashlib
 import importlib.util
-import io
 import json
 import os
 import re
@@ -58,7 +57,6 @@ import shutil
 import subprocess
 import urllib.parse
 import sys
-import tarfile
 import tempfile
 import time
 
@@ -113,90 +111,43 @@ def call_file(c):
 
 
 def store_releases(where):
-    """Every doc-release/1 record in web-tools-private doc-releases/, read from
-    origin/main without touching the working tree. None if no store checkout found."""
+    """Every doc hold (doc-release/1) in web-tools-private doc-holds/ and
+    doc-releases/, read from origin/main without touching the working tree.
+    Each folder's own tree is archived, so a blobless clone fetches only the
+    store's blobs. None if no store checkout found."""
     try:
-        dr = load("doc_release", os.path.join(os.path.dirname(HERE), "documentation", "doc-release.py"))
+        dr = load("doc_hold", os.path.join(os.path.dirname(HERE), "documentation", "doc-hold.py"))
         old = os.getcwd()
         os.chdir(where)
         try:
-            repo, path = dr.ReleaseStore.find(None)
+            repo, path = dr.HoldStore.find(None)
         finally:
             os.chdir(old)
-        r = subprocess.run(["git", "-c", "gc.auto=0", "-C", repo, "archive", "--format=tar", "origin/main", path + "/"],
-                           capture_output=True)
-        if r.returncode:
-            # Store checkout exists even before its first doc-releases/ commit.
-            if git(repo, "rev-parse", "-q", "--verify", "origin/main^{commit}"):
-                return []
+        if not git(repo, "rev-parse", "-q", "--verify", "origin/main^{commit}"):
             raise OSError("no origin/main in the store checkout")
+        files = {}
+        # A store checkout exists even before its first hold is committed.
+        for folder in reversed(dr.read_folders(path)):
+            files.update(dr.folder_files(repo, folder, suffixes=(".json", ".decisions.jsonl")))
     except (SystemExit, Exception):
         return None
     rels, decs = {}, {}
-    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-        for m in tf.getmembers():
-            if not (m.isfile() and m.name.count("/") == path.count("/") + 1):
-                continue
-            name = os.path.basename(m.name)
-            try:
-                body = tf.extractfile(m).read().decode("utf-8", "replace")
-                if name.endswith(".decisions.jsonl"):
-                    lines = [json.loads(l) for l in body.splitlines() if l.strip()]
-                    if lines:
-                        decs[name[:-len(".decisions.jsonl")]] = lines[-1]
-                elif name.endswith(".json"):
-                    obj = json.loads(body)
-                    if isinstance(obj, dict):
-                        rels[obj.get("id") or name[:-5]] = obj
-            except ValueError:
-                continue
+    for name, body in files.items():
+        try:
+            if name.endswith(".decisions.jsonl"):
+                lines = [json.loads(l) for l in body.splitlines() if l.strip()]
+                if lines:
+                    decs[name[:-len(".decisions.jsonl")]] = lines[-1]
+            elif name.endswith(".json"):
+                obj = json.loads(body)
+                if isinstance(obj, dict):
+                    rels[obj.get("id") or name[:-5]] = obj
+        except ValueError:
+            continue
     for rid, d in decs.items():
         if rid in rels and isinstance(d, dict):
             rels[rid]["_decision"] = d
     return list(rels.values())
-
-
-def store_calls(where):
-    """Every documentation call in the user-call store, read from its checkout's
-    origin/main, the store found as user-call.py finds it from the checkout at
-    `where`; each call carries "_answer", its latest answer line, when it has
-    one. None when no store checkout is found."""
-    try:
-        uc = load("user_call", os.path.join(os.path.dirname(HERE), "user-calls", "user-call.py"))
-        old = os.getcwd()
-        os.chdir(where)
-        try:
-            repo, path = uc.Store.find(None)    # find, not Store(): its __init__ fetches
-        finally:
-            os.chdir(old)
-        r = subprocess.run(["git", "-c", "gc.auto=0", "-C", repo, "archive", "--format=tar", "origin/main", path + "/"],
-                           capture_output=True)
-        if r.returncode:
-            raise OSError("no origin/main in the store checkout")
-    except (SystemExit, Exception):
-        return None
-    calls, answers = {}, {}
-    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-        for m in tf.getmembers():
-            if not (m.isfile() and m.name.count("/") == path.count("/") + 1):
-                continue
-            name = os.path.basename(m.name)
-            try:
-                body = tf.extractfile(m).read().decode("utf-8", "replace")
-                if name.endswith(".answers.jsonl"):
-                    lines = [json.loads(l) for l in body.splitlines() if l.strip()]
-                    if lines:
-                        answers[name[:-len(".answers.jsonl")]] = lines[-1]
-                elif name.endswith(".json"):
-                    c = json.loads(body)
-                    if isinstance(c, dict) and c.get("kind") == "documentation":
-                        calls[c.get("id") or name[:-5]] = c
-            except ValueError:
-                continue
-    for cid, a in answers.items():
-        if cid in calls and isinstance(a, dict):
-            calls[cid]["_answer"] = a
-    return list(calls.values())
 
 
 class Checkout:
@@ -236,29 +187,23 @@ class Checkout:
         return self._manifest
 
     def calls(self):
-        """{path: {branch: [call ids]}} for this repo's open branch-based calls and releases."""
+        """{path: {branch: [holder names]}} for this repo's held releases that name
+        a branch. A branch-free release goes to held_releases instead."""
         if self._calls is not None:
             return self._calls
         self._calls = {}
         if not self.repo:
             return self._calls
-        found_calls = store_calls(self.root)
         found_rels = store_releases(self.root)
         self._releases = {}
-        if found_calls is None and found_rels is None:
+        if found_rels is None:
             if self.in_ci:
-                self.blind.append("open user calls are not read in CI")
+                self.blind.append("held doc releases are not read in CI")
             else:
-                self.notes.append("No user-call store checkout was found, so open calls were not read.")
-                self.blind.append("open user calls were not read")
+                self.notes.append("No doc-release store checkout was found, so held releases were not read.")
+                self.blind.append("held doc releases were not read")
             return self._calls
-        for c in found_calls or []:
-            if c.get("status") != "open":
-                continue
-            f = call_file(c)
-            if f and f[0] == self.repo and f[1]:
-                self._calls.setdefault(f[2], {}).setdefault(f[1], []).append(c.get("id", "?"))
-        for rel_obj in found_rels or []:
+        for rel_obj in found_rels:
             if rel_obj.get("status") != "held":
                 continue
             f = call_file(rel_obj)
@@ -299,7 +244,7 @@ class Checkout:
         if unread:
             self.blind.append(f"{len(unread)} staging ref(s) have no merge base here")
             self.notes.append(f"{len(unread)} staging ref(s) have no merge base here (a shallow clone), so only "
-                              "user calls show what they hold; doc-route.py --fetch deepens the clone.")
+                              "held doc releases show what they hold; doc-route.py --fetch deepens the clone.")
         return self._refs
 
     def open_pr(self, branch):
@@ -354,7 +299,7 @@ class Checkout:
         return at(mb) == at(ref) != ""
 
     def holders(self, rel, head=None, branch=None):
-        out = {b: [f"user call {i}" for i in ids] for b, ids in self.calls().get(rel, {}).items()}
+        out = {b: list(ids) for b, ids in self.calls().get(rel, {}).items()}
         for b in self.refs().get(rel, []):
             if b != branch and self.inherited(rel, b, head):
                 continue
@@ -512,7 +457,7 @@ def trailers(msgs, key):
 def ci(base, head, branch):
     """Each documentation file the pull request changes: fail on a wrong branch
     without the escape trailer; report a modified document with no approval
-    trailer, which may still be approved by a user call CI cannot read."""
+    trailer, which may still be approved by a doc release CI cannot read."""
     co = Checkout(".")
     co.root = (git(".", "rev-parse", "--show-toplevel") or ".").strip()
     co.in_ci = True
@@ -539,8 +484,8 @@ def ci(base, head, branch):
             print(f"::error file={rel}::{where_line(r)}")
             failed = 1
         if row[0].startswith("M") and rel not in approved and not cited:
-            print(f"::notice file={rel}::No approval trailer in this pull request's commits. An answered user call "
-                  f"or doc-release decision may approve it, which CI cannot read; the merge waits on the owner's sign-off ({REVIEW}).")
+            print(f"::notice file={rel}::No approval trailer in this pull request's commits. A "
+                  f"doc-release decision may approve it, which CI cannot read; the merge waits on the owner's sign-off ({REVIEW}).")
     for n in co.notes:
         print(f"::notice::{n}")
     return failed

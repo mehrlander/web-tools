@@ -17,6 +17,7 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { forwardTally } from '../render/api-tally.mjs';
 
 const pagePath = process.argv[2];
 if (!pagePath) {
@@ -27,6 +28,7 @@ const baseName = path.basename(pagePath, path.extname(pagePath));
 
 function run(cmd, args) {
   const r = spawnSync(cmd, args, { cwd: repoRoot, encoding: 'utf8' });
+  r.stdout = forwardTally(r.stdout);   // the render's GitHub API tally line
   if (r.status !== 0) {
     process.stdout.write(r.stdout || '');
     process.stderr.write(r.stderr || '');
