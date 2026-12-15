@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "c64f1f937e702649a9a0eb676abb88ef5fe818aa",
-    "head_sha": "c64f1f937e702649a9a0eb676abb88ef5fe818aa",
+    "checkout_sha": "73d79e9f93aeebdb5a2eb227dedc2770ba9bbc76",
+    "head_sha": "73d79e9f93aeebdb5a2eb227dedc2770ba9bbc76",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T23:47:37.075Z",
+  "finished_at": "2026-12-15T23:56:13.663Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -48681,7 +48681,16 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "lib/alpineComponents/chats-view.js",
+        "lib/alpineComponents/fab.js",
+        "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/powershell-outpost-view.js",
+        "lib/alpineComponents/program.js",
         "lib/alpineComponents/quick-find.js",
+        "lib/alpineComponents/stage.js",
+        "lib/alpineComponents/state-view.js",
+        "lib/alpineComponents/tending.js",
+        "lib/alpineComponents/token-usage.js",
         "lib/kits/app-views.js",
         "lib/kits/view-declarations.js",
         "node/test/view-declarations.test.mjs"
