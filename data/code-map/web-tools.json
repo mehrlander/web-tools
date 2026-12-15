@@ -43,9 +43,9 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11911,
-   "bytes": 716344,
-   "tests": 97,
+   "lines": 11922,
+   "bytes": 717145,
+   "tests": 98,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -341,7 +341,7 @@
    "family": "alpineComponents/inquiries",
    "lines": 1134,
    "bytes": 73408,
-   "tests": 3,
+   "tests": 4,
    "reads": [
     "state/session-topics.json",
     "state/sessions.json"
@@ -363,9 +363,9 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 3733,
-   "bytes": 239321,
-   "tests": 16,
+   "lines": 3740,
+   "bytes": 239828,
+   "tests": 17,
    "reads": [
     "lists/jot.json",
     "lists/pin.json",
@@ -409,8 +409,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19705,
-   "bytes": 1358166,
+   "lines": 19876,
+   "bytes": 1371582,
    "tests": 32,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -505,7 +505,9 @@
     "environment/context-sources.csv",
     "lists/peeves.json",
     "research/2026-11-22-doc-catalog-codes/catalog-view.json",
+    "research/2026-11-22-doc-catalog-codes/first-desks.csv",
     "research/2026-11-22-doc-catalog-codes/group-files.json",
+    "research/2026-11-22-doc-catalog-codes/zoning.csv",
     "research/README.md",
     "sessions/peeves/evidence.csv",
     "sessions/unified/README.md",
@@ -729,8 +731,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 784,
-   "bytes": 49562,
+   "lines": 882,
+   "bytes": 56599,
    "tests": 1
   },
   {
@@ -765,8 +767,8 @@
    "layer": "component",
    "family": "alpineComponents/waiting",
    "lines": 2159,
-   "bytes": 151182,
-   "tests": 4,
+   "bytes": 151222,
+   "tests": 5,
    "reads": [
     "state/session-menu.json"
    ]
@@ -799,9 +801,9 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 799,
-   "bytes": 39376,
-   "tests": 41
+   "lines": 818,
+   "bytes": 40573,
+   "tests": 42
   },
   {
    "path": "lib/gh-auth.js",
@@ -815,9 +817,9 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1013,
-   "bytes": 54055,
-   "tests": 20
+   "lines": 1087,
+   "bytes": 58003,
+   "tests": 21
   },
   {
    "path": "lib/gh-fetch.js",
@@ -980,7 +982,7 @@
    "family": "kits/cm6-*",
    "lines": 236,
    "bytes": 10065,
-   "tests": 2
+   "tests": 3
   },
   {
    "path": "lib/kits/code-doc.js",
@@ -1176,7 +1178,7 @@
    "family": "kits/doc-*",
    "lines": 122,
    "bytes": 5651,
-   "tests": 1
+   "tests": 2
   },
   {
    "path": "lib/kits/dock-split.js",
@@ -2096,9 +2098,9 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 380,
-   "bytes": 20518,
-   "tests": 2
+   "lines": 415,
+   "bytes": 22553,
+   "tests": 3
   },
   {
    "path": "lib/kits/traffic-store.js",
@@ -2112,9 +2114,9 @@
    "path": "lib/kits/traffic.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 724,
-   "bytes": 36548,
-   "tests": 4
+   "lines": 829,
+   "bytes": 42440,
+   "tests": 5
   },
   {
    "path": "lib/kits/treemap.js",
@@ -2170,7 +2172,7 @@
    "family": "shared:app",
    "lines": 357,
    "bytes": 21613,
-   "tests": 8
+   "tests": 9
   },
   {
    "path": "lib/kits/vanilla-demo.js",
@@ -3040,7 +3042,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 261,
+   "tests": 262,
    "invocation": "imported"
   },
   {
@@ -6694,6 +6696,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/kits/comment-view.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/kits/csv.js",
    "kind": "loads"
   },
   {
