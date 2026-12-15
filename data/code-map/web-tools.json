@@ -1021,7 +1021,7 @@
    "layer": "kit",
    "family": "kits/content-*",
    "lines": 357,
-   "bytes": 19371,
+   "bytes": 19432,
    "tests": 3,
    "reads": [
     "state/content-index.json"
