@@ -44,7 +44,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 11943,
-   "bytes": 718421,
+   "bytes": 718431,
    "tests": 98,
    "reads": [
     "docs/README.md",
@@ -360,6 +360,17 @@
    ]
   },
   {
+   "path": "lib/alpineComponents/lenovo-map.js",
+   "layer": "component",
+   "family": "alpineComponents/lenovo-map",
+   "lines": 192,
+   "bytes": 13000,
+   "tests": 0,
+   "reads": [
+    "docs/machines.md"
+   ]
+  },
+  {
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
@@ -409,8 +420,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19427,
-   "bytes": 1341477,
+   "lines": 19445,
+   "bytes": 1342818,
    "tests": 32,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -504,6 +515,9 @@
     "environment/account-skills.csv",
     "environment/context-sources.csv",
     "lists/peeves.json",
+    "programs/background/README.md",
+    "programs/background/gemini-edges.csv",
+    "programs/background/gemini-jobs.csv",
     "research/2026-11-22-doc-catalog-codes/catalog-view.json",
     "research/2026-11-22-doc-catalog-codes/first-desks.csv",
     "research/2026-11-22-doc-catalog-codes/group-files.json",
@@ -4350,6 +4364,16 @@
    "head": "lib/alpineComponents/inquiry-brief.js"
   },
   {
+   "key": "alpineComponents/lenovo-map",
+   "title": "lenovo-map",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/lenovo-map.js"
+   ],
+   "head": "lib/alpineComponents/lenovo-map.js"
+  },
+  {
    "key": "alpineComponents/lists-view",
    "title": "lists-view",
    "kind": "household",
@@ -6604,6 +6628,21 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/lenovo-map.js",
+   "to": "lib/alpineComponents/program.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/lenovo-map.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/lenovo-map.js",
+   "to": "lib/kits/diagram.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/lists-view.js",
    "to": "lib/alpineComponents/path-picker.js",
    "kind": "mounts"
@@ -6681,6 +6720,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/code-map.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/lenovo-map.js",
    "kind": "mounts"
   },
   {
