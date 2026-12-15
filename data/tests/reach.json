@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "a3f266dc84d9aa2f4a5c097779d815e5c0221cd2",
-    "head_sha": "a3f266dc84d9aa2f4a5c097779d815e5c0221cd2",
+    "checkout_sha": "0b45347e5cb36ea30ba32a0a737dfb2a76b9977c",
+    "head_sha": "0b45347e5cb36ea30ba32a0a737dfb2a76b9977c",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T18:07:54.222Z",
+  "finished_at": "2026-12-15T18:13:40.832Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -490,6 +490,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -3442,6 +3443,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
         "node/test/cdn-combine-default.test.mjs"
@@ -3456,6 +3458,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
         "node/test/cdn-esm-mirror.test.mjs"
@@ -3470,6 +3473,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
         "node/test/cdn-npm-default.test.mjs"
@@ -3491,6 +3495,7 @@
         "lib/no-such-file.js",
         "no-such-file.js",
         "no/such/file.json",
+        "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
         "node/test/cdn-raw-ref.test.mjs",
@@ -3517,6 +3522,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
         "node/test/cdn-ref-newest.test.mjs"
       ],
@@ -5699,6 +5705,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -6414,6 +6421,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -7908,6 +7916,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -8628,6 +8637,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -15220,6 +15230,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -15964,6 +15975,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -17450,6 +17462,7 @@
         "lib/kits/csv.js",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
+        "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
         "node/render/hops.mjs",
         "node/render/net-harness.mjs",
@@ -18731,6 +18744,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "node/render/api-tally.mjs",
         "node/render/live-budget.mjs",
         "node/test/live-budget.test.mjs"
       ],
@@ -21137,6 +21151,7 @@
         "node/private-root.mjs",
         "node/reception-link.mjs",
         "node/render",
+        "node/render/api-tally.mjs",
         "node/render/boot",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
@@ -21898,6 +21913,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -24682,6 +24698,7 @@
         "node/private-root.mjs",
         "node/reception-link.mjs",
         "node/render",
+        "node/render/api-tally.mjs",
         "node/render/boot",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
@@ -25443,6 +25460,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -27359,6 +27377,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -28083,6 +28102,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -29464,6 +29484,7 @@
         ".git",
         "node/build/pages-shots.mjs",
         "node/build/shot-store.mjs",
+        "node/render/api-tally.mjs",
         "node/repo-root.mjs",
         "node/test/pages-shots-select.test.mjs",
         "node/workspace-paths.mjs"
@@ -31164,6 +31185,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -31882,6 +31904,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -33826,6 +33849,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -34570,6 +34594,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -35709,6 +35734,25 @@
       "opaque": []
     },
     {
+      "path": "node/test/render-api-tally.test.mjs",
+      "complete": true,
+      "exit_code": 0,
+      "elapsed_ms": null,
+      "files": [
+        "node/render/api-tally.mjs",
+        "node/render/cdn.mjs",
+        "node/render/live-budget.mjs",
+        "node/render/live-proxy.mjs",
+        "node/repo-root.mjs",
+        "node/test/render-api-tally.test.mjs"
+      ],
+      "directories": [],
+      "missing": [],
+      "opaque": [
+        "subprocess:spawnSync"
+      ]
+    },
+    {
       "path": "node/test/render-chromium.test.mjs",
       "complete": true,
       "exit_code": 0,
@@ -35733,6 +35777,7 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
         "node/test/render-commits.test.mjs"
@@ -35933,6 +35978,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -36651,6 +36697,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -38597,6 +38644,7 @@
       "elapsed_ms": null,
       "files": [
         ".git",
+        "node/render/api-tally.mjs",
         "node/render/cdn.mjs",
         "node/repo-root.mjs",
         "node/test/shot-git-evidence.test.mjs"
@@ -38623,6 +38671,7 @@
         "node/build/registries-load.mjs",
         "node/build/shot-store.mjs",
         "node/build/ui-recipes.mjs",
+        "node/render/api-tally.mjs",
         "node/repo-root.mjs",
         "node/test/shot-store.test.mjs",
         "node/workspace-paths.mjs",
@@ -40059,6 +40108,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -40803,6 +40853,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -43876,6 +43927,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -44940,6 +44992,7 @@
         "node/powershell-units.mjs",
         "node/private-root.mjs",
         "node/reception-link.mjs",
+        "node/render/api-tally.mjs",
         "node/render/boot-stats.mjs",
         "node/render/boot-timing.mjs",
         "node/render/boot/capture.mjs",
@@ -45681,6 +45734,7 @@
         "node/test/ref-picker.test.mjs",
         "node/test/ref-switch.test.mjs",
         "node/test/refs-select.test.mjs",
+        "node/test/render-api-tally.test.mjs",
         "node/test/render-chromium.test.mjs",
         "node/test/render-commits.test.mjs",
         "node/test/render-copy.mjs",
@@ -46581,6 +46635,7 @@
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/build/ui-recipes.mjs",
+        "node/render/api-tally.mjs",
         "node/repo-root.mjs",
         "node/test/ui-recipes-budget-drs.test.mjs"
       ],
