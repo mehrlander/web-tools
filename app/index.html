@@ -155,8 +155,10 @@
   // the commit the crawl was making anyway. Loaded before the three caches
   // because each writes one.
   await gh.load('kits/crawl-runs.js');
-  // What the app's calls did that is worth reading, filed to
-  // web-tools-private's logs/traffic/ (started in init).
+  // The app's calls, kept in this browser for 7 days and filed to
+  // web-tools-private's logs/traffic-store/ on a tap in the Traffic pane:
+  // traffic-store is the format, traffic-log the keeping (started in init).
+  await gh.load('kits/traffic-store.js');
   await gh.load('kits/traffic-log.js');
   // The app is the ledger host: a page it frames (an app view, through
   // toss-render) hands its calls and load timing up here, so the Traffic
