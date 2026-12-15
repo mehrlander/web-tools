@@ -58,8 +58,11 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
   ].join('\n'));
   const [e] = onMain();
   assert.equal(e.id, 'f-dropping-links-onto-the');
+  assert.equal(e.n, 1, 'the first find is F1');
+  assert.deepEqual(Object.keys(e).slice(0, 2), ['id', 'n'], 'the index sits beside the id');
   assert.equal(e.session, 'a5dce315');
-  assert.equal(e.found, 'landed');
+  assert.equal('found' in e, false, 'where the thing found stands is no longer recorded');
+  assert.match(r.stderr, /--found is no longer recorded; ignored/, 'an older call still logs, with a note');
   assert.deepEqual(e.asked, { standing: 'Search' });
   assert.equal(e.hits.length, 5);
   assert.match(e.note, /web-tools#1705/, 'the list row keeps a note until it draws hits itself');
@@ -67,14 +70,15 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
   assert.equal(existsSync(path.join(reg, 'lists', 'finds.json')), true);
 });
 
-test('a find with no hits says nothing found and is logged as none', () => {
+test('a find with no hits says nothing found and records no state', () => {
   const r = run('add', 'A session about sonnets', '--ask', 'Was there one?');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /\*\*A session about sonnets\*\* · nothing found\n$/);
-  assert.equal(onMain()[0].found, 'none');
+  assert.equal('found' in onMain()[0], false);
+  assert.equal(onMain()[0].n, 2, 'the next find takes one past the highest index');
 });
 
-test('a hit without a found state leaves found unset rather than guessing', () => {
+test('a find with hits records no found state either', () => {
   const r = run('add', 'Another find', '--ask', 'Where?', '--hit', 'chat', 'https://claude.ai/chat/x', 'A chat',
     '--hit', 'page', 'https://mehrlander.github.io/web-tools/app/?view=map', 'The Map');
   assert.equal(r.status, 0, r.stderr);
@@ -110,7 +114,7 @@ test('a cue is stored after the text, and the block leads with the cue, bold kep
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^📌 \[Logged Finds\]\([^)]+\): A meaning for \*\*show\*\*\n/);
   const [e] = onMain();
-  assert.deepEqual(Object.keys(e).slice(0, 3), ['id', 'text', 'cue']);
+  assert.deepEqual(Object.keys(e).slice(0, 4), ['id', 'n', 'text', 'cue']);
   assert.equal(e.cue, 'A meaning for **show**');
   assert.equal('image' in e, false);
   assert.equal(e.text, "Defining show as the owner's request verb");
@@ -194,7 +198,7 @@ test('harvest lists find-shaped owner asks since the date, sharded records inclu
 
 test('add --session --at records the asking session and time, and harvest then skips it', () => {
   const r = run('add', 'The sharded loader', '--ask', 'Did the sharded loader land?', '--session', 'bbbbbbbb',
-    '--at', '2026-12-02T10:00:00Z', '--standing', 'Sessions', '--found', 'landed');
+    '--at', '2026-12-02T10:00:00Z', '--standing', 'Sessions');
   assert.equal(r.status, 0, r.stderr);
   const e = onMain()[0];
   assert.equal(e.session, 'bbbbbbbb');

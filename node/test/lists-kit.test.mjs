@@ -244,17 +244,12 @@ test("a name Gemini gave is used only for the text it was written for, and an it
   assert.equal(L.givenName({ lists: { jot: { j1: { name: 7, key: L.textKey(it.text) } } } }, 'jot', it), '', 'a name that is not text');
 });
 
-test("an ask's answer is marked by where it stands, and an ask with none on the record reads as not logged", () => {
+test('an ask is drawn by the Search view, and where its answer stood is no longer read (the owner, 2026-12-15)', () => {
   assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the Search view draws Finds');
   assert.equal(L.ELSEWHERE['lists/finds.json'], 'search');
-  assert.deepEqual(Object.keys(L.FOUND), ['landed', 'open', 'chat', 'dropped', 'none']);
-  assert.equal(L.found({ found: 'open' }).icon, 'ph-git-pull-request');
-  assert.equal(L.found({ found: 'open' }).key, 'open');
-  assert.equal(L.found({ found: 'none' }).tone, 'text-error', 'nothing found is colored');
-  assert.equal(L.found({ found: 'landed' }).tone, 'text-base-content/50', 'the usual outcome is left neutral');
-  assert.equal(L.found({}).label, 'Not logged');
-  assert.equal(L.found({ found: 'toString' }).key, '', 'a value the table lacks reads as not logged');
-  assert.equal(L.found(null).key, '');
+  assert.equal('FOUND' in L, false);
+  assert.equal('found' in L, false);
+  assert.ok(!L.CAPABILITIES.asked.fields.includes('found'));
 });
 
 test('the asking session is named by its seat when it is a standing one, else by its topic title', () => {
