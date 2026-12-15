@@ -22,11 +22,13 @@ function boot(...files) {
   return { window, document, CustomEvent };
 }
 
-// The prefixes quick-find's VIEW_PREFIXES held on main before the move.
+// The prefixes quick-find's VIEW_PREFIXES held on main before the move, less
+// search:, which left with the Search view (2026-12-15): Search is the floor
+// panel's, reached by Enter on any plain query.
 const BEFORE = {
   sessions: ['session', 'sessions'], branches: ['branch', 'branches'],
   writes: ['write', 'writes', 'commit', 'commits'], chats: ['chat', 'chats'], local: ['local'],
-  pages: ['page', 'pages'], search: ['search'], contents: ['contents', 'map'], icons: ['icon', 'icons'],
+  pages: ['page', 'pages'], contents: ['contents', 'map'], icons: ['icon', 'icons'],
   projects: ['project', 'projects'], distribution: ['distribution'], checkouts: ['checkout', 'checkouts'],
   research: ['research'], exploration: ['exploration'], 'map-tools': ['tool', 'tools'],
   peeves: ['peeve', 'peeves'], docs: ['doc', 'docs'], glossary: ['glossary', 'term', 'terms'],
@@ -40,7 +42,7 @@ test('the app table declares every former view prefix, unchanged and in order', 
   assert.deepEqual([...got.map(v => v.id)], Object.keys(BEFORE));
   for (const v of got) assert.deepEqual([...v.search.prefix], BEFORE[v.id], v.id);
   assert.equal(window.ViewDeclarations.byPrefix('commit').id, 'writes');
-  assert.equal(window.ViewDeclarations.get('search').search.kind, 'query');
+  assert.equal(window.ViewDeclarations.get('search'), null, 'Search is no view');
   assert.equal(window.ViewDeclarations.get('sessions').search.kind, 'filter');
   assert.equal(window.ViewDeclarations.get('sessions').search.inline, true);
   assert.equal(window.ViewDeclarations.get('icons').search.sub, 'Map');

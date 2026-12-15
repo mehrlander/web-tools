@@ -862,15 +862,9 @@ test('a view prefix opens that view and types the rest into its filter', () => {
   } finally { spy.restore(); }
 });
 
-test('search: carries the query into the Search view itself, with no seeding', () => {
-  const spy = spySeed();
-  try {
-    data.q = 'search:wayback';
-    shell._searched = [];
-    data.act(data.rows[0]);
-    assert.deepEqual(j(shell._searched), [{ q: 'wayback' }]);
-    assert.deepEqual(j(spy.seeded), []);
-  } finally { spy.restore(); }
+test('search: is no view prefix: Search is the floor panel\'s, and the row heading a plain query opens it', () => {
+  data.q = 'search wayback';
+  assert.equal(data.rows[0].kind, 'floor');
 });
 
 test('a prefix that is also an estate repo short name stays an address', () => {
