@@ -5,7 +5,10 @@
 // or "The file no longer holds this text".
 //
 // Driven over a fake GH that refuses the document, so a read of it fails the
-// test; md-diff is stubbed as in user-call-form-doc.test.mjs.
+// test; md-diff is stubbed as in user-call-form-doc.test.mjs. The call has
+// moved to user-calls/closed/, as closing moves it, while the link still names
+// user-calls/<id>.json: the form falls back to closed/ and reads the answers
+// beside the call there.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,8 +31,8 @@ class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; }
   async get(p) {
     reads.push(this.repo + ':' + p);
-    if (this.repo === STORE && p === 'user-calls/c0ffee02-doc.json') return { text: JSON.stringify(CALL) };
-    if (this.repo === STORE && p === 'user-calls/c0ffee02-doc.answers.jsonl') return { text: JSON.stringify(EARLIER) + '\n' + JSON.stringify(ANSWER) + '\n' };
+    if (this.repo === STORE && p === 'user-calls/closed/c0ffee02-doc.json') return { text: JSON.stringify(CALL) };
+    if (this.repo === STORE && p === 'user-calls/closed/c0ffee02-doc.answers.jsonl') return { text: JSON.stringify(EARLIER) + '\n' + JSON.stringify(ANSWER) + '\n' };
     throw Object.assign(new Error('404'), { status: 404 });
   }
   async req() { return {}; }
@@ -84,6 +87,13 @@ await until(() => data().doc.ready && root().querySelectorAll('[data-md-diff-cha
 const mark = (n) => root().querySelector(`[data-doc-mark][data-doc-edit="${n}"]`);
 
 test('mounting is quiet', () => assert.deepEqual(problems, []));
+
+test('a link to the live address finds the call and its answers in closed/', () => {
+  assert.equal(data().path, 'user-calls/closed/c0ffee02-doc.json');
+  assert.ok(reads.includes(STORE + ':user-calls/c0ffee02-doc.json'), 'the live address is tried first');
+  assert.ok(reads.includes(STORE + ':user-calls/closed/c0ffee02-doc.answers.jsonl'), 'the answers are read beside the call');
+  assert.equal(data().about.subject.about, STORE + ':user-calls/c0ffee02-doc.json', 'notes stay on the address it was filed at');
+});
 
 test('a closed call never reads its document', () => {
   assert.deepEqual(reads.filter((r) => r.startsWith('me/widget')), []);
