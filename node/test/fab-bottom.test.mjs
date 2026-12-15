@@ -455,6 +455,13 @@ test('the Traffic page lists the ledgers by job and by view, fetches nothing, an
   const fetch0 = window.fetch;
   let fetched = 0;
   window.fetch = (...a) => { fetched++; return fetch0 ? fetch0(...a) : Promise.reject(new Error('no fetch')); };
+  // A minute of the counter store an app tab files (kits/traffic-log.js).
+  const m0 = Math.floor(Date.now() / 60000) * 60000 - 120000;
+  const key = (t) => new Date(t).toISOString().slice(0, 16);
+  window.localStorage.setItem('traffic:counter', JSON.stringify({
+    [key(m0)]: { used: 100, limit: 5000, reset: 9e9, at: m0 + 2000 },
+    [key(m0 + 60000)]: { used: 140, limit: 5000, reset: 9e9, at: m0 + 62000, mine: 25 },
+  }));
   const { d, host } = await mountFab();
   try {
     fetched = 0;
@@ -465,11 +472,13 @@ test('the Traffic page lists the ledgers by job and by view, fetches nothing, an
     const rows = [...page.querySelectorAll('[data-fab-floor-traffic-row]')];
     assert.deepEqual(rows.map(r => r.dataset.fabFloorTrafficRow), ['job:1', 'free:'], 'a job row, then the calls no job made');
     assert.match(rows[0].textContent, /Sessions crawl/);
-    assert.match(rows[0].textContent, /2×/);
+    assert.equal(rows[0].children[3].textContent.trim(), '2', 'the calls column');
     assert.match(rows[1].textContent, /Page load/);
     assert.match(rows[1].textContent, /1 err/);
-    assert.match(page.querySelector('[data-fab-floor-traffic-head]').textContent, /3 calls · .* · 1 failed since load/);
+    assert.match(page.querySelector('[data-fab-floor-traffic-head]').textContent, /This tab[\s\S]*3 calls · .* · 1 failed since /);
     assert.match(page.querySelector('[data-fab-floor-traffic-view]').getAttribute('href'), /\?view=traffic$/);
+    // The counter strip reads the store, not the network.
+    assert.match(page.querySelector('[data-fab-floor-counter-fig]').textContent, /^140 of 5,000 used · .* · last hour: 40 charged · 25 sent from this browser$/);
     // A new call redraws the page while it shows, coalesced.
     window.__traffic.push({ n: 4, t: Date.now(), url: 'https://api.github.com/repos/o/r/pulls', method: 'GET', status: 200, wire: 5, job: null, where: 'sessions' });
     window.__trafficTotals = { calls: 4, wire: 2063, errors: 1 };
@@ -480,6 +489,7 @@ test('the Traffic page lists the ledgers by job and by view, fetches nothing, an
   } finally {
     host.remove(); window.fetch = fetch0;
     delete window.__jobs; delete window.__traffic; delete window.__trafficTotals;
+    window.localStorage.removeItem('traffic:counter');
   }
 });
 
