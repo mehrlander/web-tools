@@ -3415,10 +3415,9 @@ function app(){ return {
     });
 
     // Recent files and the repo's manifest track whichever repo@ref is open,
-    // landing or file view alike.
+    // landing or file view alike, when that per-repo sidebar is in view.
     this.$watch(() => Alpine.store('browser').repo + '@' + Alpine.store('browser').ref, () => {
-      this.loadRecent();
-      this.loadConfig();
+      if (this._bootRouted) this.syncRepoSidebar();
       // An open project is repo@ref-scoped like the rest: switching the ref
       // under it re-reads whatever its open tab renders from where you now are.
       if (this.view === 'project') this.refreshProjectPane();
@@ -3562,6 +3561,7 @@ function app(){ return {
     // waited (the boot script's onFail handler parks it), because routing to
     // This browser mid-boot would be overwritten by the route being settled.
     this._booted = true;
+    this.syncRepoSidebar();
     if (window.__authFailPending) {
       const fail = window.__authFailPending;
       window.__authFailPending = null;
@@ -3649,7 +3649,16 @@ function app(){ return {
     // timed from navigation start.
     const drawn = (view) => requestAnimationFrame(() => setTimeout(() => window.__loadReady?.(view), 0));
     drawn(this.view);
-    this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); });
+    this.$watch('view', (v) => { window.__loadAsk?.(v); drawn(v); if (this._bootRouted) this.syncRepoSidebar(); });
+  },
+
+  syncRepoSidebar(){
+    if (this.estateCtx) return;
+    const s = Alpine.store('browser');
+    if (!s.repo || !s.gh) return;
+    const key = s.repo + '@' + s.ref;
+    if (this._recentKey !== key) afterShown('recent', () => this.loadRecent());
+    if (this._configKey !== key) afterShown('repo-config', () => this.loadConfig());
   },
 
   async loadRecent(){
@@ -4533,16 +4542,13 @@ function app(){ return {
     // pre-commit read. A call that finds a crawl in flight joins it and gets
     // that crawl's result.
     if (this._activityCrawl) return this._activityCrawl;
-    // The floor, not a schedule: this crawl's real gate is the per-repo quiet
-    // check inside it, which already reduces an unmoved estate to one listing
-    // plus one watermark per repo. Holding it behind half an hour on top of
-    // that only meant a repo pushed a minute ago waited out a clock that knew
-    // nothing about it.
+    // An arrival never crawls. Actions (activity-cache.yml) refreshes
+    // state/activity.json on every push and hourly, so an unforced browser
+    // arrival or 5-minute freshness check only confirms the committed cache and
+    // leaves crawling to the manual Refresh button (force=true).
     if (!force){
-      try {
-        const last = +localStorage.getItem(this._activityCheckKey) || 0;
-        if (Date.now() - last < this.CRAWL_FLOOR_MS) return { skipped: true };
-      } catch {}
+      try { localStorage.setItem(this._activityCheckKey, String(Date.now())); } catch {}
+      return { skipped: true, reason: 'Actions keeps this cache; an arrival reads it' };
     }
     this._activityCrawl = this._crawlActivity(deep, force);
     try { return await this._activityCrawl; } finally { this._activityCrawl = null; }
