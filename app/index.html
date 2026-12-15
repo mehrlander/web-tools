@@ -2961,7 +2961,20 @@ function mdHtml(src){
 // where the sidebar isn't pinned. The sidebar lists the
 // repo's views (landing, atlas) and its files. Which
 // landing a repo gets is one decision — landingKind(). ────────────────────────
-function app(){ return {
+// ?view=search, the Search view until 2026-12-15, is rewritten to its place
+// now (SearchGroups.fromSearchView) before the shell reads its address, so
+// every field the shell seeds from location (a session's list, the floor's
+// keys) seeds from the address that view's link now means. parseUrl and
+// floorSpecOf apply the same rewrite to the addresses they are handed.
+function searchViewRedirect(){
+  try {
+    const p = new URLSearchParams(location.search);
+    if (!window.SearchGroups?.fromSearchView(p)) return;
+    const q = String(p).replace(/%2F/gi, '/');
+    history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
+  } catch {}
+}
+function app(){ searchViewRedirect(); return {
   description: 'Web Tools shell: per-repo views (landing, files, atlas, branches, config) over the estate dashboard',
   // FAB opt-in contract (the `actions` the FAB surfaces as page buttons).
   // When the main area is an iframe embed — a custom landing, an app view, or

@@ -34,6 +34,7 @@ export default async function (page) {
     d._savedToken = () => 'stand-in';
     window.TOKEN = window.TOKEN || 'stand-in';
     await d.floorSearchOpen({ q, group, repo, path });
+    d.bottomPct = Math.max(d.bottomPct, 55);
   }, { q, group, repo: env.SEARCH_REPO || '', path: env.SEARCH_PATH || '' });
   await page.waitForSelector('[data-fab-search-hit]', { state: 'visible', timeout: 30000 });
   if (env.SEARCH_OPEN) {

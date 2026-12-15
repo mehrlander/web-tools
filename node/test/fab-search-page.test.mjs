@@ -79,7 +79,8 @@ test('Files asks names and words together, marks each row, quotes text hits, and
     d.openFloor('search');
     await until(() => !!host.querySelector('[data-fab-search-form]'));
     NAMES = { hits: [hit('me/a', 'docs/plan.md'), hit('me/b', 'README.md', 'dev')], total: 2, note: '', indexed: ['me/a', 'me/b'], at: '' };
-    TEXT = { hits: [hit('me/a', 'docs/plan.md'), hit('me/b', 'notes/floor.md')], total: 2, note: '', indexed: true, exts: ['md', 'html'], at: '' };
+    TEXT = { hits: [hit('me/a', 'docs/plan.md'), hit('me/b', 'notes/floor.md')], total: 2, note: '', indexed: true, at: '',
+             coverage: { statement: 'Searches the words in Markdown and HTML files.', kinds: { md: 'Markdown', html: 'HTML' }, byKind: { md: 5, html: 9 } } };
     await submit(host, 'plan');
     const modes = CALLS.map(c => c.mode).sort();
     assert.deepEqual(modes, ['contents', 'names']);
@@ -91,7 +92,8 @@ test('Files asks names and words together, marks each row, quotes text hits, and
     assert.deepEqual(rows.map(r => r.querySelector('[data-fab-search-match]').textContent), ['name + text', 'name', 'text']);
     assert.match(rows[2].textContent, /floor\.md/);
     await until(() => /a line of notes\/floor\.md/.test(rows[2].querySelector('[data-fab-search-quote]').textContent), 'the text hit quotes its line');
-    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /Text: words in Markdown, HTML files/);
+    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /words in HTML, Markdown files/);
+    assert.match(host.querySelector('[data-fab-search-statement]').textContent, /Searches the words in Markdown and HTML files/);
     rows[1].querySelector('button').click();
     await tick(2);
     assert.deepEqual({ ...opened[0] }, { key: 'search:me/b@dev:README.md', repo: 'me/b', branch: 'dev', path: 'README.md' });
