@@ -232,9 +232,8 @@
   await gh.load('kits/findings.js');
   // The owner/repo[@ref]:path grammar, and the inbox/outbox boxes built on it.
   await gh.load('kits/repo-address.js');
-  // The tip on an authored label: its kind, then who wrote it, from where
-  // (window.AuthoredTip), for the views that show session topics, topic
-  // areas, programs, created lists, pin groups, jot kinds and repo groups.
+  // The tip on an authored label: its kind, then who wrote it and from where
+  // (window.AuthoredTip).
   await gh.load('kits/authored-tip.js');
   // Ctrl+F inside a deck: find in the slide on screen (window.DeckFind).
   await gh.load('kits/deck-find.js');

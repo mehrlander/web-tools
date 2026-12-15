@@ -655,7 +655,7 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   const name = tile('Forms').querySelector('[data-part="title"] h3');
   // The name is authored, so its tip (areaTip, kits/authored-tip.js) leads
   // with the whole name before the kind and source, cut short or not.
-  assert.ok(name.classList.contains('truncate') && (name.getAttribute('data-title-tip') || '').startsWith('Forms'), 'the name cut short before the grid gives way, whole in a title-tip');
+  assert.ok(name.classList.contains('truncate') && (name.getAttribute('data-title-tip') || '').startsWith('Forms · '), 'the name cut short before the grid gives way, whole in a title-tip');
   assert.ok(heat.classList.contains('shrink-0'));
   assert.equal(heat.dataset.areaState, 'ok');
   const cells = [...heat.querySelectorAll('[data-day]')];
