@@ -2525,8 +2525,8 @@
    "path": "node/build/component-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 143,
-   "bytes": 7991,
+   "lines": 144,
+   "bytes": 8066,
    "tests": 1,
    "invocation": "npm:component-shots"
   },
@@ -2633,8 +2633,8 @@
    "path": "node/build/pages-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 153,
-   "bytes": 7892,
+   "lines": 155,
+   "bytes": 8027,
    "tests": 3,
    "invocation": "npm:pages-shots"
   },
@@ -2678,8 +2678,8 @@
    "path": "node/build/repo-pages-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 184,
-   "bytes": 8780,
+   "lines": 187,
+   "bytes": 8878,
    "tests": 1,
    "invocation": "argv"
   },
@@ -2732,8 +2732,8 @@
    "path": "node/build/ui-recipes.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 367,
-   "bytes": 21563,
+   "lines": 368,
+   "bytes": 21638,
    "tests": 2,
    "invocation": "imported"
   },
@@ -2759,8 +2759,8 @@
    "path": "node/build/verify-build.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 85,
-   "bytes": 3446,
+   "lines": 87,
+   "bytes": 3579,
    "tests": 0,
    "invocation": "npm:verify-build"
   },
@@ -2873,6 +2873,15 @@
    "invocation": "npm:reception-link"
   },
   {
+   "path": "node/render/api-tally.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 165,
+   "bytes": 7058,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/boot-stats.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -2885,8 +2894,8 @@
    "path": "node/render/boot-timing.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 138,
-   "bytes": 6665,
+   "lines": 140,
+   "bytes": 6727,
    "tests": 1,
    "invocation": "imported"
   },
@@ -2894,8 +2903,8 @@
    "path": "node/render/boot/capture.mjs",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 297,
-   "bytes": 19077,
+   "lines": 303,
+   "bytes": 19561,
    "tests": 0,
    "invocation": "none found"
   },
@@ -2930,9 +2939,9 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 892,
-   "bytes": 50784,
-   "tests": 8,
+   "lines": 904,
+   "bytes": 51332,
+   "tests": 9,
    "invocation": "imported"
   },
   {
@@ -2948,8 +2957,8 @@
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 126,
-   "bytes": 6971,
+   "lines": 128,
+   "bytes": 7031,
    "tests": 1,
    "invocation": "npm:hops"
   },
@@ -2957,8 +2966,8 @@
    "path": "node/render/live-budget.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 81,
-   "bytes": 4376,
+   "lines": 84,
+   "bytes": 4517,
    "tests": 1,
    "invocation": "imported"
   },
@@ -2966,9 +2975,9 @@
    "path": "node/render/live-proxy.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 57,
-   "bytes": 3323,
-   "tests": 0,
+   "lines": 64,
+   "bytes": 3639,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -2984,8 +2993,8 @@
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 99,
-   "bytes": 5464,
+   "lines": 103,
+   "bytes": 5615,
    "tests": 0,
    "invocation": "imported"
   },
@@ -3002,8 +3011,8 @@
    "path": "node/render/page-measures.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 138,
-   "bytes": 7342,
+   "lines": 139,
+   "bytes": 7409,
    "tests": 0,
    "invocation": "npm:page-measures"
   },
@@ -3020,8 +3029,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 319,
-   "bytes": 16448,
+   "lines": 323,
+   "bytes": 16618,
    "tests": 3,
    "invocation": "npm:shot"
   },
@@ -3031,7 +3040,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 260,
+   "tests": 261,
    "invocation": "imported"
   },
   {
@@ -5223,6 +5232,7 @@
    "layer": "script",
    "head": "",
    "files": [
+    "node/render/api-tally.mjs",
     "node/render/boot-stats.mjs",
     "node/render/boot-timing.mjs",
     "node/render/cdn.mjs",
@@ -8448,6 +8458,11 @@
   },
   {
    "from": "node/build/component-shots.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/component-shots.mjs",
    "to": "node/render/chromium.mjs",
    "kind": "calls"
   },
@@ -8512,6 +8527,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/pages-shots.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/peeves-csv.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
@@ -8559,6 +8579,11 @@
   {
    "from": "node/build/repo-pages-shots.mjs",
    "to": "node/build/kit-shim.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/repo-pages-shots.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8622,6 +8647,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/ui-recipes.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/ui-shots.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
@@ -8639,6 +8669,11 @@
   {
    "from": "node/build/vendor-docs.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/verify-build.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8723,6 +8758,11 @@
   },
   {
    "from": "node/render/boot-timing.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot-timing.mjs",
    "to": "node/render/boot-stats.mjs",
    "kind": "calls"
   },
@@ -8743,12 +8783,22 @@
   },
   {
    "from": "node/render/boot/capture.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot/capture.mjs",
    "to": "node/render/live-budget.mjs",
    "kind": "calls"
   },
   {
    "from": "node/render/hops.mjs",
    "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/hops.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8767,6 +8817,16 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/live-budget.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/live-proxy.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/live-proxy.mjs",
    "to": "node/render/live-budget.mjs",
    "kind": "calls"
@@ -8774,6 +8834,11 @@
   {
    "from": "node/render/measure.mjs",
    "to": "node/build/shot-store.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-harness.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8794,6 +8859,11 @@
   {
    "from": "node/render/netlog.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/page-measures.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8829,6 +8899,11 @@
   {
    "from": "node/render/screenshot.mjs",
    "to": "node/build/build.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/screenshot.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
