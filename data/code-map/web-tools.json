@@ -364,7 +364,7 @@
    "layer": "component",
    "family": "alpineComponents/lenovo-map",
    "lines": 192,
-   "bytes": 13000,
+   "bytes": 12956,
    "tests": 0,
    "reads": [
     "docs/machines.md"
