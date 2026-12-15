@@ -49,7 +49,7 @@ test('add writes one entry to main and prints the block, rows drawn by kind', ()
     '--found', 'landed', '--standing', 'Search');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), [
-    '📌 [Logged Finds](https://mehrlander.github.io/web-tools/app/?view=search&tab=finds): **Dropping links onto the app**',
+    '📌 [Logged Finds](https://mehrlander.github.io/web-tools/app/?floor=finds): **Dropping links onto the app**',
     `- 🖋️ [Content standing session](${SESSION})`,
     `- [web-tools#1705](${PR}) Open a dropped link in place`,
     `- [\`208b13646\`](${COMMIT}) Open inquiry finds-log`,
