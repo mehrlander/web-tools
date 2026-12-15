@@ -766,8 +766,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2159,
-   "bytes": 151116,
+   "lines": 2154,
+   "bytes": 150941,
    "tests": 5,
    "reads": [
     "state/session-menu.json"
