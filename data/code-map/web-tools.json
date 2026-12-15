@@ -215,8 +215,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1422,
-   "bytes": 93875,
+   "lines": 1426,
+   "bytes": 94319,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -737,7 +737,7 @@
    "layer": "component",
    "family": "alpineComponents/user-call-form",
    "lines": 3248,
-   "bytes": 238353,
+   "bytes": 238385,
    "tests": 11,
    "reads": [
     "skills/peeves/peeves.csv"
@@ -914,7 +914,7 @@
    "layer": "kit",
    "family": "kits/call-*",
    "lines": 268,
-   "bytes": 16073,
+   "bytes": 16089,
    "tests": 9
   },
   {
@@ -1009,8 +1009,8 @@
    "path": "lib/kits/content-index.js",
    "layer": "kit",
    "family": "kits/content-*",
-   "lines": 162,
-   "bytes": 8297,
+   "lines": 357,
+   "bytes": 19432,
    "tests": 3,
    "reads": [
     "state/content-index.json"
@@ -1148,7 +1148,7 @@
    "family": "kits/doc-*",
    "lines": 144,
    "bytes": 6889,
-   "tests": 2,
+   "tests": 1,
    "reads": [
     "state/docs.json"
    ]
@@ -1165,8 +1165,8 @@
    "path": "lib/kits/doc-releases.js",
    "layer": "kit",
    "family": "kits/doc-*",
-   "lines": 104,
-   "bytes": 4714,
+   "lines": 130,
+   "bytes": 6414,
    "tests": 6
   },
   {
@@ -1213,8 +1213,8 @@
    "path": "lib/kits/estate-search.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 827,
-   "bytes": 45841,
+   "lines": 826,
+   "bytes": 45763,
    "tests": 9,
    "reads": [
     "docs/house-policies.md",
@@ -1251,8 +1251,8 @@
    "path": "lib/kits/file-index.js",
    "layer": "kit",
    "family": "kits/file-*",
-   "lines": 197,
-   "bytes": 9684,
+   "lines": 198,
+   "bytes": 9802,
    "tests": 5,
    "reads": [
     "state/files.json"
@@ -1330,7 +1330,7 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 352,
-   "bytes": 20587,
+   "bytes": 20672,
    "tests": 2
   },
   {
@@ -2452,8 +2452,8 @@
    "path": "node/activity-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 388,
-   "bytes": 19421,
+   "lines": 390,
+   "bytes": 19651,
    "tests": 2,
    "invocation": "npm:activity-refresh"
   },
@@ -2782,6 +2782,15 @@
    "invocation": "npm:setup"
   },
   {
+   "path": "node/content-index-seed.mjs",
+   "layer": "script",
+   "family": "scripts:node",
+   "lines": 112,
+   "bytes": 6435,
+   "tests": 0,
+   "invocation": "argv"
+  },
+  {
    "path": "node/derived-csv-merge.mjs",
    "layer": "script",
    "family": "scripts:node",
@@ -2803,8 +2812,8 @@
    "path": "node/doc-index-seed.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 105,
-   "bytes": 6093,
+   "lines": 84,
+   "bytes": 4544,
    "tests": 0,
    "invocation": "argv"
   },
@@ -3757,8 +3766,8 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 574,
-   "bytes": 28073,
+   "lines": 568,
+   "bytes": 27777,
    "tests": 6,
    "invocation": "hook:PreToolUse"
   },
@@ -3955,8 +3964,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 1004,
-   "bytes": 45882,
+   "lines": 1011,
+   "bytes": 46172,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -5152,6 +5161,7 @@
     "node/activity-crawl.mjs",
     "node/check-branch-status.mjs",
     "node/checkout-setup.mjs",
+    "node/content-index-seed.mjs",
     "node/derived-csv-merge.mjs",
     "node/doc-authors-seed.mjs",
     "node/doc-index-seed.mjs",
@@ -8639,6 +8649,16 @@
   {
    "from": "node/checkout-setup.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/content-index-seed.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/content-index-seed.mjs",
+   "to": "node/workspace-paths.mjs",
    "kind": "calls"
   },
   {
