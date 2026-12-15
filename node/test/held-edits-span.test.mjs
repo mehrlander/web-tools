@@ -66,7 +66,9 @@ window.GH = function () {};
 window.TOKEN = 'tkn';
 window.esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 window.gh = { load: async () => {} };
-window.UserCalls = { list: async () => [CALL], fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+window.UserCalls = { fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+// Held edits come from the doc-release store alone; the user-call store holds none.
+window.DocReleases = { list: async () => [CALL], href: (c) => '#' + c.id };
 window.CallAnswer = { summary: (d) => d.join(',') };
 window.eval(readFileSync(new URL('../../lib/kits/held-edits.js', import.meta.url), 'utf8'));
 const H = window.HeldEdits;
@@ -127,8 +129,8 @@ test('an edit that is two items of a longer list is found as those items', async
   const e = { from: '* **Two.** Second.\n  - sub a\n\n* **Three.** Third.', to: '* **Three.** Third, moved up.\n\n* **Two.** Second.\n  - sub a\n  - sub b' };
   const branch = main.replace(e.from, () => e.to);
   const call = { ...CALL, id: '28cc5a0f-list', edits: [e] };
-  const list = window.UserCalls.list;
-  window.UserCalls.list = async () => [call];
+  const list = window.DocReleases.list;
+  window.DocReleases.list = async () => [call];
   try {
     for (const [md, ref, held] of [[branch, 'docs/docs', true], [main, 'main', false]]) {
       const box = render(md);
@@ -139,5 +141,5 @@ test('an edit that is two items of a longer list is found as those items', async
       H.unmark(box);
       box.remove();
     }
-  } finally { window.UserCalls.list = list; }
+  } finally { window.DocReleases.list = list; }
 });

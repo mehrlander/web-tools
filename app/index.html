@@ -5304,7 +5304,6 @@ function app(){ return {
       const list = await window.UserCalls.list();
       this.userCallIndex = Object.fromEntries(list.map(c => [c.id, c]));
       this.waitingCount = list.filter(c => c.open && c.kind !== 'documentation').length;
-      this.docsCount = list.filter(c => c.open && c.kind === 'documentation' && /@[^:]+:/.test(c.file || '')).length;
     }
     catch { this.waitingCount = 0; }
   },
@@ -8186,9 +8185,6 @@ function app(){ return {
   // tabs, the Docs list left to its own default (the choice last made in
   // this browser).
   goWaiting(call, tab, session, group){
-    // A documentation call, as the badge's read knows it, opens in the Docs
-    // view whatever tab was asked; so does Calls' old Docs tab.
-    if (call && this.userCallIndex[call]?.kind === 'documentation') tab = 'docs';
     if (call) this.waitingCall = call;
     // Calls' old Docs tab is the Docs view's Held tab.
     if (tab === 'docs') return this.goDocs('held', { item: call || '', session, group });

@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11911,
-   "bytes": 716344,
+   "lines": 11907,
+   "bytes": 716002,
    "tests": 97,
    "reads": [
     "docs/README.md",
@@ -215,8 +215,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1424,
-   "bytes": 94035,
+   "lines": 1422,
+   "bytes": 93875,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -339,8 +339,8 @@
    "path": "lib/alpineComponents/inquiries.js",
    "layer": "component",
    "family": "alpineComponents/inquiries",
-   "lines": 1134,
-   "bytes": 73408,
+   "lines": 1050,
+   "bytes": 67391,
    "tests": 3,
    "reads": [
     "state/session-topics.json",
@@ -351,8 +351,8 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 856,
-   "bytes": 56467,
+   "lines": 862,
+   "bytes": 56685,
    "tests": 1,
    "reads": [
     "state/session-topics.json",
@@ -409,8 +409,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19705,
-   "bytes": 1358166,
+   "lines": 19282,
+   "bytes": 1330259,
    "tests": 32,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -578,8 +578,8 @@
    "path": "lib/alpineComponents/quick-find.js",
    "layer": "component",
    "family": "alpineComponents/quick-find",
-   "lines": 1388,
-   "bytes": 83238,
+   "lines": 1355,
+   "bytes": 81433,
    "tests": 5,
    "reads": [
     "lists/jot.json",
@@ -644,8 +644,8 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4121,
-   "bytes": 253377,
+   "lines": 4124,
+   "bytes": 253651,
    "tests": 18,
    "reads": [
     "state/sessions.json"
@@ -745,8 +745,8 @@
    "path": "lib/alpineComponents/user-call-form.js",
    "layer": "component",
    "family": "alpineComponents/user-call-form",
-   "lines": 3233,
-   "bytes": 237360,
+   "lines": 3248,
+   "bytes": 238353,
    "tests": 11,
    "reads": [
     "skills/peeves/peeves.csv"
@@ -765,7 +765,7 @@
    "layer": "component",
    "family": "alpineComponents/waiting",
    "lines": 2159,
-   "bytes": 151182,
+   "bytes": 151176,
    "tests": 4,
    "reads": [
     "state/session-menu.json"
@@ -924,7 +924,7 @@
    "family": "kits/call-*",
    "lines": 267,
    "bytes": 16053,
-   "tests": 10
+   "tests": 9
   },
   {
    "path": "lib/kits/call-marks.js",
@@ -1137,7 +1137,7 @@
    "layer": "kit",
    "family": "kits/doc-*",
    "lines": 152,
-   "bytes": 7950,
+   "bytes": 8003,
    "tests": 1,
    "reads": [
     "skills/file-retrieval/sources.csv"
@@ -1167,16 +1167,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 96,
-   "bytes": 5410,
+   "bytes": 5423,
    "tests": 5
   },
   {
    "path": "lib/kits/doc-releases.js",
    "layer": "kit",
    "family": "kits/doc-*",
-   "lines": 122,
-   "bytes": 5651,
-   "tests": 1
+   "lines": 104,
+   "bytes": 4714,
+   "tests": 5
   },
   {
    "path": "lib/kits/dock-split.js",
@@ -1272,7 +1272,7 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 152,
-   "bytes": 7733,
+   "bytes": 7746,
    "tests": 11,
    "reads": [
     "lists/snag.json"
@@ -1339,7 +1339,7 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 352,
-   "bytes": 20656,
+   "bytes": 20587,
    "tests": 2
   },
   {
@@ -1347,7 +1347,7 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 464,
-   "bytes": 26776,
+   "bytes": 26789,
    "tests": 7
   },
   {
@@ -1523,7 +1523,7 @@
    "family": "kits/md-*",
    "lines": 1173,
    "bytes": 63599,
-   "tests": 7
+   "tests": 6
   },
   {
    "path": "lib/kits/md-track.js",
@@ -1570,7 +1570,7 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 261,
-   "bytes": 13497,
+   "bytes": 13510,
    "tests": 26
   },
   {
@@ -2018,7 +2018,7 @@
    "family": "shared:none",
    "lines": 206,
    "bytes": 9838,
-   "tests": 47
+   "tests": 46
   },
   {
    "path": "lib/kits/swipe-deck.js",
@@ -2168,8 +2168,8 @@
    "path": "lib/kits/user-calls.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 357,
-   "bytes": 21613,
+   "lines": 399,
+   "bytes": 24346,
    "tests": 8
   },
   {
@@ -2795,8 +2795,8 @@
    "path": "node/doc-authors-seed.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 132,
-   "bytes": 6878,
+   "lines": 105,
+   "bytes": 5605,
    "tests": 1,
    "invocation": "imported"
   },
@@ -3506,8 +3506,8 @@
    "path": "python/progress-digest.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 543,
-   "bytes": 24740,
+   "lines": 545,
+   "bytes": 24913,
    "tests": 3,
    "invocation": "imported"
   },
@@ -3749,8 +3749,8 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 623,
-   "bytes": 30365,
+   "lines": 574,
+   "bytes": 28073,
    "tests": 6,
    "invocation": "hook:PreToolUse"
   },
@@ -3776,8 +3776,8 @@
    "path": "skills/hooks/held-edits.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 236,
-   "bytes": 9679,
+   "lines": 193,
+   "bytes": 7790,
    "tests": 2,
    "invocation": "hook:PreToolUse"
   },
@@ -3839,8 +3839,8 @@
    "path": "skills/hooks/merge-gate.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 313,
-   "bytes": 12801,
+   "lines": 295,
+   "bytes": 12162,
    "tests": 1,
    "invocation": "hook:PreToolUse"
   },
@@ -3947,8 +3947,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 1008,
-   "bytes": 46246,
+   "lines": 1004,
+   "bytes": 45882,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -6218,6 +6218,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/doc-releases.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/dom-shot.js",
    "kind": "loads"
   },
@@ -6363,11 +6368,6 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/user-calls.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/watch-feed.js",
    "kind": "loads"
   },
@@ -6508,18 +6508,8 @@
   },
   {
    "from": "lib/alpineComponents/inquiries.js",
-   "to": "lib/alpineComponents/user-call-form.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/inquiries.js",
    "to": "lib/alpineComponents/viewer.js",
    "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/inquiries.js",
-   "to": "lib/kits/call-answer.js",
-   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/inquiries.js",
@@ -6675,11 +6665,6 @@
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/records-map.js",
    "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/map.js",
-   "to": "lib/kits/call-answer.js",
-   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/map.js",
@@ -6864,11 +6849,6 @@
   {
    "from": "lib/alpineComponents/quick-find.js",
    "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/quick-find.js",
-   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {
@@ -7838,7 +7818,7 @@
   },
   {
    "from": "lib/kits/doc-copies.js",
-   "to": "lib/kits/user-calls.js",
+   "to": "lib/kits/doc-releases.js",
    "kind": "loads"
   },
   {
