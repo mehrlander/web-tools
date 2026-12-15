@@ -126,6 +126,9 @@ test('main still holding the copy on screen costs no read', async () => {
   FILES = { 'state/sessions.json': { doc: { generatedAt: '2026-10-05T10:00:00Z', rows: [] }, sha: 's1' } };
   await data.loadSessions(reg());
   assert.equal(data.cacheSha_.sessions, 's1');
+  // The topics read loadSessions starts beside it asks for the rollup's sha
+  // before its body, so its body read can land a tick later; let it settle.
+  await new Promise(r => setTimeout(r, 0));
   GETS = [];
   await data.confirmCache({ key: 'sessions', sha: 's1' });
   assert.deepEqual(GETS, []);
