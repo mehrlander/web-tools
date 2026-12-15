@@ -45,7 +45,7 @@
    "family": "app/index",
    "lines": 11952,
    "bytes": 719026,
-   "tests": 98,
+   "tests": 99,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -246,8 +246,8 @@
    "layer": "component",
    "family": "alpineComponents/estate",
    "lines": 12370,
-   "bytes": 792612,
-   "tests": 47,
+   "bytes": 792754,
+   "tests": 48,
    "reads": [
     "docs/assistant-branches.csv",
     "state/activity.json",
@@ -378,8 +378,8 @@
    "path": "lib/alpineComponents/local-work.js",
    "layer": "component",
    "family": "alpineComponents/local-work",
-   "lines": 183,
-   "bytes": 17893,
+   "lines": 189,
+   "bytes": 18241,
    "tests": 4,
    "reads": [
     "state/local-work.json"
@@ -409,9 +409,9 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19427,
-   "bytes": 1341477,
-   "tests": 32,
+   "lines": 19431,
+   "bytes": 1341714,
+   "tests": 33,
    "reads": [
     "data/checks-reading/explanations.csv",
     "data/code-map/web-tools.json",
@@ -645,7 +645,7 @@
    "family": "alpineComponents/search-view",
    "lines": 2181,
    "bytes": 133312,
-   "tests": 4,
+   "tests": 5,
    "reads": [
     "lists/finds.json"
    ]
@@ -876,9 +876,9 @@
    "path": "lib/kits/app-views.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 58,
-   "bytes": 3943,
-   "tests": 2
+   "lines": 72,
+   "bytes": 5007,
+   "tests": 3
   },
   {
    "path": "lib/kits/assistant-mark.js",
@@ -2204,7 +2204,7 @@
    "family": "shared:app",
    "lines": 152,
    "bytes": 6717,
-   "tests": 2
+   "tests": 3
   },
   {
    "path": "lib/kits/watch-feed.js",
@@ -2680,7 +2680,7 @@
    "family": "scripts:node/build",
    "lines": 81,
    "bytes": 4305,
-   "tests": 42,
+   "tests": 43,
    "invocation": "imported"
   },
   {
@@ -3067,7 +3067,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 263,
+   "tests": 264,
    "invocation": "imported"
   },
   {
