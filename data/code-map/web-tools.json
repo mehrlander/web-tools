@@ -261,7 +261,7 @@
    "layer": "component",
    "family": "alpineComponents/fab",
    "lines": 14908,
-   "bytes": 940753,
+   "bytes": 940870,
    "tests": 49,
    "reads": [
     "docs/app-routes.csv",
@@ -581,7 +581,7 @@
    "layer": "component",
    "family": "alpineComponents/quick-find",
    "lines": 1388,
-   "bytes": 83899,
+   "bytes": 83887,
    "tests": 6,
    "reads": [
     "lists/jot.json",
