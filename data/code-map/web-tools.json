@@ -300,7 +300,7 @@
    "layer": "component",
    "family": "alpineComponents/floor-anatomy",
    "lines": 205,
-   "bytes": 11986,
+   "bytes": 11976,
    "tests": 0,
    "reads": [
     "docs/floor-anatomy.csv"
