@@ -734,6 +734,7 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
     ['?view=waiting&tab=docs', 'held', {}],
     ['?view=map&tab=docs&doc=docs/APP.md', 'documents', { docsCall: 'doc:mehrlander/web-tools:docs/APP.md' }],
     ['?view=docs&tab=documents', 'documents', {}],
+    ['?view=context&tab=documents&item=d0c5e001-readme', 'documents', { docsCall: 'd0c5e001-readme' }],
   ];
   for (const [search, tab, fields] of cases) {
     const { shell: s } = makeShell({ search });
@@ -745,7 +746,7 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
     assert.equal(s.docsPicks.held, tab === 'documents' ? 'all' : '', search + ' picks Held, or every document for Documents');
     for (const [k, v] of Object.entries(fields)) assert.equal(s[k], v, search + ' keeps ' + k);
     const p = s.deepLinkParams(new URLSearchParams());
-    assert.equal(p.get('view'), 'docs', search + ' leaves as the Docs view');
+    assert.equal(p.get('view'), 'context', search + ' leaves as the Context view (?view=context since 2026-12-14)');
     assert.equal(p.has('tab'), false, search + ' leaves without a tab');
     if (tab === 'documents') assert.equal(p.get('held'), 'all', 'every document rides along as &held=all');
     if (fields.docsCall) assert.equal(p.get('item'), fields.docsCall, 'the marked document rides along as the item');
@@ -793,7 +794,7 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     assert.deepEqual([s.view, s.docsTab, s.docsSectionSeen], ['docs', tab, true], search + ' opens the section');
     for (const [k, v] of Object.entries(keys)) assert.equal(s.mapCtx[k], v, search + ' keeps &' + k + '=');
     const p = s.deepLinkParams(new URLSearchParams());
-    assert.equal(p.get('view'), 'docs', search + ' leaves as the Docs view');
+    assert.equal(p.get('view'), 'context', search + ' leaves as the Context view (?view=context since 2026-12-14)');
     assert.equal(p.get('tab'), tab, search + ' leaves naming its section');
     for (const [k, v] of Object.entries(keys)) assert.equal(p.get(k), v, search + ' leaves with &' + k + '=');
     for (const k of ['held', 'item', 'group', 'session']) assert.equal(p.has(k), false, search + ' stamps nothing of the list\'s (&' + k + '=)');

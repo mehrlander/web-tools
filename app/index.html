@@ -2479,8 +2479,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <template x-if="docsSeen">
         <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
           <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
-               role="tablist" aria-label="Docs sections" data-docs-sections data-slot="frame:tabs">
-            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
+               role="tablist" aria-label="Context sections" data-docs-sections data-slot="frame:tabs">
+            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, { k: 'sources', n: 'Sources', i: 'ph-circles-three' }, { k: 'invocations', n: 'Invocations', i: 'ph-megaphone' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
               <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
                       class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                       :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
@@ -2501,8 +2501,17 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           </div>
         </div>
       </template>
+      <template x-if="docsSeen && (docsTab === 'sources' || docsTab === 'invocations')">
+        <div class="flex-1 min-h-0 overflow-y-auto" data-docs-own>
+          <div class="px-4 lg:px-6 pt-2 pb-8">
+            <template x-for="m in [docsTab]" :key="m">
+              <div x-data="contextList({ mode: m })"></div>
+            </template>
+          </div>
+        </div>
+      </template>
       <template x-if="docsSectionSeen">
-        <div x-show="docsTab && docsTab !== 'default'" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
+        <div x-show="docsTab && !['default', 'sources', 'invocations'].includes(docsTab)" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
           <div class="mx-auto px-4 lg:px-6 pt-2 pb-8 !max-w-none">
             <div x-data="map({ host: 'docs' })"></div>
           </div>
@@ -2803,7 +2812,10 @@ const DOCS_SECTIONS = ['growth', 'policy', 'themes', 'glossary', 'comments', 'ca
 // The Docs view's tabs drawn by a component of their own rather than the Map:
 // Default, the portable default skill as one bundle
 // (lib/alpineComponents/default-bundle.js), its selected part as `item`.
-const DOCS_OWN = ['default'];
+// Sources (docs/context-sources.csv) and Invocations (the registry's
+// lists/invocations.json) since 2026-12-14, lists drawn by contextList()
+// (lib/alpineComponents/context-lists.js), the selected row as `item`.
+const DOCS_OWN = ['default', 'sources', 'invocations'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
 const CALLS_TABS = ['decision', 'merge', 'other'];
@@ -2848,7 +2860,12 @@ const branchesTabOf = p => p.get('view') === 'branches' && p.get('tab') === 'tab
 // one, read here for the view the address names. `legacy` is the key the view
 // stamped before 2026-12-04 (Branches `detail`, Sessions `session`, Calls
 // `call`), still read on arrival so the links already out there land.
-const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view') === 'looks' ? 'rendered' : p.get('view');
+// A view whose address names it differently from its route key: the route's
+// `addr` (VIEWS) writes the address, and this map reads it back. ?view=context
+// is the Docs view, renamed Context on 2026-12-14; ?view=docs still opens it.
+const VIEW_ADDR = { context: 'docs' };
+const viewKeyOf = v => VIEW_ADDR[v] || v;
+const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view') === 'looks' ? 'rendered' : viewKeyOf(p.get('view'));
 const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p.get(legacy) || '';
 // The floor panel's address (?floor=, &floor.session=; the app's
 // readFloorParams says what each means). A filter with no view names New,
@@ -7211,7 +7228,7 @@ function app(){ return {
     // Map's old Docs group (DOCS_SECTIONS) is `tab` with its own sub-address
     // keys (MAP_CTX_TAB), and stamps nothing of the list's. Default
     // (DOCS_OWN) is `tab` with its selected part as `item`.
-    { key: 'docs',
+    { key: 'docs', addr: 'context',
       open(u){
         if (DOCS_SECTIONS.includes(u.tab)) {
           for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
@@ -7449,6 +7466,10 @@ function app(){ return {
     // ?view=waiting is the Calls view's name until 2026-11-30, read as calls
     // so an old link opens it and is rewritten.
     if (p.get('view') === 'waiting') p.set('view', 'calls');
+    // A route's `addr` is the key its address writes when the two differ
+    // (VIEW_ADDR): read as the route key before the redirects below, which
+    // name it so.
+    if (VIEW_ADDR[p.get('view')]) p.set('view', VIEW_ADDR[p.get('view')]);
     // ?view=looks is the Walkthroughs view's key until 2026-12-04, when its
     // list became the Rendered view's Walkthroughs tab: read as that tab.
     if (p.get('view') === 'looks') { p.set('view', 'rendered'); if (!p.get('tab')) p.set('tab', 'walkthroughs'); }
@@ -7554,7 +7575,7 @@ function app(){ return {
     const r = this.routeFor(this.view);
     if (r && (!r.ready || r.ready.call(this))) {
       const self = typeof r.self === 'function' ? r.self.call(this) : r.self;
-      if (!self) p.set('view', r.key);
+      if (!self) p.set('view', r.addr || r.key);
       r.stamp?.call(this, p, s);
     }
     // The dock's and the floor panel's keys go last, so an address reads the
@@ -8040,7 +8061,11 @@ function app(){ return {
       // Docs: documentation, the edits held for sign-off and the documents
       // inventory. Standing, since Documents reads the hub without a token;
       // the badge is the held documents.
-      { view: 'docs', icon: 'ph-files', label: 'Docs', badge: this.docsCount, go: () => this.goDocs() },
+      // Context since 2026-12-14 (owner and the Code standing session): what
+      // reaches the model, documents first, then the default skill, the
+      // context sources, the invocations and the old Docs sections. The
+      // address is ?view=context; ?view=docs still opens it (parseUrl).
+      { view: 'docs', icon: 'ph-books', label: 'Context', badge: this.docsCount, go: () => this.goDocs() },
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
       // One stop, named Stage, over the two things a surface is for, switched
@@ -8264,8 +8289,10 @@ function app(){ return {
       return;
     }
     if (DOCS_OWN.includes(tab)) {
-      this.docsTab = tab; this.docsDefaultSeen = true;
+      // `item` belongs to the tab that set it, so a tab change clears it.
       if (opts.item !== undefined) this.docsDefaultItem = opts.item;
+      else if (tab !== this.docsTab) this.docsDefaultItem = '';
+      this.docsTab = tab; if (tab === 'default') this.docsDefaultSeen = true;
       this.docsSeen = true; this.view = 'docs'; this.syncUrl();
       return;
     }
@@ -11109,7 +11136,7 @@ function app(){ return {
     let u;
     try { u = new URL(r.href, location.href); } catch { return null; }
     if (u.hash) return null;
-    const key = u.searchParams.get('view') || '', query = this._dockKeys(u.searchParams);
+    const key = viewKeyOf(u.searchParams.get('view') || ''), query = this._dockKeys(u.searchParams);
     return this.dockDefOf(key, query) ? { key, query } : null;
   },
 
@@ -11204,7 +11231,7 @@ function app(){ return {
     if (!this.dockDef?.frame) return;
     let q;
     try { q = new URLSearchParams(w.location.search); } catch { return; }
-    const key = q.get('view') || '', query = this._dockKeys(q);
+    const key = viewKeyOf(q.get('view') || ''), query = this._dockKeys(q);
     if (this.DOCKS[key] || !this.dockDefOf(key, query)) return;
     if (key !== this.dock || query !== this.dockQuery) {
       this.dock = key;
