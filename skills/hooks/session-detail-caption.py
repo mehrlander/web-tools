@@ -622,7 +622,10 @@ def _read_folder_json(folder, short):
 def awaiting(repos, names, store, short):
     """The count of documents still waiting on the owner's sign-off, and the
     slug of the session's first held release, or ""."""
-    return waiting(_read_folder_json(os.path.join(store, "doc-releases"), short), repos, names, short)
+    held = {}
+    for folder in ("doc-releases", "doc-holds"):  # doc-holds/ wins on a shared slug
+        held.update({r["slug"]: r for r in _read_folder_json(os.path.join(store, folder), short)})
+    return waiting(list(held.values()), repos, names, short)
 
 
 def waiting(releases, repos, names, short):
@@ -686,16 +689,20 @@ def heard(store, short, state, now):
                              start_new_session=True)
         except OSError:
             pass
-    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/", "doc-releases/").decode("utf-8", "replace").split()
+    listed = git("ls-tree", "--name-only", "origin/main", "user-calls/", "doc-releases/", "doc-holds/").decode("utf-8", "replace").split()
     mine_calls = [p[len("user-calls/"):-5] for p in listed if p.startswith(f"user-calls/{short}-") and p.endswith(".json")
                   and not p.endswith(".answers.json")]
-    mine_rels = [p[len("doc-releases/"):-5] for p in listed if p.startswith(f"doc-releases/{short}-") and p.endswith(".json")]
+    # A doc hold lies in doc-holds/ or doc-releases/; doc-holds/ wins on a shared id.
+    home = {}
+    for folder in ("doc-releases", "doc-holds"):
+        home.update({p[len(folder) + 1:-5]: folder for p in listed if p.startswith(f"{folder}/{short}-") and p.endswith(".json")})
+    mine_rels = sorted(home)
     if not mine_calls and not mine_rels:
         return ""
     answers = {p[len("user-calls/"):-len(".answers.jsonl")] for p in listed if p.startswith("user-calls/") and p.endswith(".answers.jsonl")}
-    decisions = {p[len("doc-releases/"):-len(".decisions.jsonl")] for p in listed if p.startswith("doc-releases/") and p.endswith(".decisions.jsonl")}
+    decisions = {n for n in mine_rels if f"{home[n]}/{n}.decisions.jsonl" in listed}
     want = ([f"origin/main:user-calls/{n}.answers.jsonl" for n in mine_calls if n in answers]
-            + [f"origin/main:doc-releases/{n}.decisions.jsonl" for n in mine_rels if n in decisions]
+            + [f"origin/main:{home[n]}/{n}.decisions.jsonl" for n in mine_rels if n in decisions]
             + ["origin/main:notes/notes.jsonl"])
     out, blobs, at = git("cat-file", "--batch", data="\n".join(want).encode() + b"\n"), {}, 0
     for spec in want:
@@ -711,10 +718,10 @@ def heard(store, short, state, now):
             at = nl + 1
     counts = {n: [sum(1 for l in blobs.get(f"origin/main:user-calls/{n}.answers.jsonl", "").splitlines() if l.strip()), 0]
               for n in mine_calls}
-    rel_counts = {n: [sum(1 for l in blobs.get(f"origin/main:doc-releases/{n}.decisions.jsonl", "").splitlines() if l.strip()), 0]
+    rel_counts = {n: [sum(1 for l in blobs.get(f"origin/main:{home[n]}/{n}.decisions.jsonl", "").splitlines() if l.strip()), 0]
                   for n in mine_rels}
     for line in blobs.get("origin/main:notes/notes.jsonl", "").splitlines():
-        about = re.search(r'"about":\s*"[^"]*:(user-calls|doc-releases)/(' + re.escape(short) + r'-[^"]+)\.json"', line)
+        about = re.search(r'"about":\s*"[^"]*:(user-calls|doc-releases|doc-holds)/(' + re.escape(short) + r'-[^"]+)\.json"', line)
         if not about:
             continue
         author = (re.search(r'"author":\s*"([^"]*)"', line) or [None, ""])[1]

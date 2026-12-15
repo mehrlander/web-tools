@@ -30,11 +30,14 @@ meaning for **show**"). The printed block leads with the cue, bold kept, in plac
 Usage:
   finds.py add <text> --ask <owner's words> [--cue CUE]
                [--hit KIND URL [TITLE]]...
-               [--glyph KIND-INDEX=EMOJI] [--found STATE] [--standing SEAT]
+               [--glyph KIND-INDEX=EMOJI] [--standing SEAT]
                [--asked-title T] [--session SHORT] [--at TIME] [--dry-run]
-  finds.py again <id> [--hit KIND URL [TITLE]]... [--found STATE] [--dry-run]
+  finds.py again <id> [--hit KIND URL [TITLE]]... [--dry-run]
   finds.py show <id>
   finds.py harvest --since YYYY-MM-DD [--all] [--json]
+
+`add` gives the entry `n`, one past the highest index on main, which the
+floor panel shows as F<n>; it is written once and never renumbered.
 
 `harvest` reads the session archive in the registry checkout and lists the
 owner's find-shaped asks (FIND_PATTERNS) since a date, each with the session's
@@ -60,7 +63,6 @@ for stream in (sys.stdout, sys.stderr):
 
 LIST = "lists/finds.json"
 LIST_URL = "https://mehrlander.github.io/web-tools/app/?view=search&tab=finds"
-FOUND = ("landed", "open", "chat", "dropped", "none")   # lib/kits/lists.js FOUND
 KINDS = ("session", "chat", "inquiry", "task", "branch", "pr", "commit", "file", "page")
 CAP = 5
 
@@ -366,7 +368,10 @@ def main(argv):
         p.add_argument("text" if name == "add" else "id")
         p.add_argument("--hit", nargs="+", action="append", metavar="KIND URL [TITLE]")
         p.add_argument("--glyph", action="append", metavar="N=EMOJI")
-        p.add_argument("--found", choices=FOUND)
+        # Where the thing found stands is no longer recorded (the owner,
+        # 2026-12-15). The flag is still accepted so an older call logs its
+        # find, and is ignored with a note.
+        p.add_argument("--found", help=argparse.SUPPRESS)
         p.add_argument("--dry-run", action="store_true")
     a = sub.choices["add"]
     a.add_argument("--ask", required=True, help="the owner's words")
@@ -408,6 +413,8 @@ def main(argv):
         print(block(entry))
         return
 
+    if args.found:
+        print("finds.py: --found is no longer recorded; ignored", file=sys.stderr)
     hits = parse_hits(args.hit, args.glyph)
     if args.cmd == "add":
         if not args.text.strip() or not args.ask.strip():
@@ -415,13 +422,9 @@ def main(argv):
         session = args.session.strip() if args.session else os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8]
         entry = {"id": "", "text": args.text.strip(), "note": note_of(hits), "hits": hits,
                  "session": session, "created_at": now(), "ask": args.ask.strip()}
-        # Where the thing found stands is a judgment, so it is written only when
-        # given, except that a find with no hits is "none" by definition.
         cue = (args.cue or "").strip()
         lead = {"cue": cue} if cue else {}
         entry = {"id": entry["id"], "text": entry["text"], **lead, **{k: v for k, v in entry.items() if k not in ("id", "text")}}
-        if args.found or not hits:
-            entry["found"] = args.found or "none"
         asked = {k: v for k, v in (("title", args.asked_title), ("standing", args.standing),
                                    ("at", iso(args.at) if args.at else None)) if v}
         if asked:
@@ -434,8 +437,11 @@ def main(argv):
 
         def change(doc):
             entry["id"] = new_id(doc["items"], entry["text"])
-            doc["items"].insert(0, entry)
-            return entry
+            # The find's index (F<n> on the floor panel): one past the highest
+            # on main, written once and never renumbered.
+            n = max((it["n"] for it in doc["items"] if isinstance(it.get("n"), int)), default=0) + 1
+            doc["items"].insert(0, {"id": entry["id"], "n": n, **{k: v for k, v in entry.items() if k != "id"}})
+            return doc["items"][0]
         done = write(repo, change, f"finds: {entry['text']}")
         print(block(done))
         return
@@ -451,8 +457,6 @@ def main(argv):
             known = {h["url"] for h in entry.get("hits", [])}
             entry["hits"] = entry.get("hits", []) + [h for h in hits if h["url"] not in known]
             entry["note"] = note_of(entry["hits"])
-        if args.found:
-            entry["found"] = args.found
         return entry
     if args.dry_run:
         entry = change(read(repo))
