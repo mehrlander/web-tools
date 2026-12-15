@@ -160,13 +160,13 @@
   await gh.load('kits/traffic-log.js');
   // The app is the ledger host: a page it frames (an app view, through
   // toss-render) hands its calls and load timing up here, so the Traffic
-  // view, the stores and the logs count them (gh-boot.js, "Framed pages").
+  // page, the stores and the logs count them (gh-boot.js, "Framed pages").
   window.__ledgerHost = true;
   // How long the page and each view took to show, read off gh-boot's
   // load-timing ledger; traffic-log keeps and files it (kits/load-timing.js).
   await gh.load('kits/load-timing.js');
   // What kind of browser this is, and the reader's name for it: the Here view,
-  // the Traffic pane and the traffic log name a browser the same way.
+  // the Traffic page and the traffic log name a browser the same way.
   await gh.load('kits/browser-kind.js');
   // The answer to the API's read-after-write lag: what this page last committed,
   // reconciled against what a read hands back. Loaded before the crawls because
@@ -2904,8 +2904,10 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new' };
 // `&floor.at=` names the row a reload left from (fab.js _floorCarry): read
 // once on arrival, then taken out of the address.
+// ?view=traffic, the retired Activity Traffic pane, names the Traffic page
+// when the address names no floor of its own (parseUrl opens State under it).
 const floorSpecOf = (q) => {
-  const raw = (q.get('floor') || '').trim(), session = (q.get('floor.session') || '').trim();
+  const raw = (q.get('floor') || (q.get('view') === 'traffic' ? 'traffic' : '')).trim(), session = (q.get('floor.session') || '').trim();
   const tab = FLOOR_ALIAS[raw] || raw || (session ? 'new' : '');
   const at = tab ? (q.get('floor.at') || '').trim() : '';
   return { tab, session: tab ? session : '', ...(at ? { at } : {}) };
@@ -3642,7 +3644,7 @@ function app(){ return {
     window.addEventListener('toss-subject-route', () => this.onSubjectRoute());
     this.wireRevisit();
     // The view on screen, stamped on every call the traffic ledger records
-    // (gh-boot.js), which is all the Traffic pane can say of a call no job
+    // (gh-boot.js), which is all the Traffic page can say of a call no job
     // claims.
     window.__trafficWhere = () => this.view;
     window.TrafficLog?.start();
@@ -7301,7 +7303,6 @@ function app(){ return {
     { key: 'tasks', open(){ this.goTasks(); } },
     { key: 'state', open(u){ this.goState(u.item); },
       stamp(p){ if (this.stateItem) p.set('item', this.stateItem); } },
-    { key: 'traffic', open(){ this.goTraffic(); } },
     // Token usage: where token spending goes across the sessions, an Activity
     // pill. ?view=usage, its key until 2026-12-14, opens it (parseUrl).
     // Its five readings are pills inside the pane, with no address.
@@ -7508,6 +7509,10 @@ function app(){ return {
     // ?view=usage is the Token usage view's key until 2026-12-14, when the
     // name went to the token spending it reads: read as token-usage.
     if (p.get('view') === 'usage') p.set('view', 'token-usage');
+    // ?view=traffic is the Activity Traffic pane's key until 2026-12-15, when
+    // the pane became the floor panel's Traffic page: read as State, its
+    // sibling, with the floor up on Traffic (floorSpecOf reads the same key).
+    if (p.get('view') === 'traffic') p.set('view', 'state');
     // Local work and Compactions left Activity's row on 2026-12-09 (owner).
     // ?view=compactions opens the Sessions view's Compactions tab, keeping
     // &item= (the open summary). ?view=local, whose first pane was the
@@ -7896,7 +7901,7 @@ function app(){ return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'token-usage', 'state', 'traffic'].includes(this.view); },
+  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'token-usage', 'state'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7973,7 +7978,7 @@ function app(){ return {
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
       // (owner), and the pill row leads with it, since a door that is not the
       // first chip is a target a reader has to learn twice.
-      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'state', 'traffic', 'tending'],
+      { view: 'inquiries', views: ['inquiries', 'tasks', 'sessions', 'branches', 'writes', 'chats', 'rendered', 'token-usage', 'state', 'tending'],
         icon: 'ph-pulse',    label: 'Activity', go: () => this.goInquiries() },
       // Calls: the owner's queue of user calls. Standing with a token; the
       // badge is the open user calls.
@@ -8455,13 +8460,13 @@ function app(){ return {
   // State view's arrival waits on a check the timer had already started.
   _checks: {},
   // Work the page starts on its own, run as a job (gh-boot.js, the job ledger)
-  // so the Traffic pane can name it. `cause` is why it ran: boot, arrival,
+  // so the Traffic page can name it. `cause` is why it ran: boot, arrival,
   // return, timer or tap. A page whose boot predates the ledger runs it bare.
   asJob(name, cause, fn){
     return window.__job ? window.__job(name, { cause }, fn) : fn();
   },
   // Each check is a job (gh-boot.js, the job ledger), named for the row State
-  // gives the cache and stamped with why it ran, so the Traffic pane can say
+  // gives the cache and stamped with why it ran, so the Traffic page can say
   // which calls a check made and what started it.
   CHECK_LABEL: { configs: 'repo configs', activity: 'branches', sessions: 'sessions' },
   checkCache(key, opts){
@@ -8569,9 +8574,9 @@ function app(){ return {
   // the pane rather than an arrival cost.
   goWrites(){ this.estateSeen = true; this.view = 'writes'; this.syncUrl(); },
   // Traffic: the calls this page has made since it loaded and the work that
-  // made them, from the job and traffic ledgers in memory. It warms nothing and reads no
-  // cache, so arriving costs no call.
-  goTraffic(){ this.estateSeen = true; this.view = 'traffic'; this.syncUrl(); },
+  // made them, the launcher's floor panel's Traffic page (fab.js). It opens
+  // over the view on screen, which stays as it is.
+  goTraffic(){ this._fabData()?.openFloor?.('traffic'); },
   goChats(){ this.estateSeen = true; this.view = 'chats'; this.syncUrl(); },
   // The Sessions view's Compactions tab, `item` the summary to open. Mounted
   // on the first visit and kept (compactionsSeen), as Tending is.
@@ -11636,7 +11641,7 @@ function findPill(){
   // on screen is read off the row it sits in, whether it is shown there at
   // all off the label's own x-show (Docs' box is only on the Docs tab), and
   // whether it filters there off its search slot, which Activity drops on
-  // State and Traffic.
+  // State.
   // A display:contents wrapper has no box of its own, so the row is the
   // first ancestor that does.
   const row = el => {

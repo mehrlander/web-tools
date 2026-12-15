@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11901,
-   "bytes": 715257,
+   "lines": 11906,
+   "bytes": 715640,
    "tests": 97,
    "reads": [
     "docs/README.md",
@@ -245,8 +245,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13311,
-   "bytes": 854719,
+   "lines": 13288,
+   "bytes": 852408,
    "tests": 49,
    "reads": [
     "docs/assistant-branches.csv",
@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14583,
-   "bytes": 920908,
+   "lines": 14479,
+   "bytes": 911491,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -729,9 +729,9 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 678,
-   "bytes": 43292,
-   "tests": 0
+   "lines": 721,
+   "bytes": 45445,
+   "tests": 1
   },
   {
    "path": "lib/alpineComponents/transform-workbench.js",
@@ -6019,11 +6019,6 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/traffic-view.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/gh-store.js",
    "kind": "loads"
   },
@@ -6140,6 +6135,16 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/path-picker.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/traffic-view.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/traffic-view.js",
    "kind": "mounts"
   },
   {
@@ -6320,6 +6325,11 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/traffic-log.js",
    "kind": "loads"
   },
   {
@@ -9286,13 +9296,6 @@
    "files": [
     "lib/alpineComponents/state-view.js",
     "lib/kits/crawl-runs.js"
-   ]
-  },
-  {
-   "key": "traffic",
-   "files": [
-    "lib/alpineComponents/traffic-view.js",
-    "lib/kits/traffic.js"
    ]
   },
   {

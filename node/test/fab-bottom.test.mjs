@@ -13,7 +13,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 withTraffic(window);
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js',
 ]);
 
 async function mountFab() {
@@ -439,17 +439,19 @@ test('retired floor Calls links and saved state recover on New without a Calls p
   } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
 });
 
-// THE TRAFFIC PAGE took Visited's slot on 2026-12-15: this page's calls since
-// load, one row per job and per view, folded by the kit the app's Traffic view
-// uses. It reads gh-boot's in-memory ledgers and must not fetch, since a tab
-// switch is meant to be cheap.
-test('the Traffic page lists the ledgers by job and by view, fetches nothing, and links the Traffic view', async () => {
+// THE TRAFFIC PAGE is the Traffic view (alpineComponents/traffic-view.js),
+// mounted by x-if only while the page shows. It reads gh-boot's in-memory
+// ledgers and this browser's localStorage and must not fetch, since a tab
+// switch is meant to be cheap; and it must leave no listener or clock behind
+// once the page or the panel goes, since a self-rearming timer once held this
+// file open until CI's limit.
+test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no timer behind', async () => {
   const t0 = Date.now() - 5000;
-  window.__jobs = [{ id: 1, name: 'Sessions crawl', t: t0, end: t0 + 900, state: 'done', calls: 2, wire: 2048, result: {} }];
+  window.__jobs = [{ id: 1, name: 'Sessions crawl', t: t0, end: t0 + 900, state: 'done', cause: 'arrival', calls: 2, wire: 2048, result: {} }];
   window.__traffic = [
     { n: 1, t: t0 + 100, url: 'https://api.github.com/repos/o/r/contents/a', method: 'GET', status: 200, wire: 1024, job: 1, where: '' },
     { n: 2, t: t0 + 200, url: 'https://api.github.com/repos/o/r/contents/b', method: 'GET', status: 200, wire: 1024, job: 1, where: '' },
-    { n: 3, t: t0 + 300, url: 'https://api.github.com/repos/o/r/commits', method: 'GET', status: 500, wire: 10, job: null, where: '' },
+    { n: 3, t: t0 + 300, url: 'https://api.github.com/repos/o/r/commits', method: 'GET', status: 500, wire: 10, job: null, where: 'sessions' },
   ];
   window.__trafficTotals = { calls: 3, wire: 2058, errors: 1 };
   const fetch0 = window.fetch;
@@ -463,33 +465,55 @@ test('the Traffic page lists the ledgers by job and by view, fetches nothing, an
     [key(m0 + 60000)]: { used: 140, limit: 5000, reset: 9e9, at: m0 + 62000, mine: 25 },
   }));
   const { d, host } = await mountFab();
+  // Every interval and second-long timeout armed once the panel is up, and
+  // which are still alive.
+  const live = new Set();
+  const si = window.setInterval, ci = window.clearInterval, st = window.setTimeout, ct = window.clearTimeout;
+  window.setInterval = (f, ms, ...a) => { const id = si(f, ms, ...a); live.add('i' + id); return id; };
+  window.clearInterval = (id) => { live.delete('i' + id); return ci(id); };
+  window.setTimeout = (f, ms, ...a) => { let id; id = st(() => { live.delete('t' + id); f(...a); }, ms); if (ms >= 1000) live.add('t' + id); return id; };
+  window.clearTimeout = (id) => { live.delete('t' + id); return ct(id); };
   try {
+    assert.equal(host.querySelector('[data-counter-strip]'), null, 'nothing is mounted while the page is closed');
     fetched = 0;
-    d.openFloor('traffic'); await tick(3);
+    d.openFloor('traffic');
     assert.equal(d.bottom, 'traffic');
+    const page = await until(() => host.querySelector('[data-fab-floor-traffic]'), 'the Traffic page');
+    const strip = await until(() => page.querySelector('[data-counter-strip]'), 'the counter strip');
+    await tick(3);
     assert.equal(fetched, 0, 'opening the Traffic page fetched');
-    const page = host.querySelector('[data-fab-floor-traffic]');
-    const rows = [...page.querySelectorAll('[data-fab-floor-traffic-row]')];
-    assert.deepEqual(rows.map(r => r.dataset.fabFloorTrafficRow), ['job:1', 'free:'], 'a job row, then the calls no job made');
-    assert.match(rows[0].textContent, /Sessions crawl/);
-    assert.equal(rows[0].children[3].textContent.trim(), '2', 'the calls column');
-    assert.match(rows[1].textContent, /Page load/);
-    assert.match(rows[1].textContent, /1 err/);
-    assert.match(page.querySelector('[data-fab-floor-traffic-head]').textContent, /This tab[\s\S]*3 calls · .* · 1 failed since /);
-    assert.match(page.querySelector('[data-fab-floor-traffic-view]').getAttribute('href'), /\?view=traffic$/);
+    assert.equal(d.floorTrafficReady, true);
+    assert.equal(page.querySelector('[data-fab-floor-traffic-loading]').style.display, 'none', 'the loading line is put away');
+    const view = page.querySelector('[data-fab-floor-traffic-view]');
+    assert.equal(view.querySelector('.ph-arrows-down-up'), null, 'the view drops its own title line under the floor\'s pill');
     // The counter strip reads the store, not the network.
-    assert.match(page.querySelector('[data-fab-floor-counter-fig]').textContent, /^140 of 5,000 used · .* · last hour: 40 charged · 25 sent from this browser$/);
-    // A new call redraws the page while it shows, coalesced.
-    window.__traffic.push({ n: 4, t: Date.now(), url: 'https://api.github.com/repos/o/r/pulls', method: 'GET', status: 200, wire: 5, job: null, where: 'sessions' });
+    assert.match(strip.textContent, /140 of 5,000 used · .* · last hour: 40 charged · 25 sent from this browser/);
+    // The jobs, and the calls no job made, under the view that made them.
+    const items = () => [...view.querySelectorAll('[data-part="list"] [data-part="item"]')].map(b => b.querySelector('[data-part="title"]').textContent.trim());
+    assert.deepEqual(items(), ['Sessions crawl', 'Page load', 'sessions'], 'a job row, the page load, then a view row');
+    assert.match(view.querySelector('[data-part="detail"]').textContent, /3 calls/, 'every call is listed under the rows');
+    // A new call redraws the view while it shows.
+    window.__traffic.push({ n: 4, t: Date.now(), url: 'https://api.github.com/repos/o/r/pulls', method: 'GET', status: 200, wire: 5, job: null, where: 'map' });
     window.__trafficTotals = { calls: 4, wire: 2063, errors: 1 };
     window.dispatchEvent(new window.Event('traffic'));
-    await new Promise(r => window.setTimeout(r, 300)); await tick(2);
-    assert.equal(page.querySelectorAll('[data-fab-floor-traffic-row]').length, 3, 'the view row arrived');
+    await until(() => items().includes('map'), 'the new view row');
     assert.equal(fetched, 0, 'a redraw fetched');
+    // Another page puts the view away, and its clock with it.
+    assert.ok(live.size > 0, 'the open view runs its clock');
+    d.openFloor('topics'); await tick(3);
+    assert.equal(page.querySelector('[data-counter-strip]'), null, 'leaving the page unmounts the view');
+    d.openFloor('traffic');
+    await until(() => page.querySelector('[data-counter-strip]'), 'the strip again');
   } finally {
-    host.remove(); window.fetch = fetch0;
+    host.remove(); await tick(3);
+    const left = [...live];
+    // Cleared either way, so a leak fails here instead of holding the file open.
+    for (const k of left) (k[0] === 'i' ? ci : ct)(Number(k.slice(1)));
+    window.setInterval = si; window.clearInterval = ci; window.setTimeout = st; window.clearTimeout = ct;
+    window.fetch = fetch0;
     delete window.__jobs; delete window.__traffic; delete window.__trafficTotals;
     window.localStorage.removeItem('traffic:counter');
+    assert.deepEqual(left, [], 'no interval or long timeout outlives the panel');
   }
 });
 
