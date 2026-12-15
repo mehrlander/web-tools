@@ -81,7 +81,7 @@ const DOCS_SECTIONS = routeKeys('DOCS_SECTIONS');
 // Data on 2026-10-29, and Programs moved from Harness to Overview on
 // 2026-11-01.
 const GROUPS = [
-  ['Overview', [['structure', 'Structure'], ['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
+  ['Overview', [['structure', 'Structure'], ['repos', 'Repos'], ['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
   ['Reach', [['reach', 'Routes'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts'], ['checkouts', 'Checkouts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
   ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
@@ -130,6 +130,9 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // draws (docs/figures.csv), for inquiry diagram-kit-o08dnw.
   // 2026-12-08: Structure leads Overview, the app as an org chart, for
   // inquiry app-structure-089kht; the tab and a bare ?view=map land on it.
+  // 2026-12-14: Repos joins Overview after Structure, every estate
+  // repository beside a radial map of one's folders, for inquiry
+  // top-level-views in web-tools-private.
   // 2026-12-08: Docs, with Growth, Policy, Themes, Glossary, Comments and
   // Categories, leaves for the Docs view (inquiry doc-release-u24wev, phase
   // 3), held there as MAP_STRIP.DOCS; the test after this one holds that list.
