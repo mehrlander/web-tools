@@ -1275,7 +1275,7 @@ test('the shell stamps ?tab= for every tab but the default', () => {
   shell.goMapTab('glossary');
   assert.equal(shell.mapTab, 'structure', 'Glossary is not a Map tab');
   assert.equal(shell.view, 'docs');
-  assert.match(stamped.at(-1), /view=docs&tab=glossary/);
+  assert.match(stamped.at(-1), /view=context&tab=glossary/);
   shell.goMap();
 
   // Leaving the view drops the key rather than stranding it on the next URL.

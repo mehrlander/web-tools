@@ -335,7 +335,12 @@ test('the two sub-tab encodings, counted', () => {
   // default skill as one bundle.
   // 74 to 75 on 2026-12-14: Map › Browser › Code, the browser code as
   // families (inquiry code-map in web-tools-private).
-  assert.equal(params, 75, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 75 to 77 on 2026-12-14: the Docs view, renamed Context, took Sources
+  // (docs/context-sources.csv) and Invocations (the registry's
+  // lists/invocations.json).
+  // 77 to 78 on 2026-12-14: the Map's Overview took Repos, every estate
+  // repository beside a radial map of one's folders.
+  assert.equal(params, 78, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

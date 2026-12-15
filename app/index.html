@@ -228,8 +228,6 @@
   // driven by the header's find pill.
   await gh.load('kits/list-filter.js');
   await gh.load('kits/persistence.js');
-  // The allowlist that decides what a visit may store (window.VisitLog).
-  await gh.load('kits/visit-log.js');
   await gh.load('kits/file-correspondence.js');
   // The PowerShell outpost's state derivation and its one write, behind its view.
   await gh.load('kits/powershell-outpost.js');
@@ -876,8 +874,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
            to the dashboard; in a repo it is the repo, and the ref only when
            off-default. The mark before it led the trail and opened a menu of
            Dashboard, Home on main and the Visited list until 2026-12-12; the mark
-           is now the app switcher, Home on main and Visited moved to the fab (its
-           Visited floor page), and Dashboard is the switcher's own row and the
+           is now the app switcher, Home on main is the fab floor header's house
+           button, the Visited list is retired, and Dashboard is the switcher's own row and the
            nav's first item. Dropping the owner prefix (always this account) pays
            for the repo crumb, and the full owner/name stays in the tooltip. crumbHome is the one
            navigation here that LEAVES THE DRAWER OPEN: the others swap the main area,
@@ -2479,8 +2477,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
       <template x-if="docsSeen">
         <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
           <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
-               role="tablist" aria-label="Docs sections" data-docs-sections data-slot="frame:tabs">
-            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
+               role="tablist" aria-label="Context sections" data-docs-sections data-slot="frame:tabs">
+            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, { k: 'sources', n: 'Sources', i: 'ph-circles-three' }, { k: 'invocations', n: 'Invocations', i: 'ph-megaphone' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
               <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
                       class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                       :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
@@ -2501,8 +2499,17 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
           </div>
         </div>
       </template>
+      <template x-if="docsSeen && (docsTab === 'sources' || docsTab === 'invocations')">
+        <div class="flex-1 min-h-0 overflow-y-auto" data-docs-own>
+          <div class="px-4 lg:px-6 pt-2 pb-8">
+            <template x-for="m in [docsTab]" :key="m">
+              <div x-data="contextList({ mode: m })"></div>
+            </template>
+          </div>
+        </div>
+      </template>
       <template x-if="docsSectionSeen">
-        <div x-show="docsTab && docsTab !== 'default'" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
+        <div x-show="docsTab && !['default', 'sources', 'invocations'].includes(docsTab)" class="flex-1 min-h-0 overflow-y-auto" data-docs-section data-map-pane>
           <div class="mx-auto px-4 lg:px-6 pt-2 pb-8 !max-w-none">
             <div x-data="map({ host: 'docs' })"></div>
           </div>
@@ -2782,7 +2789,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['repos', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -2814,7 +2821,10 @@ const DOCS_SECTIONS = ['growth', 'policy', 'themes', 'glossary', 'comments', 'ca
 // The Docs view's tabs drawn by a component of their own rather than the Map:
 // Default, the portable default skill as one bundle
 // (lib/alpineComponents/default-bundle.js), its selected part as `item`.
-const DOCS_OWN = ['default'];
+// Sources (docs/context-sources.csv) and Invocations (the registry's
+// lists/invocations.json) since 2026-12-14, lists drawn by contextList()
+// (lib/alpineComponents/context-lists.js), the selected row as `item`.
+const DOCS_OWN = ['default', 'sources', 'invocations'];
 // The Calls view's tabs; Decisions is the default since Docs left for the
 // Docs view.
 const CALLS_TABS = ['decision', 'merge', 'other'];
@@ -2859,7 +2869,13 @@ const branchesTabOf = p => p.get('view') === 'branches' && p.get('tab') === 'tab
 // one, read here for the view the address names. `legacy` is the key the view
 // stamped before 2026-12-04 (Branches `detail`, Sessions `session`, Calls
 // `call`), still read on arrival so the links already out there land.
-const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view') === 'looks' ? 'rendered' : p.get('view');
+// A view whose address names it differently from its route key: the route's
+// `addr` (VIEWS) writes the address, and this map reads it back. ?view=context
+// is the Docs view, renamed Context on 2026-12-14; ?view=docs still opens it.
+// ?view=content is the Tools view, renamed Content the same day.
+const VIEW_ADDR = { context: 'docs', content: 'tools' };
+const viewKeyOf = v => VIEW_ADDR[v] || v;
+const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view') === 'looks' ? 'rendered' : viewKeyOf(p.get('view'));
 const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p.get(legacy) || '';
 // The floor panel's address (?floor=, &floor.session=; the app's
 // readFloorParams says what each means). A filter with no view names New,
@@ -3583,11 +3599,6 @@ function app(){ return {
 
     // Browser Back/Forward restores state from the URL (syncUrl pushes an entry
     // per distinct URL, so the history has real steps to walk).
-    // The visit log is ESTATE-WIDE, so it is read once here rather than in the
-    // repo@ref watcher beside loadRecent(): a repo switch does not change where
-    // the reader has been, and re-reading there would clobber in-memory rows
-    // the switch itself had just recorded.
-    this.loadVisits();
     window.addEventListener('popstate', () => this.restoreFromUrl());
     // A walkthrough's next stop at another address of the app (lib/kits/look.js)
     // is routed here in place, as Back and Forward are, instead of reloading.
@@ -6407,8 +6418,8 @@ function app(){ return {
     // At the app level the trail names the app, and a tap on it goes to the
     // dashboard, as the switcher's own Web Tools row does. The mark led this
     // trail and opened a menu (Dashboard, Home on main, Visited) until
-    // 2026-12-12; Home on main and Visited are now the fab's Visited floor
-    // page, which every page carries, and the mark is the app switcher.
+    // 2026-12-12; Home on main is now the fab floor header's house button,
+    // which every page carries, and the mark is the app switcher.
     if (this.estateCtx || !s.repo)
       return [{ key: 'home', label: 'Web Tools', title: 'Dashboard', action: () => this.crumbHome() }];
     const out = [
@@ -6489,16 +6500,6 @@ function app(){ return {
            'alert-warning', 'warning');
     return true;
   },
-  // Re-open a stored visit. The row was rebuilt from a route template, so this
-  // rebuilds an address from the row rather than replaying a string nobody
-  // validated: the same direction of travel that makes the log safe to keep.
-  // The fab's Visited floor page calls this when it floats over the app, so a
-  // visit opens in this document at the build it runs (kits/visit-log.js href).
-  openVisit(v){
-    if (!this.visitOpenable(v)) return;
-    this._go(window.VisitLog.href(v, location.pathname));
-  },
-
   // The crumb's dropdown, anchored under the sidebar top bar. Separate state
   // from the sheet, since they are two presentations that can never be up at
   // once (one lives in a repo, the other in the estate list).
@@ -7206,7 +7207,7 @@ function app(){ return {
         if (this.filesFile) p.set('file', this.filesFile);
         if (this.filesFile && this.filesAt) { p.set('col', this.filesAt.col); p.set('row', this.filesAt.row); }
       } },
-    { key: 'tools',     open(){ this.goTools(); } },
+    { key: 'tools', addr: 'content', open(){ this.goTools(); } },
     // Calls: the open user calls but documentation ones, a tab per kind
     // (`tab`: decision, the default, merge, other), the call in view
     // (`item`), the session whose calls alone it lists (`session`), and
@@ -7228,7 +7229,7 @@ function app(){ return {
     // Map's old Docs group (DOCS_SECTIONS) is `tab` with its own sub-address
     // keys (MAP_CTX_TAB), and stamps nothing of the list's. Default
     // (DOCS_OWN) is `tab` with its selected part as `item`.
-    { key: 'docs',
+    { key: 'docs', addr: 'context',
       open(u){
         if (DOCS_SECTIONS.includes(u.tab)) {
           for (const [k, t] of Object.entries(MAP_CTX_TAB)) if (t === u.tab) this.mapCtx = { ...this.mapCtx, [k]: u[k] || '' };
@@ -7466,6 +7467,10 @@ function app(){ return {
     // ?view=waiting is the Calls view's name until 2026-11-30, read as calls
     // so an old link opens it and is rewritten.
     if (p.get('view') === 'waiting') p.set('view', 'calls');
+    // A route's `addr` is the key its address writes when the two differ
+    // (VIEW_ADDR): read as the route key before the redirects below, which
+    // name it so.
+    if (VIEW_ADDR[p.get('view')]) p.set('view', VIEW_ADDR[p.get('view')]);
     // ?view=looks is the Walkthroughs view's key until 2026-12-04, when its
     // list became the Rendered view's Walkthroughs tab: read as that tab.
     if (p.get('view') === 'looks') { p.set('view', 'rendered'); if (!p.get('tab')) p.set('tab', 'walkthroughs'); }
@@ -7574,7 +7579,7 @@ function app(){ return {
     const r = this.routeFor(this.view);
     if (r && (!r.ready || r.ready.call(this))) {
       const self = typeof r.self === 'function' ? r.self.call(this) : r.self;
-      if (!self) p.set('view', r.key);
+      if (!self) p.set('view', r.addr || r.key);
       r.stamp?.call(this, p, s);
     }
     // The dock's and the floor panel's keys go last, so an address reads the
@@ -7700,104 +7705,11 @@ function app(){ return {
     this.syncUrl();
   },
 
-  // ── The visit log ────────────────────────────────────────────────────────
-  //
-  // Where the reader has been, as a short list the sidebar mark's menu reads.
-  // Browser Back already walks the navigation, so this is not a second copy of
-  // the history stack: it is coarser (one row per DESTINATION, deduped and
-  // moved to the top on a revisit) and it reaches places Back cannot, since
-  // pages/toss-render.html only ever calls replaceState and therefore leaves no
-  // browser history at all.
-  //
-  // WHAT IS STORED IS DECIDED BY kits/visit-log.js, NOT HERE, and that split is
-  // the whole safety argument. An address in this estate is not always a
-  // location: #gz= carries a document and a stage link folds local text in
-  // beside its refs, so storing addresses verbatim would put pasted data in the
-  // log and a workbench used on local material would leak it on the next
-  // navigation. The kit matches against a closed allowlist and rebuilds the row
-  // from the matched route's template, so nothing that arrived is written.
-  // Read its head comment before changing anything below.
-  //
-  // localStorage, capped, per browser. It has to be SYNCHRONOUS, because the
-  // menu paints on the tap that opens it and a list that arrives a frame later
-  // is worse than a short list that is right immediately. The full log, with
-  // the tosses and the payload refusals kept for a Visited view, wants
-  // IndexedDB through kits/persistence.js; that half is not built.
-  VISITS_KEY: 'visits',
-  VISITS_CAP: 25,
-
-  // THE ALLOWLIST, held in code because the recorder runs on a navigation and
-  // cannot wait on a fetch. Same trade the fab makes with _TOSS_MODES, and the
-  // same guard: docs/routes-modes.csv and docs/routes-routes.csv own these
-  // tables, node/test/visit-log-wiring.test.mjs fails if either drifts. App
-  // routes need no list at all, since VIEWS IS the router and the kit takes the
-  // keys straight off it, which is one fewer thing that can disagree.
-  VISIT_MODES: [
-    { param: 'gh', carries: 'reference' }, { param: 'gz', carries: 'inline' },
-    { param: 'html', carries: 'inline' }, { param: 'url', carries: 'inline' },
-    { param: 'u', carries: 'inline' }, { param: 'src', carries: 'reference' },
-  ],
-  VISIT_TOSS_ROUTES: [
-    { key: 'audit' }, { key: 'chat-results' }, { key: 'data' }, { key: 'inspection' }, { key: 'passage-reading' }, { key: 'pdf' }, { key: 'shorter' },
-  ],
-
-  visits: [],
-
-  visitTables(){
-    return {
-      modes: this.VISIT_MODES,
-      tossRoutes: this.VISIT_TOSS_ROUTES,
-      routes: this.VIEWS.map(r => ({ key: r.key })),
-      now: Date.now(),
-    };
-  },
-
-  // Called from syncUrl's PUSH branch only, so the log inherits the browser's
-  // own notion of a navigation rather than inventing a second one. A replace is
-  // a no-op change or a popstate restore, and neither is a new destination.
-  recordVisit(href){
-    if (!window.VisitLog) return;
-    let row, key;
-    try {
-      row = window.VisitLog.classify(href, this.visitTables());
-      if (!row) return;
-      key = window.VisitLog.key(row);
-    } catch (e) { return; }
-    // A payload visit is COUNTED AND NOT LINKED. Dropping it would leave a gap
-    // that reads as a bug; keeping the address would be the one thing this
-    // whole design exists to prevent. The row carries its size and nothing else.
-    const next = this.visits.filter(v => v.key !== key);
-    next.unshift({ key, ...row, seen: (this.visits.find(v => v.key === key)?.seen || 0) + 1 });
-    this.visits = next.slice(0, this.VISITS_CAP);
-    try { localStorage.setItem(this.VISITS_KEY, JSON.stringify(this.visits)); } catch (e) {}
-  },
-
-  loadVisits(){
-    try {
-      const v = JSON.parse(localStorage.getItem(this.VISITS_KEY) || '[]');
-      this.visits = Array.isArray(v) ? v.slice(0, this.VISITS_CAP) : [];
-    } catch (e) { this.visits = []; }
-  },
-
-  // ── What a row SAYS ──────────────────────────────────────────────────────
-  //
-  // One line: the specific thing, then its short context (kits/visit-log.js,
-  // label and detail, states the split). Size carries nothing; opacity does.
-  //
-  // Route names join docs/app-routes.csv rather than being stored at write
-  // time, since that registry owns them and a stored copy would be the
-  // duplicate the registries rule warns about.
+  // A route's name, from docs/app-routes.csv (the registry that owns it).
   routeLabel(view){
     const row = this.routeManifest?.routes?.find(r => r.key === view);
     return row?.label || view || '';
   },
-  // The row's reading is the kit's (kits/visit-log.js label and detail),
-  // shared with the fab's Visited floor page; the shell supplies the route
-  // names it joins.
-  visitLabel(v){ return window.VisitLog.label(v, k => this.routeLabel(k)); },
-  visitDetail(v){ return window.VisitLog.detail(v, k => this.routeLabel(k), n => this.visitBytes(n)); },
-  visitBytes(n){ return n ? window.Traffic.fmtBytes(n, 'not stored') : 'not stored'; },
-  visitOpenable(v){ return window.VisitLog.openable(v); },
 
   syncUrl(){
     if (this._bootRouting) return;
@@ -7820,7 +7732,7 @@ function app(){ return {
     // while restoring from a popstate, replaces in place instead, so Back never
     // needs a double press and popstate restoration doesn't re-push.
     if (this._restoring || next === cur) history.replaceState(null, '', next);
-    else this._pushVisit(next);
+    else history.pushState(null, '', next);
     // The tab names what the address names: the product, plus the open repo
     // exactly when deepLinkParams stamps `repo` (off the default only), owner
     // dropped the way the sidebar crumb drops it. Stamped here rather than in
@@ -7839,26 +7751,6 @@ function app(){ return {
     // reliably sees an app view being LEFT. A watcher on `view` would miss the
     // boot case, where the shell arrives on a route without ever changing it.
     if (this.view !== 'app') { this._appTitle = ''; this.resetAppIcon(); }
-  },
-
-  // PUSH, THEN RECORD ONLY IF THE PUSH TOOK, which is not defensive coding but
-  // a measured fix. Inside a #gh= toss the renderer wraps pushState to swallow
-  // a SecurityError (a relative push resolves against the stamped <base>, which
-  // matches neither the frame's blob: document nor this origin), so the call is
-  // a silent no-op. `cur` then never moves, `next !== cur` stays true forever,
-  // and a recorder hanging off the branch alone logs a visit on EVERY syncUrl
-  // of a previewed app. A blob inherits its creator's origin, so those rows land
-  // in the same localStorage the real app reads: previewing the app on a branch
-  // would quietly fill the reader's own log.
-  //
-  // Measured, not reasoned about: a headless toss of app/index.html had two
-  // visits recorded before anything was clicked. Reading the address back makes
-  // the log depend on what actually happened rather than on which branch of an
-  // if was taken, which is the same move recordVisit already makes by hanging
-  // off syncUrl's own push/replace decision instead of inventing a second one.
-  _pushVisit(next){
-    history.pushState(null, '', next);
-    if (location.pathname + location.search + location.hash === next) this.recordVisit(next);
   },
 
   // Its own method because the mark arrives LATE, after the address is
@@ -8060,13 +7952,19 @@ function app(){ return {
       // Docs: documentation, the edits held for sign-off and the documents
       // inventory. Standing, since Documents reads the hub without a token;
       // the badge is the held documents.
-      { view: 'docs', icon: 'ph-files', label: 'Docs', badge: this.docsCount, go: () => this.goDocs() },
+      // Context since 2026-12-14 (owner and the Code standing session): what
+      // reaches the model, documents first, then the default skill, the
+      // context sources, the invocations and the old Docs sections. The
+      // address is ?view=context; ?view=docs still opens it (parseUrl).
+      { view: 'docs', icon: 'ph-books', label: 'Context', badge: this.docsCount, go: () => this.goDocs() },
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
       // One stop, named Stage, over the two things a surface is for, switched
       { view: 'stage',
         icon: 'ph-stack',        label: 'Stage',    go: () => this.goStage() },
-      { view: 'tools',    icon: 'ph-wrench',       label: 'Tools',    go: () => this.goTools() },
+      // Content since 2026-12-14: the pages that are for the owner, filtered
+      // by kind (domain, operational, tool). ?view=tools still opens it.
+      { view: 'tools',    icon: 'ph-images-square', label: 'Content', go: () => this.goTools() },
       // Named for the thing, not the verb, so it sits with Repos and Stage
       // rather than beside them as an activity. It browses as much as it
       // searches now, and it is where every repo's files are read, so "Files"
@@ -8288,8 +8186,10 @@ function app(){ return {
       return;
     }
     if (DOCS_OWN.includes(tab)) {
-      this.docsTab = tab; this.docsDefaultSeen = true;
+      // `item` belongs to the tab that set it, so a tab change clears it.
       if (opts.item !== undefined) this.docsDefaultItem = opts.item;
+      else if (tab !== this.docsTab) this.docsDefaultItem = '';
+      this.docsTab = tab; if (tab === 'default') this.docsDefaultSeen = true;
       this.docsSeen = true; this.view = 'docs'; this.syncUrl();
       return;
     }
@@ -11133,7 +11033,7 @@ function app(){ return {
     let u;
     try { u = new URL(r.href, location.href); } catch { return null; }
     if (u.hash) return null;
-    const key = u.searchParams.get('view') || '', query = this._dockKeys(u.searchParams);
+    const key = viewKeyOf(u.searchParams.get('view') || ''), query = this._dockKeys(u.searchParams);
     return this.dockDefOf(key, query) ? { key, query } : null;
   },
 
@@ -11228,7 +11128,7 @@ function app(){ return {
     if (!this.dockDef?.frame) return;
     let q;
     try { q = new URLSearchParams(w.location.search); } catch { return; }
-    const key = q.get('view') || '', query = this._dockKeys(q);
+    const key = viewKeyOf(q.get('view') || ''), query = this._dockKeys(q);
     if (this.DOCKS[key] || !this.dockDefOf(key, query)) return;
     if (key !== this.dock || query !== this.dockQuery) {
       this.dock = key;

@@ -1319,6 +1319,9 @@ test('a handed document lands without a read', async () => {
   };
   await data.loadSessions(reg());
   assert.equal(data.sessionsGeneratedAt, '2026-08-05T10:00:00Z');
+  // The topics read loadSessions starts beside it asks for the rollup's sha
+  // before its body, so its body read can land a tick later; let it settle.
+  await new Promise(r => setTimeout(r, 0));
 
   GETS = [];
   await data.reloadSessions({
