@@ -439,6 +439,32 @@ test('retired floor Calls links and saved state recover on New without a Calls p
   } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
 });
 
+// THE STANDING TAB is the tab, so it carries no section head and no count
+// (the owner, 2026-12-15). Its list takes the Finds page's two columns from
+// @2xl and scrolls inside the page, with the link to each session's workers
+// under it. The dock's Front keeps the head, where it names one section
+// among others.
+test('the Standing tab has no count badge or section head, lists in two columns, and scrolls its list', async () => {
+  const { d, host } = await mountFab();
+  try {
+    d.openFloor('standing'); await tick(3);
+    const pill = host.querySelector('[data-fab-bottom-standing]');
+    assert.equal(pill.querySelector('.tabular-nums'), null, 'no count on the Standing pill');
+    const page = host.querySelector('[data-fab-floor-page="standing"]');
+    assert.equal(page.querySelector('[data-fab-front-standing]'), null, 'not the Front section');
+    const sec = page.querySelector('[data-fab-floor-standing]');
+    assert.ok(sec);
+    assert.equal(sec.querySelector('.ph-broadcast, button.uppercase'), null, 'no section head naming the tab again');
+    const list = sec.querySelector('[data-fab-standing-list]');
+    for (const c of ['grid', 'gap-x-6', '@2xl:grid-cols-2']) assert.ok(list.classList.contains(c), 'the Finds page\'s grid: ' + c);
+    for (const c of ['flex-1', 'min-h-0', 'overflow-y-auto']) assert.ok(list.classList.contains(c), 'the list scrolls in the page: ' + c);
+    const workers = sec.querySelector('[data-fab-standing-workers]');
+    assert.ok(workers, 'pages/standing.html stays one tap away');
+    assert.equal(workers.previousElementSibling, list, 'under the list');
+    assert.match(workers.getAttribute('href') || '', /pages\/standing\.html/);
+  } finally { host.remove(); }
+});
+
 // THE TRAFFIC PAGE is the Traffic view (alpineComponents/traffic-view.js),
 // mounted by x-if only while the page shows. It reads gh-boot's in-memory
 // ledgers and this browser's localStorage and must not fetch, since a tab
