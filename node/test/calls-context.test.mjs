@@ -146,3 +146,62 @@ test('program and inquiry reads update context whichever arrives first, from the
     assert.equal(reads.length, 2);
   }
 });
+
+test('loadInquiryTitles batches missing records with InquiryRecords.readAll, deduplicates concurrent callers, and falls back to per-file reads', async () => {
+  const makeInst = (recordsImpl, getImpl) => {
+    const { data, window } = fixture();
+    window.TOKEN = 'tok';
+    window.GH = class {
+      constructor(opts) { this.opts = opts; }
+      async req() { return {}; }
+      async _blobBytes() { return new Uint8Array(); }
+    };
+    window.GH.FRESH = { cache: 'no-store' };
+    window.UserCalls = { inquiryRecord: (c) => ({ id: c.inqId }) };
+    window.InquiryRecords = {
+      readAll: recordsImpl,
+      get: getImpl,
+      read: (text) => {
+        const id = /id: (\S+)/.exec(text)?.[1] || '';
+        const title = /title: (.+)/.exec(text)?.[1] || '';
+        return { id, title };
+      },
+      parse: (_n, text) => window.InquiryRecords.read(text),
+    };
+    data.calls = [
+      { kind: 'decision', inqId: 'first-111111' },
+      { kind: 'decision', inqId: 'second-222222' },
+    ];
+    return data;
+  };
+
+  let readAllCalls = 0, getCalls = 0;
+  const inst = makeInst(
+    async () => {
+      readAllCalls++;
+      await new Promise((r) => setTimeout(r, 10));
+      return {
+        dir: 'inquiries',
+        records: [
+          { name: 'first-111111.md', text: '---\nid: first-111111\ntitle: First Title\n---\n' },
+          { name: 'second-222222.md', text: '---\nid: second-222222\ntitle: Second Title\n---\n' },
+        ],
+      };
+    },
+    async () => { getCalls++; throw new Error('should not call get'); },
+  );
+  await Promise.all([inst.loadInquiryTitles(), inst.loadInquiryTitles()]);
+  assert.equal(readAllCalls, 1, 'overlapping batch calls share one InquiryRecords.readAll request');
+  assert.equal(getCalls, 0);
+  assert.equal(inst.inqTitles['first-111111'], 'First Title');
+  assert.equal(inst.inqTitles['second-222222'], 'Second Title');
+
+  let fbGets = 0;
+  const fallbackInst = makeInst(
+    async () => { throw new Error('tree failed'); },
+    async (_g, id) => { fbGets++; return { text: `---\nid: ${id}\ntitle: Fallback ${id}\n---\n` }; },
+  );
+  await fallbackInst.loadInquiryTitles();
+  assert.equal(fbGets, 2, 'falls back to per-file InquiryRecords.get when readAll fails');
+  assert.equal(fallbackInst.inqTitles['first-111111'], 'Fallback first-111111');
+});

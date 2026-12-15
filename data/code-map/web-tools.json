@@ -503,8 +503,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3547,
-   "bytes": 253667,
+   "lines": 3559,
+   "bytes": 254502,
    "reads": [
     "lists/finds.json",
     "progress/index.json"
@@ -677,8 +677,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2110,
-   "bytes": 148638,
+   "lines": 2152,
+   "bytes": 150497,
    "reads": [
     "state/session-menu.json"
    ]
@@ -708,8 +708,8 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 752,
-   "bytes": 37489
+   "lines": 799,
+   "bytes": 39376
   },
   {
    "path": "lib/gh-auth.js",
@@ -4474,6 +4474,11 @@
   {
    "from": "lib/alpineComponents/program.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/program.js",
+   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {

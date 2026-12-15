@@ -160,6 +160,13 @@ if (!targets.length) {
 let base = await readCache();
 let prev = base?.doc || null;
 
+const prevMaxPrUpdated = entry => {
+  let max = '';
+  for (const pr of entry?.openPRs || []) if (pr?.updatedAt && pr.updatedAt > max) max = pr.updatedAt;
+  for (const pr of entry?.branchPRs || []) if (pr?.updatedAt && pr.updatedAt > max) max = pr.updatedAt;
+  return max;
+};
+
 const now = Date.now();
 const fetched = {};
 const failed = [];
@@ -169,7 +176,18 @@ for (const repo of targets) {
   // `pushed_at` and `default_branch` are all the crawl wants from it.
   try { meta = await new GH({ token }).req('/repos/' + repo); }
   catch (e) { failed.push(repo); console.warn(`${repo}: cannot read the repo (${e?.message || e})`); continue; }
-  const deep = C.needsScan(prev?.repos?.[repo], meta?.pushed_at || '');
+  const prevRepo = prev?.repos?.[repo];
+  const pushedAt = meta?.pushed_at || '';
+  const deep = C.needsScan(prevRepo, pushedAt);
+  // In an hourly --all sweep, a repo whose pushed_at, branch-scan gate, and
+  // latest PR timestamp all match the stored entry has nothing new to summarize.
+  if (wantAll && prevRepo && pushedAt && prevRepo.pushedAt === pushedAt && !deep) {
+    const mark = await new GH({ token, repo }).prWatermark().catch(() => null);
+    if (mark && mark.updatedAt === prevMaxPrUpdated(prevRepo)) {
+      console.log(`${repo}: unchanged (pushedAt and PR watermark match), carried`);
+      continue;
+    }
+  }
   try {
     fetched[repo] = await C.crawlRepo(repo, meta, now, {
       makeGH: (r, ref) => new GH({ token, repo: r, ref }),

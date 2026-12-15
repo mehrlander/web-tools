@@ -1361,3 +1361,47 @@ test('Programs.pathReads reads a path again only when the files between two head
   assert.equal(got.reads, 1, 'no head: read, and nothing kept');
   assert.equal(kept.has('x'), false);
 });
+
+test('Programs.readInquiries prefers InquiryRecords.readAll when GH supports tree and blob reads', async () => {
+  const savedGH = window.GH;
+  const savedInq = window.InquiryRecords;
+  const seenFresh = [];
+  let blobReads = 0;
+  let lsCalls = 0;
+  try {
+    window.GH = class {
+      constructor(opts) { this.opts = opts; }
+      async req(u) { return u; }
+      async _blobBytes() { blobReads++; return new Uint8Array(); }
+      async ls() { lsCalls++; return []; }
+    };
+    window.InquiryRecords = {
+      async readAll(gh, opts) {
+        seenFresh.push(opts?.fresh);
+        return {
+          dir: 'inquiries',
+          records: [
+            { name: 'open-123abc.md', text: '---\nid: open-123abc\ntitle: Open Item\nstatus: open\nprogram: surfacing\n---\n' },
+            { name: 'closed-456def.md', text: '---\nid: closed-456def\ntitle: Closed Item\nstatus: closed\nprogram: surfacing\n---\n' },
+          ],
+        };
+      },
+      parse(name, text, dir) {
+        const id = name.replace(/\.md$/, '');
+        const title = /title: (.+)/.exec(text)?.[1] || '';
+        const status = /status: (.+)/.exec(text)?.[1] || '';
+        const program = /program: (.+)/.exec(text)?.[1] || '';
+        return { id, title, status, program, file: dir + '/' + name };
+      },
+    };
+    const res = await window.Programs.readInquiries('o/private', 'tok', true);
+    assert.deepEqual(seenFresh, [true]);
+    assert.equal(lsCalls, 0);
+    assert.equal(res.byProgram.surfacing.length, 1);
+    assert.equal(res.byProgram.surfacing[0].id, 'open-123abc');
+    assert.equal(blobReads, 0, 'InquiryRecords.readAll owns tree and blob batching');
+  } finally {
+    window.GH = savedGH;
+    window.InquiryRecords = savedInq;
+  }
+});
