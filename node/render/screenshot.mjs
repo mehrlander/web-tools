@@ -49,6 +49,7 @@ import { launch } from './chromium.mjs';
 import { resolveCdn, typeFor } from './cdn.mjs';
 import { liveFetch } from './live-proxy.mjs';
 import { budgetGuard } from './live-budget.mjs';
+import { armTally, watchPage } from './api-tally.mjs';
 import { measure, findings, signals } from './measure.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -168,7 +169,10 @@ const ctx = await browser.newContext({
 const page = await ctx.newPage();
 
 // Intercept every request. Same-origin (loopback) goes to the static server;
-// everything else is classified by the shared resolver.
+// everything else is classified by the shared resolver, which also keeps the
+// GitHub API tally this process prints at exit (api-tally.mjs).
+armTally();
+watchPage(page);
 await page.route('**/*', route => {
   const url = route.request().url();
   if (url.startsWith(`http://127.0.0.1:${port}`)) return route.continue();
