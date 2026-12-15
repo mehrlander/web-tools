@@ -9189,6 +9189,13 @@
    ]
   },
   {
+   "key": "code",
+   "files": [
+    "lib/alpineComponents/code-map.js",
+    "node/build/code-map.mjs"
+   ]
+  },
+  {
    "key": "program",
    "files": [
     "lib/alpineComponents/program.js",
