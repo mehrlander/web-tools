@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11922,
-   "bytes": 717145,
+   "lines": 11918,
+   "bytes": 716803,
    "tests": 98,
    "reads": [
     "docs/README.md",
@@ -215,8 +215,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1424,
-   "bytes": 94035,
+   "lines": 1422,
+   "bytes": 93875,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -339,8 +339,8 @@
    "path": "lib/alpineComponents/inquiries.js",
    "layer": "component",
    "family": "alpineComponents/inquiries",
-   "lines": 1134,
-   "bytes": 73408,
+   "lines": 1050,
+   "bytes": 67391,
    "tests": 4,
    "reads": [
     "state/session-topics.json",
@@ -351,8 +351,8 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 856,
-   "bytes": 56467,
+   "lines": 862,
+   "bytes": 56685,
    "tests": 1,
    "reads": [
     "state/session-topics.json",
@@ -409,8 +409,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19876,
-   "bytes": 1371582,
+   "lines": 19427,
+   "bytes": 1341477,
    "tests": 32,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -580,8 +580,8 @@
    "path": "lib/alpineComponents/quick-find.js",
    "layer": "component",
    "family": "alpineComponents/quick-find",
-   "lines": 1388,
-   "bytes": 83238,
+   "lines": 1355,
+   "bytes": 81433,
    "tests": 5,
    "reads": [
     "lists/jot.json",
@@ -646,8 +646,8 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4121,
-   "bytes": 253377,
+   "lines": 4124,
+   "bytes": 253651,
    "tests": 18,
    "reads": [
     "state/sessions.json"
@@ -747,8 +747,8 @@
    "path": "lib/alpineComponents/user-call-form.js",
    "layer": "component",
    "family": "alpineComponents/user-call-form",
-   "lines": 3233,
-   "bytes": 237360,
+   "lines": 3248,
+   "bytes": 238353,
    "tests": 11,
    "reads": [
     "skills/peeves/peeves.csv"
@@ -767,7 +767,7 @@
    "layer": "component",
    "family": "alpineComponents/waiting",
    "lines": 2159,
-   "bytes": 151222,
+   "bytes": 151216,
    "tests": 5,
    "reads": [
     "state/session-menu.json"
@@ -926,7 +926,7 @@
    "family": "kits/call-*",
    "lines": 267,
    "bytes": 16053,
-   "tests": 10
+   "tests": 9
   },
   {
    "path": "lib/kits/call-marks.js",
@@ -1139,7 +1139,7 @@
    "layer": "kit",
    "family": "kits/doc-*",
    "lines": 152,
-   "bytes": 7950,
+   "bytes": 8003,
    "tests": 1,
    "reads": [
     "skills/file-retrieval/sources.csv"
@@ -1169,16 +1169,16 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 96,
-   "bytes": 5410,
+   "bytes": 5423,
    "tests": 5
   },
   {
    "path": "lib/kits/doc-releases.js",
    "layer": "kit",
    "family": "kits/doc-*",
-   "lines": 122,
-   "bytes": 5651,
-   "tests": 2
+   "lines": 104,
+   "bytes": 4714,
+   "tests": 6
   },
   {
    "path": "lib/kits/dock-split.js",
@@ -1274,7 +1274,7 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 152,
-   "bytes": 7733,
+   "bytes": 7746,
    "tests": 11,
    "reads": [
     "lists/snag.json"
@@ -1341,7 +1341,7 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 352,
-   "bytes": 20656,
+   "bytes": 20587,
    "tests": 2
   },
   {
@@ -1349,7 +1349,7 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 464,
-   "bytes": 26776,
+   "bytes": 26789,
    "tests": 7
   },
   {
@@ -1525,7 +1525,7 @@
    "family": "kits/md-*",
    "lines": 1173,
    "bytes": 63599,
-   "tests": 7
+   "tests": 6
   },
   {
    "path": "lib/kits/md-track.js",
@@ -1572,7 +1572,7 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 261,
-   "bytes": 13497,
+   "bytes": 13510,
    "tests": 26
   },
   {
@@ -2020,7 +2020,7 @@
    "family": "shared:none",
    "lines": 206,
    "bytes": 9838,
-   "tests": 47
+   "tests": 46
   },
   {
    "path": "lib/kits/swipe-deck.js",
@@ -2170,8 +2170,8 @@
    "path": "lib/kits/user-calls.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 357,
-   "bytes": 21613,
+   "lines": 399,
+   "bytes": 24346,
    "tests": 9
   },
   {
@@ -2527,8 +2527,8 @@
    "path": "node/build/component-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 143,
-   "bytes": 7991,
+   "lines": 144,
+   "bytes": 8066,
    "tests": 1,
    "invocation": "npm:component-shots"
   },
@@ -2635,8 +2635,8 @@
    "path": "node/build/pages-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 153,
-   "bytes": 7892,
+   "lines": 155,
+   "bytes": 8027,
    "tests": 3,
    "invocation": "npm:pages-shots"
   },
@@ -2680,8 +2680,8 @@
    "path": "node/build/repo-pages-shots.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 184,
-   "bytes": 8780,
+   "lines": 187,
+   "bytes": 8878,
    "tests": 1,
    "invocation": "argv"
   },
@@ -2734,8 +2734,8 @@
    "path": "node/build/ui-recipes.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 367,
-   "bytes": 21563,
+   "lines": 368,
+   "bytes": 21638,
    "tests": 2,
    "invocation": "imported"
   },
@@ -2761,8 +2761,8 @@
    "path": "node/build/verify-build.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 85,
-   "bytes": 3446,
+   "lines": 87,
+   "bytes": 3579,
    "tests": 0,
    "invocation": "npm:verify-build"
   },
@@ -2797,8 +2797,8 @@
    "path": "node/doc-authors-seed.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 132,
-   "bytes": 6878,
+   "lines": 105,
+   "bytes": 5605,
    "tests": 1,
    "invocation": "imported"
   },
@@ -2875,6 +2875,15 @@
    "invocation": "npm:reception-link"
   },
   {
+   "path": "node/render/api-tally.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 165,
+   "bytes": 7058,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/boot-stats.mjs",
    "layer": "script",
    "family": "scripts:node/render",
@@ -2887,8 +2896,8 @@
    "path": "node/render/boot-timing.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 138,
-   "bytes": 6665,
+   "lines": 140,
+   "bytes": 6727,
    "tests": 1,
    "invocation": "imported"
   },
@@ -2896,8 +2905,8 @@
    "path": "node/render/boot/capture.mjs",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 297,
-   "bytes": 19077,
+   "lines": 303,
+   "bytes": 19561,
    "tests": 0,
    "invocation": "none found"
   },
@@ -2932,9 +2941,9 @@
    "path": "node/render/cdn.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 892,
-   "bytes": 50784,
-   "tests": 8,
+   "lines": 904,
+   "bytes": 51332,
+   "tests": 9,
    "invocation": "imported"
   },
   {
@@ -2950,8 +2959,8 @@
    "path": "node/render/hops.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 126,
-   "bytes": 6971,
+   "lines": 128,
+   "bytes": 7031,
    "tests": 1,
    "invocation": "npm:hops"
   },
@@ -2959,8 +2968,8 @@
    "path": "node/render/live-budget.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 81,
-   "bytes": 4376,
+   "lines": 84,
+   "bytes": 4517,
    "tests": 1,
    "invocation": "imported"
   },
@@ -2968,9 +2977,9 @@
    "path": "node/render/live-proxy.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 57,
-   "bytes": 3323,
-   "tests": 0,
+   "lines": 64,
+   "bytes": 3639,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -2986,8 +2995,8 @@
    "path": "node/render/net-harness.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 99,
-   "bytes": 5464,
+   "lines": 103,
+   "bytes": 5615,
    "tests": 0,
    "invocation": "imported"
   },
@@ -3004,8 +3013,8 @@
    "path": "node/render/page-measures.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 138,
-   "bytes": 7342,
+   "lines": 139,
+   "bytes": 7409,
    "tests": 0,
    "invocation": "npm:page-measures"
   },
@@ -3022,8 +3031,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 319,
-   "bytes": 16448,
+   "lines": 323,
+   "bytes": 16618,
    "tests": 3,
    "invocation": "npm:shot"
   },
@@ -3033,7 +3042,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 261,
+   "tests": 262,
    "invocation": "imported"
   },
   {
@@ -3508,8 +3517,8 @@
    "path": "python/progress-digest.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 543,
-   "bytes": 24740,
+   "lines": 545,
+   "bytes": 24913,
    "tests": 3,
    "invocation": "imported"
   },
@@ -3751,8 +3760,8 @@
    "path": "skills/hooks/doc-route.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 623,
-   "bytes": 30365,
+   "lines": 574,
+   "bytes": 28073,
    "tests": 6,
    "invocation": "hook:PreToolUse"
   },
@@ -3778,8 +3787,8 @@
    "path": "skills/hooks/held-edits.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 236,
-   "bytes": 9679,
+   "lines": 193,
+   "bytes": 7790,
    "tests": 2,
    "invocation": "hook:PreToolUse"
   },
@@ -3841,8 +3850,8 @@
    "path": "skills/hooks/merge-gate.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 313,
-   "bytes": 12801,
+   "lines": 295,
+   "bytes": 12162,
    "tests": 1,
    "invocation": "hook:PreToolUse"
   },
@@ -3949,8 +3958,8 @@
    "path": "skills/hooks/session-detail-caption.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 1008,
-   "bytes": 46246,
+   "lines": 1004,
+   "bytes": 45882,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
@@ -5225,6 +5234,7 @@
    "layer": "script",
    "head": "",
    "files": [
+    "node/render/api-tally.mjs",
     "node/render/boot-stats.mjs",
     "node/render/boot-timing.mjs",
     "node/render/cdn.mjs",
@@ -6220,6 +6230,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/doc-releases.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/dom-shot.js",
    "kind": "loads"
   },
@@ -6365,11 +6380,6 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/user-calls.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/watch-feed.js",
    "kind": "loads"
   },
@@ -6510,18 +6520,8 @@
   },
   {
    "from": "lib/alpineComponents/inquiries.js",
-   "to": "lib/alpineComponents/user-call-form.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/inquiries.js",
    "to": "lib/alpineComponents/viewer.js",
    "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/inquiries.js",
-   "to": "lib/kits/call-answer.js",
-   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/inquiries.js",
@@ -6677,11 +6677,6 @@
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/records-map.js",
    "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/map.js",
-   "to": "lib/kits/call-answer.js",
-   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/map.js",
@@ -6871,11 +6866,6 @@
   {
    "from": "lib/alpineComponents/quick-find.js",
    "to": "lib/kits/swipe-deck.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/quick-find.js",
-   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {
@@ -7845,7 +7835,7 @@
   },
   {
    "from": "lib/kits/doc-copies.js",
-   "to": "lib/kits/user-calls.js",
+   "to": "lib/kits/doc-releases.js",
    "kind": "loads"
   },
   {
@@ -8460,6 +8450,11 @@
   },
   {
    "from": "node/build/component-shots.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/component-shots.mjs",
    "to": "node/render/chromium.mjs",
    "kind": "calls"
   },
@@ -8524,6 +8519,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/pages-shots.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/peeves-csv.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
@@ -8571,6 +8571,11 @@
   {
    "from": "node/build/repo-pages-shots.mjs",
    "to": "node/build/kit-shim.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/repo-pages-shots.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8634,6 +8639,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/ui-recipes.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/ui-shots.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
@@ -8651,6 +8661,11 @@
   {
    "from": "node/build/vendor-docs.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/verify-build.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8735,6 +8750,11 @@
   },
   {
    "from": "node/render/boot-timing.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot-timing.mjs",
    "to": "node/render/boot-stats.mjs",
    "kind": "calls"
   },
@@ -8755,12 +8775,22 @@
   },
   {
    "from": "node/render/boot/capture.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/boot/capture.mjs",
    "to": "node/render/live-budget.mjs",
    "kind": "calls"
   },
   {
    "from": "node/render/hops.mjs",
    "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/hops.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8779,6 +8809,16 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/live-budget.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/live-proxy.mjs",
+   "to": "node/render/api-tally.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/live-proxy.mjs",
    "to": "node/render/live-budget.mjs",
    "kind": "calls"
@@ -8786,6 +8826,11 @@
   {
    "from": "node/render/measure.mjs",
    "to": "node/build/shot-store.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/net-harness.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8806,6 +8851,11 @@
   {
    "from": "node/render/netlog.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/page-measures.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {
@@ -8841,6 +8891,11 @@
   {
    "from": "node/render/screenshot.mjs",
    "to": "node/build/build.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/screenshot.mjs",
+   "to": "node/render/api-tally.mjs",
    "kind": "calls"
   },
   {

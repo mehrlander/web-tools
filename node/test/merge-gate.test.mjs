@@ -1,7 +1,7 @@
 // skills/hooks/merge-gate.py: the PreToolUse hook that refuses a pull request's
 // merge while a documentation file it modifies has no cited owner approval.
 // Each case is a throwaway origin o/r cloned to `work` (the local checkout the
-// gate finds by its origin URL), a user-call store beside it, and a fake `gh`
+// gate finds by its origin URL), a doc-release store beside it, and a fake `gh`
 // on PATH that serves the pull request, its files and its commits from JSON,
 // so the suite needs no network.
 import { test } from 'node:test';
@@ -43,8 +43,8 @@ print(json.dumps([] if "page=" in query and "page=1" not in query.split("&") els
 `;
 
 /** `files`: [{filename, status, sha?}]; `messages`: the PR's commit messages;
- *  `calls`: user calls in the store, each optionally with `answers`. */
-function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = ['edit'], calls = [], gh = true } = {}) {
+ *  `releases`: doc-release records in the store. */
+function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = ['edit'], releases = [], gh = true } = {}) {
   const box = mkdtempSync(join(tmpdir(), 'merge-gate-'));
   const origin = join(box, 'o', 'r.git');
   const work = join(box, 'work');
@@ -63,13 +63,11 @@ function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = [
   git(sorigin, 'init', '-q', '--bare', '-b', 'main');
   git(box, 'clone', '-q', sorigin, store);
   git(store, 'checkout', '-q', '-b', 'main');
-  put(store, { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls' }) });
-  for (const { answers, ...c } of calls) {
-    put(store, { [`user-calls/${c.id}.json`]: JSON.stringify(c) });
-    if (answers) put(store, { [`user-calls/${c.id}.answers.jsonl`]: answers.map(a => JSON.stringify(a)).join('\n') + '\n' });
-  }
+  put(store, { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }),
+               'doc-releases/.keep': '' });
+  for (const r of releases) put(store, { [`doc-releases/${r.id}.json`]: JSON.stringify(r) });
   git(store, 'add', '-A');
-  git(store, 'commit', '-qm', 'calls');
+  git(store, 'commit', '-qm', 'releases');
   git(store, 'push', '-q', 'origin', 'main');
   git(store, 'fetch', '-q', 'origin');
   const bin = join(box, 'bin');
@@ -96,9 +94,8 @@ function sandbox({ files = [{ filename: DOC, status: 'modified' }], messages = [
   return { mcp, bash, done: () => rmSync(box, { recursive: true, force: true }) };
 }
 
-const call = (over = {}) => ({ id: 'abcd1234-guide', kind: 'documentation', status: 'closed',
-                               question: 'Reword the guide?', file: `o/r@${BRANCH}:${DOC}`,
-                               closed: { at: 'x', answer: 'Approved', note: '' }, ...over });
+const release = (over = {}) => ({ schema: 'doc-release/1', id: 'r1-guide', status: 'released',
+                                  summary: 'Reword the guide', file: `o/r:${DOC}`, ...over });
 const denied = r => r.json?.permissionDecision === 'deny';
 
 test('a modified document with no approval refuses the merge and shows its route', () => {
@@ -110,7 +107,7 @@ test('a modified document with no approval refuses the merge and shows its route
     const why = r.json.permissionDecisionReason;
     assert.match(why, /o\/r#5 modifies documentation with no cited owner approval: docs\/guide\.md/);
     assert.match(why, /docs\/guide\.md is documentation/, 'doc-route.py text is included');
-    assert.match(why, /No user call names it/);
+    assert.match(why, /No doc release names it/);
   } finally { s.done(); }
 });
 
@@ -127,31 +124,32 @@ test('a trailer in the branch commits, or in the merge message, cites the approv
   try {
     assert.equal(t.mcp({ commit_message: 'Doc-branch-approved: "yes" -> docs/guide.md' }).out, '');
     assert.ok(denied(t.mcp({ commit_message: 'Doc-change-approved: "yes" -> docs/other.md' })), 'another path does not count');
-    assert.equal(t.mcp({ commit_message: 'Approved: abc123' }).out, '', 'an id that names no call covers every document');
+    assert.equal(t.mcp({ commit_message: 'Approved: abc123' }).out, '', 'an id that names no release covers every document');
   } finally { t.done(); }
   const u = sandbox({ files: [{ filename: DOC, status: 'modified' }, { filename: 'docs/other.md', status: 'modified' }],
-                      calls: [call({ status: 'open', closed: undefined })] });
+                      releases: [release({ status: 'held' })] });
   try {
-    const r = u.mcp({ commit_message: 'Approved: abcd1234-guide' });
-    assert.ok(denied(r), 'a call id covers only its own file');
+    const r = u.mcp({ commit_message: 'Approved: r1-guide' });
+    assert.ok(denied(r), 'a release id covers only its own file');
     assert.match(r.json.permissionDecisionReason, /approval: docs\/other\.md\.$/m);
   } finally { u.done(); }
 });
 
-test('a closed approving call on the head branch cites the approval; other calls are named', () => {
-  const ok = sandbox({ calls: [call({ closed: { answer: 'Apply all three' } })] });
+test('a released or approved doc release cites the approval; other releases are named', () => {
+  const ok = sandbox({ releases: [release()] });
   try { assert.equal(ok.mcp().out, ''); } finally { ok.done(); }
-  const wrong = sandbox({ calls: [call({ file: `o/r@claude/other:${DOC}` }),
-                                  call({ id: 'abcd1234-guide-2', closed: { answer: 'Withdrawn' } }),
-                                  call({ id: 'abcd1234-guide-3', status: 'open', closed: undefined,
-                                         answers: [{ answer: 'Take', at: '2026-12-01T00:00:00Z' }] })] });
+  const decided = sandbox({ releases: [release({ status: 'held', _decision: undefined, closed: { decision: 'Apply all three' } })] });
+  try { assert.equal(decided.mcp().out, ''); } finally { decided.done(); }
+  const wrong = sandbox({ releases: [release({ status: 'held' }),
+                                     release({ id: 'r2-guide', status: 'closed', closed: { decision: 'Withdrawn' } }),
+                                     release({ id: 'r3-other', file: 'o/r:docs/other.md' })] });
   try {
     const r = wrong.mcp();
     assert.ok(denied(r), r.out);
     const why = r.json.permissionDecisionReason;
-    assert.match(why, /user call abcd1234-guide on claude\/other: closed, answer "Approved"/);
-    assert.match(why, /user call abcd1234-guide-2 on claude\/feature: closed, answer "Withdrawn"/);
-    assert.match(why, /user call abcd1234-guide-3 on claude\/feature: open, answered "Take"/);
+    assert.match(why, /doc release r1-guide: held$/m);
+    assert.match(why, /doc release r2-guide: closed, decision "Withdrawn"/);
+    assert.doesNotMatch(why, /r3-other/);
   } finally { wrong.done(); }
 });
 

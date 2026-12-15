@@ -56,17 +56,14 @@ test('fromTree pairs releases with .decisions.jsonl, computes open state, and re
   assert.equal(store.map.has('sha-r2'), true);
 });
 
-test('href and decisionsPath route doc-release/1 records separately from legacy user calls', () => {
+test('href and decisionsPath name a release in the Docs view and beside its record', () => {
   const rel = { schema: 'doc-release/1', id: 's1-guide', _path: 'doc-releases/s1-guide.json', _source: 'doc-release' };
-  const leg = { schema: 'user-call/1', id: 's1-old', _path: 'user-calls/s1-old.json', kind: 'documentation' };
-  window.UserCalls = { href: (c) => 'LEGACY:' + c.id };
   assert.equal(R.href(rel), 'https://mehrlander.github.io/web-tools/app/?view=docs&item=s1-guide');
-  assert.equal(R.href(leg), 'LEGACY:s1-old');
   assert.equal(R.decisionsPath(rel), 'doc-releases/s1-guide.decisions.jsonl');
-  assert.equal(R.decisionsPath(leg), 'user-calls/s1-old.answers.jsonl');
+  assert.equal(R.href({}), '');
 });
 
-test('listAll merges doc-releases with legacy documentation calls and ignores non-doc calls', async () => {
+test('the kit reads releases alone: no legacy documentation calls, and no listAll', async () => {
   R.clear();
   window.GH = function GH() {
     this.req = async () => ({ tree: [{ type: 'blob', path: 's2-new.json', sha: 'new1' }] });
@@ -76,12 +73,10 @@ test('listAll merges doc-releases with legacy documentation calls and ignores no
     }));
   };
   window.GH.FRESH = {};
-  window.UserCalls = {
-    list: async () => [
-      { id: 'c1-doc', kind: 'documentation', created: '2026-12-11T12:00:00Z', file: 'me/repo@docs/docs:docs/b.md' },
-      { id: 'c2-dec', kind: 'decision', created: '2026-12-12T15:00:00Z' },
-    ],
-  };
-  const all = await R.listAll({ fresh: true });
-  assert.deepEqual(Array.from(all, (x) => x.id), ['s2-new', 'c1-doc']);
+  let asked = 0;
+  window.UserCalls = { list: async () => { asked++; return [{ id: 'c1-doc', kind: 'documentation' }]; } };
+  const all = await R.list({ fresh: true });
+  assert.deepEqual(Array.from(all, (x) => x.id), ['s2-new']);
+  assert.equal(asked, 0, 'the user-call store is not read');
+  assert.equal(R.listAll, undefined);
 });

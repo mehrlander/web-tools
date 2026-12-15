@@ -18,6 +18,7 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 import { EnvHttpProxyAgent, fetch } from 'undici';
+import { noteApi, noteRate } from './api-tally.mjs';
 
 const CA = '/root/.ccr/ca-bundle.crt';
 export const FLOOR = Number(process.env.LIVE_FLOOR || 1000);
@@ -39,6 +40,8 @@ export function proxyDispatcher() {
 // names its user ID, which is how the figure says whose it is.
 export async function readBudget({ fetchImpl = fetch, dispatcher = proxyDispatcher(), repo = process.env.LIVE_PROBE_REPO || 'mehrlander/web-tools' } = {}) {
   const r = await fetchImpl('https://api.github.com/repos/' + repo, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'web-tools-live-budget' }, dispatcher });
+  noteApi('https://api.github.com/repos/' + repo, 'live-proxy');
+  noteRate(r.headers);
   const h = (k) => r.headers.get(k);
   const text = await r.text();
   if (h('x-ratelimit-remaining') == null) throw new Error(`live-budget: the probe of ${repo} answered ${r.status} with no rate-limit headers`);

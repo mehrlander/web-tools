@@ -336,7 +336,7 @@ test('add writes the call to main, whatever branch the checkout is on, and leave
   assert.equal(listed.stdout, '2708d02c-close-nine-prs: Close nine PRs?\n');
   const closed = run(dir, ['close', '2708d02c-close-nine-prs', 'Close all']);
   assert.equal(closed.status, 0, closed.stderr);
-  assert.equal(JSON.parse(onMain(dir, '2708d02c-close-nine-prs.json')).closed.answer, 'Close all');
+  assert.equal(JSON.parse(onMain(dir, 'closed/2708d02c-close-nine-prs.json')).closed.answer, 'Close all');
   assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
 });
 
@@ -429,24 +429,17 @@ test('link, answers and patch read the call and its answers from main', () => {
   assert.match(refusal.stderr, /committed/);
 });
 
-test('held lists the open documentation calls on docs-held branches, grouped by branch', () => {
-  const call = (id, file, extra = {}) => [`${id}.json`, JSON.stringify({ ...DOC, id, status: 'open', file, ...extra })];
-  const dir = store(Object.fromEntries([
-    call('a1-one', 'mehrlander/web-tools@claude/docs-x:docs/x.md'),
-    call('a2-two', 'mehrlander/web-tools@claude/docs-x:docs/y.md'),
-    call('a3-elsewhere', 'mehrlander/web-tools@claude/feature:docs/x.md'),
-    call('a6-per-file', 'mehrlander/web-tools@docs/programs/p/README.md:programs/p/README.md'),
-    call('a7-retired', 'mehrlander/web-tools@claude/docs/docs.forms:docs/forms/a.md'),
-    call('a4-closed', 'mehrlander/web-tools@claude/docs-x:docs/z.md', { status: 'closed' }),
-    call('a5-pick', 'mehrlander/web-tools@claude/docs-x:docs/z.md', { kind: 'pick' }),
-  ]));
-  const r = run(dir, ['held']);
+test('close moves the call and its answers into closed/, and the store still reads it there', () => {
+  const id = '2708d02c-close-nine-prs';
+  const NEW = { ...FULL, depends_on: FULL.depends_on.filter((x) => !x.includes('/tracker/tasks/')) };
+  const dir = store({ [`${id}.answers.jsonl`]: `${JSON.stringify(ANS)}\n` });
+  assert.equal(run(dir, ['add'], JSON.stringify(NEW)).status, 0);
+  const r = run(dir, ['close', id, 'Close all']);
   assert.equal(r.status, 0, r.stderr);
-  const page = (id) => `https://mehrlander.github.io/web-tools/pages/user-call.html#src=mehrlander/web-tools-private:user-calls/${id}.json`;
-  assert.equal(r.stdout, [
-    'mehrlander/web-tools@claude/docs-x  https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@claude/docs-x&base=main',
-    `  a1-one: ${DOC.question}  ${page('a1-one')}`,
-    `  a2-two: ${DOC.question}  ${page('a2-two')}`,
-    'mehrlander/web-tools@docs/programs/p/README.md  https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools@docs/programs/p/README.md&base=main',
-    `  a6-per-file: ${DOC.question}  ${page('a6-per-file')}`, ''].join('\n'));
+  assert.equal(JSON.parse(onMain(dir, `closed/${id}.json`)).closed.answer, 'Close all');
+  assert.ok(onMain(dir, `closed/${id}.answers.jsonl`).includes('Good cuts.'), 'the answers move beside it');
+  const live = git(dir, 'ls-tree', '--name-only', 'origin/main', 'user-calls/');
+  assert.ok(!live.includes(`user-calls/${id}.json`) && !live.includes(`user-calls/${id}.answers.jsonl`), live);
+  assert.equal(run(dir, ['list']).stdout, '', 'a closed call is no longer listed');
+  assert.ok(run(dir, ['answers', id]).stdout.length > 0, 'answers still reads a closed call');
 });
