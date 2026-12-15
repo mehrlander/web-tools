@@ -2863,7 +2863,8 @@ const branchesTabOf = p => p.get('view') === 'branches' && p.get('tab') === 'tab
 // A view whose address names it differently from its route key: the route's
 // `addr` (VIEWS) writes the address, and this map reads it back. ?view=context
 // is the Docs view, renamed Context on 2026-12-14; ?view=docs still opens it.
-const VIEW_ADDR = { context: 'docs' };
+// ?view=content is the Tools view, renamed Content the same day.
+const VIEW_ADDR = { context: 'docs', content: 'tools' };
 const viewKeyOf = v => VIEW_ADDR[v] || v;
 const viewOf = p => p.get('view') === 'waiting' ? 'calls' : p.get('view') === 'looks' ? 'rendered' : viewKeyOf(p.get('view'));
 const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p.get(legacy) || '';
@@ -7206,7 +7207,7 @@ function app(){ return {
         if (this.filesFile) p.set('file', this.filesFile);
         if (this.filesFile && this.filesAt) { p.set('col', this.filesAt.col); p.set('row', this.filesAt.row); }
       } },
-    { key: 'tools',     open(){ this.goTools(); } },
+    { key: 'tools', addr: 'content', open(){ this.goTools(); } },
     // Calls: the open user calls but documentation ones, a tab per kind
     // (`tab`: decision, the default, merge, other), the call in view
     // (`item`), the session whose calls alone it lists (`session`), and
@@ -8071,7 +8072,9 @@ function app(){ return {
       // One stop, named Stage, over the two things a surface is for, switched
       { view: 'stage',
         icon: 'ph-stack',        label: 'Stage',    go: () => this.goStage() },
-      { view: 'tools',    icon: 'ph-wrench',       label: 'Tools',    go: () => this.goTools() },
+      // Content since 2026-12-14: the pages that are for the owner, filtered
+      // by kind (domain, operational, tool). ?view=tools still opens it.
+      { view: 'tools',    icon: 'ph-images-square', label: 'Content', go: () => this.goTools() },
       // Named for the thing, not the verb, so it sits with Repos and Stage
       // rather than beside them as an activity. It browses as much as it
       // searches now, and it is where every repo's files are read, so "Files"
