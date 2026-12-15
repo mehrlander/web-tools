@@ -10,7 +10,8 @@
 // FAB it mounts all run this branch. Five checks:
 //   1. In the app the FAB stands aside: the shell stays the one announcer,
 //      and a link let go on the open floor panel opens the reception card
-//      through the app's fabDropChoice, as a drop on the disc does.
+//      through the app's fabDropChoice, as a drop on the disc does; an
+//      #info=<link> address opens the card for that link.
 //   2. toss-render in address mode (#gh=, a same-origin frame): a link drag
 //      over the framed page lights the FAB, a drop on the disc opens the
 //      reception card, its primary named for what Go does (Open in Repos)
@@ -121,6 +122,14 @@ try {
     ok('the panel opens the reception card, as the disc does', card.kind === 'Web Tools app link' && card.view === 'sessions', JSON.stringify(card));
     ok('an app link\'s primary is Open here, with no lookup line', card.primary === 'Open here' && !card.lookup, JSON.stringify(card));
     ok('the card names the destination in words', card.opens === 'Program view, Content', card.opens);
+    // #info=<link> opens the card for a link, as a drop on the disc does, and
+    // leaves the fragment's other keys (a walkthrough's) where they were.
+    await page.goto(`${APP}?view=lists#info=${encodeURIComponent('https://example.com/a')}&keep=1`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-primary]'), { timeout: 30000 }).catch(() => {});
+    const handed = await page.evaluate(() => ({ kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
+      uri: document.querySelector('[data-fab-drop-uri]')?.textContent || '', hash: location.hash, view: window.__app?.view }));
+    ok('#info= opens the reception card for the link it carries', handed.kind === 'Link the app does not place' && handed.uri === 'https://example.com/a' && handed.view === 'lists', JSON.stringify(handed));
+    ok('and the fragment keeps its other keys', /&keep=1$/.test(handed.hash), handed.hash);
     await page.close();
   }
 

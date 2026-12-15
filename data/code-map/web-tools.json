@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11918,
-   "bytes": 716861,
+   "lines": 11941,
+   "bytes": 718346,
    "tests": 98,
    "reads": [
     "docs/README.md",

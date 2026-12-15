@@ -3531,8 +3531,8 @@ function app(){ return {
     // ?view=, which the table enumerates). A #stage= fragment (a set of refs;
     // see stage.js) preloads the stage and wins the initial view: it is the
     // point of such a link, so it is read after the route and overrides it.
-    // A #go= link is read and cleared before anything routes (goLink).
-    const goLink = this.goLink();
+    // A #go= or #info= link is read and cleared before anything routes (goLink).
+    const handed = this.goLink();
     const url = this.parseUrl();
     this._bootRouting = true;
     // An app link routes after the estate crawl that resolves its slug. Until
@@ -3572,7 +3572,7 @@ function app(){ return {
       try { this.syncUrl(); } finally { this._restoring = restoring; }
     }
     // Not awaited: a session's lookup can be slow, and the boot goes on.
-    if (goLink) this.takeDropped({ uri: goLink }, 'go').catch(e => console.warn('[web-tools] #go= link', e));
+    if (handed.link) this.takeHanded(handed).catch(e => console.warn('[web-tools] #' + handed.how + '= link', e));
 
     // An auth failure that arrived while the boot route was still settling
     // waited (the boot script's onFail handler parks it), because routing to
@@ -7839,7 +7839,11 @@ function app(){ return {
   // same routeFromUrl() the boot uses, so the two cannot disagree about what an
   // address means. `_restoring` makes syncUrl replace-in-place during the
   // restore, so the watchers this fires don't push new entries.
+  // A #go= or #info= link reached by an in-app route (a walkthrough's next
+  // stop pushes its page's address and restores) is taken here, as the boot
+  // takes one.
   async restoreFromUrl(){
+    const handed = this.goLink();
     this._restoring = true;
     try {
       const url = this.parseUrl();
@@ -7852,6 +7856,7 @@ function app(){ return {
       // honest rather than leaving the previous screen up under a new URL.
       if (!await this.routeFromUrl(url)) url ? this.goLanding() : this.goDashboard();
     } finally { this._restoring = false; }
+    if (handed.link) this.takeHanded(handed).catch(e => console.warn('[web-tools] #' + handed.how + '= link', e));
   },
 
   // Point the file browser at a repo. web-tools boots identity-free via
@@ -9373,23 +9378,41 @@ function app(){ return {
   // percent-encoded. The FAB on a page outside the app mints it for a link
   // dropped on its Go ear (fab.js, takeLinkDrop), so the link meets the same
   // rules a drop here does (takeDropped): a Web Tools link opens, anything
-  // else stages on the floor panel. Read at boot and cleared from the address
-  // before routing, so a reload does not take it twice.
+  // else stages on the floor panel. `#info=<link>` opens the reception card
+  // for the link instead, as a drop on the launcher's disc does, so a link or
+  // a walkthrough can show the card. The link, percent-encoded, ends at
+  // the first '&', so the fragment's other keys (a walkthrough's look=)
+  // stay. Read at boot and on each in-app route (restoreFromUrl). #go= is
+  // cleared from the address before routing, so a reload does not open the
+  // link twice; #info= stays, since it only shows the card, and a
+  // walkthrough's stop is then still the address it named. Returns
+  // { link, how }, the link '' when the fragment hands none.
   goLink(){
-    const h = location.hash || '';
-    if (!h.startsWith('#go=')) return '';
+    const m = (location.hash || '').match(/^#(go|info)=([^&]*)(?:&([\s\S]*))?$/);
+    if (!m) return { link: '', how: '' };
     let link = '';
-    try { link = decodeURIComponent(h.slice(4)); } catch (e) { link = h.slice(4); }
-    history.replaceState(history.state, '', location.pathname + location.search);
-    return link.trim();
+    try { link = decodeURIComponent(m[2]); } catch (e) { link = m[2]; }
+    if (m[1] === 'go') history.replaceState(history.state, '', location.pathname + location.search + (m[3] ? '#' + m[3] : ''));
+    return { link: link.trim(), how: m[1] };
+  },
+  // The card needs the launcher, which may still be mounting at boot; for
+  // up to five seconds the link waits for it, and then goes as #go= would.
+  async takeHanded({ link, how }){
+    if (how === 'info') {
+      for (let i = 0; i < 50 && !this._fabData()?.receiveDrop; i++) await new Promise(r => setTimeout(r, 100));
+      if (this._fabData()?.receiveDrop) return this.takeAppDrop(this.handedDrop(link), 'info');
+    }
+    return this.takeDropped({ uri: link }, 'go');
+  },
+  handedDrop(uri, text = ''){
+    return { types: ['text/uri-list', 'text/plain'], files: [], items: [],
+      getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
   },
   // The reception card's actions (fab.js, dropCardDo): the drop
   // it holds, read at release, taken as a drop on that ear would have been,
   // so what stages lands on the floor panel's Stage page.
   async takeDropped({ uri = '', text = '' } = {}, how = 'go'){
-    const dt = { types: ['text/uri-list', 'text/plain'], files: [], items: [],
-      getData: (t) => t === 'text/uri-list' ? uri : (t === 'text/plain' || t === 'text') ? (text || uri) : '' };
-    await this.takeAppDrop(dt, ['stage', 'open'].includes(how) ? how : 'go', { floor: true });
+    await this.takeAppDrop(this.handedDrop(uri, text), ['stage', 'open'].includes(how) ? how : 'go', { floor: true });
   },
   // OPEN: the browser goes to the dropped link itself, in this tab, so Back
   // returns to the app. Only a web address goes; a drop is not a user
