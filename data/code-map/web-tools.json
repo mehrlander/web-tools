@@ -731,8 +731,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1157,
-   "bytes": 76042,
+   "lines": 1329,
+   "bytes": 88269,
    "tests": 1
   },
   {
@@ -2114,8 +2114,8 @@
    "path": "lib/kits/traffic.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 829,
-   "bytes": 42440,
+   "lines": 847,
+   "bytes": 43486,
    "tests": 5
   },
   {
