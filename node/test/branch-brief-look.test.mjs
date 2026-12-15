@@ -20,7 +20,8 @@ const TIP = '0123456789abcdef0123456789abcdef01234567';
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
 // stage.js is declared by one route, so it is narrow: a branch touching it is
-// ON Stage. estate.js is declared by nine, so it is wide: a branch touching
+// ON Stage. estate.js is declared by three (WIDE in kits/route-activity.js),
+// so it is wide: a branch touching
 // only that is NEAR them. Both cases in one changeset, plus a page that renders
 // itself and a lib change with no rebuilt bundle.
 const compare = {
@@ -100,8 +101,8 @@ test('the manifest is read at the BRANCH ref, so a branch that adds a route show
 test('a narrow file puts the branch ON its route; a wide one only NEAR', () => {
   const chips = j(data.routeChips);
   assert.deepEqual(chips.on.map(c => c.key), ['stage']);
-  // estate.js carries nine routes, so it dates none of them and opens none.
-  assert.ok(chips.nearCount > 3, 'the wide file brushes every route it is declared by');
+  // estate.js carries three routes, so it dates none of them and opens none.
+  assert.ok(chips.nearCount >= 3, 'the wide file brushes every route it is declared by');
   assert.equal(chips.nearTitle.includes('Stage'), false, 'a route is on one side only');
   assert.ok(chips.nearTitle.includes('lib/alpineComponents/estate.js'),
             'the count names the file that caused it');
