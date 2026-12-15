@@ -340,7 +340,9 @@ test('the two sub-tab encodings, counted', () => {
   // lists/invocations.json).
   // 77 to 78 on 2026-12-14: the Map's Overview took Repos, every estate
   // repository beside a radial map of one's folders.
-  assert.equal(params, 78, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 78 to 79 on 2026-12-15: Map › Harness › Records, the session-record
+  // crosswalk from web-tools-private.
+  assert.equal(params, 79, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
