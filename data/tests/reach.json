@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "72beb8d4a48ca34f4adcb00c1ff4e507237cbf3a",
-    "head_sha": "72beb8d4a48ca34f4adcb00c1ff4e507237cbf3a",
+    "checkout_sha": "d6c9963df60db88b758622dd32484d3cb8e65284",
+    "head_sha": "d6c9963df60db88b758622dd32484d3cb8e65284",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T23:13:10.592Z",
+  "finished_at": "2026-12-15T23:18:20.872Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -9847,6 +9847,7 @@
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/docs-held-marks.test.mjs"
@@ -9879,6 +9880,7 @@
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/docs-held.test.mjs"
@@ -10857,6 +10859,7 @@
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/traffic.js",
+        "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
         "node/test/bootstrap.mjs",
         "node/test/docs-unified.test.mjs"
