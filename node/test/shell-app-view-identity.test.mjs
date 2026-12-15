@@ -157,7 +157,7 @@ test('boot re-reads the sidebar when the crawl commits, and only then', () => {
   // follow-up): a background tab runs the crawl when it is first shown.
   assert.match(chain, /\.then\(\(\) => afterShown\('configs', \(\) => this\.asJob\('[^']+', 'boot', \(\) => this\.refreshConfigCache\(\)\)\)\)/,
     'the crawl still runs at boot, held while the tab is hidden');
-  assert.match(chain, /r\?\.committed \? this\.loadEstateSidebar\(\)/,
+  assert.match(chain, /r\?\.committed \? this\.asJob\('[^']+', 'boot', \(\) => this\.loadEstateSidebar\(\)\)/,
     'a committed crawl re-reads the sidebar, so the nav cannot outlive its own fix');
   assert.ok(chain.indexOf('refreshConfigCache') < chain.indexOf('loadEstateSidebar'),
     'rebuild first, then re-read: the reverse races the crawl and reads what it replaced');

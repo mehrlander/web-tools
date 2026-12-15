@@ -28,7 +28,7 @@ test('an address is readable and carries no credential', () => {
   assert.equal(S.addr('../pages/pages.csv', null, 'https://h.io/web-tools/app/index.html'), 'site:/web-tools/pages/pages.csv');
 });
 
-test('a tab keeps its settled calls in order and waits on a pending one', () => {
+test('a tab keeps its settled calls in order, carries a pending one, and counts what was trimmed', () => {
   const now = 10 * MIN;
   const ledger = [
     { n: 1, t: now - 5000, url: 'https://api.github.com/rate_limit', method: 'GET', status: 200, ms: 40, wire: 300, job: 3 },
@@ -37,13 +37,19 @@ test('a tab keeps its settled calls in order and waits on a pending one', () => 
     { n: 4, t: now - 2000, url: 'https://api.github.com/repos/o/r/contents/c', method: 'GET', status: 200 },
   ];
   const ctx = { tab: 'ab12', page: '/app/', opened: 0, now, job: id => id === 3 ? { name: 'Check repo configs', cause: 'timer' } : null };
-  const { rows, after } = S.keepRows(ledger, 0, ctx);
-  assert.equal(after, 2, 'the pending third call stops the batch');
+  const { rows, after, pending } = S.keepRows(ledger, 0, ctx);
+  assert.deepEqual([after, pending], [4, [3]], 'the pending third call is carried, and the fourth is not held behind it');
   assert.deepEqual(rows.map(r => [r.job, r.view, r.method, r.in, r.out, r.hidden, r.err || null]), [
     ['job:Check repo configs (timer)', 'page load', 0, 300, -1, false, null],
     [null, 'view:program', 1, -1, 90, true, 'sha mismatch'],
+    [null, 'page load', 0, -1, -1, false, null],
   ]);
-  assert.equal(S.keepRows(ledger, 2, { ...ctx, now: now + 5 * MIN }).after, 4, 'a call pending for minutes goes as it is');
+  ledger[2].status = 200;
+  const next = S.keepRows(ledger, 4, { ...ctx, pending: [3] });
+  assert.deepEqual([next.rows.length, next.pending, next.after], [1, [], 4], 'the carried call goes once it settles');
+  ledger[2].status = 0;
+  assert.equal(S.keepRows(ledger, 4, { ...ctx, pending: [3], now: now + 5 * MIN }).rows.length, 1, 'a call pending for minutes goes as it is');
+  assert.equal(S.keepRows(ledger.slice(2), 0, ctx).lost, 2, 'rows trimmed before they were looked at are counted');
 });
 
 test('the file encodes rows against dictionaries, from the first call', () => {

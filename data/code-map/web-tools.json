@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11908,
-   "bytes": 715781,
+   "lines": 11911,
+   "bytes": 716344,
    "tests": 97,
    "reads": [
     "docs/README.md",
@@ -92,8 +92,8 @@
    "path": "lib/alpineComponents/chats-view.js",
    "layer": "component",
    "family": "alpineComponents/chats-view",
-   "lines": 418,
-   "bytes": 25374,
+   "lines": 425,
+   "bytes": 25925,
    "tests": 3
   },
   {
@@ -108,8 +108,8 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 474,
-   "bytes": 34088,
+   "lines": 477,
+   "bytes": 34391,
    "tests": 0,
    "reads": [
     "data/code-map/web-tools.json"
@@ -119,8 +119,8 @@
    "path": "lib/alpineComponents/compactions.js",
    "layer": "component",
    "family": "alpineComponents/compactions",
-   "lines": 825,
-   "bytes": 40590,
+   "lines": 828,
+   "bytes": 40910,
    "tests": 2
   },
   {
@@ -162,8 +162,8 @@
    "path": "lib/alpineComponents/context-lists.js",
    "layer": "component",
    "family": "alpineComponents/context-lists",
-   "lines": 162,
-   "bytes": 8869,
+   "lines": 165,
+   "bytes": 9163,
    "tests": 0,
    "reads": [
     "docs/context-sources.csv",
@@ -215,8 +215,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1421,
-   "bytes": 93701,
+   "lines": 1424,
+   "bytes": 94035,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -245,8 +245,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13288,
-   "bytes": 852408,
+   "lines": 13298,
+   "bytes": 853593,
    "tests": 49,
    "reads": [
     "docs/assistant-branches.csv",
@@ -339,8 +339,8 @@
    "path": "lib/alpineComponents/inquiries.js",
    "layer": "component",
    "family": "alpineComponents/inquiries",
-   "lines": 1127,
-   "bytes": 72684,
+   "lines": 1134,
+   "bytes": 73408,
    "tests": 3,
    "reads": [
     "state/session-topics.json",
@@ -363,8 +363,8 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 3730,
-   "bytes": 238977,
+   "lines": 3733,
+   "bytes": 239321,
    "tests": 16,
    "reads": [
     "lists/jot.json",
@@ -389,8 +389,8 @@
    "path": "lib/alpineComponents/looks.js",
    "layer": "component",
    "family": "alpineComponents/looks",
-   "lines": 376,
-   "bytes": 25382,
+   "lines": 379,
+   "bytes": 25708,
    "tests": 1,
    "reads": [
     "docs/components.csv",
@@ -409,8 +409,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19681,
-   "bytes": 1356272,
+   "lines": 19705,
+   "bytes": 1358166,
    "tests": 32,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -558,8 +558,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3590,
-   "bytes": 256102,
+   "lines": 3609,
+   "bytes": 258047,
    "tests": 7,
    "reads": [
     "lists/finds.json",
@@ -633,8 +633,8 @@
    "path": "lib/alpineComponents/search-view.js",
    "layer": "component",
    "family": "alpineComponents/search-view",
-   "lines": 2181,
-   "bytes": 133476,
+   "lines": 2184,
+   "bytes": 133851,
    "tests": 4,
    "reads": [
     "lists/finds.json"
@@ -679,8 +679,8 @@
    "path": "lib/alpineComponents/state-view.js",
    "layer": "component",
    "family": "alpineComponents/state-view",
-   "lines": 2905,
-   "bytes": 176678,
+   "lines": 2908,
+   "bytes": 177089,
    "tests": 9,
    "reads": [
     "docs/app-routes.csv",
@@ -691,8 +691,8 @@
    "path": "lib/alpineComponents/tasks.js",
    "layer": "component",
    "family": "alpineComponents/tasks",
-   "lines": 214,
-   "bytes": 13587,
+   "lines": 217,
+   "bytes": 13861,
    "tests": 2,
    "reads": [
     "state/configs.json"
@@ -702,24 +702,24 @@
    "path": "lib/alpineComponents/tending.js",
    "layer": "component",
    "family": "alpineComponents/tending",
-   "lines": 257,
-   "bytes": 16265,
+   "lines": 260,
+   "bytes": 16549,
    "tests": 2
   },
   {
    "path": "lib/alpineComponents/token-usage.js",
    "layer": "component",
    "family": "alpineComponents/token-usage",
-   "lines": 843,
-   "bytes": 53948,
+   "lines": 846,
+   "bytes": 54330,
    "tests": 1
   },
   {
    "path": "lib/alpineComponents/tools.js",
    "layer": "component",
    "family": "alpineComponents/tools",
-   "lines": 340,
-   "bytes": 20446,
+   "lines": 343,
+   "bytes": 20727,
    "tests": 82,
    "reads": [
     "docs/tools.csv"
@@ -764,8 +764,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2152,
-   "bytes": 150497,
+   "lines": 2159,
+   "bytes": 151182,
    "tests": 4,
    "reads": [
     "state/session-menu.json"
@@ -817,7 +817,7 @@
    "family": "loader",
    "lines": 1013,
    "bytes": 54055,
-   "tests": 18
+   "tests": 20
   },
   {
    "path": "lib/gh-fetch.js",
@@ -1346,9 +1346,9 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 459,
-   "bytes": 26470,
-   "tests": 6
+   "lines": 464,
+   "bytes": 26776,
+   "tests": 7
   },
   {
    "path": "lib/kits/io.js",
@@ -2096,16 +2096,16 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 370,
-   "bytes": 19903,
+   "lines": 380,
+   "bytes": 20518,
    "tests": 2
   },
   {
    "path": "lib/kits/traffic-store.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 199,
-   "bytes": 11483,
+   "lines": 206,
+   "bytes": 11980,
    "tests": 1
   },
   {
@@ -2168,9 +2168,9 @@
    "path": "lib/kits/user-calls.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 350,
-   "bytes": 21149,
-   "tests": 7
+   "lines": 357,
+   "bytes": 21613,
+   "tests": 8
   },
   {
    "path": "lib/kits/vanilla-demo.js",
@@ -3031,7 +3031,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 259,
+   "tests": 260,
    "invocation": "imported"
   },
   {
