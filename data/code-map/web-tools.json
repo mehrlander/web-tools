@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14908,
-   "bytes": 940870,
+   "lines": 14923,
+   "bytes": 942317,
    "tests": 50,
    "reads": [
     "docs/app-routes.csv",
@@ -1501,8 +1501,8 @@
    "path": "lib/kits/md-edit.js",
    "layer": "kit",
    "family": "kits/md-*",
-   "lines": 985,
-   "bytes": 52195,
+   "lines": 987,
+   "bytes": 52334,
    "tests": 2,
    "reads": [
     "docs/commit-rules.csv"

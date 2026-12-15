@@ -195,3 +195,26 @@ test('without a token the page says so and asks nothing', async () => {
     assert.match(host.querySelector('[data-fab-search-note]').textContent, /GitHub token/);
   } finally { host.remove(); }
 });
+
+test('words are searched in prose first, and in code and data once asked', async () => {
+  reset();
+  const held = window.ContentIndex;
+  window.ContentIndex = { SKIP: {}, KINDS: { md: { label: 'Markdown', group: 'prose' }, txt: { label: 'plain text', group: 'prose' }, js: { label: 'JavaScript', group: 'code' } } };
+  const { host, d } = await mount();
+  try {
+    await d.floorSearchOpen({ q: 'plan' });
+    await until(() => !d.floorSearchBusy);
+    const first = CALLS.find(c => c.mode === 'contents');
+    assert.equal(JSON.stringify(first.kinds), JSON.stringify(['md', 'txt']));
+    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /words in Markdown and plain text files \(code and data not yet searched\)/);
+    assert.equal(d.floorSearchWiden, 'Search the words in code and data files too');
+    await until(() => host.querySelector('[data-fab-search-widen]').style.display !== 'none', 'the widen row shows');
+    const widen = host.querySelector('[data-fab-search-widen]');
+    CALLS = [];
+    widen.click();
+    await until(() => CALLS.some(c => c.mode === 'contents') && !d.floorSearchBusy);
+    assert.equal(CALLS.find(c => c.mode === 'contents').kinds, null);
+    assert.equal(d.floorSearchWiden, '', 'nothing left to widen');
+    await until(() => host.querySelector('[data-fab-search-widen]').style.display === 'none', 'the widen row goes');
+  } finally { host.remove(); window.ContentIndex = held; }
+});
