@@ -245,8 +245,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 12495,
-   "bytes": 800239,
+   "lines": 12497,
+   "bytes": 800317,
    "tests": 48,
    "reads": [
     "docs/assistant-branches.csv",
@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14988,
-   "bytes": 948001,
+   "lines": 14989,
+   "bytes": 948044,
    "tests": 51,
    "reads": [
     "docs/app-routes.csv",
@@ -410,7 +410,7 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 19431,
-   "bytes": 1341721,
+   "bytes": 1341739,
    "tests": 33,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -679,7 +679,7 @@
    "layer": "component",
    "family": "alpineComponents/state-view",
    "lines": 2907,
-   "bytes": 176979,
+   "bytes": 177016,
    "tests": 9,
    "reads": [
     "docs/app-routes.csv",
@@ -1018,7 +1018,7 @@
    "layer": "kit",
    "family": "kits/content-*",
    "lines": 382,
-   "bytes": 21182,
+   "bytes": 21189,
    "tests": 3,
    "reads": [
     "state/content-index.json"
@@ -1737,7 +1737,7 @@
    "layer": "kit",
    "family": "shared:none",
    "lines": 224,
-   "bytes": 12464,
+   "bytes": 12499,
    "tests": 1
   },
   {
