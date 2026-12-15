@@ -2,8 +2,8 @@
 // the watched files since a date, a commit once for each watched entry it
 // touched, a folder entry covering the files under it, and leaves out the
 // commits that touch nothing watched. A watched registry whose every column
-// is computed is left out and named, and a shallow checkout whose history
-// starts after the window says so.
+// is computed is left out and named, and a shallow checkout is deepened to
+// the window, without blobs, before the count.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -61,12 +61,16 @@ test('the report counts watched commits per entry and lists the latest', () => {
     assert.equal(two.status, 0, two.stderr);
     assert.match(two.stdout, /\| `docs\/forms\/` \| 2 \|/, 'a commit touching two files under one folder entry counts once for it');
 
-    // A clone cut at its newest commit holds none of the window before it.
+    // A clone cut at its newest commit is deepened to the window, blobless.
+    spawnSync('git', ['-C', origin, 'config', 'uploadpack.allowFilter', 'true']);
     const shallow = join(base, 'shallow');
     spawnSync('git', ['clone', '-q', '--depth', '1', 'file://' + origin, shallow]);
     const s = spawnSync('python3', [SCRIPT, 'report', 'demo', '--since', '2000-01-01'], { cwd: shallow, env: envH, encoding: 'utf8' });
     assert.equal(s.status, 0, s.stderr);
-    assert.match(s.stdout, /history is shallow and complete only from \d{4}-\d{2}-\d{2}/);
+    assert.doesNotMatch(s.stdout, /history is shallow/);
+    assert.match(s.stdout, /4 commits\./, 'the deepened clone counts the whole window');
+    const promisor = spawnSync('git', ['-C', shallow, 'config', 'remote.origin.promisor'], { encoding: 'utf8' });
+    assert.equal(promisor.stdout.trim(), 'true', 'the deepening fetch is blobless');
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
