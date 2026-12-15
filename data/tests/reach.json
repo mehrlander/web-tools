@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "32cc96ee82cd47a64f291f6c9cb108ec6e13729e",
-    "head_sha": "32cc96ee82cd47a64f291f6c9cb108ec6e13729e",
+    "checkout_sha": "62f46f2c0d9e8716244b4c2463602da209e953b6",
+    "head_sha": "62f46f2c0d9e8716244b4c2463602da209e953b6",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T17:44:13.883Z",
+  "finished_at": "2026-12-15T18:00:23.478Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -19814,12 +19814,10 @@
         "lib/alpineComponents/map.js",
         "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
-        "lib/kits/call-answer.js",
         "lib/kits/csv.js",
         "lib/kits/guide-render.js",
         "lib/kits/link-route.js",
         "lib/kits/md-diff.js",
-        "lib/kits/md-surface.js",
         "lib/kits/repo-address.js",
         "lib/kits/swipe-deck.js",
         "lib/kits/text-collection.js",
