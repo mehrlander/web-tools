@@ -246,7 +246,7 @@ test("a name Gemini gave is used only for the text it was written for, and an it
 
 test('an ask is drawn by the Search view, and where its answer stood is no longer read (the owner, 2026-12-15)', () => {
   assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the Search view draws Finds');
-  assert.equal(L.ELSEWHERE['lists/finds.json'], 'search');
+  assert.equal(L.ELSEWHERE['lists/finds.json'], 'floor:finds');
   assert.equal('FOUND' in L, false);
   assert.equal('found' in L, false);
   assert.ok(!L.CAPABILITIES.asked.fields.includes('found'));
