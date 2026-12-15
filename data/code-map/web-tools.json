@@ -37,8 +37,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11962,
-   "bytes": 718237,
+   "lines": 11832,
+   "bytes": 711100,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -233,8 +233,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14270,
-   "bytes": 900755,
+   "lines": 14306,
+   "bytes": 903517,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -1925,13 +1925,6 @@
    "bytes": 6717
   },
   {
-   "path": "lib/kits/visit-log.js",
-   "layer": "kit",
-   "family": "shared:app",
-   "lines": 387,
-   "bytes": 21327
-  },
-  {
    "path": "lib/kits/watch-feed.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
@@ -3001,7 +2994,6 @@
     "lib/kits/usage-chart.js",
     "lib/kits/user-calls.js",
     "lib/kits/view-declarations.js",
-    "lib/kits/visit-log.js",
     "lib/kits/write-kinds.js"
    ],
    "head": ""
@@ -3446,11 +3438,6 @@
   {
    "from": "app/index.html",
    "to": "lib/kits/view-declarations.js",
-   "kind": "loads"
-  },
-  {
-   "from": "app/index.html",
-   "to": "lib/kits/visit-log.js",
    "kind": "loads"
   },
   {
@@ -4026,11 +4013,6 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/user-calls.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/visit-log.js",
    "kind": "loads"
   },
   {
