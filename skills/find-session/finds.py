@@ -62,7 +62,7 @@ for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
 
 LIST = "lists/finds.json"
-LIST_URL = "https://mehrlander.github.io/web-tools/app/?view=search&tab=finds"
+LIST_URL = "https://mehrlander.github.io/web-tools/app/?floor=finds"
 KINDS = ("session", "chat", "inquiry", "task", "branch", "pr", "commit", "file", "page")
 CAP = 5
 
