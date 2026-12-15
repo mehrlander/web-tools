@@ -887,7 +887,7 @@
    "family": "shared:app",
    "lines": 58,
    "bytes": 3234,
-   "tests": 1
+   "tests": 2
   },
   {
    "path": "lib/kits/branch-brief.js",
