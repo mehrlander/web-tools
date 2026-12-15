@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11885,
-   "bytes": 714365,
+   "lines": 11908,
+   "bytes": 715781,
    "tests": 97,
    "reads": [
     "docs/README.md",
@@ -245,8 +245,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13311,
-   "bytes": 854719,
+   "lines": 13288,
+   "bytes": 852408,
    "tests": 49,
    "reads": [
     "docs/assistant-branches.csv",
@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14366,
-   "bytes": 909111,
+   "lines": 14479,
+   "bytes": 911491,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -729,9 +729,9 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 740,
-   "bytes": 47204,
-   "tests": 0
+   "lines": 784,
+   "bytes": 49537,
+   "tests": 1
   },
   {
    "path": "lib/alpineComponents/transform-workbench.js",
@@ -6033,11 +6033,6 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/traffic-view.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/gh-store.js",
    "kind": "loads"
   },
@@ -6158,6 +6153,16 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/traffic-view.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/traffic-view.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/annotate.js",
    "kind": "loads"
   },
@@ -6248,6 +6253,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/link-route.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/lists.js",
    "kind": "loads"
   },
@@ -6329,6 +6339,11 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/traffic-log.js",
    "kind": "loads"
   },
   {
@@ -9295,14 +9310,6 @@
    "files": [
     "lib/alpineComponents/state-view.js",
     "lib/kits/crawl-runs.js"
-   ]
-  },
-  {
-   "key": "traffic",
-   "files": [
-    "lib/alpineComponents/traffic-view.js",
-    "lib/kits/traffic.js",
-    "lib/kits/traffic-store.js"
    ]
   },
   {
