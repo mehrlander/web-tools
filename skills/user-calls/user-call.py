@@ -10,10 +10,6 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
     user-call.py list [session] [--store D]               open user calls, newest first
     user-call.py brief [session] [--store D]              open user calls in chat blocks: one per inquiry record,
                                                           then one for calls naming none
-    user-call.py edits --old A --new B                    a documentation call's edits, from two copies
-    user-call.py edits --base REF FILE                    the same, from FILE against its text at REF
-                                                          (of a list, FILE.json: one edit per entry whose
-                                                          text or note changed)
     user-call.py answered --since T [--json] [--include-unattributed] [--store D]
                                                           what happened to calls since T (ISO time), one row per call
                                                           and kind: its latest answer, its close by another than its
@@ -36,14 +32,14 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
                                                           every edit and code item their needs reach; CALL is a
                                                           call id or a draft's path
 
-A documentation call's `review` is the peeves critic's runs on its document, in
-order; the contract's Review section states what a run and a trip hold. `review`
-refreshes the draft's edits from FILE against its `base` (or --base REF), parses
-the report, keeps the document's text in the draft, and on the next run works
-out the changes from it and marks the trips inside an edit still unanswered as
-changed. `add` refuses a call whose edits
-the critic's last run did not read, or with a trip left unanswered, maps each
-run's spans onto the call's edits, and drops the kept texts.
+`add` refuses a documentation call: a documentation change is held as a
+doc release (skills/documentation/doc-release.py), which imports this script
+for the edits, review, needs and matters functions below. `review` is the
+peeves critic's runs on a draft's document, in order; the contract's Review
+section states what a run and a trip hold. `review` refreshes the draft's edits
+from FILE against its `base` (or --base REF), parses the report, keeps the
+document's text in the draft, and on the next run works out the changes from it
+and marks the trips inside an edit still unanswered as changed.
 
 A call's `inquiry_record` names the inquiry record it answers, as
 `<id>` or `<id>#<n>[,<n>...]`. `add` refuses one whose record is not in the
@@ -60,25 +56,10 @@ session it first prints the session detail caption's ✍️ figure, counted by t
 caption hook's own function (skills/hooks/session-detail-caption.py, waiting);
 the changed documents no call names count only for the session running it.
 
-One open documentation call per document: `add` refuses a documentation call
-when another open documentation call names the same repo and path, on any
-branch, unless --replaces names that call. The new call then carries every
-pending edit to the file, and the old one closes as Replaced, with a note
-naming the new one, in the same commit.
-
-A documentation call on an existing web-tools document is held on that
-document's folder branch, the one skills/hooks/doc-route.py names: `add`
-refuses one whose file names another branch, and names the folder branch.
-Existing means on origin/main in a checkout of web-tools in or beside the
-project root; a new document stays on its session's branch, so its call may
-name any.
-
-A documentation call may edit entries of a list instead of a document: its
+A draft may edit entries of a list instead of a document: its
 file names lists/<name>.json, with #<id> for one entry, and each edit names its
 entry in `item`, with `from` and `to` the entry's {text, note} before and after.
-`add` reads the list at the call's base (else its file's ref) in a checkout of
-its repo in or beside the project root, and refuses an edit whose entry is not
-there as `from` reads. `review` on a list call gives the critic the call's
+`review` on a list draft gives the critic the call's
 entries as text, the term in bold then the note, and each edit's span is its
 entry by id ({item, edit}) rather than a line range.
 
@@ -101,7 +82,7 @@ import tempfile
 import time
 from pathlib import Path
 
-KINDS = {"decision", "merge", "documentation", "pick"}
+KINDS = {"decision", "merge", "pick"}
 PICK_SOURCES = {"icons", "commons"}
 PICK_GROUPS = {"off", "tight", "medium", "loose"}
 MERGE = ["Merge", "Message"]
@@ -140,8 +121,6 @@ PRIVATE_REPO = "mehrlander/web-tools-private"
 # The store's subfolder for closed calls: closing moves a call and its answers
 # there, so a reader of the open calls lists the live folder alone.
 CLOSED = "closed"
-# The repo whose documents are held on folder branches (doc-route.py's).
-STAGED_REPO = "mehrlander/web-tools"
 # A file or folder at a ref, the form a chain names its design and theme in.
 CHAIN_REF = r"[^/\s]+/[^@:\s]+@[^:\s]+:[^\s#]+"
 
@@ -205,58 +184,6 @@ def check(c):
             errs.append("effect is one line, 140 characters at most")
         if c.get("options") and c["options"] != MERGE:
             errs.append("a merge call's answers are fixed: Merge / Message")
-    elif c.get("kind") == "documentation":
-        q, brief, rec, why = (str(c.get(k) or "").strip() for k in ("question", "brief", "recommend", "why"))
-        if not q or len(q) > 80:
-            errs.append("question is required, 80 characters at most")
-        if not brief or len(brief) > 200:
-            errs.append("brief is required, 200 characters at most: one line of what the edits do")
-        if len(rec) > 80 or len(why) > 100:
-            errs.append("recommend is 80 characters at most and why 100")
-        listed = is_list(c)
-        if not re.fullmatch(r"[^/\s]+/[^@:\s]+(@[^:\s]+)?:\S+", str(c.get("file") or "")):
-            errs.append("file must read owner/repo[@ref]:path")
-        elif not listed and not re.search(r"\.(md|csv)$", c["file"], re.I):
-            errs.append("a documentation call edits a markdown or CSV file, or entries of a list (lists/x.json); "
-                        "prose inside code is reviewed on its PR")
-        if "base" in c and not re.fullmatch(r"[^\s:@]+", str(c.get("base") or "")):
-            errs.append("base is the ref the edits were made against, such as main")
-        edits = c.get("edits") or []
-        if listed:
-            errs += entry_errors(c)
-            edits = []
-        if c.get("new") is not None and c.get("new") is not True:
-            errs.append("new is true or absent")
-        if c.get("new"):
-            if edits:
-                errs.append("a new document carries no edits: the page shows it whole")
-        elif not listed and not 1 <= len(edits) <= 40:
-            errs.append("edits is 1 to 40 entries")
-        for i, e in enumerate(edits):
-            if not isinstance(e, dict) or not str(e.get("from") or "").strip() or not isinstance(e.get("to"), str):
-                errs.append(f"edits[{i}] needs a non-empty from and a to")
-            elif e["from"] == e["to"]:
-                errs.append(f"edits[{i}] changes nothing")
-            elif len(str(e.get("why") or "")) > 100:
-                errs.append(f"edits[{i}].why is one clause, 100 characters at most")
-            elif bool(str(e.get("background") or "").strip()) != bool(str(e.get("proposal") or "").strip()):
-                errs.append(f"edits[{i}] gives a background and a proposal together, or neither")
-            elif any(len(str(e.get(k) or "")) > 160 for k in ("background", "proposal")):
-                errs.append(f"edits[{i}].background and .proposal are 160 characters at most")
-            elif any("](" in str(e.get(k) or "") or "http" in str(e.get(k) or "") for k in ("background", "proposal")):
-                errs.append(f"edits[{i}].background and .proposal carry no links")
-            else:
-                errs += notes(e.get("notes"), f"edits[{i}]")
-        n_edits = len(c.get("edits") or [])
-        for i, e in enumerate(c.get("edits") or []):
-            if isinstance(e, dict) and "needs" in e:
-                errs += needs_errors(e["needs"], f"edits[{i}]", i + 1, n_edits)
-        if "matters" in c:
-            errs += matters_errors(c["matters"], n_edits)
-        if c.get("options"):
-            errs.append("a documentation call has no options: each edit is answered on its card")
-        if "review" in c:
-            errs += review_errors(c["review"])
     elif c.get("kind") == "pick":
         q, brief = (str(c.get(k) or "").strip() for k in ("question", "brief"))
         if not q or len(q) > 80:
@@ -297,8 +224,8 @@ def check(c):
                 errs.append("options are 2 to 4 plain answers, 20 characters each, with no explanation attached")
             if c.get("recommend") and c["recommend"] not in opts:
                 errs.append("recommend must be one of the options")
-    if "review" in c and c.get("kind") != "documentation":
-        errs.append("review is the peeves critic's runs on a documentation call's document")
+    if "review" in c:
+        errs.append("review is the peeves critic's runs on a doc release's document, not on a user call")
     if c.get("pr") and not re.fullmatch(r"[^/\s]+/[^#\s]+#\d+", c["pr"]):
         errs.append("pr must read owner/repo#n")
     for l in c.get("materials") or []:
@@ -1754,28 +1681,6 @@ def git(repo, *a, env=None, check=True, data=None):
     return r
 
 
-def doc_target(c):
-    """(repo, path) a documentation call's `file` names, any branch, without an
-    entry's #id; None for another kind or an unreadable file."""
-    m = re.match(r"([\w.-]+/[\w.-]+)(?:@[^:]*)?:([^#]+)", str(c.get("file", "")))
-    return (m.group(1), m.group(2)) if c.get("kind") == "documentation" and m else None
-
-
-def same_doc(c, calls, cid):
-    """Ids of the other open documentation calls among `calls` ({id: text})
-    whose file names the same repo and path as this call's, on any branch."""
-    target = doc_target(c)
-    out = []
-    for other, text in sorted(calls.items()):
-        try:
-            o = json.loads(text)
-        except ValueError:
-            continue
-        if (o.get("id") or other) != cid and o.get("status") == "open" and target and doc_target(o) == target:
-            out.append(o.get("id") or other)
-    return out
-
-
 def record_questions(text):
     """The numbers of an inquiry record's questions, sorted: the numbered items at the
     left margin of its `## Questions` section."""
@@ -1829,33 +1734,6 @@ def grounding_errors(c, record, programs):
     if "program" not in c:
         return ["a new non-documentation call needs an inquiry_record or an explicit program"]
     return []
-
-
-def doc_route():
-    """skills/hooks/doc-route.py, loaded by path like caption_hook, so add
-    names a document's folder branch with the hook's own folder_branch."""
-    import importlib.util
-    path = Path(__file__).resolve().parent.parent / "hooks" / "doc-route.py"
-    spec = importlib.util.spec_from_file_location("doc_route", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def folder_branch_error(c):
-    """The refusal for a documentation call on a web-tools document, new or
-    existing, held on a branch other than its folder's, else ''. A call naming
-    no branch, a list call and another repo's document pass."""
-    route = doc_route()
-    f = route.call_file(c) if c.get("kind") == "documentation" and not is_list(c) else None
-    if not f or f[0] != STAGED_REPO:
-        return ""
-    repo, ref, path = f
-    home = route.folder_branch(path)
-    if ref == home:
-        return ""
-    return (f"edits to {repo}'s {path} are held on its folder branch, {home}, not {ref}: "
-            f"move them to {home} and file the call with file {repo}@{home}:{path}")
 
 
 def caption_hook():
@@ -2312,7 +2190,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "answered", "list", "brief", "edits", "link", "patch", "review", "closure"}:
+    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "answered", "list", "brief", "link", "patch", "review", "closure"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "review":
@@ -2459,36 +2337,6 @@ def main(argv):
             sys.exit(f"user-call: {e}")
         print(json.dumps(r, indent=2, ensure_ascii=False) if as_json else "\n".join(closure_lines(r)))
         return
-    if cmd == "edits":
-        argv, base = flag(argv, "--base")
-        if base:
-            if len(argv) < 3:
-                sys.exit("user-call: edits --base needs the file, as in edits --base main docs/x.md")
-            f = Path(argv[2]).resolve()
-            sh = lambda *a: subprocess.run(["git", *a], cwd=f.parent, capture_output=True, text=True)
-            top = sh("rev-parse", "--show-toplevel")
-            shown = sh("show", f"{base}:{f.relative_to(top.stdout.strip()).as_posix()}") if top.returncode == 0 else top
-            if shown.returncode != 0:
-                if top.returncode == 0 and sh("cat-file", "-e", f"{base}:{f.relative_to(top.stdout.strip()).as_posix()}").returncode != 0 and f.exists():
-                    sys.exit(f"user-call: {argv[2]} is new at {base}: file the call with \"new\": true and no edits")
-                sys.exit(f"user-call: could not read {argv[2]} at {base}: {shown.stderr.strip()}")
-            old_text, new_text = shown.stdout, f.read_text(encoding="utf-8")
-            name = argv[2]
-        else:
-            argv, old = flag(argv, "--old")
-            argv, new = flag(argv, "--new")
-            if not old or not new:
-                sys.exit("user-call: edits needs --old and --new, or --base and a file")
-            old_text, new_text = Path(old).read_text(encoding="utf-8"), Path(new).read_text(encoding="utf-8")
-            name = new
-        try:
-            found = list_edits(old_text, new_text) if name.endswith(".json") else edits(old_text, new_text)
-        except ValueError as e:
-            sys.exit(f"user-call: {e}")
-        if not found:
-            sys.exit("user-call: no change between the two copies")
-        print(json.dumps(found, indent=2, ensure_ascii=False))
-        return
     if cmd == "link":
         argv, at = flag(argv, "--at")
         store = Store(at_store)
@@ -2525,21 +2373,7 @@ def main(argv):
         if c.get("kind") == "merge":
             sys.exit("user-call: a merge is not a call; list the pull requests ready to merge in the "
                      "reply, each linked to its branch view")
-        if c.get("kind") == "documentation" and not (c.get("review") or {}).get("runs"):
-            sys.exit("user-call: a documentation call is filed with the peeves critic's runs on its document: "
-                     "run review DRAFT FILE --spans, the critic, then review DRAFT FILE REPORT, and add the draft")
-        unread = unread_edits(c)
-        if unread:
-            sys.exit(f"user-call: the critic's last run did not read edit{'s' if len(unread) > 1 else ''} "
-                     f"{', '.join(map(str, unread))} as filed: run it again on the document as it stands")
-        file_edits(c)
         errs = check(c)
-        if not errs and c.get("kind") == "documentation" and is_list(c):
-            repo, ref, path, _ = list_target(c)
-            items = list_at(repo, c.get("base") or ref, path)
-            errs = [items] if isinstance(items, str) else entry_base_errors(c, items)
-        if not errs:
-            errs = [e for e in [folder_branch_error(c)] if e]
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
         cid = f"{c['session']}-{c['slug']}"
@@ -2547,7 +2381,7 @@ def main(argv):
         ref = c.get("inquiry_record")
         record = store.record(re.fullmatch(INQUIRY_RECORD, ref).group(1)) if ref else None
         errs = record_errors(ref, lambda _: record) if ref else []
-        if not errs and c.get("kind") != "documentation":
+        if not errs:
             errs = grounding_errors(c, record, store.programs())
         if errs:
             sys.exit("user-call: " + "; ".join(errs))
@@ -2567,13 +2401,6 @@ def main(argv):
             files, gone = store.closing(rid, json.dumps(r, indent=2, ensure_ascii=False) + "\n")
             closing.update(files)
             removing += gone
-        held = [i for i in same_doc(c, calls, cid) if i not in replaces]
-        if held:
-            repo, path = doc_target(c)
-            sys.exit(f"user-call: {', '.join(held)} already asks about {repo}:{path}, and a document has one open "
-                     "documentation call at a time. Fold these edits into it: file one call that carries every "
-                     "pending edit to the file, against main, with --replaces " + ",".join(held)
-                     + ", which closes the old call as Replaced with a note naming the new one.")
         old = json.loads(store.read(f"{cid}.json") or "{}")
         # A closed call filed again comes back to the live folder, its
         # answers with it.
