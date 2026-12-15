@@ -246,9 +246,9 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13298,
-   "bytes": 853593,
-   "tests": 49,
+   "lines": 12370,
+   "bytes": 792612,
+   "tests": 47,
    "reads": [
     "docs/assistant-branches.csv",
     "state/activity.json",
@@ -263,7 +263,7 @@
    "family": "alpineComponents/fab",
    "lines": 14535,
    "bytes": 913916,
-   "tests": 48,
+   "tests": 49,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -633,6 +633,14 @@
    "tests": 5
   },
   {
+   "path": "lib/alpineComponents/repos-view.js",
+   "layer": "component",
+   "family": "alpineComponents/repos-view",
+   "lines": 1032,
+   "bytes": 65326,
+   "tests": 11
+  },
+  {
    "path": "lib/alpineComponents/search-view.js",
    "layer": "component",
    "family": "alpineComponents/search-view",
@@ -723,7 +731,7 @@
    "family": "alpineComponents/tools",
    "lines": 343,
    "bytes": 20727,
-   "tests": 82,
+   "tests": 81,
    "reads": [
     "docs/tools.csv"
    ]
@@ -761,7 +769,7 @@
    "family": "alpineComponents/viewer",
    "lines": 6544,
    "bytes": 374419,
-   "tests": 19
+   "tests": 21
   },
   {
    "path": "lib/alpineComponents/waiting.js",
@@ -1021,8 +1029,8 @@
    "path": "lib/kits/content-index.js",
    "layer": "kit",
    "family": "kits/content-*",
-   "lines": 162,
-   "bytes": 8297,
+   "lines": 382,
+   "bytes": 21182,
    "tests": 3,
    "reads": [
     "state/content-index.json"
@@ -1160,7 +1168,7 @@
    "family": "kits/doc-*",
    "lines": 144,
    "bytes": 6889,
-   "tests": 2,
+   "tests": 1,
    "reads": [
     "state/docs.json"
    ]
@@ -1225,8 +1233,8 @@
    "path": "lib/kits/estate-search.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 820,
-   "bytes": 45312,
+   "lines": 826,
+   "bytes": 45769,
    "tests": 9,
    "reads": [
     "docs/house-policies.md",
@@ -1263,8 +1271,8 @@
    "path": "lib/kits/file-index.js",
    "layer": "kit",
    "family": "kits/file-*",
-   "lines": 197,
-   "bytes": 9684,
+   "lines": 198,
+   "bytes": 9802,
    "tests": 5,
    "reads": [
     "state/files.json"
@@ -2464,8 +2472,8 @@
    "path": "node/activity-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 388,
-   "bytes": 19421,
+   "lines": 390,
+   "bytes": 19651,
    "tests": 2,
    "invocation": "npm:activity-refresh"
   },
@@ -2794,6 +2802,15 @@
    "invocation": "npm:setup"
   },
   {
+   "path": "node/content-index-seed.mjs",
+   "layer": "script",
+   "family": "scripts:node",
+   "lines": 112,
+   "bytes": 6450,
+   "tests": 0,
+   "invocation": "argv"
+  },
+  {
    "path": "node/derived-csv-merge.mjs",
    "layer": "script",
    "family": "scripts:node",
@@ -2815,8 +2832,8 @@
    "path": "node/doc-index-seed.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 105,
-   "bytes": 6093,
+   "lines": 84,
+   "bytes": 4544,
    "tests": 0,
    "invocation": "argv"
   },
@@ -3076,8 +3093,8 @@
    "path": "node/testing/daily.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 124,
-   "bytes": 5889,
+   "lines": 134,
+   "bytes": 6647,
    "tests": 1,
    "invocation": "imported"
   },
@@ -3139,8 +3156,8 @@
    "path": "node/testing/summary.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 78,
-   "bytes": 4621,
+   "lines": 115,
+   "bytes": 6573,
    "tests": 1,
    "invocation": "imported"
   },
@@ -4523,6 +4540,16 @@
    "head": "lib/alpineComponents/repo-menu.js"
   },
   {
+   "key": "alpineComponents/repos-view",
+   "title": "repos-view",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/repos-view.js"
+   ],
+   "head": "lib/alpineComponents/repos-view.js"
+  },
+  {
    "key": "alpineComponents/search-view",
    "title": "search-view",
    "kind": "household",
@@ -5183,6 +5210,7 @@
     "node/activity-crawl.mjs",
     "node/check-branch-status.mjs",
     "node/checkout-setup.mjs",
+    "node/content-index-seed.mjs",
     "node/derived-csv-merge.mjs",
     "node/doc-authors-seed.mjs",
     "node/doc-index-seed.mjs",
@@ -6054,6 +6082,11 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
+   "to": "lib/alpineComponents/repos-view.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/session-brief.js",
    "kind": "mounts"
   },
@@ -6081,11 +6114,6 @@
    "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/token-usage.js",
    "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
-   "to": "lib/gh-store.js",
-   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/estate.js",
@@ -6935,6 +6963,11 @@
   {
    "from": "lib/alpineComponents/repo.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/repos-view.js",
+   "to": "lib/gh-store.js",
    "kind": "loads"
   },
   {
@@ -8733,6 +8766,16 @@
    "kind": "calls"
   },
   {
+   "from": "node/content-index-seed.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/content-index-seed.mjs",
+   "to": "node/workspace-paths.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/derived-csv-merge.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
@@ -8985,6 +9028,11 @@
   {
    "from": "node/testing/daily.mjs",
    "to": "node/testing/records.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/daily.mjs",
+   "to": "node/testing/summary.mjs",
    "kind": "calls"
   },
   {
@@ -9315,8 +9363,9 @@
   {
    "key": "repos",
    "files": [
-    "lib/alpineComponents/estate.js",
+    "lib/alpineComponents/repos-view.js",
     "lib/kits/portable-align.js",
+    "lib/kits/repo-activity-cache.js",
     "lib/kits/repo-config-cache.js"
    ]
   },

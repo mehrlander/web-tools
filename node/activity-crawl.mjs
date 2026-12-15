@@ -229,9 +229,10 @@ for (const ix of INDEXES) {
     console.warn(`${ix.label}: ${e?.message || e}`);
   });
 }
-// The Markdown word index (lib/kits/content-index.js), after the documents
-// index because it reads the file list that pass just wrote.
-await crawlContent(targets).catch(e => {
+// The word index over the estate's text files (lib/kits/content-index.js),
+// gated on the same default-branch tips; it lists each moved repo's files
+// itself, since it covers more kinds than the documents index lists.
+await crawlContent(targets, next).catch(e => {
   failed.push(CI.MANIFEST);
   console.warn(`Content index: ${e?.message || e}`);
 });
@@ -309,7 +310,7 @@ async function crawlIndex({ kit, label, about }, repos, act) {
 // Several files rather than one: a manifest, and each repo's shards. A shard
 // is written only when its bytes moved, each as its own commit, then the
 // manifest that names them, then the deletion of each shard it does not name.
-async function crawlContent(repos) {
+async function crawlContent(repos, act) {
   const t1 = Date.now();
   const reads = new Map();
   const readFile = (p) => {
@@ -317,14 +318,14 @@ async function crawlContent(repos) {
       .catch(e => { if (e?.status === 404) return null; throw e; }));
     return reads.get(p);
   };
-  const docs = (await readFile(DI.CACHE_PATH))?.doc;
   const read = await readFile(CI.MANIFEST);
   const prevIdx = read?.doc || null;
   const got = {};
   const writes = [];
   let calls = 0;
   for (const repo of repos) {
-    const e = await CI.crawlRepo(repo, docs?.repos?.[repo], {
+    const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
+    const e = await CI.crawlRepo(repo, head, {
       makeGH: (r) => new GH({ token, repo: r }),
       prev: prevIdx?.repos?.[repo] || null,
       read: async (p) => (await readFile(p))?.doc || null,
@@ -333,7 +334,8 @@ async function crawlContent(repos) {
     got[repo] = e;
     if (e.carried) continue;
     calls += e.calls || 0;
-    console.log(`${repo}: ${e.docs} documents in ${e.shards.length} content shard(s)${e.pending ? `, ${e.pending} pending` : ''}`);
+    const kinds = Object.entries(e.kinds || {}).map(([k, n]) => `${n} ${k}`).join(', ');
+    console.log(`${repo}: ${e.docs} files (${kinds}) in ${e.shards.length} content shard(s)${e.pending ? `, ${e.pending} pending` : ''}${e.truncated ? ', tree truncated' : ''}`);
     for (const s of e.shards) {
       const text = JSON.stringify(s.doc);
       const before = await readFile(s.path);

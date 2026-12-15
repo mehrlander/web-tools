@@ -68,7 +68,7 @@ export default async function (page) {
       return origLs.call(this, path);
     };
 
-    window.__app.goEstate();
+    window.__app.goRepos();
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';
@@ -79,7 +79,7 @@ export default async function (page) {
 
   await page.waitForFunction(() => {
     const host = [...document.querySelectorAll('[x-data]')]
-      .find(el => (el.getAttribute('x-data') || '').includes('estate('));
+      .find(el => (el.getAttribute('x-data') || '').includes('reposView('));
     if (!host) return false;
     const d = window.Alpine.$data(host);
     return !d.loading && d.unfiledSections.length === 3;
@@ -88,7 +88,7 @@ export default async function (page) {
   if (process.env.ESTATE_UNFILED_OPEN) {
     await page.evaluate(() => {
       const host = [...document.querySelectorAll('[x-data]')]
-        .find(el => (el.getAttribute('x-data') || '').includes('estate('));
+        .find(el => (el.getAttribute('x-data') || '').includes('reposView('));
       const d = window.Alpine.$data(host);
       d.unfiledOpen.aside = true;
       d.unfiledOpen.retired = true;
