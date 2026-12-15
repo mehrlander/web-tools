@@ -8,7 +8,9 @@ script says how to run it.
     doc-release.py review DRAFT FILE --spans [OUT]
     doc-release.py review DRAFT FILE [REPORT]
     doc-release.py review DRAFT --answers [RUN.]cN T[,T] | --kept [RUN.]N WHY | --note TEXT
-    doc-release.py hold [DRAFT] [--replaces ID[,ID]] [--store D]
+    doc-release.py hold [DRAFT] (--matter ID[,ID] | --new-matter TITLE --matter-why WHY)
+                       [--replaces ID[,ID]] [--store D]
+    doc-release.py matters [--all] [--json] [--store D]
     doc-release.py list [--repo R] [--path P] [--session S] [--all] [--json] [--store D]
     doc-release.py decisions <id> [--store D]
     doc-release.py apply <id> [--repo-dir DIR] [--matter M] [--all-edits] [--store D]
@@ -46,6 +48,16 @@ def _load_uc():
 
 
 UC = _load_uc()
+
+
+def _load_matters():
+    spec = importlib.util.spec_from_file_location("matters", HERE / "matters.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+MT = _load_matters()
 
 
 def git(repo, *args, env=None, check=True, data=None):
@@ -193,6 +205,16 @@ class ReleaseStore:
     def __init__(self, explicit=None):
         self.repo, self.path = self.find(explicit)
         git(self.repo, "fetch", "-q", "origin", "main")
+        # The matter store: .web-tools.json "matters" on main, else matters/
+        # beside the release folder.
+        r = git(self.repo, "show", "origin/main:.web-tools.json", check=False)
+        try:
+            declared = json.loads(r.stdout).get("matters") if r.returncode == 0 else None
+        except (ValueError, AttributeError):
+            declared = None
+        parent = os.path.dirname(self.path)
+        self.matters_path = (declared.strip("/") if isinstance(declared, str) and declared.strip("/")
+                             else (parent + "/" if parent else "") + "matters")
 
     @staticmethod
     def find(explicit=None):
@@ -279,26 +301,44 @@ class ReleaseStore:
                 pass
         return out
 
-    def releases(self, prefix=""):
-        r = git(self.repo, "archive", "--format=tar", "origin/main", f"{self.path}/", check=False)
+    def releases(self, prefix="", folder=None):
+        folder = folder or self.path
+        r = git(self.repo, "archive", "--format=tar", "origin/main", f"{folder}/", check=False)
         if r.returncode:
             return {}
         out = {}
         with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
             for m in tf.getmembers():
-                name = m.name[len(self.path) + 1:]
+                name = m.name[len(folder) + 1:]
                 if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(".json"):
                     out[name[:-5]] = tf.extractfile(m).read().decode("utf-8")
         return out
 
+    def matters(self):
+        """The matter store, id -> matter; a file that does not parse is skipped."""
+        out = {}
+        for mid, raw in self.releases(folder=self.matters_path).items():
+            try:
+                out[mid] = json.loads(raw)
+            except ValueError:
+                pass
+        return out
+
+    def matter_files(self, ms):
+        """{repo path: text} for matters to write, for write_many's `extra`."""
+        return {f"{self.matters_path}/{m['id']}.json": json.dumps(m, indent=2, ensure_ascii=False) + "\n" for m in ms}
+
     def write(self, name, text, msg, attempts=5):
         return self.write_many({name: text}, msg, attempts)[0]
 
-    def write_many(self, files, msg, attempts=5):
-        paths = [f"{self.path}/{name}" for name in files]
+    def write_many(self, files, msg, attempts=5, extra=None):
+        """Commit `files` (names in the release folder) and `extra` ({repo
+        path: text}) to main in one commit."""
+        extra = extra or {}
+        paths = [f"{self.path}/{name}" for name in files] + list(extra)
         blobs = [
             git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
-            for text in files.values()
+            for text in [*files.values(), *extra.values()]
         ]
         for _ in range(attempts):
             tip = git(self.repo, "rev-parse", "origin/main").stdout.decode().strip()
@@ -553,6 +593,10 @@ def cmd_review(argv):
 
 def cmd_hold(argv, store_dir):
     argv, replaces = UC.flag(argv, "--replaces")
+    argv, picked = UC.flag(argv, "--matter")
+    argv, new_title = UC.flag(argv, "--new-matter")
+    argv, new_why = UC.flag(argv, "--matter-why")
+    picked = [x.strip() for x in (picked or "").split(",") if x.strip()]
     replaces = [x.strip() for x in (replaces or "").split(",") if x.strip()]
     if len(argv) > 2:
         r = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
@@ -574,6 +618,15 @@ def cmd_hold(argv, store_dir):
 
     rid = f"{r['session']}-{r['slug']}"
     store = ReleaseStore(store_dir)
+    # Every held edit belongs to a matter (matters.py): name the matters
+    # before anything is written, so a refusal writes nothing.
+    try:
+        r, touched = MT.assign(r, store.matters(), picked, new_title, new_why, UC.stamp())
+    except ValueError as e:
+        sys.exit(f"doc-release: {e}")
+    errs = check(r) + [f"matter {mid}: {x}" for mid, m in touched.items() for x in MT.errors(m)]
+    if errs:
+        sys.exit("doc-release: " + "; ".join(errs))
     if r.get("inquiry_record"):
         m = re.fullmatch(UC.INQUIRY_RECORD, str(r["inquiry_record"]))
         rec = store.record(m.group(1)) if m else None
@@ -608,8 +661,20 @@ def cmd_hold(argv, store_dir):
     msg = f"doc release {rid}: " + ("updated" if prev else "held")
     if closing:
         msg += ", replacing " + ", ".join(n[:-5] for n in closing)
-    written = store.write_many({f"{rid}.json": json.dumps(r, indent=2, ensure_ascii=False) + "\n", **closing}, msg)[0]
+    # A matter left covering only closed releases by --replaces settles.
+    status_of = lambda i: "held" if i == rid else (json.loads(existing[i]).get("status") if i in existing else None)
+    replaced = set(replaces)
+    for mid, m in store.matters().items():
+        if mid not in touched and any(x.get("id") in replaced for x in m.get("releases") or []):
+            st = MT.settle(m, lambda i: "closed" if i in replaced else status_of(i))
+            if st != m.get("status"):
+                touched[mid] = {**m, "status": st, "updated": UC.stamp()}
+    msg += "; matter " + ", ".join(sorted(touched))
+    written = store.write_many({f"{rid}.json": json.dumps(r, indent=2, ensure_ascii=False) + "\n", **closing}, msg,
+                               extra=store.matter_files(touched.values()))[0]
     print(written)
+    for mid in touched:
+        print(f"Matter: {mid} ({touched[mid]['status']}): {touched[mid]['title']}")
     print(f"Docs view: {APP_DOCS}{rid}")
     t = target_key(r)
     if t and not t[1]:
@@ -744,11 +809,44 @@ def cmd_close(argv, store_dir):
     existing = store.read(f"{rid}.decisions.jsonl") or ""
     entry = {"answer": decision, "decision": decision, "note": note, "at": now, "file": r.get("file", "")}
     next_log = existing + ("" if not existing or existing.endswith("\n") else "\n") + json.dumps(entry, ensure_ascii=False) + "\n"
+    # Each matter covering the release settles: released or dropped once no
+    # release it covers is held.
+    statuses = {i: (json.loads(t).get("status") if t else None) for i, t in store.releases().items()}
+    statuses[rid] = status
+    settled = []
+    for m in store.matters().values():
+        if any(x.get("id") == rid for x in m.get("releases") or []):
+            st = MT.settle(m, statuses.get)
+            if st != m.get("status"):
+                settled.append({**m, "status": st, "updated": now})
     written = store.write_many(
         {f"{rid}.json": json.dumps(r, indent=2, ensure_ascii=False) + "\n", f"{rid}.decisions.jsonl": next_log},
         f"doc release {rid}: {status}, {decision}",
+        extra=store.matter_files(settled),
     )
     print(written[0])
+    for m in settled:
+        print(f"Matter: {m['id']} is now {m['status']}")
+
+
+def cmd_matters(argv, store_dir):
+    """The open matters, so a session joins one rather than starting a
+    duplicate: id, documents and edits covered, title, why."""
+    show_all = "--all" in argv
+    as_json = "--json" in argv
+    store = ReleaseStore(store_dir)
+    rows = [m for m in store.matters().values() if show_all or m.get("status") == "open"]
+    rows.sort(key=lambda m: m.get("updated", ""), reverse=True)
+    if as_json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return
+    if not rows:
+        print("doc-release: no open matter; start one with hold --new-matter TITLE --matter-why WHY")
+    for m in rows:
+        rels = m.get("releases") or []
+        n = sum(len(x["edits"]) if "edits" in x else 1 for x in rels)
+        mark = " drafted" if m.get("drafted") else ""
+        print(f"{m['id']} [{m.get('status')}{mark}, {len(rels)} doc(s), {n} edit(s)] {m.get('title')}\n    {m.get('why')}")
 
 
 def cmd_closure(argv, store_dir):
@@ -794,7 +892,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -815,6 +913,8 @@ def main(argv):
         return cmd_closure(argv, store_dir)
     if cmd == "patch":
         return cmd_patch(argv, store_dir)
+    if cmd == "matters":
+        return cmd_matters(argv, store_dir)
 
 
 if __name__ == "__main__":

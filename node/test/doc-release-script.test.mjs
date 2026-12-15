@@ -70,6 +70,9 @@ function sandbox() {
   return { box, store, storeDir, repo, run, passReport, done: () => rmSync(box, { recursive: true, force: true }) };
 }
 
+// Every hold names a matter; these tests start one each time.
+const M = ['--new-matter', 'Guide intro', '--matter-why', 'The guide opens with a vague sentence.'];
+
 test('draft, review, hold, list, duplicate guard with --replaces, apply and close on an edited doc', () => {
   const s = sandbox();
   try {
@@ -88,12 +91,12 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
     assert.equal(parsed.edits.length, 2);
 
     // Hold refuses before critic review is recorded.
-    const noReview = s.run(s.repo, ['hold', draft1, '--store', s.storeDir]);
+    const noReview = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
     assert.equal(noReview.status, 1);
     assert.match(noReview.stderr, /run peeves-critic/);
 
     s.passReport(draft1, guide);
-    const h1 = s.run(s.repo, ['hold', draft1, '--store', s.storeDir]);
+    const h1 = s.run(s.repo, ['hold', draft1, '--store', s.storeDir, ...M]);
     assert.equal(h1.status, 0, h1.stderr);
     assert.match(h1.stdout, /doc-releases\/abcd1234-guide-wording\.json/);
     assert.match(h1.stdout, /\?view=docs&item=abcd1234-guide-wording/);
@@ -110,11 +113,11 @@ test('draft, review, hold, list, duplicate guard with --replaces, apply and clos
       '--summary', 'Follow-up intro polish', '--why', 'Replace prior draft', '-o', draft2,
     ]).status, 0);
     s.passReport(draft2, guide);
-    const dup = s.run(s.repo, ['hold', draft2, '--store', s.storeDir]);
+    const dup = s.run(s.repo, ['hold', draft2, '--store', s.storeDir, ...M]);
     assert.equal(dup.status, 1);
     assert.match(dup.stderr, /abcd1234-guide-wording already holds acme\/widget:docs\/guide\.md/);
 
-    const h2 = s.run(s.repo, ['hold', draft2, '--replaces', 'abcd1234-guide-wording', '--store', s.storeDir]);
+    const h2 = s.run(s.repo, ['hold', draft2, '--replaces', 'abcd1234-guide-wording', '--store', s.storeDir, ...M]);
     assert.equal(h2.status, 0, h2.stderr);
 
     // Owner records decisions: edit 1 amended, edit 2 discarded.
@@ -179,7 +182,7 @@ test('draft --new holds full file content without base edits and apply recreates
     assert.equal(parsed.content, '# Brand New\n\nShort and clear.\n');
 
     s.passReport(draftPath, fresh);
-    assert.equal(s.run(s.repo, ['hold', draftPath, '--store', s.storeDir]).status, 0);
+    assert.equal(s.run(s.repo, ['hold', draftPath, '--store', s.storeDir, ...M]).status, 0);
 
     rmSync(fresh);
     const ap = s.run(s.repo, ['apply', '11223344-brand-new', '--repo-dir', s.repo, '--store', s.storeDir]);
