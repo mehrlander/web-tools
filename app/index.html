@@ -2521,6 +2521,17 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
          registry's notes store (lib/kits/findings.js), each linked to the
          branches, pull requests, tasks, snags and sessions it concerns. Its own
          component and lazy mount, like Tools and Calls. -->
+    <!-- The Code view: the code map (lib/alpineComponents/code-map.js) of the
+         source files, scripts and hooks, in Bands, Radial and Force forms,
+         from data/code-map/web-tools.json. The Map's Browser › Code tab opens
+         here. Its own component and lazy mount, like Tending. -->
+    <div x-show="view==='code'" data-pane="code" class="h-full overflow-y-auto">
+      <div class="mx-auto px-4 lg:px-6 pt-2 pb-8 lg:pt-4 !max-w-none">
+        <template x-if="codeSeen">
+          <div x-data="codeMap({ host: 'view' })"></div>
+        </template>
+      </div>
+    </div>
     <div x-show="view==='tending'" data-pane="tending" class="h-full overflow-y-auto">
       <div class="mx-auto px-4 lg:px-6 pt-4 pb-8 lg:pt-6 !max-w-none">
         <template x-if="tendingSeen">
@@ -3196,6 +3207,9 @@ function app(){ return {
   docsCount: 0,   // held documents; the Docs entry's badge
   userCallIndex: {},      // call id -> the call, from the badge's read
   tendingSeen: false,
+  // The Code view (lib/alpineComponents/code-map.js, host 'view'): the code map
+  // of source files, scripts and hooks. Mounted on the first visit and kept.
+  codeSeen: false,
   // The Program view (lib/alpineComponents/program.js): one declared program,
   // named by &program=, with its tab as &tab= and the area its Areas tab's
   // side panel is narrowed to as &area=. Held here because the URL is the
@@ -7135,6 +7149,9 @@ function app(){ return {
     // lines in Activity rather than the header. `tab` is the list (Open is the
     // default and stays out of the URL) and `item` the finding a link was
     // minted for, the same two keys the project row uses for its own.
+    // Code: the code map, a header stop. &form= and &family= are the
+    // component's own and survive on the address it writes.
+    { key: 'code', open(){ this.goCode(); } },
     { key: 'tending',
       open(u){ this.goTending({ tab: u.tab, item: u.item }); },
       stamp(p){
@@ -7478,6 +7495,9 @@ function app(){ return {
       if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'docs'); p.set('tab', 'held'); }
     }
     if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
+    // The Map's Code tab is the Code view's alias since 2026-12-14: its
+    // address opens the view, keeping &form= and &family=.
+    if (p.get('view') === 'map' && p.get('tab') === 'code') { p.set('view', 'code'); p.delete('tab'); }
     // The Map's Docs group (Growth, Policy, Themes, Glossary, Comments,
     // Categories) left for the Docs view on 2026-12-08, keeping its keys: the
     // same &tab= and the sub-addresses MAP_CTX_TAB gives each (growthrepo, h,
@@ -7861,7 +7881,7 @@ function app(){ return {
   // docs/app-routes.csv must pass this test, or its sidebar falls back to the
   // loaded repo's navigation (Calls and Docs did until 2026-12-11);
   // node/test/app-routes.test.mjs holds the two together.
-  get estateCtx(){ return this.isEstate || this.view === 'calls' || this.view === 'docs' || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'search' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries'; },
+  get estateCtx(){ return this.isEstate || this.view === 'calls' || this.view === 'docs' || this.view === 'map' || this.view === 'program' || this.view === 'tools' || this.view === 'search' || this.view === 'state' || this.view === 'app' || this.view === 'public' || this.view === 'here' || this.view === 'tending' || this.view === 'inquiries' || this.view === 'code'; },
   // Whether the pinned desktop sidebar has anything to show: always in a repo
   // (its views / pins / recents), and in the estate whenever it has repo-sourced
   // content — the Repos index or the app views (News). Both are token-gated, so
@@ -7955,6 +7975,7 @@ function app(){ return {
       // A program's page lights Map, where every program is listed beside
       // the others, though the page is a view of its own.
       { view: 'map', views: ['map', 'program'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
+      { view: 'code', icon: 'ph-tree-structure', label: 'Code', go: () => this.goCode() },
       // State: what the estate keeps derived, and how old each piece is. A
       // standing entry: the answer to "is what I am looking at current" has to be
       // reachable before you know you need it, which is the failure the four
@@ -8036,9 +8057,12 @@ function app(){ return {
   // and KEEPS the open tab, while a route call passes url.tab and the URL is
   // authoritative, so an absent one means the default. Anything unrecognized
   // falls back rather than leaving every section hidden.
+  goCode(){ this.codeSeen = true; this.view = 'code'; this.syncUrl(); },
   goMap(tab){
     // A section that left for the Docs view (DOCS_SECTIONS) opens there.
     if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
+    // The Map's Browser › Code tab is an alias of the Code view.
+    if (tab === 'code') return this.goCode();
     if (tab !== undefined) this.mapTab = MAP_ROUTES.includes(tab) ? tab : MAP_HOME;
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
   },
