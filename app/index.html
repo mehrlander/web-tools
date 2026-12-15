@@ -8005,14 +8005,17 @@ function app(){ return {
       // context sources, the invocations and the old Docs sections. The
       // address is ?view=context; ?view=docs still opens it (parseUrl).
       { view: 'docs', icon: 'ph-books', label: 'Context', badge: this.docsCount, go: () => this.goDocs() },
+      // Code beside Context and Content (owner, 2026-12-15): the three kinds of
+      // material side by side, with Map last.
+      { view: 'code', icon: 'ph-tree-structure', label: 'Code', go: () => this.goCode() },
+      // Content since 2026-12-14: the pages that are for the owner, filtered
+      // by kind (domain, operational, tool). ?view=tools still opens it.
+      { view: 'tools',    icon: 'ph-images-square', label: 'Content', go: () => this.goTools() },
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
       // One stop, named Stage, over the two things a surface is for, switched
       { view: 'stage',
         icon: 'ph-stack',        label: 'Stage',    go: () => this.goStage() },
-      // Content since 2026-12-14: the pages that are for the owner, filtered
-      // by kind (domain, operational, tool). ?view=tools still opens it.
-      { view: 'tools',    icon: 'ph-images-square', label: 'Content', go: () => this.goTools() },
       // Named for the thing, not the verb, so it sits with Repos and Stage
       // rather than beside them as an activity. It browses as much as it
       // searches now, and it is where every repo's files are read, so "Files"
@@ -8023,7 +8026,6 @@ function app(){ return {
       // A program's page lights Map, where every program is listed beside
       // the others, though the page is a view of its own.
       { view: 'map', views: ['map', 'program'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
-      { view: 'code', icon: 'ph-tree-structure', label: 'Code', go: () => this.goCode() },
       // State: what the estate keeps derived, and how old each piece is. A
       // standing entry: the answer to "is what I am looking at current" has to be
       // reachable before you know you need it, which is the failure the four
