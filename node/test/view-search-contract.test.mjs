@@ -52,7 +52,7 @@ const MAP = 'lib/alpineComponents/map.js';
 const mapTab = (tab) => ({ file: MAP, at: `<section x-show="mapTab==='${tab}'` });
 const REGION = {
   'view/sessions/list': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'list' && sessionNodes.length"`, box: ACTIVITY_BOX },
-  'view/branches': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && openBranches.length && branchTab !== 'table'"`, box: ACTIVITY_BOX },
+  'view/branches': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && openBranches.length && branchTab !== 'table' && !branchStrip"`, box: ACTIVITY_BOX },
   'view/writes': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-w-0" data-pane="writes"`, box: ACTIVITY_BOX },
   'view/chats': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-w-0" :class="tab==='chats'`, box: ACTIVITY_BOX },
   'view/sessions/local': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'local'"`, box: ACTIVITY_BOX },
