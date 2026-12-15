@@ -193,6 +193,10 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
   try {
     d._savedToken = () => 'tok';
     stubMerged(d);
+    // The fixtures carry fixed merge dates from 2026-12-01 on, and the search
+    // keeps what merged in the last MERGED_DAYS days, so the window reaches
+    // back to the oldest fixture from whatever day the test runs.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
     d.openFloor('new'); await tick(3);
     await d.loadPages(true); await tick(3);
     assert.equal(searched.length, 2, 'one search per repo the activity cache covers');
