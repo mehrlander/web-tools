@@ -141,7 +141,8 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
-      assert.match(p.className, /\bsnap-start\b/); assert.match(p.className, /\boverflow-y-auto\b/);
+      // Traffic clips instead: its view scrolls inside its own panes.
+      assert.match(p.className, /\bsnap-start\b/); assert.match(p.className, p.dataset.fabFloorPage === 'traffic' ? /\boverflow-hidden\b/ : /\boverflow-y-auto\b/);
       assert.match(p.className, /\bw-full\b/);
     }
     assert.equal(host.querySelector('[data-fab-front]'), null, 'Front\'s stacked scroll is gone');
@@ -486,6 +487,28 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     assert.equal(page.querySelector('[data-fab-floor-traffic-loading]').style.display, 'none', 'the loading line is put away');
     const view = page.querySelector('[data-fab-floor-traffic-view]');
     assert.equal(view.querySelector('.ph-arrows-down-up'), null, 'the view drops its own title line under the floor\'s pill');
+    // The page never scrolls at any panel height: it clips, the view takes
+    // its height, one pane shows and fills what is left, and every list
+    // scrolls inside a box that may shrink (min-h-0). jsdom has no layout,
+    // so this holds the class chain; traffic-floor-fit.mjs measures it.
+    const cls = (el) => el.className.split(/\s+/);
+    assert.ok(cls(page).includes('overflow-hidden') && !cls(page).some(c => /^overflow-y-(auto|scroll)$/.test(c)), 'the Traffic page clips instead of scrolling');
+    for (const c of ['flex-1', 'min-h-0']) assert.ok(cls(view).includes(c), 'the view fills the page: ' + c);
+    const root = view.firstElementChild;
+    for (const c of ['flex', 'flex-col', 'h-full', 'min-h-0']) assert.ok(cls(root).includes(c), 'the view\'s root is a bounded column: ' + c);
+    const panes = [...root.querySelectorAll(':scope > [data-pane]')];
+    assert.deepEqual(panes.map(p => p.dataset.pane), ['browser', 'counter', 'callers', 'tripwires', 'tab', 'stored'], 'one pane per tab');
+    for (const p of panes) for (const c of ['flex-1', 'min-h-0']) assert.ok(cls(p).includes(c), `the ${p.dataset.pane} pane fills the height left: ${c}`);
+    for (const el of root.querySelectorAll('[class*="overflow-y-auto"]')) assert.ok(cls(el).includes('min-h-0'), 'a scroller may shrink: ' + (el.dataset.part || el.dataset.scroll || el.className));
+    assert.equal(root.querySelector('[class*="max-h-["]'), null, 'no list is capped at a share of the window');
+    const shown = () => panes.filter(p => p.style.display !== 'none').map(p => p.dataset.pane);
+    const vd = window.Alpine.$data(view);
+    vd.setPane('browser');
+    await until(() => shown().join() === 'browser', 'one pane shows at a time');
+    view.querySelector('[data-pane-tab="callers"]').click();
+    await until(() => shown().join() === 'callers', 'a tab shows its pane');
+    assert.equal(window.localStorage.getItem('traffic:pane'), 'callers', 'the pane picked is remembered');
+    vd.setPane('browser'); window.localStorage.removeItem('traffic:pane');
     // The counter strip reads the store, not the network.
     assert.match(strip.textContent, /140 of 5,000 used · .* · last hour: 40 charged · 25 sent from this browser/);
     // The jobs, and the calls no job made, under the view that made them.
