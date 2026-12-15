@@ -486,9 +486,14 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     assert.equal(page.querySelector('[data-fab-floor-traffic-loading]').style.display, 'none', 'the loading line is put away');
     const view = page.querySelector('[data-fab-floor-traffic-view]');
     assert.equal(view.querySelector('.ph-arrows-down-up'), null, 'the view drops its own title line under the floor\'s pill');
-    // The counter strip reads the store, not the network.
-    assert.match(strip.textContent, /140 of 5,000 used · .* · last hour: 40 charged · 25 sent from this browser/);
-    // The jobs, and the calls no job made, under the view that made them.
+    // The page opens on Now: the budget and the counter strip read the
+    // store, not the network.
+    assert.match(view.querySelector('[data-budget]').textContent, /140 of 5,000/);
+    assert.match(strip.textContent, /40 charged · 25 sent from this browser/);
+    // This tab's pill: the jobs, and the calls no job made, under the view
+    // that made them.
+    view.querySelector('[data-traffic-pill="tab"]').click();
+    await until(() => view.querySelector('[data-part="list"]'), 'the This tab page');
     const items = () => [...view.querySelectorAll('[data-part="list"] [data-part="item"]')].map(b => b.querySelector('[data-part="title"]').textContent.trim());
     assert.deepEqual(items(), ['Sessions crawl', 'Page load', 'sessions'], 'a job row, the page load, then a view row');
     assert.match(view.querySelector('[data-part="detail"]').textContent, /3 calls/, 'every call is listed under the rows');

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en" data-theme="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic options</title>
+<link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<script>
+  // A lineup (docs/forms/README.md, "Display forms"): three ways to draw the
+  // floor panel's Traffic page (lib/alpineComponents/traffic-view.js), built
+  // 2026-12-15 from the idea board beside this file (traffic-ideas.json). Each
+  // option is drawn in a frame the floor panel's size over the same synthetic
+  // traffic, so the three compare on equal data; #v=a, #v=b or #v=c addresses
+  // one. Not app code: the data is made up here, and the panels stand in for
+  // kits/panel-tip.js.
+  const MIN = 60000, NOW = Date.now();
+  const seed = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+  // 96 quarter hours of this browser's calls, a burst in the last hour.
+  const LANE = Array.from({ length: 96 }, (_, i) => {
+    const t0 = NOW - (95 - i) * 15 * MIN, base = 60 + 40 * Math.sin(i / 15) + 30 * seed(i);
+    const calls = Math.round(i > 91 ? base * 4 : base);
+    return { t0, t1: t0 + 15 * MIN, calls, hidden: Math.round(calls * 0.4),
+      by: { 'views/sessions.js': Math.round(calls * (i > 91 ? 0.7 : 0.35)), 'kits/activity.js': Math.round(calls * 0.25), 'kits/traffic-log.js': Math.round(calls * 0.1) } };
+  });
+  // The same hour over the 7 days before, for the baseline.
+  const WEEK_MEAN = Math.round(LANE.reduce((s, b) => s + b.calls, 0) * 0.76);
+  // The account counter, a minute a bar over the last hour.
+  const COUNTER = Array.from({ length: 60 }, (_, i) => ({ t: NOW - (59 - i) * MIN, spent: Math.round(3 + 6 * seed(i + 7) + (i > 40 ? 6 : 0)), mine: Math.round(2 + 4 * seed(i + 3) + (i > 40 ? 5 : 0)) }));
+  const USED = 2260, LIMIT = 5000, RESET = NOW + 31 * MIN;
+  const CALLERS_HOUR = [['views/sessions.js', 244, 2], ['kits/activity.js', 61, 0], ['kits/traffic-log.js', 22, 0], ['(view program)', 12, 1], ['other', 9, 0]];
+  const CALLERS_DAY = [['views/sessions.js', 3890, 11], ['kits/activity.js', 2510, 3], ['kits/traffic-log.js', 1020, 0], ['kits/estate.js', 860, 4], ['(view program)', 512, 1], ['other', 3496, 9]];
+  const FLAGS = [{ t: NOW - 12 * MIN, kind: 'burst', detail: '96 calls in a minute against 22 a minute over the hour before; views/sessions.js 70' },
+                 { t: NOW - 3 * 3600000, kind: 'repeat', detail: 'Same address asked 12 times in a minute by kits/estate.js' }];
+  const STORED = { last: NOW - 2 * 3600000, calls: 9012, unstored: 412, files: 20, browsers: 3 };
+  const TAB = { calls: 999, jobs: 100, failed: 12, notFound: 31, since: NOW - 47 * MIN };
+
+  const fmtK = (n) => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+  const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const ago = (ms) => { const m = Math.round(ms / MIN); return m < 60 ? m + 'm' : Math.round(m / 60) + 'h'; };
+
+  function trafficLineup() {
+    const hourSpent = COUNTER.reduce((s, b) => s + b.spent, 0);
+    const dayCalls = LANE.reduce((s, b) => s + b.calls, 0);
+    // When the counter reaches its limit at the last hour's rate, if before reset.
+    const dryAt = NOW + (LIMIT - USED) / (hourSpent / 60) * MIN;
+    return {
+      OPTIONS: [
+        { v: 'a', mark: 'A', title: 'Answer pills over tabs' },
+        { v: 'b', mark: 'B', title: 'One timeline, panels on tap' },
+        { v: 'c', mark: 'C', title: 'Verdict checklist' },
+      ],
+      v: (/[#&]v=([abc])/.exec(location.hash) || [])[1] || 'a',
+      phone: false,
+      tab: 'now', range: 'hour',
+      tip: null, tipAt: { x: 0, y: 0 },
+      LANE, COUNTER, CALLERS_HOUR, CALLERS_DAY, FLAGS, STORED, TAB,
+      USED, LIMIT, RESET, hourSpent, dayCalls, WEEK_MEAN, dryAt,
+      fmtK, clock, ago, NOW,
+      pick(v) { this.v = v; this.tip = null; history.replaceState(null, '', '#v=' + v); },
+      laneMax() { return Math.max(...LANE.map(b => b.calls)); },
+      ctrMax() { return Math.max(...COUNTER.map(b => Math.max(b.spent, b.mine))); },
+      dayDelta() { return Math.round((dayCalls / WEEK_MEAN - 1) * 100); },
+      burning() { return dryAt < RESET; },
+      hourFlags() { return FLAGS.filter(f => NOW - f.t < 3600000); },
+      share(list, i) { return Math.round(list[i][1] / list.reduce((s, c) => s + c[1], 0) * 100); },
+      // A panel beside what was tapped, held inside the frame.
+      open(key, ev) {
+        if (this.tip === key) { this.tip = null; return; }
+        const f = this.$refs.frame.getBoundingClientRect(), r = ev.currentTarget.getBoundingClientRect();
+        const w = Math.min(300, f.width - 16);
+        this.tipAt = { x: Math.max(8, Math.min(f.width - w - 8, r.left - f.left + r.width / 2 - w / 2)), y: r.bottom - f.top + 6, w };
+        this.tip = key;
+      },
+      binOf(key) { return LANE[+String(key).split(':')[1]] || null; },
+    };
+  }
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+</head>
+<body class="min-h-dvh bg-base-200 text-base-content" x-data="trafficLineup()" @keydown.escape.window="tip = null">
+  <header class="sticky top-0 z-20 flex flex-wrap items-center gap-2 px-4 py-2 bg-base-100 border-b border-base-300">
+    <span class="font-semibold">Traffic page</span>
+    <div class="join" role="tablist" aria-label="Option">
+      <template x-for="o in OPTIONS" :key="o.v">
+        <button type="button" role="tab" class="btn btn-sm join-item cursor-pointer" :class="v === o.v && 'btn-primary'" :aria-selected="v === o.v" @click="pick(o.v)">
+          <span class="font-mono" x-text="o.mark"></span><span class="max-sm:hidden" x-text="o.title"></span>
+        </button>
+      </template>
+    </div>
+    <span class="font-mono text-xs text-base-content/60 sm:hidden" x-text="OPTIONS.find(o => o.v === v).title"></span>
+  </header>
+
+  <main class="p-4 flex justify-center">
+    <!-- The floor panel's footprint: its header bar, then the page, about
+         half a phone screen tall. -->
+    <section x-ref="frame" class="relative w-full rounded-box border border-base-300 bg-base-100 shadow-sm overflow-hidden" data-frame>
+      <div class="flex items-center gap-1.5 px-2 py-1 bg-[#1e3a8a] text-white font-mono text-xs">
+        <span>7:16 PM</span><span class="ml-2 opacity-70">New · Search · Branches · …</span><span class="ml-auto rounded-full bg-white text-[#1e3a8a] px-2">Traffic</span>
+      </div>
+      <div class="h-[26rem] overflow-y-auto overscroll-contain p-3 text-sm" @scroll="tip = null">
+
+        <!-- ═══ A · Answer pills over tabs ═══ -->
+        <div x-show="v === 'a'" class="grid gap-3" data-option="a">
+          <div class="flex gap-1 overflow-x-auto" role="tablist" aria-label="Question">
+            <button type="button" role="tab" class="btn btn-sm shrink-0 cursor-pointer gap-1.5" :class="tab === 'now' ? 'btn-active' : 'btn-ghost'" @click="tab = 'now'">
+              <span class="w-2 h-2 rounded-full" :class="burning() || hourFlags().length ? 'bg-warning' : 'bg-success'"></span>Now<span class="font-mono text-xs tabular-nums opacity-70" x-text="hourSpent + '/h'"></span>
+            </button>
+            <button type="button" role="tab" class="btn btn-sm shrink-0 cursor-pointer gap-1.5" :class="tab === 'day' ? 'btn-active' : 'btn-ghost'" @click="tab = 'day'">
+              <span class="w-2 h-2 rounded-full" :class="dayDelta() > 50 ? 'bg-warning' : 'bg-success'"></span>Day<span class="font-mono text-xs tabular-nums opacity-70" x-text="fmtK(dayCalls) + ' ' + (dayDelta() >= 0 ? '+' : '') + dayDelta() + '%'"></span>
+            </button>
+            <button type="button" role="tab" class="btn btn-sm shrink-0 cursor-pointer gap-1.5" :class="tab === 'stored' ? 'btn-active' : 'btn-ghost'" @click="tab = 'stored'">
+              <span class="w-2 h-2 rounded-full" :class="NOW - STORED.last > 86400000 ? 'bg-warning' : 'bg-success'"></span>Stored<span class="font-mono text-xs tabular-nums opacity-70" x-text="ago(NOW - STORED.last)"></span>
+            </button>
+            <button type="button" role="tab" class="btn btn-sm shrink-0 cursor-pointer gap-1.5" :class="tab === 'tab' ? 'btn-active' : 'btn-ghost'" @click="tab = 'tab'">
+              This tab<span class="font-mono text-xs tabular-nums opacity-70" x-text="TAB.calls"></span>
+            </button>
+          </div>
+
+          <template x-if="tab === 'now'">
+            <div class="grid gap-3">
+              <div class="grid gap-1">
+                <div class="flex items-baseline gap-2 flex-wrap font-mono text-xs tabular-nums">
+                  <span class="text-sm font-sans font-medium" x-text="USED.toLocaleString() + ' of ' + LIMIT.toLocaleString()"></span>
+                  <span class="text-base-content/60" x-text="'resets ' + clock(RESET)"></span>
+                  <span :class="burning() ? 'text-warning font-semibold' : 'text-base-content/60'" x-text="burning() ? 'at this rate, out at ' + clock(dryAt) : 'lasts past reset'"></span>
+                </div>
+                <div class="relative h-2 rounded-full bg-base-200 overflow-hidden">
+                  <div class="absolute inset-y-0 left-0 bg-warning" :style="'width:' + USED / LIMIT * 100 + '%'"></div>
+                  <div class="absolute inset-y-0 bg-warning/30" :style="'left:' + USED / LIMIT * 100 + '%;width:' + Math.min(100 - USED / LIMIT * 100, hourSpent * (RESET - NOW) / 3600000 / LIMIT * 100) + '%'"></div>
+                </div>
+              </div>
+              <div class="grid gap-1">
+                <div class="flex items-end gap-px h-12 border-b border-base-300">
+                  <template x-for="(b, i) in COUNTER" :key="i">
+                    <div class="flex-1 h-full flex items-end gap-px">
+                      <div class="flex-1 bg-warning rounded-t-[1px]" :style="'height:' + b.spent / ctrMax() * 100 + '%'"></div>
+                      <div class="flex-1 bg-info/60 rounded-t-[1px]" :style="'height:' + b.mine / ctrMax() * 100 + '%'"></div>
+                    </div>
+                  </template>
+                </div>
+                <div class="flex gap-3 font-mono text-xs text-base-content/60"><span class="flex items-center gap-1"><span class="w-2 h-2 bg-warning"></span>charged</span><span class="flex items-center gap-1"><span class="w-2 h-2 bg-info/60"></span>this browser</span><span class="ml-auto">last hour</span></div>
+              </div>
+              <div class="grid gap-1">
+                <template x-for="(c, i) in CALLERS_HOUR.slice(0, 3)" :key="c[0]">
+                  <button type="button" class="grid grid-cols-[minmax(0,1fr)_7rem_2.5rem] gap-2 items-center text-left hover:bg-base-200/60 rounded px-1 cursor-pointer" @click="open('caller:' + i, $event)">
+                    <span class="font-mono text-xs truncate" x-text="c[0]"></span>
+                    <span class="h-1.5 bg-primary/60 rounded-r" :style="'width:' + c[1] / CALLERS_HOUR[0][1] * 100 + '%'"></span>
+                    <span class="font-mono text-xs tabular-nums text-right" x-text="share(CALLERS_HOUR, i) + '%'"></span>
+                  </button>
+                </template>
+              </div>
+              <template x-for="f in hourFlags()" :key="f.t">
+                <div class="flex gap-2 items-baseline rounded-box bg-warning/10 px-2 py-1"><i class="ph ph-lightning text-warning"></i><span class="min-w-0" x-text="f.detail"></span><span class="ml-auto font-mono text-xs text-base-content/60" x-text="clock(f.t)"></span></div>
+              </template>
+            </div>
+          </template>
+
+          <template x-if="tab === 'day'">
+            <div class="grid gap-3">
+              <div class="flex items-baseline gap-2 font-mono text-xs tabular-nums flex-wrap">
+                <span class="text-sm font-sans font-medium" x-text="dayCalls.toLocaleString() + ' calls'"></span>
+                <span class="text-base-content/60" x-text="'7-day mean ' + WEEK_MEAN.toLocaleString()"></span>
+                <span x-text="(dayDelta() >= 0 ? '+' : '') + dayDelta() + '%'"></span>
+              </div>
+              <div class="relative flex items-end h-14 border-b border-base-300 cursor-pointer">
+                <div class="absolute inset-x-0 border-t border-dashed border-base-content/40 pointer-events-none" :style="'bottom:' + WEEK_MEAN / 96 / laneMax() * 100 + '%'"></div>
+                <template x-for="(b, i) in LANE" :key="i">
+                  <div class="flex-1 h-full pr-px flex flex-col justify-end" @click="open('bin:' + i, $event)">
+                    <div class="bg-primary/50" :style="'height:' + (b.calls - b.hidden) / laneMax() * 100 + '%'"></div>
+                    <div class="bg-primary" :style="'height:' + b.hidden / laneMax() * 100 + '%'"></div>
+                  </div>
+                </template>
+              </div>
+              <div class="flex justify-between font-mono text-xs text-base-content/60"><span>24h ago</span><span>- - mean of the 7 days before</span><span>now</span></div>
+              <div class="grid gap-1">
+                <template x-for="(c, i) in CALLERS_DAY.slice(0, 4)" :key="c[0]">
+                  <button type="button" class="grid grid-cols-[minmax(0,1fr)_7rem_3rem] gap-2 items-center text-left hover:bg-base-200/60 rounded px-1 cursor-pointer" @click="open('dcaller:' + i, $event)">
+                    <span class="font-mono text-xs truncate" x-text="c[0]"></span>
+                    <span class="h-1.5 bg-primary/60 rounded-r" :style="'width:' + c[1] / CALLERS_DAY[0][1] * 100 + '%'"></span>
+                    <span class="font-mono text-xs tabular-nums text-right" x-text="fmtK(c[1])"></span>
+                  </button>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <template x-if="tab === 'stored'">
+            <div class="grid gap-3">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="w-2 h-2 rounded-full bg-success"></span>
+                <span x-text="'Stored ' + ago(NOW - STORED.last) + ' ago'"></span>
+                <span class="font-mono text-xs text-base-content/60" x-text="STORED.unstored + ' calls since'"></span>
+                <button type="button" class="btn btn-sm ml-auto cursor-pointer"><i class="ph ph-cloud-arrow-up"></i>Store</button>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <template x-for="i in 6" :key="i"><button type="button" class="btn btn-xs btn-ghost border-base-300 font-mono font-normal cursor-pointer" x-text="clock(NOW - i * 8 * 3600000) + ' · b' + i % 3"></button></template>
+                <button type="button" class="btn btn-xs btn-ghost cursor-pointer">+14</button>
+              </div>
+            </div>
+          </template>
+
+          <template x-if="tab === 'tab'">
+            <div class="grid gap-1">
+              <div class="flex gap-2 font-mono text-xs flex-wrap"><span x-text="TAB.calls + ' calls since ' + clock(TAB.since)"></span><span class="text-error" x-text="TAB.failed + ' failed'"></span><span x-text="TAB.notFound + ' not found'"></span></div>
+              <template x-for="i in 5" :key="i"><div class="grid grid-cols-[1rem_minmax(0,1fr)_3rem] gap-2 border-t border-base-200 py-1"><i class="ph ph-check-circle text-base-content/40"></i><span x-text="['Poll sessions','Cache check','Activity crawl','Refresh','Poll sessions'][i - 1]"></span><span class="font-mono text-xs text-right" x-text="4 + i"></span></div></template>
+              <button type="button" class="font-mono text-xs text-base-content/60 text-left px-1 cursor-pointer">Show 95 more jobs</button>
+            </div>
+          </template>
+        </div>
+
+        <!-- ═══ B · One timeline, panels on tap ═══ -->
+        <div x-show="v === 'b'" class="grid gap-2" data-option="b">
+          <div class="flex items-baseline gap-2 flex-wrap font-mono text-xs tabular-nums">
+            <span class="text-sm font-sans font-medium" x-text="dayCalls.toLocaleString() + ' calls in 24h'"></span>
+            <span class="text-base-content/60" x-text="'counter ' + USED.toLocaleString() + '/' + LIMIT.toLocaleString() + ', resets ' + clock(RESET)"></span>
+            <span :class="burning() ? 'text-warning font-semibold' : 'text-base-content/60'" x-text="burning() ? 'out at ' + clock(dryAt) : ''"></span>
+          </div>
+          <div class="relative flex items-end h-40 border-b border-base-300 cursor-pointer">
+            <div class="absolute inset-x-0 border-t border-dashed border-base-content/40 pointer-events-none" :style="'bottom:' + WEEK_MEAN / 96 / laneMax() * 100 + '%'"></div>
+            <template x-for="(b, i) in LANE" :key="i">
+              <div class="relative flex-1 h-full pr-px flex flex-col justify-end" :class="tip === 'bin:' + i && 'bg-base-content/10'" @click="open('bin:' + i, $event)">
+                <div class="bg-primary/50" :style="'height:' + (b.calls - b.hidden) / laneMax() * 100 + '%'"></div>
+                <div class="bg-primary" :style="'height:' + b.hidden / laneMax() * 100 + '%'"></div>
+              </div>
+            </template>
+            <template x-for="f in FLAGS" :key="f.t">
+              <i class="ph-fill ph-flag absolute top-0 text-warning pointer-events-none" :style="'left:' + (1 - (NOW - f.t) / 86400000) * 100 + '%'"></i>
+            </template>
+          </div>
+          <div class="flex justify-between font-mono text-xs text-base-content/60"><span>24h ago</span><span>12h</span><span>now</span></div>
+          <div class="flex gap-3 font-mono text-xs text-base-content/60 flex-wrap">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 bg-primary"></span>hidden</span><span class="flex items-center gap-1"><span class="w-2 h-2 bg-primary/50"></span>in view</span>
+            <span>- - 7-day mean</span><span class="flex items-center gap-1"><i class="ph-fill ph-flag text-warning"></i>tripwire</span>
+            <span class="ml-auto" x-text="'stored ' + ago(NOW - STORED.last) + ' ago · ' + STORED.unstored + ' since'"></span>
+          </div>
+        </div>
+
+        <!-- ═══ C · Verdict checklist ═══ -->
+        <div x-show="v === 'c'" class="grid gap-1" data-option="c">
+          <button type="button" class="grid grid-cols-[1.5rem_minmax(0,1fr)_5rem] gap-2 items-center text-left rounded-box px-2 py-2 hover:bg-base-200/60 cursor-pointer" @click="open('v:now', $event)">
+            <i class="ph-fill text-lg" :class="burning() ? 'ph-warning-circle text-warning' : 'ph-check-circle text-success'"></i>
+            <span class="min-w-0"><span class="block font-medium">Now</span>
+            <span class="block min-w-0 text-base-content/70" x-text="hourSpent + ' charged in the hour, ' + share(CALLERS_HOUR, 0) + '% ' + CALLERS_HOUR[0][0] + (burning() ? ', out at ' + clock(dryAt) : '')"></span></span>
+            <span class="flex items-end gap-px h-5"><template x-for="(b, i) in COUNTER.slice(-20)" :key="i"><span class="flex-1 bg-warning" :style="'height:' + b.spent / ctrMax() * 100 + '%'"></span></template></span>
+          </button>
+          <button type="button" class="grid grid-cols-[1.5rem_minmax(0,1fr)_5rem] gap-2 items-center text-left rounded-box px-2 py-2 hover:bg-base-200/60 cursor-pointer border-t border-base-200" @click="open('v:day', $event)">
+            <i class="ph-fill text-lg" :class="dayDelta() > 50 ? 'ph-warning-circle text-warning' : 'ph-check-circle text-success'"></i>
+            <span class="min-w-0"><span class="block font-medium">Day</span>
+            <span class="block min-w-0 text-base-content/70" x-text="dayCalls.toLocaleString() + ' calls, ' + (dayDelta() >= 0 ? '+' : '') + dayDelta() + '% on the week, ' + FLAGS.length + ' flags'"></span></span>
+            <span class="flex items-end gap-px h-5"><template x-for="(b, i) in LANE.filter((_, k) => k % 4 === 0)" :key="i"><span class="flex-1 bg-primary/60" :style="'height:' + b.calls / laneMax() * 100 + '%'"></span></template></span>
+          </button>
+          <button type="button" class="grid grid-cols-[1.5rem_minmax(0,1fr)_5rem] gap-2 items-center text-left rounded-box px-2 py-2 hover:bg-base-200/60 cursor-pointer border-t border-base-200" @click="open('v:stored', $event)">
+            <i class="ph-fill ph-check-circle text-lg text-success"></i>
+            <span class="min-w-0"><span class="block font-medium">Stored</span>
+            <span class="block min-w-0 text-base-content/70" x-text="ago(NOW - STORED.last) + ' ago, ' + STORED.unstored + ' calls since'"></span></span>
+            <span class="btn btn-xs"><i class="ph ph-cloud-arrow-up"></i>Store</span>
+          </button>
+          <button type="button" class="grid grid-cols-[1.5rem_minmax(0,1fr)_5rem] gap-2 items-center text-left rounded-box px-2 py-2 hover:bg-base-200/60 cursor-pointer border-t border-base-200" @click="open('v:tab', $event)">
+            <i class="ph ph-browser text-lg text-base-content/50"></i>
+            <span class="min-w-0"><span class="block font-medium">This tab</span>
+            <span class="block min-w-0 text-base-content/70" x-text="TAB.calls + ' calls, ' + TAB.jobs + ' jobs, ' + TAB.failed + ' failed'"></span></span>
+            <span></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- The panel, standing in for kits/panel-tip.js: what was tapped, in
+           full, beside it. -->
+      <div x-show="tip" x-cloak class="absolute z-10 rounded-xl border border-base-300 bg-base-100 shadow-lg px-3 py-2 text-sm grid gap-1" :style="'left:' + tipAt.x + 'px;top:' + tipAt.y + 'px;width:' + tipAt.w + 'px'" data-panel>
+        <button type="button" class="btn btn-ghost btn-xs btn-square absolute right-1 top-1 cursor-pointer" aria-label="Close" @click="tip = null"><i class="ph ph-x"></i></button>
+        <template x-if="String(tip).startsWith('bin:')">
+          <div class="grid gap-1 pr-6">
+            <span class="font-medium" x-text="clock(binOf(tip).t0) + ' to ' + clock(binOf(tip).t1)"></span>
+            <span class="font-mono text-xs" x-text="binOf(tip).calls + ' calls · ' + binOf(tip).hidden + ' hidden'"></span>
+            <template x-for="[who, n] in Object.entries(binOf(tip).by)" :key="who"><div class="flex gap-2"><span class="font-mono text-xs truncate" x-text="who"></span><span class="ml-auto font-mono text-xs" x-text="n"></span></div></template>
+          </div>
+        </template>
+        <template x-if="String(tip).startsWith('caller:') || String(tip).startsWith('dcaller:')">
+          <div class="grid gap-1 pr-6">
+            <span class="font-mono text-xs font-medium" x-text="(String(tip).startsWith('d') ? CALLERS_DAY : CALLERS_HOUR)[+tip.split(':')[1]][0]"></span>
+            <span class="font-mono text-xs" x-text="(String(tip).startsWith('d') ? CALLERS_DAY : CALLERS_HOUR)[+tip.split(':')[1]][1] + ' calls · ' + (String(tip).startsWith('d') ? CALLERS_DAY : CALLERS_HOUR)[+tip.split(':')[1]][2] + ' failed'"></span>
+            <div class="flex items-end gap-px h-8"><template x-for="(b, i) in LANE.slice(-24)" :key="i"><span class="flex-1 bg-primary/60" :style="'height:' + b.by['views/sessions.js'] / laneMax() * 200 + '%'"></span></template></div>
+            <span class="font-mono text-xs text-base-content/60">last 6 hours, by quarter hour</span>
+          </div>
+        </template>
+        <template x-if="String(tip).startsWith('v:')">
+          <div class="grid gap-1 pr-6">
+            <template x-if="tip === 'v:now'"><div class="grid gap-1"><span class="font-mono text-xs" x-text="USED + ' of ' + LIMIT + ' · resets ' + clock(RESET)"></span><template x-for="(c, i) in CALLERS_HOUR.slice(0, 4)" :key="c[0]"><div class="flex gap-2"><span class="font-mono text-xs truncate" x-text="c[0]"></span><span class="ml-auto font-mono text-xs" x-text="c[1]"></span></div></template></div></template>
+            <template x-if="tip === 'v:day'"><div class="grid gap-1"><template x-for="f in FLAGS" :key="f.t"><span class="text-xs" x-text="clock(f.t) + ' · ' + f.detail"></span></template></div></template>
+            <template x-if="tip === 'v:stored'"><span class="font-mono text-xs" x-text="STORED.files + ' files from ' + STORED.browsers + ' browsers'"></span></template>
+            <template x-if="tip === 'v:tab'"><span class="font-mono text-xs" x-text="TAB.notFound + ' not found · since ' + clock(TAB.since)"></span></template>
+          </div>
+        </template>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
