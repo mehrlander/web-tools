@@ -2096,16 +2096,16 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 370,
-   "bytes": 19903,
+   "lines": 380,
+   "bytes": 20518,
    "tests": 2
   },
   {
    "path": "lib/kits/traffic-store.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 199,
-   "bytes": 11483,
+   "lines": 206,
+   "bytes": 11980,
    "tests": 1
   },
   {
