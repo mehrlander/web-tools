@@ -31,6 +31,8 @@
 // SHOT_LIVE_API=proxy answers the GitHub API reads cdn.mjs has no rule for
 // through the sandbox's agent proxy, which supplies credentials, so a private
 // read works headless (node/render/live-proxy.mjs; reads only, TLS checked).
+// It reads that credential's limit first and stops below LIVE_FLOOR (default
+// 1,000 remaining; node/render/live-budget.mjs).
 // cdn.mjs answers a sibling repository's reads from its checkout beside this
 // one, so a run that needs live web-tools-private data (the Sessions view's
 // store) also sets SHOT_SIBLINGS=none.
@@ -46,6 +48,7 @@ import { pathToFileURL } from 'node:url';
 import { launch } from './chromium.mjs';
 import { resolveCdn, typeFor } from './cdn.mjs';
 import { liveFetch } from './live-proxy.mjs';
+import { budgetGuard } from './live-budget.mjs';
 import { measure, findings, signals } from './measure.mjs';
 import { repoRoot } from '../repo-root.mjs';
 
@@ -141,6 +144,13 @@ const tally = { fulfill: 0, empty: 0, continue: 0 };
 const consoleLines = [];
 const errorLines = [];
 
+// A live run reads the agent proxy's credential first and refuses below the
+// floor; during the run the guard stops live reads below it (live-budget.mjs).
+const liveGuard = process.env.SHOT_LIVE_API === 'proxy' ? budgetGuard() : null;
+if (liveGuard) {
+  try { await liveGuard.start(); } catch (e) { console.error(e.message); process.exit(2); }
+}
+
 const browser = await launch({ args: ['--no-sandbox', '--ignore-certificate-errors'] });
 // `--touch` emulates a FINGER, not a narrow window: hasTouch flips the
 // `pointer: coarse` / `hover: none` media queries, which a width alone never
@@ -170,9 +180,9 @@ await page.route('**/*', route => {
   if (r.kind === 'continue' && process.env.SHOT_LIVE_API === 'proxy' && new URL(url).hostname === 'api.github.com') {
     const q = route.request();
     log.push(`live ${q.method()} ${new URL(url).pathname}`);
-    return liveFetch(q.method(), url, q.headers(), q.postData())
-      .then(({ refused, ...f }) => {
-        if (f.status >= 400) log.push(`live ${refused ? refused + ' as ' : ''}${f.status} ${new URL(url).pathname}`);
+    return liveFetch(q.method(), url, q.headers(), q.postData(), liveGuard)
+      .then(({ refused, budget, ...f }) => {
+        if (f.status >= 400) log.push(`live ${refused ? refused + ' as ' : budget ? 'budget ' : ''}${f.status} ${new URL(url).pathname}`);
         return route.fulfill(f);
       })
       .catch(e => { errorLines.push(`[live-proxy] ${url} ${e.message}`); return route.abort(); });

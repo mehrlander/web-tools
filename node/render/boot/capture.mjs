@@ -7,7 +7,8 @@
 // file answering /user/repos, which a cloud session's GitHub scope refuses),
 // BLOB_CACHE (folder keeping blob-by-sha reads across runs, so repeated captures
 // do not spend the account's hourly API limit; a cold capture is ~1,300 calls
-// without it, ~300 with it). Check the remaining limit between runs.
+// without it, ~300 with it). The run reads the proxy credential's limit first
+// and stops relaying below LIVE_FLOOR (default 1,000; ../live-budget.mjs).
 // VIEWS (a JSON file of [{key, to}]) records each view after the shell has
 // booted: once the pass's first load settles, it navigates in the same
 // document to each `to` in turn and writes <pass>/views/<key>/run.json with
@@ -22,6 +23,7 @@
 // network stack via the proxy.
 import { chromium, devices } from 'playwright';
 import { ProxyAgent, fetch } from 'undici';
+import { budgetGuard } from '../live-budget.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -29,6 +31,11 @@ const [label, url, vp = 'desktop', maxS = '60'] = process.argv.slice(2);
 const OUT = path.join(process.env.OUT || '.', label + '-' + vp);
 
 const agent = new ProxyAgent(process.env.HTTPS_PROXY);
+// The relayed reads spend the agent proxy's credential: read its limit first,
+// refuse below LIVE_FLOOR (default 1,000), and stop relaying below it mid-run
+// (node/render/live-budget.mjs).
+const guard = budgetGuard();
+try { await guard.start(); } catch (e) { console.error(e.message); process.exit(2); }
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', proxy: { server: process.env.HTTPS_PROXY } });
 const ctxOpts = vp === 'phone' ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } };
 // iPhone 13 descriptor is webkit-flavored; keep its viewport/UA/touch on chromium
@@ -161,8 +168,13 @@ await ctx.route(/^https?:\/\//, async (route) => {
     if (r.method() === 'GET' && !noCache) cache.set(key, { status: 200, headers: c, body, at: vnow(), maxAge: /no-cache/.test(c['cache-control'] || '') ? 0 : maxAgeOf(c['cache-control']) });
     return finish(200, { ...c }, body, 'net');
   }
+  if (isGh && guard.tripped) {
+    rec.status = 0; rec.budget = true; rec.end = now(); inflight--;
+    return route.abort('failed').catch(() => {});
+  }
   try {
     const res = await fetch(u, { method: r.method(), headers: h, body: r.postDataBuffer() || undefined, dispatcher: agent, redirect: 'manual' });
+    if (isGh) guard.note(res.headers);
     let body = Buffer.from(await res.arrayBuffer());
     rec.bytes = body.length;
     let status = res.status;
