@@ -262,7 +262,7 @@
    "family": "alpineComponents/fab",
    "lines": 14515,
    "bytes": 911258,
-   "tests": 48,
+   "tests": 49,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -1020,8 +1020,8 @@
    "path": "lib/kits/content-index.js",
    "layer": "kit",
    "family": "kits/content-*",
-   "lines": 357,
-   "bytes": 19432,
+   "lines": 382,
+   "bytes": 21182,
    "tests": 3,
    "reads": [
     "state/content-index.json"
@@ -2789,7 +2789,7 @@
    "layer": "script",
    "family": "scripts:node",
    "lines": 112,
-   "bytes": 6435,
+   "bytes": 6450,
    "tests": 0,
    "invocation": "argv"
   },
