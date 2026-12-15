@@ -1431,3 +1431,41 @@ test('a hidden tab reads nothing for the page until it is shown, and then reads 
     assert.ok(asked.slice(before).some(a => String(a.file).startsWith('commits?')), 'the watched paths are read once shown');
   } finally { delete window.document.hidden; }
 });
+
+// Each read the page starts runs as a job (gh-boot.js, the job ledger). A
+// loader checks its guards before it opens one, since the page's effect
+// re-runs on every write. The ledger's credit by stack is not checked here:
+// jsdom runs the component in a realm of its own, and V8's async frames do
+// not cross into it, so view-jobs.test.mjs checks that half in Node's realm.
+test('the page\'s reads run as named jobs, a guarded loader opens none, and no read runs outside a job', async () => {
+  const p = data.page;
+  assert.ok(p, 'a program is open');
+  await settled();
+  const jobs = [], outside = [];
+  let running = 0;
+  window.__job = (name, opts, fn) => {
+    jobs.push({ name, cause: opts.cause });
+    running++;
+    return (async () => { try { return await fn(); } finally { running--; } })();
+  };
+  const origGet = window.GH.prototype.get, origReq = window.GH.prototype.req;
+  window.GH.prototype.get = function (file, opts) { if (!running) outside.push(file); return origGet.call(this, file, opts); };
+  window.GH.prototype.req = function (url, init) { if (!running) outside.push(url); return origReq.call(this, url, init); };
+  try {
+    data.loadPage(p);
+    await tick(3);
+    assert.deepEqual(jobs, [], 'every loader already holds its page: no job opens');
+    data.loadPage(p, true);
+    await settled();
+    const names = jobs.map(j => j.name);
+    for (const want of ['Program: charter', 'Program: path history', 'Program: notes', 'Program: progress', 'Program: measures'])
+      assert.ok(names.includes(want), want + ' runs as a job');
+    assert.ok(names.some(n => n.startsWith('Program: registry ')), 'a panel\'s registry runs as a job');
+    assert.ok(jobs.every(j => j.cause === 'tap'), 'a forced read is a tap');
+    assert.deepEqual(outside, [], 'no read runs while no job does');
+  } finally {
+    delete window.__job;
+    window.GH.prototype.get = origGet;
+    window.GH.prototype.req = origReq;
+  }
+});
