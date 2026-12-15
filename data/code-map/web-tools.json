@@ -261,7 +261,7 @@
    "layer": "component",
    "family": "alpineComponents/fab",
    "lines": 14547,
-   "bytes": 914528,
+   "bytes": 914530,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -731,8 +731,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1329,
-   "bytes": 88269,
+   "lines": 1364,
+   "bytes": 91933,
    "tests": 1
   },
   {
