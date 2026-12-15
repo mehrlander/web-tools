@@ -245,8 +245,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 13298,
-   "bytes": 853593,
+   "lines": 12370,
+   "bytes": 792612,
    "tests": 49,
    "reads": [
     "docs/assistant-branches.csv",
@@ -630,6 +630,14 @@
    "lines": 674,
    "bytes": 40731,
    "tests": 5
+  },
+  {
+   "path": "lib/alpineComponents/repos-view.js",
+   "layer": "component",
+   "family": "alpineComponents/repos-view",
+   "lines": 1032,
+   "bytes": 65326,
+   "tests": 9
   },
   {
    "path": "lib/alpineComponents/search-view.js",
@@ -4514,6 +4522,16 @@
    "head": "lib/alpineComponents/repo-menu.js"
   },
   {
+   "key": "alpineComponents/repos-view",
+   "title": "repos-view",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/repos-view.js"
+   ],
+   "head": "lib/alpineComponents/repos-view.js"
+  },
+  {
    "key": "alpineComponents/search-view",
    "title": "search-view",
    "kind": "household",
@@ -6025,6 +6043,11 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
+   "to": "lib/alpineComponents/repos-view.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/session-brief.js",
    "kind": "mounts"
   },
@@ -6052,11 +6075,6 @@
    "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/token-usage.js",
    "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
-   "to": "lib/gh-store.js",
-   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/estate.js",
@@ -6901,6 +6919,11 @@
   {
    "from": "lib/alpineComponents/repo.js",
    "to": "lib/kits/title-tip.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/repos-view.js",
+   "to": "lib/gh-store.js",
    "kind": "loads"
   },
   {
@@ -9281,7 +9304,7 @@
   {
    "key": "repos",
    "files": [
-    "lib/alpineComponents/estate.js",
+    "lib/alpineComponents/repos-view.js",
     "lib/kits/portable-align.js",
     "lib/kits/repo-config-cache.js"
    ]

@@ -74,7 +74,7 @@ export default async function (page) {
       return origLs.call(this, path);
     };
 
-    window.__app.goEstate();
+    window.__app.goRepos();
     const host = [...document.querySelectorAll('[x-data]')]
       .find(el => (el.getAttribute('x-data') || '').includes('estate('));
     if (!host) return 'no estate host';
@@ -98,7 +98,7 @@ export default async function (page) {
   // puts on the chip and on its own name.
   await page.evaluate((fork) => {
     const host = [...document.querySelectorAll('[x-data]')]
-      .find(el => (el.getAttribute('x-data') || '').includes('estate('));
+      .find(el => (el.getAttribute('x-data') || '').includes('reposView('));
     window.Alpine.$data(host).skillsOpen = fork ? 'mehrlander/wa-bills' : 'mehrlander/home';
   }, !!process.env.SKILLS_FORK);
   await page.waitForTimeout(400);

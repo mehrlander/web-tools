@@ -393,7 +393,10 @@ test('both project lists hang off the same rule, and the card carries neither li
   // me?", which a list that reads the same every day cannot help answer. Both
   // are one sidebar tap away. Asserted as an absence so a later change has to
   // be deliberate about putting them back.
-  const estate = readFileSync(path.join(repoRoot, 'lib/alpineComponents/estate.js'), 'utf8');
+  // The card is drawn by repos-view.js and its entry is built in estate.js
+  // (entryFor), so the check reads both.
+  const estate = ['lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js']
+    .map(f => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
   assert.doesNotMatch(estate, /face\(e\)\.projects/,
     'the estate card renders projects again');
   assert.doesNotMatch(estate, /face\(e\)\.pins/,
