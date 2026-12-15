@@ -44,7 +44,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 11943,
-   "bytes": 718421,
+   "bytes": 718453,
    "tests": 98,
    "reads": [
     "docs/README.md",
@@ -260,9 +260,9 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14547,
-   "bytes": 914528,
-   "tests": 48,
+   "lines": 14811,
+   "bytes": 931194,
+   "tests": 49,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -294,6 +294,17 @@
    "lines": 1851,
    "bytes": 108182,
    "tests": 11
+  },
+  {
+   "path": "lib/alpineComponents/floor-anatomy.js",
+   "layer": "component",
+   "family": "alpineComponents/floor-anatomy",
+   "lines": 205,
+   "bytes": 11986,
+   "tests": 0,
+   "reads": [
+    "docs/floor-anatomy.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/held-doc.js",
@@ -409,8 +420,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19427,
-   "bytes": 1341477,
+   "lines": 19439,
+   "bytes": 1342537,
    "tests": 32,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -463,6 +474,7 @@
     "docs/fab.md",
     "docs/favicons/README.md",
     "docs/figures.csv",
+    "docs/floor-anatomy.csv",
     "docs/forms/README.md",
     "docs/glossary/README.md",
     "docs/glossary/senses.csv",
@@ -1748,7 +1760,7 @@
    "layer": "kit",
    "family": "alpineComponents/fab",
    "lines": 489,
-   "bytes": 28051,
+   "bytes": 28065,
    "tests": 7
   },
   {
@@ -2569,6 +2581,15 @@
    "invocation": "npm:docs-readme"
   },
   {
+   "path": "node/build/floor-anatomy.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 76,
+   "bytes": 3820,
+   "tests": 1,
+   "invocation": "npm:floor-anatomy"
+  },
+  {
    "path": "node/build/graph.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -2862,7 +2883,7 @@
    "family": "scripts:node",
    "lines": 22,
    "bytes": 1303,
-   "tests": 8,
+   "tests": 9,
    "invocation": "imported"
   },
   {
@@ -3042,7 +3063,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 262,
+   "tests": 263,
    "invocation": "imported"
   },
   {
@@ -4270,6 +4291,16 @@
    "head": "lib/alpineComponents/file-review.js"
   },
   {
+   "key": "alpineComponents/floor-anatomy",
+   "title": "floor-anatomy",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/floor-anatomy.js"
+   ],
+   "head": "lib/alpineComponents/floor-anatomy.js"
+  },
+  {
    "key": "alpineComponents/held-doc",
    "title": "held-doc",
    "kind": "household",
@@ -5203,6 +5234,7 @@
     "node/build/console-suite.mjs",
     "node/build/docs-reach.mjs",
     "node/build/docs-readme.mjs",
+    "node/build/floor-anatomy.mjs",
     "node/build/graph.mjs",
     "node/build/graphql-schema.mjs",
     "node/build/kit-shim.mjs",
@@ -6439,6 +6471,16 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/floor-anatomy.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-anatomy.js",
+   "to": "lib/kits/diagram.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/held-doc.js",
    "to": "lib/alpineComponents/user-call-form.js",
    "kind": "loads"
@@ -6671,6 +6713,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/code-map.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/floor-anatomy.js",
    "kind": "mounts"
   },
   {
@@ -8355,6 +8402,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/floor-anatomy.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/kits-index.mjs",
    "kind": "calls"
   },
@@ -8495,6 +8547,16 @@
   },
   {
    "from": "node/build/docs-readme.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/floor-anatomy.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/floor-anatomy.mjs",
    "to": "node/repo-root.mjs",
    "kind": "calls"
   },
@@ -9368,7 +9430,9 @@
     "docs/environment/lifetimes.json",
     "lib/alpineComponents/local-work.js",
     "lib/kits/local-work.js",
-    "desktop/worker/local_activity.py"
+    "desktop/worker/local_activity.py",
+    "docs/floor-anatomy.csv",
+    "lib/alpineComponents/floor-anatomy.js"
    ]
   },
   {

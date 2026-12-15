@@ -453,3 +453,15 @@ figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or
 apps,name,recorded,,value,column,yes,,,value,"the app's name, as the switcher's row shows it"
 apps,mark,recorded,,value,column,yes,,,locator,"the app's mark, an SVG path in this repository, which the switcher draws from the deployed site"
 apps,address,recorded,,value,column,yes,,,locator,"the absolute address of the app's home, which the switcher's row opens"
+floor-anatomy,label,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the tab's name on the floor panel's strip, from FLOOR_VIEWS"
+floor-anatomy,template,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the constant in lib/alpineComponents/fab.js that holds the tab's markup, or inline where the page holds it directly"
+floor-anatomy,pattern,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook Body pattern the tab's template is closest to
+floor-anatomy,departs,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,how the tab departs from its Body pattern; blank where it does not
+floor-anatomy,loaders,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the component methods in fab.js that read the tab's data, `;`-joined"
+floor-anatomy,kind,computed,node/build/floor-anatomy.mjs,value,column,yes,file;endpoint;context;derived,,label,"what the field's binding is: a file in a repository, a GitHub endpoint, the page in front of the reader, or another field it is derived from"
+floor-anatomy,from,computed,node/build/floor-anatomy.mjs,value,column,yes,,,locator,"the binding's source: repo:path for a file, the method and path for an endpoint, the context value, or the field a derived value is computed from"
+floor-anatomy,key,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,the JSON key path read within a file source; blank where the field reads the whole source or is derived
+floor-anatomy,note,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,"a remark the declaration makes on the field, such as a source not written yet; blank where none"
+floor-anatomy,tab,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the floor tab's key in FLOOR_VIEWS, which openFloor takes"
+floor-anatomy,part,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook part that shows the field (data/ui-units/parts.csv names)
+floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,one value the reader sees in the part
