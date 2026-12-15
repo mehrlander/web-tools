@@ -92,9 +92,9 @@
    "path": "lib/alpineComponents/chats-view.js",
    "layer": "component",
    "family": "alpineComponents/chats-view",
-   "lines": 425,
-   "bytes": 25925,
-   "tests": 3
+   "lines": 430,
+   "bytes": 26326,
+   "tests": 4
   },
   {
    "path": "lib/alpineComponents/cm-editor.js",
@@ -260,9 +260,9 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14515,
-   "bytes": 911258,
-   "tests": 48,
+   "lines": 14512,
+   "bytes": 911033,
+   "tests": 49,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -378,9 +378,9 @@
    "path": "lib/alpineComponents/local-work.js",
    "layer": "component",
    "family": "alpineComponents/local-work",
-   "lines": 183,
-   "bytes": 17893,
-   "tests": 4,
+   "lines": 190,
+   "bytes": 18439,
+   "tests": 5,
    "reads": [
     "state/local-work.json"
    ]
@@ -552,17 +552,17 @@
    "path": "lib/alpineComponents/powershell-outpost-view.js",
    "layer": "component",
    "family": "alpineComponents/powershell-outpost-view",
-   "lines": 2494,
-   "bytes": 183979,
-   "tests": 1
+   "lines": 2499,
+   "bytes": 184363,
+   "tests": 2
   },
   {
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3609,
-   "bytes": 257954,
-   "tests": 7,
+   "lines": 3614,
+   "bytes": 258355,
+   "tests": 8,
    "reads": [
     "lists/finds.json",
     "progress/index.json"
@@ -635,9 +635,9 @@
    "path": "lib/alpineComponents/search-view.js",
    "layer": "component",
    "family": "alpineComponents/search-view",
-   "lines": 2181,
-   "bytes": 133312,
-   "tests": 4,
+   "lines": 2187,
+   "bytes": 133768,
+   "tests": 5,
    "reads": [
     "lists/finds.json"
    ]
@@ -673,17 +673,17 @@
    "path": "lib/alpineComponents/stage.js",
    "layer": "component",
    "family": "alpineComponents/stage",
-   "lines": 6205,
-   "bytes": 357583,
-   "tests": 10
+   "lines": 6212,
+   "bytes": 358152,
+   "tests": 11
   },
   {
    "path": "lib/alpineComponents/state-view.js",
    "layer": "component",
    "family": "alpineComponents/state-view",
-   "lines": 2908,
-   "bytes": 177089,
-   "tests": 9,
+   "lines": 2906,
+   "bytes": 177004,
+   "tests": 10,
    "reads": [
     "docs/app-routes.csv",
     "state/calls.json"
@@ -704,17 +704,17 @@
    "path": "lib/alpineComponents/tending.js",
    "layer": "component",
    "family": "alpineComponents/tending",
-   "lines": 260,
-   "bytes": 16549,
-   "tests": 2
+   "lines": 267,
+   "bytes": 16954,
+   "tests": 3
   },
   {
    "path": "lib/alpineComponents/token-usage.js",
    "layer": "component",
    "family": "alpineComponents/token-usage",
-   "lines": 846,
-   "bytes": 54330,
-   "tests": 1
+   "lines": 851,
+   "bytes": 54728,
+   "tests": 2
   },
   {
    "path": "lib/alpineComponents/tools.js",
@@ -1446,7 +1446,7 @@
    "family": "alpineComponents/local-work",
    "lines": 124,
    "bytes": 7299,
-   "tests": 4
+   "tests": 5
   },
   {
    "path": "lib/kits/look.js",
