@@ -381,3 +381,71 @@ test('a link drag carries the launcher to the centre and back', async () => {
     assert.deepEqual([c.x, c.y], at0, 'the resting place itself never moved');
   } finally { host.remove(); }
 });
+
+// RECEPTION OFF THE APP (inquiries/drop-reception-ty6mwn.md, question 5 (A)):
+// with no window.__app the launcher announces a link drag for itself, from
+// this document and from a same-origin frame, and takes a drop on its own
+// targets; with an app present it stands aside. The browser run with
+// toss-render is node/test/fab-drop-reception.mjs.
+const linkDrag = (type, uri) => {
+  const e = new window.Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(e, 'dataTransfer', { value: { types: ['text/uri-list', 'text/plain'], getData: (t) => t === 'text/uri-list' || t === 'text/plain' ? uri : '' } });
+  return e;
+};
+const mountOff = async () => {
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/toss-render.html"></div>';
+  doc.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  await new Promise(r => setTimeout(r, 5));
+  return { host, c: Alpine.$data(host.querySelector('[data-fab-wrap]')), launcher: () => host.querySelector('[role="button"][aria-label]') };
+};
+
+test('off the app, a link drag over the page or a same-origin frame lights the launcher', async () => {
+  const { host, c, launcher } = await mountOff();
+  const frame = doc.createElement('iframe');
+  doc.body.appendChild(frame);
+  await tick(2);
+  try {
+    assert.ok(c._recv, 'this launcher receives');
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
+    await tick(2);
+    assert.equal(launcher().getAttribute('data-link-drop'), 'lit');
+    c._recvEnd(); await tick(2);
+    assert.equal(launcher().getAttribute('data-link-drop'), null);
+    c._recvFrames(doc);
+    const fd = frame.contentWindow.document;
+    fd.body.dispatchEvent(linkDrag('dragover', 'https://example.com/b'));
+    await tick(2);
+    assert.equal(launcher().getAttribute('data-link-drop'), 'lit', 'a drag inside the frame lights the launcher above it');
+    const e = linkDrag('drop', 'https://example.com/b');
+    fd.body.dispatchEvent(e);
+    await tick(2);
+    assert.equal(e.defaultPrevented, false, 'a drop on the framed page stays the page\'s');
+    assert.equal(launcher().getAttribute('data-link-drop'), null);
+  } finally { frame.remove(); host.remove(); await tick(2); }
+});
+
+test('off the app, a drop on an ear is taken by the launcher; in the app it stands aside', async () => {
+  const { host, c } = await mountOff();
+  const went = [];
+  c._recvGo = (href) => went.push(href);
+  try {
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
+    await until(() => !!host.querySelector('[data-fab-drop="stage"]'));
+    const stage = host.querySelector('[data-fab-drop="stage"]');
+    const drop = linkDrag('drop', 'https://example.com/a');
+    stage.dispatchEvent(drop);
+    assert.equal(drop.defaultPrevented, true);
+    await until(() => went.length === 1);
+    assert.equal(went[0], 'https://mehrlander.github.io/web-tools/app/#take=' + encodeURIComponent('https://example.com/a'));
+    const off = linkDrag('drop', 'https://example.com/a');
+    doc.body.dispatchEvent(off);
+    assert.equal(off.defaultPrevented, false, 'off the launcher the page keeps its default');
+    window.__app = {};
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
+    await tick(2);
+    assert.equal(c.linkDrop, false, 'with the app present the launcher announces nothing');
+  } finally { delete window.__app; host.remove(); await tick(2); }
+});

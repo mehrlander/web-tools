@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11888,
-   "bytes": 714607,
+   "lines": 11906,
+   "bytes": 715640,
    "tests": 97,
    "reads": [
     "docs/README.md",
@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14262,
-   "bytes": 899694,
+   "lines": 14479,
+   "bytes": 911491,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -6235,6 +6235,11 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/land.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/link-route.js",
    "kind": "loads"
   },
   {
