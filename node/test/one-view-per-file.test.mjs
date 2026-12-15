@@ -5,7 +5,8 @@
 // shared `this` (estate.js held five), so a change to one view could reach
 // state another view depended on. The inquiry one-view-per-file-exc9kl in
 // web-tools-private (inquiries/) splits them along the sitemap, starting with
-// the Lists view (lists-view.js, 2026-12-10).
+// the Lists view (lists-view.js, 2026-12-10), then Chats (chats-view.js,
+// 2026-12-14).
 //
 // The rule, read off the `files` column for files under lib/alpineComponents/:
 // - EMBEDDED lists pieces that several views embed, such as the file viewer.
@@ -40,7 +41,7 @@ const SETS = {
 };
 
 const REMAINDER = {
-  'lib/alpineComponents/estate.js': ['repos', 'branches', 'sessions', 'chats'],
+  'lib/alpineComponents/estate.js': ['repos', 'branches', 'sessions'],
 };
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8'));
