@@ -107,7 +107,7 @@ function project() {
 // A doc release is held with the critic's runs on it, so each draft here carries one passing run.
 const PASS = { verdict: 'pass', trips: [], clear: ['P01'], candidates: [], preexisting: [],
   report: '**Trips** (added or changed text)\nNone.\n\n**Clear**\nP01.\n\n**Candidates**\n- None worth proposing.\n\nVerdict: PASS' };
-const add = (p, call) => spawnSync('python3', ['-B', RELEASE_SCRIPT, 'hold', '--store', path.join(p.store, 'doc-releases')],
+const add = (p, call) => spawnSync('python3', ['-B', RELEASE_SCRIPT, 'hold', '--store', path.join(p.store, 'doc-releases'), '--new-matter', 'Useful sweep', '--matter-why', 'The test holds a list release.'],
   { env: { ...ENV, CLAUDE_PROJECT_DIR: p.dir }, encoding: 'utf8', input: JSON.stringify({ summary: call.brief || call.question, review: { runs: [PASS] }, ...call }) });
 
 test("hold files a list release only when each edit's entry is in the list at the base, as its from reads", () => {
