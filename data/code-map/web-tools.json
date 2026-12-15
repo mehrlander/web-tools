@@ -37,8 +37,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11829,
-   "bytes": 710842,
+   "lines": 11832,
+   "bytes": 711100,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -358,11 +358,18 @@
    ]
   },
   {
+   "path": "lib/alpineComponents/map-repos.js",
+   "layer": "component",
+   "family": "alpineComponents/map-repos",
+   "lines": 207,
+   "bytes": 11364
+  },
+  {
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19652,
-   "bytes": 1354373,
+   "lines": 19663,
+   "bytes": 1354958,
    "reads": [
     "data/checks-reading/explanations.csv",
     "data/code-map/web-tools.json",
@@ -636,8 +643,8 @@
    "path": "lib/alpineComponents/tools.js",
    "layer": "component",
    "family": "alpineComponents/tools",
-   "lines": 287,
-   "bytes": 16247,
+   "lines": 340,
+   "bytes": 20446,
    "reads": [
     "docs/tools.csv"
    ]
@@ -2358,6 +2365,16 @@
     "lib/kits/git-attributes.js"
    ],
    "head": "lib/alpineComponents/map.js"
+  },
+  {
+   "key": "alpineComponents/map-repos",
+   "title": "map-repos",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/map-repos.js"
+   ],
+   "head": "lib/alpineComponents/map-repos.js"
   },
   {
    "key": "alpineComponents/mention",
@@ -4296,6 +4313,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/local-work.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/map-repos.js",
    "kind": "mounts"
   },
   {
