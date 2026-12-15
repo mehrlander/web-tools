@@ -118,8 +118,7 @@ test('the story: a kind tile and word for what was found, the ask as a quote, up
   assert.equal(r.querySelector('[data-part="more"]').textContent, '+1');
   assert.equal(r.querySelector('[data-part="seat"]').textContent.trim(), 'Search');
   assert.match(r.querySelector('[data-part="day"]').textContent, /^Dec \d+$/);
-  assert.match(r.querySelector('[data-part="found"]').textContent, /Landed/);
-  assert.ok(row('f-mid').querySelector('[data-part="found"]').className.includes('text-amber-600'));
+  assert.equal(r.querySelector('[data-part="found"]'), null, 'where the answer stood is no longer drawn (the owner, 2026-12-15)');
   // A find whose only hit is a session is a session; one with only a note
   // has its hits read back out of the note's links.
   assert.equal(row('f-mid').querySelector('[data-part="kind"]').textContent, 'Session');
@@ -147,7 +146,7 @@ test("the cue opens the find's panel pinned, every hit a link out, the ask in fu
   assert.ok(hits[0].querySelector('[data-part="lead"]').className.includes('font-mono'));
   assert.match(hits[3].textContent, /🖋️/);
   assert.equal(tip.querySelector('[data-part="ask"]').textContent, 'Which session was working on drag and drop of links?');
-  assert.match(tip.querySelector('[data-part="found"]').textContent, /Landed/);
+  assert.equal(tip.querySelector('[data-part="found"]'), null);
   assert.equal(tip.querySelector('[data-part="asked-in"]').getAttribute('href'), SESSION + 'a5dce315');
   row('f-new').querySelector('[data-find-cue]').click();
   await until(() => data.findTip === null, 'a second tap closes it');

@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14547,
-   "bytes": 914530,
+   "lines": 14515,
+   "bytes": 911258,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -561,7 +561,7 @@
    "layer": "component",
    "family": "alpineComponents/program",
    "lines": 3609,
-   "bytes": 258047,
+   "bytes": 257954,
    "tests": 7,
    "reads": [
     "lists/finds.json",
@@ -635,8 +635,8 @@
    "path": "lib/alpineComponents/search-view.js",
    "layer": "component",
    "family": "alpineComponents/search-view",
-   "lines": 2184,
-   "bytes": 133851,
+   "lines": 2181,
+   "bytes": 133312,
    "tests": 4,
    "reads": [
     "lists/finds.json"
@@ -1420,8 +1420,8 @@
    "path": "lib/kits/lists.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 475,
-   "bytes": 27410,
+   "lines": 465,
+   "bytes": 26196,
    "tests": 22,
    "reads": [
     "lists/finds.json",
