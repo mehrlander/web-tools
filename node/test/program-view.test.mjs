@@ -183,11 +183,20 @@ window.GH = class {
       store.text = Buffer.from(body.content, 'base64').toString('utf8'); store.sha = 's' + (++store.puts);
       return { content: { sha: store.sha } };
     }
+    // The inquiry store's folder as a tree, each record's blob named by a sha (InquiryRecords.readAll).
+    if (url === 'git/trees/main:inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
+      return { tree: Object.keys(inquiries).map(name => ({ type: 'blob', path: name, sha: 'sha-' + name })) };
     if (url.startsWith('commits?')) {
       const q = new URLSearchParams(url.slice(8)), since = q.get('since'), per = +q.get('per_page') || 30, page = +q.get('page') || 1;
       return (commits[q.get('path')] || []).filter(c => !since || c.commit.committer.date >= since).slice((page - 1) * per, page * per);
     }
     return [];
+  }
+  async _blobBytes(sha){
+    asked.push({ ...this.opts, file: 'blob:' + sha });
+    const t = this.opts.repo === 'mehrlander/web-tools-private' && inquiries[String(sha).replace(/^sha-/, '')];
+    if (t == null || t === false) { const e = new Error('Not found'); e.status = 404; throw e; }
+    return new TextEncoder().encode(t);
   }
   async ls(dir){
     if (dir === 'inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
@@ -1360,4 +1369,65 @@ test('Programs.pathReads reads a path again only when the files between two head
   got = await window.Programs.pathReads({ key: 'x', paths: ['a'], store, head: async () => '', changed: async () => [], read: async () => [] });
   assert.equal(got.reads, 1, 'no head: read, and nothing kept');
   assert.equal(kept.has('x'), false);
+});
+
+test('Programs.readInquiries prefers InquiryRecords.readAll when GH supports tree and blob reads', async () => {
+  const savedGH = window.GH;
+  const savedInq = window.InquiryRecords;
+  const seenFresh = [];
+  let blobReads = 0;
+  let lsCalls = 0;
+  try {
+    window.GH = class {
+      constructor(opts) { this.opts = opts; }
+      async req(u) { return u; }
+      async _blobBytes() { blobReads++; return new Uint8Array(); }
+      async ls() { lsCalls++; return []; }
+    };
+    window.InquiryRecords = {
+      async readAll(gh, opts) {
+        seenFresh.push(opts?.fresh);
+        return {
+          dir: 'inquiries',
+          records: [
+            { name: 'open-123abc.md', text: '---\nid: open-123abc\ntitle: Open Item\nstatus: open\nprogram: surfacing\n---\n' },
+            { name: 'closed-456def.md', text: '---\nid: closed-456def\ntitle: Closed Item\nstatus: closed\nprogram: surfacing\n---\n' },
+          ],
+        };
+      },
+      parse(name, text, dir) {
+        const id = name.replace(/\.md$/, '');
+        const title = /title: (.+)/.exec(text)?.[1] || '';
+        const status = /status: (.+)/.exec(text)?.[1] || '';
+        const program = /program: (.+)/.exec(text)?.[1] || '';
+        return { id, title, status, program, file: dir + '/' + name };
+      },
+    };
+    const res = await window.Programs.readInquiries('o/private', 'tok', true);
+    assert.deepEqual(seenFresh, [true]);
+    assert.equal(lsCalls, 0);
+    assert.equal(res.byProgram.surfacing.length, 1);
+    assert.equal(res.byProgram.surfacing[0].id, 'open-123abc');
+    assert.equal(blobReads, 0, 'InquiryRecords.readAll owns tree and blob batching');
+  } finally {
+    window.GH = savedGH;
+    window.InquiryRecords = savedInq;
+  }
+});
+
+test('a hidden tab reads nothing for the page until it is shown, and then reads it', async () => {
+  const p = data.page;
+  assert.ok(p, 'a program is open');
+  let hid = true;
+  Object.defineProperty(window.document, 'hidden', { configurable: true, get: () => hid });
+  try {
+    const before = asked.length;
+    data.loadPage(p, true);
+    await tick(3);
+    assert.equal(asked.length, before, 'no read while hidden');
+    hid = false;
+    window.document.dispatchEvent(new window.Event('visibilitychange'));
+    await settled();
+    assert.ok(asked.slice(before).some(a => String(a.file).startsWith('commits?')), 'the watched paths are read once shown');
+  } finally { delete window.document.hidden; }
 });
