@@ -2894,8 +2894,8 @@
    "path": "node/render/boot/capture.mjs",
    "layer": "script",
    "family": "scripts:node/render/boot",
-   "lines": 285,
-   "bytes": 18443,
+   "lines": 297,
+   "bytes": 19077,
    "tests": 0,
    "invocation": "none found"
   },
@@ -2954,11 +2954,20 @@
    "invocation": "npm:hops"
   },
   {
+   "path": "node/render/live-budget.mjs",
+   "layer": "script",
+   "family": "scripts:node/render",
+   "lines": 81,
+   "bytes": 4376,
+   "tests": 1,
+   "invocation": "imported"
+  },
+  {
    "path": "node/render/live-proxy.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 60,
-   "bytes": 3230,
+   "lines": 57,
+   "bytes": 3323,
    "tests": 0,
    "invocation": "imported"
   },
@@ -3011,8 +3020,8 @@
    "path": "node/render/screenshot.mjs",
    "layer": "script",
    "family": "scripts:node/render",
-   "lines": 309,
-   "bytes": 15882,
+   "lines": 319,
+   "bytes": 16448,
    "tests": 3,
    "invocation": "npm:shot"
   },
@@ -5219,6 +5228,7 @@
     "node/render/cdn.mjs",
     "node/render/chromium.mjs",
     "node/render/hops.mjs",
+    "node/render/live-budget.mjs",
     "node/render/live-proxy.mjs",
     "node/render/measure.mjs",
     "node/render/net-harness.mjs",
@@ -8732,6 +8742,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/render/boot/capture.mjs",
+   "to": "node/render/live-budget.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/render/hops.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
@@ -8749,6 +8764,11 @@
   {
    "from": "node/render/hops.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/live-proxy.mjs",
+   "to": "node/render/live-budget.mjs",
    "kind": "calls"
   },
   {
@@ -8819,6 +8839,11 @@
   {
    "from": "node/render/screenshot.mjs",
    "to": "node/render/chromium.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/render/screenshot.mjs",
+   "to": "node/render/live-budget.mjs",
    "kind": "calls"
   },
   {
