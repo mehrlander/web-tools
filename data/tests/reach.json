@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "6c24ed1988f7b37d6405b0fcf6631f64f667c9b8",
-    "head_sha": "6c24ed1988f7b37d6405b0fcf6631f64f667c9b8",
+    "checkout_sha": "4fdc20a6e65c4cb60a2f3f79f2c9ce07eb67ee9b",
+    "head_sha": "4fdc20a6e65c4cb60a2f3f79f2c9ce07eb67ee9b",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T01:26:28.068Z",
+  "finished_at": "2026-12-15T02:12:37.837Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -1214,6 +1214,7 @@
         "docs/vocabularies.csv",
         "lib/alpineComponents/branch-brief.js",
         "lib/alpineComponents/chats-view.js",
+        "lib/alpineComponents/code-map.js",
         "lib/alpineComponents/compactions.js",
         "lib/alpineComponents/config.js",
         "lib/alpineComponents/context-lists.js",
@@ -1287,6 +1288,7 @@
         "lib/kits/usage-readings.js",
         "lib/kits/user-calls.js",
         "lib/kits/write-kinds.js",
+        "node/build/code-map.mjs",
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
