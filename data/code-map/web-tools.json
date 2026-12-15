@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11951,
-   "bytes": 718982,
+   "lines": 11952,
+   "bytes": 719026,
    "tests": 98,
    "reads": [
     "docs/README.md",
@@ -215,8 +215,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1498,
-   "bytes": 99326,
+   "lines": 1516,
+   "bytes": 100549,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
