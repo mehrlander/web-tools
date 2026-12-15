@@ -5311,7 +5311,7 @@ function app(){ return {
     try {
       const list = await window.UserCalls.list();
       this.userCallIndex = Object.fromEntries(list.map(c => [c.id, c]));
-      this.waitingCount = list.filter(c => c.open && c.kind !== 'documentation').length;
+      this.waitingCount = list.filter(c => c.open).length;
     }
     catch { this.waitingCount = 0; }
   },
@@ -7253,7 +7253,7 @@ function app(){ return {
         if (this.filesFile && this.filesAt) { p.set('col', this.filesAt.col); p.set('row', this.filesAt.row); }
       } },
     { key: 'tools', addr: 'content', open(){ this.goTools(); } },
-    // Calls: the open user calls but documentation ones, a tab per kind
+    // Calls: the open user calls, a tab per kind
     // (`tab`: decision, the default, merge, other), the call in view
     // (`item`), the session whose calls alone it lists (`session`), and
     // `group=inquiry` for every open call by the inquiry it names; the kind

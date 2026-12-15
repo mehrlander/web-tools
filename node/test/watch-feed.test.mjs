@@ -91,12 +91,6 @@ test('openCalls: open only, newest first', () => {
 
 // ── The Front tab ──────────────────────────────────────────────────────────
 
-test('callGroups: documentation calls apart from every other kind, order kept', () => {
-  const g = W.callGroups([{ id: 'a', kind: 'decision' }, { id: 'b', kind: 'documentation' }, { id: 'c', kind: 'merge' }, { id: 'd', kind: 'documentation' }]);
-  assert.deepEqual(g.decide.map(r => r.id), ['a', 'c']);
-  assert.deepEqual(g.docs.map(r => r.id), ['b', 'd']);
-});
-
 test('renderItems: one row per file, pages apart from documents and data, each group capped', () => {
   const cards = [
     { key: 'k1', updatedAt: '2', seen: false, files: ['pages/a.html', 'docs/a.md', 'data/a.csv'] },

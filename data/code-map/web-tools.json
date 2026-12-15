@@ -44,7 +44,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 11943,
-   "bytes": 718474,
+   "bytes": 718421,
    "tests": 98,
    "reads": [
     "docs/README.md",
@@ -646,8 +646,8 @@
    "path": "lib/alpineComponents/session-brief.js",
    "layer": "component",
    "family": "alpineComponents/session-brief",
-   "lines": 4124,
-   "bytes": 253651,
+   "lines": 4119,
+   "bytes": 252973,
    "tests": 18,
    "reads": [
     "state/sessions.json"
@@ -766,8 +766,8 @@
    "path": "lib/alpineComponents/waiting.js",
    "layer": "component",
    "family": "alpineComponents/waiting",
-   "lines": 2159,
-   "bytes": 151216,
+   "lines": 2154,
+   "bytes": 150941,
    "tests": 5,
    "reads": [
     "state/session-menu.json"
@@ -924,8 +924,8 @@
    "path": "lib/kits/call-answer.js",
    "layer": "kit",
    "family": "kits/call-*",
-   "lines": 267,
-   "bytes": 16053,
+   "lines": 268,
+   "bytes": 16073,
    "tests": 9
   },
   {
@@ -2171,7 +2171,7 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 399,
-   "bytes": 24346,
+   "bytes": 24256,
    "tests": 9
   },
   {
@@ -2194,8 +2194,8 @@
    "path": "lib/kits/watch-feed.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 210,
-   "bytes": 11346,
+   "lines": 201,
+   "bytes": 10967,
    "tests": 5
   },
   {

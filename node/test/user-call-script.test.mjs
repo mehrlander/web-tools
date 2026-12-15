@@ -13,6 +13,9 @@ import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot, 'skills', 'user-calls', 'user-call.py');
+// A documentation change is a doc release now, whose script holds a release to
+// the limits this script once held a documentation call to, with its functions.
+const RELEASE_SCRIPT = path.join(repoRoot, 'skills', 'documentation', 'doc-release.py');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 
 // The script's functions, each [name, args] called in one interpreter, since
@@ -23,17 +26,18 @@ spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const pyMany = (calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, SCRIPT, JSON.stringify(calls)], { encoding: 'utf8' });
+const pyAt = (script, calls) => {
+  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 };
+const pyMany = (calls) => pyAt(SCRIPT, calls);
 const py = (fn, ...args) => pyMany([[fn, args]])[0];
 const lines = (answer, call) => py('answer_lines', answer, call ?? null);
 // Rows of [what, call, words]: the call passes `check` when words is null, and
 // otherwise one of its errors contains the words.
-const verdicts = (rows) => {
-  const got = pyMany(rows.map(([, c]) => ['check', [c]]));
+const verdicts = (rows, script = SCRIPT) => {
+  const got = pyAt(script, rows.map(([, c]) => ['check', [c]]));
   rows.forEach(([what, , words], i) => (words === null
     ? assert.deepEqual(got[i], [], what)
     : assert.ok(got[i].some((e) => e.includes(words)), `${what}: ${JSON.stringify(got[i])}`)));
@@ -103,10 +107,10 @@ const IB = {
   board: { ideas: 'mehrlander/web-tools@708efe810b89:docs/prototypes/model-diagram-ideas.json' },
 };
 
-test('a documentation call is held to its limits', () => {
+test('a doc release is held to the limits a documentation call was', () => {
   const edit = DOC.edits[0];
   verdicts([
-    ['a well-formed documentation call', DOC, null],
+    ['a well-formed release', DOC, null],
     ['a ref on the file', { ...DOC, file: 'mehrlander/web-tools@dev:docs/x.md' }, null],
     ['a CSV file', { ...DOC, file: 'mehrlander/web-tools:docs/registries.csv' }, null],
     ['prose inside code', { ...DOC, file: 'mehrlander/web-tools@dev:skills/user-calls/user-call.py' }, 'markdown or CSV'],
@@ -114,9 +118,9 @@ test('a documentation call is held to its limits', () => {
     ['no edits', { ...DOC, edits: [] }, 'edits'],
     ['an edit that changes nothing', { ...DOC, edits: [{ from: 'a', to: 'a' }] }, 'changes nothing'],
     ['an edit without a from', { ...DOC, edits: [{ to: 'a' }] }, 'from'],
-    ['options, since each edit is answered on its card', { ...DOC, options: ['Yes', 'No'] }, 'options'],
-    ['a long question', { ...DOC, question: 'q'.repeat(81) }, 'question'],
-    ['a new document with no edits', { ...DOC, new: true, edits: [] }, null],
+    ['a long summary', { ...DOC, brief: 'b'.repeat(201) }, 'summary'],
+    ['a new document with no edits', { ...DOC, new: true, edits: [], content: '# New\n' }, null],
+    ['a new document with no content', { ...DOC, new: true, edits: [] }, 'content'],
     ['a new document with edits', { ...DOC, new: true }, 'new document'],
     ['an old document with no edits', { ...DOC, edits: [] }, '1 to 40'],
     ['a base ref', { ...DOC, file: 'mehrlander/web-tools@topic:docs/x.md', base: 'main' }, null],
@@ -127,7 +131,11 @@ test('a documentation call is held to its limits', () => {
     ['a note of another kind', { ...DOC, edits: [{ ...edit, notes: [{ kind: 'tighten', text: 't' }] }] }, 'kind'],
     ['a note without text', { ...DOC, edits: [{ ...edit, notes: [{ kind: 'correct' }] }] }, 'text'],
     ['notes that are not a list', { ...DOC, edits: [{ ...edit, notes: 'fix it' }] }, 'notes'],
-  ]);
+  ], RELEASE_SCRIPT);
+});
+
+test('check refuses a documentation call, which add refuses before it', () => {
+  verdicts([['a documentation call', DOC, 'kind must be one of']]);
 });
 
 test('edits pairs the blocks of two copies so every from is text the old copy holds', () => {
@@ -217,7 +225,6 @@ test('the six fields that say what sort of call it is', () => {
     ['a long addresses', { ...DEC, addresses: 'a'.repeat(121) }, 'addresses'],
     ['an addresses of two lines', { ...DEC, addresses: 'one\ntwo' }, 'addresses'],
     ['an empty addresses', { ...DEC, addresses: ' ' }, 'addresses'],
-    ['addresses on a documentation call', { ...DOC, addresses: 'The Processes table had fallen out of step with the manager brief.' }, null],
     ["a size off the tracker's scale", { ...DEC, size: 'huge' }, 'size'],
     ['confidence with no recommendation', { ...DEC, recommend: null, confidence: 'firm' }, 'needs one'],
     ['a lean recommendation without a why', { ...DEC, why: '', confidence: 'lean' }, 'lean'],
