@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "e56cb265945a34db3d6b10e74a3b58c909c4f6e2",
-    "head_sha": "e56cb265945a34db3d6b10e74a3b58c909c4f6e2",
+    "checkout_sha": "0ec9c21559d03e5c01f7498bcd29baf33f1e2ef2",
+    "head_sha": "0ec9c21559d03e5c01f7498bcd29baf33f1e2ef2",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T22:27:34.814Z",
+  "finished_at": "2026-12-15T22:43:16.880Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -6573,6 +6573,7 @@
         "node/test/tending-view.test.mjs",
         "node/test/term-marks.test.mjs",
         "node/test/test-observer.test.mjs",
+        "node/test/test-publishing.test.mjs",
         "node/test/test-selection.test.mjs",
         "node/test/tests-registry.test.mjs",
         "node/test/text-collection.test.mjs",
@@ -6693,6 +6694,7 @@
         "node/testing/run.mjs",
         "node/testing/select.mjs",
         "node/testing/suite.mjs",
+        "node/testing/summary.mjs",
         "node/ui-units-surfaces.mjs",
         "node/ui-units.mjs",
         "node/walkthrough-check.mjs",
