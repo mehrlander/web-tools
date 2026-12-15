@@ -443,7 +443,8 @@ test('document rows retain held and read-only Docs routing after the floor Calls
   };
   G.FRESH = { cache: 'no-store' };
   window.GH = G;
-  window.UserCalls = { list: async () => [
+  // Held documents come from the doc-release store (kits/doc-releases.js).
+  window.DocReleases = { list: async () => [
     { id: '8263d4f0-fab-new-page-search', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs:docs/fab.md' },
     { id: 'old-closed', kind: 'documentation', open: false, file: 'mehrlander/web-tools@docs/docs:docs/APP.md',
       closed: { at: new Date(Date.now() - 2 * 86400000).toISOString(), answer: 'Applied' }, question: 'APP?', session: 's1' },
@@ -463,10 +464,10 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     const plan = (repo, path, branch = 'main') => d._planOf({ key: 'k', repo, branch, path });
     const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
     assert.equal(held.open, 'docs');
-    assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its call');
+    assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its release');
     assert.match(held.where, /held reader/);
     const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
-    assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed call or another kind does not hold it');
+    assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed release or another kind does not hold it');
     assert.equal(listed.where, 'the Docs view, read only');
     assert.equal((await plan('mehrlander/budget-drs', 'docs/plan.md')).item, 'doc:mehrlander/budget-drs:docs/plan.md', 'another repo by the document index');
     const branch = await plan('mehrlander/web-tools', 'docs/APP.md', 'claude/x');
@@ -489,5 +490,5 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     // New lists no documents: a merged PR's documents make no targets.
     const targets = d._mergedTargets('mehrlander/web-tools', ['docs/APP.md', 'notes/scratch.md', 'pages/branch.html'], { routes: [] }, window.RecentRenders);
     assert.deepEqual([...targets.map(t => t.kind + ':' + t.path)], ['page:pages/branch.html']);
-  } finally { host.remove(); delete window.__app; delete window.UserCalls; window.history.pushState = push; }
+  } finally { host.remove(); delete window.__app; delete window.DocReleases; window.history.pushState = push; }
 });

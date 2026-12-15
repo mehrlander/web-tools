@@ -8,7 +8,6 @@ docs/envelopes/user-call.md; SKILL.md beside this script says how to run it.
                                                           mark it decided; closed.by is WHO, else this session
     user-call.py answers <id> [--store D]                 what the owner answered, and notes on the call
     user-call.py list [session] [--store D]               open user calls, newest first
-    user-call.py held [--store D]                         open documentation calls on docs-held branches, by branch
     user-call.py brief [session] [--store D]              open user calls in chat blocks: one per inquiry record,
                                                           then one for calls naming none
     user-call.py edits --old A --new B                    a documentation call's edits, from two copies
@@ -138,6 +137,9 @@ INQUIRIES = "inquiries"
 # when a store's main has no record at INQUIRIES.
 INQUIRIES_OLD = "tracker/inquiries"
 PRIVATE_REPO = "mehrlander/web-tools-private"
+# The store's subfolder for closed calls: closing moves a call and its answers
+# there, so a reader of the open calls lists the live folder alone.
+CLOSED = "closed"
 # The repo whose documents are held on folder branches (doc-route.py's).
 STAGED_REPO = "mehrlander/web-tools"
 # A file or folder at a ref, the form a chain names its design and theme in.
@@ -1957,9 +1959,34 @@ class Store:
                  "attach the store repo or pass --store")
 
     def read(self, name):
-        """A file in the store on main, or None."""
-        r = git(self.repo, "show", f"origin/main:{self.path}/{name}", check=False)
-        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+        """A file in the store on main, or None. A call's file, or its answers,
+        is looked for in the live folder, then in closed/ (CLOSED), where
+        closing moves it."""
+        at = self.locate(name)
+        if at is None:
+            return None
+        return git(self.repo, "show", f"origin/main:{self.path}/{at}").stdout.decode("utf-8")
+
+    def locate(self, name):
+        """Where `name` sits in the store on main: `name` in the live folder,
+        else CLOSED/`name`; None when in neither."""
+        for at in (name, f"{CLOSED}/{name}"):
+            if git(self.repo, "cat-file", "-e", f"origin/main:{self.path}/{at}", check=False).returncode == 0:
+                return at
+        return None
+
+    def closing(self, cid, text):
+        """The files and removals that close call `cid` with `text`: the call
+        and its answers move to CLOSED/, one commit with whatever else is
+        written (write_many's `files` and `remove`)."""
+        files, remove = {f"{CLOSED}/{cid}.json": text}, []
+        if self.locate(f"{cid}.json") == f"{cid}.json":
+            remove.append(f"{cid}.json")
+        answers = f"{cid}.answers.jsonl"
+        if self.locate(answers) == answers:
+            files[f"{CLOSED}/{answers}"] = self.read(answers)
+            remove.append(answers)
+        return files, remove
 
     def record(self, rid):
         """An inquiry record's text on main, from the store's own repo, or None."""
@@ -1989,7 +2016,9 @@ class Store:
         return json.loads(text)
 
     def answers(self, cid):
-        text = self.read(f"{cid}.answers.jsonl") or ""
+        # Beside the call: a closed call's answers moved with it.
+        at = self.locate(f"{cid}.json") or f"{cid}.json"
+        text = self.read(at[:-len(".json")] + ".answers.jsonl") or ""
         return [json.loads(l) for l in text.splitlines() if l.strip()]
 
     def notes(self):
@@ -2010,28 +2039,34 @@ class Store:
                 pass
         return out
 
-    def calls(self, prefix="", suffix=".json"):
-        """Every call on main whose id starts with prefix, as {id: text}, from one
-        archive; with suffix ".answers.jsonl", every answers file instead."""
-        r = git(self.repo, "archive", "--format=tar", "origin/main", f"{self.path}/", check=False)
-        if r.returncode:
-            return {}
+    def calls(self, prefix="", suffix=".json", closed=False):
+        """Every live call on main whose id starts with prefix, as {id: text},
+        from one archive; with suffix ".answers.jsonl", every answers file
+        instead. With closed, the closed calls in CLOSED/ too, which the
+        archive reads only then."""
+        dirs = [f"{self.path}/"] + ([f"{self.path}/{CLOSED}/"] if closed else [])
         out = {}
-        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-            for m in tf.getmembers():
-                name = m.name[len(self.path) + 1:]
-                if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(suffix):
-                    out[name[:-len(suffix)]] = tf.extractfile(m).read().decode("utf-8")
+        for d in dirs:
+            r = git(self.repo, "archive", "--format=tar", "origin/main", d, check=False)
+            if r.returncode:
+                continue
+            with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
+                for m in tf.getmembers():
+                    name = m.name[len(d):]
+                    if m.isfile() and "/" not in name and name.startswith(prefix) and name.endswith(suffix):
+                        out.setdefault(name[:-len(suffix)], tf.extractfile(m).read().decode("utf-8"))
         return out
 
     def write(self, name, text, msg, attempts=5):
         """Commit one file onto origin/main without touching the working tree."""
         return self.write_many({name: text}, msg, attempts)[0]
 
-    def write_many(self, files, msg, attempts=5):
+    def write_many(self, files, msg, attempts=5, remove=()):
         """Commit {name: text} onto origin/main as one commit, without touching
-        the working tree; the paths written, in order."""
+        the working tree, taking the names in `remove` out in the same commit;
+        the paths written, in order."""
         paths = [f"{self.path}/{name}" for name in files]
+        gone = [f"{self.path}/{name}" for name in remove]
         blobs = [git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
                  for text in files.values()]
         for _ in range(attempts):
@@ -2041,6 +2076,8 @@ class Store:
                 git(self.repo, "read-tree", tip, env=env)
                 for path, blob in zip(paths, blobs):
                     git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+                for path in gone:
+                    git(self.repo, "update-index", "--force-remove", "--", path, env=env)
                 tree = git(self.repo, "write-tree", env=env).stdout.decode().strip()
             commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
             if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
@@ -2275,7 +2312,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, at_store = flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "answered", "list", "held", "brief", "edits", "link", "patch", "review", "closure"}:
+    if len(argv) < 2 or argv[1] not in {"add", "close", "answers", "answered", "list", "brief", "edits", "link", "patch", "review", "closure"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "review":
@@ -2467,7 +2504,7 @@ def main(argv):
             sys.exit("user-call: answered needs --since and an ISO time, as 2026-12-07T00:00:00Z")
         store = Store(at_store)
         skipped = {}
-        rows = answered_rows(store.calls(), store.calls(suffix=".answers.jsonl"), store.notes(), cutoff,
+        rows = answered_rows(store.calls(closed=True), store.calls(suffix=".answers.jsonl", closed=True), store.notes(), cutoff,
                              store.record, lambda c, cid: page_link(c, cid, store.path), store.path,
                              unattributed, skipped)
         if skipped:
@@ -2518,7 +2555,7 @@ def main(argv):
         other = name_taken(c, calls, cid)
         if other:
             sys.exit(f"user-call: the name {c['name']!r} is already {other}'s")
-        closing = {}
+        closing, removing = {}, []
         for rid in replaces:
             r = json.loads(calls[rid]) if rid in calls else None
             if rid == cid or not r or r.get("status") != "open":
@@ -2527,7 +2564,9 @@ def main(argv):
             r.update(status="closed", updated=stamp(),
                      closed={"at": stamp(), "answer": "Replaced", "note": f"replaced by {cid}",
                              "by": closer() or f"claude:{c['session']}"})
-            closing[f"{rid}.json"] = json.dumps(r, indent=2, ensure_ascii=False) + "\n"
+            files, gone = store.closing(rid, json.dumps(r, indent=2, ensure_ascii=False) + "\n")
+            closing.update(files)
+            removing += gone
         held = [i for i in same_doc(c, calls, cid) if i not in replaces]
         if held:
             repo, path = doc_target(c)
@@ -2536,14 +2575,22 @@ def main(argv):
                      "pending edit to the file, against main, with --replaces " + ",".join(held)
                      + ", which closes the old call as Replaced with a note naming the new one.")
         old = json.loads(store.read(f"{cid}.json") or "{}")
+        # A closed call filed again comes back to the live folder, its
+        # answers with it.
+        if store.locate(f"{cid}.json") == f"{CLOSED}/{cid}.json":
+            removing.append(f"{CLOSED}/{cid}.json")
+            if store.locate(f"{cid}.answers.jsonl") == f"{CLOSED}/{cid}.answers.jsonl":
+                closing[f"{cid}.answers.jsonl"] = store.read(f"{CLOSED}/{cid}.answers.jsonl")
+                removing.append(f"{CLOSED}/{cid}.answers.jsonl")
         if not old and task_refs(c):
             sys.exit(f"user-call: {TASKS_RETIRED} (names {', '.join(task_refs(c)[:3])})")
         c = {"schema": "user-call/1", "id": cid, "kind": "decision", "status": "open",
              "created": old.get("created") or stamp(), "updated": stamp(), **c}
         msg = f"user call {cid}: " + ("refiled" if old else "filed")
-        if closing:
-            msg += ", replacing " + ", ".join(n[:-5] for n in closing)
-        print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg)[0])
+        if replaces:
+            msg += ", replacing " + ", ".join(rid for rid in replaces)
+        print(store.write_many({f"{cid}.json": json.dumps(c, indent=2, ensure_ascii=False) + "\n", **closing}, msg,
+                               remove=removing)[0])
     elif cmd == "close":
         argv, by = flag(argv, "--by")
         store = Store(at_store)
@@ -2553,8 +2600,9 @@ def main(argv):
         if who:
             closed["by"] = who
         c.update(status="closed", updated=stamp(), closed=closed)
-        print(store.write(f"{argv[2]}.json", json.dumps(c, indent=2, ensure_ascii=False) + "\n",
-                          f"user call {argv[2]}: closed, {argv[3]}"))
+        # Closing moves the call, and its answers, to closed/ (Store.closing).
+        files, gone = store.closing(argv[2], json.dumps(c, indent=2, ensure_ascii=False) + "\n")
+        print(store.write_many(files, f"user call {argv[2]}: closed, {argv[3]}", remove=gone)[0])
     elif cmd == "answers":
         store = Store(at_store)
         rows = store.answers(argv[2])
@@ -2596,29 +2644,14 @@ def main(argv):
             hook = caption_hook()
             root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
             repos = hook.checkouts(root)
-            # The caption also counts this session's changed documents no call
-            # names; another session's checkouts are not here to read.
+            # The caption counts this session's held doc releases, read from
+            # this store's checkout, and its changed documents that no held
+            # release names; another session's checkouts are not here to read.
             mine = os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] == short
             names = hook.changed(repos) if mine else [[] for _ in repos]
-            waiting = hook.waiting(calls, repos, names, short)[0]
+            waiting = hook.awaiting(repos, names, store.repo, short)[0]
         page = lambda cid: cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{cid}.json")
         print("\n".join(brief_lines(calls, titles, page, waiting)))
-    elif cmd == "held":
-        store = Store(at_store)
-        held = {}
-        for c in (json.loads(t) for t in store.calls().values()):
-            # A held branch is named for its folder (docs/<folder>) or its
-            # topic (claude/docs-<topic>).
-            m = re.match(r"([\w.-]+/[\w.-]+)@((?:docs/|claude/docs-)[^:]+):", str(c.get("file", "")))
-            if c.get("status") == "open" and c.get("kind") == "documentation" and m:
-                held.setdefault(m.group(1) + "@" + m.group(2), []).append(c)
-        for where in sorted(held):
-            repo, branch = where.split("@", 1)
-            print(f"{where}  {cite('branch', repo=repo, branch=branch, base='main')}")
-            for c in sorted(held[where], key=lambda c: c["id"]):
-                print(f"  {c['id']}: {c['question']}  "
-                      + cite("user-call", repo=PRIVATE_REPO, path=f"{store.path}/{c['id']}.json"))
-
 
 if __name__ == "__main__":
     main(sys.argv)

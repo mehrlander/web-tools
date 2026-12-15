@@ -137,7 +137,7 @@ test('close records who closed: --by when given, else claude:<short id> from the
   assert.equal(r.status, 0, r.stderr);
   r = close('bbbb2222-early', { CLAUDE_CODE_SESSION_ID: '' }, '--by', 'claude:99999999');
   assert.equal(r.status, 0, r.stderr);
-  const shown = (id) => JSON.parse(git(dir, 'show', `origin/main:user-calls/${id}.json`)).closed;
+  const shown = (id) => JSON.parse(git(dir, 'show', `origin/main:user-calls/closed/${id}.json`)).closed;
   assert.equal(shown('cccc3333-open').by, 'claude:cccc3333');
   assert.equal(shown('bbbb2222-early').by, 'claude:99999999');
   const closes = ofKind(rowsOf(dir, '--since', SINCE).rows, 'close').map((x) => x.id);

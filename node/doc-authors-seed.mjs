@@ -5,7 +5,7 @@
 //
 // node node/doc-authors-seed.mjs [--registry DIR] [--ref origin/main] [--repo owner/name ...]
 //                              [--out FILE] [--write]
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -39,14 +39,11 @@ export function history(dir, ref, base = '') {
   return parseLog(log);
 }
 
+// The registry's document index. Held documents are branch-free doc-release
+// records, which name no branch to scan, so the index is all the seed reads.
 function registryFiles(registry, ref = '') {
-  if (!ref) {
-    const dir = path.join(registry, 'user-calls');
-    return new Map(['state/docs.json', ...(existsSync(dir) ? readdirSync(dir, { withFileTypes: true })
-      .filter(f => f.isFile()).map(f => 'user-calls/' + f.name) : [])]
-      .map(p => [p, readFileSync(path.join(registry, p), 'utf8')]));
-  }
-  const entries = git(registry, 'ls-tree', '-r', ref, '--', 'state/docs.json', 'user-calls').trim().split('\n').flatMap(line => {
+  if (!ref) return new Map([['state/docs.json', readFileSync(path.join(registry, 'state/docs.json'), 'utf8')]]);
+  const entries = git(registry, 'ls-tree', '-r', ref, '--', 'state/docs.json').trim().split('\n').flatMap(line => {
     const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line);
     return m ? [{ sha: m[1], path: m[2] }] : [];
   });
@@ -63,25 +60,9 @@ function registryFiles(registry, ref = '') {
   }));
 }
 
-function heldRefs(files) {
-  const out = new Map();
-  for (const [file, text] of files) {
-    if (!file.startsWith('user-calls/') || !file.endsWith('.json')) continue;
-    try {
-      const c = JSON.parse(text), answers = files.get(file.replace(/\.json$/, '.answers.jsonl'));
-      if (c.kind !== 'documentation' || c.status === 'closed' || answers?.trim()) continue;
-      const f = win.RepoAddress.parse(c.file), ref = f?.branch || f?.ref;
-      if (!f?.repo || !ref || ref === 'main') continue;
-      if (!out.has(f.repo)) out.set(f.repo, new Set());
-      out.get(f.repo).add(ref);
-    } catch { /* unreadable calls supply no ref */ }
-  }
-  return out;
-}
-
 export function seed(registry, { repos = [], ref = '', checkout = repo => findRepositoryCheckout(root, repo) } = {}) {
   const source = registryFiles(registry, ref), index = JSON.parse(source.get('state/docs.json'));
-  const held = heldRefs(source), updates = {}, reports = [];
+  const updates = {}, reports = [];
   for (const [repo, entry] of Object.entries(index.repos || {})) {
     if (repos.length && !repos.includes(repo)) continue;
     const dir = checkout(repo);
@@ -91,14 +72,6 @@ export function seed(registry, { repos = [], ref = '', checkout = repo => findRe
       const complete = git(dir, 'rev-parse', '--is-shallow-repository').trim() === 'false';
       const main = A.snapshot(history(dir, entry.sha), { sha: entry.sha, complete });
       const refs = {};
-      for (const ref of held.get(repo) || []) {
-        let sha = '';
-        for (const candidate of ['refs/remotes/origin/' + ref, 'refs/heads/' + ref]) {
-          try { sha = git(dir, 'rev-parse', '--verify', candidate + '^{commit}').trim(); break; } catch {}
-        }
-        if (!sha) { refs[ref] = { sha: '', base: entry.sha, complete: false, files: {} }; continue; }
-        refs[ref] = A.snapshot(history(dir, sha, entry.sha), { sha, base: entry.sha, complete, inherited: main.files });
-      }
       updates[repo] = { version: A.VERSION, main, refs };
       reports.push({ repo, complete, files: Object.keys(main.files).length, refs: Object.keys(refs).length,
         bytes: Buffer.byteLength(JSON.stringify(updates[repo])) });

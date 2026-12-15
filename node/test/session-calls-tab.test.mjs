@@ -30,11 +30,12 @@ const CALLS = {
   'user-calls/c0ffee02-x.json': { id: 'c0ffee02-x', session: 'c0ffee02', kind: 'decision', question: 'Foreign?',
     recommend: 'No', created: '2026-10-15T12:00:00Z' },
 };
-// A second session's documentation calls: one waiting, one closed.
+// A second session's documentation calls: one waiting, one closed, which
+// has moved to user-calls/closed/ and is listed from there.
 CALLS['user-calls/d0c5e001-readme.json'] = { id: 'd0c5e001-readme', session: 'd0c5e001', kind: 'documentation', name: 'Readme Links',
   question: 'Apply 2 edits to the widget README?', brief: 'Two links.', file: 'me/widget@claude/x:docs/guide/README.md',
   pr: 'me/widget#7', created: '2026-10-15T11:00:00Z', edits: [{ from: 'a', to: 'b' }, { from: 'c', to: 'd' }] };
-CALLS['user-calls/d0c5e001-old.json'] = { id: 'd0c5e001-old', session: 'd0c5e001', kind: 'documentation', status: 'closed',
+CALLS['user-calls/closed/d0c5e001-old.json'] = { id: 'd0c5e001-old', session: 'd0c5e001', kind: 'documentation', status: 'closed',
   question: 'Apply 1 edit to NOTES.md?', file: 'me/widget@claude/x:NOTES.md', created: '2026-10-15T10:00:00Z',
   edits: [{ from: 'e', to: 'f' }], closed: { answer: 'Superseded' } };
 // A third session that Gemini has read: two topics over three turns, and
@@ -60,8 +61,10 @@ class FakeGH {
     if (p.startsWith('contents/user-calls')) {
       listed.push(this.repo);
       if (this.repo !== STORE) throw Object.assign(new Error('404'), { status: 404 });
+      const dir = p.split('?')[0].slice('contents/'.length);
       return [...Object.keys(CALLS), ...Object.keys(ANSWERS), 'user-calls/deadbeef-other.json']
-        .map((f) => ({ name: f.split('/')[1], path: f, type: 'file' }));
+        .filter((f) => f.slice(0, f.lastIndexOf('/')) === dir)
+        .map((f) => ({ name: f.split('/').pop(), path: f, type: 'file' }));
     }
     return { tree: [] };
   }
