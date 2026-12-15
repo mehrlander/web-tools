@@ -85,7 +85,7 @@ for (const repo of Object.keys(files.repos || {})) {
   const kinds = {};
   for (const p of paths) kinds[CI.kindOf(p)] = (kinds[CI.kindOf(p)] || 0) + 1;
   const shards = CI.split(repo, entries, prevMan?.repos?.[repo]?.shards);
-  got[repo] = { sha, rules: CI.RULES, docs: paths.length, pending: 0,
+  got[repo] = { sha, rules: CI.RULES, read: CI.READ, docs: paths.length, pending: 0,
     kinds: Object.fromEntries(Object.keys(CI.KINDS).filter(k => kinds[k]).map(k => [k, kinds[k]])), shards };
   const bytes = shards.reduce((n, s) => n + JSON.stringify(s.doc).length, 0);
   console.log(`${repo}: ${paths.length} files at ${sha.slice(0, 7)}, ${shards.length} shard(s), ${(bytes / 1e6).toFixed(2)} MB; `

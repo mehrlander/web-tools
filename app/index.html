@@ -3233,7 +3233,7 @@ function app(){ return {
   docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS,
   docsDefaultSeen: false, docsDefaultItem: '',
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
-  docsSession: '', docsGroup: '',
+  docsSession: '', docsGroup: '', docsMatter: '',
   // The Docs list's filter picks in the address form (docs-held.js): held
   // ('' the default, all, unheld), in (a repo), watch (a program) and author.
   docsPicks: { held: '', in: '', watch: '', author: '' },
@@ -7281,7 +7281,7 @@ function app(){ return {
           return this.goDocs(u.tab);
         }
         if (DOCS_OWN.includes(u.tab)) return this.goDocs(u.tab, { item: u.item || '' });
-        this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '',
+        this.goDocs(u.tab || '', { item: u.item || u.call || '', doc: u.doc || '', session: u.session || '', group: u.group || '', matter: u.matter || '',
                                    picks: { held: u.held || (u.tab === 'documents' ? 'all' : ''), in: u.in, watch: u.watch, author: u.author || '' } });
       },
       stamp(p){
@@ -7297,6 +7297,7 @@ function app(){ return {
           return;
         }
         if (this.docsGroup) p.set('group', this.docsGroup);
+        if (this.docsMatter) p.set('matter', this.docsMatter);
         if (this.docsCall) p.set('item', this.docsCall);
         if (this.docsSession) p.set('session', this.docsSession);
         for (const k of ['held', 'in', 'watch', 'author']) if (this.docsPicks[k]) p.set(k, this.docsPicks[k]);
@@ -7481,7 +7482,7 @@ function app(){ return {
   // each other, so a stamp added without its key fails rather than drifts.
   VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'at', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'group', 'rows', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
+              'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -7578,6 +7579,7 @@ function app(){ return {
              ascope: p.get('ascope') || '', arepo: p.get('arepo') || '', astate: p.get('astate') || '',
              alaunched: p.get('alaunched') || '',
              session: p.get('session') || '', group: p.get('group') || '', find: p.get('find') || '', hit: p.get('hit') || '',
+             matter: p.get('matter') || '',
              lens: p.get('lens') || '', grain: p.get('grain') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
@@ -8225,7 +8227,8 @@ function app(){ return {
   // doc:owner/repo:path, to select (and no longer Calls' to open); opts.doc,
   // the Documents tab's key, a hub path or owner/repo:path, selects that
   // document. opts.session (a short session id, '' for none) and opts.group
-  // (the Docs list's grouping) as goWaiting takes them.
+  // (the Docs list's grouping) as goWaiting takes them; opts.matter, a
+  // matter's id, brings that matter's group into view.
   //
   // A tab in DOCS_SECTIONS opens that section instead of the list (the Map's
   // Docs group, moved 2026-12-08), a tab in DOCS_OWN opens its own pane
@@ -8270,6 +8273,12 @@ function app(){ return {
     if (opts.group !== undefined) {
       this.docsGroup = /^[a-z]+(,[a-z]+)?$/.test(opts.group) && opts.group !== 'inquiry' ? opts.group : '';
       document.dispatchEvent(new CustomEvent('web-tools:docs-group', { detail: { group: this.docsGroup } }));
+    }
+    // A matter (matters/<id>.json in the registry) whose group the list
+    // brings into view; '' for none.
+    if (opts.matter !== undefined) {
+      this.docsMatter = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(opts.matter) ? opts.matter : '';
+      if (this.docsMatter) document.dispatchEvent(new CustomEvent('web-tools:docs-matter', { detail: { matter: this.docsMatter } }));
     }
     this.docsSeen = true; this.view = 'docs'; this.syncUrl();
     if (opts.item) document.dispatchEvent(new CustomEvent('web-tools:docs-call', { detail: { id: opts.item } }));
