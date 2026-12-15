@@ -183,11 +183,20 @@ window.GH = class {
       store.text = Buffer.from(body.content, 'base64').toString('utf8'); store.sha = 's' + (++store.puts);
       return { content: { sha: store.sha } };
     }
+    // The inquiry store's folder as a tree, each record's blob named by a sha (InquiryRecords.readAll).
+    if (url === 'git/trees/main:inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
+      return { tree: Object.keys(inquiries).map(name => ({ type: 'blob', path: name, sha: 'sha-' + name })) };
     if (url.startsWith('commits?')) {
       const q = new URLSearchParams(url.slice(8)), since = q.get('since'), per = +q.get('per_page') || 30, page = +q.get('page') || 1;
       return (commits[q.get('path')] || []).filter(c => !since || c.commit.committer.date >= since).slice((page - 1) * per, page * per);
     }
     return [];
+  }
+  async _blobBytes(sha){
+    asked.push({ ...this.opts, file: 'blob:' + sha });
+    const t = this.opts.repo === 'mehrlander/web-tools-private' && inquiries[String(sha).replace(/^sha-/, '')];
+    if (t == null || t === false) { const e = new Error('Not found'); e.status = 404; throw e; }
+    return new TextEncoder().encode(t);
   }
   async ls(dir){
     if (dir === 'inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
@@ -1404,4 +1413,21 @@ test('Programs.readInquiries prefers InquiryRecords.readAll when GH supports tre
     window.GH = savedGH;
     window.InquiryRecords = savedInq;
   }
+});
+
+test('a hidden tab reads nothing for the page until it is shown, and then reads it', async () => {
+  const p = data.page;
+  assert.ok(p, 'a program is open');
+  let hid = true;
+  Object.defineProperty(window.document, 'hidden', { configurable: true, get: () => hid });
+  try {
+    const before = asked.length;
+    data.loadPage(p, true);
+    await tick(3);
+    assert.equal(asked.length, before, 'no read while hidden');
+    hid = false;
+    window.document.dispatchEvent(new window.Event('visibilitychange'));
+    await settled();
+    assert.ok(asked.slice(before).some(a => String(a.file).startsWith('commits?')), 'the watched paths are read once shown');
+  } finally { delete window.document.hidden; }
 });

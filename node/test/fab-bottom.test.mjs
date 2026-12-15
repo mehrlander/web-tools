@@ -7,10 +7,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, withTraffic } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
+withTraffic(window);
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
 ]);
@@ -77,7 +78,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Topics,Standing,Finds,Questions,Stage,Visited', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Topics,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -136,7 +137,7 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,topics,standing,finds,questions,stage,visited', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,topics,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -436,4 +437,71 @@ test('retired floor Calls links and saved state recover on New without a Calls p
     d.openPanel(); await tick(2);
     assert.equal(d.bottom, 'new', 'an unavailable last page has the same fallback');
   } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
+});
+
+// THE TRAFFIC PAGE took Visited's slot on 2026-12-15: this page's calls since
+// load, one row per job and per view, folded by the kit the app's Traffic view
+// uses. It reads gh-boot's in-memory ledgers and must not fetch, since a tab
+// switch is meant to be cheap.
+test('the Traffic page lists the ledgers by job and by view, fetches nothing, and links the Traffic view', async () => {
+  const t0 = Date.now() - 5000;
+  window.__jobs = [{ id: 1, name: 'Sessions crawl', t: t0, end: t0 + 900, state: 'done', calls: 2, wire: 2048, result: {} }];
+  window.__traffic = [
+    { n: 1, t: t0 + 100, url: 'https://api.github.com/repos/o/r/contents/a', method: 'GET', status: 200, wire: 1024, job: 1, where: '' },
+    { n: 2, t: t0 + 200, url: 'https://api.github.com/repos/o/r/contents/b', method: 'GET', status: 200, wire: 1024, job: 1, where: '' },
+    { n: 3, t: t0 + 300, url: 'https://api.github.com/repos/o/r/commits', method: 'GET', status: 500, wire: 10, job: null, where: '' },
+  ];
+  window.__trafficTotals = { calls: 3, wire: 2058, errors: 1 };
+  const fetch0 = window.fetch;
+  let fetched = 0;
+  window.fetch = (...a) => { fetched++; return fetch0 ? fetch0(...a) : Promise.reject(new Error('no fetch')); };
+  const { d, host } = await mountFab();
+  try {
+    fetched = 0;
+    d.openFloor('traffic'); await tick(3);
+    assert.equal(d.bottom, 'traffic');
+    assert.equal(fetched, 0, 'opening the Traffic page fetched');
+    const page = host.querySelector('[data-fab-floor-traffic]');
+    const rows = [...page.querySelectorAll('[data-fab-floor-traffic-row]')];
+    assert.deepEqual(rows.map(r => r.dataset.fabFloorTrafficRow), ['job:1', 'free:'], 'a job row, then the calls no job made');
+    assert.match(rows[0].textContent, /Sessions crawl/);
+    assert.match(rows[0].textContent, /2×/);
+    assert.match(rows[1].textContent, /Page load/);
+    assert.match(rows[1].textContent, /1 err/);
+    assert.match(page.querySelector('[data-fab-floor-traffic-head]').textContent, /3 calls · .* · 1 failed since load/);
+    assert.match(page.querySelector('[data-fab-floor-traffic-view]').getAttribute('href'), /\?view=traffic$/);
+    // A new call redraws the page while it shows, coalesced.
+    window.__traffic.push({ n: 4, t: Date.now(), url: 'https://api.github.com/repos/o/r/pulls', method: 'GET', status: 200, wire: 5, job: null, where: 'sessions' });
+    window.__trafficTotals = { calls: 4, wire: 2063, errors: 1 };
+    window.dispatchEvent(new window.Event('traffic'));
+    await new Promise(r => window.setTimeout(r, 300)); await tick(2);
+    assert.equal(page.querySelectorAll('[data-fab-floor-traffic-row]').length, 3, 'the view row arrived');
+    assert.equal(fetched, 0, 'a redraw fetched');
+  } finally {
+    host.remove(); window.fetch = fetch0;
+    delete window.__jobs; delete window.__traffic; delete window.__trafficTotals;
+  }
+});
+
+test('Home on main is in the floor header while the view runs off the default branch, and Visited is gone', async () => {
+  const { d, host } = await mountFab();
+  try {
+    assert.equal(host.querySelector('[data-fab-bottom-visited]'), null, 'the Visited pill is back');
+    assert.equal(host.querySelector('[data-fab-visited]'), null, 'the Visited page is back');
+    const home = head(host).querySelector('[data-fab-floor-home]');
+    assert.ok(home, 'the header has no Home on main');
+    assert.equal(home.style.display, 'none', 'Home on main shows on the default branch');
+    let went = '';
+    d._go = (u) => { went = u; };
+    home.click();
+    assert.equal(went, d.appBase, 'Home on main goes to the deployed app');
+  } finally { host.remove(); }
+  // Off the default branch (?use=), it shows, open or put away.
+  const was = window.location.href;
+  window.history.replaceState(null, '', '?use=claude/x');
+  const off = await mountFab();
+  try {
+    assert.equal(off.d.offRef, true, 'the ?use= view is not off the default branch');
+    assert.notEqual(head(off.host).querySelector('[data-fab-floor-home]').style.display, 'none', 'Home on main is hidden off the default branch');
+  } finally { off.host.remove(); window.history.replaceState(null, '', was); }
 });

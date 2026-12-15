@@ -153,8 +153,10 @@ test('boot re-reads the sidebar when the crawl commits, and only then', () => {
   const chain = boot[0];
   // As a job since 2026-10-15 (gh-boot.js, the job ledger), so the Traffic
   // pane can name the calls it makes; the crawl inside is unchanged.
-  assert.match(chain, /\.then\(\(\) => this\.asJob\('[^']+', 'boot', \(\) => this\.refreshConfigCache\(\)\)\)/,
-    'the crawl still runs at boot');
+  // Held while the tab is hidden since 2026-12-15 (afterShown, web-tools#2131's
+  // follow-up): a background tab runs the crawl when it is first shown.
+  assert.match(chain, /\.then\(\(\) => afterShown\('configs', \(\) => this\.asJob\('[^']+', 'boot', \(\) => this\.refreshConfigCache\(\)\)\)\)/,
+    'the crawl still runs at boot, held while the tab is hidden');
   assert.match(chain, /r\?\.committed \? this\.loadEstateSidebar\(\)/,
     'a committed crawl re-reads the sidebar, so the nav cannot outlive its own fix');
   assert.ok(chain.indexOf('refreshConfigCache') < chain.indexOf('loadEstateSidebar'),

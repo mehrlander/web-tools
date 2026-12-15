@@ -791,3 +791,33 @@ test('a lane\'s scale is a round number, and its axis is marked where the reader
   assert.ok(mo.length >= 4 && mo.length <= 5 && mo.every(m => local(m).getDay() === 1 && local(m).getHours() === 0),
     'a month named on its Mondays');
 });
+
+test('counterBins measures each minute against the sample before it', () => {
+  const t = Date.parse('2026-12-15T02:10:30Z');
+  const store = {
+    '2026-12-15T02:05': { used: 100, reset: 1, at: 0 },
+    '2026-12-15T02:06': { used: 130, reset: 1, at: 0, mine: 10 },
+    '2026-12-15T02:07': { used: 400, reset: 1, at: 0, mine: 20 },
+    '2026-12-15T02:08': { mine: 3 },
+    '2026-12-15T02:10': { used: 12, reset: 2, at: 0 },
+  };
+  const b = T.counterBins(store, t, 6);
+  assert.deepEqual(b.map(x => x.key), ['2026-12-15T02:05', '2026-12-15T02:06', '2026-12-15T02:07', '2026-12-15T02:08', '2026-12-15T02:09', '2026-12-15T02:10']);
+  assert.deepEqual(b.map(x => x.spent), [null, 30, 270, null, null, 12]);
+  assert.deepEqual(b.map(x => x.elsewhere), [null, 20, 250, null, null, 12]);
+  // A rise read across a missing minute is flagged, and a new window counts from zero.
+  assert.equal(b[5].gap, true);
+  assert.equal(b[2].gap, false);
+  assert.equal(b[3].mine, 3);
+  const five = T.counterBins(store, t, 10, 5);
+  assert.deepEqual(five.map(x => x.spent), [null, 30 + 270 + 12]);
+  assert.equal(T.counterLatest(store).used, 12);
+});
+
+test('isCoreCall counts REST calls that spend the core limit', () => {
+  assert.equal(T.isCoreCall({ url: 'https://api.github.com/repos/a/b/pulls', status: 200 }), true);
+  assert.equal(T.isCoreCall({ url: 'https://api.github.com/repos/a/b/pulls', status: 304 }), false);
+  assert.equal(T.isCoreCall({ url: 'https://api.github.com/rate_limit', status: 200 }), false);
+  assert.equal(T.isCoreCall({ url: 'https://api.github.com/graphql', status: 200 }), false);
+  assert.equal(T.isCoreCall({ url: 'https://raw.githubusercontent.com/a/b/main/x', status: 200 }), false);
+});
