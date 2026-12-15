@@ -38,7 +38,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 11962,
-   "bytes": 718228,
+   "bytes": 718291,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -361,8 +361,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19652,
-   "bytes": 1354373,
+   "lines": 19668,
+   "bytes": 1355542,
    "reads": [
     "data/checks-reading/explanations.csv",
     "data/code-map/web-tools.json",
@@ -459,6 +459,8 @@
     "research/2026-11-22-doc-catalog-codes/group-files.json",
     "research/README.md",
     "sessions/peeves/evidence.csv",
+    "sessions/unified/README.md",
+    "sessions/unified/crosswalk.csv",
     "skills/hooks/hooks.json",
     "skills/manifest.csv",
     "skills/peeves/peeves.csv",
@@ -526,6 +528,16 @@
    "reads": [
     "lists/jot.json",
     "state/activity.json"
+   ]
+  },
+  {
+   "path": "lib/alpineComponents/records-map.js",
+   "layer": "component",
+   "family": "alpineComponents/records-map",
+   "lines": 235,
+   "bytes": 16098,
+   "reads": [
+    "sessions/unified/crosswalk.csv"
    ]
   },
   {
@@ -922,6 +934,13 @@
    "family": "shared:app",
    "lines": 89,
    "bytes": 4306
+  },
+  {
+   "path": "lib/kits/crosswalk.js",
+   "layer": "kit",
+   "family": "alpineComponents/records-map",
+   "lines": 65,
+   "bytes": 3109
   },
   {
    "path": "lib/kits/csv.js",
@@ -2435,6 +2454,17 @@
     "lib/alpineComponents/quick-find.js"
    ],
    "head": "lib/alpineComponents/quick-find.js"
+  },
+  {
+   "key": "alpineComponents/records-map",
+   "title": "records-map",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/records-map.js",
+    "lib/kits/crosswalk.js"
+   ],
+   "head": "lib/alpineComponents/records-map.js"
   },
   {
    "key": "alpineComponents/ref-picker",
@@ -4318,6 +4348,11 @@
   },
   {
    "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/records-map.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
    "to": "lib/kits/call-answer.js",
    "kind": "loads"
   },
@@ -4504,6 +4539,16 @@
   {
    "from": "lib/alpineComponents/quick-find.js",
    "to": "lib/kits/user-calls.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/records-map.js",
+   "to": "lib/kits/crosswalk.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/records-map.js",
+   "to": "lib/kits/csv.js",
    "kind": "loads"
   },
   {
