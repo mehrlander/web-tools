@@ -45,12 +45,37 @@ test('one floor, shared, and no per-cache interval left to drift', () => {
 
 test('every crawl reads the floor, and nothing else reads a clock', () => {
   const floors = shellSrc.match(/Date\.now\(\) - last < this\.CRAWL_FLOOR_MS/g) || [];
-  // Two, not three: since 2026-12-07 the sessions crawl runs only on a forced
-  // Refresh (an arrival reads the daemon's committed cache), so it has no
-  // unforced pass left to debounce.
-  assert.equal(floors.length, 2, 'configs and activity each debounce');
-  assert.match(shellSrc, /if \(!force\)\{\n\s+try \{ localStorage\.setItem\(this\._sessionsCheckKey[^\n]*\n\s+return \{ skipped: true/,
+  // One, not three: since 2026-12-07 the sessions crawl and since 2026-12-14
+  // the activity crawl run only on a forced Refresh (an arrival reads the
+  // committed cache), so only configs debounces an unforced pass.
+  assert.equal(floors.length, 1, 'configs debounces; activity and sessions skip unforced');
+  assert.match(shellSrc, /if \(!force\)\{\r?\n\s+try \{ localStorage\.setItem\(this\._activityCheckKey[^\n]*\r?\n\s+return \{ skipped: true/,
+    'an unforced activity pass stamps the check and returns without crawling');
+  assert.match(shellSrc, /if \(!force\)\{\r?\n\s+try \{ localStorage\.setItem\(this\._sessionsCheckKey[^\n]*\r?\n\s+return \{ skipped: true/,
     'an unforced sessions pass stamps the check and returns without crawling');
+});
+
+test('refreshActivityCache skips _crawlActivity on unforced passes and runs it on manual Refresh', async () => {
+  const h = makeShell();
+  h.shell.hasToken = () => true;
+  h.win.RepoActivityCache = {};
+  h.win.BranchStatus = {};
+  const ls = new Map();
+  const prevLs = globalThis.localStorage;
+  globalThis.localStorage = { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)) };
+  const calls = [];
+  h.shell._crawlActivity = async (deep, force) => { calls.push([deep, force]); return { committed: false }; };
+  try {
+    const skipped = await h.shell.refreshActivityCache(false, { deep: false });
+    assert.equal(skipped.skipped, true);
+    assert.deepEqual(calls, []);
+    assert.ok(Number(ls.get(h.shell._activityCheckKey)) > 0, 'unforced pass stamps _activityCheckKey');
+    await h.shell.refreshActivityCache(true, { deep: true });
+    assert.deepEqual(calls, [[true, true]], 'manual Refresh still crawls');
+  } finally {
+    if (prevLs === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLs;
+  }
 });
 
 test('the view names no schedule, since naming one is what went wrong', () => {

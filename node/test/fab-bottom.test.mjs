@@ -7,12 +7,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+import { makeWindow, startAlpine, tick, until, withTraffic } from './bootstrap.mjs';
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
+withTraffic(window);
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js',
 ]);
 
 async function mountFab() {
@@ -77,7 +78,7 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Topics,Standing,Finds,Questions,Stage,Visited', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Topics,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -136,7 +137,7 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,topics,standing,finds,questions,stage,visited', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,topics,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -436,4 +437,105 @@ test('retired floor Calls links and saved state recover on New without a Calls p
     d.openPanel(); await tick(2);
     assert.equal(d.bottom, 'new', 'an unavailable last page has the same fallback');
   } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
+});
+
+// THE TRAFFIC PAGE is the Traffic view (alpineComponents/traffic-view.js),
+// mounted by x-if only while the page shows. It reads gh-boot's in-memory
+// ledgers and this browser's localStorage and must not fetch, since a tab
+// switch is meant to be cheap; and it must leave no listener or clock behind
+// once the page or the panel goes, since a self-rearming timer once held this
+// file open until CI's limit.
+test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no timer behind', async () => {
+  const t0 = Date.now() - 5000;
+  window.__jobs = [{ id: 1, name: 'Sessions crawl', t: t0, end: t0 + 900, state: 'done', cause: 'arrival', calls: 2, wire: 2048, result: {} }];
+  window.__traffic = [
+    { n: 1, t: t0 + 100, url: 'https://api.github.com/repos/o/r/contents/a', method: 'GET', status: 200, wire: 1024, job: 1, where: '' },
+    { n: 2, t: t0 + 200, url: 'https://api.github.com/repos/o/r/contents/b', method: 'GET', status: 200, wire: 1024, job: 1, where: '' },
+    { n: 3, t: t0 + 300, url: 'https://api.github.com/repos/o/r/commits', method: 'GET', status: 500, wire: 10, job: null, where: 'sessions' },
+  ];
+  window.__trafficTotals = { calls: 3, wire: 2058, errors: 1 };
+  const fetch0 = window.fetch;
+  let fetched = 0;
+  window.fetch = (...a) => { fetched++; return fetch0 ? fetch0(...a) : Promise.reject(new Error('no fetch')); };
+  // A minute of the counter store an app tab files (kits/traffic-log.js).
+  const m0 = Math.floor(Date.now() / 60000) * 60000 - 120000;
+  const key = (t) => new Date(t).toISOString().slice(0, 16);
+  window.localStorage.setItem('traffic:counter', JSON.stringify({
+    [key(m0)]: { used: 100, limit: 5000, reset: 9e9, at: m0 + 2000 },
+    [key(m0 + 60000)]: { used: 140, limit: 5000, reset: 9e9, at: m0 + 62000, mine: 25 },
+  }));
+  const { d, host } = await mountFab();
+  // Every interval and second-long timeout armed once the panel is up, and
+  // which are still alive.
+  const live = new Set();
+  const si = window.setInterval, ci = window.clearInterval, st = window.setTimeout, ct = window.clearTimeout;
+  window.setInterval = (f, ms, ...a) => { const id = si(f, ms, ...a); live.add('i' + id); return id; };
+  window.clearInterval = (id) => { live.delete('i' + id); return ci(id); };
+  window.setTimeout = (f, ms, ...a) => { let id; id = st(() => { live.delete('t' + id); f(...a); }, ms); if (ms >= 1000) live.add('t' + id); return id; };
+  window.clearTimeout = (id) => { live.delete('t' + id); return ct(id); };
+  try {
+    assert.equal(host.querySelector('[data-counter-strip]'), null, 'nothing is mounted while the page is closed');
+    fetched = 0;
+    d.openFloor('traffic');
+    assert.equal(d.bottom, 'traffic');
+    const page = await until(() => host.querySelector('[data-fab-floor-traffic]'), 'the Traffic page');
+    const strip = await until(() => page.querySelector('[data-counter-strip]'), 'the counter strip');
+    await tick(3);
+    assert.equal(fetched, 0, 'opening the Traffic page fetched');
+    assert.equal(d.floorTrafficReady, true);
+    assert.equal(page.querySelector('[data-fab-floor-traffic-loading]').style.display, 'none', 'the loading line is put away');
+    const view = page.querySelector('[data-fab-floor-traffic-view]');
+    assert.equal(view.querySelector('.ph-arrows-down-up'), null, 'the view drops its own title line under the floor\'s pill');
+    // The counter strip reads the store, not the network.
+    assert.match(strip.textContent, /140 of 5,000 used · .* · last hour: 40 charged · 25 sent from this browser/);
+    // The jobs, and the calls no job made, under the view that made them.
+    const items = () => [...view.querySelectorAll('[data-part="list"] [data-part="item"]')].map(b => b.querySelector('[data-part="title"]').textContent.trim());
+    assert.deepEqual(items(), ['Sessions crawl', 'Page load', 'sessions'], 'a job row, the page load, then a view row');
+    assert.match(view.querySelector('[data-part="detail"]').textContent, /3 calls/, 'every call is listed under the rows');
+    // A new call redraws the view while it shows.
+    window.__traffic.push({ n: 4, t: Date.now(), url: 'https://api.github.com/repos/o/r/pulls', method: 'GET', status: 200, wire: 5, job: null, where: 'map' });
+    window.__trafficTotals = { calls: 4, wire: 2063, errors: 1 };
+    window.dispatchEvent(new window.Event('traffic'));
+    await until(() => items().includes('map'), 'the new view row');
+    assert.equal(fetched, 0, 'a redraw fetched');
+    // Another page puts the view away, and its clock with it.
+    assert.ok(live.size > 0, 'the open view runs its clock');
+    d.openFloor('topics'); await tick(3);
+    assert.equal(page.querySelector('[data-counter-strip]'), null, 'leaving the page unmounts the view');
+    d.openFloor('traffic');
+    await until(() => page.querySelector('[data-counter-strip]'), 'the strip again');
+  } finally {
+    host.remove(); await tick(3);
+    const left = [...live];
+    // Cleared either way, so a leak fails here instead of holding the file open.
+    for (const k of left) (k[0] === 'i' ? ci : ct)(Number(k.slice(1)));
+    window.setInterval = si; window.clearInterval = ci; window.setTimeout = st; window.clearTimeout = ct;
+    window.fetch = fetch0;
+    delete window.__jobs; delete window.__traffic; delete window.__trafficTotals;
+    window.localStorage.removeItem('traffic:counter');
+    assert.deepEqual(left, [], 'no interval or long timeout outlives the panel');
+  }
+});
+
+test('Home on main is in the floor header while the view runs off the default branch, and Visited is gone', async () => {
+  const { d, host } = await mountFab();
+  try {
+    assert.equal(host.querySelector('[data-fab-bottom-visited]'), null, 'the Visited pill is back');
+    assert.equal(host.querySelector('[data-fab-visited]'), null, 'the Visited page is back');
+    const home = head(host).querySelector('[data-fab-floor-home]');
+    assert.ok(home, 'the header has no Home on main');
+    assert.equal(home.style.display, 'none', 'Home on main shows on the default branch');
+    let went = '';
+    d._go = (u) => { went = u; };
+    home.click();
+    assert.equal(went, d.appBase, 'Home on main goes to the deployed app');
+  } finally { host.remove(); }
+  // Off the default branch (?use=), it shows, open or put away.
+  const was = window.location.href;
+  window.history.replaceState(null, '', '?use=claude/x');
+  const off = await mountFab();
+  try {
+    assert.equal(off.d.offRef, true, 'the ?use= view is not off the default branch');
+    assert.notEqual(head(off.host).querySelector('[data-fab-floor-home]').style.display, 'none', 'Home on main is hidden off the default branch');
+  } finally { off.host.remove(); window.history.replaceState(null, '', was); }
 });

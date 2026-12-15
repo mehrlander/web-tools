@@ -138,7 +138,7 @@ test('the fab knows every delivery mode, so it never reads one as a route key', 
   // toss-render read and the manifest did not describe: a known one-member gap,
   // pinned so it could not grow. `u` has its own row since 2026-09-17, because
   // `carries` stopped being a note and became the boundary a visit log filters
-  // on (lib/kits/visit-log.js). A mode the table does not describe is invisible
+  // on (lib/kits/visit-log.js, retired 2026-12-15). A mode the table does not describe is invisible
   // to anything reading the table to decide what may be stored, which is the
   // one gap an allowlist cannot fail safe through, so the answer was to
   // describe it rather than to keep pinning it.

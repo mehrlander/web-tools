@@ -48,7 +48,7 @@ test('target prefers the toss route, and a row with neither opens nowhere', () =
   const by = (id) => rows.find((r) => r.id === id);
   assert.equal(FormatId.target(by('audit/1'), ADDR), `pages/toss-render.html#audit=${ADDR}`);
   assert.equal(FormatId.target(by('user-call/1'), ADDR), `pages/user-call.html#src=${ADDR}`);
-  assert.equal(FormatId.target(by('swarm/1'), ADDR), `pages/swarm.html?src=${ADDR}`);
+  assert.equal(FormatId.target(by('swarm/1'), ADDR), `pages/swarm.html#src=${ADDR}`);
   assert.equal(FormatId.target(by('note'), ADDR), null);
 });
 

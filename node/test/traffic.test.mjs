@@ -275,7 +275,7 @@ test('storageRows counts UTF-16 bytes for keys and values, biggest first', () =>
 // gh-boot is network-bound as a whole, so this runs it against a window stub
 // with every load stubbed out, then drives the wrappers it installed.
 
-async function bootWithStub({ fetchImpl, getImpl } = {}) {
+async function bootWithStub({ fetchImpl, getImpl, extra } = {}) {
   const boot = readFileSync(path.join(repoRoot, 'lib/gh-boot.js'), 'utf8');
   const events = [];
   class FakeGH {
@@ -289,6 +289,7 @@ async function bootWithStub({ fetchImpl, getImpl } = {}) {
     location: { hash: '' },
     addEventListener() {},
     dispatchEvent(e) { events.push(e.type); },
+    ...extra,
   };
   win.gh.load = async () => {};
   // gh-boot is run by the loader as new Function('gh', src)(scopedGh), so the
@@ -324,6 +325,23 @@ test('the wrapper records the method, from init or from a Request', async () => 
   assert.deepEqual(win.__traffic.map(e => e.method), ['GET', 'PUT', 'DELETE']);
   assert.equal(win.__trafficTotals.writes, 2, 'reads are not writes and the count says so');
   assert.equal(win.__trafficTotals.calls, 3);
+});
+
+// A page the app frames keeps its own ledger, which nothing in the frame
+// reads; each settled call goes up to the nearest ledger host, named by the
+// subject its parent shows, and is counted there as the host's own.
+test('a framed window hands each settled call up to the ledger host, named by its frame', async () => {
+  const ok = async () => ({ status: 200, headers: { get: h => (h === 'content-length' ? '100' : null) } });
+  const host = await bootWithStub({ fetchImpl: ok, extra: { __ledgerHost: true, __tossSubject: { repo: 'o/tenant', path: 'app/view/app.html' } } });
+  await host.win.fetch('https://api.github.com/repos/o/r/commits');
+  const frame = await bootWithStub({ fetchImpl: async () => ({ status: 404, headers: { get: () => null } }), extra: { parent: host.win } });
+  await frame.win.fetch('https://api.github.com/repos/o/tenant/contents/a.json');
+  assert.equal(frame.win.__traffic.length, 1, 'the frame keeps its own row');
+  const up = host.win.__traffic[1];
+  assert.deepEqual([up.n, up.frame, up.where, up.job, up.status], [2, 'tenant:app/view/app.html', 'frame tenant:app/view/app.html', null, 404]);
+  assert.deepEqual([host.win.__trafficTotals.calls, host.win.__trafficTotals.wire, host.win.__trafficTotals.errors, host.win.__trafficTotals.unknown], [2, 100, 1, 1]);
+  await host.win.fetch('https://api.github.com/repos/o/r/branches');
+  assert.equal(host.win.__traffic.length, 3, 'a host does not hand its own calls anywhere');
 });
 
 // Every GraphQL query reaches one URL, so the repeat check grouped them all
@@ -772,4 +790,46 @@ test('a lane\'s scale is a round number, and its axis is marked where the reader
   const mo = T.axisMarks(T.lastBins({}, now, month, off), month);
   assert.ok(mo.length >= 4 && mo.length <= 5 && mo.every(m => local(m).getDay() === 1 && local(m).getHours() === 0),
     'a month named on its Mondays');
+});
+
+test('counterBins puts each rise in the minute between its two readings', () => {
+  const t = Date.parse('2026-12-15T02:10:30Z');
+  const at = (hm, sec = 2) => Date.parse(`2026-12-15T${hm}:0${sec}Z`);
+  // Read two seconds into each minute: the reading at 02:07:02 closes 02:06.
+  const store = {
+    '2026-12-15T02:05': { used: 100, reset: 1, at: at('02:05') },
+    '2026-12-15T02:06': { used: 130, reset: 1, at: at('02:06'), mine: 10 },
+    '2026-12-15T02:07': { used: 400, reset: 1, at: at('02:07'), mine: 20 },
+    '2026-12-15T02:08': { mine: 3 },
+    '2026-12-15T02:10': { used: 12, reset: 2, at: at('02:10') },
+  };
+  const b = T.counterBins(store, t, 6);
+  assert.deepEqual(b.map(x => x.key), ['2026-12-15T02:05', '2026-12-15T02:06', '2026-12-15T02:07', '2026-12-15T02:08', '2026-12-15T02:09', '2026-12-15T02:10']);
+  assert.deepEqual(b.map(x => x.spent), [30, 270, null, 12, null, null]);
+  assert.deepEqual(b.map(x => x.mine), [0, 10, 20, 3, 0, 0]);
+  // A rise read across a missing minute is flagged, and a new window counts from zero.
+  assert.equal(b[3].gap, true);
+  assert.equal(b[1].gap, false);
+  const five = T.counterBins(store, t, 10, 5);
+  assert.deepEqual(five.map(x => x.spent), [30, 270 + 12]);
+  assert.equal(T.counterLatest(store).used, 12);
+  const strip = T.counterStrip(store, t, 'hour');
+  assert.equal(strip.spent, 312);
+  assert.equal(strip.mine, 33);
+  assert.equal(strip.max, 500);
+  assert.match(T.counterFig({ ...strip, latest: { ...strip.latest, limit: 5000 } }), /^12 of 5,000 used · resets .* · last hour: 312 charged · 33 sent from this browser$/);
+});
+
+test('jobRows keeps a view row in the place it began', () => {
+  const e = (t, where) => ({ t, where, url: 'https://api.github.com/x', status: 200 });
+  const r = T.jobRows([], [e(1, ''), e(2, 'inquiries'), e(3, 'traffic'), e(4, 'inquiries')], 10);
+  assert.deepEqual(r.free.map(g => g.where), ['traffic', 'inquiries', '']);
+});
+
+test('isCoreCall counts REST calls that spend the core limit', () => {
+  assert.equal(T.isCoreCall({ url: 'https://api.github.com/repos/a/b/pulls', status: 200 }), true);
+  assert.equal(T.isCoreCall({ url: 'https://api.github.com/repos/a/b/pulls', status: 304 }), false);
+  assert.equal(T.isCoreCall({ url: 'https://api.github.com/rate_limit', status: 200 }), false);
+  assert.equal(T.isCoreCall({ url: 'https://api.github.com/graphql', status: 200 }), false);
+  assert.equal(T.isCoreCall({ url: 'https://raw.githubusercontent.com/a/b/main/x', status: 200 }), false);
 });
