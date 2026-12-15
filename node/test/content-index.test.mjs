@@ -73,6 +73,20 @@ test('generated, vendored and listed paths are left out, and so is a file over i
   assert.equal(CI.indexable(r, 'a.js', CI.SIZE_CAP + 1), '');
   assert.equal(CI.indexable(r, 'a.md', 50 * CI.SIZE_CAP), 'md');
   assert.equal(CI.indexable(r, 'a.js', null), 'js', 'an unknown size passes, for the path-only first look');
+  assert.equal(CI.indexable('mehrlander/budget-wa', 'sources/enacted-operating-bills/corpora/htm/2025_ESSB5167.htm', 10), '');
+  assert.equal(CI.indexable('mehrlander/budget-wa', 'sources/enacted-operating-bills/corpora/fetch.py', 10), 'py', 'the corpus scripts stay');
+  assert.equal(CI.indexable(r, 'lib/alpineComponents/fab.js', 911 * 1024), 'js', 'the app\'s own large sources are in');
+});
+
+test('a script named as a data bundle is JavaScript capped as data', () => {
+  const r = 'o/r', over = CI.DATA_CAP + 1;
+  for (const p of ['app/data.js', 'run/bench-data.js', 'x/data-lite.js', 'x/data_national.mjs', 'MajorSystemData.js', 'a/docs.data.js'])
+    assert.equal(CI.indexable(r, p, over), '', p);
+  for (const p of ['lib/metadata.js', 'lib/kits/update-data-cache.js', 'x/dataset.js', 'lib/kits/estate-search.js', 'data/build.py'])
+    assert.equal(CI.indexable(r, p, over), CI.kindOf(p), p);
+  assert.equal(CI.indexable(r, 'app/data.js', CI.DATA_CAP), 'js', 'and indexed as JavaScript under the cap');
+  assert.equal(CI.isDataScript('MajorSystemData.js'), true);
+  assert.equal(CI.isDataScript('data.json'), false, 'a JSON file is data by its kind, not its name');
 });
 
 test('HTML is read as its text, scripts, and the attribute values a person types', () => {
@@ -153,10 +167,18 @@ test('an entry built under older rules is listed again: its Markdown carries, no
   assert.deepEqual(CI.changedRepos({ repos: { 'o/r': old } }, man), ['o/r']);
   assert.deepEqual(CI.orphanShards(man, ['state/content-index/o.r.0.json', ...man.repos['o/r'].shards]), ['state/content-index/o.r.0.json'],
     'the old-named shard is an orphan once the manifest moves on');
-  const stale = { ...man.repos['o/r'], rules: CI.RULES - 1 };
-  const again = fakeRepo(files);
-  await CI.crawlRepo('o/r', 'c1', { makeGH: again.makeGH, prev: stale, read: store(e) });
-  assert.deepEqual(again.reads.map(([p]) => p).sort(), ['a.md', 'b.js'], 'under any other versioned rules nothing carries');
+  const ruled = fakeRepo(files);
+  const relisted = await CI.crawlRepo('o/r', 'c1', { makeGH: ruled.makeGH, prev: { ...man.repos['o/r'], rules: CI.RULES - 1 }, read: store(e) });
+  assert.equal(ruled.trees.length, 1, 'new rules list the tip again');
+  assert.deepEqual(ruled.reads, [], 'but files read the same way keep their terms');
+  assert.equal(relisted.rules, CI.RULES);
+  const reread = fakeRepo(files);
+  await CI.crawlRepo('o/r', 'c1', { makeGH: reread.makeGH, prev: { ...man.repos['o/r'], read: CI.READ + 1 }, read: store(e) });
+  assert.deepEqual(reread.reads.map(([p]) => p).sort(), ['a.md', 'b.js'], 'a new way of reading discards every stored term');
+  const rules2 = fakeRepo(files);
+  const { read: _r, ...noRead } = man.repos['o/r'];
+  await CI.crawlRepo('o/r', 'c1', { makeGH: rules2.makeGH, prev: { ...noRead, rules: 2 }, read: store(e) });
+  assert.deepEqual(rules2.reads, [], 'a rules 2 entry, which predates READ, was read as READ 1');
 });
 
 test('past the fetch cap a file is pending, keeps any old words, and the next pass fills it', async () => {
@@ -220,7 +242,7 @@ test('a documents-index entry still names the tip, and no tip is no pass', async
 test('the manifest names shards by path, counts kinds, and carries no terms', async () => {
   const e = await pass({ 'a.md': 'alpha', 'b.json': '{"k":1}' });
   const man = CI.buildManifest(null, { 'o/r': e }, ['o/r'], 't');
-  assert.deepEqual(man.repos['o/r'], { sha: 'c1', rules: CI.RULES, docs: 2, pending: 0, kinds: { md: 1, json: 1 },
+  assert.deepEqual(man.repos['o/r'], { sha: 'c1', rules: CI.RULES, read: CI.READ, docs: 2, pending: 0, kinds: { md: 1, json: 1 },
     shards: ['state/content-index/o.r.prose.0.json', 'state/content-index/o.r.data.0.json'] });
 });
 
@@ -230,7 +252,8 @@ test('the coverage statement says the kinds, the branch, the caps, every exclusi
   const c = man.coverage, s = c.statement;
   for (const d of Object.values(CI.KINDS)) assert.ok(s.includes(d.label), d.label);
   assert.match(s, /default branch only/);
-  assert.match(s, /CSV and JSON files over 32 KB and other files over 128 KB \(Markdown has no size cap\)/);
+  assert.match(s, /CSV, JSON and data-bundle scripts \(data\.js, \*-data\.js\) over 32 KB and other files over 1 MB \(Markdown has no size cap\)/);
+  assert.equal(CI.SIZE_CAP, 1024 * 1024); assert.equal(CI.DATA_CAP, 32 * 1024);
   for (const [, what] of CI.EXCLUDE_ALL) assert.ok(s.includes(what), what);
   for (const rows of Object.values(CI.EXCLUDE)) for (const [pre, what] of rows) assert.ok(s.includes(pre) && s.includes(what), pre);
   for (const r of Object.keys(CI.SKIP)) assert.ok(s.includes(r.split('/')[1]), r);
