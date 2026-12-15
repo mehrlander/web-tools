@@ -43,11 +43,12 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11891,
-   "bytes": 715464,
+   "lines": 11934,
+   "bytes": 718037,
    "tests": 99,
    "reads": [
     "docs/README.md",
+    "docs/app-routes.csv",
     "docs/formats.csv",
     "state/activity.json",
     "state/calls.json",
@@ -260,8 +261,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14985,
-   "bytes": 947776,
+   "lines": 15005,
+   "bytes": 950434,
    "tests": 52,
    "reads": [
     "docs/app-routes.csv",
@@ -1382,9 +1383,17 @@
    "tests": 3
   },
   {
+   "path": "lib/kits/link-referent.js",
+   "layer": "kit",
+   "family": "kits/link-*",
+   "lines": 239,
+   "bytes": 15703,
+   "tests": 1
+  },
+  {
    "path": "lib/kits/link-route.js",
    "layer": "kit",
-   "family": "shared:both",
+   "family": "kits/link-*",
    "lines": 625,
    "bytes": 36940,
    "tests": 5
@@ -1449,8 +1458,8 @@
    "path": "lib/kits/look.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2819,
-   "bytes": 151775,
+   "lines": 2829,
+   "bytes": 152309,
    "tests": 18,
    "reads": [
     "state/session-menu.json",
@@ -3064,7 +3073,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 264,
+   "tests": 265,
    "invocation": "imported"
   },
   {
@@ -4834,6 +4843,17 @@
    "head": ""
   },
   {
+   "key": "kits/link-*",
+   "title": "link-*",
+   "kind": "stem",
+   "layer": "kit",
+   "files": [
+    "lib/kits/link-referent.js",
+    "lib/kits/link-route.js"
+   ],
+   "head": ""
+  },
+  {
    "key": "kits/list-*",
    "title": "list-*",
    "kind": "stem",
@@ -5068,7 +5088,6 @@
     "lib/kits/inquiry-records.js",
     "lib/kits/io.js",
     "lib/kits/land.js",
-    "lib/kits/link-route.js",
     "lib/kits/linked-swiper.js",
     "lib/kits/lists.js",
     "lib/kits/look.js",
@@ -5655,12 +5674,22 @@
   },
   {
    "from": "app/index.html",
+   "to": "lib/kits/link-referent.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
    "to": "lib/kits/list-filter.js",
    "kind": "loads"
   },
   {
    "from": "app/index.html",
    "to": "lib/kits/load-timing.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/kits/look.js",
    "kind": "loads"
   },
   {
@@ -6326,6 +6355,11 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/land.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/link-referent.js",
    "kind": "loads"
   },
   {

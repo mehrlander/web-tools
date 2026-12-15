@@ -227,6 +227,9 @@
   // What waits on the owner: user calls, and the Text collection's proposed
   // edits by file, behind the Waiting view and the Docs tab's markers.
   await gh.load('kits/user-calls.js');
+  // What a dropped link refers to, for the floor panel's reception card
+  // (window.LinkReferent; dropReferent below).
+  await gh.load('kits/link-referent.js');
   // Findings: the fold over the notes store that the Tending view lists and
   // the Activity panes show beside their subjects (window.Findings).
   await gh.load('kits/findings.js');
@@ -9079,7 +9082,7 @@ function app(){ searchViewRedirect(); return {
       if (fab?.receiveDrop) {
         const route = this.linkRoute(drop.uri, 'drop');
         const reading = window.LinkRoute?.describe(drop.uri, route, this.linkContext('drop')) || null;
-        fab.receiveDrop({ ...drop, reading, lookup: this.dropLookup(route, reading) });
+        fab.receiveDrop({ ...drop, reading, lookup: this.dropLookup(route, reading), referent: this.dropReferent(drop.uri, reading) });
         return;
       }
       how = 'go';
@@ -9399,6 +9402,46 @@ function app(){ searchViewRedirect(); return {
         : { state: 'missing', note: 'Not among the branches the activity cache lists for ' + b.repo };
     }
     return { state: 'none' };
+  },
+  // WHAT A DROPPED LINK REFERS TO, for the reception card's subject
+  // (kits/link-referent.js, which documents the shape): a walkthrough's
+  // record, a pull request, a file's head, a view's gloss from
+  // docs/app-routes.csv, an inquiry or a user call. The app supplies the
+  // reads: a GitHub client with this browser's token, the stored walkthrough
+  // through lib/kits/look.js, the route rows, and the sidebar's icon for a
+  // view. Resolves to null where the kit cannot load.
+  async dropReferent(uri, reading){
+    try { if (!window.LinkReferent) await window.gh.load('kits/link-referent.js'); } catch (e) { return null; }
+    const LR = window.LinkReferent;
+    if (!LR) return null;
+    // A walkthrough's record is read through lib/kits/look.js, which boots
+    // only on an address that runs one.
+    if (LR.lookIdOf(new URL(uri, location.href)) && !window.Look?.record) { try { await window.gh.load('kits/look.js'); } catch (e) {} }
+    return LR.resolve(uri, reading, {
+      hub: this.ROUTES_REPO, registry: this.REGISTRY_REPO,
+      gh: (repo, ref) => window.GH ? new window.GH({ token: window.TOKEN || '', repo, ...(ref ? { ref } : {}) }) : null,
+      look: window.Look?.record ? (id) => window.Look.record(id) : null,
+      routes: () => this.dropRoutes(),
+      viewIcon: (key) => this.viewIconOf(key),
+    });
+  },
+  // docs/app-routes.csv's rows, read once a page: the Map's manifest when it
+  // is loaded, else the file itself from the hub's main.
+  async dropRoutes(){
+    if (this.routeManifest?.routes) return this.routeManifest.routes;
+    if (!this._dropRoutes) this._dropRoutes = (async () => {
+      if (!window.Csv) await window.gh.load('kits/csv.js');
+      const gh = new window.GH({ token: window.TOKEN || '', repo: this.ROUTES_REPO, ref: 'main' });
+      return window.Csv.rows((await gh.get('docs/app-routes.csv')).text);
+    })().catch(() => (this._dropRoutes = null, []));
+    return this._dropRoutes;
+  },
+  // The icon the app draws for a ?view= key: the header's entry that holds
+  // it, else the finder's row for it (kits/app-views.js), else ''.
+  viewIconOf(key){
+    const nav = this.estateNav || [];
+    const own = nav.find(n => n.view === key), row = (window.AppViews?.ROWS || []).find(r => r.id === key);
+    return own?.icon || row?.icon || nav.find(n => (n.views || []).includes(key))?.icon || '';
   },
   // A session's claude.ai address, when the id is the full one.
   sessionElsewhere(id){
