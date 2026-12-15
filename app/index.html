@@ -3450,7 +3450,8 @@ function app(){ return {
       if (s === 'auth') {
         const sidebar = this._sidebarToken === window.TOKEN
           ? this.appViewsReady
-          : (this.appViewsReady = this.loadEstateSidebar(), this._sidebarToken = window.TOKEN, this.loadNew(), this.appViewsReady);
+          : (this.appViewsReady = this.asJob('Load the sidebar', 'boot', () => this.loadEstateSidebar()), this._sidebarToken = window.TOKEN,
+             this.asJob('Read reviewed material', 'boot', () => this.loadNew()), this.appViewsReady);
         // Crawl, and RE-READ WHEN THE CRAWL MOVED SOMETHING. The sidebar is
         // built from the cache as it stood when the page opened, so a manifest
         // change merged since the last crawl is invisible to that read; the
@@ -3461,7 +3462,7 @@ function app(){ return {
         // changed something and nothing on the rest.
         Promise.resolve(sidebar)
           .then(() => afterShown('configs', () => this.asJob('Check repo configs', 'boot', () => this.refreshConfigCache())))
-          .then(r => r?.committed ? this.loadEstateSidebar() : null)
+          .then(r => r?.committed ? this.asJob('Load the sidebar', 'boot', () => this.loadEstateSidebar()) : null)
           .catch(() => {});
         // Only what the pane on screen reads (ensureFresh), once the address
         // has been routed: a deep link to ?view=sessions lands before auth
@@ -3470,7 +3471,7 @@ function app(){ return {
         this._routed.then(() => this.ensureFresh('boot'));
         if (this._inboxToken !== window.TOKEN) {
           this._inboxToken = window.TOKEN;
-          afterShown('waiting', () => this.loadWaitingCount());
+          afterShown('waiting', () => this.asJob('Count open calls', 'boot', () => this.loadWaitingCount()));
         }
       }
       // Announced for views that mount before auth resolves and would otherwise
@@ -3499,15 +3500,15 @@ function app(){ return {
     // Held rather than dropped, because ?app=<slug> resolves against what this
     // fills in and nothing else can tell it where the page is. Everything else
     // still routes without waiting; see appViewFromUrl.
-    this.appViewsReady = this.loadEstateSidebar();
+    this.appViewsReady = this.asJob('Load the sidebar', 'boot', () => this.loadEstateSidebar());
     // The token these ran with, so the auth watcher above can tell "already
     // read" from "a token arrived". The crawls are the watcher's: they need
     // auth to have RESOLVED, not merely a token to be stored, and running them
     // from both places was the double-fire the watcher's note describes.
     this._sidebarToken = this.hasToken() ? window.TOKEN : '';
     this._inboxToken = this._sidebarToken;
-    afterShown('waiting', () => this.loadWaitingCount());
-    this.loadNew();
+    afterShown('waiting', () => this.asJob('Count open calls', 'boot', () => this.loadWaitingCount()));
+    this.asJob('Read reviewed material', 'boot', () => this.loadNew());
 
     // A ref switch keeps the ?ref deep link honest. It used to fire only in the
     // Files view, where the picker was; the browsed ref is now read by the
@@ -3926,8 +3927,10 @@ function app(){ return {
       this.estateRepos = repos;
       this.estateConfigs = configs;
       this.accountRepoNames = names;
-      this.enrichSidebarPrivacy();   // independent; the list renders without it
-      this.loadRail(configs);        // likewise: one extra GET, off the render path
+      // Each its own job: started and not awaited, its calls are off the
+      // await chain of the sidebar's.
+      this.asJob('Sidebar: repo privacy', 'boot', () => this.enrichSidebarPrivacy());   // independent; the list renders without it
+      this.asJob('Sidebar: rail', 'boot', () => this.loadRail(configs));                 // likewise: one extra GET, off the render path
     } catch { this.appViews = []; this.fullAppKeys = []; this.estateRepos = []; this.estateConfigs = {}; }
   },
 
