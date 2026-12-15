@@ -731,8 +731,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1364,
-   "bytes": 91933,
+   "lines": 1385,
+   "bytes": 93781,
    "tests": 1
   },
   {

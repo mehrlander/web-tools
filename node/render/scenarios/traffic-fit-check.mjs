@@ -1,7 +1,8 @@
 // Check that the floor panel's Traffic page fits the panel at any height: the
 // floor page itself never scrolls (its scrollHeight equals its clientHeight),
 // and every list that holds more than it shows scrolls inside its own area
-// (data-scroll-area, overflow-y auto). Seeded with the load probe's heavy
+// (data-scroll-area, overflow-y auto) and fades at its bottom edge while it
+// holds more (data-more). Seeded with the load probe's heavy
 // traffic (traffic-load-probe.mjs), so the lists overflow.
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/traffic-fit-check.mjs --width 1280 --height 900
@@ -46,13 +47,15 @@ export default async (page) => {
           floor: { client: floor.clientHeight, scroll: floor.scrollHeight },
           areas: areas.map(a => ({
             name: a.dataset.part || (a.hasAttribute('data-tripwires') ? 'tripwires' : a.hasAttribute('data-stored-calls') ? 'stored-calls' : a.closest('[data-callers]') ? 'callers' : a.closest('[data-stored]') ? 'stored-files' : 'now-list'),
-            client: a.clientHeight, scroll: a.scrollHeight, overflowY: getComputedStyle(a).overflowY,
+            client: a.clientHeight, scroll: a.scrollHeight, overflowY: getComputedStyle(a).overflowY, more: a.hasAttribute('data-more'),
           })),
         };
       });
       const floorFits = r.floor.scroll <= r.floor.client + 1;
       const areasScroll = r.areas.every(a => a.scroll <= a.client + 1 || a.overflowY === 'auto' || a.overflowY === 'scroll');
-      const row = { width: vw.width, target: h, page: pg + (sec ? '/' + sec : ''), floor: r.floor, floorFits, areasScroll,
+      // An area holding more than it shows fades at its bottom edge (data-more).
+      const cued = r.areas.every(a => (a.scroll > a.client + 4) === a.more);
+      const row = { width: vw.width, target: h, page: pg + (sec ? '/' + sec : ''), floor: r.floor, floorFits, areasScroll, cued,
         areas: r.areas.map(a => a.name + ' ' + a.client + '/' + a.scroll) };
       results.push(row);
       console.log('fit: ' + JSON.stringify(row));
@@ -63,6 +66,6 @@ export default async (page) => {
       }
     }
   }
-  const bad = results.filter(r => !r.floorFits || !r.areasScroll);
+  const bad = results.filter(r => !r.floorFits || !r.areasScroll || !r.cued);
   console.log('fit-summary: ' + JSON.stringify({ checked: results.length, failing: bad.map(r => r.width + '/' + r.target + '/' + r.page) }));
 };
