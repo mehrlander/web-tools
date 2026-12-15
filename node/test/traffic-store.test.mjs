@@ -138,10 +138,8 @@ test('the log keeps calls, prunes past 7 days, and files each call once on a tap
   assert.equal((await U.store()).why, 'off');
 });
 
-// Reading stored files back: the Traffic page lists logs/traffic-store/ by
-// name and decodes a file on a tap. The fixture is written by hand from the
-// format in traffic-store.js's header, so it checks the reader against the
-// spec rather than against encode().
+// Reading stored files back. The fixture is hand-written from the format in
+// traffic-store.js's header.
 const FIX = 'node/test/fixtures/traffic-store/20261214T2326Z--20261214T2329Z-quiet-fox.json';
 
 test('a stored file name gives its span and browser', () => {
@@ -151,18 +149,22 @@ test('a stored file name gives its span and browser', () => {
   assert.equal(S.parseName('20261214T2326Z-quiet-fox.json'), null);
 });
 
-test('a tree listing becomes the stored files, newest first, and a span finds the files covering it', () => {
-  const tree = [
-    { path: '20261210T0100Z--20261210T0300Z-amber-owl.json', type: 'blob', sha: 'a1', size: 900 },
-    { path: 'README.md', type: 'blob', sha: 'r' },
-    { path: 'old', type: 'tree', sha: 't' },
-    { path: '20261214T2326Z--20261214T2329Z-quiet-fox.json', type: 'blob', sha: 'b2', size: 1200 },
-  ];
-  const list = S.files(tree);
+const TREE = [
+  { path: '20261210T0100Z--20261210T0300Z-amber-owl.json', type: 'blob', sha: 'a1', size: 900 },
+  { path: 'README.md', type: 'blob', sha: 'r' },
+  { path: 'old', type: 'tree', sha: 't' },
+  { path: '20261214T2326Z--20261214T2329Z-quiet-fox.json', type: 'blob', sha: 'b2', size: 1200 },
+];
+
+test('a tree listing becomes the stored files, newest first', () => {
+  const list = S.files(TREE);
   assert.deepEqual(list.map(f => f.sha), ['b2', 'a1']);
   assert.equal(list[0].path, 'logs/traffic-store/20261214T2326Z--20261214T2329Z-quiet-fox.json');
   assert.equal(list[0].browser, 'quiet-fox');
-  // The last minute counts as covered through its end.
+});
+
+test('a span finds the stored files covering it, the last minute through its end', () => {
+  const list = S.files(TREE);
   const h = (d, H, M) => Date.UTC(2026, 11, d, H, M);
   assert.deepEqual(S.covering(list, h(14, 23, 29) + 30000, h(14, 23, 45)).map(f => f.sha), ['b2']);
   assert.deepEqual(S.covering(list, h(14, 23, 30), h(14, 23, 45)), []);
@@ -183,8 +185,7 @@ test('a hand-written v1 file decodes to calls with the live list\'s columns and 
   assert.equal(dec.calls[2].out, 180);
   assert.deepEqual([dec.calls[3].status, dec.calls[3].in, dec.calls[3].hidden, dec.calls[3].err], [401, null, true, 'Bad credentials']);
   assert.deepEqual([dec.calls[4].method, dec.calls[4].job, dec.calls[4].view], ['PUT', 'job:Traffic store (tap)', 'view:program']);
-  // Minutes: a rise is read only between two readings a minute apart, and not
-  // across the hourly reset; `other` is the rise this browser did not spend.
+  // No rise across the gap at 23:28 or the reset at 23:29.
   assert.deepEqual(dec.minutes.map(m => [m.tokenUsed, m.mine, m.rise, m.other]),
     [[100, 2, null, null], [104, 2, 4, 2], [null, 0, null, null], [3, 1, null, null], [9, 1, 6, 5]]);
   assert.equal(dec.minutes[0].t, Date.parse('2026-12-14T23:26:00Z'));
