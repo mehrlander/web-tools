@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14578,
-   "bytes": 918241,
+   "lines": 14547,
+   "bytes": 914528,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -886,7 +886,7 @@
    "family": "alpineComponents/fab",
    "lines": 58,
    "bytes": 3234,
-   "tests": 2
+   "tests": 1
   },
   {
    "path": "lib/kits/branch-brief.js",
@@ -1348,9 +1348,9 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 464,
-   "bytes": 26789,
-   "tests": 7
+   "lines": 483,
+   "bytes": 28004,
+   "tests": 8
   },
   {
    "path": "lib/kits/io.js",
@@ -6270,6 +6270,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/inquiry-records.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/io.js",
    "kind": "loads"
   },
@@ -6376,6 +6381,11 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/traffic.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/user-calls.js",
    "kind": "loads"
   },
   {
