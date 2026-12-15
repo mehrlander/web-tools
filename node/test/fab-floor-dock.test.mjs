@@ -22,7 +22,7 @@ const mount = async () => {
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
   // No network: every subject's reader is a no-op here.
-  for (const k of ['loadPages', 'loadTopics', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches', 'loadFront']) d[k] = async () => {};
+  for (const k of ['loadPages', 'loadTopics', 'loadFloorThreads', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches', 'loadFront']) d[k] = async () => {};
   return { host, d };
 };
 const pointer = (type, y, x = 100) => {
@@ -83,7 +83,7 @@ test('a pill pulled down into the body docks its page beside the track, and the 
     assert.deepEqual(keysOn(track), [...d.FLOOR_SUBJECTS], 'every page on the track, in order');
     assert.equal(window.localStorage.getItem('fab-floor-dock'), null);
     // The column's undock.
-    d.floorDockSet('topics'); await tick(4);
+    d.floorDockSet('threads'); await tick(4);
     host.querySelector('[data-fab-floor-undock]').click(); await tick(4);
     assert.equal(d.floorDock, '');
     assert.deepEqual(keysOn(track), [...d.FLOOR_SUBJECTS]);
@@ -99,14 +99,14 @@ test('a pill tap lands the track at once, and the ring is the refresh', async ()
     track.scrollTo = (o) => asked.push(o.behavior);
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 });
     [...track.children].forEach((k, i) => { k.getBoundingClientRect = () => ({ left: i * 400, top: 0, width: 400, height: 300, right: (i + 1) * 400, bottom: 300 }); });
-    d.openFloor('topics'); await tick(6);
+    d.openFloor('threads'); await tick(6);
     assert.ok(asked.length, 'the pill moves the track');
     assert.ok(asked.every(behavior => behavior === 'instant'), 'initial jump retries and the pill both avoid smooth travel');
     assert.ok(!host.querySelector('[data-fab-bottom-head] .ph-arrow-clockwise'), 'no refresh button on the header');
     let reads = 0;
-    d.loadTopics = async (force) => { if (force) reads++; };
+    d.loadFloorThreads = async (force) => { if (force) reads++; };
     host.querySelector('[data-fab-recent-ring]').click(); await tick(2);
     assert.equal(reads, 1, 'a tap on the ring reads the page in view again');
-    assert.equal(d.bottom, 'topics', 'and does not close the panel');
+    assert.equal(d.bottom, 'threads', 'and does not close the panel');
   } finally { host.remove(); }
 });
