@@ -761,9 +761,8 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
   s.syncUrl = () => {};
   await s.routeFromUrl(s.parseUrl());
   assert.equal(s.waitingTab, 'decision', 'a bare Calls address opens Decisions');
-  s.userCallIndex = { 'd0c5e001-readme': { id: 'd0c5e001-readme', kind: 'documentation' } };
-  s.goWaiting('d0c5e001-readme');
-  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', '', 'd0c5e001-readme'], 'a documentation call opens in Docs');
+  s.goWaiting('d0c5e001-readme', 'docs');
+  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', '', 'd0c5e001-readme'], "Calls' old Docs tab opens in Docs");
   s.goMapItem('docs', 'docs/loader.md');
   assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', 'all', 'doc:mehrlander/web-tools:docs/loader.md'], 'a document\'s entry opens it among every document');
 });

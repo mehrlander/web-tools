@@ -67,18 +67,17 @@ reaches every session without a pull; WEB_TOOLS_PROGRAMS names another file, for
 the tests. standing() below is the lookup, and check-in.py loads it to arm no
 check-in in such a session.
 
-THE SIGN-OFF is read from the session's user calls in the archive checkout,
-`user-calls/<short>-<slug>.json` (the user-calls skill, skills/user-calls/SKILL.md,
-holds the schema). A documentation call names its document as
-`owner/repo@ref:path`, and the latest such call for a repo and path, by
-`created`, decides it: waiting while that call is `open`, signed off once it
-is not. ✍️ counts the paths whose latest call is open, whether or not the test
-above takes the path for documentation, and the changed documents no call
-names; documents with the same text in one checkout count once, so a copy the
-commit hook writes from its source goes with it. The ✍️ links the first open
-documentation call in the Docs view's Held tab,
-`app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
-open that view without `call`. Without the archive there is no ✍️.
+THE SIGN-OFF is read from the session's held doc releases in the archive
+checkout, `doc-releases/<short>-<slug>.json` (docs/envelopes/doc-release.md
+holds the schema). A release names its document as `owner/repo[@ref]:path`,
+and the latest release for a repo and path, by `created`, decides it: waiting
+while that release is `held`, signed off once it is not. ✍️ counts the paths
+whose latest release is held, whether or not the test above takes the path for
+documentation, and the changed documents no release names; documents with the
+same text in one checkout count once, so a copy the commit hook writes from its
+source goes with it. The ✍️ links the first held release in the Docs view's
+Held tab, `app/?view=docs&session=<short>&item=<short>-<slug>`, or with none
+held that view without `item`. Without the archive there is no ✍️.
 
 NEWS ON THE SESSION'S CALLS. On a prompt, a second line of context, never
 part of the caption, names each of the session's calls that gained an answer
@@ -622,21 +621,18 @@ def _read_folder_json(folder, short):
 
 def awaiting(repos, names, store, short):
     """The count of documents still waiting on the owner's sign-off, and the
-    slug of the session's first open documentation call or held release, or ""."""
-    calls = _read_folder_json(os.path.join(store, "user-calls"), short)
-    releases = _read_folder_json(os.path.join(store, "doc-releases"), short)
-    return waiting(calls, repos, names, short, releases=releases)
+    slug of the session's first held release, or ""."""
+    return waiting(_read_folder_json(os.path.join(store, "doc-releases"), short), repos, names, short)
 
 
-def waiting(calls, repos, names, short, releases=None):
-    """awaiting's count and slug from the session's calls and doc-releases as parsed
+def waiting(releases, repos, names, short):
+    """awaiting's count and slug from the session's doc-releases as parsed
     JSON, so user-call.py's `brief` counts ✍️ the way this line does."""
     latest = {}
-    items = [(c, c.get("kind") == "documentation", c.get("status") == "open") for c in (calls or []) if isinstance(c, dict)]
-    items += [(r, True, r.get("status") == "held") for r in (releases or []) if isinstance(r, dict)]
-    for call, is_doc, is_open in items:
-        if not is_doc:
+    for call in releases or []:
+        if not isinstance(call, dict):
             continue
+        is_open = call.get("status") == "held"
         if not str(call.get("id") or short + "-").startswith(short + "-"):
             continue
         named = re.fullmatch(r"([^/\s]+/[^@:\s]+)(?:@[^:\s]+)?:(\S+)", str(call.get("file") or ""))
@@ -646,7 +642,7 @@ def waiting(calls, repos, names, short, releases=None):
         if key not in latest or when >= latest[key][0]:
             latest[key] = (when, is_open, str(call.get("slug") or str(call.get("id"))[len(short) + 1:]))
     open_calls = sorted((when, slug) for when, is_open, slug in latest.values() if is_open)
-    # A changed document that no call or release names waits too. Documents with
+    # A changed document that no release names waits too. Documents with
     # the same text in one checkout are one document: a copy the commit hook
     # writes from its source (skills/default/ from docs/) is signed off with it.
     uncalled = set()

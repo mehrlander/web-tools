@@ -30,7 +30,9 @@ class FakeGH {
   async req(p) {
     if (p.startsWith('contents/user-calls')) {
       if (this.repo !== STORE) throw Object.assign(new Error('404'), { status: 404 });
-      return Object.keys(CALLS).map((f) => ({ name: f.split('/')[1], path: f, type: 'file' }));
+      const dir = p.split('?')[0].slice('contents/'.length);
+      return Object.keys(CALLS).filter((f) => f.slice(0, f.lastIndexOf('/')) === dir)
+        .map((f) => ({ name: f.split('/').pop(), path: f, type: 'file' }));
     }
     return { tree: [] };
   }

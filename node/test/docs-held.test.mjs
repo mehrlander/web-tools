@@ -25,6 +25,8 @@ const { window } = makeWindow({ html: `<!doctype html><html><body><div id="d" x-
 window.TOKEN = 'tkn';
 window.cfg = { activity: () => ACTIVITY, registry: () => 'me/store', onAnswer: (id) => window.cfgAnswer(id) };
 window.UserCalls = { list: async () => CALLS, href: (c) => 'page#' + c.id };
+// The Docs view's held items are doc-release records (kits/doc-releases.js).
+window.DocReleases = { list: async () => CALLS, href: (c) => 'page#' + c.id };
 const released = [], answered = [];
 window.UserCallForm = { releaseCall: async (c) => {
   released.push(c.id);
