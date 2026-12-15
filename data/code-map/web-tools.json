@@ -215,8 +215,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1520,
-   "bytes": 100993,
+   "lines": 1538,
+   "bytes": 102458,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -2312,7 +2312,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 73
+   "tests": 76
   },
   {
    "path": ".claude/environment-setup.sh",
