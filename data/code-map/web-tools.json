@@ -43,9 +43,9 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11883,
-   "bytes": 714224,
-   "tests": 97,
+   "lines": 11885,
+   "bytes": 714365,
+   "tests": 96,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -729,8 +729,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 678,
-   "bytes": 43292,
+   "lines": 742,
+   "bytes": 47102,
    "tests": 0
   },
   {
@@ -809,7 +809,7 @@
    "family": "loader",
    "lines": 261,
    "bytes": 11907,
-   "tests": 7
+   "tests": 6
   },
   {
    "path": "lib/gh-boot.js",
@@ -2096,16 +2096,24 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 327,
-   "bytes": 16988,
+   "lines": 370,
+   "bytes": 19827,
    "tests": 2
+  },
+  {
+   "path": "lib/kits/traffic-store.js",
+   "layer": "kit",
+   "family": "kits/traffic-*",
+   "lines": 195,
+   "bytes": 11122,
+   "tests": 1
   },
   {
    "path": "lib/kits/traffic.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 789,
-   "bytes": 40622,
+   "lines": 724,
+   "bytes": 36548,
    "tests": 4
   },
   {
@@ -2200,8 +2208,8 @@
    "path": "lib/kits/write-kinds.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 129,
-   "bytes": 8127,
+   "lines": 131,
+   "bytes": 8329,
    "tests": 3
   },
   {
@@ -3014,7 +3022,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 258,
+   "tests": 259,
    "invocation": "imported"
   },
   {
@@ -4895,6 +4903,7 @@
    "layer": "kit",
    "files": [
     "lib/kits/traffic-log.js",
+    "lib/kits/traffic-store.js",
     "lib/kits/traffic.js"
    ],
    "head": ""
@@ -5740,6 +5749,11 @@
   {
    "from": "app/index.html",
    "to": "lib/kits/traffic-log.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/kits/traffic-store.js",
    "kind": "loads"
   },
   {
@@ -9287,7 +9301,8 @@
    "key": "traffic",
    "files": [
     "lib/alpineComponents/traffic-view.js",
-    "lib/kits/traffic.js"
+    "lib/kits/traffic.js",
+    "lib/kits/traffic-store.js"
    ]
   },
   {
