@@ -45,7 +45,7 @@
    "family": "app/index",
    "lines": 11885,
    "bytes": 714365,
-   "tests": 96,
+   "tests": 97,
    "reads": [
     "docs/README.md",
     "docs/formats.csv",
@@ -1770,7 +1770,7 @@
    "layer": "kit",
    "family": "kits/repo-*",
    "lines": 236,
-   "bytes": 13555,
+   "bytes": 13572,
    "tests": 7,
    "reads": [
     "state/activity.json"
@@ -2097,15 +2097,15 @@
    "layer": "kit",
    "family": "kits/traffic-*",
    "lines": 370,
-   "bytes": 19827,
+   "bytes": 19903,
    "tests": 2
   },
   {
    "path": "lib/kits/traffic-store.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 195,
-   "bytes": 11122,
+   "lines": 199,
+   "bytes": 11483,
    "tests": 1
   },
   {

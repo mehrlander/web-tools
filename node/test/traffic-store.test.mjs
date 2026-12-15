@@ -23,8 +23,9 @@ test('an address is readable and carries no credential', () => {
   assert.equal(S.addr('https://api.github.com/repos/o/r/contents/lists/snag.json?ref=main'), 'gh:o/r:contents/lists/snag.json@main');
   assert.equal(S.addr('https://api.github.com/graphql', 'BranchesDated#abc'), 'gh:graphql:BranchesDated#abc');
   assert.equal(S.addr('https://api.github.com/rate_limit'), 'gh:rate_limit');
-  assert.equal(S.addr('https://cdn.jsdelivr.net/gh/o/r@main/lib/x.js'), 'jsdelivr:gh/o/r@main/lib/x.js');
+  assert.equal(S.addr('https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js'), 'jsdelivr:npm/alpinejs@3/dist/cdn.min.js');
   assert.equal(S.addr('https://api.github.com/repos/o/r/commits?per_page=1&access_token=x'), 'gh:o/r:commits?per_page=1');
+  assert.equal(S.addr('../pages/pages.csv', null, 'https://h.io/web-tools/app/index.html'), 'site:/web-tools/pages/pages.csv');
 });
 
 test('a tab keeps its settled calls in order and waits on a pending one', () => {
