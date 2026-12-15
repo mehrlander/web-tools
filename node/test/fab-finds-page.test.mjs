@@ -132,9 +132,8 @@ test('a Finds row shows its provenance as countable marks, each opening a panel'
     const marks = [...back.querySelectorAll('[data-fab-find-kind]')];
     assert.deepEqual(marks.map(k => k.dataset.fabFindKind + ':' + k.textContent.trim() + ':' + k.getAttribute('aria-label')),
       ['session:1:1 session', 'inquiry:1:1 inquiry', 'pr:2:2 PRs'], 'a mark per kind with its count on the surface, and no branch mark beside a PR mark');
-    assert.match(marks[2].className, /text-amber-600/, 'an open answer tints the PR mark that carries it');
-    assert.equal(back.querySelector('[data-fab-find-status]').style.display, 'none', 'no status word where a mark carries it');
-    assert.equal(live.querySelector('[data-fab-find-status]').textContent, 'not found');
+    assert.ok(![...back.querySelectorAll('[data-fab-find-status]')].some(e => e.style.display !== 'none'), 'no found state (the owner, 2026-12-15)');
+    assert.ok(![...live.querySelectorAll('[data-fab-find-status]')].some(e => e.style.display !== 'none'));
     assert.equal(back.querySelector('[data-fab-find-ask]'), null, 'no quote mark');
     assert.equal(back.querySelector('[data-fab-find-origin]'), null, 'no backfill mark');
     const s = back.querySelector('[data-fab-find-session]');
