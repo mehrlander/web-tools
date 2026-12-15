@@ -46,7 +46,7 @@ const MATTERS = [
     status: 'open', created: '2026-12-15T00:00:00Z', updated: '2026-12-15T00:00:00Z',
     releases: [{ id: 'c4' }], sessions: ['abcd1234'] },
 ];
-const Alpine = await startAlpine(window, ['lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/kits/matters.js', 'lib/alpineComponents/docs-held.js']);
+const Alpine = await startAlpine(window, ['lib/vanilla-bundle.js', 'lib/alpine-bundle.js', 'lib/kits/list-facets.js', 'lib/kits/pill-drag.js', 'lib/kits/matters.js', 'lib/alpineComponents/docs-held.js']);
 window.Matters.list = async () => MATTERS;
 const el = window.document.getElementById('d');
 const data = Alpine.$data(el);
@@ -395,4 +395,18 @@ test('direction, size and critic group the held rows from facts each row already
     data.setGroup('folder');
     await data.load(true);
   }
+});
+
+test('a held row carries its program mark, the empty mark without one, and no run count or age (calls-docs-list-2cdqyz questions 1 and 4)', async () => {
+  data.setGroup('folder');
+  await tick();
+  const row = el.querySelector('[data-docs-program]');
+  assert.ok(row, 'a held row draws the program slot');
+  assert.match(row.innerHTML, /ph-circle-dashed/, 'no program reads as the empty mark');
+  assert.equal(el.querySelectorAll('[data-docs-age]').length, 0, 'the filing age leaves the row');
+  for (const v of el.querySelectorAll('[data-docs-verdict]')) assert.equal(v.textContent.trim(), '', 'the critic shows its icon alone');
+  assert.match(el.querySelector('[data-docs-verdict]').getAttribute('data-title-tip-lead'), /^Filed 2026-11-30, \d+d ago$/, 'the filing date leads the critic mark\'s tip');
+  data.progs = { content: { name: 'content', label: 'Content', icon: 'ph-pen' } };
+  assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
+  assert.match(data.programMark('content'), /data-title-tip="Content"/);
 });
