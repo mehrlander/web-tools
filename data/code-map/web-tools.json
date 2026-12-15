@@ -1020,8 +1020,8 @@
    "path": "lib/kits/content-index.js",
    "layer": "kit",
    "family": "kits/content-*",
-   "lines": 162,
-   "bytes": 8297,
+   "lines": 357,
+   "bytes": 19432,
    "tests": 3,
    "reads": [
     "state/content-index.json"
@@ -1159,7 +1159,7 @@
    "family": "kits/doc-*",
    "lines": 144,
    "bytes": 6889,
-   "tests": 2,
+   "tests": 1,
    "reads": [
     "state/docs.json"
    ]
@@ -1224,8 +1224,8 @@
    "path": "lib/kits/estate-search.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 820,
-   "bytes": 45312,
+   "lines": 826,
+   "bytes": 45769,
    "tests": 9,
    "reads": [
     "docs/house-policies.md",
@@ -1262,8 +1262,8 @@
    "path": "lib/kits/file-index.js",
    "layer": "kit",
    "family": "kits/file-*",
-   "lines": 197,
-   "bytes": 9684,
+   "lines": 198,
+   "bytes": 9802,
    "tests": 5,
    "reads": [
     "state/files.json"
@@ -2455,8 +2455,8 @@
    "path": "node/activity-crawl.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 388,
-   "bytes": 19421,
+   "lines": 390,
+   "bytes": 19651,
    "tests": 2,
    "invocation": "npm:activity-refresh"
   },
@@ -2785,6 +2785,15 @@
    "invocation": "npm:setup"
   },
   {
+   "path": "node/content-index-seed.mjs",
+   "layer": "script",
+   "family": "scripts:node",
+   "lines": 112,
+   "bytes": 6435,
+   "tests": 0,
+   "invocation": "argv"
+  },
+  {
    "path": "node/derived-csv-merge.mjs",
    "layer": "script",
    "family": "scripts:node",
@@ -2806,8 +2815,8 @@
    "path": "node/doc-index-seed.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 105,
-   "bytes": 6093,
+   "lines": 84,
+   "bytes": 4544,
    "tests": 0,
    "invocation": "argv"
   },
@@ -3067,8 +3076,8 @@
    "path": "node/testing/daily.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 124,
-   "bytes": 5889,
+   "lines": 134,
+   "bytes": 6647,
    "tests": 1,
    "invocation": "imported"
   },
@@ -3130,8 +3139,8 @@
    "path": "node/testing/summary.mjs",
    "layer": "script",
    "family": "scripts:node/testing",
-   "lines": 78,
-   "bytes": 4621,
+   "lines": 115,
+   "bytes": 6573,
    "tests": 1,
    "invocation": "imported"
   },
@@ -5164,6 +5173,7 @@
     "node/activity-crawl.mjs",
     "node/check-branch-status.mjs",
     "node/checkout-setup.mjs",
+    "node/content-index-seed.mjs",
     "node/derived-csv-merge.mjs",
     "node/doc-authors-seed.mjs",
     "node/doc-index-seed.mjs",
@@ -8699,6 +8709,16 @@
    "kind": "calls"
   },
   {
+   "from": "node/content-index-seed.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/content-index-seed.mjs",
+   "to": "node/workspace-paths.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/derived-csv-merge.mjs",
    "to": "node/build/registries-load.mjs",
    "kind": "calls"
@@ -8951,6 +8971,11 @@
   {
    "from": "node/testing/daily.mjs",
    "to": "node/testing/records.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/testing/daily.mjs",
+   "to": "node/testing/summary.mjs",
    "kind": "calls"
   },
   {
