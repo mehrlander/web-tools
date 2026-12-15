@@ -792,26 +792,38 @@ test('a lane\'s scale is a round number, and its axis is marked where the reader
     'a month named on its Mondays');
 });
 
-test('counterBins measures each minute against the sample before it', () => {
+test('counterBins puts each rise in the minute between its two readings', () => {
   const t = Date.parse('2026-12-15T02:10:30Z');
+  const at = (hm, sec = 2) => Date.parse(`2026-12-15T${hm}:0${sec}Z`);
+  // Read two seconds into each minute: the reading at 02:07:02 closes 02:06.
   const store = {
-    '2026-12-15T02:05': { used: 100, reset: 1, at: 0 },
-    '2026-12-15T02:06': { used: 130, reset: 1, at: 0, mine: 10 },
-    '2026-12-15T02:07': { used: 400, reset: 1, at: 0, mine: 20 },
+    '2026-12-15T02:05': { used: 100, reset: 1, at: at('02:05') },
+    '2026-12-15T02:06': { used: 130, reset: 1, at: at('02:06'), mine: 10 },
+    '2026-12-15T02:07': { used: 400, reset: 1, at: at('02:07'), mine: 20 },
     '2026-12-15T02:08': { mine: 3 },
-    '2026-12-15T02:10': { used: 12, reset: 2, at: 0 },
+    '2026-12-15T02:10': { used: 12, reset: 2, at: at('02:10') },
   };
   const b = T.counterBins(store, t, 6);
   assert.deepEqual(b.map(x => x.key), ['2026-12-15T02:05', '2026-12-15T02:06', '2026-12-15T02:07', '2026-12-15T02:08', '2026-12-15T02:09', '2026-12-15T02:10']);
-  assert.deepEqual(b.map(x => x.spent), [null, 30, 270, null, null, 12]);
-  assert.deepEqual(b.map(x => x.elsewhere), [null, 20, 250, null, null, 12]);
+  assert.deepEqual(b.map(x => x.spent), [30, 270, null, 12, null, null]);
+  assert.deepEqual(b.map(x => x.mine), [0, 10, 20, 3, 0, 0]);
   // A rise read across a missing minute is flagged, and a new window counts from zero.
-  assert.equal(b[5].gap, true);
-  assert.equal(b[2].gap, false);
-  assert.equal(b[3].mine, 3);
+  assert.equal(b[3].gap, true);
+  assert.equal(b[1].gap, false);
   const five = T.counterBins(store, t, 10, 5);
-  assert.deepEqual(five.map(x => x.spent), [null, 30 + 270 + 12]);
+  assert.deepEqual(five.map(x => x.spent), [30, 270 + 12]);
   assert.equal(T.counterLatest(store).used, 12);
+  const strip = T.counterStrip(store, t, 'hour');
+  assert.equal(strip.spent, 312);
+  assert.equal(strip.mine, 33);
+  assert.equal(strip.max, 500);
+  assert.match(T.counterFig({ ...strip, latest: { ...strip.latest, limit: 5000 } }), /^12 of 5,000 used · resets .* · last hour: 312 charged · 33 sent from this browser$/);
+});
+
+test('jobRows keeps a view row in the place it began', () => {
+  const e = (t, where) => ({ t, where, url: 'https://api.github.com/x', status: 200 });
+  const r = T.jobRows([], [e(1, ''), e(2, 'inquiries'), e(3, 'traffic'), e(4, 'inquiries')], 10);
+  assert.deepEqual(r.free.map(g => g.where), ['traffic', 'inquiries', '']);
 });
 
 test('isCoreCall counts REST calls that spend the core limit', () => {

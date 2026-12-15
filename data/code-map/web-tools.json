@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14306,
-   "bytes": 903517,
+   "lines": 14365,
+   "bytes": 909025,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
@@ -716,8 +716,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 693,
-   "bytes": 43907,
+   "lines": 678,
+   "bytes": 43292,
    "tests": 0
   },
   {
@@ -802,8 +802,8 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 998,
-   "bytes": 53293,
+   "lines": 1013,
+   "bytes": 54055,
    "tests": 18
   },
   {
@@ -2075,16 +2075,16 @@
    "path": "lib/kits/traffic-log.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 324,
-   "bytes": 16715,
-   "tests": 1
+   "lines": 327,
+   "bytes": 16988,
+   "tests": 2
   },
   {
    "path": "lib/kits/traffic.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 744,
-   "bytes": 37777,
+   "lines": 789,
+   "bytes": 40622,
    "tests": 4
   },
   {
