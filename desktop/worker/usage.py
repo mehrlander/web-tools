@@ -116,7 +116,7 @@ def codex_call(method):
 
     try:
         send(dict(id=1, method='initialize', params=dict(clientInfo=dict(
-            name='web_tools_now', title='Web Tools Now', version='0.1.0'))))
+            name='web_tools_now', title='Web Tools Bridge', version='0.1.0'))))
         response(1)
         send(dict(method='initialized', params={}))
         send(dict(id=2, method=method))
