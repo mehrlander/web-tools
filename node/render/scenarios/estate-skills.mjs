@@ -56,6 +56,10 @@ export default async function (page) {
     const origGet = window.GH.prototype.get;
     const origReq = window.GH.prototype.req;
     const origLs = window.GH.prototype.ls;
+    // No account list: a live /user/repos here is anonymous and answers 401,
+    // which sends the shell to the token page instead of the grid. Each card's
+    // metadata comes from req below instead.
+    window.GH.prototype.repos = async function () { return []; };
     window.GH.prototype.get = async function (name) {
       if (/configs\.json$/.test(name) && this.repo === window.__app.REGISTRY_REPO) {
         return { text: JSON.stringify(CONFIGS) };
