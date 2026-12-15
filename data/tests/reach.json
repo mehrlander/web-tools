@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "637993c7a25a90ecc008f5f05795343626cf3b50",
-    "head_sha": "637993c7a25a90ecc008f5f05795343626cf3b50",
+    "checkout_sha": "c27f7997f821959cc59a19fb5910dad3c97375ab",
+    "head_sha": "c27f7997f821959cc59a19fb5910dad3c97375ab",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-15T07:45:54.596Z",
+  "finished_at": "2026-12-15T08:08:51.994Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -1250,7 +1250,6 @@
         "lib/alpineComponents/tending.js",
         "lib/alpineComponents/token-usage.js",
         "lib/alpineComponents/tools.js",
-        "lib/alpineComponents/traffic-view.js",
         "lib/alpineComponents/user-call-form.js",
         "lib/alpineComponents/viewer.js",
         "lib/alpineComponents/waiting.js",
@@ -1288,7 +1287,6 @@
         "lib/kits/swipe-deck.js",
         "lib/kits/task-boards.js",
         "lib/kits/text-diff.js",
-        "lib/kits/traffic.js",
         "lib/kits/treemap.js",
         "lib/kits/usage-readings.js",
         "lib/kits/user-calls.js",
@@ -12801,6 +12799,7 @@
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
+        "lib/alpineComponents/traffic-view.js",
         "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
         "lib/kits/claude-mark.js",
@@ -12811,6 +12810,7 @@
         "lib/kits/repo-address.js",
         "lib/kits/repo-mark.js",
         "lib/kits/swipe-deck.js",
+        "lib/kits/traffic-log.js",
         "lib/kits/traffic.js",
         "lib/vanilla-bundle.js",
         "node/repo-root.mjs",
