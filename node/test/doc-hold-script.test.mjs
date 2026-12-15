@@ -204,7 +204,7 @@ function holdOne(s, { session, slug, about, holdArgs = [], script } = {}) {
     '--summary', 'Clarify the first sentence', ...(about ? ['--about', about] : []), '-o', draft]);
   assert.equal(dr.status, 0, dr.stderr);
   s.passReport(draft, guide);
-  const h = s.run(s.repo, ['hold', draft, ...holdArgs, '--store', s.storeDir], {}, script);
+  const h = s.run(s.repo, ['hold', draft, ...holdArgs, '--store', s.storeDir, ...M], {}, script);
   git(s.repo, 'checkout', '--', 'docs/guide.md');
   return { draft, h };
 }
@@ -218,21 +218,21 @@ test('about: --about on draft and hold is stored, validated, and committed as an
     assert.equal(h.status, 0, h.stderr);
     assert.equal(JSON.parse(readFileSync(draft, 'utf8')).about, 'Rename doc-release to doc-hold');
     git(s.store, 'fetch', '-q', 'origin');
-    assert.match(lastMessage(s), /^doc hold aa11bb22-about-one: held\n\nAbout: Rename doc-release to doc-hold$/m);
+    assert.match(lastMessage(s), /^doc hold aa11bb22-about-one: held; matter [a-z0-9-]+\n\nAbout: Rename doc-release to doc-hold$/m);
     const [row] = JSON.parse(s.run(s.repo, ['list', '--json', '--store', s.storeDir]).stdout);
     assert.equal(row.about, 'Rename doc-release to doc-hold');
 
     // hold --about replaces the draft's, and close carries it on.
-    const again = s.run(s.repo, ['hold', draft, '--about', 'The doc-hold rename', '--store', s.storeDir]);
+    const again = s.run(s.repo, ['hold', draft, '--about', 'The doc-hold rename', '--store', s.storeDir, ...M]);
     assert.equal(again.status, 0, again.stderr);
     git(s.store, 'fetch', '-q', 'origin');
-    assert.match(lastMessage(s), /: updated\n\nAbout: The doc-hold rename$/m);
+    assert.match(lastMessage(s), /: updated; matter [a-z0-9-]+\n\nAbout: The doc-hold rename$/m);
     assert.equal(s.run(s.repo, ['close', 'aa11bb22-about-one', 'closed', '--store', s.storeDir]).status, 0);
     git(s.store, 'fetch', '-q', 'origin');
     assert.match(lastMessage(s), /closed, closed\n\nAbout: The doc-hold rename$/m);
 
     // A multi-line about is refused.
-    const bad = s.run(s.repo, ['hold', draft, '--about', 'two\nlines', '--store', s.storeDir]);
+    const bad = s.run(s.repo, ['hold', draft, '--about', 'two\nlines', '--store', s.storeDir, ...M]);
     assert.equal(bad.status, 1);
     assert.match(bad.stderr, /about is one line/);
   } finally { s.done(); }
@@ -310,7 +310,7 @@ test('a --filter=blob:none store clone lists and holds without fetching blobs ou
     const draft = join(s.box, 'thin.json');
     assert.equal(s.run(s.repo, ['draft', guide, '--session', '33cc44dd', '--slug', 'thin', '-o', draft]).status, 0);
     s.passReport(draft, guide);
-    const h = s.run(s.repo, ['hold', draft, '--store', storeDir]);
+    const h = s.run(s.repo, ['hold', draft, '--store', storeDir, ...M]);
     assert.equal(h.status, 0, h.stderr || String(h.error));
 
     // Nothing outside the store folder was fetched, and the pushed tree kept every other file.
