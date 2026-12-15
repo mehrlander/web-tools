@@ -41,8 +41,7 @@ const SETS = {
   activity: ['branches', 'sessions'], // one activity source; Cards and Table over the same rows
 };
 
-// Empty since the Repos split (2026-12-15): estate.js now renders the activity
-// set. Kept so a future revision of the rule has the mechanism.
+// Empty: estate.js renders the activity set, which the rule allows.
 const REMAINDER = {};
 
 const rows = parseCsv(readFileSync(path.join(repoRoot, 'docs/app-routes.csv'), 'utf8'));

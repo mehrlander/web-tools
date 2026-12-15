@@ -188,8 +188,9 @@ test('no render site draws a repository mark around the kit', () => {
     'lib/alpineComponents/session-brief.js': [/:class="marks\[/, /:class="g\.icon"/],
     'lib/alpineComponents/estate.js': [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,
                                        /'<i class="ph[^']*'\s*\+[^;]*repoIcon\(/],
-    // The Repos cards, drawn here since the grid left estate.js on 2026-12-15.
-    'lib/alpineComponents/repos-view.js': [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/],
+    // The Repos cards.
+    'lib/alpineComponents/repos-view.js': [/:class="repoIcon\(/, /:class="face\(e\)\.icon"/, /:class="e\.icon"/,
+                                           /'<i class="ph[^']*'\s*\+[^;]*repoIcon\(/],
     'app/index.html': [/:class="r\.icon"/, /x-show="!?repoMarkSrc\(r\.repo\)"/],
   };
   const found = [];

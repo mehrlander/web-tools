@@ -128,7 +128,7 @@ test('adding directly with no optional note writes the repository config', async
   assert.deepEqual(plain_(WRITES.map(([repo, config]) => [repo, config])),
     [['me/new', { estate: true, group: 'new group' }]]);
   assert.equal(repos.addOpen, false);
-  assert.ok(!('addNote' in data), 'adding a repository preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
+  assert.ok(!('addNote' in repos), 'adding a repository preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
 });
 
 test('the optional note input writes a trimmed note without replacing the Lists action', async () => {
@@ -144,7 +144,7 @@ test('the optional note input writes a trimmed note without replacing the Lists 
     [['me/with-note', { estate: true, note: 'Why this repository belongs.' }]]);
   await tick();
   assert.equal(input.value, '', 'a successful add clears the optional note');
-  assert.ok(!('addNote' in data), 'typing and clearing the repository note preserves the Lists action: the action lives in lists-view.js, and the form wrote no field over the name');
+  assert.ok(!('addNote' in repos), 'typing and clearing the repository note preserves the Lists action: the action lives in lists-view.js, and the form wrote no field over the name');
 });
 
 test('a failed repository add keeps the form and optional note available for retry', async () => {
@@ -271,7 +271,7 @@ test('adopt prefills the one add form rather than writing a second way', async (
   repos.adoptUnfiled(repos.unfiledRepos.find(r => r.repo === 'me/recent'));
   assert.equal(repos.addOpen, true);
   assert.equal(repos.addName, 'me/recent');
-  assert.ok(!('addNote' in data), 'adoption preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
+  assert.ok(!('addNote' in repos), 'adoption preserves the Lists note action: the action lives in lists-view.js, and the form wrote no field over the name');
   assert.deepEqual(WRITES, [], 'adopt itself writes nothing; the form does');
 });
 
@@ -282,7 +282,7 @@ test('adopting from a row clears it, and the clear retires itself too', async ()
   assert.equal(WRITES.at(-1)[0], 'me/recent');
   assert.equal(WRITES.at(-1)[1].estate, true);
   await loadWith();                              // cache still behind
-  assert.ok(!groups().some(([, repos]) => repos.includes('me/recent')), 'the row is gone');
+  assert.ok(!groups().some(([, names]) => names.includes('me/recent')), 'the row is gone');
   await loadWith({ ...CONFIG_MAP, 'me/recent': { estate: true } });
   assert.equal(repos.unfiledMoved['me/recent'], undefined);
 });
