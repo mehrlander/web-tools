@@ -57,8 +57,6 @@ const REGION = {
   'view/chats': { file: 'lib/alpineComponents/estate.js', at: `<div class="flex-1 min-w-0" :class="tab==='chats'`, box: ACTIVITY_BOX },
   'view/sessions/local': { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === 'local'"`, box: ACTIVITY_BOX },
   'view/pages': { file: 'app/index.html', at: `<div x-show="view==='pages'"` },
-  'view/search': { file: 'lib/alpineComponents/search-view.js', at: `<div x-show="mode !== 'sessions'"`,
-    box: ['lib/alpineComponents/search-view.js', 'data-find-input'] },
   'view/docs': { file: 'app/index.html', at: `<div x-show="!docsTab"` },
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },

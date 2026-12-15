@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11952,
-   "bytes": 719026,
+   "lines": 11891,
+   "bytes": 715464,
    "tests": 99,
    "reads": [
     "docs/README.md",
@@ -61,7 +61,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 100
+   "tests": 98
   },
   {
    "path": "lib/alpineComponents/app-switch.js",
@@ -93,7 +93,7 @@
    "layer": "component",
    "family": "alpineComponents/chats-view",
    "lines": 425,
-   "bytes": 25925,
+   "bytes": 25914,
    "tests": 3
   },
   {
@@ -246,7 +246,7 @@
    "layer": "component",
    "family": "alpineComponents/estate",
    "lines": 12495,
-   "bytes": 800238,
+   "bytes": 800239,
    "tests": 48,
    "reads": [
     "docs/assistant-branches.csv",
@@ -260,9 +260,9 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14580,
-   "bytes": 916942,
-   "tests": 50,
+   "lines": 14988,
+   "bytes": 948001,
+   "tests": 51,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -284,7 +284,7 @@
    "layer": "component",
    "family": "alpineComponents/file-browser",
    "lines": 324,
-   "bytes": 18491,
+   "bytes": 18488,
    "tests": 2
   },
   {
@@ -410,7 +410,7 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 19431,
-   "bytes": 1341714,
+   "bytes": 1341721,
    "tests": 33,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -538,7 +538,7 @@
    "family": "alpineComponents/path-picker",
    "lines": 506,
    "bytes": 27325,
-   "tests": 35
+   "tests": 33
   },
   {
    "path": "lib/alpineComponents/powershell-file.js",
@@ -561,7 +561,7 @@
    "layer": "component",
    "family": "alpineComponents/program",
    "lines": 3609,
-   "bytes": 257954,
+   "bytes": 257956,
    "tests": 7,
    "reads": [
     "lists/finds.json",
@@ -580,9 +580,9 @@
    "path": "lib/alpineComponents/quick-find.js",
    "layer": "component",
    "family": "alpineComponents/quick-find",
-   "lines": 1355,
-   "bytes": 81433,
-   "tests": 5,
+   "lines": 1388,
+   "bytes": 83887,
+   "tests": 6,
    "reads": [
     "lists/jot.json",
     "state/activity.json"
@@ -604,8 +604,8 @@
    "layer": "component",
    "family": "alpineComponents/ref-picker",
    "lines": 227,
-   "bytes": 12216,
-   "tests": 3
+   "bytes": 12182,
+   "tests": 1
   },
   {
    "path": "lib/alpineComponents/ref-switch.js",
@@ -638,17 +638,6 @@
    "lines": 1032,
    "bytes": 65326,
    "tests": 11
-  },
-  {
-   "path": "lib/alpineComponents/search-view.js",
-   "layer": "component",
-   "family": "alpineComponents/search-view",
-   "lines": 2181,
-   "bytes": 133312,
-   "tests": 5,
-   "reads": [
-    "lists/finds.json"
-   ]
   },
   {
    "path": "lib/alpineComponents/session-brief.js",
@@ -689,8 +678,8 @@
    "path": "lib/alpineComponents/state-view.js",
    "layer": "component",
    "family": "alpineComponents/state-view",
-   "lines": 2908,
-   "bytes": 177089,
+   "lines": 2907,
+   "bytes": 176979,
    "tests": 9,
    "reads": [
     "docs/app-routes.csv",
@@ -768,7 +757,7 @@
    "family": "alpineComponents/viewer",
    "lines": 6580,
    "bytes": 376116,
-   "tests": 21
+   "tests": 17
   },
   {
    "path": "lib/alpineComponents/waiting.js",
@@ -795,7 +784,7 @@
    "family": "loader",
    "lines": 229,
    "bytes": 12477,
-   "tests": 4
+   "tests": 3
   },
   {
    "path": "lib/entry.js",
@@ -811,7 +800,7 @@
    "family": "loader",
    "lines": 818,
    "bytes": 40573,
-   "tests": 42
+   "tests": 41
   },
   {
    "path": "lib/gh-auth.js",
@@ -877,7 +866,7 @@
    "layer": "kit",
    "family": "shared:app",
    "lines": 72,
-   "bytes": 5007,
+   "bytes": 4933,
    "tests": 3
   },
   {
@@ -950,7 +939,7 @@
    "family": "kits/chat-*",
    "lines": 330,
    "bytes": 16580,
-   "tests": 5
+   "tests": 4
   },
   {
    "path": "lib/kits/chat-render.js",
@@ -1156,10 +1145,10 @@
   {
    "path": "lib/kits/doc-growth.js",
    "layer": "kit",
-   "family": "kits/doc-*",
+   "family": "alpineComponents/map",
    "lines": 283,
    "bytes": 14215,
-   "tests": 3
+   "tests": 2
   },
   {
    "path": "lib/kits/doc-index.js",
@@ -1233,8 +1222,8 @@
    "layer": "kit",
    "family": "shared:both",
    "lines": 826,
-   "bytes": 45769,
-   "tests": 9,
+   "bytes": 45745,
+   "tests": 10,
    "reads": [
     "docs/house-policies.md",
     "state/files.json",
@@ -1428,9 +1417,9 @@
    "path": "lib/kits/lists.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 465,
-   "bytes": 26196,
-   "tests": 22,
+   "lines": 464,
+   "bytes": 26173,
+   "tests": 21,
    "reads": [
     "lists/finds.json",
     "lists/jot.json",
@@ -1520,8 +1509,8 @@
    "path": "lib/kits/md-edit.js",
    "layer": "kit",
    "family": "kits/md-*",
-   "lines": 985,
-   "bytes": 52195,
+   "lines": 987,
+   "bytes": 52334,
    "tests": 2,
    "reads": [
     "docs/commit-rules.csv"
@@ -1621,7 +1610,7 @@
    "family": "shared:both",
    "lines": 379,
    "bytes": 21236,
-   "tests": 11
+   "tests": 10
   },
   {
    "path": "lib/kits/pdf.js",
@@ -1789,7 +1778,7 @@
    "family": "kits/repo-*",
    "lines": 236,
    "bytes": 13572,
-   "tests": 7,
+   "tests": 9,
    "reads": [
     "state/activity.json"
    ]
@@ -1800,7 +1789,7 @@
    "family": "kits/repo-*",
    "lines": 270,
    "bytes": 14724,
-   "tests": 91
+   "tests": 89
   },
   {
    "path": "lib/kits/repo-checks.js",
@@ -1903,6 +1892,14 @@
    "tests": 3
   },
   {
+   "path": "lib/kits/search-groups.js",
+   "layer": "kit",
+   "family": "shared:app",
+   "lines": 138,
+   "bytes": 6988,
+   "tests": 2
+  },
+  {
    "path": "lib/kits/session-evidence.js",
    "layer": "kit",
    "family": "kits/session-*",
@@ -1924,7 +1921,7 @@
    "family": "kits/session-*",
    "lines": 547,
    "bytes": 27235,
-   "tests": 9,
+   "tests": 8,
    "reads": [
     "state/reply-prints.json",
     "state/search-reach.json"
@@ -4403,6 +4400,7 @@
    "layer": "component",
    "files": [
     "lib/alpineComponents/map.js",
+    "lib/kits/doc-growth.js",
     "lib/kits/git-attributes.js"
    ],
    "head": "lib/alpineComponents/map.js"
@@ -4547,16 +4545,6 @@
     "lib/alpineComponents/repos-view.js"
    ],
    "head": "lib/alpineComponents/repos-view.js"
-  },
-  {
-   "key": "alpineComponents/search-view",
-   "title": "search-view",
-   "kind": "household",
-   "layer": "component",
-   "files": [
-    "lib/alpineComponents/search-view.js"
-   ],
-   "head": "lib/alpineComponents/search-view.js"
   },
   {
    "key": "alpineComponents/session-brief",
@@ -4828,7 +4816,6 @@
    "layer": "kit",
    "files": [
     "lib/kits/doc-copies.js",
-    "lib/kits/doc-growth.js",
     "lib/kits/doc-index.js",
     "lib/kits/doc-releases.js"
    ],
@@ -5052,6 +5039,7 @@
     "lib/kits/portable-align.js",
     "lib/kits/record-deck.js",
     "lib/kits/root-has-prune.js",
+    "lib/kits/search-groups.js",
     "lib/kits/sessions-crawl.js",
     "lib/kits/stage-handoff.js",
     "lib/kits/table-stats.js",
@@ -5542,11 +5530,6 @@
   },
   {
    "from": "app/index.html",
-   "to": "lib/alpineComponents/search-view.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "app/index.html",
    "to": "lib/alpineComponents/tending.js",
    "kind": "mounts"
   },
@@ -5773,6 +5756,11 @@
   {
    "from": "app/index.html",
    "to": "lib/kits/route-join.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/kits/search-groups.js",
    "kind": "loads"
   },
   {
@@ -6252,6 +6240,11 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/chat-archive.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/closing-state.js",
    "kind": "loads"
   },
@@ -6403,6 +6396,11 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/route-activity.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/search-groups.js",
    "kind": "loads"
   },
   {
@@ -6963,61 +6961,6 @@
   {
    "from": "lib/alpineComponents/repos-view.js",
    "to": "lib/gh-store.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/alpineComponents/path-picker.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/alpineComponents/ref-picker.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/alpineComponents/session-brief.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/alpineComponents/viewer.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/kits/chat-archive.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/kits/content-index.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/kits/doc-growth.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/kits/lists.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/kits/panel-tip.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/kits/session-index.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/search-view.js",
-   "to": "lib/kits/swipe-deck.js",
    "kind": "loads"
   },
   {
@@ -9468,21 +9411,6 @@
    "files": [
     "docs/tools.csv",
     "lib/alpineComponents/tools.js"
-   ]
-  },
-  {
-   "key": "search",
-   "files": [
-    "lib/alpineComponents/path-picker.js",
-    "lib/alpineComponents/ref-picker.js",
-    "lib/alpineComponents/search-view.js",
-    "lib/alpineComponents/viewer.js",
-    "lib/kits/chat-archive.js",
-    "lib/kits/estate-search.js",
-    "lib/kits/session-index.js",
-    "lib/kits/session-render.js",
-    "lib/kits/swipe-deck.js",
-    "lib/alpineComponents/session-brief.js"
    ]
   },
   {

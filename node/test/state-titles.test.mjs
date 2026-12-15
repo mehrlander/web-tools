@@ -196,7 +196,7 @@ test('it says who reads it, and answers to the deep link like any row', async ()
   // find, so the row declares `via: 'sessions'` and the views that read it are
   // the ones docs/app-routes.csv says read titles.
   await data.loadRouteReads();
-  assert.equal(data.feedsOf('titles').join(' '), 'sessions search');
+  assert.equal(data.feedsOf('titles').join(' '), 'sessions');
   data.aim('titles');
   assert.equal(data.item, 'titles');
   data.destroy();
