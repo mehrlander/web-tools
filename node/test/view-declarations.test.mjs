@@ -97,3 +97,38 @@ test('Ctrl+R runs the default re-read once, then leaves the key to the browser',
   view = 'pages';
   assert.equal(D.onKey(key(), 50_000), false, 'no refresh declared: the browser reloads');
 });
+
+// The next slice (inquiry refresh-shortcut-k8qopw): the buttons the
+// declarations cover are retired, and each view with a re-read declares it.
+test('State marks its ages re-read as the default, after the shell has declared its cache re-read', () => {
+  const { window } = boot('lib/kits/view-declarations.js');
+  const D = window.ViewDeclarations;
+  D.declare('state', { refresh: [{ label: 'Re-read the caches', kind: 're-read', run: () => {} }] });
+  const sv = src('lib/alpineComponents/state-view.js');
+  assert.match(sv, /label: 'Re-read the ages', kind: 're-read', default: true/);
+  D.declare('state', { refresh: [{ label: 'Re-read the ages', kind: 're-read', default: true, run: () => {} }] });
+  D.current = () => 'state';
+  assert.equal(D.defaultRefresh().label, 'Re-read the ages');
+  assert.ok(!/Re-read the ages \(does not run any crawl\)/.test(sv), 'the Derived heading\'s Ages button is retired');
+});
+
+test('the FAB header keeps no hard-refresh button; the Refresh section holds it', () => {
+  const fab = src('lib/alpineComponents/fab.js');
+  assert.ok(!fab.includes('data-title-tip="Hard refresh: reload bypassing the browser cache"'));
+  assert.match(fab, /data-fab-refresh[\s\S]*?@click="hardRefresh\(\)" aria-label="Hard refresh"/);
+});
+
+test('each view with a re-read button declares it, and a view that unmounts forgets it', () => {
+  const views = {
+    'tending.js': 'tending', 'program.js': 'program', 'token-usage.js': 'token-usage',
+    'powershell-outpost-view.js': 'project', 'chats-view.js': 'chats', 'stage.js': 'stage',
+  };
+  for (const [file, id] of Object.entries(views)) {
+    const s = src('lib/alpineComponents/' + file);
+    assert.match(s, new RegExp(`declareView\\?\\.\\('${id}'`), file + ' declares on ' + id);
+    if (file !== 'stage.js') assert.match(s, new RegExp(`ViewDeclarations\\?\\.forget\\('${id}'`), file + ' forgets on destroy');
+  }
+  const lw = src('lib/alpineComponents/local-work.js');
+  assert.match(lw, /declareView\?\.\(this\._declaredOn/);
+  assert.match(lw, /forget\(this\._declaredOn/);
+});
