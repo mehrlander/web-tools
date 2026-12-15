@@ -260,8 +260,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 14365,
-   "bytes": 909025,
+   "lines": 14366,
+   "bytes": 909111,
    "tests": 48,
    "reads": [
     "docs/app-routes.csv",
