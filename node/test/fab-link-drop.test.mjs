@@ -326,6 +326,7 @@ test('a drop on the disc opens the reception card on the floor panel\'s Stage pa
     await until(() => !!card() && !!cardParts(card()).primary);
     p = cardParts(card());
     assert.deepEqual(p.rows, [], 'an unplaced link has no destination to name');
+    await until(() => card().querySelector('[data-fab-drop-rows]').style.display === 'none');
     assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'stage', 'a link the app does not place stages');
     assert.deepEqual(p.menuLabels, ['Open the link']);
     card().querySelector('[data-fab-drop-close]').click();
