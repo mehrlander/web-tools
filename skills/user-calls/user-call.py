@@ -1956,7 +1956,7 @@ class Store:
                     git(self.repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
                 for path in gone:
                     git(self.repo, "update-index", "--force-remove", "--", path, env=env)
-                tree = git(self.repo, "write-tree", env=env).stdout.decode().strip()
+                tree = git(self.repo, "write-tree", "--missing-ok", env=env).stdout.decode().strip()
             commit = git(self.repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.decode().strip()
             if git(self.repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
                 git(self.repo, "fetch", "-q", "origin", "main", check=False)
