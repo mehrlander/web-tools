@@ -7,31 +7,26 @@
 //   - the build's @theme names equal lib/gh-boot.js's, so a colour the browser
 //     compiler knew is one the build knows;
 //   - every SAFELIST entry is a class Tailwind compiles (no dead entries);
-//   - the probe tells a Tailwind class from a daisyUI or Phosphor one.
+//   - the probe tells a Tailwind class and a daisyUI class from a Phosphor one.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { __unstable__loadDesignSystem as loadDesignSystem } from 'tailwindcss';
 import { repoRoot } from '../repo-root.mjs';
 import { loadKit } from './bootstrap.mjs';
-import { THEME_NAMES, SAFELIST, INPUT, derived } from '../build/build-app-css.mjs';
+import { THEME_NAMES, SAFELIST, derived, designSystem } from '../build/build-app-css.mjs';
 
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
 const css = read('dist/app.css');
 const vocabJson = JSON.parse(read('dist/app-css.json'));
-const vocab = { static: new Set(vocabJson.static), functional: new Set(vocabJson.functional), variants: new Set(vocabJson.variants) };
+const vocab = { static: new Set(vocabJson.static), functional: new Set(vocabJson.functional), variants: new Set(vocabJson.variants), daisy: new Set(vocabJson.daisy) };
 
 const w = { CSS: { escape: (s) => s } };
 loadKit('app-css-probe', { window: w });
 const { AppCssProbe } = w;
 
-const loadStylesheet = async (id) => {
-  const file = path.join(repoRoot, 'node_modules/tailwindcss', id === 'tailwindcss' ? 'index.css' : id.replace(/^tailwindcss\//, '') + '.css');
-  return { path: file, base: path.dirname(file), content: readFileSync(file, 'utf8') };
-};
-const ds = await loadDesignSystem(INPUT, { base: repoRoot, loadStylesheet });
+const ds = await designSystem();
 // Whether Tailwind compiles each candidate: its CSS, or null for one it does not know.
 const compiles = (list) => ds.candidatesToCss(list).map((c) => c != null);
 
@@ -70,6 +65,11 @@ test('the probe strips variants, the important mark and a modifier', () => {
   assert.equal(u('[&_ul]:pl-5'), 'pl-5');
   assert.equal(u('grid-cols-[minmax(0,1fr)_6rem]'), 'grid-cols-[minmax(0,1fr)_6rem]');
   assert.equal(u('w-1/2'), 'w-1');
+});
+
+test('the probe knows daisyUI\'s classes, under variants too', () => {
+  for (const t of ['btn', 'btn-primary', 'md:badge', 'card-body', '!menu']) assert.ok(AppCssProbe.isDaisy(t, vocab), t);
+  for (const t of ['ph-bold', 'ph', 'flex', 'language-js', 'prose-pre:bg-base-200']) assert.ok(!AppCssProbe.isDaisy(t, vocab), t);
 });
 
 test('the probe counts Tailwind classes and passes daisyUI, Phosphor, plugin variants and markers', () => {

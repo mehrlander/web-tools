@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10791950,
-   "gz": 3140523,
+   "raw": 10793428,
+   "gz": 3140919,
    "files": 217,
-   "cached": 10744296,
+   "cached": 10745774,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12033378,
-   "gz": 3533908,
+   "raw": 12034856,
+   "gz": 3534291,
    "files": 259,
-   "cached": 11984974,
+   "cached": 11986452,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12055,
-   "bytes": 722452,
+   "lines": 12063,
+   "bytes": 722786,
    "tests": 104,
    "reads": [
     "docs/README.md",
@@ -2608,17 +2608,17 @@
    "path": "lib/kits/app-css-probe.js",
    "layer": "kit",
    "family": "kits/app-*",
-   "lines": 161,
-   "bytes": 7356,
+   "lines": 185,
+   "bytes": 8810,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 7557,
-     "gz": 2926
+     "raw": 9035,
+     "gz": 3334
     },
     "lib": {
-     "raw": 7557,
-     "gz": 2926
+     "raw": 9035,
+     "gz": 3334
     }
    }
   },
@@ -5992,8 +5992,8 @@
    "path": "node/build/build-app-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 156,
-   "bytes": 9044,
+   "lines": 184,
+   "bytes": 10707,
    "tests": 2,
    "invocation": "npm:build:app-css"
   },
@@ -14651,8 +14651,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10736900,
-    "gz": 3238748,
+    "raw": 10738378,
+    "gz": 3239156,
     "files": 216
    }
   },
