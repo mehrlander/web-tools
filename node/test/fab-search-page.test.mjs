@@ -55,8 +55,8 @@ const submit = async (host, q) => {
 };
 const reset = () => { CALLS = []; NAMES = { hits: [], total: 0, note: '' }; TEXT = { hits: [], total: 0, note: '', indexed: true, exts: ['md'], at: '' }; };
 
-test('a floor view, second on the track, after New', async () => {
-  assert.equal(window.FabParts.floorViews.slice(0, 2).map(v => v.key).join(), 'new,search');
+test('a floor view, on the track right after New, which follows the page pill', async () => {
+  assert.equal(window.FabParts.floorViews.slice(0, 3).map(v => v.key).join(), 'branches,new,search');
 });
 
 test('one pill per search group, from the shared table, each with its coverage', async () => {
