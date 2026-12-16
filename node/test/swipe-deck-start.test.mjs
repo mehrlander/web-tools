@@ -281,3 +281,21 @@ test('destroying an older core does not unregister a replacement on the same key
     assert.equal(f.key().defaultPrevented, false, 'the last registration is released');
   } finally { f.close(); }
 });
+
+test('preload: 0 builds only the active slide instead of neighbours on start and navigation', async () => {
+  const lazyBuilt = [], defaultBuilt = [];
+  const lazyDeck = sd.core(5, (i) => lazyBuilt.push(i), { start: 2, preload: 0, slideScroll: false });
+  const defDeck = sd.core(5, (i) => defaultBuilt.push(i), { start: 2, slideScroll: false });
+  await frames();
+  assert.deepEqual(lazyBuilt, [2], 'preload: 0 builds only start slide 2');
+  assert.equal(lazyDeck.builtCount, 1);
+  assert.deepEqual(defaultBuilt, [2, 1, 3], 'default builds start slide and both neighbours');
+  assert.equal(defDeck.builtCount, 3);
+  widths.set(lazyDeck.track, 400);
+  resized(lazyDeck.track);
+  lazyDeck.go(3, 'instant');
+  await frames();
+  assert.deepEqual(lazyBuilt, [2, 3], 'navigating to 3 builds only 3');
+  lazyDeck.destroy();
+  defDeck.destroy();
+});
