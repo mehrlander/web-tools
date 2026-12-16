@@ -39,7 +39,7 @@ docs/docs.csv,149,7,40070,"[""path"",""subject"",""status"",""reach"",""words"",
 docs/fab-signals.csv,13,10,3275,"[""key"",""facet"",""part"",""label"",""icon"",""tone"",""when"",""gloss"",""note"",""status""]"
 docs/figures.csv,36,8,8864,"[""id"",""file"",""function"",""view"",""gloss"",""source"",""layout"",""interactive""]"
 docs/floor-anatomy.csv,111,13,35751,"[""id"",""tab"",""label"",""template"",""pattern"",""departs"",""loaders"",""part"",""field"",""kind"",""from"",""key"",""note""]"
-docs/formats.csv,57,10,12138,"[""id"",""contract"",""schema"",""validated"",""id_key"",""producer"",""envelope"",""route"",""opens"",""gloss""]"
+docs/formats.csv,58,10,12371,"[""id"",""contract"",""schema"",""validated"",""id_key"",""producer"",""envelope"",""route"",""opens"",""gloss""]"
 docs/glossary/senses.csv,37,7,4888,"[""term"",""sense"",""domain"",""gloss"",""home"",""status"",""replaced_by""]"
 docs/glossary/stats.csv,26,7,836,"[""term"",""uses"",""files"",""areas"",""marked"",""importance"",""scanned""]"
 docs/glossary/terms.csv,26,5,944,"[""term"",""general"",""variants"",""cf"",""note""]"
