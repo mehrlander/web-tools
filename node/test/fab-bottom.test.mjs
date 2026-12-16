@@ -524,7 +524,7 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     assert.match(strip.textContent, /40 charged · 25 sent from this browser/);
     // Four pills: Now, History, Live, Routes; wide short hosts stay side by side.
     const pillKeys = [...view.querySelectorAll('[data-traffic-pill]')].map(b => b.dataset.trafficPill);
-    assert.deepEqual(pillKeys, ['now', 'history', 'live', 'routes']);
+    assert.deepEqual(pillKeys, ['now', 'history', 'live', 'routes', 'browser']);
     const tv = Alpine.$data(view.querySelector('[data-traffic-root]'));
     tv.narrow = false; tv.compact = true; tv.tall = false;
     assert.equal(tv.mode, 'side');

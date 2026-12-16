@@ -16,7 +16,7 @@
 import probe from './traffic-load-probe.mjs';
 
 const HEIGHTS = (process.env.FIT_HEIGHTS || '200,360,600').split(',').map(Number);
-const PAGES = ['now', 'history', 'live', 'routes'];
+const PAGES = ['now', 'history', 'live', 'routes', 'browser'];
 
 export default async (page) => {
   process.env.PROBE = 'open';

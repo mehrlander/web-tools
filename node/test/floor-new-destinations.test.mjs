@@ -69,7 +69,7 @@ test('walkHref frames an open pull request\'s page at its branch, and keeps ?use
   assert.equal(R.walkHref('pages/x.html#walkthrough=tour', 0, open), 'pages/x.html#walkthrough=tour');
 });
 
-test('pages() marks an open pull request that changes the app\'s own code, null until its files are read', () => {
+test('changes() marks an open pull request that changes the app\'s own code, null until its files are read', () => {
   const repos = { [HUB]: { openPRs: [
     { number: 3, head: 'claude/app', updatedAt: '2026-12-10T02:00:00Z', pages: ['pages/a.html'] },
     { number: 2, head: 'claude/page', updatedAt: '2026-12-10T01:00:00Z', pages: ['pages/b.html'] },
@@ -77,7 +77,7 @@ test('pages() marks an open pull request that changes the app\'s own code, null 
   ] } };
   const [p3, p2] = R.prs(repos);
   const files = { [R.filesKey(p3)]: ['pages/a.html', 'lib/kits/x.js'], [R.filesKey(p2)]: ['pages/b.html', 'docs/y.md'] };
-  const rows = R.pages(repos, { files, renderable: true }).rows;
+  const rows = R.changes(repos, { files, renderable: true }).rows;
   assert.deepEqual(rows.map(r => r.number + ':' + r.appCode), ['3:true', '2:false', '1:null']);
   assert.ok(R.APP_CODE.test('dist/app.js') && R.APP_CODE.test('app/index.html') && !R.APP_CODE.test('pages/app.html'));
 });
@@ -155,8 +155,9 @@ test('the New list says where each row opens, expands a walkthrough into stops, 
     assert.equal(opened[1].href, '/web-tools/app/?app=mehrlander/web-tools@claude/page:pages/branch.html#gh=a/b@c&look=261210-aaaaaa&stop=2');
     stops[2].click(); await tick(2);
     assert.equal(opened[2].href, '/web-tools/app/?view=calls&item=x#look=261210-aaaaaa&stop=3', 'a page change runs the app\'s own build');
-    assert.equal(row(7).dataset.kind, 'page');
-    assert.equal(row(7).querySelectorAll('[data-fab-walk-kind]').length, 0, 'a page row keeps its pill, not the kind chips');
+    assert.equal(row(7).dataset.kind, 'change');
+    assert.ok(row(7).querySelectorAll('[data-fab-walk-kind]').length > 0, 'a row whose tap opens a walkthrough says what it shows');
+    assert.equal(row(7).querySelectorAll('[data-fab-page-pill]').length, 1, 'and keeps a pill per page, which opens the page itself');
     // The app-code walkthrough reloads at the branch's build, carrying the panel's place.
     row(6).querySelector('button').click(); await tick(2);
     assert.equal(went.length, 1);

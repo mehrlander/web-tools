@@ -1024,6 +1024,10 @@ test('each tab carries its count as a badge, and the tabs hold the changes, task
   await frame();
   const m = page.querySelector('[data-program-measures] [data-program-measure="closings.json"]');
   assert.ok(m, 'the measures draw in their tab');
+  assert.equal(m.querySelector('[data-measure-title]').textContent, 'How do assistant turns close?', 'a plain question leads the measure');
+  assert.equal(m.querySelector('[data-measure-source]').textContent, 'closings.json', 'the file name sits in the subtle source line');
+  assert.match(m.querySelector('[data-measure-means]').textContent, /the share of Open falls/, 'working means comes from the charter table');
+  assert.equal(m.querySelector('[data-measure-series-label]').textContent, 'Weekly share of recorded turn closings');
   assert.equal(data.measureState(p.measures[0]), 'ok');
   assert.equal(data.measureWeeks(p.measures[0]).length, 2, 'one column per week');
   assert.equal(data.measureMarkOf(p.measures[0]), 'ok', 'the summary\'s lead category is marked');
@@ -1213,8 +1217,12 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
       rows: [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']] },
     summary: { columns: ['Day', 'Median test files', 'Full runs', 'Passed', 'Failed'] } } };
   const v = data.measureView(m), plain = x => JSON.parse(JSON.stringify(x));
+  assert.equal(v.kind, 'categorical');
   assert.deepEqual(plain(v.cats.map(c => c.key)), ['passed', 'failed']);
   assert.equal(v.unit, 'full runs');
+  assert.equal(data.measureTitle(data.page, m), "Do main's full test runs pass, and how fast are they?");
+  assert.equal(data.measureSeriesLabel(m), 'Weekly pass share of full test runs on main');
+  assert.equal(data.measureDailyLabel(m), 'Daily suite medians');
   assert.equal(data.measureMarkOf(m), 'passed');
   assert.deepEqual(plain(data.measureWeeks(m).map(w => w.n)), [4], 'runs count by week, both days in one');
   assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
@@ -1224,6 +1232,68 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   assert.equal(data.measureDayLast(m, 'wall_s'), '200');
   assert.deepEqual(plain(v.latest.rows), [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']]);
   delete data.measureData[m]; delete data.measureValue[m];
+});
+
+test('a weekly rate measure and a file snapshot measure draw their shapes with filters, tooltips and metadata', async () => {
+  const rateM = 'owner/private@background:state/landings.json';
+  const snapM = 'owner/private@background:state/vendored.json';
+  const prevPeek = window.SourcePeek;
+  window.SourcePeek = { addr: (repo, ref, p) => `${repo}@${ref}:${p}` };
+  try {
+  data.measureData[rateM] = { state: 'ok', authed: true, data: {
+    generated: '2026-12-08T00:00:00Z',
+    weeks: [
+      { week: '2026-11-23', sessions: 20, opens: 5, asks: 10, messages: 30 },
+      { week: '2026-12-07', sessions: 4, opens: 0, asks: 1, messages: 4 },
+    ],
+    summary: { columns: ['Week of', 'Sessions', 'Open on landing', 'Open, share', 'Ask at any point', 'Ask, share'] },
+    caveats: ['The current week is partial.'],
+  } };
+  data.measureData[snapM] = { state: 'ok', authed: true, data: {
+    checked_at: '2026-12-08T12:00:00Z',
+    question: 'Do copied skills still match home?',
+    working_means: 'Every copy stays in sync with its upstream source',
+    summary: { files: 3, copies_edited: 1, copies_missing: 0, sources_ahead: 1, sources_missing: 0, unreadable: 0, lists_stale: 0 },
+    files: [
+      { copy: 'owner/wt:a.py', source: 'owner/home:a.py', copy_state: 'ok', source_state: 'ok' },
+      { copy: 'owner/wt:b.md', source: 'owner/home:b.md', copy_state: 'edited', source_state: 'ahead' },
+      { copy: 'owner/wt:c.md', source: 'owner/home:c.md', copy_state: 'ok', source_state: 'ok' },
+    ],
+  } };
+
+  const rv = data.measureView(rateM), plain = x => JSON.parse(JSON.stringify(x));
+  assert.equal(rv.kind, 'rate');
+  assert.deepEqual(plain(rv.cats.map(c => [c.key, c.label])), [['opens', 'Open on landing'], ['asks', 'Ask at any point']]);
+  const rWeeks = data.measureWeeks(rateM);
+  assert.equal(rWeeks.length, 3, 'missing intermediate week kept as a gap');
+  assert.deepEqual([rWeeks[0].share, rWeeks[1].share, rWeeks[2].share], ['25%', '', '0%']);
+  assert.equal(rWeeks[0].segs.length, 1, 'rate bars draw only the marked rate segment rather than stacking overlapping rates');
+  assert.equal(rWeeks[2].partial, true, 'last week marked partial from caveat');
+  assert.deepEqual(plain(data.tileWeeks(rateM).map(w => w.week)), ['2026-11-23', '2026-11-30', '2026-12-07']);
+  assert.equal(data.markedPct(rateM, rWeeks[0]), 25);
+  assert.equal(data.measureTip(rateM, rWeeks[2]).rows.length, 2, 'hovering a 0% week still lists both rate series');
+  data.measureMark[rateM] = 'asks';
+  assert.equal(data.measureWeeks(rateM)[0].share, '50%');
+
+  const sv = data.measureView(snapM);
+  assert.equal(sv.kind, 'snapshot');
+  assert.equal(sv.generatedVerb, 'checked');
+  assert.equal(data.measureTitle(data.page, snapM), 'Do copied skills still match home?');
+  assert.equal(data.measureMeans(data.page, snapM), 'Every copy stays in sync with its upstream source');
+  assert.equal(sv.snapshot.inSync, 2);
+  assert.equal(sv.snapshot.drifted, 1);
+  assert.equal(data.measureSnapshotFilterOf(snapM), 'drifted', 'defaults to out-of-sync files when any exist');
+  assert.deepEqual(plain(data.measureSnapshotRows(snapM).map(r => r.copyLabel)), ['wt:b.md']);
+  assert.equal(data.measureSnapshotRows(snapM)[0].copyPeek, 'owner/wt@main:b.md');
+  data.measureFilter[snapM] = 'all';
+  assert.deepEqual(plain(data.measureSnapshotRows(snapM).map(r => r.copyLabel)), ['wt:b.md', 'wt:a.py', 'wt:c.md'], 'drifted rows stay first');
+  assert.deepEqual(plain(data.measureSnapshotFilters(snapM).map(f => [f.key, f.n])), [['drifted', 1], ['in_sync', 2], ['all', 3]]);
+  } finally {
+    if (prevPeek === undefined) delete window.SourcePeek;
+    else window.SourcePeek = prevPeek;
+    delete data.measureData[rateM]; delete data.measureMark[rateM];
+    delete data.measureData[snapM]; delete data.measureFilter[snapM];
+  }
 });
 
 // A figure tab (programs[].figures): parsed with the declaration, a tab of its

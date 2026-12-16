@@ -40,6 +40,7 @@ node/test/branch-strip-markup.test.mjs,behavior,"Toss render page strip alignmen
 node/test/branches-dated-sessions.test.mjs,behavior,"One GraphQL walk answers both the dated branch list and the authoring session per branch, pagination included."
 node/test/browser-checks-parse.test.mjs,behavior,"Every browser check under node/test parses; the suite skips them by design, and a broken probe was once committed with the suite green."
 node/test/browser-kind.test.mjs,behavior,"Browser naming: Chrome on iOS reads as Chrome, an iPad asking for desktop sites reads as an iPad, and a name the reader gave wins over the detected kind."
+node/test/browser-perf.test.mjs,behavior,"The Traffic page's Browser pill: the input delay percentile, the script file and function a slow frame names (or its invoker), the job running at a time, and the verdict that turns amber on slow input or a long frame in the last minute and drops what is older."
 node/test/build-board.test.mjs,behavior,"The tracker board generator: dependency reporting, the schema it accepts, and byte-determinism."
 node/test/bundle-selection.test.mjs,behavior,"A pre-built bundle answers a read from its cache only when the read resolves to the ref the bundle was loaded at, so a pinned client, opts.ref, another repository and a path entry each reach their own ref."
 node/test/bytes-one-owner.test.mjs,behavior,"A second byte-count formatter drifting back into lib, pages, app or popups, where the same file reads one size in one view and another in the next."

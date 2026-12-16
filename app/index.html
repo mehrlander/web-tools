@@ -178,6 +178,9 @@
   // What kind of browser this is, and the reader's name for it: the Here view,
   // the Traffic page and the traffic log name a browser the same way.
   await gh.load('kits/browser-kind.js');
+  // Slow input, long frames and the scripts behind them, kept from boot
+  // for the Traffic page's Browser pill (kits/browser-perf.js).
+  await gh.load('kits/browser-perf.js');
   // The answer to the API's read-after-write lag: what this page last committed,
   // reconciled against what a read hands back. Loaded before the crawls because
   // each one folds a read into a write.
@@ -3295,8 +3298,9 @@ function app(){ searchViewRedirect(); return {
   GENERATED: ['dist/web-tools.js', 'pages/README.md', 'pages/index.html',
               'pages/pages.csv'],
   // ── The New badge (inquiry new-badge-k5o3y2, question 7) ───────────────
-  // The header's sparkle counts the floor panel's New page rows not yet
-  // marked reviewed (fab.js, pagesUnreviewed) and opens that page. The rows
+  // The header's sparkle counts the floor panel's New page rows, one per
+  // change, not yet marked reviewed (fab.js, pagesUnreviewed) and opens that
+  // page. The rows
   // and the review store are the FAB's; this reads them once the FAB is up
   // (newFabReady, read first so the count tracks the FAB's state) and asks it
   // to read the page's sources once at boot, so the count is there before
