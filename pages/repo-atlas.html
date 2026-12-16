@@ -57,7 +57,7 @@
   .filerow { cursor: pointer; border-radius: 6px; }
   .filerow:hover { background: rgba(0,0,0,0.05); }
   #tooltip {
-    position: fixed; pointer-events: none; z-index: 50;
+    position: fixed; pointer-events: none; z-index: 50; color: var(--ink);
     background: rgba(252,252,251,0.96); border: 1px solid rgba(11,11,11,0.16);
     border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 340px;
     box-shadow: 0 4px 24px rgba(0,0,0,0.18);
@@ -114,12 +114,13 @@
         Every file is a tile — area is its share of the view (bytes, or file count via the <b>area</b> toggle). Color is the file's type; directories are the darker frames.
         <div class="font-semibold mt-2 mb-1.5" style="color:var(--ink)">Getting around</div>
         <table class="w-full" style="color:var(--ink-2)">
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click dir</td><td>zoom in (breadcrumbs / Backspace to go up)</td></tr>
+          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click dir</td><td>zoom in (breadcrumbs, Back or Backspace to go up)</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click tile</td><td>select, details in the sidebar</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">dbl-click</td><td>open file on GitHub (or live repo in Constellation)</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">type rows</td><td>hover to preview, click to isolate a type</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap text-[var(--ink-3)]">Constellation</td><td>estate map + packfile, duplicate &amp; index hygiene</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Esc</td><td>clear search / filter / selection</td></tr>
+          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Tab, arrows</td><td>focus the map, move between tiles; Enter zooms in or selects</td></tr>
         </table>
         <div class="mt-2" style="color:var(--ink-3)">Any public repo works — paste <b>owner/name</b> above. For private repos, Constellation mode, or higher API limits, store a token as <code>localStorage.ghToken</code>. The URL tracks the view, so it's shareable.</div>
         <div class="mt-2" style="color:var(--ink-3)">Local files map too: drop a <b>folder or .zip</b> on the map, or use the <i class="ph ph-folder-open"></i> picker. Nothing uploads — it all stays in this tab.</div>
@@ -151,10 +152,15 @@
     <span id="upBtn" class="chip cursor-pointer hover:border-black/20 hidden" data-title-tip="Up one level (Backspace)">
       <i class="ph ph-arrow-elbow-left-up"></i> up
     </span>
+    <button type="button" id="railBtn" class="chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
+      <i class="ph ph-sidebar-simple"></i> details
+    </button>
   </div>
 
   <!-- Main -->
-  <div id="mapPane" role="tabpanel" aria-labelledby="tabMap" class="flex gap-2 grow min-h-0">
+  <!-- On a phone the rail folds away so the map takes the full width; the
+       details chip lays it over the map's right side. -->
+  <div id="mapPane" role="tabpanel" aria-labelledby="tabMap" class="relative flex gap-2 grow min-h-0">
     <div id="mapWrap" class="panel rounded-lg grow relative overflow-hidden" data-pattern="figure" data-own-drop="files">
       <!-- Lit while a file drag is over the map (dropHot, below). -->
       <div id="dropHot" class="hidden absolute inset-3 z-30 rounded-lg border-2 border-dashed border-blue-500 bg-blue-500/10 items-center justify-center pointer-events-none">
@@ -164,7 +170,7 @@
       <div id="overlayMsg" class="absolute inset-0 hidden items-center justify-center flex-col gap-2 text-sm" style="color:var(--ink-3)"></div>
     </div>
 
-    <div class="w-72 shrink-0 flex flex-col gap-2 min-h-0" data-slot="frame:rail-filter">
+    <div id="rail" class="w-72 shrink-0 flex flex-col gap-2 min-h-0 max-md:hidden max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(18rem,88%)] max-md:overflow-y-auto max-md:rounded-lg max-md:shadow-xl" data-slot="frame:rail-filter">
       <div class="panel rounded-lg p-3">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">This view</div>
         <div id="viewStats" class="text-[13px] flex flex-col gap-1 num"></div>
@@ -353,6 +359,7 @@ function bindKit() {
   fmtBytes = T.fmtBytes;
   VIEW = T.view(MAP, {
     wrap: $('mapWrap'),
+    ariaLabel: 'Repository treemap: arrow keys move between tiles and folders, Enter zooms in or selects, Backspace goes up',
     weight: nodeWeight,
     isGroup: n => n.isDir,
     children: n => n.children,
@@ -373,6 +380,7 @@ function bindKit() {
       }
     },
     tip: { el: $('tooltip'), html: n => tipHtml(n) },
+    tipOnTap: true,
     onClick: hit => {
       if (hit.kind === 'group') setViewRoot(hit.node);
       else {
@@ -650,8 +658,13 @@ function refresh() {
 // ── Interactions ─────────────────────────────────────────────────────────────
 const isInside = (node, maybeAncestor) => window.treemap.isInside(node, maybeAncestor);
 
-function setViewRoot(node) {
+// A drill is a history entry, so Back steps up a level (?path= carries the
+// level; a local folder's has no address, so it is not pushed).
+function setViewRoot(node, push = true) {
   const snap = VIEW.snapshot();
+  if (push && node !== S.viewRoot && S.source !== 'local' && location.protocol !== 'blob:') {
+    try { history.pushState(null, '', location.href); } catch {}
+  }
   S.viewRoot = node;
   VIEW.hover = null; S.selected = null;
   hideTip();
@@ -667,29 +680,33 @@ function selectFile(f) {
   refresh();
 }
 
+// The hover card's fields are the kit's (treemap.tipHTML), shared with the
+// Code view: name, path, size, share of view, kind, hint.
 function tipHtml(n) {
   const pct = S.weightMode === 'files'
     ? (n.isDir ? fmtPct(n.fileCount, S.viewRoot.fileCount) : fmtPct(Number.isFinite(n.fileCount) ? n.fileCount : 1, S.viewRoot.fileCount))
     : fmtPct(n.size, S.viewRoot.size);
+  const tipHTML = window.treemap.tipHTML;
   if (n.isDir) {
-    return `<div style="color:var(--ink)" class="font-semibold mb-0.5">${esc(n.name)}/</div>
-       <div class="num">${fmtBytes(n.size)} · ${n.fileCount.toLocaleString()} files · ${pct} of view</div>
-       <div style="color:var(--ink-3)" class="mt-0.5">click to zoom in</div>`;
+    return tipHTML({ name: n.name + '/', path: n.path, size: fmtBytes(n.size), extra: n.fileCount.toLocaleString() + ' files', share: pct, hint: 'click to zoom in' }, esc);
   }
+  const kind = { kind: CATS[n.cat].label, kindColor: CATS[n.cat].color };
   if (n.isFolderSlice) {
-    return `<div class="font-semibold mb-0.5 text-[var(--ink)]">${esc(n.name)}</div>
-       <div class="break-all text-[var(--ink-3)]">${esc(n.path)}</div>
-       <div class="num mt-0.5">${fmtBytes(n.size)} · ${(n.fileCount || 0).toLocaleString()} files · ${pct} of view ·
-         <span style="color:${CATS[n.cat].color}">${CATS[n.cat].label}</span></div>
-       <div class="mt-0.5 text-[var(--ink-3)]">click to select · dbl-click for live Repo Atlas</div>`;
+    return tipHTML({ name: n.name, path: n.path, size: fmtBytes(n.size), extra: (n.fileCount || 0).toLocaleString() + ' files', share: pct, ...kind, hint: 'click to select · dbl-click for live Repo Atlas' }, esc);
   }
-  return `<div style="color:var(--ink)" class="font-semibold mb-0.5">${esc(n.name)}</div>
-       <div class="break-all" style="color:var(--ink-3)">${esc(n.path)}</div>
-       <div class="num mt-0.5">${fmtBytes(n.size)} · ${pct} of view ·
-         <span style="color:${CATS[n.cat].color}">${CATS[n.cat].label}</span></div>`;
+  return tipHTML({ name: n.name, path: n.path, size: fmtBytes(n.size), share: pct, ...kind }, esc);
 }
 
 $('upBtn').onclick = () => S.viewRoot?.parent && setViewRoot(S.viewRoot.parent);
+addEventListener('popstate', () => {
+  if (!S.root || S.source === 'local') return;
+  const n = dirByPath(new URLSearchParams(location.search).get('path') || '');
+  if (n && n !== S.viewRoot) setViewRoot(n, false);
+});
+$('railBtn').onclick = () => {
+  const open = $('rail').classList.toggle('max-md:hidden') === false;
+  $('railBtn').setAttribute('aria-expanded', String(open));
+};
 function setWeightMode(m) {
   S.weightMode = m;
   $('wBytes').style.color = m === 'bytes' ? 'var(--ink)' : 'var(--ink-3)';
