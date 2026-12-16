@@ -53,7 +53,7 @@ docs/intents.csv,10,6,1693,"[""intent"",""label"",""path"",""caveat"",""caveat_a
 docs/kits.csv,179,9,55002,"[""path"",""namespace"",""gloss"",""lines"",""boot"",""demo"",""users"",""used_by"",""tested""]"
 docs/machines.csv,6,5,1231,"[""machine"",""label"",""icon"",""gloss"",""reaches""]"
 docs/manifest-fields.csv,146,6,34156,"[""key"",""type"",""consumer"",""status"",""required"",""summary""]"
-docs/map-tabs.csv,55,4,37023,"[""tab"",""gloss"",""refs"",""narrative""]"
+docs/map-tabs.csv,55,4,37051,"[""tab"",""gloss"",""refs"",""narrative""]"
 docs/outposts.csv,4,12,2202,"[""id"",""title"",""gloss"",""declared"",""observed"",""reports"",""cadence"",""check"",""record"",""outpost_protocol"",""upkeep"",""doc""]"
 docs/portable.csv,127,6,11060,"[""kind"",""command"",""path"",""title"",""role"",""use""]"
 docs/properties.csv,443,11,69954,"[""registry"",""property"",""mode"",""deriver"",""required"",""form"",""exclusive"",""values"",""references"",""column_primitive"",""gloss""]"
