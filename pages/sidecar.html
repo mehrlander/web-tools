@@ -13,7 +13,7 @@
   360 to 600 px Chrome split-screen column beside it. Form "Prompt pin", picked
   on the user call 28cc5a0f-companion-form (2026-12-03) from the lineup in
   docs/prototypes/session-companion-options.html; inquiry
-  web-tools-private tracker/inquiries/session-companion-k7rm2q.md.
+  web-tools-private inquiries/session-companion-k7rm2q.md.
 
   Read through the viewer's stored token, all from web-tools-private:
     sessions/activity/<day>/<short>.json (background)  the live turn signal:
@@ -275,7 +275,7 @@
       <ul class="mt-2 space-y-2">
         <template x-for="c in calls.slice(0, CALLS_SHOWN)" :key="c.file">
           <li><a class="block p-2 rounded border-l-4 border-primary bg-base-200 hover:bg-base-300 cursor-pointer" :href="callUrl(c)" target="_blank">
-            <span x-text="(c.kind === 'documentation' ? '✍️ ' : '⚖️ ') + c.question"></span>
+            <span x-text="'⚖️ ' + c.question"></span>
             <span class="font-mono text-xs opacity-60" x-text="' ' + clock(c.created)"></span>
           </a></li>
         </template>

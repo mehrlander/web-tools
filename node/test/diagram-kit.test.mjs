@@ -112,3 +112,29 @@ test('a flow draws every node once, wide and phone, and keeps dashes', () => {
   assert.equal(phone.svg.split('Also from').length - 1, 1, 'the second source of step2 is named once');
   assert.ok(!('_from' in FLOW_NODES[1]), 'the caller\'s nodes are not written to');
 });
+
+// A banded flow: each band's label once, every node once (an inner node
+// inside its host's box), an edge to an inner node drawn to its host, and on
+// a phone every source named in its target's box.
+test('a banded flow draws each band once and nests a within node', () => {
+  const nodes = [
+    { key: 'poller', title: 'Poller', band: 'plumbing' }, { key: 'step1', title: 'Step 1', band: 'turn' },
+    { key: 'flags', title: 'Flags', band: 'turn', within: 'step1' }, { key: 'step2', title: 'Step 2', band: 'session' },
+    { key: 'stray', title: 'Stray', band: 'nowhere' }];
+  const edges = [{ from: 'poller', to: 'step1' }, { from: 'poller', to: 'flags' }, { from: 'step1', to: 'flags' }, { from: 'step1', to: 'step2', dashed: true }];
+  const bands = [{ key: 'plumbing', label: 'Plumbing', note: 'calls no model' }, { key: 'turn', label: 'One turn' }, { key: 'session', label: 'One session' }, { key: 'empty', label: 'Empty band' }];
+  for (const columns of [true, false]) {
+    const f = Diagram.flow(nodes, edges, { width: columns ? 1200 : 360, columns, bands });
+    for (const n of nodes) assert.equal(f.svg.split(`data-node="${n.key}"`).length - 1, 1, `${n.key} once (columns ${columns})`);
+    for (const l of ['Plumbing', 'One turn', 'One session', 'Other']) assert.equal(f.svg.split(`>${l}</text>`).length - 1, 1, `${l} once`);
+    assert.ok(!f.svg.includes('Empty band'), 'a band with no node is left out');
+    assert.ok(f.h > 0 && Number.isInteger(f.h));
+    if (columns) assert.equal(f.svg.split('<path d="M').length - 1, 2 * 2, 'two edges, each a line and a head: poller to flags folds into poller to step1');
+  }
+  const phone = Diagram.flow(nodes, edges, { width: 360, columns: false, bands });
+  assert.ok(phone.svg.includes('From Step 1 (unconfirmed)'), 'a phone names each source in its target');
+  const wide = Diagram.flow(nodes, edges, { width: 1200, bands });
+  const rect = k => wide.svg.split(`data-node="${k}"`)[1].match(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/).slice(1).map(Number);
+  const [hx, hy, hw, hh] = rect('step1'), [ix, iy, iw, ih] = rect('flags');
+  assert.ok(ix > hx && iy > hy && ix + iw < hx + hw && iy + ih <= hy + hh, 'the within node sits inside its host');
+});

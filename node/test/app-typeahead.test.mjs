@@ -236,7 +236,6 @@ test('the id the router names is the id the finder carries', () => {
 // down; it is NOT the overlay case, where both boxes are laid out at once.
 const DECLARED = [
   ['app/index.html', 'the Pages filter and the project Docs path filter', 2],
-  ['lib/alpineComponents/search-view.js', 'the Files view query', 1],
   ['lib/alpineComponents/estate.js', "the Activity query, one box above the pane pills", 1],
   // Overview, Distribution, Docs Inventory, Skills, Agents and Peeves are
   // sibling mapTab sections. x-show leaves only the selected section with client

@@ -1,4 +1,4 @@
-// alpineComponents/estate.js — the Lists view's Note section: load, the about
+// alpineComponents/lists-view.js — the Lists view's Note section: load, the about
 // field as prefix filter and address, replies nested under their note, the
 // note key on a jot row that addresses the next note to that jot, and what the
 // tab's list, chips and cards read: a note that answers no other as a list
@@ -51,7 +51,7 @@ class FakeGH {
 }
 
 const { window, problems } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="listsView()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = FakeGH;
@@ -70,7 +70,7 @@ const Alpine = await startAlpine(window, [
   'lib/kits/notes.js',
   'lib/kits/findings.js',
   'lib/kits/lists.js',
-  'lib/alpineComponents/estate.js',
+  'lib/alpineComponents/lists-view.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 const reg = () => new FakeGH({ repo: REGISTRY });
@@ -284,15 +284,13 @@ test('a note just added is the picked note when the chosen chip lets it into the
   data.noteAbout = ''; data.noteKind = '';
 });
 
-test('a Lists note still saves after entering a repository note, adding and adopting', async () => {
-  data.openAdd();
-  data.addName = 'me/new-repo';
-  const input = window.document.querySelector('input[placeholder="note (optional)"]');
-  input.value = 'A repository card note';
-  input.dispatchEvent(new window.Event('input', { bubbles: true }));
-  await tick();
-  await data.addRepo();
-  data.adoptUnfiled({ repo: 'me/another-repo' });
+// The Repos add form's note once shared the name addNote with this view's
+// method, in the one component both views used to share, and the form's
+// field overwrote the method (fixed 2026-11-18). The Lists view is its own
+// component now, so the Repos form's fields are not on it to collide.
+test('a Lists note saves, and the Repos add form shares no state with the Lists view', async () => {
+  assert.equal(typeof data.addNote, 'function');
+  for (const k of ['openAdd', 'addRepo', 'addRepoNote', 'addName', 'adoptUnfiled']) assert.ok(!(k in data), k);
   data.noteAbout = 'me/new-repo';
   data.noteDraft = 'A separate Lists note';
   await data.addNote();

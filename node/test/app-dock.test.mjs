@@ -47,9 +47,9 @@ test('setDock calls history.replaceState and never pushState', () => {
   assert.doesNotMatch(calls[1][1], /dock=/);
 });
 
-test('the launcher\'s long-press menu carries no Dock row: a dock opens by its address or a drag, and closes from its header', () => {
+test('the app contributes no launcher row: a dock opens by its address or a drag, and closes from its header', () => {
   const { shell } = makeShell();
-  assert.equal(shell.menu.filter(m => /dock/i.test(m.label)).length, 0, 'no Dock row in the menu');
+  assert.equal(shell.menu, undefined, 'no menu contribution, so no Dock row');
   assert.equal(shell.dockMenuRow, undefined);
   assert.equal(shell.dockShowing, undefined);
   shell.readDockParams(new URLSearchParams('dock=front&dockat=below'));

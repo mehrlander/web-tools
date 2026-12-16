@@ -4,8 +4,7 @@
 // the one place a call is answered now, and links handed over in chat before
 // then still land.
 //
-// Driven over a fake GH holding one session with a documentation call and a
-// decision. jsdom does not navigate, so where the page left for is read from
+// Driven over a fake GH holding one session with a pick and a decision. jsdom does not navigate, so where the page left for is read from
 // the component (_leftFor), beside the location.replace that jsdom ignores.
 
 import test from 'node:test';
@@ -20,7 +19,7 @@ const record = {
   repos: [], exchanges: 1, prompts: [{ at: '2026-11-09T10:00:00Z', text: 'ask' }], replies: [{ at: '2026-11-09T11:00:00Z', text: 'reply' }], calls: [],
 };
 const call = (slug, kind) => ({ id: 'c0ffee01-' + slug, session: 'c0ffee01', slug, kind, question: slug + '?', created: '2026-11-09T11:00:00Z', status: 'open' });
-const CALLS = Object.fromEntries([call('readme', 'documentation'), call('size', 'decision')].map((c) => ['user-calls/' + c.id + '.json', c]));
+const CALLS = Object.fromEntries([call('readme', 'pick'), call('size', 'decision')].map((c) => ['user-calls/' + c.id + '.json', c]));
 class FakeGH {
   constructor(conf = {}) { this.repo = conf.repo || ''; }
   async get(p) {
@@ -30,7 +29,9 @@ class FakeGH {
   async req(p) {
     if (p.startsWith('contents/user-calls')) {
       if (this.repo !== STORE) throw Object.assign(new Error('404'), { status: 404 });
-      return Object.keys(CALLS).map((f) => ({ name: f.split('/')[1], path: f, type: 'file' }));
+      const dir = p.split('?')[0].slice('contents/'.length);
+      return Object.keys(CALLS).filter((f) => f.slice(0, f.lastIndexOf('/')) === dir)
+        .map((f) => ({ name: f.split('/').pop(), path: f, type: 'file' }));
     }
     return { tree: [] };
   }
@@ -82,10 +83,10 @@ test('an address naming a call goes to the Calls view on its tab, at the call, h
   assert.deepEqual(went(), ['../app/?view=calls&tab=decision&item=c0ffee01-size&session=c0ffee01']);
 });
 
-test('a documentation call lands on Docs, and the name may be the whole id or the older `call` key', async () => {
+test('the name may be the whole id or the older `call` key', async () => {
   const d = mountAt('id=c0ffee01&call=c0ffee01-readme');
   assert.ok(await until(() => !!d()._leftFor));
-  assert.deepEqual([d()._leftFor], ['../app/?view=docs&item=c0ffee01-readme&session=c0ffee01']);
+  assert.deepEqual([d()._leftFor], ['../app/?view=calls&tab=other&item=c0ffee01-readme&session=c0ffee01']);
 });
 
 test('a call the store no longer holds still goes to the view, which picks its tab', async () => {

@@ -1,7 +1,7 @@
 // A link held mid-drag over the app, for `npm run shot -- app/index.html
 // --script node/render/scenarios/drag-wheel.mjs`. DRAG_AT picks where the
 // pointer is: 'page' (the bands and the FAB's hint show), 'fab' (the drop
-// wheel open, Open here lit), or a segment's key, 'stage' or 'tab' (that
+// wheel open, Go lit), or a segment's key, 'stage' or 'tab' (that
 // segment lit), or 'below' (the Dock below band lit). A real DataTransfer
 // carries text/uri-list; dragover repeats every 200 ms, as a browser's does,
 // so the app's link-drag announcement (noteLinkDrag) does not lapse.

@@ -74,14 +74,14 @@ test('a repo view is not a carousel stop', () => {
 // moved from a nav stop of its own into Activity's pill row, because every
 // list naming the set was updated except the one that acts on it.
 const pillKeys = () => new Set(
-  [...estateSrc.matchAll(/goSub\('([a-z]+)'\)/g)].map(m => m[1]));
+  [...estateSrc.matchAll(/goSub\('([a-z][a-z-]*)'\)/g)].map(m => m[1]));
 
 // The arms, read out of goSub's own body so a `goSub('x')` written elsewhere
 // in the component cannot pass for one.
 const goSubArms = () => {
   const m = estateSrc.match(/goSub\(key\)\{[\s\S]*?\n      \},/);
   assert.ok(m, "goSub's body was not found");
-  return new Map([...m[0].matchAll(/key === '([a-z]+)'\) s\.(\w+)\(\)/g)]
+  return new Map([...m[0].matchAll(/key === '([a-z][a-z-]*)'\) s\.(\w+)\(\)/g)]
     .map(a => [a[1], a[2]]));
 };
 

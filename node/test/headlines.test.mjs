@@ -193,6 +193,10 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
   try {
     d._savedToken = () => 'tok';
     stubMerged(d);
+    // The fixtures carry fixed merge dates from 2026-12-01 on, and the search
+    // keeps what merged in the last MERGED_DAYS days, so the window reaches
+    // back to the oldest fixture from whatever day the test runs.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
     d.openFloor('new'); await tick(3);
     await d.loadPages(true); await tick(3);
     assert.equal(searched.length, 2, 'one search per repo the activity cache covers');
@@ -419,7 +423,7 @@ test('without a token the New page says why it is empty', async () => {
 });
 
 // ── A Markdown row opens in the Docs view ─────────────────────────────────
-test('a documentation call on Calls opens its document: a held one at its call on any branch, any other listed one read only on main; an unheld one on an open branch, or one the list lacks, in the file view', async () => {
+test('document rows retain held and read-only Docs routing after the floor Calls preview retires', async () => {
   const { host, d } = await mount();
   const pushed = [];
   const push = window.history.pushState.bind(window.history);
@@ -439,7 +443,8 @@ test('a documentation call on Calls opens its document: a held one at its call o
   };
   G.FRESH = { cache: 'no-store' };
   window.GH = G;
-  window.UserCalls = { list: async () => [
+  // Held documents come from the doc-release store (kits/doc-releases.js).
+  window.DocReleases = { list: async () => [
     { id: '8263d4f0-fab-new-page-search', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs:docs/fab.md' },
     { id: 'old-closed', kind: 'documentation', open: false, file: 'mehrlander/web-tools@docs/docs:docs/APP.md',
       closed: { at: new Date(Date.now() - 2 * 86400000).toISOString(), answer: 'Applied' }, question: 'APP?', session: 's1' },
@@ -459,10 +464,10 @@ test('a documentation call on Calls opens its document: a held one at its call o
     const plan = (repo, path, branch = 'main') => d._planOf({ key: 'k', repo, branch, path });
     const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
     assert.equal(held.open, 'docs');
-    assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its call');
+    assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its release');
     assert.match(held.where, /held reader/);
     const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
-    assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed call or another kind does not hold it');
+    assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed release or another kind does not hold it');
     assert.equal(listed.where, 'the Docs view, read only');
     assert.equal((await plan('mehrlander/budget-drs', 'docs/plan.md')).item, 'doc:mehrlander/budget-drs:docs/plan.md', 'another repo by the document index');
     const branch = await plan('mehrlander/web-tools', 'docs/APP.md', 'claude/x');
@@ -470,39 +475,20 @@ test('a documentation call on Calls opens its document: a held one at its call o
     assert.equal(branch.where, "the app's file view at claude/x");
     assert.equal((await plan('mehrlander/web-tools', 'notes/scratch.md')).open, 'file', 'a document the list lacks falls to the file view');
     assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file', 'a data file is not a document');
-    // Calls: the open calls, then the documentation calls released in the
-    // last 14 days, newest release first. Replaced or older calls do not count.
-    d.callRows = window.WatchFeed ? window.WatchFeed.openCalls(await window.UserCalls.list()) : [];
-    d.callsAll = await window.UserCalls.list();
-    assert.deepEqual([...d.releasedCalls.map(r => r.id)], ['landed', 'old-closed']);
-    assert.equal(d.releasedCalls[1].answer, 'Applied');
-    // A tap on a documentation call opens its document in place, the panel
-    // staying: an open call in the held reader, a released one in the Docs
-    // view on main, one the list lacks in the file view at main.
-    d.openFloor('calls'); await tick(3);
-    await d.callGo({ id: '8263d4f0-fab-new-page-search', kind: 'documentation', file: 'mehrlander/web-tools@docs/docs:docs/fab.md', call: {} });
+    // The New list's shared document routing still opens the held reader,
+    // or the main document, above the retained panel.
+    d.openFloor('new'); await tick(3);
+    await d.openRecentRow({ key: 'held', repo: 'mehrlander/web-tools', branch: 'docs/docs', path: 'docs/fab.md' }, held);
     assert.match(pushed.at(-1), /\?view=docs&item=8263d4f0-fab-new-page-search$/);
     assert.equal(restored, 1);
-    assert.equal(d.bottom, 'calls', 'the panel stays up on Calls');
-    // On the page, the released calls group by repo, each group closed.
-    await tick(3);
-    assert.deepEqual([...d.releasedGroups.map(g => g.label + ':' + g.rows.length)], ['web-tools-private:1', 'web-tools:1'], 'newest release first among the groups');
-    const groups = [...host.querySelectorAll('[data-fab-call-section="released"] details[data-fab-released-repo]')];
-    assert.equal(groups.length, 2);
-    assert.ok(groups.every(g => !g.open), 'each group is closed until tapped');
-    assert.equal(groups[0].querySelector('summary').textContent.replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' '), 'web-tools-private 1');
-    assert.equal(groups[1].querySelectorAll('[data-fab-call-row]').length, 1);
-    await d.callGo(d.releasedCalls[1]);
-    assert.match(pushed.at(-1), /\?view=docs&item=doc:mehrlander\/web-tools:docs\/APP\.md$/, 'a released call opens its document on main, read only');
-    await d.callGo(d.releasedCalls[0]);
-    assert.match(pushed.at(-1), /\?repo=mehrlander\/web-tools-private&ref=main&file=notes\/x\.md$/, 'a document the Docs view lacks opens in the file view at main');
-    const went = [];
-    d.watchGo = (u) => went.push(u);
-    d.callHref = () => 'https://example.test/call';
-    await d.callGo({ id: 'a-decision', kind: 'decision', file: 'mehrlander/web-tools@main:docs/APP.md', call: {} });
-    assert.deepEqual(went, ['https://example.test/call'], 'any other call opens its page');
+    assert.equal(d.bottom, 'new', 'the panel stays up on New');
+    await d.openRecentRow({ key: 'listed', repo: 'mehrlander/web-tools', branch: 'main', path: 'docs/APP.md' }, listed);
+    assert.match(pushed.at(-1), /\?view=docs&item=doc:mehrlander\/web-tools:docs\/APP\.md$/, 'a listed main document stays read only');
+    const unlisted = { key: 'unlisted', repo: 'mehrlander/web-tools-private', branch: 'main', path: 'notes/x.md' };
+    await d.openRecentRow(unlisted, await d._planOf(unlisted));
+    assert.match(pushed.at(-1), /\?repo=mehrlander\/web-tools-private&ref=main&file=notes\/x\.md$/, 'an unlisted document still uses the file view');
     // New lists no documents: a merged PR's documents make no targets.
     const targets = d._mergedTargets('mehrlander/web-tools', ['docs/APP.md', 'notes/scratch.md', 'pages/branch.html'], { routes: [] }, window.RecentRenders);
     assert.deepEqual([...targets.map(t => t.kind + ':' + t.path)], ['page:pages/branch.html']);
-  } finally { host.remove(); delete window.__app; delete window.UserCalls; window.history.pushState = push; }
+  } finally { host.remove(); delete window.__app; delete window.DocReleases; window.history.pushState = push; }
 });

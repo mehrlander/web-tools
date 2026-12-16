@@ -44,6 +44,7 @@ import { readFileSync, existsSync, statSync, lstatSync, readdirSync } from 'node
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { armTally, noteApi } from './api-tally.mjs';
 
 export const REPO = 'mehrlander/web-tools';
 
@@ -487,7 +488,18 @@ function gitEvidence(u, repoRoot) {
 const notFound = (tag) => ({ kind: 'fulfill', status: 404, contentType: 'application/json; charset=utf-8',
                              body: '{"message":"Not Found"}', tag });
 
+// Every resolution is also counted for the render's GitHub API tally
+// (api-tally.mjs): a pass-through as live-anon, which live-proxy.mjs moves to
+// live-proxy when it relays the request, an API-off 404 as blocked, and any
+// other answer as local.
 export function resolveCdn(rawUrl, repoRoot, ref, headers = {}) {
+  armTally();
+  const r = resolve(rawUrl, repoRoot, ref, headers);
+  noteApi(rawUrl, r.kind === 'continue' ? 'live-anon' : /^api off /.test(r.tag || '') ? 'blocked' : 'local');
+  return r;
+}
+
+function resolve(rawUrl, repoRoot, ref, headers) {
   let u;
   try { u = new URL(rawUrl); } catch { return { kind: 'continue' }; }
   const host = u.host;

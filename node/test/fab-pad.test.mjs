@@ -158,20 +158,6 @@ test('a press aimed from inside the FAB goes to the page instead', async () => {
   } finally { doc.removeEventListener('keydown', onKey); host.remove(); }
 });
 
-// A raised menu is what the reader came for, so the chevrons do not cover it.
-test('the menu stands over the chevrons and clear of the top one', async () => {
-  const { d, host } = await mountFab();
-  try {
-    const menu = () => host.querySelector('[x-show="fabMenu"]');
-    d.fabMenu = true; await tick(2);
-    assert.match(menu().className, /\bz-10\b/, 'drawn over the chevrons, which come after it');
-    assert.match(menu().className, /\bmb-2\b/);
-    d.raisePad(); d.fabMenu = true; await tick(2);
-    assert.match(menu().className, /\bmb-12\b/, 'with the pad up it stands above the top chevron');
-    d.lowerPad();
-  } finally { host.remove(); }
-});
-
 // A walkthrough's dock keeps a slot for the launcher (kits/look.js); the
 // launcher stands in it, opens the sidebar on a tap as anywhere, and a drag
 // out of it ends the walkthrough and leaves the launcher where it was dropped.
@@ -201,7 +187,12 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     d.onDown(ev('pointerdown', 162, 670));
     assert.equal(d.docked, true, 'a press alone leaves the launcher in the slot');
     d.onUp(ev('pointerup', 162, 670)); await tick(2);
-    assert.equal(d.radial, true, 'a tap opens the ring, as anywhere');
+    assert.equal(d.radial, false, 'a tap waits for a second one');
+    await new Promise(r => window.setTimeout(r, d.DOUBLE_TAP_MS + 20));
+    assert.equal(d.radial, true, 'then opens the ring, as anywhere');
+    d.closeRadial(); d._tapAt = 0;
+    d.onDown(ev('pointerdown', 162, 670));
+    d.onUp(ev('pointerup', 162, 670)); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
     d.onUp(ev('pointerup', 162, 670)); await tick(2);
     assert.equal(d.open, true, 'and a second the sidebar');
@@ -209,11 +200,11 @@ test('the launcher stands in a walkthrough\'s slot, and a drag out of it ends th
     d.close(); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
     await new Promise(r => window.setTimeout(r, d.LONG_PRESS + 50));
-    assert.equal(d.fabMenu, true, 'a long press raises the menu');
-    assert.equal(d.docked, true, 'with the launcher still in the dock, drawn over it');
+    assert.equal(d._lpFired, true, 'a long press fires');
+    assert.equal(d.docked, true, 'with the launcher still in the dock');
     d.onUp(ev('pointercancel', 162, 670)); await tick(2);
     assert.equal(d.docked, true, 'and a cancelled release leaves it there');
-    d.fabMenu = false; await tick(2);
+    assert.equal(d.radial, false, 'the release is not a tap');
     d.close(); await tick(2);
     d.onDown(ev('pointerdown', 162, 670));
     d.onMove(ev('pointermove', 294, 392));

@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { TextEncoder, TextDecoder } from 'node:util';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -94,6 +94,7 @@ test('make prints the plainest fragment and exits 1 on an anchor the page lacks'
   assert.equal(r.stdout.trim(), 'tap=tab-a&say=Open%20A%2C%20then%20look');
   r = py('make', FIXTURE, '--show', 'nope');
   assert.equal(r.status, 1);
+  assert.equal(r.stdout, '', 'a rejected request cannot feed a fragment to the next command');
   assert.match(r.stderr, /'nope' is not an anchor on this page/);
   r = py('make', FIXTURE, '--show', 'row-42');
   assert.equal(r.status, 0);
@@ -103,6 +104,65 @@ test('make prints the plainest fragment and exits 1 on an anchor the page lacks'
   r = py('make', FIXTURE, '--show', 'row-');
   assert.equal(r.status, 1, 'a bare bound prefix is not an anchor');
   assert.match(r.stderr, /'row-' is not an anchor/);
+});
+
+test('make finds anchors in mounted components and accepts a page query without treating it as a filename', () => {
+  for (const at of ['skill-strip', 'session-layout']) {
+    const r = py('make', 'app/index.html?view=map', '--show', at);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'show=' + at);
+  }
+  const missing = py('make', 'app/index.html', '--show', 'no-such-walkthrough-anchor');
+  assert.equal(missing.status, 1);
+  assert.equal(missing.stdout, '');
+  const unrelated = py('make', FIXTURE, '--show', 'skill-strip');
+  assert.equal(unrelated.status, 1, 'anchors do not leak into unrelated pages');
+});
+
+test('make and save reject sequences the runtime would discard or silently truncate', () => {
+  for (const steps of [[], [{ at: 42 }], [{ say: ' ' }], [{ say: 'Do it', tap: true }],
+    [{ at: 'tab-a', tap: {} }], [{ say: 'x'.repeat(501) }], Array.from({ length: 51 }, () => ({ say: 'Note' }))]) {
+    const r = py('make', FIXTURE, '--steps', JSON.stringify(steps));
+    assert.equal(r.status, 2, JSON.stringify(steps));
+    assert.equal(r.stdout, '');
+  }
+});
+
+test('save validates site paths against its checkout and checks cross-page destinations before storing', () => {
+  const save = (page, steps, cwd = repoRoot) => spawnSync('python3', [SCRIPT, 'save', '-', '--dry-run', '--page', page],
+    { cwd, input: JSON.stringify(steps), encoding: 'utf8' });
+  for (const page of ['pages/does-not-exist.html', 'https://example.com/app/', '../outside.html', 'pages/%2e%2e/../x']) {
+    const r = save(page, [{ say: 'Note' }]);
+    assert.notEqual(r.status, 0, page);
+    assert.equal(r.stdout, '');
+  }
+  for (const steps of [[], [{ at: 'no-such-walkthrough-anchor' }],
+    [{ at: 'pages/does-not-exist.html!target' }], [{ page: 'pages/does-not-exist.html', at: 'target' }],
+    [{ at: '[data-at=skill-strip]' }]]) {
+    const r = save('app/?view=map', steps, dir);
+    assert.notEqual(r.status, 0, JSON.stringify(steps));
+    assert.equal(r.stdout, '');
+  }
+  const good = save('app/?view=map', [{ at: 'skill-strip' }], dir);
+  assert.equal(good.status, 0, good.stderr);
+  assert.match(good.stdout, /app\/\?view=map#look=/);
+  const rendered = save('app/?app=budget-drs', [{ at: 'biennium-switch' }]);
+  assert.equal(rendered.status, 0, rendered.stderr);
+  assert.match(rendered.stderr, /rendered content.*unchecked/);
+});
+
+test('an absolute-path helper validates the caller worktree rather than another checkout', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'look-worktree-'));
+  for (const folder of ['python', 'app', 'docs', 'lib']) mkdirSync(path.join(root, folder));
+  writeFileSync(path.join(root, 'python/look-link.py'), '# worktree marker');
+  writeFileSync(path.join(root, 'app/index.html'), '<script src="../lib/gh-api.js"></script><div data-at="here-only"></div>');
+  writeFileSync(path.join(root, 'docs/components.csv'), 'path,names,mounted_by\nlib/widget.js,widget,app/index.html\n');
+  writeFileSync(path.join(root, 'lib/widget.js'), '<div data-at="in-this-worktree"></div>');
+  const r = spawnSync('python3', [SCRIPT, 'save', '-', '--dry-run', '--page', 'app/'], {
+    cwd: root, input: '[{"at":"here-only"},{"at":"in-this-worktree"},{"at":"component:widget"}]', encoding: 'utf8',
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /app\/#look=/);
 });
 
 test('a page that sets data-at from script leaves a name unchecked rather than failing it', () => {

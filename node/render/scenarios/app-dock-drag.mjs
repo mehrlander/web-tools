@@ -21,10 +21,10 @@ export default async (page) => {
   await page.waitForTimeout(600);
 
   if (STATE === 'menu') {
-    await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab"]')).openFabMenu());
+    await page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data^="fab"]')).openRadial());
     await page.waitForTimeout(500);
-    if (await page.locator('button[aria-label^="Dock"], button[aria-label="Undock"]').count())
-      throw new Error('the long-press menu still carries a Dock row');
+    if (await page.locator('[data-fab-radial-item^="page:Dock"], [data-fab-radial-item="page:Undock"]').count())
+      throw new Error('the ring carries a Dock circle');
     return;
   }
 

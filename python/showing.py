@@ -1155,7 +1155,7 @@ def look_hints(subjects, at, warn):
     hints = []
     for p, _ in subjects:
         try:
-            info = ll.read_page((ROOT / p).read_text(errors="ignore"), p)
+            info = ll.read_source(ROOT / p)
         except OSError:
             continue
         if not info["takes"]:
@@ -1371,7 +1371,7 @@ def named(paths, ref, at="", query=""):
     return d
 
 
-# THE APP ADDRESS FOR A DECLARED PAGE (tracker/inquiries/full-app-address-q2zvuy.md,
+# THE APP ADDRESS FOR A DECLARED PAGE (inquiries/full-app-address-q2zvuy.md,
 # question 4). A page this repo's `.web-tools.json` declares as an app view
 # (`appView`) or a full app (`fullApp`) opens in the Web Tools app at
 # `app/?app=<repo>@<ref>:<path>`, its own query in the fragment, and that address

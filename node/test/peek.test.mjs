@@ -138,7 +138,7 @@ test('json: carries the chain and the index it was read at', () => {
   w.Peek.select(deepest(w, 'One point one point one'));
   w.Peek.up();
   const j = w.Peek.json();
-  assert.equal(j.format, 'peek/1');
+  assert.equal(j.schema, 'peek/1');
   assert.equal(j.index, 1);
   assert.equal(j.chain.length, w.Peek.chain().length);
   assert.equal(j.atom, w.Peek.facts(w.Peek.current()).atom);
@@ -341,7 +341,7 @@ test('panel: a caller can add one action for the selected ancestor', async () =>
   } });
   const row = w.document.querySelectorAll('tbody tr')[1];
   w.Peek.select(row);
-  const button = w.document.querySelector('[data-peek-act="take"]');
+  const button = w.document.querySelector('[data-peek-verb="0"]');
   assert.ok(button, 'the caller action is rendered only when supplied');
   assert.equal(button.textContent, 'Save PNG');
   button.click();
@@ -350,5 +350,28 @@ test('panel: a caller can add one action for the selected ancestor', async () =>
   assert.equal(taken[0].el, row);
   assert.equal(taken[0].facts.selector, 'tr:nth-child(2)');
   assert.equal(button.textContent, 'Saved 120\u00d780');
+  w.Peek.disable();
+});
+
+test('panel: several verbs act on the picked element, each with its own label', async () => {
+  const w = boot();
+  const ran = [];
+  w.Peek.enable({ verbs: [
+    { label: 'Copy page', run: (el) => { ran.push(['page', el]); return 'Copied'; } },
+    { label: 'PNG', run: async (el) => { ran.push(['png', el]); return 'Previewing'; } },
+    { label: 'Broken' },
+  ] });
+  const row = w.document.querySelectorAll('tbody tr')[1];
+  w.Peek.select(row);
+  const verbs = [...w.document.querySelectorAll('[data-peek-verb]')];
+  assert.deepEqual(verbs.map(b => b.textContent), ['Copy page', 'PNG'], 'a verb with no run is not drawn');
+  verbs[1].click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(ran.map(([k, el]) => [k, el === row]), [['png', true]], 'the PNG verb ran on the picked row');
+  assert.equal(verbs[1].textContent, 'Previewing');
+  w.Peek.disable();
+  w.Peek.enable({});
+  w.Peek.select(row);
+  assert.equal(w.document.querySelectorAll('[data-peek-verb]').length, 0, 'no verbs unless a caller supplies them');
   w.Peek.disable();
 });

@@ -87,7 +87,7 @@ def init(run, path, l0, l1, bold=False, title=None):
         text = b if k in ('list', 'code') else ' '.join(b.split())
         blocks.append({'id': f'P{len(blocks) + 1}', 'kind': k, 'text': text, 'words': words(text)})
     head = re.sub(r'^#+\s*', '', blocks[0]['text']) if blocks and blocks[0]['kind'] == 'heading' else None
-    led = {'kind': 'ladder/2' if bold else 'ladder/1', 'title': title or head or Path(path).name,
+    led = {'schema': 'ladder/2' if bold else 'ladder/1', 'title': title or head or Path(path).name,
            'source': {'path': path, 'lines': [l0, l1], **swarm.where(path, l0, l1), 'heading': head,
                       'words': words(chunk), 'text': chunk},
            'blocks': blocks, 'edits': [], 'ratings': [], 'path': []}
@@ -159,7 +159,7 @@ def passage_md(blocks):
 
 def context(run, role):
     run, led = Path(run).resolve(), swarm.load(run)
-    bold = led['kind'] == 'ladder/2'
+    bold = led['schema'] == 'ladder/2'
     br = sections('bold.md' if bold else 'roles.md')
     base, *rest = role.split('-', 1)
     out, ctx = run / f'{role}.jsonl', run / f'{role}.ctx.md'
@@ -230,7 +230,7 @@ def check_edit(blocks, o, i, need_from=True):
 
 def check(run, out):
     led, p = swarm.load(run), Path(out)
-    bold, role = led['kind'] == 'ladder/2', p.stem
+    bold, role = led['schema'] == 'ladder/2', p.stem
     errs = []
     rows = lines_of(p)
     for i, o in rows:
@@ -292,7 +292,7 @@ def merge(run, what):
                 sys.exit(f'{f.name} does not pass its check')
         return fs
 
-    if what == 'edits' and led['kind'] == 'ladder/1':
+    if what == 'edits' and led['schema'] == 'ladder/1':
         led['edits'] = []
         for f in (f for f in files('*.jsonl') if f.stem in PROPOSERS):
             for _, o in lines_of(f):
@@ -395,7 +395,7 @@ def path(run):
             continue
         cur = blocks_of(compose(full(cur), [(r['id'], sp, r['text'])]), cur)
         steps.append({'edit': r['id'], 'risk': 'repair', 'confidence': conf, 'blocks': r['blocks'], 'text': full(cur), 'words': words(full(cur))})
-    base = cur if led['kind'] == 'ladder/1' else led.get('rblocks', cur)
+    base = cur if led['schema'] == 'ladder/1' else led.get('rblocks', cur)
     text0 = full(base)
     order = []
     for e, risk, conf in scored(led, [e for e in led['edits'] if not e.get('whole')], by):
@@ -413,7 +413,7 @@ def path(run):
         # In a bold run, a green edit every judge calls clear is taken on its merits,
         # longer or not; a yellow or red one costs the reader something, so it must
         # buy words. A plain run's proposers only shorten, so there every edit must.
-        merit = (led['kind'] != 'ladder/1' and risk in ('repair', 'green')
+        merit = (led['schema'] != 'ladder/1' and risk in ('repair', 'green')
                  and not any(r.get('clarity') == 'loses' for r in by[e['id']]))
         if words(text) >= now and not hit and not merit:
             aside.append({'edit': e['id'], 'beside': []}); continue

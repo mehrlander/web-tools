@@ -12,12 +12,13 @@ const check=(condition,message)=>{assert.ok(condition,message);checks++;};
 
 async function fixture(hash,{repositoryStatus=503}={}){
   const dom=new JSDOM(read('../phone/index.html'),{url:'https://fixture.example.ts.net/?private=discard'+hash,runScripts:'outside-only',pretendToBeVisual:true});
-  const w=dom.window,doc=w.document,requests=[],created=[],revoked=[],copied=[],timers=new Map(),historyWrites=[];
+  const w=dom.window,doc=w.document,requests=[],created=[],revoked=[],copied=[],timers=new Map(),historyWrites=[],scriptReviews=[];
   const state={status:200,mime:'image/png',bytes:new Uint8Array([137,80,78,71]),length:null,hold:null,oversized:false,cancelled:0};
   let timerId=0;
   w.setTimeout=(fn,delay)=>{timers.set(++timerId,{fn,delay});return timerId;};w.clearTimeout=id=>timers.delete(id);
   w.scrollTo=()=>{};w.AbortController=AbortController;w.TextDecoder=TextDecoder;w.Blob=Blob;
   w.matchMedia=()=>({matches:false});
+  w.NowScripts={setActive(){},connection(){},openFromFile:(root,path,name)=>scriptReviews.push({root,path,name})};
   for(const method of ['pushState','replaceState']){const original=w.history[method].bind(w.history);w.history[method]=(...args)=>{historyWrites.push({method,url:args[2]});return original(...args);};}
   Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async value=>copied.push(value)}});
   w.URL.createObjectURL=blob=>{const url='blob:https://fixture.example.ts.net/'+created.length;created.push({url,blob});return url;};
@@ -48,7 +49,7 @@ async function fixture(hash,{repositoryStatus=503}={}){
   const route=async hash=>{w.history.replaceState(null,'',hash);w.dispatchEvent(new w.PopStateEvent('popstate'));await settle();};
   const poll=async()=>{w.dispatchEvent(new w.Event('online'));await flush();};
   const travel=async direction=>{w.history[direction]();await settle();};
-  return {dom,w,doc,state,requests,created,revoked,copied,historyWrites,click,settle,route,travel,poll,close:()=>w.close()};
+  return {dom,w,doc,state,requests,created,revoked,copied,historyWrites,scriptReviews,click,settle,route,travel,poll,close:()=>w.close()};
 }
 
 const first=await fixture(fileRoute('run/validation.png'));
@@ -99,6 +100,36 @@ try{
   text.state.status=404;await text.poll();
   check(text.doc.querySelector('#file-status').textContent==='File not found'&&text.doc.querySelector('#file-actions').hidden,'A missing file cannot leave stale content or download controls visible.');
 }finally{text.close();}
+
+const powershell=await fixture('#view=files&root=outputs&folder=run');
+try{
+  const {doc,state,route,poll,click,scriptReviews,requests}=powershell;
+  state.mime='text/plain; charset=utf-8';state.bytes=encoder.encode('Get-Date');
+  await route(fileRoute('run/check.PS1'));
+  check(!doc.querySelector('#file-review-script').hidden&&doc.querySelector('#file-preview pre')?.textContent==='Get-Date',
+    'A readable PowerShell file exposes Review and run beside the literal source preview.');
+  check(scriptReviews.length===0&&requests.every(request=>['GET','HEAD'].includes(request.method)),
+    'Opening a PowerShell file neither invokes the script editor nor sends an execution request.');
+  click('[data-file-review-script]');
+  check(scriptReviews.length===1&&scriptReviews[0].root==='outputs'&&scriptReviews[0].path==='run/check.PS1'&&scriptReviews[0].name==='check.PS1',
+    'Review and run hands the named root, relative path and filename to the in-app Scripts editor.');
+  check(requests.every(request=>['GET','HEAD'].includes(request.method)),
+    'The review handoff issues no mutation or execution from the Files view.');
+  state.bytes=new Uint8Array([255,254,...Buffer.from('Write-Output "Ω"','utf16le')]);await poll();
+  check(doc.querySelector('#file-preview pre')?.textContent==='Write-Output "Ω"'&&!doc.querySelector('#file-review-script').hidden,
+    'A Windows PowerShell UTF-16 file with a byte-order mark previews the correct source and retains Review and run.');
+  const reviewed=scriptReviews.length;click('[data-file-review-script]');
+  check(scriptReviews.length===reviewed+1&&scriptReviews.at(-1).path==='run/check.PS1'&&requests.every(request=>['GET','HEAD'].includes(request.method)),
+    'Reviewing a UTF-16 PowerShell file opens its same protected file path without executing it.');
+  state.bytes=encoder.encode('x'.repeat(65537));await poll();
+  check(doc.querySelector('#file-review-script').hidden,'PowerShell files over the script limit retain their preview without a runnable handoff.');
+  const count=scriptReviews.length;click('[data-file-review-script]');
+  check(scriptReviews.length===count,'A hidden oversized script handoff cannot invoke the Scripts module.');
+  state.bytes=encoder.encode('Get-Date');await route(fileRoute('run/readme.txt'));
+  check(doc.querySelector('#file-review-script').hidden,'A non-PowerShell text file has no run action.');
+  state.mime='application/octet-stream';await route(fileRoute('run/binary.ps1'));
+  check(doc.querySelector('#file-review-script').hidden,'A PowerShell extension with unreadable binary content does not get a run action.');
+}finally{powershell.close();}
 
 const markdown=await fixture('#view=files&root=outputs&folder=run');
 try{

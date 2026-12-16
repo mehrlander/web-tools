@@ -23,11 +23,11 @@ export default async (page) => {
     await page.evaluate(() => window.Annotate.disable());
     await page.evaluate(() => {
       const d = window.Alpine.$data(document.querySelector('[x-data^="fab"]'));
-      d.openFabMenu();
+      d.openRadial();
     });
     await page.waitForTimeout(400);
     if (STATE === 'menu') return;
-    await page.click('button:has-text("Take a note")');
+    await page.click('[data-fab-radial-item="note"]');
     await page.waitForTimeout(700);
     return;
   }

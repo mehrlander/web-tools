@@ -575,3 +575,85 @@ test('without the drag-splitter kit the option is ignored and the boxes stay', a
   assert.equal(root.querySelector('[data-ls="drag-splitter"]'), null);
   assert.ok(boxed(list));
 });
+
+// The Inquiries view's blank card (2026-12-11, session-companion-k7rm2q): a
+// track's slide is a section around swipe-deck's inner box, so reading the
+// section counted every card never drawn as drawn. A remount then handed the
+// far card an empty box and marked it built, and it stayed blank.
+test('keepDrawn: a remount hands on only the cards drawn, and draws a far card afresh', async () => {
+  const w = page();
+  const ids = Array.from({ length: 8 }, (_, i) => 'r' + i);
+  let sel = 'r0';
+  const s = mountList(w, ids, { extra: { keepDrawn: true, sel: () => sel } });
+  await tick(3);
+  const slides = () => [...s.card.querySelectorAll('.sd-track > section')];
+  assert.match(slides()[0].textContent, /body r0/, 'the first card drawn');
+  sel = 'r6';
+  s.handle.mount();
+  await tick(3);
+  const far = slides()[6];
+  assert.match(far.textContent, /body r6/, 'the far card, never drawn before, is drawn');
+  assert.equal(far.querySelectorAll('div').length, 1, 'one inner box, no box handed on inside it');
+  sel = 'r0';
+  s.handle.mount();
+  await tick(3);
+  assert.match(slides()[0].textContent, /body r0/, 'a card let go at the last mount is drawn again');
+  assert.equal(slides()[0].querySelectorAll('div').length, 1);
+});
+
+test('keepDrawn: a card drawn and still near the selection moves to the new strip whole', async () => {
+  const w = page();
+  const ids = ['a', 'b', 'c'];
+  const s = mountList(w, ids, { extra: { keepDrawn: true } });
+  await tick(3);
+  const p = s.card.querySelector('.sd-track > section p');
+  s.handle.mount();
+  await tick(3);
+  const now = s.card.querySelector('.sd-track > section');
+  assert.equal(now.querySelector('p'), p, 'the same element, not a redraw');
+  assert.equal(now.querySelectorAll('div').length, 1, 'inside one inner box');
+});
+
+// THE HEADER HANDLE: body gets swipe-deck's setChrome, so a component written
+// for a takeover deck (branchBrief's facts row) mounts in a strip unchanged.
+test('setChrome from body puts the shown card\'s note and actions in the head row, and null withdraws them', async () => {
+  const w = page({ swipe: false });
+  const handles = {};
+  const s = mountList(w, ['a', 'b'], { extra: {
+    body: (id, el, sub, ctx) => { handles[id] = ctx; el.innerHTML = `<p>body ${id}</p>`; },
+  } });
+  await tick();
+  const note = w.document.createElement('span');
+  note.textContent = 'live';
+  let got = null;
+  handles.a.setChrome({ note, actions: [{ icon: 'ph-github-logo', title: 'On GitHub', onClick: (d, b) => { got = [typeof d.menu, d.active(), b.tagName]; } }] });
+  const head = s.card.querySelector('[data-ls="head"]');
+  assert.equal(head.querySelector('[data-ls-note]').textContent, 'live');
+  const btn = head.querySelector('[data-ls-acts] button');
+  assert.equal(btn.getAttribute('aria-label'), 'On GitHub');
+  btn.click();
+  assert.deepEqual(got, ['function', 0, 'BUTTON']);
+  handles.a.setChrome(null);
+  assert.equal(head.querySelector('[data-ls-note]'), null);
+  assert.equal(head.querySelector('[data-ls-acts]'), null);
+});
+
+test('a card\'s chrome shows only while it is the shown card', async () => {
+  const w = page();
+  const handles = {};
+  const s = mountList(w, ['a', 'b', 'c'], { extra: {
+    body: (id, el, sub, ctx) => { handles[id] = ctx; el.innerHTML = `<p>body ${id}</p>`; },
+  } });
+  await tick(3);
+  assert.ok(handles.b, 'the neighbour card was drawn');
+  const note = w.document.createElement('span');
+  note.textContent = 'from b';
+  handles.b.setChrome({ note });
+  assert.equal(s.card.querySelector('[data-ls-note]'), null, 'b is not shown, so its note waits');
+  s.handle.pick('b');
+  await tick(5);
+  assert.equal(s.card.querySelector('[data-ls-note]')?.textContent, 'from b');
+  s.handle.pick('a');
+  await tick(5);
+  assert.equal(s.card.querySelector('[data-ls-note]'), null);
+});

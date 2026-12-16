@@ -52,6 +52,8 @@
     const markdown=state.text!==undefined&&/\.md$/i.test(openedFile)&&window.NowReading?.document;
     el('file-open').textContent=markdown?'Open source ↗':'Open ↗';
     el('file-download').download=openedFile.split('/').at(-1);
+    const scriptButton=el('file-review-script');
+    if(scriptButton)scriptButton.hidden=!(window.NowScripts&&/\.ps1$/i.test(openedFile)&&state.text!==undefined&&state.bytes<=65536);
     disposePreview();
     if(state.image){
       previewUrl=URL.createObjectURL(new Blob([state.image],{type:state.mime}));
@@ -108,7 +110,14 @@
         if(actualLimit){
           const body=await previewBytes(response,actualLimit,request.signal);if(!currentRequest())return;
           state={state:'ready',mime:actual,bytes:body?.byteLength??null};
-          if(body){if(imageTypes.has(actual))state.image=body;else state.text=new TextDecoder().decode(body);}
+          if(body){
+            if(imageTypes.has(actual))state.image=body;
+            else{
+              const script=/\.ps1$/i.test(path);
+              const encoding=script&&body[0]===255&&body[1]===254?'utf-16le':script&&body[0]===254&&body[1]===255?'utf-16be':'utf-8';
+              state.text=new TextDecoder(encoding).decode(body);
+            }
+          }
         }else await response.body?.cancel();
       }
       if(!currentRequest())return;
@@ -123,8 +132,8 @@
   }
   function contentShell(){
     const parts=openedFile.split('/'),name=parts.pop();
-    el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><nav aria-label="Folder path" class="flex flex-wrap items-center gap-x-1.5 text-xs"><button data-folder="" class="min-h-9 font-medium text-emerald-800">${escape(roots[rootId]||rootId)}</button>${parts.map((part,i)=>`<span aria-hidden="true" class="text-stone-400">/</span><button data-folder="${escape(parts.slice(0,i+1).join('/'))}" class="min-h-9 break-all text-left text-emerald-800">${escape(part)}</button>`).join('')}</nav><h2 class="break-all text-base font-semibold">${escape(name)}</h2><p id="file-meta" class="mt-1 text-xs text-stone-500"></p><div id="file-actions" hidden class="mt-2 flex flex-wrap items-center gap-4 text-sm text-emerald-800"><a id="file-open" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a id="file-download" class="inline-flex min-h-9 items-center">Download</a><button data-file-copy class="min-h-9">Copy link</button></div><p id="file-status" role="status" class="min-h-5 text-xs text-stone-500"></p></div><div id="file-preview" class="min-w-0 overflow-x-auto"></div></section>`;
-    document.title=name+' | Files | Web Tools';renderContent();readContent();
+    el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><nav aria-label="Folder path" class="flex flex-wrap items-center gap-x-1.5 text-xs"><button data-folder="" class="min-h-9 font-medium text-emerald-800">${escape(roots[rootId]||rootId)}</button>${parts.map((part,i)=>`<span aria-hidden="true" class="text-stone-400">/</span><button data-folder="${escape(parts.slice(0,i+1).join('/'))}" class="min-h-9 break-all text-left text-emerald-800">${escape(part)}</button>`).join('')}</nav><h2 class="break-all text-base font-semibold">${escape(name)}</h2><p id="file-meta" class="mt-1 text-xs text-stone-500"></p><div id="file-actions" hidden class="mt-2 flex flex-wrap items-center gap-4 text-sm text-emerald-800"><a id="file-open" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-9 items-center">Open ↗</a><a id="file-download" class="inline-flex min-h-9 items-center">Download</a><button data-file-copy class="min-h-9">Copy link</button><button id="file-review-script" data-file-review-script hidden class="min-h-9 font-medium">Review and run</button></div><p id="file-status" role="status" class="min-h-5 text-xs text-stone-500"></p></div><div id="file-preview" class="min-w-0 overflow-x-auto"></div></section>`;
+    document.title=name+' | Files | Bridge';renderContent();readContent();
   }
   const expanded=new Set(),searchCollapsed=new Set();
   function valid(value,key){
@@ -143,7 +152,7 @@
   function header(show,enabled=true){
     if(el('repository-back')){el('repository-back').hidden=!show;el('repository-back').setAttribute('aria-label','Back');}
     if(el('app-mark'))el('app-mark').hidden=show;
-    if(enabled){el('view-title').textContent='Files';document.title='Files | Web Tools';}
+    if(enabled){el('view-title').textContent='Files';document.title='Files | Bridge';}
   }
   const checkouts=()=>rootId==='gh'?snapshot?.repositories.flatMap(r=>r.checkouts)||[]:[];
   const checkoutAt=(path,exact=false)=>checkouts().filter(c=>path===checkoutPath(c)||!exact&&path.startsWith(checkoutPath(c)+'/')).sort((a,b)=>checkoutPath(b).length-checkoutPath(a).length)[0];
@@ -276,7 +285,7 @@
       el('repositories').innerHTML=`${rootTabs()}${panelStart()}<div class="border-b border-stone-200 bg-white px-3 pb-2"><div class="flex min-w-0 items-start"><nav id="local-breadcrumb" aria-label="Folder path" class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-xs [&>button]:inline-flex [&>button]:items-center [&>button]:gap-1.5"></nav><div id="folder-actions" class="-mr-3 shrink-0"></div></div><div id="local-context"></div><div class="flex items-center gap-2"><input data-local-search aria-label="Find in this folder" type="search" placeholder="Find in this folder" class="h-8 min-w-0 flex-1 rounded-md border border-stone-200 bg-stone-50 px-2 text-base"><span id="local-observed" class="shrink-0 text-[10px] text-stone-500"></span></div><div id="file-filters" hidden class="mt-1.5 flex rounded-lg bg-stone-200 p-0.5" role="group" aria-label="Git file status">${['all','tracked','untracked','ignored'].map(k=>`<button data-file-filter="${k}" aria-pressed="${k===filter}" class="min-h-7 flex-1 rounded-md px-1.5 text-xs">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div><p id="local-notice" class="empty:hidden pt-1 text-[11px] text-amber-800"></p><div id="repository-sync"></div></div><div id="local-results"></div></section>`;
       el('repositories').querySelector('[data-local-search]').value=query;
       results();poll();
-    }else if(openedFile){document.title=openedFile.split('/').at(-1)+' | Files | Web Tools';}
+    }else if(openedFile){document.title=openedFile.split('/').at(-1)+' | Files | Bridge';}
     else {results();if(!timer&&!controller)poll();}
   }
   function stop(clear=false){
@@ -285,6 +294,12 @@
     if(clear){clearPrivate();expanded.clear();searchCollapsed.clear();}
   }
   function setFilter(value){if(active&&!openedFile&&['all','tracked','untracked','ignored'].includes(value)&&filter!==value){filter=value;results();}}
+  document.addEventListener('click',event=>{
+    if(!active||!openedFile||!event.target.closest('[data-file-review-script]'))return;
+    event.preventDefault();
+    if(contentState?.state==='ready'&&contentState.text!==undefined&&contentState.bytes<=65536&&/\.ps1$/i.test(openedFile))
+      window.NowScripts?.openFromFile(rootId,openedFile,openedFile.split('/').at(-1));
+  });
   document.addEventListener('click',async event=>{
     if(!active||!openedFile||!event.target.closest('[data-file-copy]'))return;
     const root=rootId,path=openedFile,url=new URL(location.pathname,location.origin),params=new URLSearchParams({view:'files',root});
