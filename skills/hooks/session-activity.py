@@ -215,7 +215,7 @@ def publish(repo, staged, expected_at=None, coalesce_sec=0.0):
                 git(repo, "read-tree", base, env=index_env)
                 blob = git(repo, "hash-object", "-w", "--stdin", data=encoded).decode().strip()
                 git(repo, "update-index", "--add", "--cacheinfo", "100644," + blob + "," + target, env=index_env)
-                tree = git(repo, "write-tree", env=index_env).decode().strip()
+                tree = git(repo, "write-tree", "--missing-ok", env=index_env).decode().strip()
                 message = "Update Claude turn activity\n\nClaude-Session: " + row["agent"] + "\n"
                 commit = git(repo, "commit-tree", tree, "-p", base, data=message.encode()).decode().strip()
                 git(repo, "push", "--quiet", "origin", commit + ":refs/heads/background")

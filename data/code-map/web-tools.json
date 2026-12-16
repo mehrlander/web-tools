@@ -2318,7 +2318,7 @@
    "family": "alpineComponents/tools",
    "lines": 343,
    "bytes": 20727,
-   "tests": 82,
+   "tests": 83,
    "bundle": {
     "app": {
      "raw": 21383,
@@ -4210,7 +4210,7 @@
    "family": "shared:both",
    "lines": 261,
    "bytes": 13510,
-   "tests": 26,
+   "tests": 27,
    "bundle": {
     "app": {
      "raw": 13904,
@@ -6588,7 +6588,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 273,
+   "tests": 274,
    "invocation": "imported"
   },
   {
@@ -7505,7 +7505,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 260,
-   "bytes": 11572,
+   "bytes": 11588,
    "tests": 2,
    "invocation": "hook:SessionEnd"
   },
