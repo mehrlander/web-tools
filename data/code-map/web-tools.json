@@ -246,8 +246,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 12519,
-   "bytes": 802227,
+   "lines": 12766,
+   "bytes": 820496,
    "tests": 48,
    "reads": [
     "docs/assistant-branches.csv",
@@ -1853,8 +1853,8 @@
    "path": "lib/kits/repo-sessions-cache.js",
    "layer": "kit",
    "family": "kits/repo-*",
-   "lines": 2232,
-   "bytes": 126587,
+   "lines": 2417,
+   "bytes": 137612,
    "tests": 30,
    "reads": [
     "state/session-menu.json",

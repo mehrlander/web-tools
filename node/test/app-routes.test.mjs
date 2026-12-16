@@ -348,7 +348,9 @@ test('the two sub-tab encodings, counted', () => {
   // crosswalk from web-tools-private.
   // 79 to 80 on 2026-12-15: Map › Browser › Anatomy, each floor panel tab's
   // parts, fields and bindings (inquiry ui-anatomy-25hs9f).
-  assert.equal(params, 80, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 80 to 81 on 2026-12-16: Sessions › Topics, every session's topics by area
+  // and month with their threads (inquiry topics-view-b7jhda).
+  assert.equal(params, 81, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
