@@ -580,6 +580,10 @@
   // its versions in order instead.
   const TEXTLINE = !!LINEUP && P.runs.every(r => r.outputs.every(o => !o.picture));
   let MODE = 'versions';
+  // One reading for every change container, set over the list: md-diff's
+  // three stops, old (the baseline), inline (marked) and new (the version).
+  const READINGS = [['old', 'Old'], ['inline', 'Inline'], ['new', 'New']];
+  let READ = 1;
 
   // The baseline a card's output is compared with: the same version of the
   // run pinned in the list (#baseline=<run>), else the shared input's block
@@ -632,7 +636,15 @@
     for (const h of el.querySelectorAll('[data-change]')) {
       const [rid, oid] = h.dataset.change.split('|'), b = baseOf(oid), o = outOf(rid, oid);
       if (!b || !o || b.id === rid || b.text === o.text) continue;
-      try { await gh.load('kits/md-diff.js'); const c = await window.mdDiff.one(b.text, o.text); if (h.isConnected) h.replaceChildren(c); }
+      try {
+        await gh.load('kits/md-diff.js');
+        const c = await window.mdDiff.one(b.text, o.text);
+        if (!h.isConnected) continue;
+        h.replaceChildren(c);
+        // A container opens on inline, its middle stop; the page's reading
+        // moves it from there once it is laid out.
+        if (READ !== 1) requestAnimationFrame(() => c.__mdDiff?.step(READ - 1));
+      }
       catch (e) { h.insertAdjacentHTML('beforeend', `<p class="text-error">${esc(e?.message || e)}</p>`); }
     }
   }
@@ -728,7 +740,10 @@
       }).join('')}</div>` : '';
     if (TEXTLINE) {
       f.innerHTML = `<div class="join shrink-0" role="radiogroup" aria-label="Cards">${[['versions', 'By version', 'ph-cards'], ['authors', 'By author', 'ph-user-list']].map(([m, label, icon]) =>
-        `<button type="button" role="radio" data-mode="${m}" aria-checked="${MODE === m}" class="btn btn-xs pointer-coarse:btn-sm join-item gap-1 ${MODE === m ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ${icon}"></i>${label}</button>`).join('')}</div>${groups}`;
+        `<button type="button" role="radio" data-mode="${m}" aria-checked="${MODE === m}" class="btn btn-xs pointer-coarse:btn-sm join-item gap-1 ${MODE === m ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}"><i class="ph ${icon}"></i>${label}</button>`).join('')}</div>
+      <div class="join shrink-0" role="radiogroup" aria-label="Reading">${READINGS.map(([id, label], i) =>
+        `<button type="button" role="radio" data-read="${i}" aria-checked="${READ === i}" data-title-tip="${['Every card shows the baseline', 'Every card shows its changes marked', 'Every card shows its version alone'][i]}"
+          class="btn btn-xs pointer-coarse:btn-sm join-item ${READ === i ? 'btn-primary' : 'border-base-300 bg-base-100 font-normal'}">${label}</button>`).join('')}</div>${groups}`;
       return;
     }
     f.innerHTML = `<span class="shrink-0 text-xs font-medium text-base-content/60">Subject</span>
@@ -997,6 +1012,8 @@
       if (ag) { A = LINEUP.find(a => a.id === ag.dataset.asg) || A; paintHead(); redrawLineup(); return swiper.paint(); }
       const vo = e.target.closest('[data-voice]');
       if (vo) return openSheet(runOf(vo.dataset.voice));
+      const rd = e.target.closest('[data-read]');
+      if (rd) { READ = +rd.dataset.read; paintFilter(); redrawLineup(); return; }
       const md = e.target.closest('[data-mode]');
       if (md) { MODE = md.dataset.mode; selOut = null; paintFilter(); swiper.mount(); swiper.pick(sel, 'api'); return; }
       // A group's button shows only the groups held open; none open, all.
@@ -1044,7 +1061,7 @@
 </head>
 <body class="flex h-dvh flex-col gap-2.5 bg-base-200 p-3 max-sm:p-2">
   <header id="head" class="flex flex-none flex-wrap items-center gap-x-3 gap-y-0.5 px-1"></header>
-  <nav id="filter" aria-label="Filter" class="hidden flex-none items-center gap-2 px-1"></nav>
+  <nav id="filter" aria-label="Filter" class="hidden flex-none flex-wrap items-center gap-x-2 gap-y-1.5 px-1"></nav>
   <main id="root" class="flex min-h-0 flex-auto flex-col gap-2.5"><span class="loading loading-dots loading-md m-auto text-base-content/40"></span></main>
 </body>
 </html>
