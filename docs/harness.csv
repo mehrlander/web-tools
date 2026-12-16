@@ -324,6 +324,7 @@ node/render/scenarios/session-exchange-card.mjs,,node/render/scenarios,58,driver
 node/render/scenarios/session-list.mjs,"seed a token and wait for the list's own line, so the token-gated Sessions pane renders a list of sessions for a shot",node/render/scenarios,27,driver,,no,no,no
 node/render/scenarios/session-table.mjs,"the Sessions tab's Table layout at any of its three grains, seeded from a sibling web-tools-private checkout where there is one and from invented rows where there is not; LATE=1 seeds the rows after the mount instead of before it, which is the order the app boots in and the only one that shows a table left empty by late-arriving rows",node/render/scenarios,178,driver,,no,no,no
 node/render/scenarios/session-topic-card.mjs,,node/render/scenarios,68,driver,,no,no,no
+node/render/scenarios/session-topic-map.mjs,,node/render/scenarios,44,driver,,no,no,no
 node/render/scenarios/session-topics.mjs,,node/render/scenarios,81,driver,,no,no,no
 node/render/scenarios/sheet-cell-links.mjs,,node/render/scenarios,125,driver,,no,no,no
 node/render/scenarios/sheet-range-notes.mjs,,node/render/scenarios,137,driver,,no,no,no
