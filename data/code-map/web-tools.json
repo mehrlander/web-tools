@@ -423,8 +423,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19503,
-   "bytes": 1347859,
+   "lines": 19510,
+   "bytes": 1347715,
    "tests": 34,
    "reads": [
     "data/checks-reading/explanations.csv",
