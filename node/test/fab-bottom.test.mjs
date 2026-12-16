@@ -55,8 +55,8 @@ test('the sidebar has no floor panel footer; opening the panel lands on its firs
 });
 
 test('the New pill carries no New-badge review chip and no count of waiting headlines', async () => {
-  // Every unit marked new, as the app's newMark would answer while
-  // data/new-material.csv's #1760 row (web-tools:fab/recent) waits for review.
+  // Every unit marked new, as the app's retired newMark answered while a
+  // data/new-material.csv row waited for review (retired 2026-12-16).
   window.__app = { newMark: () => 'new', newShow() {} };
   const { d, host } = await mountFab();
   try {
@@ -520,10 +520,23 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     // store, not the network.
     assert.match(view.querySelector('[data-budget]').textContent, /140 of 5,000/);
     assert.match(strip.textContent, /40 charged · 25 sent from this browser/);
-    // This tab's pill: the jobs, and the calls no job made, under the view
+    // Four pills: Now, History, Live, Routes; wide short hosts stay side by side.
+    const pillKeys = [...view.querySelectorAll('[data-traffic-pill]')].map(b => b.dataset.trafficPill);
+    assert.deepEqual(pillKeys, ['now', 'history', 'live', 'routes']);
+    const tv = Alpine.$data(view.querySelector('[data-traffic-root]'));
+    tv.narrow = false; tv.compact = true; tv.tall = false;
+    assert.equal(tv.mode, 'side');
+    assert.equal(tv.split, false);
+    // History shows 24 hours and 7 days only (no 30 days).
+    view.querySelector('[data-traffic-pill="history"]').click();
+    await until(() => view.querySelector('[data-traffic-page="history"]'), 'the History page');
+    const rangeLabels = [...view.querySelectorAll('[data-traffic-page="history"] [role="group"][aria-label="Range"] button')].map(b => b.textContent.trim());
+    assert.deepEqual(rangeLabels, ['24 hours', '7 days']);
+    assert.ok(view.querySelector('[data-lane]') && view.querySelector('[data-callers]'), 'History draws the lane and callers');
+    // Live's pill: the jobs, and the calls no job made, under the view
     // that made them.
-    view.querySelector('[data-traffic-pill="tab"]').click();
-    await until(() => view.querySelector('[data-part="list"]'), 'the This tab page');
+    view.querySelector('[data-traffic-pill="live"]').click();
+    await until(() => view.querySelector('[data-part="list"]'), 'the Live page');
     const items = () => [...view.querySelectorAll('[data-part="list"] [data-part="item"]')].map(b => b.querySelector('[data-part="title"]').textContent.trim());
     assert.deepEqual(items(), ['Sessions crawl', 'Page load', 'sessions'], 'a job row, the page load, then a view row');
     assert.match(view.querySelector('[data-part="detail"]').textContent, /3 calls/, 'every call is listed under the rows');
@@ -533,6 +546,16 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     window.dispatchEvent(new window.Event('traffic'));
     await until(() => items().includes('map'), 'the new view row');
     assert.equal(fetched, 0, 'a redraw fetched');
+    // Routes' pill: navigation history entries open via __app.openNavHref.
+    let navigatedTo = '';
+    window.__app = { openNavHref(h) { navigatedTo = h; } };
+    window.localStorage.setItem('wt:navHistory', JSON.stringify([
+      { t: Date.now(), href: '/web-tools/app/?view=sessions', label: 'Sessions', view: 'sessions', repo: 'mehrlander/web-tools', ref: '' },
+    ]));
+    view.querySelector('[data-traffic-pill="routes"]').click();
+    await until(() => view.querySelector('[data-route-item]'), 'the Routes list');
+    view.querySelector('[data-route-item]').click();
+    assert.equal(navigatedTo, '/web-tools/app/?view=sessions');
     // Another page puts the view away, and its clock with it.
     assert.ok(live.size > 0, 'the open view runs its clock');
     d.openFloor('threads'); await tick(3);
@@ -546,8 +569,9 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     for (const k of left) (k[0] === 'i' ? ci : ct)(Number(k.slice(1)));
     window.setInterval = si; window.clearInterval = ci; window.setTimeout = st; window.clearTimeout = ct;
     window.fetch = fetch0;
-    delete window.__jobs; delete window.__traffic; delete window.__trafficTotals;
+    delete window.__jobs; delete window.__traffic; delete window.__trafficTotals; delete window.__app;
     window.localStorage.removeItem('traffic:counter');
+    window.localStorage.removeItem('wt:navHistory');
     assert.deepEqual(left, [], 'no interval or long timeout outlives the panel');
   }
 });
