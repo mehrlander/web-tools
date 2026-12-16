@@ -247,7 +247,7 @@
    "layer": "component",
    "family": "alpineComponents/estate",
    "lines": 12496,
-   "bytes": 799986,
+   "bytes": 800011,
    "tests": 48,
    "reads": [
     "docs/assistant-branches.csv",
@@ -321,7 +321,7 @@
    "layer": "component",
    "family": "alpineComponents/here-view",
    "lines": 955,
-   "bytes": 54928,
+   "bytes": 54949,
    "tests": 1
   },
   {
