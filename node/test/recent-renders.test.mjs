@@ -50,7 +50,10 @@ test('every file docs/commit-rules.csv says the hook writes is a generated file 
   const csv = readFileSync(path.join(repoRoot, 'docs/commit-rules.csv'), 'utf8').trim().split('\n').slice(1);
   const outputs = csv.flatMap(line => (line.match(/^(?:[^,]*,){5}([^,]*)/) || [])[1]?.split(';') || []).filter(Boolean);
   assert.ok(outputs.length > 5, 'the outputs column was read');
-  for (const o of outputs) {
+  // A hand-kept page whose marked regions a rule writes (node/build/
+  // toss-inline.mjs) is still recent work when it changes.
+  const REGIONS = new Set(['pages/toss-render.html']);
+  for (const o of outputs.filter(o => !REGIONS.has(o))) {
     const probe = o.endsWith('/') || !/\.\w+$/.test(o) ? o.replace(/\/?$/, '/x.md') : o;
     assert.ok(R.GENERATED.test(probe), o + ' is written by the commit hook but would list as recent work');
   }

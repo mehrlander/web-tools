@@ -1418,7 +1418,7 @@
    "family": "kits/link-*",
    "lines": 625,
    "bytes": 36940,
-   "tests": 5
+   "tests": 6
   },
   {
    "path": "lib/kits/linked-swiper.js",
@@ -1818,9 +1818,9 @@
    "path": "lib/kits/repo-address.js",
    "layer": "kit",
    "family": "kits/repo-*",
-   "lines": 270,
-   "bytes": 14724,
-   "tests": 89
+   "lines": 272,
+   "bytes": 14880,
+   "tests": 90
   },
   {
    "path": "lib/kits/repo-checks.js",
@@ -2783,6 +2783,15 @@
    "invocation": "npm:tools-index"
   },
   {
+   "path": "node/build/toss-inline.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 151,
+   "bytes": 6578,
+   "tests": 9,
+   "invocation": "npm:toss-inline"
+  },
+  {
    "path": "node/build/ui-instances.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -3112,7 +3121,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 267,
+   "tests": 268,
    "invocation": "imported"
   },
   {
@@ -5325,6 +5334,7 @@
     "node/build/shot-store.mjs",
     "node/build/tests-index.mjs",
     "node/build/tools-index.mjs",
+    "node/build/toss-inline.mjs",
     "node/build/ui-instances.mjs",
     "node/build/ui-recipes.mjs",
     "node/build/ui-shots.mjs",
@@ -8536,6 +8546,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/toss-inline.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/vendor-docs.mjs",
    "kind": "calls"
   },
@@ -8771,6 +8786,16 @@
   },
   {
    "from": "node/build/tools-index.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/toss-inline.mjs",
+   "to": "node/build/registries-load.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/toss-inline.mjs",
    "to": "node/repo-root.mjs",
    "kind": "calls"
   },
