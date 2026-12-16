@@ -1,12 +1,12 @@
-// The floor panel's bar of subjects, the gear's tools row, and a real touch
+// The floor panel's bar of subjects, its footer tools, and a real touch
 // swipe between subjects, at phone width.
 //
 //   FAB_FLOOR_SHOTS=<dir> npm run shot -- app/index.html --width 390 --height 844 \
 //     --touch --script node/render/scenarios/fab-floor-pills.mjs
 //
-// FAB_FLOOR_SHOTS saves bar.png (the panel on Calls), tools.png (the gear's
-// row open, on Console), and swipe-before.png, swipe-mid.png (finger still
-// down) and swipe-after.png for a touch swipe left on the body, from Calls to
+// FAB_FLOOR_SHOTS saves bar.png (the panel on Branches), tools.png (the footer's
+// Console tool open), and swipe-before.png, swipe-mid.png (finger still
+// down) and swipe-after.png for a touch swipe left on the body, from Branches to
 // Topics. The swipe is raw touch input (Input.dispatchTouchEvent), so the
 // browser's own scrolling moves the snap track, as a finger would; Chromium's
 // Input.synthesizeScrollGesture did not reach the track in this harness. The harness's
@@ -21,29 +21,28 @@ export default async function (page) {
   const state = () => page.evaluate(() => {
     const d = Alpine.$data(document.querySelector('[x-data*="fab()"]'));
     const t = document.querySelector('[data-fab-floor-track]');
-    return { bottom: d.bottom, tools: d.floorTools, left: t ? Math.round(t.scrollLeft) : null, width: t ? t.clientWidth : null,
+    return { bottom: d.bottom, tools: [...document.querySelectorAll('[data-fab-floor-footer] [role=tab]')].map(t => t.getAttribute('aria-label')), left: t ? Math.round(t.scrollLeft) : null, width: t ? t.clientWidth : null,
              pills: [...document.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')].map(p => p.querySelector('span').textContent.trim()),
              bar: Math.round(document.querySelector('[data-fab-bottom-head]').getBoundingClientRect().height) };
   });
 
-  await page.evaluate(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).openFloor('calls'));
+  await page.evaluate(() => Alpine.$data(document.querySelector('[x-data*="fab()"]')).openFloor('branches'));
   await page.waitForSelector('[data-fab-floor-track]', { state: 'visible', timeout: 5000 });
   await page.waitForTimeout(800);
   const bar = await state();
   console.log('bar:', JSON.stringify(bar));
-  if (bar.pills.join() !== 'New,Calls,Topics,Standing') throw new Error('the bar holds ' + bar.pills.join());
+  if (bar.pills.join() !== 'New,Branches,Topics,Standing,Finds,Questions,Stage') throw new Error('the bar holds ' + bar.pills.join());
+  if (await page.locator('[data-fab-bottom-calls], [data-fab-floor-page="calls"]').count()) throw new Error('the retired Calls page is still reachable');
   await shot('bar.png');
 
-  await page.click('[data-fab-floor-gear]');
-  await page.waitForSelector('[data-fab-floor-tools]', { state: 'visible', timeout: 3000 });
-  await page.click('[data-fab-floor-tools] [aria-label="Console"]');
+  await page.click('[data-fab-floor-footer] [aria-label="Console"]');
   await page.waitForTimeout(500);
   const tools = await state();
   console.log('tools:', JSON.stringify(tools));
-  if (tools.bottom !== 'console' || !tools.tools) throw new Error('the gear row did not open the console: ' + JSON.stringify(tools));
+  if (tools.bottom !== 'console' || tools.tools.join() !== 'Console,Probe,Notes,Peek') throw new Error('the footer did not open the console: ' + JSON.stringify(tools));
   await shot('tools.png');
 
-  await page.click('[data-fab-bottom-calls]');
+  await page.click('[data-fab-bottom-branches]');
   await page.waitForTimeout(600);
   await shot('swipe-before.png');
   const box = await page.locator('[data-fab-floor-track]').boundingBox();
@@ -64,7 +63,7 @@ export default async function (page) {
   await page.waitForTimeout(900);
   const after = await state();
   console.log('swipe:', JSON.stringify(after));
-  if (after.bottom !== 'topics') throw new Error('a swipe left from Calls did not land on Topics: ' + JSON.stringify(after));
-  if (after.tools) throw new Error('the tools row stayed up on a subject');
+  if (after.bottom !== 'topics') throw new Error('a swipe left from Branches did not land on Topics: ' + JSON.stringify(after));
+  if (after.tools.join() !== 'Console,Probe,Notes,Peek') throw new Error('the footer tools changed after the swipe');
   await shot('swipe-after.png');
 }

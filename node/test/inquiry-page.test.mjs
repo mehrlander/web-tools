@@ -173,7 +173,7 @@ test('a strip card, a call\'s record material and the timeline reach the page', 
   assert.doesNotMatch(view, /swipeDeck\.open\(/, 'the strip has no takeover');
   assert.match(view, /x-data', 'inquiryBrief\(\$el\.__inquiryOpts\)'/);
   const call = src('lib/alpineComponents/user-call-form.js');
-  assert.match(call, /tracker\\\/inquiries\\\/\(\[\\w-\]\+-\[0-9a-z\]\{6\}\)\\\.md\$/, 'an inquiry record material opens its page');
+  assert.match(call, /\(\?:tracker\\\/\)\?inquiries\\\/\(\[\\w-\]\+-\[0-9a-z\]\{6\}\)\\\.md\$/, 'an inquiry record material opens its page, at either folder');
   assert.match(call, /pages\/inquiry\.html#id=' \+ inq\[1\]/);
   const brief = src('lib/alpineComponents/inquiry-brief.js');
   assert.match(brief, /kind: 'session', chip: p/, 'a taking-part session\'s start joins the timeline');

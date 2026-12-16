@@ -43,11 +43,13 @@
   "pages": [
     {
       "path": "pages/doc-growth.html",
+      "kind": "operational",
       "title": "Doc Growth",
       "note": "This repo's markdown over time: every file a bubble, drifting right as it grows."
     },
     {
       "path": "pages/repo-atlas.html",
+      "kind": "operational",
       "title": "Constellation Atlas",
       "note": "Estate-wide treemap, packfile history bloat, cross-repo duplicates, and index hygiene from the daily daemon cache.",
       "appView": true,
@@ -58,6 +60,7 @@
     },
     {
       "path": "pages/approve.html",
+      "kind": "operational",
       "title": "Approve",
       "note": "A proposed change presented for a decision: the author's reason, the diffs, and a verdict that commits back.",
       "appView": true,
@@ -65,26 +68,6 @@
       "icon": "ph-seal-check",
       "order": 50,
       "slug": "approve"
-    },
-    {
-      "path": "pages/text-lab.html",
-      "title": "Text Lab",
-      "note": "The estate's text-analysis, NLP work, and retained proposals catalog.",
-      "appView": true,
-      "viewLabel": "Text Lab",
-      "icon": "ph-flask",
-      "order": 60,
-      "slug": "text-lab"
-    },
-    {
-      "path": "pages/skill-lab.html",
-      "title": "Skill Lab",
-      "note": "The Sessions program's workshop for skills, starting with exemplars: writing praised for its clarity, kept as reading copies.",
-      "appView": true,
-      "viewLabel": "Skill Lab",
-      "icon": "ph-pen-nib",
-      "order": 70,
-      "slug": "skill-lab"
     }
   ],
   "stage": {

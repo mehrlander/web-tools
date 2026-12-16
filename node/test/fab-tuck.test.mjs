@@ -187,7 +187,8 @@ test('Hide or a drag into the corner tucks the launcher with the drawer open, an
     assert.ok(['at', 'back'].includes(d.stow), 'and it travels back out, as it does with the drawer shut: ' + d.stow);
     d.onDown(ev('pointerdown', 900, 700));
     d.onUp(ev('pointerup', 900, 700)); await tick(2);
-    assert.equal(d.open, false, 'a tap on the launcher then closes it');
+    await wait(d.DOUBLE_TAP_MS + 30); await tick(2);
+    assert.equal(d.open, false, 'a tap on the launcher then closes it, once the double-tap window has passed');
   } finally { host.remove(); }
 });
 

@@ -9,7 +9,7 @@
 // pointer there would hit. It then records which cues are up: the app's
 // overlay, the dock zones, the FAB's ring, and whether the zone took the
 // drag (preventDefault). The cue grammar under test is in
-// tracker/inquiries/app-link-drop-jur75f.md, question 8.
+// inquiries/app-link-drop-jur75f.md, question 8.
 //
 // Prints one JSON line per shot. Not part of `npm test` (needs a browser).
 

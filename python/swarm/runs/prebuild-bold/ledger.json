@@ -1,5 +1,5 @@
 {
- "kind": "ladder/2",
+ "schema": "ladder/2",
  "title": "The pre-build & the build-on-commit hook",
  "source": {
   "path": "CLAUDE.md",
@@ -3042,7 +3042,7 @@
   }
  ],
  "reading": {
-  "format": "passage-reading/1",
+  "schema": "passage-reading/1",
   "title": "CLAUDE.md: the pre-build and the build-on-commit hook",
   "made": "2026-10-29",
   "source": {

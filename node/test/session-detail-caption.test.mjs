@@ -154,13 +154,23 @@ function doc(co, ...paths) {
   co.git('commit', '-q', '-m', 'docs');
 }
 
-// A user call in the scratch archive, as user-call.py writes one.
-function call(root, slug, { kind = 'documentation', file, status = 'open', created, session = 'f701fa79' } = {}) {
-  const dir = path.join(root, 'archive', 'user-calls');
+// A doc release in the scratch archive, as doc-release.py holds one: `open`
+// is held, `closed` is released.
+function call(root, slug, { file, status = 'open', created, session = 'f701fa79' } = {}) {
+  const dir = path.join(root, 'archive', 'doc-releases');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, `${session}-${slug}.json`), JSON.stringify({
-    schema: 'user-call/1', id: `${session}-${slug}`, kind, status, session, slug, file,
+    schema: 'doc-release/1', id: `${session}-${slug}`, status: status === 'open' ? 'held' : 'released', session, slug, file,
     created: created || '2026-11-14T10:00:00+00:00' }));
+}
+// A documentation call in the archive's user-call store, as one was filed
+// before doc releases: no longer read.
+function docCall(root, slug, file) {
+  const dir = path.join(root, 'archive', 'user-calls');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, `f701fa79-${slug}.json`), JSON.stringify({
+    schema: 'user-call/1', id: `f701fa79-${slug}`, kind: 'documentation', status: 'open', file,
+    created: '2026-11-14T10:00:00+00:00' }));
 }
 
 test('✍️ counts the changed documents still waiting on the owner\'s sign-off, linked to the Docs view', () => {
@@ -174,6 +184,8 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
 
     doc(app, 'docs/guide.md');
     assert.equal(waiting(1), `[✍️1](${CALLS})`, 'a doc with no call waits, linked to the Docs view');
+    docCall(s.root, 'guide-old', 'acme/app@claude/work:docs/guide.md');
+    assert.equal(waiting('1b'), `[✍️1](${CALLS})`, 'a documentation call in the user-call store is not read');
 
     call(s.root, 'guide-words', { file: 'acme/app@claude/work:docs/guide.md' });
     assert.equal(waiting(2), `[✍️1](${CALLS}&item=f701fa79-guide-words)`, 'an open call: it waits, linked to the call');
@@ -188,9 +200,8 @@ test('✍️ counts the changed documents still waiting on the owner\'s sign-off
     call(s.root, 'readme-done', { file: 'acme/app:README.md', status: 'closed', created: '2026-11-14T12:00:00+00:00' });
     call(s.root, 'skill-elsewhere', { file: 'acme/lib:skills/x/SKILL.md', status: 'closed' });
     call(s.root, 'skill-other-session', { file: 'acme/app:skills/x/SKILL.md', status: 'closed', session: 'a0000001' });
-    call(s.root, 'merge-1', { kind: 'merge', status: 'open', created: '2026-11-14T01:00:00+00:00' });
     assert.equal(waiting(4), `[✍️2](${CALLS}&item=f701fa79-other-new)`,
-      'mixed: the latest call for a path decides, another repo\'s or session\'s does not cover it, and the link is the first open documentation call');
+      'mixed: the latest release for a path decides, another repo\'s or session\'s does not cover it, and the link is the first held release');
   } finally { s.done(); }
 });
 
@@ -492,11 +503,14 @@ test('📄 counts the pages this session\'s commits put on main and are still th
 
 // The installed plugin is a copy of skills/ alone, so python/ is not beside
 // the hook there; the mark comes from a session checkout that holds the script.
+// skills/default/ travels with it, since the hook fills its URLs from
+// cite-kinds.csv there.
 test('🌿 in the installed plugin layout reads session-render-links.py from a checkout', () => {
   const s = scratch();
   try {
     const plugin = path.join(s.dir, 'plugin', 'hooks');
     cpSync(path.dirname(HOOK), plugin, { recursive: true });
+    cpSync(path.join(path.dirname(HOOK), '..', 'default'), path.join(s.dir, 'plugin', 'default'), { recursive: true });
     const hook = path.join(plugin, path.basename(HOOK));
     const entries = [typed('one'), reply(50_000)];
     const deck = (i) => caption(s.run(entries, { session_id: 'plugin-' + i }, {}, hook)).match(/\[🌿\d+\]\([^)]*\)/)?.[0];
@@ -628,5 +642,65 @@ test('a program\'s standing session closes on its program\'s emoji, linking its 
       'a program with no emoji closes on ‹⋯›');
     assert.ok(as('', path.join(s.dir, 'none.json')).endsWith(' [`‹⋯›`](https://mehrlander.github.io/web-tools/app/?view=program&program=sessions)'),
       'unreadable declarations close on ‹⋯›, linking the Sessions program');
+  } finally { s.done(); }
+});
+
+test('✍️ counts branch-free doc-releases in archive/doc-releases and surfaces new decisions via doc-release.py', () => {
+  const s = scratch();
+  try {
+    const entries = [typed('one'), reply(50_000)];
+    const arch = path.join(s.root, 'archive');
+    const relDir = path.join(arch, 'doc-releases');
+    mkdirSync(relDir, { recursive: true });
+    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.json'), JSON.stringify({
+      schema: 'doc-release/1', id: 'f701fa79-guide-rel', status: 'held',
+      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md',
+      created: '2026-12-12T10:00:00+00:00',
+    }));
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'init', '-q', '-b', 'main'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
+    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
+    const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
+    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=docs&session=f701fa79&item=f701fa79-guide-rel\)/);
+
+    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
+      JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'dec'], { env: ENV });
+    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
+
+    const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
+    assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
+  } finally { s.done(); }
+});
+
+test('✍️ counts a doc hold in archive/doc-holds, the new folder name, and surfaces its decisions', () => {
+  const s = scratch();
+  try {
+    const entries = [typed('one'), reply(50_000)];
+    const arch = path.join(s.root, 'archive');
+    const relDir = path.join(arch, 'doc-holds');
+    mkdirSync(relDir, { recursive: true });
+    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.json'), JSON.stringify({
+      schema: 'doc-hold/1', id: 'f701fa79-guide-rel', status: 'held',
+      session: 'f701fa79', slug: 'guide-rel', file: 'acme/app:docs/guide.md',
+      created: '2026-12-12T10:00:00+00:00',
+    }));
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'init', '-q', '-b', 'main'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'hold'], { env: ENV });
+    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
+    const first = JSON.parse(s.run(entries, { prompt: 'p0' })).hookSpecificOutput.additionalContext;
+    assert.match(first, /\[✍️1\]\(https:\/\/mehrlander\.github\.io\/web-tools\/app\/\?view=docs&session=f701fa79&item=f701fa79-guide-rel\)/);
+
+    writeFileSync(path.join(relDir, 'f701fa79-guide-rel.decisions.jsonl'),
+      JSON.stringify({ answer: 'keep', at: '2026-12-12T10:05:00Z' }) + '\n');
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'add', '.'], { env: ENV });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', arch, 'commit', '-q', '-m', 'dec'], { env: ENV });
+    execFileSync('git', ['-C', arch, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], { env: ENV });
+
+    const second = JSON.parse(s.run(entries, { prompt: 'p1' })).hookSpecificOutput.additionalContext;
+    assert.match(second, /Your doc releases changed since the last prompt: f701fa79-guide-rel \(1 new decision\)\. Read them with doc-release\.py decisions <id>\./);
   } finally { s.done(); }
 });

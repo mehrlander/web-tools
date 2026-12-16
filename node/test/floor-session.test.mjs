@@ -182,8 +182,13 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   let p = shell.deepLinkParams(new URLSearchParams());
   assert.equal(p.get('floor'), 'new', 'kept by the stamp before the launcher mounts');
   assert.equal(p.get('floor.session'), ID);
+  const routeFor = shell.routeFor;
+  shell.routeFor = () => ({ key: 'pages' });
+  const keys = [...shell.deepLinkParams(new URLSearchParams('floor=new&view=pages')).keys()];
+  shell.routeFor = routeFor;
+  assert.ok(keys.includes('view') && keys.indexOf('view') < keys.indexOf('floor'), 'the view comes before the floor keys: ' + keys.join('&'));
 
-  const fab = { bottom: '', pagesSession: '', got: [], FLOOR_SUBJECTS: ['new', 'branches', 'calls', 'topics', 'standing'],
+  const fab = { bottom: '', pagesSession: '', got: [], FLOOR_SUBJECTS: ['new', 'branches', 'topics', 'standing'],
                 floorAddress(spec) { this.got.push(spec); this.bottom = spec.tab; this.pagesSession = spec.session; } };
   shell._fabData = () => fab;
   const calls = [];
@@ -213,4 +218,27 @@ test('the shell: ?floor= is read beside the view, kept by every stamp, and moved
   p = shell.deepLinkParams(new URLSearchParams('floor=new&floor.session=x'));
   assert.equal(p.has('floor') || p.has('floor.session'), false, 'a panel put away clears its keys');
   assert.equal(new URLSearchParams(shell._dockKeys('view=pages&floor=new&floor.session=x')).toString(), '', 'a dropped address keeps no floor keys for the dock');
+
+  // A reload a New row caused (fab.js _floorCarry) names the row it left
+  // from: handed to the launcher once, then taken out of the address.
+  calls.length = 0;
+  await shell.readFloorParams(new URLSearchParams('floor=new&floor.at=k1'));
+  assert.deepEqual(fab.got.at(-1), { tab: 'new', session: '', at: 'k1' });
+  assert.deepEqual({ ...shell.floorSpec }, { tab: 'new', session: '' }, 'the row is not kept as panel state');
+  assert.ok(calls.length && calls.every(c => !/floor\.at/.test(c[1])), 'the address drops floor.at');
+  p = shell.deepLinkParams(new URLSearchParams('floor=new&floor.at=k1'));
+  assert.equal(p.has('floor.at'), false, 'and no stamp carries it on');
+});
+
+
+test('the shell restores retired floor Calls addresses as New with their session filter', async () => {
+  const { shell } = makeShell({ search: '?view=calls&floor=calls&floor.session=' + ID });
+  assert.deepEqual({ ...shell.floorSpec }, { tab: 'new', session: ID });
+  const p = shell.deepLinkParams(new URLSearchParams());
+  assert.equal(p.get('floor'), 'new', 'a rewritten address uses the retained floor page');
+  assert.equal(p.get('floor.session'), ID);
+  const got = [];
+  shell._fabData = () => ({ floorAddress: spec => got.push(spec), bottom: 'new', pagesSession: ID, FLOOR_SUBJECTS: ['new'] });
+  await shell.readFloorParams(new URLSearchParams('floor=calls&floor.session=' + ID));
+  assert.deepEqual(got, [{ tab: 'new', session: ID }]);
 });

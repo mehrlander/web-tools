@@ -95,7 +95,7 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     sub.querySelector('[data-fab-question-session="aaaaaaaa"]').click(); await tick(2);
     assert.equal(d.findTip, null, 'a second tap closes it');
 
-    d.openFloor('calls'); await tick(2);
+    d.openFloor('branches'); await tick(2);
     d.openFloor('questions'); await tick(2);
     assert.equal(reads, 1, 'not again within the minute');
     d.floorRefresh(); await tick(2); await new Promise(r => setTimeout(r, 10));

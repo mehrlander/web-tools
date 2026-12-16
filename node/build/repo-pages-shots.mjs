@@ -37,6 +37,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { launch } from '../render/chromium.mjs';
 import { resolveCdn, typeFor } from '../render/cdn.mjs';
+import { endRender, watchPage } from '../render/api-tally.mjs';
 import { loadKit } from './kit-shim.mjs';
 import { repoRoot as webToolsRoot } from '../repo-root.mjs';
 
@@ -142,6 +143,7 @@ for (const t of targets) {
 
   const ctx = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT } });
   const page = await ctx.newPage();
+  watchPage(page);
   // Loopback stays local; every other request is vendored from THIS repo's
   // node_modules by the shared resolver (own-code impersonation is inert for a
   // foreign page, which loads its deps relative + off the CDN).
@@ -169,6 +171,7 @@ for (const t of targets) {
     await ctx.close();
   }
   console.log(ok ? 'ok' : 'FAILED');
+  endRender();
   results.push({ path: t.named, out, ok, errors: errorLines });
 }
 await browser.close();

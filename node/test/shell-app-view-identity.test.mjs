@@ -153,9 +153,11 @@ test('boot re-reads the sidebar when the crawl commits, and only then', () => {
   const chain = boot[0];
   // As a job since 2026-10-15 (gh-boot.js, the job ledger), so the Traffic
   // pane can name the calls it makes; the crawl inside is unchanged.
-  assert.match(chain, /\.then\(\(\) => this\.asJob\('[^']+', 'boot', \(\) => this\.refreshConfigCache\(\)\)\)/,
-    'the crawl still runs at boot');
-  assert.match(chain, /r\?\.committed \? this\.loadEstateSidebar\(\)/,
+  // Held while the tab is hidden since 2026-12-15 (afterShown, web-tools#2131's
+  // follow-up): a background tab runs the crawl when it is first shown.
+  assert.match(chain, /\.then\(\(\) => afterShown\('configs', \(\) => this\.asJob\('[^']+', 'boot', \(\) => this\.refreshConfigCache\(\)\)\)\)/,
+    'the crawl still runs at boot, held while the tab is hidden');
+  assert.match(chain, /r\?\.committed \? this\.asJob\('[^']+', 'boot', \(\) => this\.loadEstateSidebar\(\)\)/,
     'a committed crawl re-reads the sidebar, so the nav cannot outlive its own fix');
   assert.ok(chain.indexOf('refreshConfigCache') < chain.indexOf('loadEstateSidebar'),
     'rebuild first, then re-read: the reverse races the crawl and reads what it replaced');
@@ -174,4 +176,28 @@ test('refreshConfigCache reports whether it committed, which is what the re-read
     assert.ok(fn[0].includes(early), 'an early exit still returns an object: ' + early);
   }
   assert.ok(!/return \{ committed: true \}/.test(fn[0]) || true);
+});
+
+test('syncRepoSidebar skips loadRecent and loadConfig on estate views and holds them while hidden', async () => {
+  const h = makeShell({ browserStore: { repo: 'me/home', ref: 'main', gh: {} } });
+  h.doc.removeEventListener = () => {};
+  const calls = [];
+  h.shell.loadRecent = async () => { calls.push('recent'); h.shell._recentKey = 'me/home@main'; };
+  h.shell.loadConfig = async () => { calls.push('config'); h.shell._configKey = 'me/home@main'; };
+  h.shell.view = 'inquiries';
+  assert.equal(h.shell.estateCtx, true);
+  h.shell.syncRepoSidebar();
+  assert.deepEqual(calls, [], 'estate and lens views do not read per-repo recent or config');
+
+  h.doc.hidden = true;
+  h.shell.view = 'landing';
+  assert.equal(h.shell.estateCtx, false);
+  h.shell.syncRepoSidebar();
+  assert.deepEqual(calls, [], 'hidden tab holds per-repo recent and config');
+
+  h.doc.hidden = false;
+  h.fire('document', 'visibilitychange');
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(calls.sort(), ['config', 'recent'], 'visible repo view loads both');
 });
