@@ -410,3 +410,18 @@ test('a held row carries its program mark, the empty mark without one, and no ru
   assert.match(data.programMark('content'), /ph-pen/, 'a program without an SVG yet draws its glyph');
   assert.match(data.programMark('content'), /data-title-tip="Content"/);
 });
+
+// Owner report, 2026-12-16: under a matter, each row's edit excerpts read as
+// raw Markdown ("### Where things go - **`chron/YYYY/MM/`**: the r…").
+test('a matter row\'s edit excerpts read as text, not Markdown', () => {
+  const L = window.DocsHeld.mdLine;
+  assert.equal(L("### Where things go\n\n- **`chron/YYYY/MM/`**: the record of each session.\n- **`lists/`**: the lists."),
+    'Where things go chron/YYYY/MM/: the record of each session. lists/: the lists.', 'heading, list markers, bold and code');
+  assert.equal(L('Related records: [local LLM setup](../../chron/2026/05/local-llm.md).'), 'Related records: local LLM setup.', 'a link keeps its text');
+  assert.equal(L('## Structure\n```\nhome/\n├── README.md # this doc\n```'), 'Structure home/ ├── README.md # this doc', 'a fence goes, its lines stay');
+  assert.equal(L('---\ndescription: Go through the calls.\n---'), 'Go through the calls.', 'front matter: fences and key');
+  assert.equal(L('`id` (`<session>-<slug>`) and snake_case and *one* word'), 'id (<session>-<slug>) and snake_case and one word',
+    'code is kept as written; an underscore inside a word is not emphasis');
+  const r = { id: 'c2', call: { edits: [{ to: '- **`mehrlander/wa-bills`** is the bills repo.', why: 'w' }] } };
+  assert.deepEqual(data.matterEdits('forms-wording-aaaaaa', r).lines.map((x) => x.text), ['mehrlander/wa-bills is the bills repo.']);
+});

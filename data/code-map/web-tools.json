@@ -216,8 +216,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1538,
-   "bytes": 102458,
+   "lines": 1568,
+   "bytes": 104568,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -2061,8 +2061,8 @@
    "path": "lib/kits/swipe-deck.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2073,
-   "bytes": 119080,
+   "lines": 2097,
+   "bytes": 120618,
    "tests": 60
   },
   {
