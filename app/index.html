@@ -2851,24 +2851,19 @@ const recordOf = (p, view, legacy) => (viewOf(p) === view && p.get('item')) || p
 // The floor panel's address (?floor=, &floor.session=; the app's
 // readFloorParams says what each means). A filter with no view names New,
 // the panel's Pages list.
-const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new' };
+const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new', calls: 'new', files: 'search' };
 // `&floor.at=` names the row a reload left from (fab.js _floorCarry): read
 // once on arrival, then taken out of the address.
 // ?view=traffic, the retired Activity Traffic pane, names the Traffic page
 // when the address names no floor of its own (parseUrl opens State under it).
 // ?view=search, the retired Search view, names the floor's Search or Finds
 // page (SearchGroups.fromSearchView, read on a copy here and in parseUrl).
-// `&floor.q=` and its keys name the Search page's query, group and scope, and
-// `&floor.find=` the find the Finds page opens on.
-// `&floor.repo=`, `&floor.ref=`, `&floor.path=` and `&floor.file=` name the
-// Files page's repository, branch, folder and ringed file; the first three
-// are the keys the Search page's scope uses, read under the tab that shows.
-const FILES_KEYS = ['floor.repo', 'floor.ref', 'floor.path', 'floor.file'];
-const filesSpecOf = (q) => {
-  const g = (k) => (q.get(k) || '').trim();
-  const spec = { repo: g('floor.repo'), ref: g('floor.ref'), path: g('floor.path').replace(/^\/+|\/+$/g, ''), file: g('floor.file') };
-  return Object.values(spec).some(Boolean) ? spec : null;
-};
+// `&floor.q=` and its keys name the Files page's query, group, scope
+// (`&floor.repo=`, `&floor.ref=`, `&floor.path=`) and ringed file
+// (`&floor.file=`), SearchGroups.FLOOR_KEYS; `&floor.find=` names the find
+// the Finds page opens on. The Files page's key is `search`, which most
+// addresses name, and ?floor=files is its alias since Files and Search
+// became one page (2026-12-16).
 const floorSpecOf = (q) => {
   if (q.get('view') === 'search' && window.SearchGroups) { q = new URLSearchParams(q); window.SearchGroups.fromSearchView(q); }
   const raw = (q.get('floor') || (q.get('view') === 'traffic' ? 'traffic' : '')).trim(), session = (q.get('floor.session') || '').trim();
@@ -2876,8 +2871,7 @@ const floorSpecOf = (q) => {
   const at = tab ? (q.get('floor.at') || '').trim() : '';
   const find = tab === 'finds' ? (q.get('floor.find') || '').trim() : '';
   const search = tab === 'search' && window.SearchGroups ? window.SearchGroups.floorSpecOf(q) : null;
-  const files = tab === 'files' ? filesSpecOf(q) : null;
-  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(search ? { search } : {}), ...(files ? { files } : {}) };
+  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(search ? { search } : {}) };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
@@ -11006,7 +11000,7 @@ function app(){ searchViewRedirect(); return {
       this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
     if (spec.at || spec.find) {
-      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.search ? { search: spec.search } : {}), ...(spec.files ? { files: spec.files } : {}) };
+      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.search ? { search: spec.search } : {}) };
       try {
         const u = new URL(location.href);
         u.searchParams.delete('floor.at');
@@ -11022,11 +11016,9 @@ function app(){ searchViewRedirect(); return {
     const fab = this._fabData();
     if (!fab) return;
     const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.bottom : '';
-    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}),
-                   ...(tab === 'files' && fab.floorFilesSpec ? { files: { ...fab.floorFilesSpec } } : {}) };
+    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
     const was = this.floorSpec;
-    if (was.tab === next.tab && was.session === next.session && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)
-        && JSON.stringify(was.files || null) === JSON.stringify(next.files || null)) return;
+    if (was.tab === next.tab && was.session === next.session && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
     this.floorSpec = next;
     try {
       const u = new URL(location.href);
@@ -11041,17 +11033,6 @@ function app(){ searchViewRedirect(); return {
     p.delete('floor.at');
     p.delete('floor.find');
     if (window.SearchGroups) window.SearchGroups.floorParams(p, f.tab === 'search' ? f.search : null);
-    // The Files page's keys, set after Search's own (which clears the three
-    // they share), and only under the Files tab.
-    if (f.tab !== 'search') for (const k of FILES_KEYS) p.delete(k);
-    else p.delete('floor.file');
-    if (f.tab === 'files' && f.files) {
-      const { repo, ref, path, file } = f.files;
-      if (repo) p.set('floor.repo', repo);
-      if (ref) p.set('floor.ref', ref);
-      if (path) p.set('floor.path', path);
-      if (file) p.set('floor.file', file);
-    }
     return p;
   },
 

@@ -1,11 +1,12 @@
-// The floor panel's Search page, the one place search results are listed
-// (inquiry floor-consolidation-i43015, question 2): one pill per search group
-// (kits/search-groups.js), a coverage line under them, and a list whose taps
-// open above. Files asks the file names and the words together and marks each
-// row by what matched; a scoped repo with no query lists its folder; a file
-// row's tree button opens the Files page at the file's folder. The Files page
-// and the per-kind table (FLOOR_HOMES) are tested here too, on the same
-// stubs. EstateSearch is
+// The floor panel's Files page, Files and Search in one (inquiry
+// floor-consolidation-i43015, questions 1 and 2; one page since 2026-12-16):
+// a group select (kits/search-groups.js) beside one search box, the Files
+// scope (repo, branch, folder crumb) under them, a coverage line, and a list
+// whose taps open above. With the box empty the list is the scope's folder;
+// typed, Files asks the file names and the words together within the scope
+// and marks each row by what matched; a hit's tree button lists its folder,
+// the file ringed. The per-kind table (FLOOR_HOMES) is tested here too, on
+// the same stubs. EstateSearch is
 // stubbed: the kit's own suite (estate-search.test.mjs) covers its calls.
 
 import { test } from 'node:test';
@@ -59,7 +60,8 @@ test('a floor view, on the track right after New, which follows the page pill', 
   assert.equal(window.FabParts.floorViews.slice(0, 3).map(v => v.key).join(), 'branches,new,search');
 });
 
-test('one pill per search group, from the shared table, each with its coverage', async () => {
+test('one option per search group, from the shared table, each with its coverage; another group hides the scope', async () => {
+  reset();
   const { host, d } = await mount();
   try {
     d.openFloor('search');
@@ -67,10 +69,15 @@ test('one pill per search group, from the shared table, each with its coverage',
     const keys = [...host.querySelectorAll('[data-fab-search-group]')].map(b => b.dataset.fabSearchGroup);
     assert.deepEqual(keys, [...window.SearchGroups.GROUPS].map(g => g.key));
     assert.deepEqual(keys, ['files', 'sessions', 'chats', 'policies', 'lists', 'prs']);
-    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /File names in every estate repo/);
-    host.querySelector('[data-fab-search-group="chats"]').click();
+    await until(() => !d.floorSearchBusy && d.floorSearchRan);
+    assert.equal(d.floorSearchRepo, 'mehrlander/web-tools', 'opened bare, the page\'s own repo is the scope');
+    assert.notEqual(host.querySelector('[data-fab-search-scope]').style.display, 'none');
+    const sel = host.querySelector('[data-fab-search-group-select]');
+    sel.value = 'chats'; sel.dispatchEvent(new window.Event('change'));
     await tick(2);
+    assert.equal(d.floorSearchGroup, 'chats');
     assert.match(host.querySelector('[data-fab-search-covers]').textContent, /not their full text/);
+    assert.equal(host.querySelector('[data-fab-search-scope]').style.display, 'none', 'the scope is Files\' alone');
   } finally { host.remove(); }
 });
 
@@ -81,8 +88,10 @@ test('Files asks names and words together, marks each row, quotes text hits, and
   const opened = [];
   d.openRecentRow = async (r) => { opened.push(r); };
   try {
-    d.openFloor('search');
+    await d.floorSearchOpen({ q: '', repo: '' });
+    d.floorSearchRepoSet('');
     await until(() => !!host.querySelector('[data-fab-search-form]'));
+    CALLS = [];
     NAMES = { hits: [hit('me/a', 'docs/plan.md'), hit('me/b', 'README.md', 'dev')], total: 2, note: '', indexed: ['me/a', 'me/b'], at: '' };
     TEXT = { hits: [hit('me/a', 'docs/plan.md'), hit('me/b', 'notes/floor.md')], total: 2, note: '', indexed: true, at: '',
              coverage: { statement: 'Searches the words in Markdown and HTML files.', kinds: { md: 'Markdown', html: 'HTML' }, byKind: { md: 5, html: 9 } } };
@@ -118,7 +127,7 @@ test('a scope naming a branch asks the names alone, and says why', async () => {
   } finally { host.remove(); }
 });
 
-test('a scoped repo with no query lists its folder, and a folder row walks in', async () => {
+test('a scoped repo with an empty box lists its folder, a folder row walks in, and a search stays in that folder', async () => {
   reset();
   const { host, d } = await mount();
   try {
@@ -131,10 +140,24 @@ test('a scoped repo with no query lists its folder, and a folder row walks in', 
     assert.equal(CALLS[1].level.under, 'docs');
     assert.equal(d.floorSearchPath, 'docs');
     await until(() => host.querySelector('[data-fab-search-hit][data-key="up"]'), 'a way back up');
+    assert.deepEqual([...host.querySelectorAll('[data-fab-search-crumb]')].map(b => b.dataset.fabSearchCrumb), ['', 'docs']);
+    assert.match(host.querySelector('[data-fab-search-q]').placeholder, /^Search docs\/…$/);
+    NAMES = { hits: [hit('me/a', 'docs/plan.md')], total: 1, note: '' };
+    await submit(host, 'plan');
+    const names = CALLS.find(c => c.mode === 'names');
+    assert.equal(names.repo, 'me/a'); assert.equal(names.under, 'docs', 'the search is the folder\'s');
+    await until(() => host.querySelectorAll('[data-fab-search-hit]').length === 1);
+    // The box emptied lists the folder again.
+    const input = host.querySelector('[data-fab-search-q]');
+    CALLS = [];
+    input.value = ''; input.dispatchEvent(new window.Event('input'));
+    await until(() => CALLS.some(c => c.level) && !d.floorSearchBusy);
+    assert.equal(CALLS.find(c => c.level).level.under, 'docs');
+    assert.equal(d.floorSearchBrowsing, true);
   } finally { host.remove(); }
 });
 
-test('a file row shows where it sits: its folder on the Files page, the file ringed', async () => {
+test('a hit shows where it sits: the box emptied, its folder listed, the file ringed', async () => {
   reset();
   window.__app = { estateRepos: [{ repo: 'me/a' }], REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'mehrlander/web-tools' };
   const { host, d } = await mount();
@@ -145,16 +168,19 @@ test('a file row shows where it sits: its folder on the Files page, the file rin
     await submit(host, 'plan');
     await until(() => host.querySelector('[data-fab-search-where]'));
     host.querySelector('[data-fab-search-where]').click();
-    await until(() => d.bottom === 'files' && d.floorFilesRan);
+    await until(() => d.floorSearchBrowsing && d.floorSearchRan && !d.floorSearchBusy);
+    assert.equal(d.bottom, 'search');
     assert.deepEqual(plain(CALLS.at(-1).level), { repo: 'me/a', ref: '', under: 'docs', token: d._savedToken() });
-    assert.deepEqual(plain(d.floorFilesSpec), { repo: 'me/a', ref: '', path: 'docs', file: 'docs/plan.md' });
+    assert.deepEqual(plain(d.floorSearchSpec), { q: '', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: 'docs/plan.md' });
+    assert.equal(d.floorSearchQ, '');
   } finally { host.remove(); delete window.__app; }
 });
 
-// The Files page (inquiry floor-consolidation-i43015, question 1): one folder
+// The listing (inquiry floor-consolidation-i43015, question 1): one folder
 // of one repository, a crumb back up, a folder row walking in and a file row
-// opening above by its kind (FLOOR_HOMES), the row then ringed.
-test('the Files page lists a folder, walks in and out, and opens a file above by its kind', async () => {
+// opening above by its kind (FLOOR_HOMES), the row then ringed. ?floor=files
+// is an alias of the page.
+test('the empty box lists a folder, walks in and out, and opens a file above by its kind', async () => {
   reset();
   window.__app = { estateRepos: [{ repo: 'me/a' }], REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'mehrlander/web-tools' };
   const { host, d } = await mount();
@@ -162,24 +188,26 @@ test('the Files page lists a folder, walks in and out, and opens a file above by
   d.openRecentRow = async (r) => { opened.push(r); };
   try {
     await d.floorFilesOpen({ repo: 'me/a' });
-    await until(() => host.querySelectorAll('[data-fab-files-row]').length === 2);
-    const rows = () => [...host.querySelectorAll('[data-fab-files-row]')];
+    assert.equal(d.bottom, 'search');
+    await until(() => host.querySelectorAll('[data-fab-search-hit]').length === 2);
+    const rows = () => [...host.querySelectorAll('[data-fab-search-hit]')];
     assert.deepEqual(rows().map(r => r.dataset.kind), ['dir', 'file']);
-    assert.equal(rows()[1].querySelector('[data-fab-files-home]').textContent, 'doc', 'a Markdown file is marked as a document');
-    assert.match(host.querySelector('[data-fab-files-cover]').textContent, /^a:\/ · 1 folder, 1 file, read live$/);
+    assert.equal(rows()[1].querySelector('[data-fab-search-home]').textContent, 'doc', 'a Markdown file is marked as a document');
+    assert.match(host.querySelector('[data-fab-search-covers]').textContent, /^a:\/ · 1 folder, 1 file, read live/);
     rows()[0].querySelector('button').click();
-    await until(() => d.floorFilesPath === 'docs' && !d.floorFilesBusy);
+    await until(() => d.floorSearchPath === 'docs' && !d.floorSearchBusy);
     assert.equal(CALLS.at(-1).level.under, 'docs');
-    assert.deepEqual([...host.querySelectorAll('[data-fab-files-crumb]')].map(b => b.dataset.fabFilesCrumb), ['', 'docs']);
-    await until(() => rows()[0]?.dataset.kind === 'dir' && rows()[0].dataset.path === '');
-    host.querySelector('[data-fab-files-crumb=""]').click();
-    await until(() => d.floorFilesPath === '' && !d.floorFilesBusy);
+    await until(() => rows()[0]?.dataset.kind === 'dir' && rows()[0].dataset.key === 'up');
+    host.querySelector('[data-fab-search-crumb=""]').click();
+    await until(() => d.floorSearchPath === '' && !d.floorSearchBusy);
     await until(() => rows().length === 2 && rows()[1].dataset.kind === 'file');
     rows()[1].querySelector('button').click();
     await until(() => opened.length === 1);
-    assert.deepEqual(plain(opened[0]), { key: 'files:me/a@:README.md', repo: 'me/a', branch: '', path: 'README.md' });
-    assert.equal(d.floorFilesSel, 'README.md');
-    assert.equal(d.FLOOR_SUBJECTS.indexOf('files'), d.FLOOR_SUBJECTS.indexOf('search') + 1, 'Files sits after Search');
+    assert.deepEqual(plain(opened[0]), { key: 'search:me/a@:README.md', repo: 'me/a', branch: '', path: 'README.md' });
+    assert.equal(d.floorSearchSel, 'README.md');
+    assert.equal(d.FLOOR_SUBJECTS.includes('files'), false, 'one page, not two');
+    d.openFloor('files');
+    assert.equal(d.bottom, 'search', '?floor=files lands on the page');
   } finally { host.remove(); delete window.__app; }
 });
 
@@ -233,20 +261,23 @@ test('the address keys follow the ran search', async () => {
   try {
     await d.floorSearchOpen({ q: 'plan', repo: 'me/a', path: 'docs' });
     await until(() => !d.floorSearchBusy);
-    assert.equal(JSON.stringify(d.floorSearchSpec), JSON.stringify({ q: 'plan', group: 'files', repo: 'me/a', ref: '', path: 'docs' }));
+    assert.equal(JSON.stringify(d.floorSearchSpec), JSON.stringify({ q: 'plan', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: '' }));
     const p = window.SearchGroups.floorParams(new URLSearchParams('floor=search'), d.floorSearchSpec);
     assert.equal(p.toString(), 'floor=search&floor.q=plan&floor.repo=me%2Fa&floor.path=docs');
-    assert.equal(JSON.stringify(window.SearchGroups.floorSpecOf(p)), JSON.stringify({ q: 'plan', group: 'files', repo: 'me/a', ref: '', path: 'docs' }));
+    assert.equal(JSON.stringify(window.SearchGroups.floorSpecOf(p)), JSON.stringify({ q: 'plan', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: '' }));
   } finally { host.remove(); }
 });
 
-test('without a token the page says so and asks nothing', async () => {
+test('without a token a folder still lists, and a search says why it asks nothing', async () => {
   reset();
   const { host, d } = await mount();
   d._savedToken = () => '';
   try {
     d.openFloor('search');
     await until(() => !!host.querySelector('[data-fab-search-form]'));
+    await until(() => d.floorSearchRan && !d.floorSearchBusy);
+    assert.deepEqual(CALLS.map(c => !!c.level), [true], 'the folder is read live, token or not');
+    CALLS = [];
     await submit(host, 'x');
     assert.equal(CALLS.length, 0);
     assert.match(host.querySelector('[data-fab-search-note]').textContent, /GitHub token/);
