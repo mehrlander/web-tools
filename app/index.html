@@ -78,7 +78,13 @@
      and daisyUI's whole stylesheet; kits/app-css-probe.js loads either only if
      a class reaches the page that this stylesheet lacks. -->
 <link href="../dist/app.css" rel="stylesheet" data-app-css data-prune-root-has />
-<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
+<!-- Phosphor's weights the app names, as stylesheets: its script loads all six
+     (10,684 rules), and the app uses no thin or light icon.
+     kits/app-css-probe.js loads another weight if a class names one. -->
+<link href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css" rel="stylesheet" data-ph-weight="regular" />
+<link href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css" rel="stylesheet" data-ph-weight="bold" />
+<link href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css" rel="stylesheet" data-ph-weight="fill" />
+<link href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css" rel="stylesheet" data-ph-weight="duotone" />
 <!-- Alpine and its collapse plugin, which lib/alpine-bundle.js inserts once
      the bundle has run: fetched from the first byte instead. -->
 <link rel="preload" as="script" href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
