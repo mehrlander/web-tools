@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11913,
-   "bytes": 714822,
+   "lines": 11915,
+   "bytes": 715232,
    "tests": 101,
    "reads": [
     "docs/README.md",
@@ -149,6 +149,17 @@
    "tests": 2,
    "reads": [
     "docs/manifest-fields.csv"
+   ]
+  },
+  {
+   "path": "lib/alpineComponents/connections-map.js",
+   "layer": "component",
+   "family": "alpineComponents/connections-map",
+   "lines": 262,
+   "bytes": 17323,
+   "tests": 1,
+   "reads": [
+    "state/connected-web/explore.json"
    ]
   },
   {
@@ -285,8 +296,8 @@
    "path": "lib/alpineComponents/file-browser.js",
    "layer": "component",
    "family": "alpineComponents/file-browser",
-   "lines": 324,
-   "bytes": 18488,
+   "lines": 326,
+   "bytes": 18962,
    "tests": 2
   },
   {
@@ -364,8 +375,8 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 921,
-   "bytes": 60633,
+   "lines": 923,
+   "bytes": 60972,
    "tests": 1,
    "reads": [
     "state/connected-web/backlinks/inquiry.json",
@@ -423,8 +434,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19519,
-   "bytes": 1347527,
+   "lines": 19534,
+   "bytes": 1348371,
    "tests": 34,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -532,6 +543,7 @@
     "skills/peeves/peeves.csv",
     "skills/review-panel/SKILL.md",
     "state/configs.json",
+    "state/connected-web/explore.json",
     "state/doc-reads.json",
     "state/local-work.json",
     "state/scheduled-tasks.json",
@@ -759,8 +771,8 @@
    "path": "lib/alpineComponents/user-call-form.js",
    "layer": "component",
    "family": "alpineComponents/user-call-form",
-   "lines": 3248,
-   "bytes": 238385,
+   "lines": 3251,
+   "bytes": 238827,
    "tests": 11,
    "reads": [
     "skills/peeves/peeves.csv"
@@ -1019,6 +1031,14 @@
    "lines": 365,
    "bytes": 15138,
    "tests": 4
+  },
+  {
+   "path": "lib/kits/connection-index.js",
+   "layer": "kit",
+   "family": "alpineComponents/connections-map",
+   "lines": 75,
+   "bytes": 4066,
+   "tests": 1
   },
   {
    "path": "lib/kits/console.js",
@@ -2417,6 +2437,15 @@
    "invocation": "ci:push+repository_dispatch+workflow_dispatch"
   },
   {
+   "path": ".github/workflows/connected-web.yml",
+   "layer": "script",
+   "family": "scripts:.github/workflows",
+   "lines": 89,
+   "bytes": 3071,
+   "tests": 0,
+   "invocation": "ci:workflow_dispatch"
+  },
+  {
    "path": ".github/workflows/desktop.yml",
    "layer": "script",
    "family": "scripts:.github/workflows",
@@ -3383,10 +3412,10 @@
    "path": "python/connected-web.py",
    "layer": "script",
    "family": "scripts:python",
-   "lines": 479,
-   "bytes": 27357,
+   "lines": 512,
+   "bytes": 29061,
    "tests": 0,
-   "invocation": "argv"
+   "invocation": "imported"
   },
   {
    "path": "python/conventions-delivery.py",
@@ -4208,6 +4237,17 @@
     "lib/alpineComponents/config.js"
    ],
    "head": "lib/alpineComponents/config.js"
+  },
+  {
+   "key": "alpineComponents/connections-map",
+   "title": "connections-map",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/connections-map.js",
+    "lib/kits/connection-index.js"
+   ],
+   "head": "lib/alpineComponents/connections-map.js"
   },
   {
    "key": "alpineComponents/console",
@@ -5248,6 +5288,7 @@
    "head": "",
    "files": [
     ".github/workflows/activity-cache.yml",
+    ".github/workflows/connected-web.yml",
     ".github/workflows/desktop.yml",
     ".github/workflows/doc-route.yml",
     ".github/workflows/errand-browser.yml",
@@ -6025,6 +6066,11 @@
   {
    "from": "lib/alpineComponents/config.js",
    "to": "lib/gh-store.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/connections-map.js",
+   "to": "lib/kits/connection-index.js",
    "kind": "loads"
   },
   {
@@ -6830,6 +6876,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/code-map.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/connections-map.js",
    "kind": "mounts"
   },
   {
@@ -8295,6 +8346,11 @@
   {
    "from": ".github/workflows/activity-cache.yml",
    "to": "node/sessions-crawl.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": ".github/workflows/connected-web.yml",
+   "to": "python/connected-web.py",
    "kind": "calls"
   },
   {
