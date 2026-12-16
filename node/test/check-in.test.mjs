@@ -779,16 +779,26 @@ test('it is registered on its four entries, each of its own, through the plugin 
     tool_input: { trigger_id: TRIG, run_once_at: '2026-11-16T21:10:00Z' } }), encoding: 'utf8' }).trim(), '');
 });
 
-test('a program\'s standing session is never armed', () => {
+test('a program\'s standing session is armed, and its due check-ins go onward without closing it out', () => {
   const s = scratch();
   try {
     const programs = path.join(s.dir, 'programs.json');
     writeFileSync(programs, JSON.stringify({ programs: [{ name: 'testing', emoji: '🛡️', session: 'session_01Abc' }] }));
-    const ask = (remote) => s.run([typed('one'), reply(ago(MIN), 815_600)],
-      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true',
-      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: programs });
-    assert.equal(ask('cse_01Abc'), '', 'the program session is asked for nothing');
-    assert.match(ask('cse_01Xyz'), /^No check-in is pending/, 'another session is armed as before');
+    const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: s.dir };
+    const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
+      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
+    assert.equal(asked, ARM(idOf(asked)), 'the program session is armed');
+    assert.equal(s.sent(quoted(asked)), '');
+    const due = () => s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+      tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+    for (let k = 1; k <= 10; k++) {
+      const said = due();
+      assert.match(said, new RegExp(`^Check-in ${k} of this program's standing session\\.`), `check-in ${k} is onward, past the cap`);
+      assert.match(said, /\n1\. This is a program's standing session, which stays open between the owner's visits\. Do not close it out/);
+      assert.doesNotMatch(said, /close the session out|second of two/);
+      assert.match(said, /«Check-in at \d{1,2}:\d\d[ap]m: no step waits on this session; the next prompt re-arms the check-in\.»$/);
+      assert.equal(s.sent(quoted(said)), '');
+    }
   } finally { s.done(); }
 });
 
@@ -865,7 +875,7 @@ test('under the owner\'s instruction to push forward, a closed session reads che
   } finally { s.done(); }
 });
 
-test('a standing session\'s first check-in lists the open inquiry steps naming its program', () => {
+test('a standing session\'s check-in lists the open inquiry steps naming its program', () => {
   const s = scratch();
   try {
     const store = path.join(s.dir, 'store');
@@ -884,7 +894,7 @@ test('a standing session\'s first check-in lists the open inquiry steps naming i
     const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: store };
     const said = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
       tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
-    assert.match(said, /^Check-in, first of two\./);
+    assert.match(said, /^Check-in 1 of this program's standing session\./);
     assert.match(said, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- aardvark-zzzzzz: the owner answers/,
       'a step that waits on the owner first is listed after one the session can take');
     assert.doesNotMatch(said, /beta-bbbbbb|gamma-cccccc/, 'only open records naming this program');
@@ -893,6 +903,7 @@ test('a standing session\'s first check-in lists the open inquiry steps naming i
     writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
     const none = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
       tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
-    assert.equal(none, firstOf(none, 55));
+    assert.match(none, /subagent\. Where there is no such work, do none\.\n3\. /, 'with no step waiting, step 2 reads as for any session');
+    assert.doesNotMatch(none, /open inquiry/);
   } finally { s.done(); }
 });

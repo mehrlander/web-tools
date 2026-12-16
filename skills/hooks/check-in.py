@@ -144,10 +144,14 @@ practice. A check-in already armed then arrives with no instruction after it,
 and the turn ends with no text. send-later-guard.sh still lets the message
 through; restoring its refusal is a separate edit there.
 
-A PROGRAM'S STANDING SESSION is never armed: it is meant to stay open between
-the owner's visits, and the second check-in would close it out.
-session-detail-caption.py's standing() names such a session, and this hook loads
-it from beside it.
+A PROGRAM'S STANDING SESSION is armed like any other, and a due check-in it
+reads is always onward, with no cap: it is meant to stay open between the
+owner's visits, so no check-in closes it out. Its step 1 says so in place of
+the owner's instruction, and its step 3 arms the next check-in only where step
+2 took a step; where it took none, the session replies with one line and arms
+no further check-in until the owner's next prompt arms one.
+session-detail-caption.py's standing() names such a session, and this hook
+loads it from beside it.
 
 A subagent's prompt or tool call is passed over. Silent and exit 0 on anything
 else: another event or tool, an unparseable payload, no session id, a transcript
@@ -225,6 +229,21 @@ FIRST = "\n".join((
     "message: \u00ab{msg}\u00bb.",
     "4. Reply with exactly this line, with no caption and no closing state: \u00abQuiet check-in "
     "at {at}: the cache is warm, and a recap follows at {then} if the session stays idle.\u00bb",
+))
+STANDING_STEP = ("1. This is a program's standing session, which stays open between the owner's "
+                 "visits. Do not close it out; go on to step 2.")
+STANDING_TEXT = "\n".join((
+    "Check-in {k} of this program's standing session. The session has been idle for {n} minutes "
+    "and its prompt cache lapses at 60. This turn is automatic: the owner has not written. Spend "
+    "at most four model calls on it.",
+    STANDING_STEP,
+    "{work}",
+    "3. If step 2 took a step, arm the next check-in: call send_later with delay_minutes {delay} and "
+    "exactly this message: \u00ab{msg}\u00bb, and reply with exactly this line, with no caption and no "
+    "closing state: \u00abCheck-in at {at}: took a step; the next one is at {then}.\u00bb",
+    "4. If it took none, arm no further check-in and reply with exactly this line, with no caption "
+    "and no closing state: \u00abCheck-in at {at}: no step waits on this session; the next prompt "
+    "re-arms the check-in.\u00bb",
 ))
 ONWARD_TEXT = "\n".join((
     "Check-in {k} of at most {cap}, under the owner's standing instruction. The session has been "
@@ -334,14 +353,16 @@ def shorten(text, n):
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
 
 
-def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid=""):
+def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid="", standing=False):
     """What a check-in that was just read calls for: its kind and the
     instruction. `read` is its id and `latest` the newest id the state holds;
     `minutes` is how long ago the session last responded before the wake; `ran`
     counts the check-ins run since the owner last typed; `now` is when it was
     read. `order` is the owner's standing instruction to keep working, as
     standing_order() finds it, or None; `work` the inquiry steps naming a
-    standing session, as inquiry_work() finds them, and `sid` its id."""
+    standing session, as inquiry_work() finds them, and `sid` its id.
+    `standing` says this is a program's standing session, which a check-in
+    never closes out."""
     if latest and read < latest:
         return "duplicate", DUPLICATE
     minutes = max(0, minutes)
@@ -350,6 +371,10 @@ def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid=""
         d = max(1, DELAY - minutes)
         return "early", EARLY.format(ago=ago, d=d, msg=message(fresh), at=owner_clock(now + d * 60))
     work_text = work_step(work, sid)
+    if standing:
+        return "onward", STANDING_TEXT.format(
+            k=ran + 1, n=minutes, delay=DELAY, msg=message(fresh), work=work_text,
+            at=owner_clock(now), then=owner_clock(now + DELAY * 60))
     if order and ran < ONWARD:
         return "onward", ONWARD_TEXT.format(
             k=ran + 1, cap=ONWARD, n=minutes, delay=DELAY, msg=message(fresh),
@@ -657,7 +682,7 @@ def on_prompt(payload, path, now):
     text = None
     if cloud(os.environ) and waiting(state, now):
         text = moving(state.get("trigger"), state.get("due"), now)
-    elif cloud(os.environ) and not program_session(os.environ):
+    elif cloud(os.environ):
         transcript = payload.get("transcript_path")
         found = isinstance(transcript, str) and os.path.isfile(transcript)
         fresh = new_id(now, state.get("latest") if isinstance(state.get("latest"), str) else None)
@@ -747,7 +772,8 @@ def on_read(payload, path, now):
         except Exception:
             work = None
     sid = str(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
-    kind, text = decide(read, latest, minutes, ran, fresh, now, order, work, sid)
+    standing = not duplicate and minutes >= DUE and program_session(os.environ)
+    kind, text = decide(read, latest, minutes, ran, fresh, now, order, work, sid, standing)
     if kind in ("duplicate", "early"):
         if last is not None:
             state["quiet"] = {"until": now + SLACK * 60, "since": last}
