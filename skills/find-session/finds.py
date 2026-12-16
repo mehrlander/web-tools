@@ -115,7 +115,7 @@ def write(repo, change, message, attempts=5):
             env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
             git(repo, "read-tree", tip, env=env)
             git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{LIST}", env=env)
-            tree = git(repo, "write-tree", env=env).stdout.strip()
+            tree = git(repo, "write-tree", "--missing-ok", env=env).stdout.strip()
         commit = git(repo, "commit-tree", tree, "-p", tip, "-m", message).stdout.strip()
         if git(repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:
             return result

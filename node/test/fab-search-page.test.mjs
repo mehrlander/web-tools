@@ -77,7 +77,9 @@ test('one option per search group, from the shared table, each with its coverage
     await tick(2);
     assert.equal(d.floorSearchGroup, 'chats');
     assert.match(host.querySelector('[data-fab-search-covers]').textContent, /not their full text/);
-    assert.equal(host.querySelector('[data-fab-search-scope]').style.display, 'none', 'the scope is Files\' alone');
+    // Alpine hides an x-show in the next frame, so wait on the frame, not a tick count.
+    const hidden = await until(() => host.querySelector('[data-fab-search-scope]').style.display === 'none' && 'none');
+    assert.equal(hidden, 'none', 'the scope is Files\' alone');
   } finally { host.remove(); }
 });
 

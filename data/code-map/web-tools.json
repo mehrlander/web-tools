@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10801756,
-   "gz": 3143471,
+   "raw": 10802412,
+   "gz": 3143651,
    "files": 216,
-   "cached": 10754102,
+   "cached": 10754758,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12043041,
-   "gz": 3536713,
+   "raw": 12043697,
+   "gz": 3536904,
    "files": 258,
-   "cached": 11994637,
+   "cached": 11995293,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3575316,
-    "gz": 1150817,
+    "raw": 3575972,
+    "gz": 1151002,
     "files": 88
    }
   },
@@ -402,8 +402,8 @@
    "tests": 103,
    "boot": "loader",
    "reach": {
-    "raw": 3512707,
-    "gz": 1130110,
+    "raw": 3513363,
+    "gz": 1130295,
     "files": 82
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5420210,
-    "gz": 1738167,
+    "raw": 5420866,
+    "gz": 1738352,
     "files": 121
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15797,
-   "bytes": 1003408,
+   "lines": 15805,
+   "bytes": 1004054,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1026296,
-     "gz": 281420
+     "raw": 1026952,
+     "gz": 281605
     },
     "lib": {
-     "raw": 1026296,
-     "gz": 281420
+     "raw": 1026952,
+     "gz": 281605
     }
    },
    "reads": [
@@ -2318,7 +2318,7 @@
    "family": "alpineComponents/tools",
    "lines": 343,
    "bytes": 20727,
-   "tests": 82,
+   "tests": 83,
    "bundle": {
     "app": {
      "raw": 21383,
@@ -4192,7 +4192,7 @@
    "family": "shared:both",
    "lines": 261,
    "bytes": 13510,
-   "tests": 26,
+   "tests": 27,
    "bundle": {
     "app": {
      "raw": 13904,
@@ -6561,7 +6561,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 271,
+   "tests": 273,
    "invocation": "imported"
   },
   {
@@ -7478,7 +7478,7 @@
    "layer": "script",
    "family": "scripts:skills/hooks",
    "lines": 260,
-   "bytes": 11572,
+   "bytes": 11588,
    "tests": 2,
    "invocation": "hook:SessionEnd"
   },
@@ -14598,8 +14598,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10746706,
-    "gz": 3241454,
+    "raw": 10747362,
+    "gz": 3241639,
     "files": 215
    }
   },
