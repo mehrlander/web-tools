@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10741162,
-   "gz": 3128145,
+   "raw": 10742891,
+   "gz": 3128656,
    "files": 215,
-   "cached": 10693508,
+   "cached": 10695237,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 11982447,
-   "gz": 3521497,
+   "raw": 11984176,
+   "gz": 3521997,
    "files": 257,
-   "cached": 11934043,
+   "cached": 11935772,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12033,
-   "bytes": 721010,
+   "lines": 12034,
+   "bytes": 721032,
    "tests": 102,
    "reads": [
     "docs/README.md",
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3558222,
-    "gz": 1146021,
+    "raw": 3559951,
+    "gz": 1146528,
     "files": 87
    }
   },
@@ -402,8 +402,8 @@
    "tests": 102,
    "boot": "loader",
    "reach": {
-    "raw": 3495613,
-    "gz": 1125314,
+    "raw": 3497342,
+    "gz": 1125821,
     "files": 81
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5403153,
-    "gz": 1733382,
+    "raw": 5404882,
+    "gz": 1733889,
     "files": 120
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15759,
-   "bytes": 1001495,
+   "lines": 15780,
+   "bytes": 1002552,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1024332,
-     "gz": 280956
+     "raw": 1025419,
+     "gz": 281232
     },
     "lib": {
-     "raw": 1024332,
-     "gz": 280956
+     "raw": 1025419,
+     "gz": 281232
     }
    },
    "reads": [
@@ -4556,17 +4556,17 @@
    "path": "lib/kits/recent-renders.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 489,
-   "bytes": 28065,
+   "lines": 496,
+   "bytes": 28700,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 28694,
-     "gz": 9985
+     "raw": 29336,
+     "gz": 10216
     },
     "lib": {
-     "raw": 28694,
-     "gz": 9985
+     "raw": 29336,
+     "gz": 10216
     }
    }
   },
@@ -14550,8 +14550,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10686112,
-    "gz": 3225841,
+    "raw": 10687841,
+    "gz": 3226348,
     "files": 214
    }
   },
