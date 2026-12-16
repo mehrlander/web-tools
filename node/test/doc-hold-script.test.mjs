@@ -322,3 +322,33 @@ test('a --filter=blob:none store clone lists and holds without fetching blobs ou
     assert.ok(files.includes('.web-tools.json'));
   } finally { s.done(); }
 });
+
+test('stats counts words removed, added and net per edit, by matter, with the document length', () => {
+  const box = mkdtempSync(join(tmpdir(), 'doc-hold-stats-'));
+  try {
+    const rel = {
+      schema: 'doc-release/1', id: 'aaaa0000-stats', status: 'held', file: 'acme/widget:docs/guide.md',
+      edits: [
+        { from: 'First sentence.', to: 'First sentence, now longer.' },
+        { from: 'Second sentence.', to: 'Second.' },
+      ],
+      matters: [{ id: 'grow-x', covers: [{ edit: 1 }] }, { id: 'trim-y', covers: [{ edit: 2 }] }],
+    };
+    const p = join(box, 'rel.json');
+    writeFileSync(p, JSON.stringify(rel));
+    const doc = join(box, 'guide.md');
+    writeFileSync(doc, '# Guide\n\nFirst sentence.\n\nSecond sentence.\n');
+    const r = spawnSync('python3', [SCRIPT, 'stats', p, '--doc', doc, '--json'], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+    const st = JSON.parse(r.stdout);
+    assert.deepEqual(st.edits.map(e => [e.removed, e.added, e.net, e.matters[0]]),
+      [[1, 3, 2, 'grow-x'], [2, 1, -1, 'trim-y']]);
+    assert.equal(st.before, 6);
+    assert.equal(st.after, 7);
+    const t = spawnSync('python3', [SCRIPT, 'stats', p, '--doc', doc], { encoding: 'utf8', env: ENV });
+    assert.match(t.stdout, /grows from 6 to 7 words \(\+1, \+16\.7%\)/);
+    assert.match(t.stdout, /- trim-y: 2 removed, 1 added, net -1/);
+  } finally {
+    rmSync(box, { recursive: true, force: true });
+  }
+});
