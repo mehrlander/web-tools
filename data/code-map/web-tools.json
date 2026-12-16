@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10692864,
-   "gz": 3112266,
+   "raw": 10692751,
+   "gz": 3112210,
    "files": 213,
-   "cached": 10645326,
+   "cached": 10645213,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 11934149,
-   "gz": 3505849,
+   "raw": 11934036,
+   "gz": 3505799,
    "files": 255,
-   "cached": 11885861,
+   "cached": 11885748,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3566156,
-    "gz": 1146419,
+    "raw": 3566043,
+    "gz": 1146364,
     "files": 88
    }
   },
@@ -402,8 +402,8 @@
    "tests": 103,
    "boot": "loader",
    "reach": {
-    "raw": 3503547,
-    "gz": 1125712,
+    "raw": 3503434,
+    "gz": 1125657,
     "files": 82
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5411087,
-    "gz": 1733780,
+    "raw": 5410974,
+    "gz": 1733725,
     "files": 121
    },
    "routes": [
@@ -2302,16 +2302,16 @@
    "layer": "component",
    "family": "alpineComponents/traffic-view",
    "lines": 1450,
-   "bytes": 100238,
+   "bytes": 100226,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 103485,
-     "gz": 22833
+     "raw": 103473,
+     "gz": 22830
     },
     "lib": {
-     "raw": 103485,
-     "gz": 22833
+     "raw": 103473,
+     "gz": 22830
     }
    }
   },
@@ -2698,17 +2698,17 @@
    "path": "lib/kits/browser-perf.js",
    "layer": "kit",
    "family": "kits/browser-*",
-   "lines": 151,
-   "bytes": 8373,
+   "lines": 150,
+   "bytes": 8273,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 8568,
-     "gz": 3329
+     "raw": 8467,
+     "gz": 3277
     },
     "lib": {
-     "raw": 8568,
-     "gz": 3329
+     "raw": 8467,
+     "gz": 3277
     }
    }
   },
@@ -14460,8 +14460,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10637930,
-    "gz": 3208831,
+    "raw": 10637817,
+    "gz": 3208776,
     "files": 212
    }
   },
