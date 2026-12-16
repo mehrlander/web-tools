@@ -55,7 +55,8 @@
     panel.setAttribute('aria-modal','false');
     panel.setAttribute('aria-labelledby','phone-info-title');
     panel.setAttribute('data-no-swipe','');
-    panel.innerHTML = `<header class="relative mb-2 shrink-0 pr-8"><h2 id="phone-info-title" class="m-0 text-sm font-semibold leading-6">${esc(title)}</h2></header>${PanelTip.closeHTML(true)}<div class="phone-info-body min-h-0 min-w-0 overflow-y-auto overscroll-contain break-words [&_p]:mb-3 [&_p:last-child]:mb-0">${body || ''}</div>`;
+    panel.tabIndex = -1;
+    panel.innerHTML = `<header class="relative mb-2 shrink-0"><h2 id="phone-info-title" class="m-0 text-sm font-semibold leading-6">${esc(title)}</h2></header><div class="phone-info-body min-h-0 min-w-0 overflow-y-auto overscroll-contain break-words [&_p]:mb-3 [&_p:last-child]:mb-0">${body || ''}</div>`;
     const attributes = anchor ? ['aria-expanded','aria-controls','data-phone-info-anchor'].map(name => [name,anchor.getAttribute(name)]) : [];
     if (anchor) {
       anchor.setAttribute('aria-expanded','true');
@@ -74,7 +75,7 @@
     window.visualViewport?.addEventListener('resize',entry.viewportClose);
     window.visualViewport?.addEventListener('scroll',entry.viewportClose);
     place(entry);
-    panel.querySelector('[data-wt-panel-tip-close]')?.focus({preventScroll:true});
+    panel.focus({preventScroll:true});
     requestAnimationFrame(() => place(entry));
   }
 

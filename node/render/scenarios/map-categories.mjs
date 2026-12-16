@@ -238,7 +238,7 @@ export default async (page, ctx) => {
       close: !!document.querySelector('[data-cat-tip-panel] [data-wt-panel-tip-close]') }));
     assert.equal(tip.files, long.n, `the +N panel-tip lists the kind's ${long.n} files`);
     assert.match(tip.title, / kind$/, 'the panel-tip names a kind');
-    if (!wide) assert.ok(tip.close, 'on a phone the panel-tip has its ✕');
+    assert.ok(!tip.close, 'the panel-tip draws no ✕: a press outside, Escape or the chip again closes it');
     const last = page.locator('[data-cat-tip-panel] [data-cat-tip-file]').last();
     await last.scrollIntoViewIfNeeded();
     await last.click();
@@ -311,7 +311,7 @@ export default async (page, ctx) => {
   if (tip) {
     const sel = tip === 'kind' ? `[data-cat-card-id="${target}"] [data-cat-kind-row][aria-current="true"] [data-cat-more]` : `[data-cat-card-id="${target}"] [data-cat-tip="${tip}"]`;
     await page.locator(sel).click();
-    await page.waitForFunction(() => window.__catMap().catTip?.pinned && document.querySelector('[data-cat-tip-panel] [data-wt-panel-tip-close]'), null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__catMap().catTip?.pinned && document.querySelector('[data-cat-tip-panel]')?.getClientRects().length, null, { timeout: 10000 });
   }
   await page.waitForTimeout(900);
   const w = await page.evaluate(() => {

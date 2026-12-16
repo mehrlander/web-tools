@@ -139,7 +139,7 @@ check(doc.activeElement.dataset.sessionTokens==='cloud:cloud'&&doc.activeElement
 click('[data-session-tokens="cloud:cloud"]');
 check(doc.querySelector('#phone-info-card[aria-modal="false"]').textContent.includes('4,000')&&doc.querySelector('#phone-info-card').textContent.includes('500,000')&&doc.querySelector('#phone-info-card').textContent.includes('Subagent calls are excluded')&&!doc.querySelector('dialog'),
  'An anchored nonmodal token card separates output, input/cache counts and last input context while leaving the list available.');
-click('#phone-info-card [data-wt-panel-tip-close]');
+doc.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
 check(!doc.querySelector('#phone-info-card')&&doc.activeElement.dataset.sessionTokens==='cloud:cloud','Closing token details returns focus to the exact metric without changing the session route.');
 w.NowViews.setView('usage');w.NowPhone.openSession('cloud:missing');
 check(w.NowViews.current()==='now'&&doc.querySelector('#detail h2').textContent==='Only in usage metadata'&&doc.querySelector('#detail').textContent.includes('Recorded')&&!doc.querySelector('#detail').textContent.includes('Working'),'A cache-list link opens a metadata-only session as recorded within the same app.');
