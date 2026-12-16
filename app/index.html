@@ -401,32 +401,36 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 <body class="h-dvh flex flex-col overflow-hidden bg-base-100 text-base-content [&_*::highlight(find-pill)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find-at)]:bg-[rgb(249_115_22/0.6)]" x-data="app()" x-cloak :aria-busy="_booted ? 'false' : 'true'">
 
 <!-- NO WHOLE-PAGE CUE. A link drag lights only what takes it: the two dock
-     bands below and the FAB, whose drop wheel offers open, stage and a new
-     tab (lib/alpineComponents/fab.js). The rest of the page stays quiet, and
-     a link dropped on it is taken without acting, so a missed drop never
-     navigates the tab (wireAppDrop, missedLinkDrop). The owner, 2026-12-08:
-     "have the docking reception panels respond and the fab respond and not
-     have the whole page respond" (inquiries/app-link-drop-jur75f.md).
+     pads below, the FAB, whose drop wheel offers open, stage and a new tab,
+     and the floor panel, open or shut (lib/alpineComponents/fab.js, the
+     floor panel's drop face and the floor box). The rest of the page stays
+     quiet, and a link dropped on it is taken without acting, so a missed
+     drop never navigates the tab (wireAppDrop, missedLinkDrop). The owner,
+     2026-12-08: "have the docking reception panels respond and the fab
+     respond and not have the whole page respond"
+     (inquiries/app-link-drop-jur75f.md).
 
-     THE DOCK BANDS (viewDragStart): shown while a header tab or a link is
-     dragged over the app, and lit only while the pointer is over one. Beside
-     is a band down the right edge, below a band along the bottom, each about
-     15% of the window (dockBands); beside needs sm, as the dock does
-     (dockBeside). Both stop short of the FAB and the reach of its wheel, so
-     no two targets overlap. A link a band cannot dock is a missed drop. -->
-<div x-show="dockZonesOn" x-cloak data-dock-zones class="pointer-events-none fixed inset-0 z-[72]">
-  <template x-for="z in dockBands" :key="z.at">
-    <div :data-dock-zone="z.at" :style="z.style"
-         class="pointer-events-auto absolute rounded-2xl border-2 border-dashed flex items-center justify-center transition-colors"
-         :class="_dockZone === z.at ? 'border-primary bg-primary/25 shadow-[0_0_24px_var(--color-primary)]' : 'border-primary/40 bg-primary/5'"
+     THE DOCK PADS (viewDragStart): shown while a header tab or a link is
+     dragged over the app, and lit only while the pointer is over one. Each
+     is a 112 by 80 pad, an icon and a two-word label, drawn like the drop
+     wheel's ears: Dock beside at the right edge, Dock below just above the
+     floor panel's targets. Beside needs sm, as the dock does (dockBeside).
+     dropPads places them clear of the FAB's disc and ears, of the floor
+     panel's targets and of each other; they stand above the FAB's layer,
+     whose invisible hit area between the ears they may meet. The owner,
+     2026-12-16: "the docking options could actually be smaller hover
+     reception panels. Possibly more like the other drop zones around the
+     FAB". A link a pad cannot dock is a missed drop. -->
+<div x-show="dockZonesOn" x-cloak data-dock-zones class="pointer-events-none fixed inset-0 z-[2147482950]">
+  <template x-for="z in dockPads" :key="z.at">
+    <div :data-dock-zone="z.at" :style="z.style" :aria-label="z.label"
+         class="pointer-events-auto absolute rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition-transform duration-75 motion-reduce:transition-none"
+         :class="_dockZone === z.at ? 'border-solid border-primary bg-primary text-primary-content scale-110 shadow-[0_0_20px_var(--color-primary)]' : 'border-dashed border-primary bg-base-100 text-primary shadow-md'"
          @dragenter="if (_viewDrag || dragIsLink($event.dataTransfer)) { $event.preventDefault(); _dockZone = z.at }"
          @dragover="if (_viewDrag || dragIsLink($event.dataTransfer)) { $event.preventDefault(); _dockZone = z.at }"
          @dragleave="dockZoneLeave($event)" @drop="dockZoneDrop($event, z.at)">
-      <div class="pointer-events-none flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors"
-           :class="_dockZone === z.at ? 'bg-base-100 shadow-xl text-primary' : 'bg-base-100/90 text-primary/70'">
-        <i class="ph text-xl" :class="z.icon"></i>
-        <span x-text="z.label"></span>
-      </div>
+      <i class="ph text-3xl leading-none pointer-events-none" :class="z.icon"></i>
+      <span class="pointer-events-none text-xs font-medium leading-tight" x-text="z.label"></span>
     </div>
   </template>
 </div>
@@ -8989,10 +8993,11 @@ function app(){ searchViewRedirect(); return {
       this._zoneDrag = !!e.dataTransfer && this.dropClaimed(e);
       if (!mine(e)) return;
       e.preventDefault();
-      // Over a dock band the band's own label is the one lit, so the FAB's
-      // hint stands down there too.
+      // A dock pad does not quiet the FAB: the pads are laid out round the
+      // wheel where it stands (dropPads), so it stays put while the pointer
+      // crosses from one target to another.
       if (this.dragIsLink(e.dataTransfer) && !this._ownViewDrag)
-        this.noteLinkDrag(this._zoneDrag || !!e.target?.closest?.('[data-dock-zone]'));
+        this.noteLinkDrag(this._zoneDrag);
     });
     // A null relatedTarget means the pointer left the WINDOW, not a child, and
     // the counter must clear rather than decrement: an enter/leave pair that
@@ -9012,7 +9017,7 @@ function app(){ searchViewRedirect(); return {
       if (e.defaultPrevented || !mine(e)) return;
       e.preventDefault();
       // A LINK IS TAKEN ONLY WHERE A TARGET IS LIT: the FAB, its drop wheel
-      // and the open floor panel, which say how (fabDropChoice). A dock band that could not dock
+      // and the floor panel or its box, which say how (fabDropChoice). A dock pad that could not dock
       // the link, and the rest of the page, are a missed drop: prevented, so
       // the tab stays, and answered with a toast. Files and dragged text
       // still stage wherever they land.
@@ -9244,10 +9249,12 @@ function app(){ searchViewRedirect(); return {
     clearTimeout(this._linkDragT);
     this._linkDragT = setTimeout(() => this.endLinkDrag(), 700);
     if (this._linkDragOn && this._linkDragQuiet === !!quiet) return;
-    if (!this._linkDragOn) this.measureFabKeep();
     this._linkDragOn = true;
     this._linkDragQuiet = !!quiet;
     window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: true, quiet: !!quiet } }));
+    // After the announcement, so the launcher has decided whether it glides
+    // to the centre (measureDropRoom reads its dropShift).
+    this.measureDropRoom();
   },
   endLinkDrag(){
     clearTimeout(this._linkDragT);
@@ -10958,7 +10965,7 @@ function app(){ searchViewRedirect(); return {
   // carries the view's app address as a link, so it drops into another
   // window or app as one, and the view's key under VIEW_DRAG, so this page
   // knows its own tab. While a tab or any link is dragged over the app, two
-  // bands show (dockBands): one docks beside the view, the other below it.
+  // pads show (dockPads): one docks beside the view, the other below it.
   //
   // A ZONE TAKES ONLY WHAT CAN DOCK. A dropped link docks when it is this
   // app's address naming a view that can dock with its keys (dropDock). Any
@@ -10974,58 +10981,95 @@ function app(){ searchViewRedirect(); return {
   _dockZone: '',
   _dockZoneTop: 0,
   get dockZonesOn(){ return !!this._viewDrag || ((this._appDrag > 0 || this._frameDrag) && this._dragLink && !this._zoneDrag); },
-  // WHERE THE BANDS SIT, in px of the window: beside down the right edge,
-  // below along the bottom, each DOCK_BAND of the window (at least 64px),
-  // 12px in from the edges and under the header. Below stops short of beside,
-  // and beside is left out under sm, as the dock is (dockBeside). Each then
-  // stops short of _fabKeep, the square the FAB and its drop wheel can reach
-  // (measureFabKeep), keeping the longer of the two pieces either side of it;
-  // a piece under 48px is dropped. Read at the start of a drag, since the
-  // FAB can be dragged and tucked anywhere between drags.
-  DOCK_BAND: 0.15,
-  _fabKeep: null,
+  // THE ROOM THE PADS HAVE, read at the start of a drag (and again when the
+  // FAB's hint quiets or wakes), since the FAB can be dragged and tucked
+  // anywhere between drags and the floor panel opened or resized:
+  //   _dockVw, _dockVh   the window
+  //   _dockZoneTop       the header's foot
+  //   _floorTop          the top of the floor panel's targets: the open
+  //                      panel's top edge, or, shut during a link drag, the
+  //                      floor box's (fab.js, FLOOR_BOX_LIFT: FLOOR_BOX px
+  //                      above the footer's top, or above the window's bottom
+  //                      where no footer stands); shut during a tab drag,
+  //                      the footer's top
+  //   _fabKeep           [{ l, t, r, b }]: the boxes the FAB's disc and ears
+  //                      take, as when lit (fab.js, dropKeeps), about the
+  //                      viewport's centre when the launcher glides there for
+  //                      this drag (its dropShift), else about the disc where
+  //                      it stands. Empty where no FAB shows.
+  FLOOR_BOX: { h: 56, lift: 12 },
+  _fabKeep: [],
+  _floorTop: 0,
   _dockVw: 0,
   _dockVh: 0,
-  get dockBands(){
-    const W = this._dockVw || window.innerWidth, H = this._dockVh || window.innerHeight;
-    const pad = 12, gap = 12, top = this._dockZoneTop + pad;
-    const bw = Math.max(64, Math.round(W * this.DOCK_BAND)), bh = Math.max(64, Math.round(H * this.DOCK_BAND));
-    const side = W >= 640;
-    const boxes = [];
-    if (side) boxes.push({ at: 'side', icon: 'ph-square-split-horizontal', label: 'Dock beside', l: W - pad - bw, t: top, r: W - pad, b: H - pad, cut: 'y' });
-    boxes.push({ at: 'below', icon: 'ph-square-split-vertical', label: 'Dock below', l: pad, t: H - pad - bh, r: side ? W - pad - bw - gap : W - pad, b: H - pad, cut: 'x' });
-    const k = this._fabKeep;
-    const out = [];
-    for (const z of boxes) {
-      if (k && k.l < z.r && k.r > z.l && k.t < z.b && k.b > z.t) {
-        const [lo, hi] = z.cut === 'y' ? ['t', 'b'] : ['l', 'r'];
-        const before = (z.cut === 'y' ? k.t : k.l) - gap - z[lo];
-        const after = z[hi] - ((z.cut === 'y' ? k.b : k.r) + gap);
-        if (before >= after) z[hi] = z[lo] + before; else z[lo] = z[hi] - after;
-      }
-      if (z.r - z.l < 48 || z.b - z.t < 48) continue;
-      out.push({ at: z.at, icon: z.icon, label: z.label, box: { l: z.l, t: z.t, r: z.r, b: z.b },
-        style: `left:${z.l}px;top:${z.t}px;width:${z.r - z.l}px;height:${z.b - z.t}px` });
-    }
-    return out;
-  },
-  // The FAB's square: centred on its disc, out by the reach its wrapper
-  // declares (data-drop-reach, fab.js: the wheel's radius and a segment's
-  // half) plus 4px. Null where no FAB shows (none mounted, or tucked out of
-  // sight).
-  measureFabKeep(){
-    this._dockVw = window.innerWidth;
-    this._dockVh = window.innerHeight;
+  measureDropRoom(){
+    const W = this._dockVw = window.innerWidth, H = this._dockVh = window.innerHeight;
     this._dockZoneTop = document.querySelector('header')?.offsetHeight || 0;
-    this._fabKeep = null;
+    this._fabKeep = [];
+    this._floorTop = H;
     try {
+      const f = this._fabData();
+      const floor = document.querySelector('[data-fab-bottom]')?.getBoundingClientRect();
+      const top = floor && floor.height ? Math.min(H, Math.round(floor.top)) : H;
+      if (f?.bottom) this._floorTop = top;
+      else this._floorTop = (f?.linkDrop && !this._viewDrag && !this._ownViewDrag) ? top - this.FLOOR_BOX.lift - this.FLOOR_BOX.h : top;
       const wrap = document.querySelector('[data-fab-wrap]');
       const r = wrap?.querySelector('[role=button]')?.getBoundingClientRect();
       if (!r || !r.width) return;
-      const reach = (Number(wrap.getAttribute('data-drop-reach')) || r.width / 2) + 4;
-      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      this._fabKeep = { l: cx - reach, t: cy - reach, r: cx + reach, b: cy + reach };
+      const centred = !!f?.dropShift && !!f?.linkDrop && !f?.linkQuiet;
+      const x = centred ? W / 2 : r.left + r.width / 2, y = centred ? H / 2 : r.top + r.height / 2;
+      const reach = (Number(wrap.getAttribute('data-drop-reach')) || r.width / 2) + 12;
+      const ks = f?.linkDrop && f?.dropKeeps || [{ l: -reach, t: -reach, r: reach, b: reach }];
+      this._fabKeep = ks.map(k => ({ l: Math.round(x + k.l), t: Math.round(y + k.t), r: Math.round(x + k.r), b: Math.round(y + k.b) }));
     } catch (e) {}
+  },
+  get dockPads(){
+    return this.dropPads({ W: this._dockVw || window.innerWidth, H: this._dockVh || window.innerHeight,
+      top: this._dockZoneTop, floorTop: this._floorTop || (this._dockVh || window.innerHeight), keep: this._fabKeep });
+  },
+  // WHERE THE PADS SIT, in px of the window: a pure function of the room, so
+  // a node test holds it (shell-intake.test.mjs). Each pad is PAD.w by
+  // PAD.h, 12px clear of the window's edges, of the header, of the floor
+  // panel's targets (floorTop), of each other, and of each box the FAB's
+  // wheel takes (keep). Below goes first: its first choice is centred above the floor
+  // targets, then the nearest place along that row, left before right at a
+  // like distance, then the same up row by row. Beside then takes the right
+  // edge, centred between the header and the floor targets, moving up or
+  // down to the nearest clear place. Beside is left out under sm, as the
+  // dock is (dockBeside), and a pad with no clear place is left out.
+  PAD: { w: 112, h: 80 },
+  dropPads({ W, H, top = 0, floorTop = H, keep = [] }){
+    const pad = 12, gap = 12, step = 8, { w, h } = this.PAD;
+    const lo = top + pad, hi = Math.min(H - pad, floorTop - gap);
+    const placed = [];
+    const clear = (l, t) => {
+      const r = l + w, b = t + h;
+      if (l < pad || r > W - pad || t < lo || b > hi) return false;
+      return ![...(keep || []), ...placed].some(p => l < p.r + gap && r + gap > p.l && t < p.b + gap && b + gap > p.t);
+    };
+    const near = (c, min, max) => {
+      const out = [];
+      for (let d = 0; c - d >= min || c + d <= max; d += step) {
+        if (c - d >= min) out.push(Math.round(c - d));
+        if (d && c + d <= max) out.push(Math.round(c + d));
+      }
+      return out;
+    };
+    const out = [];
+    const put = (at, icon, label, l, t) => {
+      placed.push({ l, t, r: l + w, b: t + h });
+      out.push({ at, icon, label, box: { l, t, r: l + w, b: t + h },
+        style: `left:${l}px;top:${t}px;width:${w}px;height:${h}px` });
+    };
+    below: for (let t = hi - h; t >= lo; t -= step)
+      for (const l of near((W - w) / 2, pad, W - pad - w))
+        if (clear(l, t)) { put('below', 'ph-square-split-vertical', 'Dock below', l, t); break below; }
+    if (W >= 640) {
+      const l = W - pad - w;
+      for (const t of near(Math.round((lo + hi - h) / 2), lo, hi - h))
+        if (clear(l, t)) { put('side', 'ph-square-split-horizontal', 'Dock beside', l, t); break; }
+    }
+    return out;
   },
   dragIsView(dt){ return Array.from(dt?.types || []).includes(this.VIEW_DRAG); },
   viewDragStart(e, key){
@@ -11042,7 +11086,7 @@ function app(){ searchViewRedirect(); return {
     dt.setData('text/uri-list', href);
     dt.setData('text/plain', href);
     dt.effectAllowed = 'copyLink';
-    this.measureFabKeep();
+    this.measureDropRoom();
     // A tick late: a page that changes under the pointer inside dragstart can
     // cancel the drag in Chromium.
     this._ownViewDrag = true;

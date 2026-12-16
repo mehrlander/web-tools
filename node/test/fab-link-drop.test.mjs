@@ -77,7 +77,7 @@ test('the launcher raises three drop ears that light under the pointer', async (
   const shown = (el) => !!el && el.style.display !== 'none';
   const hint = () => host.querySelector('[data-fab-drop-hint]');
   try {
-    assert.equal(host.querySelector('[data-fab-wrap]').getAttribute('data-drop-reach'), '166', 'the wrapper declares the ears\' reach for the dock bands');
+    assert.equal(host.querySelector('[data-fab-wrap]').getAttribute('data-drop-reach'), '166', 'the wrapper declares the ears\' reach');
     announce(true);
     await until(() => launcher().getAttribute('data-fab-drop') === 'info');
     assert.equal(launcher().getAttribute('data-fab-drop'), 'info', 'the disc opens the reception card');
@@ -505,9 +505,12 @@ test('off the app, a drop on an ear is taken by the launcher; in the app it stan
 });
 
 // THE OPEN FLOOR PANEL IS A DROP TARGET (question 6 (B)): while a link drag
-// is in flight it lights and carries data-fab-drop 'info', as the disc does,
-// so the app's fabDropChoice takes a drop there; off the app the launcher
-// takes it itself and opens the reception card. Shut, it is no target.
+// is in flight it carries data-fab-drop 'info', as the disc does, so the
+// app's fabDropChoice takes a drop there; off the app the launcher takes it
+// itself and opens the reception card. Its drop face (a border, a tint and a
+// label over the panel) is lit, and turns 'over' with the pointer on the
+// panel (the owner, 2026-12-16: "Should maybe be clearer"). Shut, the panel
+// itself is no target; the floor box stands in (next test).
 test('the open floor panel is a lit link drop target, and off the app takes the drop as the disc does', async () => {
   const { host, c } = await mountOff();
   const panel = () => host.querySelector('[data-fab-bottom]');
@@ -522,10 +525,23 @@ test('the open floor panel is a lit link drop target, and off the app takes the 
     doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
     await tick(2);
     assert.equal(panel().getAttribute('data-fab-drop'), 'info', 'the open panel carries the disc\'s choice');
-    assert.match(panel().className, /ring-\[var\(--color-info\)\]/, 'and lights with the disc\'s info ring');
+    const face = () => host.querySelector('[data-fab-floor-face]');
+    await until(() => face().style.display !== 'none');
+    assert.equal(face().getAttribute('data-state'), 'lit', 'its drop face shows, available');
+    assert.match(face().className, /border-dashed/);
+    assert.match(face().textContent, /Drop to see what this link is/, 'the face says what a drop does');
+    assert.match(face().className, /pointer-events-none/, 'the face takes no events: the panel under it does');
+    assert.equal(host.querySelector('[data-fab-floor-box]').style.display, 'none', 'no floor box while the panel is open');
     const over = linkDrag('dragover', 'https://example.com/a');
     panel().querySelector('[data-fab-floor-page="new"]').dispatchEvent(over);
     assert.equal(over.defaultPrevented, true, 'the panel accepts the drag, so the browser delivers a drop');
+    await until(() => face().getAttribute('data-state') === 'over');
+    assert.match(face().className, /border-solid/, 'with the pointer over the panel the face is stronger');
+    const away = new window.Event('dragleave', { bubbles: true });
+    Object.defineProperty(away, 'relatedTarget', { value: doc.body });
+    panel().dispatchEvent(away);
+    await until(() => face().getAttribute('data-state') === 'lit');
+    panel().querySelector('[data-fab-floor-page="new"]').dispatchEvent(linkDrag('dragover', 'https://example.com/a'));
     const drop = linkDrag('drop', 'https://example.com/a');
     panel().querySelector('[data-fab-floor-page="new"]').dispatchEvent(drop);
     assert.equal(drop.defaultPrevented, true, 'off the app, the launcher takes the drop');
@@ -535,5 +551,67 @@ test('the open floor panel is a lit link drop target, and off the app takes the 
     assert.equal(host.querySelector('[data-fab-drop-title]').textContent, 'example.com', 'the card names the page, not the link');
     assert.equal(panel().getAttribute('data-fab-drop'), null, 'the drag over, the panel is no target');
     c.dropCardClose();
+  } finally { host.remove(); await tick(2); }
+});
+
+// THE FLOOR BOX (the owner, 2026-12-16: "even if the floor panel is closed we
+// should have the option to stage it there show up as glowing box just above
+// it"): with the panel shut, a link drag raises a box above the footer that
+// carries the disc's choice, 'info', and a drop on it opens the panel on the
+// reception card, as a drop on the open panel does. Off the app the launcher
+// takes that drop itself (_recvChoice).
+test('the shut floor panel raises a floor box that takes a drop as the open panel does', async () => {
+  const { host, c } = await mountOff();
+  const box = () => host.querySelector('[data-fab-floor-box]');
+  try {
+    assert.equal(box().style.display, 'none', 'no box at rest');
+    assert.equal(box().getAttribute('data-fab-drop'), null);
+    doc.body.dispatchEvent(linkDrag('dragover', 'https://example.com/b'));
+    await until(() => box().style.display !== 'none');
+    assert.equal(box().getAttribute('data-fab-drop'), 'info', 'the box carries the disc\'s choice');
+    assert.equal(box().getAttribute('data-state'), 'lit');
+    assert.match(box().textContent, /floor panel/, 'it says where a drop goes');
+    const over = linkDrag('dragover', 'https://example.com/b');
+    box().dispatchEvent(over);
+    assert.equal(over.defaultPrevented, true, 'the box accepts the drag');
+    await until(() => box().getAttribute('data-state') === 'over');
+    assert.match(box().className, /bg-info/, 'with the pointer over it the box fills');
+    const drop = linkDrag('drop', 'https://example.com/b');
+    box().dispatchEvent(drop);
+    assert.equal(drop.defaultPrevented, true, 'off the app, the launcher takes the drop');
+    await until(() => !!host.querySelector('[data-fab-floor-drop]'));
+    assert.equal(c.bottom, 'stage', 'the panel opens on the reception card');
+    assert.equal(c.floorOver, false, 'the drag over, nothing is lit');
+    await until(() => box().style.display === 'none');
+    c.dropCardClose();
+  } finally { host.remove(); await tick(2); }
+});
+
+// THE WHEEL'S KEEP (fab.js, dropKeeps and dropKeep): a box for the disc and
+// one for each ear as when lit, and the invisible hit area between the ears
+// clipped to their bounding box, so with the ears above the disc it takes
+// nothing below the disc (the open floor panel's top, the dock pads).
+test('the wheel\'s keep boxes its disc and ears, and the hit area is clipped to them', async () => {
+  const host = doc.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
+  doc.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  const d = Alpine.$data(host.querySelector('[data-fab-wrap]'));
+  try {
+    d.linkDrop = true;
+    d.dropShift = { dx: 0, dy: 0 };
+    await tick(2);
+    assert.equal(d.dropCentred, true);
+    const ks = d.dropKeeps;
+    assert.equal(ks.length, 4, 'the disc and three ears');
+    assert.deepEqual({ ...ks[0] }, { l: -31, t: -31, r: 31, b: 31 }, 'the disc, 56px grown 10%');
+    for (const k of ks.slice(1)) assert.equal(k.r - k.l, 88, 'an ear, 80px grown 10%');
+    assert.ok(ks.slice(1).every(k => k.b < 0), 'centred, every ear stands above the disc\'s centre');
+    const k = d.dropKeep;
+    assert.equal(k.b, 43, 'the keep ends 12px below the lit disc');
+    const st = d.dropBackdropStyle;
+    const r = -parseInt(st.left, 10);
+    assert.equal(st.clipPath, `inset(${r + k.t}px ${r - k.r}px ${r - k.b}px ${r + k.l}px)`);
   } finally { host.remove(); await tick(2); }
 });

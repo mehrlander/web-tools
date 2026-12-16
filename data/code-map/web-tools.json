@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11913,
-   "bytes": 714822,
+   "lines": 11957,
+   "bytes": 717488,
    "tests": 101,
    "reads": [
     "docs/README.md",
@@ -262,8 +262,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15713,
-   "bytes": 999022,
+   "lines": 15782,
+   "bytes": 1004154,
    "tests": 56,
    "reads": [
     "docs/app-routes.csv",
