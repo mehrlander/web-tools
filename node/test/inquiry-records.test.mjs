@@ -126,9 +126,11 @@ test('workthreads() reads sessions/workthreads/current.json as Threads rows, new
     { id: 'wt-b', title: 'New', state: 'waiting', last_activity: '2026-12-16T10:00:00Z', next: 'Owner merges.', waits_on: 'owner',
       waiting: 'a merge', inquiries: ['workthreads-15tb14'], prs: [], milestones: [{ title: 'm', events: ['e'] }] },
     { id: 'wt-c' },
+    { id: 'wt-d', title: 'Sessions only', last_activity: '2026-11-01T00:00:00Z', sessions: ['bbbb2222', 'aaaa1111'] },
   ] };
   const rows = R.workthreads(doc);
-  assert.deepEqual(rows.map((r) => r.id), ['wt-b', 'wt-a'], 'a row without a title is left out');
+  assert.deepEqual(rows.map((r) => r.id), ['wt-b', 'wt-a', 'wt-d'], 'a row without a title is left out');
+  assert.equal(rows[2].href, 'pages/session.html#id=bbbb2222', 'no record or pull request: the latest session');
   assert.equal(rows[0].href, 'pages/inquiry.html#id=workthreads-15tb14');
   assert.equal(rows[0].milestones, 1);
   assert.equal(rows[0].waitsOn, 'owner');

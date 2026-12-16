@@ -1360,8 +1360,8 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 512,
-   "bytes": 29973,
+   "lines": 514,
+   "bytes": 30169,
    "tests": 8,
    "reads": [
     "sessions/workthreads/current.json"
