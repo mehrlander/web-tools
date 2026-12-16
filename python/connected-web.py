@@ -73,8 +73,8 @@ class Estate:
         self.repos = repos                      # name -> checkout path
         self.files, self.folders = {}, {}
         for r, p in repos.items():
-            out = subprocess.run(['git', '-C', p, 'ls-files'], capture_output=True, text=True, check=True).stdout
-            fs = set(x for x in out.split('\n') if x)
+            out = subprocess.run(['git', '-C', p, 'ls-files', '-z'], capture_output=True, text=True, check=True).stdout
+            fs = set(x for x in out.split('\0') if x)
             self.files[r] = fs
             dirs = set()
             for f in fs:
