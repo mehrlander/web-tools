@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10677164,
-   "gz": 3107592,
+   "raw": 10677359,
+   "gz": 3107666,
    "files": 214,
-   "cached": 10629506,
+   "cached": 10629701,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 11918449,
-   "gz": 3501103,
+   "raw": 11918644,
+   "gz": 3501180,
    "files": 256,
-   "cached": 11870041,
+   "cached": 11870236,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3550349,
-    "gz": 1144234,
+    "raw": 3550544,
+    "gz": 1144318,
     "files": 89
    }
   },
@@ -402,8 +402,8 @@
    "tests": 102,
    "boot": "loader",
    "reach": {
-    "raw": 3487740,
-    "gz": 1123527,
+    "raw": 3487935,
+    "gz": 1123611,
     "files": 83
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5395280,
-    "gz": 1731595,
+    "raw": 5395475,
+    "gz": 1731679,
     "files": 122
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15522,
-   "bytes": 981328,
+   "lines": 15523,
+   "bytes": 981404,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1003699,
-     "gz": 275326
+     "raw": 1003776,
+     "gz": 275363
     },
     "lib": {
-     "raw": 1003699,
-     "gz": 275326
+     "raw": 1003776,
+     "gz": 275363
     }
    },
    "reads": [
@@ -2646,17 +2646,17 @@
    "path": "lib/kits/authored-tip.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 58,
-   "bytes": 3234,
+   "lines": 59,
+   "bytes": 3351,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 3352,
-     "gz": 1616
+     "raw": 3470,
+     "gz": 1663
     },
     "lib": {
-     "raw": 3352,
-     "gz": 1616
+     "raw": 3470,
+     "gz": 1663
     }
    }
   },
@@ -14495,8 +14495,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10622110,
-    "gz": 3206638,
+    "raw": 10622305,
+    "gz": 3206722,
     "files": 213
    }
   },
