@@ -1,0 +1,76 @@
+// The floor tabs that live in files of their own (lib/alpineComponents/fab.js,
+// FLOOR_PARTS; Code program, 2026-12-16, the owner's go-ahead: "Go ahead").
+// The panel draws a FLOOR_PARTS tab's page box at once and mounts the tab's
+// component in it only once the tab is shown and its file has registered;
+// a page whose loader cannot fetch the file says so in the box.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { repoRoot } from '../repo-root.mjs';
+import { floorPartFiles } from '../build/floor-anatomy.mjs';
+import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
+
+const FAB = readFileSync(path.join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
+const PARTS = floorPartFiles(FAB);
+
+const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+const Alpine = await startAlpine(window, [
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
+  'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', ...PARTS,
+]);
+
+const mount = async () => {
+  const host = window.document.createElement('div');
+  host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="pages/index.html"></div>';
+  window.document.body.appendChild(host);
+  Alpine.initTree(host);
+  await tick(3);
+  return { host, d: Alpine.$data(host.firstElementChild) };
+};
+
+test('every FLOOR_PARTS file is a flat component that registers its tab', () => {
+  assert.ok(PARTS.length, 'FLOOR_PARTS names no file');
+  for (const f of PARTS) {
+    assert.match(f, /^lib\/alpineComponents\/floor-[\w-]+\.js$/, f + ' sits flat in lib/alpineComponents/ as floor-<tab>.js');
+    const key = f.match(/floor-([\w-]+)\.js$/)[1];
+    const src = readFileSync(path.join(repoRoot, f), 'utf8');
+    assert.match(src, new RegExp(`window\\.__floorParts[^\\n]*\\.${key} = true`), f + ' sets window.__floorParts.' + key);
+    assert.ok(window.__floorParts[key], f + ' registered itself in the test window');
+  }
+});
+
+test('a FLOOR_PARTS tab mounts on first show, not before', async () => {
+  const { host, d } = await mount();
+  try {
+    window.Matters = { list: async () => [{ id: 'm1', title: 'T', why: 'Why one', status: 'open', drafted: true, updated: '2026-12-15', releases: [{ edits: [1, 2] }] }],
+                       href: () => '#docs', page: () => '#page' };
+    d._savedToken = () => 'token';
+    d.openFloor('new'); await tick(3);
+    const box = host.querySelector('[data-fab-floor-page="matters"]');
+    assert.ok(box, 'the page box is on the track while another tab shows');
+    assert.equal(box.querySelector('[data-fab-floor-part="matters"]'), null, 'not mounted before the tab is shown');
+    d.openFloor('matters'); await tick(4); await new Promise(r => setTimeout(r, 20)); await tick(2);
+    const part = box.querySelector('[data-fab-floor-part="matters"]');
+    assert.ok(part, 'mounted once shown');
+    await tick(3);
+    assert.deepEqual([...part.querySelectorAll('[data-fab-matter]')].map(e => e.dataset.fabMatter), ['m1'], 'the part read and drew its rows');
+    assert.ok(part.querySelector('[data-fab-matter-drafted]'), 'its markup came with it');
+    d.openFloor('new'); await tick(2);
+    assert.ok(box.querySelector('[data-fab-floor-part="matters"]'), 'stays mounted once shown');
+  } finally { delete window.Matters; host.remove(); await tick(2); }
+});
+
+test('a page that cannot load the file says so in the box', async () => {
+  const { host, d } = await mount();
+  const was = window.__floorParts.matters;
+  try {
+    delete window.__floorParts.matters;
+    d.openFloor('matters'); await tick(4);
+    const box = host.querySelector('[data-fab-floor-page="matters"]');
+    assert.equal(box.querySelector('[data-fab-floor-part="matters"]'), null);
+    assert.match(box.querySelector('[data-fab-floor-part-loading]').textContent, /could not be loaded/);
+  } finally { window.__floorParts.matters = was; host.remove(); await tick(2); }
+});

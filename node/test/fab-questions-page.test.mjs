@@ -15,7 +15,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-questions.js',
 ]);
 
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
@@ -47,6 +47,9 @@ const mount = async () => {
   await tick(3);
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
+// The tab's own state lives in its component (floor-questions.js), mounted
+// in the page box once the tab is shown.
+const tab = (host) => { const el = host.querySelector('[data-fab-floor-part="questions"]'); return el ? Alpine.$data(el) : {}; };
 
 test('the Questions page draws one row per question, its sessions as emoji flair', async () => {
   const { host, d } = await mount();
@@ -59,7 +62,7 @@ test('the Questions page draws one row per question, its sessions as emoji flair
     window.Lists.read = async (reg, path) => { reads++; assert.equal(path, 'lists/questions.json'); return { header: {}, items: ITEMS }; };
     d.openFloor('questions');
     await tick(3); await new Promise(r => setTimeout(r, 30));
-    assert.equal(reads, 1, 'read on opening: ' + d.floorQuestionsError);
+    assert.equal(reads, 1, 'read on opening: ' + tab(host).floorQuestionsError);
     assert.ok(window.FabParts.floorViews.some(v => v.key === 'questions' && v.label === 'Questions'), 'a floor view');
     const page = host.querySelector('[data-fab-floor-page="questions"]');
     const rows = [...page.querySelectorAll('[data-fab-question]')];

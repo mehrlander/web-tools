@@ -995,11 +995,18 @@
         if (!rows || !rows.length) return;
         await gh.load('kits/swipe-deck.js');
         const at = Math.min(Math.max(0, start), rows.length - 1);
-        window.swipeDeck.open({
+        // The header names the slide's variant, its author over its purpose,
+        // and follows the reader from slide to slide
+        // (owner, 2026-12-16: "Proper use of swipe deck would put the name in
+        // the header. Not static header.").
+        const sub = i => rows[i].purpose || label || this.variantScope();
+        // Declared first: the deck can report its first slide before open returns.
+        let deck = null;
+        deck = window.swipeDeck.open({
           count: rows.length,
           start: at,
-          title: 'Variants',
-          subtitle: label || this.variantScope(),
+          title: rows[at].author || 'Variants',
+          subtitle: sub(at),
           icon: 'ph-flask',
           innerClass: 'w-full min-w-0 mx-auto',
           index: i => ({ title: this.variantPreview(rows[i].from?.text, 70),
@@ -1010,7 +1017,11 @@
             slide.append(doc, this.variantFoot(rows[i]));
             this.renderPair(doc, rows[i]);
           },
-          onSlide: i => this.syncDeckAddress('variants', i),
+          onSlide: i => {
+            deck?.setTitle(rows[i].author || 'Variants');
+            deck?.setSubtitle(sub(i));
+            this.syncDeckAddress('variants', i);
+          },
           onClose: () => this.syncDeckAddress(''),
         });
         this.syncDeckAddress('variants', at);
