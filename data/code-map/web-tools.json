@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11937,
-   "bytes": 718215,
+   "lines": 11943,
+   "bytes": 718660,
    "tests": 99,
    "reads": [
     "docs/README.md",
@@ -246,8 +246,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 12519,
-   "bytes": 802227,
+   "lines": 12496,
+   "bytes": 799986,
    "tests": 48,
    "reads": [
     "docs/assistant-branches.csv",
@@ -320,8 +320,8 @@
    "path": "lib/alpineComponents/here-view.js",
    "layer": "component",
    "family": "alpineComponents/here-view",
-   "lines": 933,
-   "bytes": 53358,
+   "lines": 955,
+   "bytes": 54928,
    "tests": 1
   },
   {
@@ -6142,11 +6142,6 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/state-view.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/tasks.js",
    "kind": "mounts"
   },
@@ -6604,6 +6599,11 @@
    "from": "lib/alpineComponents/held-doc.js",
    "to": "lib/kits/title-tip.js",
    "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/here-view.js",
+   "to": "lib/alpineComponents/state-view.js",
+   "kind": "mounts"
   },
   {
    "from": "lib/alpineComponents/here-view.js",
