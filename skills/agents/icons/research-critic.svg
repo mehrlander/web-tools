@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.5 1.75 29 29" role="img" aria-label="research-critic agent">
+  <title>research-critic agent</title>
+  <desc>A laboratory flask with a check mark cut out of it, for the critic that checks a test's plan and write-up against the research method. Drawn on the project icons' box and rules (home's projects/*/icon.svg): solid ink in one colour, no strokes, and every gap at least 2.5 units.</desc>
+  <g fill="#c026d3">
+    <path fill-rule="evenodd" d="M12 3 L20 3 L20 5.5 L18.5 5.5 L18.5 11 L29 29 L3 29 L13.5 11 L13.5 5.5 L12 5.5 Z M11.5 22.3 L13.3 20.5 L15.5 22.7 L19.2 19 L21 20.8 L15.5 26.3 Z"/>
+  </g>
+</svg>

@@ -93,6 +93,7 @@
         "./agents/house-style-critic.md",
         "./agents/peeves-critic.md",
         "./agents/docent-critic.md",
+        "./agents/research-critic.md",
         "./agents/owner-proxy.md",
         "./agents/conservator.md",
         "./agents/radical-editor.md",
