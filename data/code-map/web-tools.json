@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10631895,
-   "gz": 3093907,
+   "raw": 10634413,
+   "gz": 3094849,
    "files": 207,
-   "cached": 10584602,
+   "cached": 10587120,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 11873180,
-   "gz": 3487638,
+   "raw": 11875698,
+   "gz": 3488499,
    "files": 249,
-   "cached": 11825137,
+   "cached": 11827655,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3544883,
-    "gz": 1137546,
+    "raw": 3547401,
+    "gz": 1138441,
     "files": 85
    }
   },
@@ -402,8 +402,8 @@
    "tests": 101,
    "boot": "loader",
    "reach": {
-    "raw": 3482274,
-    "gz": 1116839,
+    "raw": 3484792,
+    "gz": 1117734,
     "files": 79
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5389357,
-    "gz": 1724795,
+    "raw": 5391875,
+    "gz": 1725690,
     "files": 118
    },
    "routes": [
@@ -1376,17 +1376,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15910,
-   "bytes": 1015132,
+   "lines": 15955,
+   "bytes": 1017604,
    "tests": 56,
    "bundle": {
     "app": {
-     "raw": 1038448,
-     "gz": 282521
+     "raw": 1040966,
+     "gz": 283416
     },
     "lib": {
-     "raw": 1038448,
-     "gz": 282521
+     "raw": 1040966,
+     "gz": 283416
     }
    },
    "reads": [
@@ -14219,8 +14219,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10577206,
-    "gz": 3186915,
+    "raw": 10579724,
+    "gz": 3187810,
     "files": 206
    }
   },
