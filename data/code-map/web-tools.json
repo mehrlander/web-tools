@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10689788,
-   "gz": 3111869,
-   "files": 211,
-   "cached": 10642308,
+   "raw": 10704796,
+   "gz": 3116087,
+   "files": 212,
+   "cached": 10657258,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 11931073,
-   "gz": 3505308,
-   "files": 253,
-   "cached": 11882843,
+   "raw": 11946081,
+   "gz": 3509559,
+   "files": 254,
+   "cached": 11897793,
    "label": "The whole library's pre-build"
   }
  ],
@@ -71,7 +71,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 12026,
-   "bytes": 720767,
+   "bytes": 720777,
    "tests": 102,
    "reads": [
     "docs/README.md",
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3559119,
-    "gz": 1144964,
+    "raw": 3559314,
+    "gz": 1145048,
     "files": 87
    }
   },
@@ -402,8 +402,8 @@
    "tests": 102,
    "boot": "loader",
    "reach": {
-    "raw": 3496510,
-    "gz": 1124257,
+    "raw": 3496705,
+    "gz": 1124341,
     "files": 81
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5404050,
-    "gz": 1732325,
+    "raw": 5404245,
+    "gz": 1732409,
     "files": 120
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15776,
-   "bytes": 1002674,
+   "lines": 15777,
+   "bytes": 1002750,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1025657,
-     "gz": 280043
+     "raw": 1025734,
+     "gz": 280080
     },
     "lib": {
-     "raw": 1025657,
-     "gz": 280043
+     "raw": 1025734,
+     "gz": 280080
     }
    },
    "reads": [
@@ -1649,6 +1649,27 @@
    ]
   },
   {
+   "path": "lib/alpineComponents/lenovo-map.js",
+   "layer": "component",
+   "family": "alpineComponents/lenovo-map",
+   "lines": 191,
+   "bytes": 12914,
+   "tests": 0,
+   "bundle": {
+    "app": {
+     "raw": 13375,
+     "gz": 4478
+    },
+    "lib": {
+     "raw": 13375,
+     "gz": 4478
+    }
+   },
+   "reads": [
+    "docs/machines.md"
+   ]
+  },
+  {
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
@@ -1738,17 +1759,17 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19534,
-   "bytes": 1348371,
+   "lines": 19552,
+   "bytes": 1349725,
    "tests": 34,
    "bundle": {
     "app": {
-     "raw": 1383902,
-     "gz": 358826
+     "raw": 1385282,
+     "gz": 359135
     },
     "lib": {
-     "raw": 1383902,
-     "gz": 358826
+     "raw": 1385282,
+     "gz": 359135
     }
    },
    "reads": [
@@ -1844,6 +1865,9 @@
     "environment/account-skills.csv",
     "environment/context-sources.csv",
     "lists/peeves.json",
+    "programs/background/README.md",
+    "programs/background/gemini-edges.csv",
+    "programs/background/gemini-jobs.csv",
     "research/2026-11-22-doc-catalog-codes/catalog-view.json",
     "research/2026-11-22-doc-catalog-codes/first-desks.csv",
     "research/2026-11-22-doc-catalog-codes/group-files.json",
@@ -2584,17 +2608,17 @@
    "path": "lib/kits/authored-tip.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 58,
-   "bytes": 3234,
+   "lines": 59,
+   "bytes": 3351,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 3352,
-     "gz": 1616
+     "raw": 3470,
+     "gz": 1663
     },
     "lib": {
-     "raw": 3352,
-     "gz": 1616
+     "raw": 3470,
+     "gz": 1663
     }
    }
   },
@@ -6938,7 +6962,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 123,
-   "bytes": 5515,
+   "bytes": 5550,
    "tests": 1,
    "invocation": "argv"
   },
@@ -7809,6 +7833,16 @@
     "lib/alpineComponents/inquiry-brief.js"
    ],
    "head": "lib/alpineComponents/inquiry-brief.js"
+  },
+  {
+   "key": "alpineComponents/lenovo-map",
+   "title": "lenovo-map",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/lenovo-map.js"
+   ],
+   "head": "lib/alpineComponents/lenovo-map.js"
   },
   {
    "key": "alpineComponents/lists-view",
@@ -10256,6 +10290,21 @@
    "kind": "loads"
   },
   {
+   "from": "lib/alpineComponents/lenovo-map.js",
+   "to": "lib/alpineComponents/program.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/lenovo-map.js",
+   "to": "lib/kits/csv.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/lenovo-map.js",
+   "to": "lib/kits/diagram.js",
+   "kind": "loads"
+  },
+  {
    "from": "lib/alpineComponents/lists-view.js",
    "to": "lib/alpineComponents/path-picker.js",
    "kind": "mounts"
@@ -10343,6 +10392,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/floor-anatomy.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/lenovo-map.js",
    "kind": "mounts"
   },
   {
@@ -14368,9 +14422,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10634912,
-    "gz": 3207280,
-    "files": 210
+    "raw": 10649862,
+    "gz": 3212151,
+    "files": 211
    }
   },
   {
@@ -14546,9 +14600,9 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 2598295,
-    "gz": 770378,
-    "files": 47
+    "raw": 4599297,
+    "gz": 1392392,
+    "files": 88
    }
   },
   {

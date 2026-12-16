@@ -351,9 +351,11 @@ test('the two sub-tab encodings, counted', () => {
   // 80 to 81 on 2026-12-16: Map › Reach › Estate, the Repos grid, which left
   // the header (?view=repos opens it; inquiry estate-split-qo2am1).
   // 81 to 84: Graph, Links and Coverage in Map.
-  // 84 to 85 on 2026-12-16: Sessions › Topics, every session's topics by area
+  // 84 to 85 on 2026-12-16: Map › Harness › Lenovo, the Background
+  // program's Gemini jobs figure and where the laptop's material is kept.
+  // 85 to 86 on 2026-12-16: Sessions › Topics, every session's topics by area
   // and month with their threads (inquiry topics-view-b7jhda).
-  assert.equal(params, 85, 'sub-tabs addressed as ?view=<parent>&tab=');
+  assert.equal(params, 86, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
