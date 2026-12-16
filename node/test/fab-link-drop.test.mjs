@@ -258,19 +258,24 @@ test('a framed page answers the launcher by postMessage and receives the drop', 
   } finally { host.remove(); }
 });
 
-// The reception card (question 1 (B), 2 (A), 3 (A), 6 (B)): a drop on the
-// disc opens it in the floor panel with what the address says, one primary
-// button named for what it does for that kind of link, the other choices
-// under the ⋯ menu, and the lookup line only when a lookup has something to
-// say; putting it away returns the panel to what it showed.
+// The reception card (questions 1 (B), 2 (A), 3 (A), 6 (B), and the owner's
+// 2026-12-15 22:07Z review): a drop on the disc opens it in the floor panel
+// about the thing the link names, its referent, not the link. The card's body
+// is one link that opens the referent; the other choices are icons on a muted
+// provenance line, with no ⋯ menu; the lookup line speaks only when the
+// lookup could not answer; putting it away returns the panel to what it showed.
 const cardParts = (card) => ({
   primary: card.querySelector('[data-fab-drop-primary]'),
-  menu: [...card.querySelectorAll('[data-fab-drop-menu] li a')].map(a => a.getAttribute('data-fab-drop-do') || 'link:' + a.getAttribute('href')),
-  menuLabels: [...card.querySelectorAll('[data-fab-drop-menu] li a')].map(a => a.textContent.trim()),
+  icons: [...card.querySelectorAll('[data-fab-drop-choices] a')].map(a => a.getAttribute('data-fab-drop-do') || 'link:' + a.getAttribute('href')),
+  iconLabels: [...card.querySelectorAll('[data-fab-drop-choices] a')].map(a => a.getAttribute('aria-label')),
+  noun: card.querySelector('[data-fab-drop-noun]').textContent,
+  title: card.querySelector('[data-fab-drop-title]').textContent,
   lookupShown: card.querySelector('[data-fab-drop-lookup]').style.display !== 'none',
-  rows: [...card.querySelectorAll('[data-fab-drop-rows] > div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
+  chips: [...card.querySelectorAll('[data-fab-drop-chips] .badge')].map(b => b.textContent.trim()),
 });
-test('a drop on the disc opens the reception card on the floor panel\'s Stage page', async () => {
+const pullReading = { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12', opens: '/web-tools/app/?app=x',
+  where: 'Branch page, mehrlander/web-tools pull request #12', view: 'Branch page' };
+test('a drop on the disc opens a card about what the link names, on the floor panel\'s Stage page', async () => {
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
   doc.body.appendChild(host);
@@ -282,53 +287,60 @@ test('a drop on the disc opens the reception card on the floor panel\'s Stage pa
   try {
     const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
     c.dropExtras = [{ id: 'pin', label: 'Pin to the board', icon: 'ph-push-pin' }];
-    c.receiveDrop({ uri: 'https://github.com/mehrlander/web-tools/pull/12', text: '',
-      reading: { kind: 'pull request', repo: 'mehrlander/web-tools', pr: '12', opens: '/web-tools/app/?app=x',
-        where: 'Branch page, mehrlander/web-tools pull request #12', view: 'Branch page' } });
+    let answer;
+    c.receiveDrop({ uri: 'https://github.com/mehrlander/web-tools/pull/12', text: '', reading: pullReading,
+      referent: new Promise(r => { answer = r; }) });
     await until(() => !!card());
     assert.equal(c.bottom, 'stage');
     assert.ok(card().closest('[data-fab-floor-page="stage"]'), 'the card leads the Stage page');
-    assert.equal(card().querySelector('[data-fab-drop-kind]').textContent, 'Pull request link');
-    assert.equal(card().querySelector('[data-fab-drop-kind]').getAttribute('data-kind'), 'pull request');
-    assert.equal(card().querySelector('[data-fab-drop-uri]').textContent, 'https://github.com/mehrlander/web-tools/pull/12');
-    await until(() => !cardParts(card()).lookupShown);
+    assert.equal(card().getAttribute('data-kind'), 'pull request');
+    assert.doesNotMatch(card().textContent, /Pull request link|Web Tools app link|Open here/, 'no talk of the link, and no Open here button');
+    assert.equal(card().querySelector('[data-fab-drop-uri]').textContent, 'github.com/mehrlander/web-tools/pull/12', 'the dropped link, quietly');
+    assert.equal(card().querySelector('[data-fab-drop-busy]').style.display, '', 'a spinner while the referent is read');
+    answer({ noun: 'Pull request', icon: 'ph-git-merge', img: '', title: 'Drop card shows the referent', sub: 'web-tools#12 · claude/x',
+      note: '', preview: '', state: { label: 'Merged', tone: 'secondary' }, chips: [] });
+    await until(() => cardParts(card()).title === 'Drop card shows the referent');
     let p = cardParts(card());
+    assert.equal(p.noun, 'Pull request');
+    assert.equal(card().querySelector('[data-fab-drop-state]').textContent, 'Merged');
+    await until(() => card().querySelector('[data-fab-drop-busy]').style.display === 'none');
     assert.equal(p.lookupShown, false, 'no lookup for a pull request: the line says nothing');
-    assert.doesNotMatch(card().textContent, /nothing to look up/, 'the old explanatory sentence is gone');
-    assert.deepEqual(p.rows, [['Repository', 'mehrlander/web-tools'], ['Pull request', '#12'], ['Opens', 'Branch page, mehrlander/web-tools pull request #12']]);
-    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'go');
-    assert.equal(p.primary.textContent.trim(), 'Open branch page', 'the primary is named for where go goes');
-    assert.deepEqual(p.menu, ['stage', 'open']);
-    assert.deepEqual(p.menuLabels, ['Stage', 'Open on GitHub']);
-    assert.ok(card().querySelector('[data-fab-drop-more] .ph-dots-three'), 'the menu opens from a ⋯ button');
+    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'go', 'a tap on the card opens it in the app');
+    assert.match(p.primary.getAttribute('data-title-tip'), /Branch page/);
+    assert.equal(card().querySelector('[data-fab-drop-more], [data-fab-drop-menu], .ph-dots-three'), null, 'no ⋯ menu');
+    assert.deepEqual(p.icons, ['stage', 'link:https://github.com/mehrlander/web-tools/pull/12']);
+    assert.deepEqual(p.iconLabels, ['Stage', 'Open on GitHub']);
     assert.deepEqual([...card().querySelectorAll('[data-fab-drop-choices] > button[data-fab-drop-do^="page:"]')].map(b => b.getAttribute('data-fab-drop-do')), ['page:pin'], 'a page\'s own button stays beside them');
-    card().querySelector('[data-fab-drop-menu] [data-fab-drop-do="stage"]').click();
+    card().querySelector('[data-fab-drop-choices] [data-fab-drop-do="stage"]').click();
     await until(() => taken.length === 1);
     assert.deepEqual(taken, [['https://github.com/mehrlander/web-tools/pull/12', 'stage']]);
     assert.equal(c.dropCard, null);
     assert.equal(c.bottom, 'stage', 'the panel stays on the Stage page');
 
-    c.receiveDrop({ uri: 'https://mehrlander.github.io/web-tools/app/?view=program&program=content',
-      reading: { kind: 'app address', opens: '/web-tools/app/?view=program&program=content', where: 'Program view, Content', view: 'Program' } });
-    await until(() => !!card() && !!cardParts(card()).primary);
+    c.receiveDrop({ uri: 'https://mehrlander.github.io/web-tools/app/?view=docs#look=261215-dl2a00',
+      reading: { kind: 'app address', opens: '/web-tools/app/?view=docs#look=261215-dl2a00', where: 'Context view', view: 'Context' },
+      referent: { noun: 'Walkthrough', icon: 'ph-footprints', img: '', title: 'Held documentation edits grouped by matter', sub: '4 steps · Opens Context view',
+        note: 'Each group opens on its matter\'s why.', preview: '', state: null, chips: [{ icon: 'ph-books', label: 'Context view' }] } });
+    await until(() => !!card() && cardParts(card()).noun === 'Walkthrough');
     p = cardParts(card());
-    assert.equal(p.primary.textContent.trim(), 'Open here', 'an app link opens here');
+    assert.equal(p.title, 'Held documentation edits grouped by matter');
+    assert.equal(card().querySelector('[data-fab-drop-note]').textContent, 'Each group opens on its matter\'s why.');
+    assert.deepEqual(p.chips, ['Context view']);
     assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'go');
-    assert.deepEqual(p.menu, ['stage'], 'no separate Open: it reaches the same address');
-    assert.deepEqual(p.rows, [['Opens', 'Program view, Content']], 'the destination in words, not the path');
+    assert.deepEqual(p.icons, ['stage'], 'a new tab would reach the same address, so only Stage');
     p.primary.click();
     await until(() => taken.length === 2);
-    assert.deepEqual(taken[1], ['https://mehrlander.github.io/web-tools/app/?view=program&program=content', 'go']);
+    assert.deepEqual(taken[1], ['https://mehrlander.github.io/web-tools/app/?view=docs#look=261215-dl2a00', 'go']);
 
     c.openFloor('branches');
     await until(() => c.bottomLast === 'calls');
-    c.receiveDrop({ uri: 'https://example.com/a' });
+    c.receiveDrop({ uri: 'https://example.com/a/b' });
     await until(() => !!card() && !!cardParts(card()).primary);
     p = cardParts(card());
-    assert.deepEqual(p.rows, [], 'an unplaced link has no destination to name');
-    await until(() => card().querySelector('[data-fab-drop-rows]').style.display === 'none');
-    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'stage', 'a link the app does not place stages');
-    assert.deepEqual(p.menuLabels, ['Open the link']);
+    assert.equal(p.title, 'example.com', 'with no referent given, the sketch names the page by its host');
+    assert.equal(p.primary.getAttribute('href'), 'https://example.com/a/b', 'an outside page opens itself, in a new tab');
+    assert.equal(p.primary.getAttribute('target'), '_blank');
+    assert.deepEqual(p.icons, ['stage']);
     card().querySelector('[data-fab-drop-close]').click();
     await until(() => !card());
     assert.equal(c.bottom, 'stage', 'putting the card away leaves the Stage page showing');
@@ -338,48 +350,44 @@ test('a drop on the disc opens the reception card on the floor panel\'s Stage pa
 
 // The card's lookup (the owner, 2026-12-11: "show info about the session right
 // there so we can tell if it worked. Or if it matches session format but
-// doesn't match a session it could show that"): pending while the app looks,
-// then the record and Open deck, or one line and Open on claude.ai.
-test('the reception card shows a session\'s record, or says it has none yet', async () => {
+// doesn't match a session it could show that"): busy while the app looks,
+// then the record drawn as the referent, or one line and claude.ai.
+test('the reception card draws a session\'s record, or says it has none yet', async () => {
   const host = doc.createElement('div');
   host.innerHTML = '<div x-data="fab()" data-repo="mehrlander/web-tools" data-path="app/index.html"></div>';
   doc.body.appendChild(host);
   Alpine.initTree(host);
   await tick(3);
   const card = () => host.querySelector('[data-fab-floor-drop]');
-  const state = () => card()?.querySelector('[data-fab-drop-lookup]')?.getAttribute('data-state');
+  const state = () => Alpine.$data(host.querySelector('[data-fab-wrap]')).dropCard?.lookup?.state;
   try {
     const c = Alpine.$data(host.querySelector('[data-fab-wrap]'));
     let answer;
     c.receiveDrop({ uri: 'https://claude.ai/code/session_01Known', reading: { kind: 'session', opens: 'its deck in Sessions (session_01Known)', where: 'Sessions view, session_01Known', view: 'Sessions' },
       lookup: new Promise(r => { answer = r; }) });
-    await until(() => state() === 'pending');
-    assert.equal(cardParts(card()).lookupShown, true, 'a running lookup says so');
-    assert.equal(card().querySelector('[data-fab-drop-kind]').textContent, 'Claude Code session link');
-    answer({ state: 'found', source: 'the sessions cache', rows: [['Title', 'Search'], ['Record', 'a5dce315']] });
-    await until(() => state() === 'found');
-    assert.match(card().querySelector('[data-fab-drop-lookup]').textContent, /Found in the sessions cache/);
-    assert.deepEqual([...card().querySelectorAll('[data-fab-drop-record] dd')].map(d => d.textContent), ['Search', 'a5dce315']);
+    await until(() => state() === 'pending' && !!card());
+    assert.equal(card().querySelector('[data-fab-drop-busy]').style.display, '', 'a running lookup shows as the spinner');
+    assert.equal(cardParts(card()).lookupShown, false, 'and not as a line');
+    answer({ state: 'found', source: 'the sessions cache', rows: [['Title', 'Search'], ['Record', 'a5dce315'], ['State', 'idle']] });
+    await until(() => state() === 'found' && cardParts(card()).title === 'Search');
+    assert.equal(card().querySelector('[data-fab-drop-state]').textContent, 'idle');
+    assert.match(card().querySelector('[data-fab-drop-sub]').textContent, /a5dce315/);
     let p = cardParts(card());
-    assert.equal(p.primary.textContent.trim(), 'Open deck');
-    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'go');
-    assert.deepEqual(p.menu, ['stage', 'link:https://claude.ai/code/session_01Known'], 'Stage, and the session on claude.ai');
+    assert.equal(p.primary.getAttribute('data-fab-drop-do'), 'go', 'the card opens its deck');
+    assert.deepEqual(p.icons, ['stage', 'link:https://claude.ai/code/session_01Known'], 'Stage, and the session on claude.ai');
     c.receiveDrop({ uri: 'https://claude.ai/code/session_01Unknown', reading: { kind: 'session', opens: 'its deck in Sessions (session_01Unknown)', where: 'Sessions view, session_01Unknown', view: 'Sessions' },
       lookup: { state: 'missing', note: 'No published record yet; records appear when a session stops.', link: 'https://claude.ai/code/session_01Unknown', linkLabel: 'Open on claude.ai' } });
-    await until(() => state() === 'missing');
+    await until(() => state() === 'missing' && cardParts(card()).lookupShown);
     assert.match(card().querySelector('[data-fab-drop-lookup]').textContent, /No published record yet/);
-    await until(() => cardParts(card()).primary?.tagName === 'A');
     p = cardParts(card());
-    assert.equal(p.primary.getAttribute('href'), 'https://claude.ai/code/session_01Unknown', 'with no record, the primary is the session on claude.ai');
-    assert.equal(p.primary.textContent.trim(), 'Open on claude.ai');
-    assert.deepEqual(p.menu, ['stage']);
-    assert.equal(card().querySelector('[data-fab-drop-do="go"]'), null, 'nothing in the app to open yet');
-    await until(() => card().querySelector('[data-fab-drop-record]').style.display === 'none');
-    assert.equal(card().querySelector('[data-fab-drop-record]').style.display, 'none', 'no record rows');
+    assert.equal(p.primary.getAttribute('href'), 'https://claude.ai/code/session_01Unknown', 'with no record, the card opens the session on claude.ai');
+    assert.equal(p.primary.getAttribute('data-fab-drop-do'), null);
+    assert.deepEqual(p.icons, ['stage']);
+    assert.equal(card().querySelector('[data-fab-drop-state]').textContent, 'No record yet');
     c.receiveDrop({ uri: 'mehrlander/web-tools@claude/x-1', reading: { kind: 'branch', repo: 'mehrlander/web-tools', ref: 'claude/x-1', opens: 'the branch deck (mehrlander/web-tools@claude/x-1)' },
       lookup: { state: 'found', source: 'the activity cache, mehrlander/web-tools', rows: [['Branch', 'claude/x-1']] } });
-    await until(() => state() === 'found' && cardParts(card()).primary?.textContent.trim() === 'Open deck');
-    assert.deepEqual(cardParts(card()).menu, ['stage', 'link:https://github.com/mehrlander/web-tools/tree/claude/x-1'], 'a branch found in the cache: its deck, and GitHub');
+    await until(() => state() === 'found' && cardParts(card()).primary?.getAttribute('data-fab-drop-do') === 'go');
+    assert.deepEqual(cardParts(card()).icons, ['stage', 'link:https://github.com/mehrlander/web-tools/tree/claude/x-1'], 'a branch found in the cache: its deck, and GitHub');
   } finally { host.remove(); }
 });
 
@@ -523,7 +531,8 @@ test('the open floor panel is a lit link drop target, and off the app takes the 
     assert.equal(drop.defaultPrevented, true, 'off the app, the launcher takes the drop');
     await until(() => !!host.querySelector('[data-fab-floor-drop]'));
     assert.equal(c.bottom, 'stage', 'the reception card opens on the Stage page');
-    assert.equal(host.querySelector('[data-fab-drop-uri]').textContent, 'https://example.com/a');
+    assert.equal(host.querySelector('[data-fab-drop-uri]').textContent, 'example.com/a');
+    assert.equal(host.querySelector('[data-fab-drop-title]').textContent, 'example.com', 'the card names the page, not the link');
     assert.equal(panel().getAttribute('data-fab-drop'), null, 'the drag over, the panel is no target');
     c.dropCardClose();
   } finally { host.remove(); await tick(2); }

@@ -63,6 +63,9 @@ export function makeShell({ browserStore, search = '', win = {} } = {}) {
   // The rules a dropped or pasted link is read by (kits/link-route.js), boot
   // list as well; it reads the two kits above at call time.
   new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/link-route.js'), 'utf8'))(win);
+  // The search groups and the retired Search view's redirect
+  // (kits/search-groups.js), which the shell's load chain runs before boot.
+  new Function('window', readFileSync(path.join(repoRoot, 'lib/kits/search-groups.js'), 'utf8'))(win);
   // And the byte-count rule every size on screen goes through (kits/traffic.js).
   withTraffic(win);
   new Function('window', 'document', 'Alpine', 'location', 'history', '__exports',

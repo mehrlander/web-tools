@@ -56,6 +56,17 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
+def fetch(repo, ref="main", since=None):
+    """Fetch origin's ref into a checkout. A shallow checkout fetches no blobs
+    and only the commits after `since` (only the tip without it), because a
+    plain fetch pulls every commit since its old tip, blobs included; blobs the
+    report reads later arrive on demand."""
+    args = ["fetch", "-q"]
+    if git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+        args += ["--filter=blob:none", f"--shallow-since={since[:10]}" if since else "--depth=1"]
+    git(repo, *args, "origin", ref)
+
+
 def git_blobs(repo, specs):
     if not specs:
         return {}
@@ -230,6 +241,7 @@ def report(repo, prog, since):
         # current clock time, which drops the commits made earlier that day.
         since = last[-1] if last else (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d")
 
+    fetch(repo, "main", since)
     print(f"## Changes to watched files since {since}\n")
     # Each commit with the files it touched, so the count can be read per
     # watched entry: a month of a broad program runs to hundreds of commits.
@@ -243,7 +255,7 @@ def report(repo, prog, since):
             unread.append(r)
             continue
         if base != repo:
-            git(base, "fetch", "-q", "origin", "main")
+            fetch(base, "main", since)
         cut = complete_from(base)
         if cut and start and start < cut:
             print(f"The {r} checkout's history is shallow and complete only from {cut.date()}, so earlier "
@@ -282,7 +294,7 @@ def report(repo, prog, since):
         ref = ref or "main"
         base = sibling(repo, owner) if owner else repo
         if base and ref != "main":
-            git(base, "fetch", "-q", "origin", ref)
+            fetch(base, ref)
         raw = git(base, "show", f"origin/{ref}:{path}").stdout if base else ""
         if not raw:
             print(f"- `{m}`: not readable from this checkout\n")
@@ -344,7 +356,6 @@ def main(argv):
     repo, prog = next(((d, p) for _, d, p in found if p.get("name") == a.name), (None, None))
     if not prog:
         raise SystemExit(f"program.py: no checkout here or beside it declares a program named {a.name!r}")
-    git(repo, "fetch", "-q", "origin", "main")
     if prog.get("status") == "proposed":
         raise SystemExit(f"program.py: {a.name} is proposed; it has no charter or watched files to report on")
     report(repo, prog, a.since)

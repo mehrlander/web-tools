@@ -183,7 +183,7 @@ test('a cache row draws the views that declare a read of it', async () => {
   // Repos; anything the manifest does not name draws nothing at all.
   assert.ok(data.routeReads.repos.includes('configs'), 'the manifest parsed no reads for Repos');
   assert.ok(data.feedsOf('configs').includes('repos'));
-  assert.ok(data.feedsOf('sessions').includes('search'));
+  assert.ok(data.feedsOf('sessions').includes('sessions'));
   // Joined, not deep-compared, for the reason the fold assertion above states:
   // Alpine hands these back through a reactive proxy, which fails deepEqual on
   // the prototype while reporting the values as identical.
