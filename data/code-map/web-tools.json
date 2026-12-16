@@ -7562,6 +7562,15 @@
    "bytes": 3223,
    "tests": 2,
    "invocation": "hook:PostToolUse"
+  },
+  {
+   "path": "skills/hooks/wrapup-guard.sh",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 38,
+   "bytes": 1336,
+   "tests": 1,
+   "invocation": "hook:PreToolUse"
   }
  ],
  "families": [
@@ -9125,7 +9134,8 @@
     "skills/hooks/stat-cards.py",
     "skills/hooks/topic-context.py",
     "skills/hooks/wake-quiet-hint.sh",
-    "skills/hooks/warn-governing-docs.sh"
+    "skills/hooks/warn-governing-docs.sh",
+    "skills/hooks/wrapup-guard.sh"
    ]
   }
  ],
