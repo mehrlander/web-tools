@@ -596,6 +596,19 @@ test('opening a file routes to the Files view, scoped to its folder', () => {
   assert.equal(s.view, 'files'); assert.equal(s.filesPath, 'lib/kits'); assert.equal(s.filesFile, '');
 });
 
+// A folder opens on the floor panel's Files page where the launcher is up
+// (inquiry floor-consolidation-i43015, question 1), the view left as it was.
+test('opening a folder lists it on the floor panel\'s Files page when the panel is there', () => {
+  const { shell: s } = makeShell({ browserStore: {
+    repo: 'mehrlander/home', ref: 'claude/topic', defaultRef: 'main', path: '' } });
+  const asked = [];
+  s._fabData = () => ({ floorFilesOpen: (spec) => { asked.push(spec); } });
+  const was = s.view;
+  s.openFolder('/lib/kits/');
+  assert.deepEqual(asked, [{ repo: 'mehrlander/home', ref: 'claude/topic', path: 'lib/kits' }]);
+  assert.equal(s.view, was, 'the page in view stays');
+});
+
 // The browsed ref is repo-scoped state, not a view's. It rode the Files view's
 // row until that row retired, and the atlas, the config form, the gallery and
 // mention all read it, so it stamps beside `repo` now.

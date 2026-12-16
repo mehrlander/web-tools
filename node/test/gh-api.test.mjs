@@ -539,3 +539,24 @@ test('concurrent GH.FRESH calls with matching identity share one network request
     GH.memoClear();
   }
 });
+
+// A re-read window (GH.freshFor): every read in it is a FRESH one, past the
+// shared minute memo and with no-store, unless the caller named a cache of
+// its own; after it, reads share the memo again. The Map's declared re-read
+// opens one (inquiry refresh-shortcut-k8qopw).
+test('GH.freshFor makes the reads inside its window fresh, and only those', async () => {
+  GH._memo.clear();
+  const gh = new GH({ repo: 'o/fresh' });
+  const caches = [];
+  await withFetch(async (_url, options) => { caches.push(options.cache || ''); return ok({ n: caches.length }); }, async () => {
+    await gh.req('contents/a.json');
+    await gh.req('contents/a.json');
+    assert.deepEqual(caches, [''], 'a repeat read inside the minute is the memo\'s');
+    GH.freshFor(1000);
+    await gh.req('contents/a.json');
+    await gh.req('contents/a.json', { cache: 'reload' });
+    GH._freshUntil = 0;
+    await gh.req('contents/a.json');
+  });
+  assert.deepEqual(caches, ['', 'no-store', 'reload'], 'fresh inside the window, the caller\'s own option kept, and the memo after it');
+});

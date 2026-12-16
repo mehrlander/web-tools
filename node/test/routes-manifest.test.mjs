@@ -3,7 +3,8 @@
 // what lets the routes live in two places without drifting: docs/routes-routes.csv
 // owns the table, toss-render.html keeps an inlined literal so its critical
 // render path takes no fetch, and adding a route to one without the other fails
-// here.
+// here. Since 2026-12 node/build/toss-inline.mjs writes that literal from the
+// CSV at commit, so this test catches a write that ran no hook.
 //
 // Four files since 2026-08-18. The three tables (modes, routes, showing
 // mechanisms) are CSV registries of their own; docs/routes.json keeps what is

@@ -3,12 +3,17 @@
 // (kits/search-groups.js), a coverage line under them, and a list whose taps
 // open above. Files asks the file names and the words together and marks each
 // row by what matched; a scoped repo with no query lists its folder; a file
-// row's tree button opens the Files view where the file sits. EstateSearch is
+// row's tree button opens the Files page at the file's folder. The Files page
+// and the per-kind table (FLOOR_HOMES) are tested here too, on the same
+// stubs. EstateSearch is
 // stubbed: the kit's own suite (estate-search.test.mjs) covers its calls.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { makeWindow, startAlpine, tick, until } from './bootstrap.mjs';
+// Objects made in the jsdom window, compared as plain data.
+const plain = (o) => JSON.parse(JSON.stringify(o));
 
 const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
 const doc = window.document;
@@ -50,8 +55,8 @@ const submit = async (host, q) => {
 };
 const reset = () => { CALLS = []; NAMES = { hits: [], total: 0, note: '' }; TEXT = { hits: [], total: 0, note: '', indexed: true, exts: ['md'], at: '' }; };
 
-test('a floor view, second on the track, after New', async () => {
-  assert.equal(window.FabParts.floorViews.slice(0, 2).map(v => v.key).join(), 'new,search');
+test('a floor view, on the track right after New, which follows the page pill', async () => {
+  assert.equal(window.FabParts.floorViews.slice(0, 3).map(v => v.key).join(), 'branches,new,search');
 });
 
 test('one pill per search group, from the shared table, each with its coverage', async () => {
@@ -129,12 +134,9 @@ test('a scoped repo with no query lists its folder, and a folder row walks in', 
   } finally { host.remove(); }
 });
 
-test('a file row shows where it sits: the Files view at its folder, the file selected', async () => {
+test('a file row shows where it sits: its folder on the Files page, the file ringed', async () => {
   reset();
-  const pushed = [];
-  window.__app = { estateRepos: [{ repo: 'me/a' }], REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'mehrlander/web-tools',
-                   linkRoute() { return null; }, openLinkRoute() {}, floorParams(p) { p.set('floor', 'search'); return p; },
-                   restoreFromUrl() { pushed.push(window.location.search); } };
+  window.__app = { estateRepos: [{ repo: 'me/a' }], REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'mehrlander/web-tools' };
   const { host, d } = await mount();
   try {
     d.openFloor('search');
@@ -143,10 +145,65 @@ test('a file row shows where it sits: the Files view at its folder, the file sel
     await submit(host, 'plan');
     await until(() => host.querySelector('[data-fab-search-where]'));
     host.querySelector('[data-fab-search-where]').click();
-    await tick(2);
-    const q = new URLSearchParams(pushed[0]);
-    assert.equal(q.get('repo'), 'me/a'); assert.equal(q.get('file'), 'docs/plan.md'); assert.equal(q.get('floor'), 'search');
+    await until(() => d.bottom === 'files' && d.floorFilesRan);
+    assert.deepEqual(plain(CALLS.at(-1).level), { repo: 'me/a', ref: '', under: 'docs', token: d._savedToken() });
+    assert.deepEqual(plain(d.floorFilesSpec), { repo: 'me/a', ref: '', path: 'docs', file: 'docs/plan.md' });
   } finally { host.remove(); delete window.__app; }
+});
+
+// The Files page (inquiry floor-consolidation-i43015, question 1): one folder
+// of one repository, a crumb back up, a folder row walking in and a file row
+// opening above by its kind (FLOOR_HOMES), the row then ringed.
+test('the Files page lists a folder, walks in and out, and opens a file above by its kind', async () => {
+  reset();
+  window.__app = { estateRepos: [{ repo: 'me/a' }], REGISTRY_REPO: 'me/registry', DEFAULT_REPO: 'mehrlander/web-tools' };
+  const { host, d } = await mount();
+  const opened = [];
+  d.openRecentRow = async (r) => { opened.push(r); };
+  try {
+    await d.floorFilesOpen({ repo: 'me/a' });
+    await until(() => host.querySelectorAll('[data-fab-files-row]').length === 2);
+    const rows = () => [...host.querySelectorAll('[data-fab-files-row]')];
+    assert.deepEqual(rows().map(r => r.dataset.kind), ['dir', 'file']);
+    assert.equal(rows()[1].querySelector('[data-fab-files-home]').textContent, 'doc', 'a Markdown file is marked as a document');
+    assert.match(host.querySelector('[data-fab-files-cover]').textContent, /^a:\/ · 1 folder, 1 file, read live$/);
+    rows()[0].querySelector('button').click();
+    await until(() => d.floorFilesPath === 'docs' && !d.floorFilesBusy);
+    assert.equal(CALLS.at(-1).level.under, 'docs');
+    assert.deepEqual([...host.querySelectorAll('[data-fab-files-crumb]')].map(b => b.dataset.fabFilesCrumb), ['', 'docs']);
+    await until(() => rows()[0]?.dataset.kind === 'dir' && rows()[0].dataset.path === '');
+    host.querySelector('[data-fab-files-crumb=""]').click();
+    await until(() => d.floorFilesPath === '' && !d.floorFilesBusy);
+    await until(() => rows().length === 2 && rows()[1].dataset.kind === 'file');
+    rows()[1].querySelector('button').click();
+    await until(() => opened.length === 1);
+    assert.deepEqual(plain(opened[0]), { key: 'files:me/a@:README.md', repo: 'me/a', branch: '', path: 'README.md' });
+    assert.equal(d.floorFilesSel, 'README.md');
+    assert.equal(d.FLOOR_SUBJECTS.indexOf('files'), d.FLOOR_SUBJECTS.indexOf('search') + 1, 'Files sits after Search');
+  } finally { host.remove(); delete window.__app; }
+});
+
+test('the per-kind table gives each kind one home, and the viewer\'s kinds', () => {
+  const { homes, homeOf } = window.FabParts;
+  assert.equal(homeOf('a/b.html').home, 'render');
+  assert.equal(homeOf('README.md').home, 'docs');
+  assert.equal(homeOf('t.csv').view, 'table');
+  assert.equal(homeOf('pic.PNG').kind, 'image');
+  assert.equal(homeOf('book.xlsx').kind, 'workbook');
+  assert.equal(homeOf('archive.zip').kind, 'code', 'any other file reads in the viewer');
+  assert.equal(homeOf('Makefile').kind, 'code');
+  const exts = homes.flatMap(h => h.ext);
+  assert.equal(new Set(exts).size, exts.length, 'an extension has one row');
+  // Each kind and resting view is the shared viewer's (viewer.js KIND_VIEW).
+  const viewer = readFileSync(new URL('../../lib/alpineComponents/viewer.js', import.meta.url), 'utf8');
+  const kv = Object.fromEntries([...viewer.match(/KIND_VIEW: \{([\s\S]*?)\}/)[1].matchAll(/(\w+): '(\w+)'/g)].map(m => [m[1], m[2]]));
+  for (const h of homes) {
+    if (h.kind === 'records') { assert.equal(kv.records, 'table'); assert.equal(kv.tree, 'tree'); continue; }
+    assert.ok(h.kind in kv, h.kind + ' is a viewer kind');
+    if (h.home === 'file') assert.equal(h.view, kv[h.kind], h.kind + ' rests in the viewer\'s view');
+  }
+  const mime = viewer.match(/IMAGE_MIME: \{([\s\S]*?)\}/)[1];
+  assert.deepEqual(plain(homes.find(h => h.kind === 'image').ext).sort(), [...mime.matchAll(/(\w+): '/g)].map(m => m[1]).sort());
 });
 
 test('Sessions, Chats and Policies answer under their own pills', async () => {
