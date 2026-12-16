@@ -197,6 +197,24 @@ test('a job tried since its last success is failing: named, with its error quote
   } finally { s.done(); }
 });
 
+test('a repo whose main fails its Lenovo check is named, with its log; a passing main is not', () => {
+  const s = scratch();
+  try {
+    fresh(s);
+    const rec = (repo, state, description) => JSON.stringify({ repo, context: 'lenovo/verify-artifacts',
+      branch: 'main', sha: 'abcdef1234567890', state, description, url: 'https://example.com/log',
+      checked: '2026-11-14T17:16:00Z' });
+    s.commit('background', {
+      'state/main-checks/o--red.lenovo--verify-artifacts.json': rec('o/red', 'failure', 'exit 1:  FAIL: drift'),
+      'state/main-checks/o--green.lenovo--verify-artifacts.json': rec('o/green', 'success', 'passed in 3s'),
+    }, ago(5 * MIN), 'pr-checks: main via Gemini daemon');
+    const msg = context(s.run());
+    assert.match(msg, /\nMain of o\/red fails lenovo\/verify-artifacts at abcdef123, checked 9:16am: exit 1: FAIL: drift\. Log: https:\/\/example\.com\/log\n/);
+    assert.doesNotMatch(msg, /o\/green/);
+    assert.match(msg, /No pull request waits on these checks\./);
+  } finally { s.done(); }
+});
+
 test('corrections the companion has not taken in apply over it, later lines over earlier', () => {
   const s = scratch();
   try {

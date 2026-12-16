@@ -7567,8 +7567,8 @@
    "path": "skills/hooks/topic-context.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 501,
-   "bytes": 24352,
+   "lines": 536,
+   "bytes": 26045,
    "tests": 2,
    "invocation": "hook:UserPromptSubmit"
   },
