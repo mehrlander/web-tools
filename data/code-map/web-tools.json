@@ -666,8 +666,8 @@
    "path": "lib/alpineComponents/research.js",
    "layer": "component",
    "family": "alpineComponents/research",
-   "lines": 246,
-   "bytes": 15611,
+   "lines": 248,
+   "bytes": 15801,
    "tests": 1
   },
   {
