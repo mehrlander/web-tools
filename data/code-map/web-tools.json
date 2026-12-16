@@ -1396,6 +1396,14 @@
    "tests": 3
   },
   {
+   "path": "lib/kits/lineup.js",
+   "layer": "kit",
+   "family": "shared:none",
+   "lines": 175,
+   "bytes": 9303,
+   "tests": 0
+  },
+  {
    "path": "lib/kits/link-referent.js",
    "layer": "kit",
    "family": "kits/link-*",
@@ -5158,6 +5166,7 @@
    "kind": "audience",
    "layer": "kit",
    "files": [
+    "lib/kits/lineup.js",
     "lib/kits/reach-figures.js",
     "lib/kits/report-layout.js",
     "lib/kits/surface.js",
