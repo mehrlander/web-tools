@@ -83,7 +83,7 @@ function sandbox({ seed = {}, staged = {}, calls = [], releases = [], prs = {} }
     git(store, 'checkout', '-q', '-b', 'main');
     put(store, { '.web-tools.json': JSON.stringify({ 'user-calls': 'user-calls', 'doc-releases': 'doc-releases' }) });
     for (const c of calls) put(store, { [`user-calls/${c.id}.json`]: JSON.stringify(c) });
-    for (const rel of releases) put(store, { [`doc-releases/${rel.id}.json`]: JSON.stringify(rel) });
+    for (const { _dir = 'doc-releases', ...rel } of releases) put(store, { [`${_dir}/${rel.id}.json`]: JSON.stringify(rel) });
     git(store, 'add', '-A');
     git(store, 'commit', '-qm', 'store');
     git(store, 'push', '-q', 'origin', 'main');
@@ -277,6 +277,16 @@ test('a held release that names a branch holds the document there; a documentati
   try {
     assert.doesNotMatch(t.run([DOC, '--branch', 'claude/elsewhere']).out, /held on claude\/feature/);
   } finally { t.done(); }
+});
+
+test('a held record in doc-holds/, the new folder name, holds the document as one in doc-releases/ does', () => {
+  const s = sandbox({ seed: { [DOC]: 'x' }, releases: [{ ...held('claude/feature'), schema: 'doc-hold/1', _dir: 'doc-holds' }] });
+  try {
+    const r = s.run([DOC, '--branch', 'claude/elsewhere']);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /held on claude\/feature: doc release abcd1234-guide/);
+    assert.equal(s.run([DOC, '--branch', 'claude/feature']).status, 0);
+  } finally { s.done(); }
 });
 
 test('two holders are flagged on every branch, theirs included', () => {

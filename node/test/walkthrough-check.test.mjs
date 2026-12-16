@@ -35,7 +35,7 @@ test('renderables: pages/*.html and routed views count; documents, data, generat
   assert.deepEqual(ids(['pages/index.html']), [], 'the hook writes pages/index.html, so it is not a session\'s page');
   assert.deepEqual(ids(['pages/sub/x.html']), [], 'only top-level pages/*.html');
   assert.deepEqual(ids([manifest.shell]), [], 'the shell touches every route and so names none');
-  assert.deepEqual(ids(['lib/alpineComponents/estate.js']), [], 'a file many routes share is near them, not on them');
+  assert.deepEqual(ids(['lib/kits/repo-activity-cache.js']), [], 'a file many routes share is near them, not on them');
   assert.deepEqual(ids(['docs/kits.csv', 'docs/docs.csv', 'docs/components.csv', 'data/csv-census.csv', 'data/comments/web-tools.json']), [],
     'files the commit hook restamps reach no view, though the route table names them');
 });

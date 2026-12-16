@@ -50,7 +50,6 @@ flattened rather than nested.
 """
 import hashlib
 import importlib.util
-import io
 import json
 import os
 import re
@@ -58,7 +57,6 @@ import shutil
 import subprocess
 import urllib.parse
 import sys
-import tarfile
 import tempfile
 import time
 
@@ -113,43 +111,39 @@ def call_file(c):
 
 
 def store_releases(where):
-    """Every doc-release/1 record in web-tools-private doc-releases/, read from
-    origin/main without touching the working tree. None if no store checkout found."""
+    """Every doc hold (doc-release/1) in web-tools-private doc-holds/ and
+    doc-releases/, read from origin/main without touching the working tree.
+    Each folder's own tree is archived, so a blobless clone fetches only the
+    store's blobs. None if no store checkout found."""
     try:
-        dr = load("doc_release", os.path.join(os.path.dirname(HERE), "documentation", "doc-release.py"))
+        dr = load("doc_hold", os.path.join(os.path.dirname(HERE), "documentation", "doc-hold.py"))
         old = os.getcwd()
         os.chdir(where)
         try:
-            repo, path = dr.ReleaseStore.find(None)
+            repo, path = dr.HoldStore.find(None)
         finally:
             os.chdir(old)
-        r = subprocess.run(["git", "-c", "gc.auto=0", "-C", repo, "archive", "--format=tar", "origin/main", path + "/"],
-                           capture_output=True)
-        if r.returncode:
-            # Store checkout exists even before its first doc-releases/ commit.
-            if git(repo, "rev-parse", "-q", "--verify", "origin/main^{commit}"):
-                return []
+        if not git(repo, "rev-parse", "-q", "--verify", "origin/main^{commit}"):
             raise OSError("no origin/main in the store checkout")
+        files = {}
+        # A store checkout exists even before its first hold is committed.
+        for folder in reversed(dr.read_folders(path)):
+            files.update(dr.folder_files(repo, folder, suffixes=(".json", ".decisions.jsonl")))
     except (SystemExit, Exception):
         return None
     rels, decs = {}, {}
-    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
-        for m in tf.getmembers():
-            if not (m.isfile() and m.name.count("/") == path.count("/") + 1):
-                continue
-            name = os.path.basename(m.name)
-            try:
-                body = tf.extractfile(m).read().decode("utf-8", "replace")
-                if name.endswith(".decisions.jsonl"):
-                    lines = [json.loads(l) for l in body.splitlines() if l.strip()]
-                    if lines:
-                        decs[name[:-len(".decisions.jsonl")]] = lines[-1]
-                elif name.endswith(".json"):
-                    obj = json.loads(body)
-                    if isinstance(obj, dict):
-                        rels[obj.get("id") or name[:-5]] = obj
-            except ValueError:
-                continue
+    for name, body in files.items():
+        try:
+            if name.endswith(".decisions.jsonl"):
+                lines = [json.loads(l) for l in body.splitlines() if l.strip()]
+                if lines:
+                    decs[name[:-len(".decisions.jsonl")]] = lines[-1]
+            elif name.endswith(".json"):
+                obj = json.loads(body)
+                if isinstance(obj, dict):
+                    rels[obj.get("id") or name[:-5]] = obj
+        except ValueError:
+            continue
     for rid, d in decs.items():
         if rid in rels and isinstance(d, dict):
             rels[rid]["_decision"] = d

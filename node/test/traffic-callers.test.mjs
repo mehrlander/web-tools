@@ -196,3 +196,18 @@ test('the log warns once per tripwire, names the caller, and keeps the flag for 
   assert.equal(L.flags().length, 1);
   assert.equal(L.flags()[0].caller, 'kits/user-calls.js');
 });
+
+test('callerRows reads the last hour for the Now tab, and dayBaseline averages the whole days before the last 24 hours', () => {
+  const H = 3600000, now = Date.UTC(2026, 11, 15, 12, 30);
+  const q = {};
+  T.addBins(q, [{ t: now - 10 * 60000, url: 'https://api.github.com/x', caller: 'a.js', status: 200 },
+                { t: now - 3 * H, url: 'https://api.github.com/x', caller: 'b.js', status: 200 }], { step: 15 });
+  assert.deepEqual(T.callerRows(q, now, 'hour').map(r => r.who), ['a.js'], 'three hours back is outside the hour');
+  assert.equal(T.dayBaseline({}, now), null, 'no record, no baseline');
+  const h = {};
+  // Three whole days before the last 24 hours, 10 calls each, plus the last day.
+  for (let d = 1; d <= 4; d++) T.addBins(h, Array.from({ length: 10 }, () => ({ t: now - d * 24 * H, url: '' })), { step: 60 });
+  const b = T.dayBaseline(h, now);
+  assert.equal(b.days, 3);
+  assert.equal(b.mean, 10);
+});

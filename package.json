@@ -134,6 +134,7 @@
     "kits-index": "node node/build/kits-index.mjs",
     "code-map": "node node/build/code-map.mjs",
     "components-index": "node node/build/components-index.mjs",
+    "floor-anatomy": "node node/build/floor-anatomy.mjs",
     "ui-units": "node node/ui-units.mjs",
     "new-material": "node node/new-material.mjs",
     "ui-shots": "node node/build/ui-shots.mjs",

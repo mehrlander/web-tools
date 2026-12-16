@@ -102,7 +102,7 @@ export default async (page) => {
     await new Promise((resolve) => {
       const check = () => {
         const v = document.querySelector('[data-fab-floor-traffic-view]');
-        if (v && v.querySelector('[data-callers]')) return requestAnimationFrame(() => requestAnimationFrame(resolve));
+        if (v && v.querySelector('[data-callers], [data-traffic-pills]')) return requestAnimationFrame(() => requestAnimationFrame(resolve));
         setTimeout(check, 5);
       };
       check();
