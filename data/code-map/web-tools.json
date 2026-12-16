@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10784189,
-   "gz": 3137824,
-   "files": 216,
-   "cached": 10736535,
+   "raw": 10791950,
+   "gz": 3140523,
+   "files": 217,
+   "cached": 10744296,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12025617,
-   "gz": 3531168,
-   "files": 258,
-   "cached": 11977213,
+   "raw": 12033378,
+   "gz": 3533908,
+   "files": 259,
+   "cached": 11984974,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,9 +70,9 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12037,
-   "bytes": 721211,
-   "tests": 103,
+   "lines": 12055,
+   "bytes": 722452,
+   "tests": 104,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3576366,
-    "gz": 1151137,
+    "raw": 3576570,
+    "gz": 1151207,
     "files": 88
    }
   },
@@ -399,11 +399,11 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60445,
-   "tests": 103,
+   "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3513757,
-    "gz": 1130430,
+    "raw": 3513961,
+    "gz": 1130500,
     "files": 82
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5421403,
-    "gz": 1738528,
+    "raw": 5421607,
+    "gz": 1738598,
     "files": 121
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15805,
-   "bytes": 1004054,
+   "lines": 15808,
+   "bytes": 1004255,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1026952,
-     "gz": 281605
+     "raw": 1027156,
+     "gz": 281675
     },
     "lib": {
-     "raw": 1026952,
-     "gz": 281605
+     "raw": 1027156,
+     "gz": 281675
     }
    },
    "reads": [
@@ -2503,7 +2503,7 @@
    "family": "loader",
    "lines": 1087,
    "bytes": 58003,
-   "tests": 21,
+   "tests": 22,
    "bundle": {
     "app": {
      "raw": 59212,
@@ -2605,9 +2605,27 @@
    ]
   },
   {
+   "path": "lib/kits/app-css-probe.js",
+   "layer": "kit",
+   "family": "kits/app-*",
+   "lines": 161,
+   "bytes": 7356,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 7557,
+     "gz": 2926
+    },
+    "lib": {
+     "raw": 7557,
+     "gz": 2926
+    }
+   }
+  },
+  {
    "path": "lib/kits/app-views.js",
    "layer": "kit",
-   "family": "shared:app",
+   "family": "kits/app-*",
    "lines": 72,
    "bytes": 4933,
    "tests": 3,
@@ -4476,7 +4494,7 @@
    "family": "shared:both",
    "lines": 992,
    "bytes": 50591,
-   "tests": 5,
+   "tests": 6,
    "bundle": {
     "app": {
      "raw": 51673,
@@ -5971,6 +5989,15 @@
    "invocation": "npm:bake"
   },
   {
+   "path": "node/build/build-app-css.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 156,
+   "bytes": 9044,
+   "tests": 2,
+   "invocation": "npm:build:app-css"
+  },
+  {
    "path": "node/build/build-app.mjs",
    "layer": "script",
    "family": "scripts:node/build",
@@ -6561,7 +6588,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 273,
+   "tests": 274,
    "invocation": "imported"
   },
   {
@@ -8307,6 +8334,17 @@
    "head": "app/index.html"
   },
   {
+   "key": "kits/app-*",
+   "title": "app-*",
+   "kind": "stem",
+   "layer": "kit",
+   "files": [
+    "lib/kits/app-css-probe.js",
+    "lib/kits/app-views.js"
+   ],
+   "head": ""
+  },
+  {
    "key": "kits/branch-*",
    "title": "branch-*",
    "kind": "stem",
@@ -8717,7 +8755,6 @@
    "layer": "kit",
    "files": [
     "lib/kits/activity-crawl.js",
-    "lib/kits/app-views.js",
     "lib/kits/assistant-mark.js",
     "lib/kits/authored-tip.js",
     "lib/kits/claude-mark.js",
@@ -8915,6 +8952,7 @@
    "head": "",
    "files": [
     "node/build/bake.mjs",
+    "node/build/build-app-css.mjs",
     "node/build/build-app.mjs",
     "node/build/build-lib.mjs",
     "node/build/build.mjs",
@@ -9253,6 +9291,11 @@
   {
    "from": "app/index.html",
    "to": "lib/kits/activity-crawl.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/kits/app-css-probe.js",
    "kind": "loads"
   },
   {
@@ -13586,6 +13629,11 @@
    "kind": "calls"
   },
   {
+   "from": "node/build/build-app-css.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
    "from": "node/build/build-app.mjs",
    "to": "node/build/kit-shim.mjs",
    "kind": "calls"
@@ -13633,6 +13681,11 @@
   {
    "from": "node/build/code-map.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
+   "to": "node/build/build-app-css.mjs",
    "kind": "calls"
   },
   {
@@ -14598,9 +14651,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10729139,
-    "gz": 3235752,
-    "files": 215
+    "raw": 10736900,
+    "gz": 3238748,
+    "files": 216
    }
   },
   {
