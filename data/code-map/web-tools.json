@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11937,
-   "bytes": 718215,
+   "lines": 11949,
+   "bytes": 719028,
    "tests": 99,
    "reads": [
     "docs/README.md",
@@ -144,8 +144,8 @@
    "path": "lib/alpineComponents/config.js",
    "layer": "component",
    "family": "alpineComponents/config",
-   "lines": 841,
-   "bytes": 52315,
+   "lines": 844,
+   "bytes": 52577,
    "tests": 2,
    "reads": [
     "docs/manifest-fields.csv"
@@ -414,16 +414,19 @@
    "path": "lib/alpineComponents/map-repos.js",
    "layer": "component",
    "family": "alpineComponents/map-repos",
-   "lines": 207,
-   "bytes": 11364,
-   "tests": 0
+   "lines": 276,
+   "bytes": 15820,
+   "tests": 0,
+   "reads": [
+    "docs/glossary/senses.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19443,
-   "bytes": 1342799,
+   "lines": 19445,
+   "bytes": 1342934,
    "tests": 33,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -731,8 +734,8 @@
    "path": "lib/alpineComponents/tools.js",
    "layer": "component",
    "family": "alpineComponents/tools",
-   "lines": 343,
-   "bytes": 20727,
+   "lines": 398,
+   "bytes": 24915,
    "tests": 82,
    "reads": [
     "docs/tools.csv"
@@ -742,8 +745,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1385,
-   "bytes": 93781,
+   "lines": 1390,
+   "bytes": 94232,
    "tests": 1
   },
   {
