@@ -2,7 +2,8 @@
 // 2026-12-14, sketch A without its icon or count): the strip's first pill,
 // whose face is the identifier of the page in view, so the one view about
 // this page reads apart from the views about the estate. Its key stays
-// `branches`, and its page ends on one line of this load's traffic.
+// `branches`, and since 2026-12-15 it is where the panel opens when nothing
+// names a view, New second.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +47,16 @@ test('the page pill leads the strip, keyed branches, its face the page\'s file n
     assert.equal(p.getAttribute('aria-selected'), 'true');
     d.closeFloor(); await tick(2); d.bottomLast = '';
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'new', 'with nothing named, the panel still opens on New');
+    assert.equal(d.bottom, 'branches', 'with nothing named, the panel opens on the page pill (the owner, 2026-12-15)');
+    assert.equal(d.FLOOR_SUBJECTS[1], 'new', 'and New is the second pill');
+    d.closeFloor(); await tick(2);
+    d.floorAddress({ tab: 'new' }); await tick(3);
+    assert.equal(d.bottom, 'new', '?floor=new still opens New');
+    d.floorAddress({ tab: 'page' }); await tick(3);
+    assert.equal(d.bottom, 'branches', '?floor=page names the page pill\'s view');
+    d.closeFloor(); await tick(2); d.bottomLast = 'new';
+    d.openPanel(); await tick(2);
+    assert.equal(d.bottom, 'new', 'a remembered floor opens where it was left');
   } finally { host.remove(); }
 });
 
@@ -81,23 +91,14 @@ test('an app view names its route and the tab selected in its first strip', asyn
   } finally { host.remove(); strip.remove(); delete window.__app; }
 });
 
-test('the page\'s page ends on this load\'s traffic, honest about undisclosed sizes, with the way to the Traffic tab', async () => {
+test('the page\'s page carries no traffic line: the floor\'s own Traffic pill holds this load\'s calls', async () => {
   const { d, host } = await mountFab();
   try {
     d.openFloor('branches'); await tick(3);
-    const line = host.querySelector('[data-fab-floor-page="branches"] [data-fab-floor-traffic]');
-    assert.ok(line, 'the line sits on the page\'s page');
-    assert.equal(line.parentElement.lastElementChild, line, 'at its foot');
-    d.trafBoot = { count: 0, wire: 0, undisclosed: 0, rows: [] }; await tick(2);
-    assert.equal(line.style.display, 'none', 'no line before the boot read lands, rather than a zero');
-    d.trafBoot = { count: 4, wire: 0, undisclosed: 4, rows: [] }; d.trafLive = { calls: 2, wire: 0, errors: 0 }; d.trafRate = 4321; await tick(2);
-    // Alpine shows an x-show element on the next frame, not in a microtask.
-    await new Promise(r => window.setTimeout(r, 60)); await tick(2);
-    assert.notEqual(line.style.display, 'none');
-    assert.match(line.textContent, /size undisclosed · 2 calls · 4\.3k left/, 'a load that disclosed no size is not 0 B');
-    let opened = 0; d.openDrawer = () => { opened++; d.open = true; };
-    line.querySelector('[data-fab-floor-traffic-open]').click(); await tick(2);
-    assert.equal(opened, 1, 'the control opens the sidebar');
-    assert.equal(d.activeTab, 'traffic', 'on its Traffic tab');
+    const page = host.querySelector('[data-fab-floor-page="branches"]');
+    assert.ok(page);
+    assert.equal(page.querySelector('[data-fab-floor-traffic]'), null, 'no one-line readout on the page\'s page');
+    assert.ok(host.querySelector('[data-fab-bottom-tabs] [data-fab-bottom-traffic]'), 'the Traffic pill is on the same strip');
+    assert.equal(d.openTrafficTab, undefined, 'and nothing on the page sends the reader to the sidebar for it');
   } finally { host.remove(); }
 });

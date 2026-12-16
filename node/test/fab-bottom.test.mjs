@@ -40,7 +40,7 @@ test('the sidebar has no floor panel footer; opening the panel lands on its firs
       assert.equal(host.querySelector('[data-fab-footer]'), null, 'the footer is gone');
       d.close(); await tick(3);
       d.openPanel(); await tick(3);
-      assert.equal(d.bottom, 'new', 'it opens on the first subject, New');
+      assert.equal(d.bottom, 'branches', 'it opens on the first subject, the page pill\'s page');
       assert.equal(d.open, false);
       const panel = host.querySelector('[data-fab-bottom]');
       assert.ok(panel && !panel.closest('[data-fab-viewport]'), 'the panel is its own surface, outside the sidebar');
@@ -116,10 +116,10 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.equal(d.bottom, 'console', 'a drag into the bottom zone reopens the view shown last');
     d.bottomLast = ''; d.closeFloor(); await tick(2); d.bottomLast = '';
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'new', 'or the first subject, when none has shown');
+    assert.equal(d.bottom, 'branches', 'or the first subject, the page pill\'s, when none has shown');
     d.closeFloor(); await tick(2);
     d.openFloor('front'); await tick(2);
-    assert.equal(d.bottom, 'new', 'Front, a name from before, opens the first subject');
+    assert.equal(d.bottom, 'new', 'Front, a name from before, opens New');
     d.openFloor('comment'); await tick(2);
     assert.equal(d.bottom, 'notes', 'and Comment opens Notes');
     d.openFloor('recent'); await tick(2);
@@ -324,7 +324,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     assert.ok(head.querySelector('[data-fab-footer-tool="console"]'), 'the console tool stands at the right');
     assert.ok(head.querySelector('[data-fab-footer-tool="notes"]'), 'as does notes');
     head.click(); await tick(2);
-    assert.equal(d.bottom, 'new', 'a tap on the bare footer opens the panel on its first subject');
+    assert.equal(d.bottom, 'branches', 'a tap on the bare footer opens the panel on its first subject, the page pill\'s');
     assert.equal(panel.hasAttribute('data-fab-standing-footer'), false);
     head.click(); await tick(2);
     assert.equal(d.bottom, '', 'and a tap on the open header puts it away, as #1971 made it');
@@ -439,7 +439,7 @@ test('retired floor Calls links and saved state recover on New without a Calls p
     assert.equal(d.bottom, 'new', 'the last-page alias also recovers');
     d.closeFloor(); await tick(2); d.bottomLast = 'missing-page';
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'new', 'an unavailable last page has the same fallback');
+    assert.equal(d.bottom, 'branches', 'an unavailable last page falls back to the landing page, the page pill\'s');
   } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
 });
 
