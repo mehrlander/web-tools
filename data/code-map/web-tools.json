@@ -655,8 +655,8 @@
    "path": "pages/repo-atlas.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1222,
-   "bytes": 65959,
+   "lines": 1221,
+   "bytes": 65954,
    "tests": 3,
    "boot": "loader",
    "reach": {
