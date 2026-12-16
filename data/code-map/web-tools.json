@@ -574,8 +574,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3631,
-   "bytes": 259683,
+   "lines": 3642,
+   "bytes": 260239,
    "tests": 8,
    "reads": [
     "lists/finds.json",
@@ -1109,8 +1109,8 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 434,
-   "bytes": 25725,
+   "lines": 442,
+   "bytes": 26158,
    "tests": 1
   },
   {
