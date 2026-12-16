@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11897,
-   "bytes": 713958,
+   "lines": 11913,
+   "bytes": 714822,
    "tests": 101,
    "reads": [
     "docs/README.md",
@@ -246,8 +246,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 12519,
-   "bytes": 798111,
+   "lines": 12525,
+   "bytes": 798658,
    "tests": 48,
    "reads": [
     "docs/assistant-branches.csv",
@@ -416,15 +416,15 @@
    "layer": "component",
    "family": "alpineComponents/map-repos",
    "lines": 207,
-   "bytes": 11364,
+   "bytes": 11375,
    "tests": 0
   },
   {
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19501,
-   "bytes": 1346239,
+   "lines": 19519,
+   "bytes": 1347506,
    "tests": 34,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -650,8 +650,8 @@
    "path": "lib/alpineComponents/repos-view.js",
    "layer": "component",
    "family": "alpineComponents/repos-view",
-   "lines": 1039,
-   "bytes": 65880,
+   "lines": 1052,
+   "bytes": 66686,
    "tests": 11
   },
   {
@@ -693,8 +693,8 @@
    "path": "lib/alpineComponents/state-view.js",
    "layer": "component",
    "family": "alpineComponents/state-view",
-   "lines": 2905,
-   "bytes": 176931,
+   "lines": 2904,
+   "bytes": 176848,
    "tests": 10,
    "reads": [
     "docs/app-routes.csv",
@@ -6141,11 +6141,6 @@
   },
   {
    "from": "lib/alpineComponents/estate.js",
-   "to": "lib/alpineComponents/repos-view.js",
-   "kind": "mounts"
-  },
-  {
-   "from": "lib/alpineComponents/estate.js",
    "to": "lib/alpineComponents/session-brief.js",
    "kind": "mounts"
   },
@@ -6852,6 +6847,11 @@
   {
    "from": "lib/alpineComponents/map.js",
    "to": "lib/alpineComponents/records-map.js",
+   "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/map.js",
+   "to": "lib/alpineComponents/repos-view.js",
    "kind": "mounts"
   },
   {
@@ -9420,15 +9420,6 @@
    ]
   },
   {
-   "key": "repos",
-   "files": [
-    "lib/alpineComponents/repos-view.js",
-    "lib/kits/portable-align.js",
-    "lib/kits/repo-activity-cache.js",
-    "lib/kits/repo-config-cache.js"
-   ]
-  },
-  {
    "key": "stage",
    "files": [
     "lib/alpineComponents/stage.js",
@@ -9512,7 +9503,11 @@
     "lib/kits/local-work.js",
     "desktop/worker/local_activity.py",
     "docs/floor-anatomy.csv",
-    "lib/alpineComponents/floor-anatomy.js"
+    "lib/alpineComponents/floor-anatomy.js",
+    "lib/alpineComponents/repos-view.js",
+    "lib/kits/portable-align.js",
+    "lib/kits/repo-activity-cache.js",
+    "lib/kits/repo-config-cache.js"
    ]
   },
   {

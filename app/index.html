@@ -992,14 +992,14 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
       <!-- Repos: a compact index of the estate members (repos declaring
            estate:true in their OWN config), grouped and ordered like the Repos
-           grid. The header nav's Repos opens the full grid; this is the one-tap
+           grid. The Map's Reach › Estate holds the full grid; this is the one-tap
            jump list beside it, so the sidebar carries the repos even when no app
            view does. The icon on the right opens that grid. -->
       <div class="flex flex-col gap-0.5" x-show="estateCtx && estateRepos.length">
         <div class="flex items-center gap-1.5 px-2 pb-0.5">
           <span class="text-base font-mono uppercase tracking-widest text-base-content/40">Repos</span>
           <div class="grow"></div>
-          <button @click="goRepos()" data-title-tip="Open the Repos dashboard"
+          <button @click="goRepos()" data-title-tip="Open the estate grid in Map › Reach"
                   class="text-base-content/30 hover:text-primary transition-colors">
             <i class="ph ph-squares-four text-base leading-none"></i></button>
         </div>
@@ -2750,7 +2750,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['repos', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['repos', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -6980,7 +6980,6 @@ function app(){ searchViewRedirect(); return {
         if (this.projectTab === 'docs' && this.projectDocSel) p.set('item', this.projectPath + '/' + this.projectDocSel);
         if (this.projectTab === 'app' && this.projectAppRoute) p.set('item', this.projectAppRoute);
       } },
-    { key: 'repos', open(){ this.goRepos(); } },
     // The Stage's one tab value is not a tab: `&tab=errands` opens the errand
     // panel, which the courier navigates to from our own origin when it has
     // nothing to run on the page you are reading. Same key as Project and Map
@@ -7417,6 +7416,10 @@ function app(){ searchViewRedirect(); return {
     // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,
     // inquiry diagram-kit-o08dnw): ?view=map&tab=figures opens it.
     if (p.get('view') === 'map' && p.get('tab') === 'figures') p.set('tab', 'diagrams');
+    // The Repos view is the Map's Reach › Estate subview since 2026-12-16
+    // (inquiry estate-split-qo2am1): ?view=repos, and ?view=estate before it,
+    // open it there.
+    if (p.get('view') === 'repos' || p.get('view') === 'estate') { p.set('view', 'map'); p.set('tab', 'estate'); }
     // The Map's Code tab is the Code view's alias since 2026-12-14: its
     // address opens the view, keeping &form= and &family=.
     if (p.get('view') === 'map' && p.get('tab') === 'code') { p.set('view', 'code'); p.delete('tab'); }
@@ -7803,7 +7806,7 @@ function app(){ searchViewRedirect(); return {
   // isEstate gates the estate component (it renders the grid and the Stage,
   // switching on this.view, sharing the one lazy mount); estateCtx is the
   // wider context test the sidebar switches on.
-  get isEstate(){ return ['repos', 'stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'token-usage', 'state'].includes(this.view); },
+  get isEstate(){ return ['stage', 'lists', 'branches', 'activity', 'sessions', 'writes', 'chats', 'rendered', 'inquiries', 'tasks', 'token-usage', 'state'].includes(this.view); },
   // The Lists view is the one estate pane that FILLS rather than flows: the
   // open list scrolls inside itself, so the page must not scroll and the chain
   // from the pane down to the component root has to carry a definite height.
@@ -7902,7 +7905,6 @@ function app(){ searchViewRedirect(); return {
       // by kind (domain, operational, tool). ?view=tools still opens it.
       { view: 'tools',    icon: 'ph-images-square', label: 'Content', go: () => this.goTools() },
       { view: 'lists',    icon: 'ph-list-checks', label: 'Lists',  go: () => this.goLists() },
-      { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
       // One stop, named Stage, over the two things a surface is for, switched
       { view: 'stage',
         icon: 'ph-stack',        label: 'Stage',    go: () => this.stageFloor() },
@@ -7961,7 +7963,10 @@ function app(){ searchViewRedirect(); return {
   // Sessions do. It was once the one estate pane that did not, warmed only at
   // boot and by its own Refresh, so a session that opened elsewhere and walked
   // over to Repos an hour later read whatever the boot had left.
-  goRepos(){ this.estateSeen = true; this.view = 'repos'; this.ensureFresh(); this.syncUrl(); },
+  // The Repos grid is the Map's Reach › Estate subview since 2026-12-16
+  // (inquiry estate-split-qo2am1, question 3), so this opens it there;
+  // mapArrive mounts the estate it reads and checks the configs cache.
+  goRepos(){ this.goMap('estate'); },
   // Lists: every list one at a time behind a row of tabs, at ?view=lists, the
   // open one at &tab=<key>. Optional for the reason goMap's is: the nav button
   // keeps the open list, a route call's URL is authoritative. The key is not
@@ -7998,6 +8003,16 @@ function app(){ searchViewRedirect(); return {
     if (tab === 'code') return this.goCode();
     if (tab !== undefined) this.mapTab = MAP_ROUTES.includes(tab) ? tab : MAP_HOME;
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
+    this.mapArrive();
+  },
+  // Arriving at a Map tab that reads the estate component. Reach › Estate
+  // (repos-view.js) reads the estate's membership list, activity cache and
+  // findings through Alpine.store('estate'), so the estate is mounted, hidden
+  // behind the Map, and the configs cache is checked as Repos checked it.
+  mapArrive(){
+    if (this.view !== 'map' || this.mapTab !== 'estate') return;
+    this.estateSeen = true;
+    this.ensureFresh();
   },
   // The Map's declared re-read (map.js init): the Map mounted again on the
   // tab and address it shows, its reads fresh for the next few seconds, since
@@ -8037,6 +8052,7 @@ function app(){ searchViewRedirect(); return {
     if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
     if (!MAP_ROUTES.includes(tab) || tab === this.mapTab) return;
     this.mapTab = tab; this.syncUrl();
+    this.mapArrive();
   },
   // Context and Set report their sub-addresses here and the map row stamps
   // them. A choice within one screen, so it replaces the entry rather than
@@ -8316,10 +8332,10 @@ function app(){ searchViewRedirect(); return {
   // The caches each view's pills read. Sessions draws a branch tile under every
   // row, so it keeps both current; State reads all three.
   VIEW_CACHES: {
-    repos: ['configs'], branches: ['activity'], activity: ['activity'],
+    'map:estate': ['configs'], branches: ['activity'], activity: ['activity'],
     sessions: ['sessions', 'activity'], state: ['configs', 'activity', 'sessions'],
   },
-  freshKeys(){ return this.VIEW_CACHES[this.view] || []; },
+  freshKeys(){ return this.VIEW_CACHES[this.view === 'map' ? 'map:' + this.mapTab : this.view] || []; },
   // When a cache is next due: CHECK_MS after its last confirmation or its last
   // attempt, whichever is later. Counting the attempt is what stops a check
   // that keeps failing from being retried in a tight loop.
