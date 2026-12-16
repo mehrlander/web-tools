@@ -60,7 +60,7 @@ test('every file docs/commit-rules.csv says the hook writes is a generated file 
   assert.ok(!R.GENERATED.test('docs/showing-mechanisms.csv'), 'a hand-kept registry still lists');
 });
 
-test('pages() keeps one row per page under its newest change, a walkthrough for a change with no page, and counts the rest', () => {
+test('changes() keeps one row per pull request with its pages as items, a walkthrough row for a change with no page, and counts the rest', () => {
   const body = (walk) => '[//]: # (guide)\n\n## What this PR does\nX.\n' + (walk ? '👁️‍🗨️ [Walkthrough](' + walk + ')\n' : '') + '[//]: # (/guide)\n';
   const open = {
     'mehrlander/web-tools': { openPRs: [
@@ -75,12 +75,16 @@ test('pages() keeps one row per page under its newest change, a walkthrough for 
                 { kind: 'view', id: 'view:docs', label: 'Docs', url: 'u' }] },
     { repo: 'mehrlander/web-tools', number: 4, at: '2026-12-08T10:00:00Z', targets: [], walk: '' },
   ];
-  const { rows, left } = R.pages(open, { merged });
-  assert.deepEqual(rows.map(r => r.id + '@' + r.state + (r.number)),
-    ['mehrlander/web-tools:pages/b.html@open5', 'walk:mehrlander/web-tools#6@open6', 'view:docs@main3'],
-    'the page the open #5 changed after #3 merged is one row, the open one');
-  assert.equal(rows[1].url, 'https://mehrlander.github.io/web-tools/app/?view=map#look=m1');
+  const { rows, left } = R.changes(open, { merged });
+  assert.deepEqual(rows.map(r => r.id + '@' + r.state + ':' + r.items.map(t => t.id).join(',')),
+    ['mehrlander/web-tools#5@open:mehrlander/web-tools:pages/b.html', 'mehrlander/web-tools#6@open:',
+     'mehrlander/web-tools#3@main:mehrlander/web-tools:pages/b.html,view:docs'],
+    'one row per pull request; the page both #5 and #3 changed is an item of each');
+  assert.equal(rows[1].walk, 'https://mehrlander.github.io/web-tools/app/?view=map#look=m1', 'a change with no page and a walkthrough is a row with no items');
   assert.equal(rows[2].headline, 'Older.');
+  assert.deepEqual(rows.map(r => r.was), [
+    [R.filesKey(R.prs(open)[0]) + ':pages/b.html'], [R.filesKey(R.prs(open)[1]) + ':walk'],
+    ['main:mehrlander/web-tools:pages/b.html', 'main:view:docs']], 'the page rows each change replaces, keyed as they were');
   assert.equal(left, 2, '#7 (open) and #4 (merged) have neither a page nor a walkthrough');
   assert.equal(R.walkthrough('no guide 👁️‍🗨️ [Walkthrough](pages/x.html#look=a1)'), 'pages/x.html#look=a1', 'without markers the whole body is read');
   assert.equal(R.walkthrough(body('')), '');
