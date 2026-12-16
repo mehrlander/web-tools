@@ -262,8 +262,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15686,
-   "bytes": 997183,
+   "lines": 15687,
+   "bytes": 997259,
    "tests": 54,
    "reads": [
     "docs/app-routes.csv",
@@ -896,8 +896,8 @@
    "path": "lib/kits/authored-tip.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 58,
-   "bytes": 3234,
+   "lines": 59,
+   "bytes": 3351,
    "tests": 2
   },
   {
