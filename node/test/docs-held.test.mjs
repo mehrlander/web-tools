@@ -422,6 +422,10 @@ test('a matter row\'s edit excerpts read as text, not Markdown', () => {
   assert.equal(L('---\ndescription: Go through the calls.\n---'), 'Go through the calls.', 'front matter: fences and key');
   assert.equal(L('`id` (`<session>-<slug>`) and snake_case and *one* word'), 'id (<session>-<slug>) and snake_case and one word',
     'code is kept as written; an underscore inside a word is not emphasis');
-  const r = { id: 'c2', call: { edits: [{ to: '- **`mehrlander/wa-bills`** is the bills repo.', why: 'w' }] } };
-  assert.deepEqual(data.matterEdits('forms-wording-aaaaaa', r).lines.map((x) => x.text), ['mehrlander/wa-bills is the bills repo.']);
+  assert.equal(L('description: >-\n  Cultivate a workspace.'), 'Cultivate a workspace.', 'a YAML block indicator goes with its key');
+  assert.equal(L('Run:\n```\n- not a list\n```'), 'Run: - not a list', 'a fenced line is kept whole');
+  const r = { id: 'c2', call: { edits: [{ to: '- **`mehrlander/wa-bills`** is the bills & docs repo.', why: 'w' }] } };
+  const line = data.matterEdits('forms-wording-aaaaaa', r).lines[0];
+  assert.equal(line.text, 'mehrlander/wa-bills is the bills & docs repo.');
+  assert.match(line.html, /^<code [^>]*>mehrlander\/wa-bills<\/code> is the bills &amp; docs repo\.$/, 'code is set as code, the rest escaped');
 });

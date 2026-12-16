@@ -216,8 +216,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1568,
-   "bytes": 104568,
+   "lines": 1608,
+   "bytes": 107651,
    "tests": 5,
    "reads": [
     "docs/docs.csv",

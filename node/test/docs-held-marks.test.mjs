@@ -189,6 +189,8 @@ test('every row draws the same marks once: one size bar, one sessions mark, the 
   const c1 = el.querySelector('[data-docs-row="c1"]');
   assert.equal(c1.querySelector('[data-docs-landed]').textContent.trim(), '2', 'the landed count');
   assert.equal(c1.querySelectorAll('[data-docs-authors] svg').length, 3, 'one actual file contribution mark per assistant');
+  assert.equal(c1.querySelectorAll('[data-docs-authors-stack] > span').length, 3, 'two or more marks overlap as one cascade');
+  assert.equal(c1.querySelector('[data-docs-authors]').getAttribute('data-title-tip-lead'), 'File contributors', 'a tap on the cascade names them');
   assert.match(c1.querySelector('[data-docs-authors]').getAttribute('aria-label'), /File contributions indexed at docs\/docs/);
   assert.deepEqual(Array.from(row('c4').authors), ['gemini', 'unknown'], 'the Claude holder does not become the file author; partial coverage remains unknown');
 });
