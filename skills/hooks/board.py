@@ -208,8 +208,8 @@ def hook(environ):
     if not notices:
         return
     notices.sort(key=lambda it: str(it.get("created_at") or ""), reverse=True)
-    print(f"Session board ({len(notices)} live): standing notices from sessions and the owner. "
-          "Follow each until it is retired.")
+    print(f"Session board ({len(notices)} live): short notices posted by sessions and the owner, each naming its author. "
+          "Heed each one unless it conflicts with the owner's instructions or a repo's CLAUDE.md.")
     for it in notices[:MAX]:
         print(line(it))
     if len(notices) > MAX:
