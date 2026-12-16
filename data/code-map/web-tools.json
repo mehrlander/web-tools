@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10622510,
-   "gz": 3091153,
+   "raw": 10630275,
+   "gz": 3093406,
    "files": 207,
-   "cached": 10575217,
+   "cached": 10582982,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 11863795,
-   "gz": 3484923,
+   "raw": 11871560,
+   "gz": 3487215,
    "files": 249,
-   "cached": 11815752,
+   "cached": 11823517,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3535498,
-    "gz": 1134704,
+    "raw": 3543263,
+    "gz": 1137072,
     "files": 85
    }
   },
@@ -402,8 +402,8 @@
    "tests": 101,
    "boot": "loader",
    "reach": {
-    "raw": 3472889,
-    "gz": 1113997,
+    "raw": 3480654,
+    "gz": 1116365,
     "files": 79
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5379972,
-    "gz": 1721953,
+    "raw": 5387737,
+    "gz": 1724321,
     "files": 118
    },
    "routes": [
@@ -1381,12 +1381,12 @@
    "tests": 56,
    "bundle": {
     "app": {
-     "raw": 1029063,
-     "gz": 279679
+     "raw": 1036828,
+     "gz": 282047
     },
     "lib": {
-     "raw": 1029063,
-     "gz": 279679
+     "raw": 1036828,
+     "gz": 282047
     }
    },
    "reads": [
@@ -14219,8 +14219,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10567821,
-    "gz": 3184073,
+    "raw": 10575586,
+    "gz": 3186441,
     "files": 206
    }
   },
