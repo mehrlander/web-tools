@@ -160,7 +160,7 @@ test('a declared lifecycle rides on the account, and an unknown one invalidates 
   assert.equal(data.researchAccounts.find(r => r.label === 'Text findings').lifecycle, 'maintaining');
   const entry = { path: 'research/x.md', label: 'X', kind: 'probe' };
   assert.ok(data.validResearchEntry(entry));
-  for (const lifecycle of ['planning', 'investigating', 'maintaining', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
+  for (const lifecycle of ['planning', 'investigating', 'concluded', 'maintaining', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
   assert.ok(!data.validResearchEntry({ ...entry, lifecycle: 'finished' }));
 });
 
