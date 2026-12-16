@@ -7245,7 +7245,7 @@
    "family": "scripts:skills/hooks",
    "lines": 429,
    "bytes": 16506,
-   "tests": 4,
+   "tests": 5,
    "invocation": "hook:SessionStart"
   },
   {
