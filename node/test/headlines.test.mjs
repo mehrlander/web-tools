@@ -472,7 +472,7 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     assert.equal((await plan('mehrlander/budget-drs', 'docs/plan.md')).item, 'doc:mehrlander/budget-drs:docs/plan.md', 'another repo by the document index');
     const branch = await plan('mehrlander/web-tools', 'docs/APP.md', 'claude/x');
     assert.equal(branch.open, 'file', 'an unheld document on an open branch shows the branch\'s change, in the file view');
-    assert.equal(branch.where, "the app's file view at claude/x");
+    assert.equal(branch.where, "the app's file view at claude/x, as preview", 'the file view names the kind\'s resting view (FLOOR_HOMES)');
     assert.equal((await plan('mehrlander/web-tools', 'notes/scratch.md')).open, 'file', 'a document the list lacks falls to the file view');
     assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file', 'a data file is not a document');
     // The New list's shared document routing still opens the held reader,
