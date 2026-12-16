@@ -313,7 +313,7 @@
    "family": "alpineComponents/floor-matters",
    "lines": 76,
    "bytes": 5814,
-   "tests": 1
+   "tests": 2
   },
   {
    "path": "lib/alpineComponents/floor-questions.js",
@@ -321,7 +321,7 @@
    "family": "alpineComponents/floor-questions",
    "lines": 130,
    "bytes": 9369,
-   "tests": 1,
+   "tests": 2,
    "reads": [
     "lists/questions.json"
    ]
@@ -1523,7 +1523,7 @@
    "family": "shared:both",
    "lines": 117,
    "bytes": 6218,
-   "tests": 2
+   "tests": 3
   },
   {
    "path": "lib/kits/md-diff.js",
