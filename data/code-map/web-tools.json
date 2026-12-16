@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10774144,
-   "gz": 3135533,
+   "raw": 10783139,
+   "gz": 3137519,
    "files": 216,
-   "cached": 10726490,
+   "cached": 10735485,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12015429,
-   "gz": 3528738,
+   "raw": 12024424,
+   "gz": 3530821,
    "files": 258,
-   "cached": 11967025,
+   "cached": 11976020,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3574147,
-    "gz": 1150547,
+    "raw": 3575316,
+    "gz": 1150817,
     "files": 88
    }
   },
@@ -402,8 +402,8 @@
    "tests": 103,
    "boot": "loader",
    "reach": {
-    "raw": 3511538,
-    "gz": 1129840,
+    "raw": 3512707,
+    "gz": 1130110,
     "files": 82
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5419041,
-    "gz": 1737897,
+    "raw": 5420210,
+    "gz": 1738167,
     "files": 121
    },
    "routes": [
@@ -1093,17 +1093,17 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 618,
-   "bytes": 47103,
+   "lines": 719,
+   "bytes": 54753,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 48359,
-     "gz": 14636
+     "raw": 56185,
+     "gz": 16316
     },
     "lib": {
-     "raw": 48359,
-     "gz": 14636
+     "raw": 56185,
+     "gz": 16316
     }
    },
    "reads": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15782,
-   "bytes": 1002585,
+   "lines": 15797,
+   "bytes": 1003408,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1025448,
-     "gz": 281260
+     "raw": 1026296,
+     "gz": 281420
     },
     "lib": {
-     "raw": 1025448,
-     "gz": 281260
+     "raw": 1026296,
+     "gz": 281420
     }
    },
    "reads": [
@@ -4574,17 +4574,17 @@
    "path": "lib/kits/recent-renders.js",
    "layer": "kit",
    "family": "alpineComponents/fab",
-   "lines": 496,
-   "bytes": 28700,
+   "lines": 500,
+   "bytes": 29017,
    "tests": 8,
    "bundle": {
     "app": {
-     "raw": 29336,
-     "gz": 10216
+     "raw": 29657,
+     "gz": 10326
     },
     "lib": {
-     "raw": 29336,
-     "gz": 10216
+     "raw": 29657,
+     "gz": 10326
     }
    }
   },
@@ -14598,8 +14598,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10719094,
-    "gz": 3233482,
+    "raw": 10728089,
+    "gz": 3235432,
     "files": 215
    }
   },
@@ -14776,8 +14776,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4616465,
-    "gz": 1395759,
+    "raw": 4624291,
+    "gz": 1397439,
     "files": 89
    }
   },
@@ -14788,8 +14788,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 176301,
-    "gz": 58300,
+    "raw": 184127,
+    "gz": 59980,
     "files": 6
    }
   },

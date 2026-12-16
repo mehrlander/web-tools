@@ -185,7 +185,7 @@ const mount = async () => {
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
 
-test('the New page lists the search\'s merged pull requests, cited or not, one row per pull request with a pill per page, and leaves out a change with no page', async () => {
+test('the New page lists the search\'s merged pull requests, cited or not, one row per pull request with a pill per page, a change with no page included', async () => {
   const state = { saved: [], stored: { 'headline 2026-W49/dock': '2026-12-07T00:00:00Z' } };
   window.GH = fakeGH(state);
   searched.length = 0;
@@ -211,12 +211,20 @@ test('the New page lists the search\'s merged pull requests, cited or not, one r
       ['mehrlander/web-tools#1900:mehrlander/web-tools:pages/standing.html',
        'mehrlander/web-tools#1860:view:docs,mehrlander/web-tools:pages/branch.html',
        'mehrlander/web-tools#1779:mehrlander/web-tools:pages/branch.html',
-       'mehrlander/web-tools-private#262:'],
-      'one row per merged pull request, cited or not; a page two changed is a pill under each; a change with no page and a walkthrough is a row with no pills');
-    assert.equal(rows.length, 4);
+       'mehrlander/web-tools-private#262:',
+       'mehrlander/web-tools#1743:',
+       'mehrlander/web-tools#1:'],
+      'one row per merged pull request, cited or not; a page two changed is a pill under each; a change with no page, with or without a walkthrough, is a row with no pills');
+    assert.equal(rows.length, 6);
     assert.ok(!d.pageItems.some(r => r.path === 'docs/fab.md' || r.path === 'dist/app.js'), 'renderables only: no document or data pill');
-    assert.equal(d.pagesLeft, 2, 'the two changes with neither a page nor a walkthrough are counted, not shown');
-    assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main', 'main']);
+    assert.equal(d.pagesLeft, undefined, 'nothing is left out, so nothing counts what was');
+    assert.deepEqual(rows.map(r => r.dataset.state), ['main', 'main', 'main', 'main', 'main', 'main']);
+    // A row with no walkthrough says it opens its diff; #1743 and #1, with
+    // neither a page nor a walkthrough, list as rows with no pills.
+    assert.deepEqual(rows.map(r => r.querySelector('[data-fab-page-diff]').style.display !== 'none'), [false, true, true, false, true, true],
+      'the diff mark on each row whose guide carries no walkthrough');
+    assert.deepEqual(rows.slice(4).map(r => r.querySelectorAll('[data-fab-page-pill]').length), [0, 0]);
+    assert.match(rows[5].querySelector('button').dataset.titleTip, /the diff of #1$/);
     // A row reads by its PR's guide line: #1900 has one and a walkthrough.
     const line0 = rows[0].querySelector('[data-fab-page-headline]');
     assert.equal(line0.textContent, 'The Standing page lists each standing session.', 'the row shows its PR\'s "What this PR does"');
@@ -341,8 +349,10 @@ test('the merged rows come from the search alone: with no headline at all, every
     d._savedToken = () => 'tok';
     stubMerged(d);
     d.loadNews = async () => { d.newsList = []; d.newsAt = Date.now(); };
+    // Every fixture inside the window, whatever day the test runs, as above.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
     await d.loadPages(true);
-    assert.equal(d.pageRows.length, 4);
+    assert.equal(d.pageRows.length, 6, 'every merged pull request, a page or not');
     assert.ok(d.pageRows.every(r => !r.headline), 'no line without a headline');
   } finally { host.remove(); }
 });
@@ -407,9 +417,14 @@ test('a tap on a view row routes the app to it in place, and a page on main open
     assert.equal(d.bottom, 'new', 'the panel stays up on its page');
     await d.pagesGo(d.pageItems.find(r => r.path === 'pages/branch.html'));
     assert.deepEqual(rowsOpened.map(r => r.branch + ':' + r.path), ['main:pages/branch.html']);
-    // A row with no walkthrough opens its first page.
+    // A row with no walkthrough opens its pull request's diff on the branch
+    // page, not its first page; with no route from the app, the address
+    // itself, written against this page's site.
+    const left = [];
+    d._go = (u) => left.push(u);
     await d.pagesGo(d.pageRows.find(r => r.number === 1779));
-    assert.deepEqual(rowsOpened.map(r => r.branch + ':' + r.path), ['main:pages/branch.html', 'main:pages/branch.html']);
+    assert.deepEqual(rowsOpened.map(r => r.branch + ':' + r.path), ['main:pages/branch.html'], 'no page opened');
+    assert.deepEqual(left.map(u => u.replace(/^.*?(pages\/)/, '$1')), ['pages/branch.html#gh=mehrlander/web-tools&pr=1779']);
   } finally { host.remove(); delete window.__app; window.history.pushState = push; }
 });
 
