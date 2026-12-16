@@ -262,8 +262,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15713,
-   "bytes": 999022,
+   "lines": 15783,
+   "bytes": 1005723,
    "tests": 56,
    "reads": [
     "docs/app-routes.csv",
@@ -1360,9 +1360,12 @@
    "path": "lib/kits/inquiry-records.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 483,
-   "bytes": 28004,
-   "tests": 8
+   "lines": 514,
+   "bytes": 30169,
+   "tests": 8,
+   "reads": [
+    "sessions/workthreads/current.json"
+   ]
   },
   {
    "path": "lib/kits/io.js",
