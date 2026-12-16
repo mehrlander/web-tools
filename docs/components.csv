@@ -98,7 +98,7 @@ pages/shortcut-edit.html,edit,page,,425,0,,,0,1,pages/shortcut-edit.html,web-too
 pages/shortcut-errand.html,stepErrand,page,,297,0,,,0,1,pages/shortcut-errand.html,web-tools:pages/shortcut-errand.html,0,errands;gz-payload;repo-address,,,,,,0,,,yes
 pages/shortcut-log.html,shortcutLog,page,,643,0,,,0,1,pages/shortcut-log.html,web-tools:pages/shortcut-log.html,1,shortcut-evidence;sync-status,,,,list-detail:1,detail;group;item;list;meta;title,0,,,yes
 pages/shorter.html,shorter,page,"Adjudicate a shorter draft against your text: word-diff, accept-by-default edits, per-span rewrite with an optional in-browser LLM.",589,0,,,0,1,pages/shorter.html,web-tools:pages/shorter.html,0,gz-payload;repo-address;shorter-payload;url-params,,,,,,0,,,yes
-pages/sidecar.html,sidecar,page,,324,0,,,0,1,pages/sidecar.html,web-tools:pages/sidecar.html,0,closing-state,,,,,,0,,,no
+pages/sidecar.html,sidecar,page,,328,0,,,0,1,pages/sidecar.html,web-tools:pages/sidecar.html,0,closing-state,,,,,,0,,,no
 pages/skill-lab.html,skillLab,page,,1113,0,,,0,1,pages/skill-lab.html,web-tools:pages/skill-lab.html,1,guide-render;linked-swiper;mark-pad;md-diff;read-aloud;standoff;swipe-deck,,,,list-detail:1,detail;group;item;list;meta;title,0,,,yes
 pages/standing.html,standingPage,page,,402,0,,,0,1,pages/standing.html,web-tools:pages/standing.html,0,chat-render;closing-state;gz-payload;proof;session-export;session-render;swipe-deck,,,,,,0,,,yes
 pages/stepwise.html,stepwise,page,,866,0,,,0,1,pages/stepwise.html,web-tools:pages/stepwise.html,0,csv;dock-split;guide-render;gz-payload;linked-swiper;md-diff;swipe-deck;title-tip,,,,,,0,,,no
