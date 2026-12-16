@@ -57,6 +57,17 @@ test('the org layout draws every node once, wide and phone', () => {
   }
 });
 
+// The phone variant is one stack, but a caller that passes splitMin keeps a
+// cols: 2 node's children side by side inside it (the Map's Model tree).
+test('the stacked org splits a cols: 2 node only when splitMin is passed', () => {
+  const tree = { title: 'Root', children: [{ title: 'Pair', cols: 2, children: [{ title: 'Left' }, { title: 'Right' }] }] };
+  const xOf = (svg, t) => +svg.match(new RegExp(`<rect x="([\\d.]+)"[^>]*/><text[^>]*>${t}<`))[1];
+  const one = Diagram.org(tree, { width: 360, columns: false }).svg;
+  assert.equal(xOf(one, 'Left'), xOf(one, 'Right'));
+  const two = Diagram.org(tree, { width: 360, columns: false, splitMin: 240 }).svg;
+  assert.ok(xOf(two, 'Right') > xOf(two, 'Left') + 100, 'the second child sits in its own column');
+});
+
 test('elbow and rail draw orthogonal paths', () => {
   assert.equal(Diagram.elbow(0, 0, 10, 20), 'M0 0V10H10V20');
   assert.equal(Diagram.rail(5, 0, 20, 30), 'M5 0V30H20');
