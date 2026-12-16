@@ -240,7 +240,7 @@
   document.addEventListener('alpine:init', () => {
     const SITE = 'https://mehrlander.github.io/web-tools/';
     const STORE = 'mehrlander/web-tools-private';
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const esc = (s) => window.esc(String(s ?? ''));
     const token = () => { try { return window.TOKEN || window.ghAuth?.resolve?.() || ''; } catch { return window.TOKEN || ''; } };
 
     // An edit's words inline: removed struck, added marked, long unchanged
@@ -269,7 +269,7 @@
       },
       get approvable() { return this.m?.status === 'open' ? this.held.filter((d) => d.r.open) : []; },
       get docsHref() { return window.Matters?.href(this.m) || ''; },
-      get fileHref() { return 'https://github.com/' + STORE + '/blob/main/matters/' + this.id + '.json'; },
+      get fileHref() { return window.RepoAddress.github.blob(STORE, 'main', 'matters/' + this.id + '.json'); },
       signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n); },
       shortDate(s) { return String(s || '').slice(0, 10); },
       statusTone() {
@@ -327,10 +327,10 @@
                                        text: String(r.closed.note || '').toLowerCase().startsWith(String(r.closed.decision || '').toLowerCase()) ? r.closed.note : [r.closed.decision, r.closed.note].filter(Boolean).join(': ') });
           history.push({ at: r.created, id: r.id, icon: 'ph-pencil-simple-line text-base-content/60', text: 'held by ' + r.session });
           if (r.status !== 'held') continue;
-          const [repo, path] = String(r.file || '').split(':');
+          const a = window.RepoAddress.parse(String(r.file || '')) || {};
           const edits = covered.map((e) => ({ ...e, state: state(e.edit), diff: diffHtml(e.from, e.to) }));
           const sum = (k) => edits.reduce((n, e) => n + e[k], 0);
-          held.push({ r, repo: repo.split('@')[0], path: path || r.file, href: window.DocReleases.href(r), edits, others: rows.length - covered.length,
+          held.push({ r, repo: a.repo || '', path: a.path || r.file, href: window.DocReleases.href(r), edits, others: rows.length - covered.length,
                       removed: sum('removed'), added: sum('added'), net: sum('net') });
           if (r.pr) this.addCode(code, r.pr, '', 'the release\'s pull request');
           this.closure(r, covered.map((e) => e.edit), code, extra);
@@ -374,7 +374,7 @@
         if (code.has(key)) { const c = code.get(key); if (!c.via.includes(via)) c.via += ', ' + via; return; }
         const pr = String(ref).match(/^([\w.-]+\/[\w.-]+)#(\d+)$/), br = String(ref).match(/^([\w.-]+\/[\w.-]+)@(.+)$/);
         code.set(key, { code: ref, path, via, state: '', pr, br,
-                        href: pr ? 'https://github.com/' + pr[1] + '/pull/' + pr[2] : br ? SITE + 'pages/branch.html#gh=' + br[1] + '@' + br[2] : '' });
+                        href: pr ? window.RepoAddress.github.pull(pr[1], pr[2]) : br ? SITE + 'pages/branch.html#gh=' + br[1] + '@' + br[2] : '' });
       },
       // On main: a pull request merged, a branch with nothing ahead of main,
       // and the named path present on main.
