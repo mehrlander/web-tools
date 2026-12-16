@@ -424,7 +424,7 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 19519,
-   "bytes": 1347506,
+   "bytes": 1347527,
    "tests": 34,
    "reads": [
     "data/checks-reading/explanations.csv",
