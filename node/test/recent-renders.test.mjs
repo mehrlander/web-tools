@@ -203,7 +203,8 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
   assert.equal(tip.querySelector('[data-part="summary"]').textContent, 'Ships the thing.');
   assert.match(tip.querySelector('[data-part="ago"]').textContent, /^Pushed 2 min 1[34] s ago$/);
   assert.match(tip.querySelector('[data-part="open"]').getAttribute('href'), /pages\/branch\.html#gh=.+&pr=77$/);
-  assert.ok(tip.querySelector('[data-wt-panel-tip-close]'), 'pinned, it carries the ✕');
+  assert.equal(tip.querySelector('[data-wt-panel-tip-close]'), null, 'pinned, it draws no ✕');
+  assert.equal(tip.querySelector('.pr-9'), null, 'and keeps no column for one');
   age.click(); await tick(2);
   assert.equal(d.pushTip, null, 'a second tap puts it away');
   const reads = calls.filter(c => c.includes('activity.json')).length;
