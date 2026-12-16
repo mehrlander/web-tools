@@ -164,7 +164,7 @@ test('words answer with ranked sessions named by seat or title, the match quoted
   res.querySelector('[data-search-reach]').click(); await tick(); for (let i = 0; i < 10 && data.sf.busy; i++) await tick();
   same(calls.filter(c => c[0] === 'sessions').at(-1), ['sessions', 'release', true], 'the reach chip reads every month');
   res.querySelector('[data-search-open-view]').click();
-  same(searches.at(-1), { q: 'release', mode: 'sessions' }, 'the Search view holds the facets and the reader');
+  same(searches.at(-1), { q: 'release', mode: 'sessions' }, 'the floor panel\'s Search takes it on the Sessions group');
 });
 
 test('an id, a link or a sha names its session; a sha also reads the commit across the estate', async () => {

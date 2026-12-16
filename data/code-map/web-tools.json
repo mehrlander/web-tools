@@ -246,8 +246,8 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 12517,
-   "bytes": 802149,
+   "lines": 12519,
+   "bytes": 802227,
    "tests": 48,
    "reads": [
     "docs/assistant-branches.csv",
@@ -262,8 +262,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15300,
-   "bytes": 969620,
+   "lines": 15301,
+   "bytes": 969663,
    "tests": 53,
    "reads": [
     "docs/app-routes.csv",
@@ -423,7 +423,7 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 19443,
-   "bytes": 1342781,
+   "bytes": 1342799,
    "tests": 33,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -693,7 +693,7 @@
    "layer": "component",
    "family": "alpineComponents/state-view",
    "lines": 2905,
-   "bytes": 176894,
+   "bytes": 176931,
    "tests": 10,
    "reads": [
     "docs/app-routes.csv",
@@ -1032,7 +1032,7 @@
    "layer": "kit",
    "family": "kits/content-*",
    "lines": 382,
-   "bytes": 21182,
+   "bytes": 21189,
    "tests": 3,
    "reads": [
     "state/content-index.json"
@@ -1759,7 +1759,7 @@
    "layer": "kit",
    "family": "shared:none",
    "lines": 224,
-   "bytes": 12464,
+   "bytes": 12499,
    "tests": 1
   },
   {
@@ -2061,8 +2061,8 @@
    "path": "lib/kits/swipe-deck.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 2025,
-   "bytes": 117573,
+   "lines": 2073,
+   "bytes": 119080,
    "tests": 60
   },
   {

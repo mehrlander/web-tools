@@ -244,8 +244,8 @@ test("a name Gemini gave is used only for the text it was written for, and an it
   assert.equal(L.givenName({ lists: { jot: { j1: { name: 7, key: L.textKey(it.text) } } } }, 'jot', it), '', 'a name that is not text');
 });
 
-test('an ask is drawn by the Search view, and where its answer stood is no longer read (the owner, 2026-12-15)', () => {
-  assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the Search view draws Finds');
+test('an ask is drawn by the floor panel\'s Finds page, and where its answer stood is no longer read (the owner, 2026-12-15)', () => {
+  assert.ok(!L.OPEN.includes('asked'), 'the Lists pane draws no ask; the floor panel draws Finds');
   assert.equal(L.ELSEWHERE['lists/finds.json'], 'floor:finds');
   assert.equal('FOUND' in L, false);
   assert.equal('found' in L, false);
@@ -267,7 +267,7 @@ test('the asking session is named by its seat when it is a standing one, else by
 });
 
 // A find's hits (finds.py writes them): each drawn by kind, the way the
-// Search view's Finds tab and finds.py's chat block both draw them.
+// floor panel's Finds page and finds.py's chat block both draw them.
 test('a hit is drawn by its kind: an id where one names it, a glyph where a title does', () => {
   const pr = L.hitOf({ kind: 'pr', url: 'https://github.com/mehrlander/web-tools/pull/1705', title: 'Open a dropped link' });
   assert.equal(pr.lead, 'web-tools#1705');
