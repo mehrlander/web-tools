@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11913,
-   "bytes": 714822,
+   "lines": 11980,
+   "bytes": 717691,
    "tests": 101,
    "reads": [
     "docs/README.md",
@@ -262,8 +262,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15713,
-   "bytes": 999022,
+   "lines": 15714,
+   "bytes": 999281,
    "tests": 56,
    "reads": [
     "docs/app-routes.csv",
@@ -320,8 +320,8 @@
    "path": "lib/alpineComponents/here-view.js",
    "layer": "component",
    "family": "alpineComponents/here-view",
-   "lines": 933,
-   "bytes": 53358,
+   "lines": 934,
+   "bytes": 53446,
    "tests": 1
   },
   {
@@ -743,8 +743,8 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1385,
-   "bytes": 93781,
+   "lines": 1341,
+   "bytes": 91013,
    "tests": 1
   },
   {
@@ -2143,7 +2143,7 @@
    "layer": "kit",
    "family": "kits/traffic-*",
    "lines": 457,
-   "bytes": 24686,
+   "bytes": 24682,
    "tests": 3
   },
   {
@@ -2158,8 +2158,8 @@
    "path": "lib/kits/traffic.js",
    "layer": "kit",
    "family": "kits/traffic-*",
-   "lines": 847,
-   "bytes": 43486,
+   "lines": 846,
+   "bytes": 43387,
    "tests": 6
   },
   {
