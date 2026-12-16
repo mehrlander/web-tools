@@ -132,3 +132,43 @@ test('each view with a re-read button declares it, and a view that unmounts forg
   assert.match(lw, /declareView\?\.\(this\._declaredOn/);
   assert.match(lw, /forget\(this\._declaredOn/);
 });
+
+// The shortcut on pages outside the app (inquiry refresh-shortcut-k8qopw): the
+// kit listens for the key itself on every window that loads it, so a page that
+// declares a re-read takes Ctrl or Cmd+R with no wiring of its own, and the
+// app no longer adds a second listener.
+test('the kit takes Ctrl or Cmd+R on any page that declares a re-read, and leaves it under a deck', async () => {
+  const keyListeners = [];
+  const listeners = {};
+  const document = {
+    addEventListener: (t, f) => (listeners[t] ||= []).push(f),
+    dispatchEvent: (e) => { (listeners[e.type] || []).forEach(f => f(e)); return true; },
+    querySelector: () => null,
+  };
+  class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
+  const window = { document, addEventListener: (t, f) => { if (t === 'keydown') keyListeners.push(f); } };
+  const ctx = vm.createContext({ window, document, CustomEvent, Date, Promise, console });
+  vm.runInContext(src('lib/kits/view-declarations.js'), ctx);
+  vm.runInContext(src('lib/kits/view-declarations.js'), ctx);
+  assert.equal(keyListeners.length, 1, 'one listener, however often the file loads');
+  let runs = 0;
+  document.dispatchEvent(new CustomEvent('web-tools:declare-view', { detail: { id: 'page', entry: { refresh: [{ label: 'Read again', kind: 're-read', run: () => { runs++; } }] } } }));
+  const press = (o = {}) => { const e = { key: 'r', ctrlKey: true, defaultPrevented: false, prevented: false, preventDefault() { this.prevented = true; }, ...o }; keyListeners[0](e); return e; };
+  assert.equal(press().prevented, true);
+  await Promise.resolve();
+  assert.equal(runs, 1);
+  assert.equal(press().prevented, false, 'a second press within 1.5 s is the browser\'s reload');
+  window.swipeDeck = { stack: [1] };
+  assert.equal(press({}).prevented, false, 'a deck in front keeps the key');
+  delete window.swipeDeck;
+  assert.equal(press({ defaultPrevented: true }).prevented, false, 'a key another handler took is left alone');
+  const app = src('app/index.html');
+  assert.ok(!/wireViewRefresh\(\)\{[\s\S]*?addEventListener\('keydown'[\s\S]*?\n  \},/.test(app.slice(app.indexOf('wireViewRefresh(){'), app.indexOf('wireAppTypeahead(){'))), 'the app adds no listener of its own');
+});
+
+test('the Map declares a re-read that remounts it with fresh reads', () => {
+  const map = src('lib/alpineComponents/map.js');
+  assert.match(map, /declareView\?\.\('map', \{ refresh: \[\{\s*label: 'Re-read this tab', kind: 're-read', default: true,\s*run: \(\) => window\.__app\?\.remountMap\?\.\(\)/);
+  const app = src('app/index.html');
+  assert.match(app, /async remountMap\(\)\{[\s\S]*?window\.GH\?\.freshFor\?\.\(8000\);[\s\S]*?this\.mapSeen = false;[\s\S]*?this\.mapSeen = true;/);
+});

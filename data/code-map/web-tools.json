@@ -43,9 +43,9 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11937,
-   "bytes": 718215,
-   "tests": 99,
+   "lines": 11991,
+   "bytes": 721417,
+   "tests": 100,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -262,8 +262,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15304,
-   "bytes": 970156,
+   "lines": 15592,
+   "bytes": 991339,
    "tests": 53,
    "reads": [
     "docs/app-routes.csv",
@@ -422,9 +422,9 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19443,
-   "bytes": 1342799,
-   "tests": 33,
+   "lines": 19453,
+   "bytes": 1343472,
+   "tests": 34,
    "reads": [
     "data/checks-reading/explanations.csv",
     "data/code-map/web-tools.json",
@@ -771,7 +771,7 @@
    "family": "alpineComponents/viewer",
    "lines": 6580,
    "bytes": 376116,
-   "tests": 17
+   "tests": 18
   },
   {
    "path": "lib/alpineComponents/waiting.js",
@@ -812,8 +812,8 @@
    "path": "lib/gh-api.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 818,
-   "bytes": 40573,
+   "lines": 830,
+   "bytes": 41405,
    "tests": 41
   },
   {
@@ -2221,8 +2221,8 @@
    "path": "lib/kits/view-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 152,
-   "bytes": 6717,
+   "lines": 174,
+   "bytes": 7769,
    "tests": 3
   },
   {
@@ -6298,6 +6298,11 @@
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/traffic-view.js",
    "kind": "mounts"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/gh-transfer.js",
+   "kind": "loads"
   },
   {
    "from": "lib/alpineComponents/fab.js",
