@@ -55,8 +55,8 @@ test('the sidebar has no floor panel footer; opening the panel lands on its firs
 });
 
 test('the New pill carries no New-badge review chip and no count of waiting headlines', async () => {
-  // Every unit marked new, as the app's newMark would answer while
-  // data/new-material.csv's #1760 row (web-tools:fab/recent) waits for review.
+  // Every unit marked new, as the app's retired newMark answered while a
+  // data/new-material.csv row waited for review (retired 2026-12-16).
   window.__app = { newMark: () => 'new', newShow() {} };
   const { d, host } = await mountFab();
   try {
