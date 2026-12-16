@@ -33,7 +33,7 @@ ${landing ? `\n## Landing\n\n- ${landing}\n` : ''}
 const PROGRAMS = [{ name: 'lead', session: 'session_01Lead' }, { name: 'else', session: 'session_02Else' }];
 const fixture = () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'inquiry-check-'));
-  const d = path.join(root, 'tracker', 'inquiries');
+  const d = path.join(root, 'inquiries');
   mkdirSync(d, { recursive: true });
   const put = (id, ...a) => writeFileSync(path.join(d, `${id}.md`), record(id, ...a));
   writeFileSync(path.join(root, '.web-tools.json'), JSON.stringify({ programs: PROGRAMS }));
@@ -95,7 +95,7 @@ test('current private program sessions take precedence over stale public declara
 test('state --offline reads every record and names only known records', () => {
   const root = fixture();
   const report = JSON.parse(at(root, '--json', 'state', '--offline', '--today', '2026-12-01')).problems;
-  const ids = new Set(readdirSync(path.join(root, 'tracker', 'inquiries')).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, '')));
+  const ids = new Set(readdirSync(path.join(root, 'inquiries')).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, '')));
   for (const id of Object.keys(report)) assert.ok(ids.has(id), `${id} is not a record`);
 });
 
@@ -134,7 +134,7 @@ test('pending names the drafts its program keeps and the open records whose Next
 
 test('pending resolves a Next: that names a session by id, by link, or as its program\'s standing session', () => {
   const root = fixture();
-  const d = path.join(root, 'tracker', 'inquiries');
+  const d = path.join(root, 'inquiries');
   const next = (id, text) => writeFileSync(path.join(d, `${id}.md`),
     record(id, 'open', 'other', '2026-12-01').replace('Next: the Other standing session takes it up.', `Next: ${text}`));
   next('byid-dddddd', 'session_04Prog reviews the draft.');
@@ -155,7 +155,7 @@ test('pending resolves a Next: that names a session by id, by link, or as its pr
 
 test('queue groups open records by the actor their last Next: names, following "unchanged" back', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'inquiry-queue-'));
-  const d = path.join(root, 'tracker', 'inquiries');
+  const d = path.join(root, 'inquiries');
   mkdirSync(d, { recursive: true });
   const put = (id, log) => writeFileSync(path.join(d, `${id}.md`),
     `---\nid: ${id}\ntitle: Question ${id}\nstatus: open\nprogram: content\nopened: 2026-11-20\n---\n# Question ${id}\n\nGoal: a test record.\n\n## Progress log\n\n${log}\n`);

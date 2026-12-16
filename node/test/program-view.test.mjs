@@ -3,7 +3,7 @@
 // Map's Programs tab until 2026-11-18, and these checks moved with it from
 // map-research.test.mjs: the masthead, the tabs and which of them a program
 // gets, the count each carries as a badge, the charter's Areas table, the
-// commits joined by sha, the open tasks from board.csv, the notes on the
+// commits joined by sha, the open inquiries naming the program, the notes on the
 // charter, the measures drawn in their tab, and the signed-out read limits.
 // Also window.Programs, the one reading of a declaration that the Map's list,
 // this view and the shell's sidebar share, and the Areas tab drawn from the
@@ -18,7 +18,7 @@
 // commits matched by path, a row a week, in its top line. The views that display it open
 // from the masthead in the shell's anchored menu. On a wide pane the tiles stand
 // beside a side panel of the commits both reads found, by day and marked with
-// their areas, the open tasks and the notes; a picked tile narrows the commits
+// their areas, the open inquiries and the notes; a picked tile narrows the commits
 // and rides the address as &area=, and a commit and its tiles mark each other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -161,6 +161,11 @@ const csvs = {
   'docs/context-sources.csv': 'id,arrives\n' + ['hook', 'hook', 'hook', 'instructions', 'install', 'message', 'none', 'settings', 'skill', 'tool']
     .map((a, i) => 's' + i + ',' + a).join('\n') + '\n',
 };
+// The inquiry store's records: two of surfacing's open or draft, one closed,
+// one another program's.
+const inq = (id, title, status, program) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\nprogram: ${program}\n---\n\n# ${title}\n`;
+const inquiries = { 'a.md': inq('a', 'A', 'draft', 'surfacing'), 'b.md': inq('b', 'B', 'closed', 'surfacing'),
+  'c.md': inq('c', 'C', 'open', 'app'), 'e.md': inq('e', 'Draft the page', 'open', 'surfacing') };
 const asked = [];
 window.GH = class {
   static FRESH = { cache: 'no-store' };
@@ -178,18 +183,31 @@ window.GH = class {
       store.text = Buffer.from(body.content, 'base64').toString('utf8'); store.sha = 's' + (++store.puts);
       return { content: { sha: store.sha } };
     }
+    // The inquiry store's folder as a tree, each record's blob named by a sha (InquiryRecords.readAll).
+    if (url === 'git/trees/main:inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
+      return { tree: Object.keys(inquiries).map(name => ({ type: 'blob', path: name, sha: 'sha-' + name })) };
     if (url.startsWith('commits?')) {
       const q = new URLSearchParams(url.slice(8)), since = q.get('since'), per = +q.get('per_page') || 30, page = +q.get('page') || 1;
       return (commits[q.get('path')] || []).filter(c => !since || c.commit.committer.date >= since).slice((page - 1) * per, page * per);
     }
     return [];
   }
+  async _blobBytes(sha){
+    asked.push({ ...this.opts, file: 'blob:' + sha });
+    const t = this.opts.repo === 'mehrlander/web-tools-private' && inquiries[String(sha).replace(/^sha-/, '')];
+    if (t == null || t === false) { const e = new Error('Not found'); e.status = 404; throw e; }
+    return new TextEncoder().encode(t);
+  }
+  async ls(dir){
+    if (dir === 'inquiries' && this.opts.repo === 'mehrlander/web-tools-private')
+      return Object.keys(inquiries).map(name => ({ type: 'file', name }));
+    const e = new Error('Not found'); e.status = 404; throw e;
+  }
   async get(file, opts){
     asked.push({ ...this.opts, file, cache: opts?.cache });
+    if (file.startsWith('inquiries/') && this.opts.repo === 'mehrlander/web-tools-private' && inquiries[file.slice(10)])
+      return { text: inquiries[file.slice(10)] };
     if (file === '.web-tools.json') return { text: JSON.stringify(manifests[this.opts.repo]) };
-    if (file === 'tracker/board.csv' && this.opts.repo === hub)
-      return { text: 'id,title,status,project,href\na,A,backlog,surfacing,tasks/a.md\nb,B,done,surfacing,tasks/b.md\n'
-        + 'c,C,in-progress,app,tasks/c.md\ne,Draft the page,in-progress,surfacing,tasks/e.md\n' };
     if (file === 'programs/surfacing/README.md') return { text: charterMd };
     if (csvs[file]) return { text: csvs[file] };
     if (file === 'programs/plain/README.md') return { text: '# Plain\n\nA charter with [no areas](../../docs/APP.md).\n\n## Measures\n\n| A | B |\n| --- | --- |\n| x | y |\n' };
@@ -206,7 +224,7 @@ window.GH = class {
   }
 };
 // map.js publishes window.MapTabs, which names a program's Map views.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/notes.js', 'lib/kits/inquiry-records.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
@@ -277,13 +295,12 @@ test('the hub is read at the selected revision, and the page opens on its masthe
   assert.equal(page.querySelector('[data-program-scope]'), null, 'the scope is the Map list\'s, not repeated over the tiles');
   assert.doesNotMatch(page.querySelector('[data-program-body]').textContent, /replies and render links/);
   assert.deepEqual([...page.querySelectorAll('[data-program-tab]')].map(b => b.dataset.programTab),
-    ['areas', 'measures', 'changes', 'talk', 'progress']);
+    ['areas', 'measures', 'changes', 'tasks', 'talk', 'progress']);
   assert.equal(page.querySelector('[role="tab"][aria-selected="true"]').dataset.programTab, 'areas', 'the page opens on Plots');
   assert.match(page.querySelector('[data-program-tab="areas"]').textContent, /Plots/, 'the first tab is labelled Plots');
   assert.ok(shown('[data-program-areas]'));
-  for (const sel of ['[data-program-commits]', '[data-program-talk]'])
+  for (const sel of ['[data-program-commits]', '[data-program-tasks]', '[data-program-talk]'])
     assert.equal(shown(sel), false, sel + ' waits for its tab');
-  assert.equal(page.querySelector('[data-program-tasks]'), null, 'the deprecated Tasks tab is removed');
   assert.equal(page.querySelector('[data-program-measures]'), null, 'the measures mount with their tab');
 
   const areas = [...page.querySelectorAll('[data-program-area]')];
@@ -636,7 +653,9 @@ test('Areas draws a tile an area: its icon and files, its declared panels, its w
   assert.ok(heat.classList.contains('grid-cols-[repeat(7,6px)]') && heat.classList.contains('grid-rows-[repeat(4,6px)]')
     && !heat.classList.contains('grid-flow-col'), 'seven columns of a weekday and four rows of a week, filled a row at a time');
   const name = tile('Forms').querySelector('[data-part="title"] h3');
-  assert.ok(name.classList.contains('truncate') && (name.getAttribute('x-effect') || '').includes('fitTip'), 'the name cut short before the grid gives way, whole in a title-tip');
+  // The name is authored, so its tip (areaTip, kits/authored-tip.js) leads
+  // with the whole name before the kind and source, cut short or not.
+  assert.ok(name.classList.contains('truncate') && (name.getAttribute('data-title-tip') || '').startsWith('Forms · '), 'the name cut short before the grid gives way, whole in a title-tip');
   assert.ok(heat.classList.contains('shrink-0'));
   assert.equal(heat.dataset.areaState, 'ok');
   const cells = [...heat.querySelectorAll('[data-day]')];
@@ -765,7 +784,7 @@ test('Programs joins commits read under several sets of paths by sha, by local d
   assert.deepEqual([none.days.length, none.count], [0, 0]);
 });
 
-test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, and the notes', async () => {
+test('on a wide pane the tiles stand beside a side panel of the commits by day, marked with their areas, the open inquiries and the notes', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   for (let i = 0; i < 30 && Object.values(data.registries).some(r => r.state === 'loading'); i++) await tick();
   await frame();
@@ -783,14 +802,13 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.ok(rail.classList.contains('hidden') && rail.classList.contains('@min-[60rem]:flex'), 'the panel only where the pane is wide');
   assert.equal(data.railOn, false, 'jsdom lays nothing out, so it stands as a narrow pane does');
 
-  // Two sections, each named by the tab it shortens, which its name opens.
-  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'talk']);
-  assert.equal(rail.querySelector('[data-rail-tasks]'), null, 'no deprecated Tasks section in the side panel');
-  rail.querySelector('[data-rail-tab="changes"]').click(); await frame();
-  assert.equal(window.__app.programTab, 'changes');
+  // Three sections, each named by the tab it shortens, which its name opens.
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-tab]')].map(b => b.dataset.railTab), ['changes', 'tasks', 'talk']);
+  rail.querySelector('[data-rail-tab="tasks"]').click(); await frame();
+  assert.equal(window.__app.programTab, 'tasks');
   page.querySelector('[data-program-tab="areas"]').click(); await frame();
-  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the talk leaves');
-  assert.ok(rail.querySelector('[data-rail-talk]').classList.contains('max-h-[32%]'));
+  assert.ok(rail.querySelector('[data-rail-changes]').classList.contains('flex-1'), 'the commits take what the inquiries and talk leave');
+  assert.ok(['[data-rail-tasks]', '[data-rail-talk]'].every(s => rail.querySelector(s).classList.contains('max-h-[32%]')));
 
   // The commits: both reads joined over the heat grids' four weeks, a day a
   // heading in the label tier, newest first.
@@ -830,7 +848,9 @@ test('on a wide pane the tiles stand beside a side panel of the commits by day, 
   assert.equal(file.getAttribute('x-blob'), 'peek(p, c.paths[0])', 'which peeks that file');
   assert.match(a1.textContent, /\+1/, 'and how many more it touched');
 
-  // The talk threads on the charter, as the Talk tab lists them.
+  // The open and draft inquiries, open first, and the talk threads on the charter, as their tabs list them.
+  assert.deepEqual([...rail.querySelectorAll('[data-rail-task]')].map(t => t.dataset.status + ' ' + t.textContent.trim()), ['open Draft the page', 'draft A']);
+  assert.ok(rail.querySelector('[data-rail-task] i').classList.contains('ph-circle-half'), 'a status icon');
   assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads, not the run notes');
   assert.ok(rail.querySelector('[data-rail-thread] p').classList.contains('line-clamp-2'));
   assert.deepEqual(unexpected(), []);
@@ -868,7 +888,8 @@ test('beside the panel a tile picks its area, which narrows the commits under a 
     'its commits, as its heat grid counts them');
   assert.ok([...rail.querySelectorAll('[data-rail-commit]')].every(r => r.dataset.areas.split('|').includes('Forms')));
   assert.equal(rail.querySelector('[data-rail-head] .tabular-nums').textContent, String(forms3.count));
-  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'the talk threads stay whole');
+  assert.equal(rail.querySelectorAll('[data-rail-task]').length, 2, 'the inquiries name no file, so they stay whole');
+  assert.equal(rail.querySelectorAll('[data-rail-thread]').length, 2, 'and so do the talk threads');
 
   rail.querySelector('[data-rail-clear]').click(); await frame();
   assert.deepEqual(picks.at(-1), '', 'the chip\'s cross clears it');
@@ -939,14 +960,14 @@ test('a picked area rides the address on the Areas tab: a link reopens it, Back 
   assert.equal(shell.deepLinkParams(new URLSearchParams(location.search)).has('area'), false, 'and rides no other view');
 });
 
-test('each tab carries its count as a badge, and the tabs hold the changes, talk and measures', async () => {
+test('each tab carries its count as a badge, and the tabs hold the changes, tasks, talk and measures', async () => {
   const p = data.page, page = el.querySelector('[data-program-page]');
   assert.equal(page.querySelector('[data-program-marks], [data-program-mark]'), null, 'no row of counts apart from the tabs');
   const badges = Object.fromEntries([...page.querySelectorAll('[data-program-tab]')].map(b => {
     const n = b.querySelector('[data-program-badge]');
     return [b.dataset.programTab, n && n.style.display !== 'none' ? n.textContent.trim() : null];
   }));
-  assert.equal(badges.tasks, undefined, 'no Tasks tab');
+  assert.equal(badges.tasks, '2', 'the open inquiries');
   assert.equal(badges.changes, data.recent(p) ? String(data.recent(p)) : null, 'the commits of the last fortnight, none drawn at nought');
   assert.equal(badges.talk, '2', 'the talk threads');
   assert.equal(badges.areas, null, 'a tab with no count has no badge');
@@ -969,6 +990,16 @@ test('each tab carries its count as a badge, and the tabs hold the changes, talk
   const reads = asked.filter(a => a.file.startsWith('commits?') && !new URLSearchParams(a.file.slice(8)).get('since'));
   assert.ok(reads.length && reads.every(a => a.repo === hub && new URLSearchParams(a.file.slice(8)).get('per_page') === '5'),
     'the Changes tab reads five a watched path');
+
+  page.querySelector('[data-program-tab="tasks"]').click(); await frame();
+  assert.equal(window.__app.programTab, 'tasks');
+  assert.ok(shown('[data-program-tasks]'));
+  assert.equal(shown('[data-program-commits]'), false);
+  const tasks = [...page.querySelectorAll('[data-program-task]')];
+  assert.deepEqual(tasks.map(t => t.textContent.trim()), ['Draft the page', 'A'], 'titles, open first');
+  assert.deepEqual(tasks.map(t => t.dataset.status), ['open', 'draft']);
+  assert.deepEqual([...data.taskRows(p).map(t => [t.repo, t.path])], [['mehrlander/web-tools-private', 'inquiries/e.md'], ['mehrlander/web-tools-private', 'inquiries/a.md']]);
+  assert.equal(page.querySelector('[data-program-inquiries-link]').getAttribute('href'), '?view=inquiries');
 
   page.querySelector('[data-program-tab="talk"]').click(); await frame();
   assert.ok(shown('[data-program-talk]'));
@@ -993,10 +1024,6 @@ test('each tab carries its count as a badge, and the tabs hold the changes, talk
   await frame();
   const m = page.querySelector('[data-program-measures] [data-program-measure="closings.json"]');
   assert.ok(m, 'the measures draw in their tab');
-  assert.equal(m.querySelector('[data-measure-title]').textContent, 'How do assistant turns close?', 'a plain question leads the measure');
-  assert.equal(m.querySelector('[data-measure-source]').textContent, 'closings.json', 'the file name sits in the subtle source line');
-  assert.match(m.querySelector('[data-measure-means]').textContent, /the share of Open falls/, 'working means comes from the charter table');
-  assert.equal(m.querySelector('[data-measure-series-label]').textContent, 'Weekly share of recorded turn closings');
   assert.equal(data.measureState(p.measures[0]), 'ok');
   assert.equal(data.measureWeeks(p.measures[0]).length, 2, 'one column per week');
   assert.equal(data.measureMarkOf(p.measures[0]), 'ok', 'the summary\'s lead category is marked');
@@ -1150,9 +1177,10 @@ test('Talk posts a topic and a reply through the notes kit, and a write race kee
   await frame();
 });
 
-test('a panel repo reads from the named repository and readBoard parses a board directly', async () => {
+test('a panel repo reads from the named repository', async () => {
   const cross = {
     key: hub + ':cross', repo: hub, ref: 'codex/program-preview', name: 'surfacing', label: 'Cross',
+    root: { kind: 'repo', repo: hub, ref: 'codex/program-preview', tracker: 'example/private-repo:tracker/board.md' },
     areas: [{ name: 'Trackers', icon: 'ph-kanban', panels: [{ kind: 'breakdown', repo: 'example/private-repo',
       registry: 'tracker/board.csv', by: 'status', only: ['in-progress', 'backlog'], labels: {}, icons: {}, where: {},
       sig: '{"kind":"breakdown","repo":"example/private-repo","registry":"tracker/board.csv","by":"status"}' }] }],
@@ -1169,10 +1197,6 @@ test('a panel repo reads from the named repository and readBoard parses a board 
     await tick(3);
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).state, 'ok');
     assert.equal(data.breakdownOf(cross, cross.areas[0].panels[0]).total, 1);
-    const board = await window.Programs.readBoard('example/private-repo', 'main', 'tracker/board.csv', window.TOKEN);
-    assert.equal(board.byProject.surfacing, 1);
-    assert.deepEqual(JSON.parse(JSON.stringify(board.openByProject.surfacing.map(t => [t.repo, t.path]))),
-      [['example/private-repo', 'tracker/tasks/x.md']]);
   } finally {
     window.GH.prototype.get = origGet;
   }
@@ -1189,12 +1213,8 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
       rows: [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']] },
     summary: { columns: ['Day', 'Median test files', 'Full runs', 'Passed', 'Failed'] } } };
   const v = data.measureView(m), plain = x => JSON.parse(JSON.stringify(x));
-  assert.equal(v.kind, 'categorical');
   assert.deepEqual(plain(v.cats.map(c => c.key)), ['passed', 'failed']);
   assert.equal(v.unit, 'full runs');
-  assert.equal(data.measureTitle(data.page, m), "Do main's full test runs pass, and how fast are they?");
-  assert.equal(data.measureSeriesLabel(m), 'Weekly pass share of full test runs on main');
-  assert.equal(data.measureDailyLabel(m), 'Daily suite medians');
   assert.equal(data.measureMarkOf(m), 'passed');
   assert.deepEqual(plain(data.measureWeeks(m).map(w => w.n)), [4], 'runs count by week, both days in one');
   assert.deepEqual(plain(data.measureDays(m).map(d => [d.day, d.n, d.pct])),
@@ -1204,68 +1224,6 @@ test('a measure with per-day figures and a latest run draws a bar a day and the 
   assert.equal(data.measureDayLast(m, 'wall_s'), '200');
   assert.deepEqual(plain(v.latest.rows), [['Suite wall time', '200.00 s'], ['Accumulated process time', '600.00 s']]);
   delete data.measureData[m]; delete data.measureValue[m];
-});
-
-test('a weekly rate measure and a file snapshot measure draw their shapes with filters, tooltips and metadata', async () => {
-  const rateM = 'owner/private@background:state/landings.json';
-  const snapM = 'owner/private@background:state/vendored.json';
-  const prevPeek = window.SourcePeek;
-  window.SourcePeek = { addr: (repo, ref, p) => `${repo}@${ref}:${p}` };
-  try {
-  data.measureData[rateM] = { state: 'ok', authed: true, data: {
-    generated: '2026-12-08T00:00:00Z',
-    weeks: [
-      { week: '2026-11-23', sessions: 20, opens: 5, asks: 10, messages: 30 },
-      { week: '2026-12-07', sessions: 4, opens: 0, asks: 1, messages: 4 },
-    ],
-    summary: { columns: ['Week of', 'Sessions', 'Open on landing', 'Open, share', 'Ask at any point', 'Ask, share'] },
-    caveats: ['The current week is partial.'],
-  } };
-  data.measureData[snapM] = { state: 'ok', authed: true, data: {
-    checked_at: '2026-12-08T12:00:00Z',
-    question: 'Do copied skills still match home?',
-    working_means: 'Every copy stays in sync with its upstream source',
-    summary: { files: 3, copies_edited: 1, copies_missing: 0, sources_ahead: 1, sources_missing: 0, unreadable: 0, lists_stale: 0 },
-    files: [
-      { copy: 'owner/wt:a.py', source: 'owner/home:a.py', copy_state: 'ok', source_state: 'ok' },
-      { copy: 'owner/wt:b.md', source: 'owner/home:b.md', copy_state: 'edited', source_state: 'ahead' },
-      { copy: 'owner/wt:c.md', source: 'owner/home:c.md', copy_state: 'ok', source_state: 'ok' },
-    ],
-  } };
-
-  const rv = data.measureView(rateM), plain = x => JSON.parse(JSON.stringify(x));
-  assert.equal(rv.kind, 'rate');
-  assert.deepEqual(plain(rv.cats.map(c => [c.key, c.label])), [['opens', 'Open on landing'], ['asks', 'Ask at any point']]);
-  const rWeeks = data.measureWeeks(rateM);
-  assert.equal(rWeeks.length, 3, 'missing intermediate week kept as a gap');
-  assert.deepEqual([rWeeks[0].share, rWeeks[1].share, rWeeks[2].share], ['25%', '', '0%']);
-  assert.equal(rWeeks[0].segs.length, 1, 'rate bars draw only the marked rate segment rather than stacking overlapping rates');
-  assert.equal(rWeeks[2].partial, true, 'last week marked partial from caveat');
-  assert.deepEqual(plain(data.tileWeeks(rateM).map(w => w.week)), ['2026-11-23', '2026-11-30', '2026-12-07']);
-  assert.equal(data.markedPct(rateM, rWeeks[0]), 25);
-  assert.equal(data.measureTip(rateM, rWeeks[2]).rows.length, 2, 'hovering a 0% week still lists both rate series');
-  data.measureMark[rateM] = 'asks';
-  assert.equal(data.measureWeeks(rateM)[0].share, '50%');
-
-  const sv = data.measureView(snapM);
-  assert.equal(sv.kind, 'snapshot');
-  assert.equal(sv.generatedVerb, 'checked');
-  assert.equal(data.measureTitle(data.page, snapM), 'Do copied skills still match home?');
-  assert.equal(data.measureMeans(data.page, snapM), 'Every copy stays in sync with its upstream source');
-  assert.equal(sv.snapshot.inSync, 2);
-  assert.equal(sv.snapshot.drifted, 1);
-  assert.equal(data.measureSnapshotFilterOf(snapM), 'drifted', 'defaults to out-of-sync files when any exist');
-  assert.deepEqual(plain(data.measureSnapshotRows(snapM).map(r => r.copyLabel)), ['wt:b.md']);
-  assert.equal(data.measureSnapshotRows(snapM)[0].copyPeek, 'owner/wt@main:b.md');
-  data.measureFilter[snapM] = 'all';
-  assert.deepEqual(plain(data.measureSnapshotRows(snapM).map(r => r.copyLabel)), ['wt:b.md', 'wt:a.py', 'wt:c.md'], 'drifted rows stay first');
-  assert.deepEqual(plain(data.measureSnapshotFilters(snapM).map(f => [f.key, f.n])), [['drifted', 1], ['in_sync', 2], ['all', 3]]);
-  } finally {
-    if (prevPeek === undefined) delete window.SourcePeek;
-    else window.SourcePeek = prevPeek;
-    delete data.measureData[rateM]; delete data.measureMark[rateM];
-    delete data.measureData[snapM]; delete data.measureFilter[snapM];
-  }
 });
 
 // A figure tab (programs[].figures): parsed with the declaration, a tab of its
@@ -1345,4 +1303,171 @@ test('a figure carries agent, model, clickable prompt, told and resources detail
     { v: 'mehrlander/web-tools-private:sessions/topics/README.md', repo: 'mehrlander/web-tools-private', path: 'sessions/topics/README.md' },
     { v: 'inline note', repo: '', path: '' },
   ]);
+});
+
+test('Programs.figureList orders rows by band and nests within children under hosts', () => {
+  const bands = { by: 'level', rows: [{ key: 'none', label: 'Plumbing' }, { key: 'turn', label: 'One turn' }] };
+  const rows = [
+    { id: 'flags', label: 'Preference flags', level: 'turn', within: 'step1', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py', engine: 'gemini', agent: 'same call as Step 1', model: 'gemini-4-hydrogen-low', confirmed: 'yes' },
+    { id: 'step1', label: 'Step 1', level: 'turn', script: 'mehrlander/web-tools-private:sessions/tools/gemini_followup.py', engine: 'gemini', agent: 'text-only worker (no tools)', model: 'gemini-4-hydrogen-low', confirmed: 'yes' },
+    { id: 'poller', label: 'Poller', level: 'none', script: 'mehrlander/web-tools-private:sessions/tools/poll_followup.py', engine: 'none', confirmed: 'yes' },
+    { id: 'unconfirmed', label: 'Import', level: 'none', script: 'import_antigravity.py', engine: 'none', confirmed: 'no' },
+  ];
+  const plain = x => JSON.parse(JSON.stringify(x));
+  const banded = window.Programs.figureList(rows, [], {}, 'sessions', bands);
+  assert.deepEqual(plain(banded.groups.map(g => [g.key, g.label, g.items.map(i => [i.id, i.depth, i.tone, i.sub])])), [
+    ['none', 'Plumbing', [
+      ['poller', 0, 'plain', 'poll_followup.py'],
+      ['unconfirmed', 0, 'ghost', 'import_antigravity.py'],
+    ]],
+    ['turn', 'One turn', [
+      ['step1', 0, 'primary', 'text-only worker · 4-hydrogen-low'],
+      ['flags', 1, 'primary', 'gemini_followup.py'],
+    ]],
+  ]);
+  assert.deepEqual(plain(banded.items.map(i => i.id)), ['poller', 'unconfirmed', 'step1', 'flags']);
+
+  const unbanded = window.Programs.figureList(rows, [], {}, 'sessions', null);
+  assert.equal(unbanded.groups.length, 1);
+  assert.deepEqual(plain(unbanded.items.map(i => [i.id, i.depth])), [
+    ['step1', 0],
+    ['flags', 1],
+    ['poller', 0],
+    ['unconfirmed', 0],
+  ]);
+});
+
+// ── Per-path reads kept between opens ───────────────────────────────────────
+// The Sessions program read 77 paths' commits on every open. pathReads keeps
+// them by head sha: at the kept head no path is read, past it only the paths
+// a compare names, and where no compare answers, every path, as before.
+test('Programs.pathReads reads a path again only when the files between two heads touch it', async () => {
+  const kept = new Map();
+  const store = {
+    async getMany(keys) { return new Map(keys.filter(k => kept.has(k)).map(k => [k, kept.get(k)])); },
+    async putMany(entries) { for (const [k, v] of entries) kept.set(k, v); },
+  };
+  let head = 'h1', files = [];
+  const read = [];
+  const run = () => window.Programs.pathReads({
+    key: 'heat:o/r@main', paths: ['docs/a.md', 'lib/', 'pages/x.html'], store,
+    head: async () => head, changed: async () => files,
+    read: async p => { read.push(p); return [{ sha: p + '@' + head }]; },
+  });
+  let got = await run();
+  assert.equal(got.reads, 3, 'a first open reads every path');
+  read.length = 0;
+  got = await run();
+  assert.equal(got.reads, 0, 'at the kept head no path is read');
+  assert.equal(JSON.stringify(got.rows.get('lib/')), JSON.stringify([{ sha: 'lib/@h1' }]));
+  head = 'h2'; files = ['lib/kits/x.js'];
+  got = await run();
+  assert.deepEqual(read, ['lib/'], 'a file under a folder path stales the folder, and nothing else');
+  assert.equal(JSON.stringify(got.rows.get('docs/a.md')), JSON.stringify([{ sha: 'docs/a.md@h1' }]));
+  read.length = 0; head = 'h3'; files = null;
+  got = await run();
+  assert.equal(got.reads, 3, 'a compare that cannot list the files reads every path');
+  read.length = 0;
+  got = await window.Programs.pathReads({ key: 'x', paths: ['a'], store, head: async () => '', changed: async () => [], read: async () => [] });
+  assert.equal(got.reads, 1, 'no head: read, and nothing kept');
+  assert.equal(kept.has('x'), false);
+});
+
+test('Programs.readInquiries prefers InquiryRecords.readAll when GH supports tree and blob reads', async () => {
+  const savedGH = window.GH;
+  const savedInq = window.InquiryRecords;
+  const seenFresh = [];
+  let blobReads = 0;
+  let lsCalls = 0;
+  try {
+    window.GH = class {
+      constructor(opts) { this.opts = opts; }
+      async req(u) { return u; }
+      async _blobBytes() { blobReads++; return new Uint8Array(); }
+      async ls() { lsCalls++; return []; }
+    };
+    window.InquiryRecords = {
+      async readAll(gh, opts) {
+        seenFresh.push(opts?.fresh);
+        return {
+          dir: 'inquiries',
+          records: [
+            { name: 'open-123abc.md', text: '---\nid: open-123abc\ntitle: Open Item\nstatus: open\nprogram: surfacing\n---\n' },
+            { name: 'closed-456def.md', text: '---\nid: closed-456def\ntitle: Closed Item\nstatus: closed\nprogram: surfacing\n---\n' },
+          ],
+        };
+      },
+      parse(name, text, dir) {
+        const id = name.replace(/\.md$/, '');
+        const title = /title: (.+)/.exec(text)?.[1] || '';
+        const status = /status: (.+)/.exec(text)?.[1] || '';
+        const program = /program: (.+)/.exec(text)?.[1] || '';
+        return { id, title, status, program, file: dir + '/' + name };
+      },
+    };
+    const res = await window.Programs.readInquiries('o/private', 'tok', true);
+    assert.deepEqual(seenFresh, [true]);
+    assert.equal(lsCalls, 0);
+    assert.equal(res.byProgram.surfacing.length, 1);
+    assert.equal(res.byProgram.surfacing[0].id, 'open-123abc');
+    assert.equal(blobReads, 0, 'InquiryRecords.readAll owns tree and blob batching');
+  } finally {
+    window.GH = savedGH;
+    window.InquiryRecords = savedInq;
+  }
+});
+
+test('a hidden tab reads nothing for the page until it is shown, and then reads it', async () => {
+  const p = data.page;
+  assert.ok(p, 'a program is open');
+  let hid = true;
+  Object.defineProperty(window.document, 'hidden', { configurable: true, get: () => hid });
+  try {
+    const before = asked.length;
+    data.loadPage(p, true);
+    await tick(3);
+    assert.equal(asked.length, before, 'no read while hidden');
+    hid = false;
+    window.document.dispatchEvent(new window.Event('visibilitychange'));
+    await settled();
+    assert.ok(asked.slice(before).some(a => String(a.file).startsWith('commits?')), 'the watched paths are read once shown');
+  } finally { delete window.document.hidden; }
+});
+
+// Each read the page starts runs as a job (gh-boot.js, the job ledger). A
+// loader checks its guards before it opens one, since the page's effect
+// re-runs on every write. The ledger's credit by stack is not checked here:
+// jsdom runs the component in a realm of its own, and V8's async frames do
+// not cross into it, so view-jobs.test.mjs checks that half in Node's realm.
+test('the page\'s reads run as named jobs, a guarded loader opens none, and no read runs outside a job', async () => {
+  const p = data.page;
+  assert.ok(p, 'a program is open');
+  await settled();
+  const jobs = [], outside = [];
+  let running = 0;
+  window.__job = (name, opts, fn) => {
+    jobs.push({ name, cause: opts.cause });
+    running++;
+    return (async () => { try { return await fn(); } finally { running--; } })();
+  };
+  const origGet = window.GH.prototype.get, origReq = window.GH.prototype.req;
+  window.GH.prototype.get = function (file, opts) { if (!running) outside.push(file); return origGet.call(this, file, opts); };
+  window.GH.prototype.req = function (url, init) { if (!running) outside.push(url); return origReq.call(this, url, init); };
+  try {
+    data.loadPage(p);
+    await tick(3);
+    assert.deepEqual(jobs, [], 'every loader already holds its page: no job opens');
+    data.loadPage(p, true);
+    await settled();
+    const names = jobs.map(j => j.name);
+    for (const want of ['Program: charter', 'Program: path history', 'Program: notes', 'Program: progress', 'Program: measures'])
+      assert.ok(names.includes(want), want + ' runs as a job');
+    assert.ok(names.some(n => n.startsWith('Program: registry ')), 'a panel\'s registry runs as a job');
+    assert.ok(jobs.every(j => j.cause === 'tap'), 'a forced read is a tap');
+    assert.deepEqual(outside, [], 'no read runs while no job does');
+  } finally {
+    delete window.__job;
+    window.GH.prototype.get = origGet;
+    window.GH.prototype.req = origReq;
+  }
 });

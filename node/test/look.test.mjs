@@ -1619,3 +1619,22 @@ test('the step list shows a step\'s message as text, never as markup', async () 
   assert.equal(list.querySelector('b, img'), null, 'no element came out of the message');
   assert.equal(list.querySelector('[data-jump]').textContent, '1<b>bold</b> <img src=x>');
 });
+
+
+test('a legacy file step lands in Toss only for the exact source, without a redirect loop',async()=>{
+  const source='owner/repo@abc123:docs/readme.md';
+  const w=realm('<h2>File heading</h2>','','https://localhost/pages/toss-render.html#data='+source);
+  await loaded(w);
+  w.Look.start([{at:'pages/data-view.html?src='+source+'!text:File heading',say:'Same file'}],{link:false});await wait(30);
+  assert.equal(card(w).querySelector('[data-go-page]'),null);
+  assert.equal(said(w),'Same file');
+});
+
+test('legacy file identity does not equate different refs, paths or extra view options',async()=>{
+  const actual='owner/repo@abc123:docs/readme.md';
+  for(const wanted of ['owner/repo@abc123ffff:docs/readme.md','owner/repo@abc123:docs/other.md','owner/repo@abc123:docs/readme.md&item=other']){
+    const w=realm('<h2>File heading</h2>','','https://localhost/pages/toss-render.html#data='+actual);await loaded(w);
+    w.Look.start([{at:'pages/data-view.html?src='+wanted+'!text:File heading',say:'Other file'}],{link:false});await wait(30);
+    assert.ok(card(w).querySelector('[data-go-page]'),wanted+' remains a distinct address');
+  }
+});

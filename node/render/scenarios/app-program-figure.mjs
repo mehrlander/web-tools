@@ -12,7 +12,7 @@
 //
 //   FIG_PROGRAM=sessions  (default) the program to open
 //   FIG_KEY=gemini        (default) the figure tab
-//   FIG_PICK=<node id>    tap that node, so its detail shows under the figure
+//   FIG_PICK=<node id>    tap that node, so its card shows in the linked-swiper
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
@@ -60,16 +60,25 @@ export default async function (page) {
   await page.waitForFunction(`(() => { const x = ${C}; const p = x?.page; return !!(p && p.figures?.find(f => f.key === ${JSON.stringify(KEY)})); })()`, null, { timeout: 45000 });
   await page.evaluate((key) => { window.__app.goProgramTab(key); }, KEY);
   await page.waitForFunction(`(() => { const x = ${C}; const p = x?.page, f = p?.figures?.find(f => f.key === ${JSON.stringify(KEY)});
-    return f && x.figState(p, f) === 'ok' && document.querySelector('[data-program-figure] svg'); })()`, null, { timeout: 45000 });
+    return f && x.figState(p, f) === 'ok' && document.querySelector('[data-program-figure] [data-ls="head"] h2')
+      && (document.querySelector('[data-program-figure] svg') || document.querySelector('[data-program-figure] [role="option"]')); })()`, null, { timeout: 45000 });
   await page.waitForTimeout(600);
   if (PICK) {
-    await page.evaluate((k) => document.querySelector(`[data-program-figure] [data-node="${k}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })), PICK);
-    await page.waitForTimeout(400);
+    await page.evaluate((k) => {
+      const el = document.querySelector(`[data-program-figure] [data-node="${k}"]`);
+      if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    }, PICK);
+    await page.waitForTimeout(450);
   }
   const info = await page.evaluate(() => ({
     nodes: document.querySelectorAll('[data-program-figure] [data-node]').length,
+    stacked: document.querySelector('[data-figure-swiper]')?.hasAttribute('data-ls-stacked') || false,
+    hasSvg: !!document.querySelector('[data-program-figure] svg'),
+    listRows: document.querySelectorAll('[data-program-figure] [role="option"]').length,
     caption: document.querySelector('[data-program-figure] [data-part="caption"]')?.textContent || '',
-    detail: document.querySelector('[data-figure-detail] h3')?.textContent || '',
+    head: document.querySelector('[data-program-figure] [data-ls="head"] h2')?.textContent || '',
+    counter: document.querySelector('[data-program-figure] [data-ls="head"]')?.textContent?.match(/\d+\/\d+/)?.[0] || '',
+    urlItem: new URLSearchParams(location.search).get('item') || '',
   }));
   console.log('FIGURE ' + JSON.stringify(info));
 }

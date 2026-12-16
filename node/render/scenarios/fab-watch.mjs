@@ -1,10 +1,10 @@
-// The FAB floor panel's Calls, Topics and Front tabs, and the closing-state line on
+// The FAB floor panel's Topics and legacy Front dock, and the closing-state line on
 // Recent's cards, populated from fixtures, with no token.
 //
 //   npm run shot -- app/index.html --script node/render/scenarios/fab-watch.mjs
 //   WATCH_TAB=topics npm run shot -- app/index.html --script node/render/scenarios/fab-watch.mjs --width 390 --touch
 //
-// WATCH_TAB is calls (the default), topics, recent or front; front also
+// WATCH_TAB is topics (the default), recent or front; front also
 // answers the session index (state/sessions.json) from FIXTURE.sessions.
 // WATCH_DOCK=1 reads Front's sources without opening the floor panel, for
 // a shot of the app at ?dock=front. WATCH_PCT=<n> opens the panel at n% of
@@ -83,7 +83,7 @@ const raw = (route, body) => {
 };
 
 export default async (page) => {
-  const tab = process.env.WATCH_TAB || 'calls';
+  const tab = process.env.WATCH_TAB || 'topics';
   const w = shifted(FIXTURE, 5 * 60e3);
   const blobs = {};
   const tree = [];
@@ -131,15 +131,13 @@ export default async (page) => {
   }, [tab, !!process.env.WATCH_DOCK, +process.env.WATCH_PCT || 0]);
   await page.waitForFunction((t) => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    if (t === 'calls') return d.callsAt || d.callsError;
     if (t === 'topics') return d.topicsAt || d.topicsError;
-    if (t === 'front') return (d.callsAt || d.callsError) && (d.topicsAt || d.topicsError) && (d.recentAt || d.recentError) && (d.standingAt || d.standingError);
+    if (t === 'front') return (d.topicsAt || d.topicsError) && (d.recentAt || d.recentError) && (d.standingAt || d.standingError);
     return (d.recentAt && Object.keys(d.topicStatus).length) || d.recentError;
   }, tab, { timeout: 15000 });
   const state = await page.evaluate(() => {
     const d = window.Alpine.$data(document.querySelector('[x-data^="fab("]'));
-    return { callsError: d.callsError, calls: d.callRows.map(r => r.id),
-             topicsError: d.topicsError, sessions: d.topicSessions.map(s => s.short), flags: d.topicFlags.length,
+    return { topicsError: d.topicsError, sessions: d.topicSessions.map(s => s.short), flags: d.topicFlags.length,
              status: d.topicStatus, recentError: d.recentError,
              recent: d.recentCards.map(c => c.number + ' ' + c.files.map(f => d.recentLabel(f)).join(',')),
              standingError: d.standingError, standing: d.frontStanding.map(p => p.name + ' ' + p.ask + ' ' + p.prs.length) };

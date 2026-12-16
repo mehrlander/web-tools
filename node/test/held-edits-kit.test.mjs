@@ -7,7 +7,7 @@
 // draws past the reader's switch, and `onChange` hears a chip's decision,
 // which `draft` then reads.
 //
-// md-diff, marked and the call list are stubbed: their own suites hold them.
+// md-diff, marked and the release list are stubbed: their own suites hold them.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +25,10 @@ window.TOKEN = 'tkn';
 window.esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 window.gh = { load: async () => {} };
 window.marked = { parse: (s) => String(s).split('\n\n').map((p) => '<p>' + p + '</p>').join('') };
-window.UserCalls = { list: async () => CALLS, fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+window.UserCalls = { fileKey: (f) => String(f).replace(/@[^:]+:/, ':'), href: (c) => '#' + c.id };
+// Held edits come from the doc-release store alone; the user-call store holds none.
+const RELEASES = { list: async () => CALLS, href: (c) => '#' + c.id };
+window.DocReleases = RELEASES;
 window.CallAnswer = { summary: (d) => d.join(',') };
 window.mdDiff = {
   blocks: (md) => String(md).split('\n\n').map((text) => ({ text })),
@@ -99,4 +102,27 @@ test('the number drops a panel under the edit, with its reasons, and a note kept
   H.forget(CALLS[0]);
   delete CALLS[0].edits[0].why;
   box.remove();
+});
+
+test('branch-free doc-release/1 records mark on main and pass opts.record directly', async () => {
+  const rel = {
+    schema: 'doc-release/1', id: 'rel-x', open: true, status: 'held',
+    kind: 'documentation', question: 'Rel X', _source: 'doc-release',
+    file: 'me/widget:docs/x.md', edits: [{ from: 'Two.', to: '2.' }],
+  };
+  window.DocReleases = {
+    list: async () => [rel],
+    href: (c) => '?view=docs&item=' + c.id,
+  };
+  const box = render();
+  try {
+    const r = await H.mark(box, DOC, { file, call: 'rel-x', record: rel });
+    assert.equal(r.count, 1);
+    const head = box.querySelector('[data-held-edits-head]');
+    assert.match(head.textContent, /1 held edit.*in doc-releases\//);
+    assert.equal(head.querySelector('a').getAttribute('href'), '?view=docs&item=rel-x');
+  } finally {
+    window.DocReleases = RELEASES;
+    box.remove();
+  }
 });

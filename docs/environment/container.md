@@ -226,22 +226,6 @@ A file created but not committed in one session was not visible in a concurrent 
 
 Session isolation does not establish whether a particular session retains its writable filesystem when its environment is reprovisioned. Expired environments are documented as being replaced.
 
-## Added repositories
-
-*Reported 2026-07-10 during cross-repository work. Not independently reproduced here.*
-
-A session begins with one primary repository and branch. The web interface tracks that branch and displays its diff and pull-request controls.
-
-The connected GitHub account can provide cloud sessions with access to [other repositories it can read](https://code.claude.com/docs/en/claude-code-on-the-web#github-authentication-options). A repository added during the session with `add_repo` receives a clone and Git access through the [GitHub proxy](https://code.claude.com/docs/en/claude-code-on-the-web#github-proxy).
-
-In the reported session:
-
-- The added repository could fetch and push its current branch.
-- Its uncommitted files remained inside that session.
-- The web interface did not display branch or pull-request controls for it.
-
-The observed difference concerned web-interface integration, not Git access or filesystem persistence. The internal metadata mechanism responsible for that difference is not documented. For how to surface an added repository's work without those controls, see [github-surfacing.md](../github/github-surfacing.md#surfacing-an-added-repositorys-work).
-
 ## Evidence limits
 
 Documented behavior and observed behavior are separate evidence.

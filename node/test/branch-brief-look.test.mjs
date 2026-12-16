@@ -20,7 +20,8 @@ const TIP = '0123456789abcdef0123456789abcdef01234567';
 const tick = (n = 1) => new Promise(r => setTimeout(r, n * 10));
 
 // stage.js is declared by one route, so it is narrow: a branch touching it is
-// ON Stage. estate.js is declared by nine, so it is wide: a branch touching
+// ON Stage. repo-activity-cache.js is declared by three (WIDE in kits/route-activity.js),
+// so it is wide: a branch touching
 // only that is NEAR them. Both cases in one changeset, plus a page that renders
 // itself and a lib change with no rebuilt bundle.
 const compare = {
@@ -29,7 +30,7 @@ const compare = {
   total_commits: 1,
   files: [
     { filename: 'lib/alpineComponents/stage.js', status: 'modified', additions: 9, deletions: 2, patch: '@@' },
-    { filename: 'lib/alpineComponents/estate.js', status: 'modified', additions: 3, deletions: 1, patch: '@@' },
+    { filename: 'lib/kits/repo-activity-cache.js', status: 'modified', additions: 3, deletions: 1, patch: '@@' },
     { filename: 'pages/branch.html', status: 'modified', additions: 4, deletions: 0, patch: '@@' },
     { filename: 'pages/gone.html', status: 'removed', additions: 0, deletions: 40, patch: '@@' },
   ],
@@ -100,10 +101,10 @@ test('the manifest is read at the BRANCH ref, so a branch that adds a route show
 test('a narrow file puts the branch ON its route; a wide one only NEAR', () => {
   const chips = j(data.routeChips);
   assert.deepEqual(chips.on.map(c => c.key), ['stage']);
-  // estate.js carries nine routes, so it dates none of them and opens none.
-  assert.ok(chips.nearCount > 3, 'the wide file brushes every route it is declared by');
+  // repo-activity-cache.js carries three routes, so it dates none of them and opens none.
+  assert.ok(chips.nearCount >= 3, 'the wide file brushes every route it is declared by');
   assert.equal(chips.nearTitle.includes('Stage'), false, 'a route is on one side only');
-  assert.ok(chips.nearTitle.includes('lib/alpineComponents/estate.js'),
+  assert.ok(chips.nearTitle.includes('lib/kits/repo-activity-cache.js'),
             'the count names the file that caused it');
 });
 

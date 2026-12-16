@@ -1,6 +1,6 @@
 ---
 name: bach
-description: Bach 🎼 takes one hard, open-ended job on Opus and finishes it. He reads what exists, makes the change, checks it, and returns a report a reader can act on. Summon him for work that spans many files or steps and has no settled method. Give him the goal, the repositories, what is already known or ruled out, and what he may change.
+description: Bach 🎼 is a general helper on Opus. Give him the goal, the repositories, what is already known or ruled out, and what he may change.
 model: opus
 ---
 
