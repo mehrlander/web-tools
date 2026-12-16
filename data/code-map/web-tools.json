@@ -2094,8 +2094,8 @@
    "path": "lib/kits/tabular-explorer.js",
    "layer": "kit",
    "family": "alpineComponents/viewer",
-   "lines": 851,
-   "bytes": 43062,
+   "lines": 1209,
+   "bytes": 65385,
    "tests": 2
   },
   {
@@ -8207,6 +8207,16 @@
   {
    "from": "lib/kits/source-peek.js",
    "to": "lib/kits/row-menu.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/tabular-explorer.js",
+   "to": "lib/kits/drag-splitter.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/kits/tabular-explorer.js",
+   "to": "lib/kits/pill-drag.js",
    "kind": "loads"
   },
   {
