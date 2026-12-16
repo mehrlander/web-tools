@@ -44,7 +44,7 @@ test('a retired Search view session address opens the session, its set as the Se
     for (const k of ['sq', 'smode', 'sitem', 'sset', 'sscope', 'sextra']) assert.equal(parsed[k] || '', '', k + ' is gone');
     const spec = shell.floorSpec;
     assert.equal(spec.tab, 'search');
-    assert.equal(JSON.stringify(spec.search), JSON.stringify({ q: 'needle', group: 'sessions', repo: '', ref: '', path: '' }));
+    assert.equal(JSON.stringify(spec.search), JSON.stringify({ q: 'needle', group: 'sessions', repo: '', ref: '', path: '', file: '' }));
   }
   // A set alone opens the Sessions view; the list it narrows to is the
   // kit's rewrite (search-groups.test.mjs), seeded from the address the
