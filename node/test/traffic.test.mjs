@@ -656,7 +656,8 @@ test('the stores keep calls in bins, add every tab\'s, sum them into a range\'s 
   assert.deepEqual(Object.keys(h).sort(), ['1970-01-01T10', '1970-01-01T11']);
   assert.equal(T.recordStart(h), 10 * H, 'the record begins at its oldest bin');
 
-  const [day, week, month] = ['day', 'week', 'month'].map(k => T.RANGES.find(r => r.key === k));
+  assert.deepEqual(T.RANGES.map(r => r.key), ['day', 'week']);
+  const [day, week] = ['day', 'week'].map(k => T.RANGES.find(r => r.key === k));
   const bars = T.lastBins(q, 11 * H + 10 * MIN, day);
   assert.equal(bars.length, 96);
   assert.deepEqual([bars[95].t0, bars[95].t1], [11 * H, 11 * H + 15 * MIN], 'the current quarter closes the day');
@@ -671,7 +672,6 @@ test('the stores keep calls in bins, add every tab\'s, sum them into a range\'s 
   assert.equal(wk[83].t0, 10 * H);
   assert.deepEqual([wk[83].calls, wk[83].errors, wk[83].wire], [4, 1, 300]);
   assert.deepEqual(wk[83].by, { 'view estate': 3, 'Poll Gemini pings': 1 });
-  assert.equal(T.lastBins(h, 11 * H, month)[119].t0, 6 * H, 'a month\'s bar is six hours');
 
   // A reader eight hours behind UTC files a call under their own hour, and one
   // five and a half ahead under their own quarter, which reads back to the call.
@@ -680,20 +680,20 @@ test('the stores keep calls in bins, add every tab\'s, sum them into a range\'s 
   assert.deepEqual(east, ['1970-01-01T15:30']);
   assert.equal(T.binStart(east[0], -330), 10 * H);
 
-  // Each store keeps the longest range it serves, and a bar.
+  // Each store keeps the longest range it serves, and a bar (24h and 7d).
   assert.equal(T.keepFor('quarters'), 97 * 15 * MIN);
-  assert.equal(T.keepFor('hours'), 121 * 6 * H);
+  assert.equal(T.keepFor('hours'), 85 * 2 * H);
   T.pruneBins(q, 10 * H + 2 * D, { step: 15, keep: T.keepFor('quarters') });
   assert.deepEqual(Object.keys(q), [], 'two days on, the quarters are gone');
   T.pruneBins(h, 10 * H + 2 * D, { step: 60, keep: T.keepFor('hours') });
-  assert.equal(Object.keys(h).length, 2, 'and the hours stay for the month');
-  T.pruneBins(h, 10 * H + 32 * D, { step: 60, keep: T.keepFor('hours') });
+  assert.equal(Object.keys(h).length, 2, 'and the hours stay for the week');
+  T.pruneBins(h, 10 * H + 9 * D, { step: 60, keep: T.keepFor('hours') });
   assert.deepEqual(Object.keys(h), []);
 });
 
 test('a lane\'s scale is a round number, and its axis is marked where the reader keeps time', () => {
   assert.deepEqual([0, 7, 12, 40, 100, 101].map(T.niceMax), [0, 10, 20, 50, 100, 200]);
-  const [day, week, month] = ['day', 'week', 'month'].map(k => T.RANGES.find(r => r.key === k));
+  const [day, week] = ['day', 'week'].map(k => T.RANGES.find(r => r.key === k));
   const now = Date.UTC(2026, 9, 17, 11, 10), off = new Date(now).getTimezoneOffset();
   const local = m => new Date(m.t);
   const d = T.axisMarks(T.lastBins({}, now, day, off), day, 3);
@@ -702,9 +702,6 @@ test('a lane\'s scale is a round number, and its axis is marked where the reader
   const w = T.axisMarks(T.lastBins({}, now, week, off), week);
   assert.equal(w.length, 7, 'a week named at each midnight');
   assert.ok(w.every(m => m.line && local(m).getHours() === 0));
-  const mo = T.axisMarks(T.lastBins({}, now, month, off), month);
-  assert.ok(mo.length >= 4 && mo.length <= 5 && mo.every(m => local(m).getDay() === 1 && local(m).getHours() === 0),
-    'a month named on its Mondays');
 });
 
 test('counterBins puts each rise in the minute between its two readings', () => {

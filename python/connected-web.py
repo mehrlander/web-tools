@@ -28,6 +28,7 @@ that path), `moved` (through MOVES, a folder that moved), or `missing` (nothing 
 the edge stays in the index and unresolved.csv lists it, as the record asks).
 
 Writes to <private>/state/connected-web/:
+  explore.json         Map snapshot with node labels, numbered links and isolated files
   edges.csv            tier, field, source, source_kind, target, target_kind, resolution,
                        reason, clause; one row per occurrence, sorted
   backlinks/inquiry.json  per inquiry id, the records and files that link to it, one entry
@@ -39,7 +40,7 @@ The output depends only on the checkouts' tracked files, so a rerun at the same 
 writes the same bytes. A repository whose checkout is absent is skipped and named in
 summary.json.
 """
-import argparse, collections, csv, io, json, os, re, subprocess, sys
+import argparse, collections, csv, io, json, os, posixpath, re, subprocess, sys
 from urllib.parse import unquote
 
 OWNER = 'mehrlander'
@@ -203,7 +204,7 @@ class Estate:
         if re.match(r'[a-z][a-z0-9+.-]*:', u): return (u.split('#')[0][:120], 'external', 'direct')
         p = unquote(u.split('#')[0].split('?')[0])
         if not p: return None
-        full = p.lstrip('/') if p.startswith('/') else os.path.normpath(os.path.join(srcdir, p))
+        full = p.lstrip('/') if p.startswith('/') else posixpath.normpath(posixpath.join(srcdir, p))
         return self.folder_or_file(repo, full)
 
     def subject(self, s):
@@ -352,7 +353,7 @@ class Estate:
                     if col == keycol or not val or not isinstance(val, str): continue
                     for tok in sorted(set(PATHISH.findall(val))):
                         tok2 = tok.rstrip('/')
-                        for cand in (tok2, os.path.normpath(os.path.join(rdir, tok2))):
+                        for cand in (tok2, posixpath.normpath(posixpath.join(rdir, tok2))):
                             if cand in self.files['web-tools'] and cand != kp:
                                 self.edge(f'registry {reg["id"]}.{col}', src, skind, self.node('web-tools', cand), 'typed'); break
 
@@ -410,7 +411,39 @@ def backlinks(edges, labels, kind):
             for tid, g in sorted(groups.items())}
 
 
+def explorer(est, edges, refs, skipped):
+    """One atomic read for Map. Integer endpoints keep repeated paths out of link rows."""
+    nodes, ids, linked, links = [], {}, set(), []
+    def index(key, kind):
+        if key not in ids:
+            ids[key] = len(nodes)
+            nodes.append([key, kind, clip(est.labels.get(key))])
+        return ids[key]
+    for tier, field, src, sk, dst, dk, resolution, _, clause in edges:
+        links.append([index(src, sk), index(dst, dk), tier, field, resolution, clause])
+        linked.add(src)
+        if resolution != 'missing':
+            linked.add(dst)
+    isolated = []
+    for repo, files in sorted(est.files.items()):
+        for path in sorted(files):
+            if est.fclass(path) not in ('md', 'script', 'html', 'csv', 'json'):
+                continue
+            key, kind, _ = est.node(repo, path)
+            if key not in linked and not path.startswith(OUT_REL + '/'):
+                isolated.append(index(key, kind))
+    dates = {r: subprocess.check_output(['git', '-C', p, 'log', '-1', '--format=%ct'],
+                                        text=True).strip() for r, p in sorted(est.repos.items())}
+    return dict(schema='connected-web-map/1', refs=refs, skipped=skipped, dates=dates,
+                nodes=nodes, links=links, isolated=isolated)
+
+
 def write(out, est, edges, refs, skipped):
+    snapshot = os.path.join(out, 'explore.json')
+    os.makedirs(out, exist_ok=True)
+    with open(snapshot, 'w', encoding='utf-8', newline='\n') as fh:
+        json.dump(explorer(est, edges, refs, skipped), fh, ensure_ascii=False, separators=(',', ':'))
+        fh.write('\n')
     os.makedirs(os.path.join(out, 'backlinks'), exist_ok=True)
     def csv_out(name, header, rows):
         with open(os.path.join(out, name), 'w', newline='', encoding='utf-8') as fh:
