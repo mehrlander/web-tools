@@ -177,3 +177,24 @@ test('an edit that is the head of a longer list item is drawn inside that item',
   box.remove();
   window.DocReleases.list = saved;
 });
+
+// A skill's front matter is not rendered on the reading, so an edit to its
+// `description:` had nowhere to land (537f7a2a-doc-hold-skill, 2026-12-16).
+test('an edit inside the YAML front matter is drawn as YAML at the head of the reading', async () => {
+  const md = '---\nname: tend\ndescription: Cultivate a workspace.\n---\n# Tend\n\nBody text.\n';
+  const edit = { from: 'description: Cultivate a workspace.', to: 'description: Cultivate a workspace and its inquiries.' };
+  const call = { ...CALL, id: '537f7a2a-x', file: 'me/widget:skills/tend/SKILL.md', edits: [edit] };
+  const saved = window.DocReleases.list;
+  window.DocReleases.list = async () => [call];
+  drawn.length = 0;
+  const box = render(md.replace(/^---[\s\S]*?---\n/, ''));
+  const before = box.innerHTML;
+  const r = await H.mark(box, md, { file: { repo: 'me/widget', ref: 'main', path: 'skills/tend/SKILL.md' }, call: call.id, head: false, always: true });
+  assert.equal(r.count, 1);
+  assert.ok(box.firstElementChild.matches('[data-held-edit-box]'), 'drawn at the head of the reading');
+  assert.deepEqual(drawn[0], { a: '```yaml\n' + edit.from + '\n```', b: '```yaml\n' + edit.to + '\n```' });
+  H.unmark(box);
+  assert.equal(box.innerHTML, before, 'unmark leaves no placeholder');
+  box.remove();
+  window.DocReleases.list = saved;
+});

@@ -313,7 +313,7 @@
    "layer": "component",
    "family": "alpineComponents/held-doc",
    "lines": 234,
-   "bytes": 14692,
+   "bytes": 14748,
    "tests": 2
   },
   {
@@ -769,8 +769,8 @@
    "path": "lib/alpineComponents/viewer.js",
    "layer": "component",
    "family": "alpineComponents/viewer",
-   "lines": 6580,
-   "bytes": 376116,
+   "lines": 6581,
+   "bytes": 376269,
    "tests": 17
   },
   {
@@ -1327,8 +1327,8 @@
    "path": "lib/kits/guide-render.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 448,
-   "bytes": 25629,
+   "lines": 451,
+   "bytes": 25889,
    "tests": 42
   },
   {
@@ -1351,8 +1351,8 @@
    "path": "lib/kits/held-edits.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 372,
-   "bytes": 22091,
+   "lines": 392,
+   "bytes": 23212,
    "tests": 2
   },
   {
