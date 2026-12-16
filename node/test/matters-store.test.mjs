@@ -164,17 +164,19 @@ test('hold requires a matter, writes it to matters/ in the same commit, matters 
   } finally { rmSync(box, { recursive: true, force: true }); }
 });
 
-// The floor panel's Matters tab (lib/alpineComponents/fab.js) does not scroll
-// as a whole page: the page is a bounded column that hides its overflow, and
-// the list alone scrolls in the height its head leaves.
+// The floor panel's Matters tab does not scroll as a whole page: the page box
+// (lib/alpineComponents/fab.js, FLOOR_PART_PAGE) is a bounded column that
+// hides its overflow, and the list (lib/alpineComponents/floor-matters.js)
+// alone scrolls in the height its head leaves.
 test('the Matters tab scrolls its list inside a bounded page, never the page itself', () => {
   const src = readFileSync(join(repoRoot, 'lib/alpineComponents/fab.js'), 'utf8');
-  const page = src.match(/<div [^>]*data-fab-floor-page="matters"[^>]*>/s)?.[0];
+  const page = src.match(/FLOOR_PART_PAGE\('matters', '([^']+)'/)?.[1];
   assert.ok(page, 'the page is on the track');
-  const cls = page.match(/class="([^"]+)"/)[1].split(/\s+/);
+  const cls = page.split(/\s+/);
   for (const c of ['h-full', 'flex', 'flex-col', 'overflow-hidden']) assert.ok(cls.includes(c), `the page carries ${c}`);
   assert.ok(!cls.some((c) => c.startsWith('overflow-y-')), 'the page itself does not scroll');
-  const list = src.match(/<ul [^>]*data-fab-matters-list[^>]*>/s)?.[0];
+  const part = readFileSync(join(repoRoot, 'lib/alpineComponents/floor-matters.js'), 'utf8');
+  const list = part.match(/<ul [^>]*data-fab-matters-list[^>]*>/s)?.[0];
   const lc = list.match(/class="([^"]+)"/)[1].split(/\s+/);
   for (const c of ['flex-1', 'min-h-0', 'overflow-y-auto']) assert.ok(lc.includes(c), `the list carries ${c}`);
 });
