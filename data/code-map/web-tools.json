@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10783139,
-   "gz": 3137519,
+   "raw": 10801756,
+   "gz": 3143471,
    "files": 216,
-   "cached": 10735485,
+   "cached": 10754102,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12024424,
-   "gz": 3530821,
+   "raw": 12043041,
+   "gz": 3536713,
    "files": 258,
-   "cached": 11976020,
+   "cached": 11994637,
    "label": "The whole library's pre-build"
   }
  ],
@@ -655,13 +655,13 @@
    "path": "pages/repo-atlas.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1532,
-   "bytes": 76986,
+   "lines": 1222,
+   "bytes": 65959,
    "tests": 3,
    "boot": "loader",
    "reach": {
-    "raw": 14483,
-    "gz": 5490,
+    "raw": 33100,
+    "gz": 11512,
     "files": 2
    },
    "routes": [
@@ -5387,17 +5387,17 @@
    "path": "lib/kits/treemap.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 234,
-   "bytes": 10632,
+   "lines": 638,
+   "bytes": 28845,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10894,
-     "gz": 3762
+     "raw": 29511,
+     "gz": 9784
     },
     "lib": {
-     "raw": 10894,
-     "gz": 3762
+     "raw": 29511,
+     "gz": 9784
     }
    }
   },
@@ -14598,8 +14598,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10728089,
-    "gz": 3235432,
+    "raw": 10746706,
+    "gz": 3241454,
     "files": 215
    }
   },
@@ -14610,8 +14610,8 @@
     "pages/repo-atlas.html"
    ],
    "bundle": {
-    "raw": 10894,
-    "gz": 3762,
+    "raw": 29511,
+    "gz": 9784,
     "files": 1
    }
   },
@@ -14776,8 +14776,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4624291,
-    "gz": 1397439,
+    "raw": 4642908,
+    "gz": 1403461,
     "files": 89
    }
   },
@@ -14788,8 +14788,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 184127,
-    "gz": 59980,
+    "raw": 202744,
+    "gz": 66002,
     "files": 6
    }
   },
