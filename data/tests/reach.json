@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "db7487f382c1f05e6f07aa711ef09c9e9254c9cb",
-    "head_sha": "db7487f382c1f05e6f07aa711ef09c9e9254c9cb",
+    "checkout_sha": "926590d0d2db71d6171ca0ae139f5aeae27464a3",
+    "head_sha": "926590d0d2db71d6171ca0ae139f5aeae27464a3",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-16T03:29:47.839Z",
+  "finished_at": "2026-12-16T03:37:55.831Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -10786,6 +10786,7 @@
         "skills/html-style/references",
         "skills/in-flight",
         "skills/inquiries",
+        "skills/inquiries/__pycache__",
         "skills/inspire-excellence",
         "skills/ios-clipboard",
         "skills/ios-sheet-drag",
