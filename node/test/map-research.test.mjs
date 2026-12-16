@@ -100,7 +100,7 @@ window.GH = class {
 };
 // program.js carries window.Programs, the reading of a program declaration the
 // Map's Programs list shares with the Program view.
-for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js',
+for (const file of ['lib/kits/repo-address.js', 'lib/kits/csv.js', 'lib/kits/panel-tip.js', 'lib/vanilla-bundle.js', 'lib/kits/research-parts.js', 'lib/kits/work-declarations.js',
   'lib/alpineComponents/program.js', 'lib/alpineComponents/map.js'])
   new window.Function(readFileSync(path.join(repoRoot, file), 'utf8'))();
 Alpine.start();
@@ -160,7 +160,7 @@ test('a declared lifecycle rides on the account, and an unknown one invalidates 
   assert.equal(data.researchAccounts.find(r => r.label === 'Text findings').lifecycle, 'maintaining');
   const entry = { path: 'research/x.md', label: 'X', kind: 'probe' };
   assert.ok(data.validResearchEntry(entry));
-  for (const lifecycle of ['planning', 'investigating', 'maintaining', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
+  for (const lifecycle of ['planning', 'investigating', 'concluded', 'maintaining', 'revising']) assert.ok(data.validResearchEntry({ ...entry, lifecycle }));
   assert.ok(!data.validResearchEntry({ ...entry, lifecycle: 'finished' }));
 });
 
