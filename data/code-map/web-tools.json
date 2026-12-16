@@ -391,8 +391,8 @@
    "path": "lib/alpineComponents/local-work.js",
    "layer": "component",
    "family": "alpineComponents/local-work",
-   "lines": 196,
-   "bytes": 18787,
+   "lines": 201,
+   "bytes": 19210,
    "tests": 5,
    "reads": [
     "state/local-work.json"
@@ -1463,8 +1463,8 @@
    "path": "lib/kits/local-work.js",
    "layer": "kit",
    "family": "alpineComponents/local-work",
-   "lines": 124,
-   "bytes": 7299,
+   "lines": 145,
+   "bytes": 8757,
    "tests": 5
   },
   {
