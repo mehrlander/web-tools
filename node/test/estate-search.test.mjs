@@ -803,7 +803,7 @@ test('contents: no manifest yet is "not indexed", not an empty answer', async ()
   assert.equal(res.indexed, false); assert.deepEqual([...res.missing], ['me/tools']); assert.equal(res.hits.length, 0);
 });
 
-// files(): the Search view's and the floor panel's Search tab's one lane.
+// files(): the lane of the floor panel's Search, Files group.
 test('files: every repo at its default branch reads the index; a single repo reads its tree', async () => {
   ES.reset();
   FILES['state/files.json'] = { repos: {
