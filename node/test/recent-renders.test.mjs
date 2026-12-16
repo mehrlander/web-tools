@@ -60,7 +60,7 @@ test('every file docs/commit-rules.csv says the hook writes is a generated file 
   assert.ok(!R.GENERATED.test('docs/showing-mechanisms.csv'), 'a hand-kept registry still lists');
 });
 
-test('changes() keeps one row per pull request with its pages as items, a walkthrough row for a change with no page, and counts the rest', () => {
+test('changes() keeps one row per pull request with its pages as items, a page or a walkthrough or neither, each with its diff', () => {
   const body = (walk) => '[//]: # (guide)\n\n## What this PR does\nX.\n' + (walk ? '👁️‍🗨️ [Walkthrough](' + walk + ')\n' : '') + '[//]: # (/guide)\n';
   const open = {
     'mehrlander/web-tools': { openPRs: [
@@ -75,17 +75,23 @@ test('changes() keeps one row per pull request with its pages as items, a walkth
                 { kind: 'view', id: 'view:docs', label: 'Docs', url: 'u' }] },
     { repo: 'mehrlander/web-tools', number: 4, at: '2026-12-08T10:00:00Z', targets: [], walk: '' },
   ];
-  const { rows, left } = R.changes(open, { merged });
+  const out = R.changes(open, { merged });
+  const { rows } = out;
   assert.deepEqual(rows.map(r => r.id + '@' + r.state + ':' + r.items.map(t => t.id).join(',')),
-    ['mehrlander/web-tools#5@open:mehrlander/web-tools:pages/b.html', 'mehrlander/web-tools#6@open:',
+    ['mehrlander/web-tools#4@main:',
+     'mehrlander/web-tools#5@open:mehrlander/web-tools:pages/b.html', 'mehrlander/web-tools#6@open:', 'mehrlander/web-tools#7@open:',
      'mehrlander/web-tools#3@main:mehrlander/web-tools:pages/b.html,view:docs'],
-    'one row per pull request; the page both #5 and #3 changed is an item of each');
-  assert.equal(rows[1].walk, 'https://mehrlander.github.io/web-tools/app/?view=map#look=m1', 'a change with no page and a walkthrough is a row with no items');
-  assert.equal(rows[2].headline, 'Older.');
+    'one row per pull request, newest first, a PR with neither a page nor a walkthrough included; the page both #5 and #3 changed is an item of each');
+  assert.equal(out.left, undefined, 'nothing is left out, so nothing is counted as left');
+  assert.equal(rows[2].walk, 'https://mehrlander.github.io/web-tools/app/?view=map#look=m1', 'a change with no page and a walkthrough is a row with no items');
+  assert.deepEqual(rows.map(r => r.diff), [4, 5, 6, 7, 3].map(n => 'https://mehrlander.github.io/web-tools/pages/branch.html#gh=mehrlander/web-tools&pr=' + n),
+    'every row carries its diff on the branch page, where a row with no walkthrough opens');
+  assert.equal(R.diffHref('a/b', 9, 'https://localhost/web-tools/'), 'https://localhost/web-tools/pages/branch.html#gh=a/b&pr=9', 'written against another site root');
+  assert.equal(rows[4].headline, 'Older.');
   assert.deepEqual(rows.map(r => r.was), [
-    [R.filesKey(R.prs(open)[0]) + ':pages/b.html'], [R.filesKey(R.prs(open)[1]) + ':walk'],
+    ['main:walk:mehrlander/web-tools#4'],
+    [R.filesKey(R.prs(open)[0]) + ':pages/b.html'], [R.filesKey(R.prs(open)[1]) + ':walk'], [R.filesKey(R.prs(open)[2]) + ':walk'],
     ['main:mehrlander/web-tools:pages/b.html', 'main:view:docs']], 'the page rows each change replaces, keyed as they were');
-  assert.equal(left, 2, '#7 (open) and #4 (merged) have neither a page nor a walkthrough');
   assert.equal(R.walkthrough('no guide 👁️‍🗨️ [Walkthrough](pages/x.html#look=a1)'), 'pages/x.html#look=a1', 'without markers the whole body is read');
   assert.equal(R.walkthrough(body('')), '');
   assert.equal(R.walkthrough('[Walkthrough](pages/x.html)'), '', 'a link with no look id is no walkthrough');
@@ -254,6 +260,7 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
     // A page: framed in the page area at its branch.
     assert.equal(plan(2, 'pages/b.html').stays, true);
     assert.equal(button('pages/b.html').getAttribute('data-fab-stays'), 'yes');
+    assert.ok(button('pages/b.html').hasAttribute('data-fab-page-pill'), 'the page\'s pill, not its row: the row opens the diff');
     assert.equal(button('pages/b.html').querySelector('[data-fab-recent-leaves]').style.display, 'none', 'no arrow on a button that stays');
     await d.openRecentFile(card(2), 'pages/b.html');
     assert.match(opened[0].href, /\?app=mehrlander\/web-tools@claude\/new:pages\/b\.html$/);
@@ -265,6 +272,17 @@ test('the New page reads the cache on opening, and a tap opens the showing rule\
     assert.equal(d.recentGoStays(d.recentBranchPage(card(2))), true);
     d.recentGoPage(d.recentBranchPage(card(2)));
     assert.match(opened[2].href, /\?app=mehrlander\/web-tools:pages\/branch\.html#gh=mehrlander\/web-tools&pr=2$/);
+    // A row with no walkthrough opens its pull request's diff on the branch
+    // page, in place; #1 changed no page, so its row has no pill and still
+    // goes somewhere.
+    const row1 = d.pageRows.find(r => r.number === 1);
+    assert.equal(row1.items.length, 0, 'a PR with no page is a row with no pills');
+    assert.match(d.pageWhere(row1), /: the diff of #1$/);
+    await d.pagesGo(row1);
+    assert.match(opened[3].href, /\?app=mehrlander\/web-tools:pages\/branch\.html#gh=mehrlander\/web-tools&pr=1$/, 'the row opens its diff');
+    const r2 = d.pageRows.find(r => r.number === 2);
+    await d.pagesGo(r2);
+    assert.match(opened[4].href, /pages\/branch\.html#gh=mehrlander\/web-tools&pr=2$/, 'a row with pages but no walkthrough opens its diff too, not its first page');
     assert.equal(restored, 1, 'only the file view routed through restoreFromUrl');
     assert.equal(went.length, 2, 'none of these taps left the app');
   } finally { delete window.__app; window.history.pushState = push; }
