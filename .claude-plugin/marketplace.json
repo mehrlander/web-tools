@@ -50,6 +50,7 @@
         "./claude-markdown",
         "./html-style",
         "./design-sprint",
+        "./diagram",
         "./page-design-loop",
         "./documentation",
         "./doc-audit",
