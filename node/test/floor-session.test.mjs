@@ -70,16 +70,15 @@ test('landed: one change per merged pull request, a commit no pull request broug
   assert.deepEqual(R.landed(commits, { c3: pulls.c3 }).prs.length, 1, 'a commit not read yet makes no change');
 });
 
-test('pages(session): only the session\'s open pull requests, beside the merged changes passed in', () => {
+test('changes(session): only the session\'s open pull requests, beside the merged changes passed in', () => {
   const merged = [{ repo: 'mehrlander/web-tools', number: 1901, at: '2026-12-07T08:00:00Z',
     targets: [{ id: 'page:pages/landed.html', kind: 'page', repo: 'mehrlander/web-tools', path: 'pages/landed.html' }] }];
-  const all = R.pages(repos, { merged, renderable: true });
-  assert.deepEqual(all.rows.map(r => r.path), ['pages/open.html', 'pages/other.html', 'pages/landed.html']);
+  const paths = (out) => out.rows.flatMap(r => r.items.map(t => r.state + ':' + t.path));
+  assert.deepEqual(paths(R.changes(repos, { merged, renderable: true })), ['open:pages/open.html', 'open:pages/other.html', 'main:pages/landed.html']);
   for (const session of [ID, URL_]) {
-    const one = R.pages(repos, { merged, renderable: true, session });
-    assert.deepEqual(one.rows.map(r => r.state + ':' + r.path), ['open:pages/open.html', 'main:pages/landed.html'], session);
+    assert.deepEqual(paths(R.changes(repos, { merged, renderable: true, session })), ['open:pages/open.html', 'main:pages/landed.html'], session);
   }
-  assert.deepEqual(R.pages(repos, { merged, renderable: true, session: 'a5dce315' }).rows.map(r => r.path), ['pages/landed.html'],
+  assert.deepEqual(paths(R.changes(repos, { merged, renderable: true, session: 'a5dce315' })), ['main:pages/landed.html'],
     'a filter that names no cloud id keeps no open pull request');
 });
 
@@ -144,7 +143,7 @@ test('the launcher: floorAddress opens New narrowed to the session, from one com
       'each merged pull request\'s files once, however many of its commits the session made');
     assert.deepEqual(calls.filter(c => / req commits\/c\d$/.test(c)).map(c => c.split(' ').pop()), ['commits/c0'],
       'a commit no pull request brought in is read at the commit');
-    assert.deepEqual([...d.pageRows.map(r => r.state + ':' + r.repo.split('/')[1] + ':' + r.path)], [
+    assert.deepEqual([...d.pageItems.map(r => r.state + ':' + r.repo.split('/')[1] + ':' + r.path)], [
       'open:web-tools:pages/open.html',
       'main:web-tools:pages/landed.html',
       'main:budget-drs:cem/x.html',
@@ -169,7 +168,7 @@ test('the launcher: floorAddress opens New narrowed to the session, from one com
     await read();
     assert.equal(d.pagesSession, '');
     await until(() => strip.style.display === 'none', 'the strip goes with the filter');
-    assert.ok(d.pageRows.some(r => r.path === 'pages/other.html'), 'every session\'s open pull requests list again');
+    assert.ok(d.pageItems.some(r => r.path === 'pages/other.html'), 'every session\'s open pull requests list again');
     assert.ok(calls.some(c => c.includes('/search/issues')), 'and the merged search is read again');
     assert.equal(d.FLOOR_ALIAS.renders, 'new', 'floor=renders names the Pages list');
   } finally { delete window.__app; d.closeFloor(); }
