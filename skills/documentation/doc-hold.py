@@ -22,6 +22,7 @@ shared id); new holds are written to the folder .web-tools.json declares
     doc-hold.py close <id> <decision> [note] [--store D]
     doc-hold.py closure <id_or_draft> <matter> [--json] [--store D]
     doc-hold.py patch <id> [--store D]
+    doc-hold.py stats <id_or_draft> [--doc FILE] [--json] [--store D]
 """
 import importlib.util
 import io
@@ -984,6 +985,106 @@ def cmd_patch(argv, store_dir):
     sys.stdout.write(last["patch"] if last["patch"].endswith("\n") else last["patch"] + "\n")
 
 
+def word_counts(old, new):
+    """Words removed and added between two texts. A word is a run of
+    non-space characters; a replaced word counts once on each side."""
+    import difflib
+    a, b = str(old or "").split(), str(new or "").split()
+    removed = added = 0
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op in ("delete", "replace"):
+            removed += i2 - i1
+        if op in ("insert", "replace"):
+            added += j2 - j1
+    return removed, added
+
+
+def release_stats(r, doc_text=None):
+    """Words removed, added and net for each edit of a release, with the
+    matters each edit serves, and the document's length before and after
+    when its text at the release's base is given."""
+    covers = {}
+    for m in r.get("matters") or []:
+        for c in m.get("covers") or []:
+            covers.setdefault(c.get("edit"), []).append(m.get("id"))
+    rows = []
+    if r.get("new"):
+        n = len(str(r.get("content") or "").split())
+        rows.append({"edit": 1, "matters": covers.get(1) or [m.get("id") for m in r.get("matters") or []],
+                     "removed": 0, "added": n, "net": n, "from": "", "to": r.get("content") or ""})
+    for k, e in enumerate(r.get("edits") or [], 1):
+        rem, add = word_counts(e.get("from"), e.get("to"))
+        rows.append({"edit": k, "matters": covers.get(k, []), "removed": rem, "added": add, "net": add - rem,
+                     "from": e.get("from") or "", "to": e.get("to") or ""})
+    out = {"id": r.get("id"), "file": r.get("file"), "edits": rows,
+           "removed": sum(x["removed"] for x in rows), "added": sum(x["added"] for x in rows)}
+    out["net"] = out["added"] - out["removed"]
+    if r.get("new"):
+        out["before"], out["after"] = 0, out["added"]
+    elif doc_text is not None:
+        out["before"] = len(doc_text.split())
+        out["after"] = out["before"] + out["net"]
+    return out
+
+
+def stats_lines(st):
+    def lead(x):
+        import difflib
+        a, b = x["from"].split(), x["to"].split()
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if op != "equal":
+                words = " ".join(b[j1:j2] or a[i1:i2])
+                if not b[j1:j2]:
+                    words = "cut: " + words
+                break
+        else:
+            words = ""
+        words = words.replace("|", "\\|")
+        return words[:56] + ("…" if len(words) > 56 else "")
+    head = f"**`{st['id']}`**: `{st['file']}`"
+    if "before" in st:
+        pct = f", {st['net'] / st['before'] * 100:+.1f}%" if st["before"] else ""
+        head += f" grows from {st['before']:,} to {st['after']:,} words ({st['net']:+}{pct})" if st["net"] >= 0 \
+            else f" shrinks from {st['before']:,} to {st['after']:,} words ({st['net']:+}{pct})"
+    out = [head, "", "| Edit | Matter | Removed | Added | Net |", "| --- | --- | ---: | ---: | ---: |"]
+    for x in st["edits"]:
+        out.append(f"| E{x['edit']} {lead(x)} | {', '.join(x['matters']) or '-'} "
+                   f"| {x['removed']} | {x['added']} | {x['net']:+} |")
+    out.append(f"| **Total** | | **{st['removed']}** | **{st['added']}** | **{st['net']:+}** |")
+    by = {}
+    for x in st["edits"]:
+        for m in x["matters"] or ["-"]:
+            t = by.setdefault(m, [0, 0])
+            t[0] += x["removed"]; t[1] += x["added"]
+    if len(by) > 1:
+        out.append("")
+        out += [f"- {m}: {a[0]} removed, {a[1]} added, net {a[1] - a[0]:+}" for m, a in by.items()]
+    return out
+
+
+def cmd_stats(argv, store_dir):
+    """Words removed, added and net per edit of a held release, the table
+    a session shows the owner with each held change."""
+    as_json = "--json" in argv
+    argv = [a for a in argv if a != "--json"]
+    argv, doc = UC.flag(argv, "--doc")
+    if len(argv) < 3:
+        sys.exit("doc-hold: stats ID_OR_DRAFT [--doc FILE] [--json]")
+    p = Path(argv[2])
+    if p.suffix == ".json" and p.exists():
+        r = json.loads(p.read_text(encoding="utf-8"))
+    else:
+        r = json.loads(HoldStore(store_dir).read(f"{argv[2]}.json") or "null")
+    if r is None:
+        sys.exit(f"doc-hold: no release {argv[2]} in store or file")
+    text = Path(doc).read_text(encoding="utf-8") if doc else None
+    st = release_stats(r, text)
+    if as_json:
+        print(json.dumps({k: v for k, v in st.items()}, indent=2, ensure_ascii=False))
+        return
+    print("\n".join(stats_lines(st)))
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -991,7 +1092,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -1014,6 +1115,8 @@ def main(argv):
         return cmd_patch(argv, store_dir)
     if cmd == "matters":
         return cmd_matters(argv, store_dir)
+    if cmd == "stats":
+        return cmd_stats(argv, store_dir)
 
 
 if __name__ == "__main__":
