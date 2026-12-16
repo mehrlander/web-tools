@@ -7675,10 +7675,64 @@ function app(){ searchViewRedirect(); return {
     // than which app. It takes the disambiguated `label` rather than
     // `baseLabel`, so two repos promoting one page are still told apart here.
     this.stampTitle();
+    this.recordNavHistory();
     // Every route change passes through here, so this is the one place that
     // reliably sees an app view being LEFT. A watcher on `view` would miss the
     // boot case, where the shell arrives on a route without ever changing it.
     if (this.view !== 'app') { this._appTitle = ''; this.resetAppIcon(); }
+  },
+
+  navHistory(){
+    try {
+      const list = JSON.parse(localStorage.getItem('wt:navHistory') || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch { return []; }
+  },
+  navLabel(){
+    if (this.view === 'app') return this.appTabName(this.appView) || 'App view';
+    const base = this.routeLabel(this.view) || this.view || 'Web Tools';
+    const repo = Alpine.store('browser')?.repo || '';
+    const shortRepo = repo && repo !== this.DEFAULT_REPO ? (repo.split('/')[1] || repo) : '';
+    const extras = [];
+    if (shortRepo) extras.push(shortRepo);
+    if (this.view === 'files' && this.filesSel) extras.push(this.filesSel.split('/').pop());
+    else if (this.view === 'files' && this.filesPath) extras.push(this.filesPath);
+    return extras.length ? `${base} · ${extras.join(' · ')}` : base;
+  },
+  recordNavHistory(){
+    try {
+      const href = location.pathname + location.search + location.hash;
+      const view = this.view || '';
+      const repo = Alpine.store('browser')?.repo || '';
+      const ref = Alpine.store('browser')?.ref || '';
+      const label = this.navLabel();
+      const now = Date.now();
+      const list = this.navHistory();
+      if (list[0] && list[0].href === href) {
+        list[0] = { ...list[0], t: now, label, view, repo, ref };
+      } else {
+        list.unshift({ t: now, href, label, view, repo, ref });
+      }
+      localStorage.setItem('wt:navHistory', JSON.stringify(list.slice(0, 80)));
+      window.dispatchEvent(new CustomEvent('web-tools:nav-history'));
+    } catch {}
+  },
+  clearNavHistory(){
+    try { localStorage.removeItem('wt:navHistory'); } catch {}
+    try { window.dispatchEvent(new CustomEvent('web-tools:nav-history')); } catch {}
+  },
+  async openNavHref(href){
+    if (!href) return;
+    try {
+      const u = new URL(href, location.href);
+      const pin = (q) => new URLSearchParams(q).get('use') || '';
+      if (u.origin === location.origin && u.pathname === location.pathname && pin(u.search) === pin(location.search)) {
+        history.pushState(null, '', u.pathname + u.search + u.hash);
+        await this.restoreFromUrl();
+        return;
+      }
+      location.href = u.href;
+    } catch { location.href = href; }
   },
 
   // Its own method because the mark arrives LATE, after the address is
@@ -8514,6 +8568,11 @@ function app(){ searchViewRedirect(); return {
   // made them, the launcher's floor panel's Traffic page (fab.js). It opens
   // over the view on screen, which stays as it is.
   goTraffic(){ this._fabData()?.openFloor?.('traffic'); },
+  goRoutes(){
+    window.__trafficWantPage = 'routes';
+    try { window.dispatchEvent(new CustomEvent('web-tools:traffic-page', { detail: { page: 'routes' } })); } catch {}
+    this.goTraffic();
+  },
   goChats(){ this.estateSeen = true; this.view = 'chats'; this.syncUrl(); },
   // The Sessions view's Compactions tab, `item` the summary to open. Mounted
   // on the first visit and kept (compactionsSeen), as Tending is.
@@ -9632,6 +9691,14 @@ function app(){ searchViewRedirect(); return {
         to.focus();
         return;
       }
+      // ALT+H OPENS THE ROUTE HISTORY IN THE FLOOR PANEL'S TRAFFIC PAGE, without
+      // colliding with the browser's Ctrl+H history shortcut.
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing && (e.key === 'h' || e.key === 'H')) {
+        if (document.querySelector('dialog[open]')) return;
+        e.preventDefault();
+        this.goRoutes();
+        return;
+      }
       // A bare printable key, one character wide, so every named key (Tab,
       // Enter, Escape, the arrows, the function row) passes untouched. Space
       // goes with them: it scrolls, it activates a focused button, and no
@@ -10068,7 +10135,7 @@ function app(){ searchViewRedirect(); return {
     const body = kept.concat(route ? [route] : []).join('&');
     const next = location.pathname + location.search + (body ? '#' + body : '');
     if (next === location.pathname + location.search + location.hash) return;
-    if (r.push) history.pushState(history.state, '', next);
+    if (r.push) { history.pushState(history.state, '', next); this.recordNavHistory(); }
     else history.replaceState(history.state, '', next);
   },
   // BACK AND FORWARD INTO AN APP VIEW. The pushes above are entries of this
