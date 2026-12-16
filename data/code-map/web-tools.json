@@ -216,8 +216,8 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1611,
-   "bytes": 107902,
+   "lines": 1613,
+   "bytes": 108288,
    "tests": 5,
    "reads": [
     "docs/docs.csv",
@@ -262,8 +262,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15301,
-   "bytes": 969663,
+   "lines": 15304,
+   "bytes": 970156,
    "tests": 53,
    "reads": [
     "docs/app-routes.csv",
@@ -575,8 +575,8 @@
    "path": "lib/alpineComponents/program.js",
    "layer": "component",
    "family": "alpineComponents/program",
-   "lines": 3631,
-   "bytes": 259683,
+   "lines": 3642,
+   "bytes": 260239,
    "tests": 8,
    "reads": [
     "lists/finds.json",
@@ -1110,8 +1110,8 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 434,
-   "bytes": 25725,
+   "lines": 442,
+   "bytes": 26158,
    "tests": 1
   },
   {
@@ -1491,9 +1491,9 @@
   {
    "path": "lib/kits/matters.js",
    "layer": "kit",
-   "family": "shared:app",
-   "lines": 113,
-   "bytes": 5960,
+   "family": "shared:both",
+   "lines": 117,
+   "bytes": 6218,
    "tests": 2
   },
   {
@@ -2205,7 +2205,7 @@
   {
    "path": "lib/kits/user-calls.js",
    "layer": "kit",
-   "family": "shared:app",
+   "family": "shared:both",
    "lines": 399,
    "bytes": 24256,
    "tests": 9
@@ -2233,6 +2233,14 @@
    "lines": 201,
    "bytes": 10967,
    "tests": 5
+  },
+  {
+   "path": "lib/kits/word-counts.js",
+   "layer": "kit",
+   "family": "shared:pages",
+   "lines": 79,
+   "bytes": 3574,
+   "tests": 1
   },
   {
    "path": "lib/kits/wring.js",
@@ -3096,7 +3104,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 266,
+   "tests": 267,
    "invocation": "imported"
   },
   {
@@ -3365,7 +3373,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 479,
-   "bytes": 27351,
+   "bytes": 27357,
    "tests": 0,
    "invocation": "argv"
   },
@@ -5095,7 +5103,6 @@
     "lib/kits/json-explorer.js",
     "lib/kits/last-write.js",
     "lib/kits/load-timing.js",
-    "lib/kits/matters.js",
     "lib/kits/new-material.js",
     "lib/kits/pill-drag.js",
     "lib/kits/portable-align.js",
@@ -5106,7 +5113,6 @@
     "lib/kits/stage-handoff.js",
     "lib/kits/table-stats.js",
     "lib/kits/usage-chart.js",
-    "lib/kits/user-calls.js",
     "lib/kits/view-declarations.js",
     "lib/kits/write-kinds.js"
    ],
@@ -5133,6 +5139,7 @@
     "lib/kits/linked-swiper.js",
     "lib/kits/lists.js",
     "lib/kits/look.js",
+    "lib/kits/matters.js",
     "lib/kits/notes.js",
     "lib/kits/panel-tip.js",
     "lib/kits/pdf.js",
@@ -5150,7 +5157,8 @@
     "lib/kits/subject-channel.js",
     "lib/kits/swipe-deck.js",
     "lib/kits/sync-status.js",
-    "lib/kits/title-tip.js"
+    "lib/kits/title-tip.js",
+    "lib/kits/user-calls.js"
    ],
    "head": ""
   },
@@ -5182,7 +5190,8 @@
     "lib/kits/shortcut-evidence.js",
     "lib/kits/shorter-payload.js",
     "lib/kits/treemap.js",
-    "lib/kits/url-params.js"
+    "lib/kits/url-params.js",
+    "lib/kits/word-counts.js"
    ],
    "head": ""
   },

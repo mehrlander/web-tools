@@ -65,7 +65,7 @@
 
   function sidecar() {
     return {
-      short: '', sessions: [], sig: null, prompts: [], asks: [], calls: [],
+      short: '', sessions: [], names: {}, sig: null, prompts: [], asks: [], calls: [],
       draft: '', busy: false, err: '', noToken: false, now: Date.now(), copied: '',
       headSha: '', topicsAt: '', CALLS_SHOWN,
 
@@ -95,6 +95,10 @@
         this.err = ''; this.noToken = false;
         if (!this.token()) { this.noToken = true; this.err = 'The session store is private; this browser has no GitHub token saved.'; return; }
         const seen = new Map();
+        // Each recent session's opening ask names it in the picker
+        // (state/session-menu.json, [id, at, ask, ...] per row); a session
+        // missing there falls back to its latest reply's first line.
+        try { this.names = Object.fromEntries((await this.json('state/session-menu.json', 'main', true)).recent.map(r => [r[0], r[2]])); } catch {}
         for (const d of [this.day(0), this.day(1)]) {
           let names = [];
           try { names = (await this.gh('background').req(`contents/sessions/activity/${d}?ref=background`, window.GH.FRESH)).map(f => f.name); } catch {}
@@ -206,9 +210,9 @@
       get youCount() { return this.calls.length + this.asks.length + (this.ownerMove ? 1 : 0); },
 
       label(s) {
-        const r = String(s.response || '').split('\n').find(l => l.trim()) || '';
+        const r = this.names[s.id] || String(s.response || '').split('\n').find(l => l.trim()) || '';
         if (!s.updatedAt) return `${s.id} · no recent signal`;
-        return `${s.id} · ${this.ago(s.updatedAt)} · ${r.replace(/[*`#]/g, '').slice(0, 60)}`;
+        return `${s.id} · ${this.ago(s.updatedAt)} · ${r.replace(/[*`#]/g, '').replace(/…$/, '').slice(0, 60)}`;
       },
       clock(at) { return at ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', '') : ''; },
       ago(at) {
@@ -263,7 +267,7 @@
     <div x-show="busy && !prompts.length" class="flex justify-center py-8"><span class="loading loading-spinner text-primary"></span></div>
 
     <!-- The latest reply, with its closing state. -->
-    <section x-show="sig?.response" class="border-l-4 pl-3" :style="closing && `border-color:${ClosingState.HUE[closing.key] || 'var(--color-base-300)'}`">
+    <section x-show="closing || replyText" class="border-l-4 pl-3" :style="closing && `border-color:${ClosingState.HUE[closing.key] || 'var(--color-base-300)'}`">
       <div class="font-mono text-xs opacity-60" x-text="'reply · ' + clock(sig?.updatedAt)"></div>
       <p x-show="closing" class="font-medium" x-text="closing ? closing.glyph + ' ' + closing.text.replace(/\*\*/g, '') : ''"></p>
       <p x-show="!closing" class="opacity-80" x-text="replyText"></p>
@@ -281,7 +285,7 @@
         </template>
         <template x-for="a in asks" :key="a.at">
           <li class="p-2 rounded border-l-4 border-primary bg-base-200">
-            <span x-text="a.line.replace(/\*\*/g, '').replace(/Recommended:.*$/, '').slice(0, 220)"></span>
+            <span x-text="'⚖️ ' + a.line.replace(/\*\*/g, '').replace(/^\s*⚖️\s*(Choice needed:)?\s*/, '').replace(/Recommended:.*$/, '').slice(0, 220)"></span>
             <span class="font-mono text-xs opacity-60" x-text="' ' + clock(a.at)"></span>
           </li>
         </template>
