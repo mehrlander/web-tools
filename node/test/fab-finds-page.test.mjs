@@ -14,7 +14,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js', 'lib/kits/panel-tip.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-finds.js',
 ]);
 
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
@@ -41,6 +41,9 @@ const mount = async () => {
   await tick(3);
   return { host, d: Alpine.$data(host.firstElementChild) };
 };
+// The tab's own state lives in its component (floor-finds.js), mounted in
+// the page box once the tab is shown.
+const tab = (host) => { const el = host.querySelector('[data-fab-floor-part="finds"]'); return el ? Alpine.$data(el) : {}; };
 
 test('the Finds page draws the newest finds with their hits', async () => {
   const { host, d } = await mount();
@@ -52,7 +55,7 @@ test('the Finds page draws the newest finds with their hits', async () => {
     window.Lists.read = async (reg, path) => { reads++; assert.equal(path, 'lists/finds.json'); return { header: {}, items: ITEMS }; };
     d.openFloor('finds');
     await tick(3); await new Promise(r => setTimeout(r, 30));
-    assert.equal(reads, 1, 'read on opening: ' + d.floorFindsError);
+    assert.equal(reads, 1, 'read on opening: ' + tab(host).floorFindsError);
     assert.ok(window.FabParts.floorViews.some(v => v.key === 'finds' && v.label === 'Finds'), 'a floor view');
     const page = host.querySelector('[data-fab-floor-page="finds"]');
     const rows = [...page.querySelectorAll('[data-fab-find]')];
@@ -177,7 +180,7 @@ test('a Finds row keeps its results apart from where it was asked', async () => 
     more.click(); await tick(2);
     assert.equal(d.findTip, null, 'a second tap closes it');
 
-    d.findTipToggle(d.floorFinds.find(f => f.id === 'f-ask'), back);
+    d.findTipToggle(tab(host).floorFinds.find(f => f.id === 'f-ask'), back);
     await tick(3); await new Promise(r => setTimeout(r, 10)); await tick(2);
     assert.equal(tip.querySelector('[data-part="ask"]').textContent, '“I recently had a session looking at acronyms. Can you find it?”', "from the cue, the owner's words, verbatim");
     assert.equal(tip.querySelector('[data-part="n"]').textContent, 'F7');
@@ -252,7 +255,7 @@ test('a find an address names is listed, rung and its panel-tip pinned, though o
     await tick(3); await new Promise(r => setTimeout(r, 30)); await tick(2);
     const rows = [...host.querySelectorAll('[data-fab-floor-page="finds"] [data-fab-find]')];
     assert.deepEqual(rows.map(r => r.dataset.fabFind), ['f-new', 'f-old'], 'the named find joins the newest one');
-    assert.equal(d.floorFindAt, 'f-old');
+    assert.equal(tab(host).floorFindAt, 'f-old');
     assert.deepEqual(pinned, ['f-old']);
   } finally { host.remove(); }
 });
