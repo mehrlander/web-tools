@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "db33554bce4d9690ca8bd3ab4e7077c26cd9fd77",
-    "head_sha": "db33554bce4d9690ca8bd3ab4e7077c26cd9fd77",
+    "checkout_sha": "6c72335893ba94cd273f8375e309e29e1356f242",
+    "head_sha": "6c72335893ba94cd273f8375e309e29e1356f242",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-16T00:29:29.330Z",
+  "finished_at": "2026-12-16T00:36:18.954Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -5294,6 +5294,7 @@
         "desktop/Checks/companion-checks.mjs",
         "desktop/Checks/errands-ui-checks.mjs",
         "desktop/Checks/file-preview-demo.html",
+        "desktop/Checks/local-activity-checks.py",
         "desktop/Checks/local-file-checks.py",
         "desktop/Checks/local-session-codec-checks.py",
         "desktop/Checks/local-session-store-checks.py",
