@@ -60,7 +60,7 @@ const REGION = {
   'view/docs': { file: 'app/index.html', at: `<div x-show="!docsTab"` },
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
-  ...Object.fromEntries(['table', 'compactions', 'repos', 'programs', 'topics', 'counts']
+  ...Object.fromEntries(['table', 'compactions', 'repos', 'programs', 'topics', 'topic-map', 'counts']
     .map(t => [`view/sessions/${t}`, { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === '${t}'"` }])),
 };
 const regionOf = (unit) => REGION[unit]
