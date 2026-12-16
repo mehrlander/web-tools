@@ -3777,8 +3777,8 @@
    "path": "skills/hooks/check-in.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 649,
-   "bytes": 29335,
+   "lines": 804,
+   "bytes": 37884,
    "tests": 4,
    "invocation": "hook:UserPromptSubmit"
   },
