@@ -666,8 +666,8 @@
    "path": "lib/alpineComponents/research.js",
    "layer": "component",
    "family": "alpineComponents/research",
-   "lines": 228,
-   "bytes": 14295,
+   "lines": 246,
+   "bytes": 15611,
    "tests": 1
   },
   {
@@ -2270,9 +2270,9 @@
    "path": "lib/kits/work-declarations.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 127,
-   "bytes": 7133,
-   "tests": 8,
+   "lines": 135,
+   "bytes": 7618,
+   "tests": 9,
    "reads": [
     "state/configs.json"
    ]
