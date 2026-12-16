@@ -11,23 +11,21 @@
   // of the app's Lists view, built 2026-10-29 to replace the stack of seven
   // fixed-share sections with one list at a time. Each option is drawn in full
   // over the reader's real lists, read from the registry with the token this
-  // browser holds, under a thin strip that switches between them; #v=a or #v=b
-  // addresses one and #tab= the open list. The look panel, folded to one row,
-  // carries a step per option, so a note can be left on either. Not app code:
+  // browser holds. The strip, its mark and menu, #v=a or #v=b and the folded
+  // look panel with a step per option come from the lineup kit
+  // (lib/kits/lineup.js); #tab= addresses the open list. Not app code:
   // the Lists sections' markup (lib/alpineComponents/estate.js) is copied with
   // its writes left out, so adding, checking off and editing do nothing here.
   await import('https://mehrlander.github.io/web-tools/lib/entry.js');
-  for (const k of ['gh-auth.js', 'kits/lists.js', 'kits/notes.js', 'kits/errands.js', 'kits/title-tip.js', 'kits/land.js', 'kits/look.js']) await gh.load(k);
+  for (const k of ['gh-auth.js', 'kits/lists.js', 'kits/notes.js', 'kits/errands.js', 'kits/title-tip.js', 'kits/land.js', 'kits/look.js', 'kits/lineup.js']) await gh.load(k);
   await gh.load('alpine-bundle.js');
 </script>
 <script>
   // ── Data and state ───────────────────────────────────────────────────────
   const REG = 'mehrlander/web-tools-private';
   const OPTIONS = [
-    { v: 'a', mark: 'A', title: 'Pill row',
-      say: 'A · Pill row: every list a tab above the open one, the add form under the tabs' },
-    { v: 'b', mark: 'B', title: 'List rail',
-      say: 'B · List rail: every list in a column beside the open one, a menu on a phone' },
+    { key: 'a', name: 'Pill row', say: 'every list a tab above the open one, the add form under the tabs' },
+    { key: 'b', name: 'List rail', say: 'every list in a column beside the open one, a menu on a phone' },
   ];
   // The built-in lists in tab order, keyed by their file names, as the app's
   // &tab= would address them. Ping and Note are stores of their own.
@@ -61,27 +59,22 @@
   const hashGet = k => new URLSearchParams(location.hash.slice(1)).get(k);
 
   window.listsLineup = () => ({
-    OPTIONS, REG,
-    v: (hashGet('v') || (hashGet('stop') === '2' ? 'b' : 'a')).toLowerCase() === 'b' ? 'b' : 'a',
+    REG,
+    v: 'a',
     tab: hashGet('tab') || 'to-do',
     loading: true, authed: true,
     todo: [], jot: [], pin: [], snag: [], created: [], notes: [], pings: [], daemon: null,
     todoDraft: '', jotDraft: '', jotKind: '', pinDraft: '', pinTitle: '', snagDraft: '', pingDraft: '',
     noteAbout: '', noteDraft: '', createdDraft: '', createdNote: '',
-    showDone: false, snagOpen: '', menu: false, optMenu: false, ownPanel: false,
+    showDone: false, snagOpen: '', menu: false,
 
     async init() {
+      addEventListener('lineup:change', e => { this.v = e.detail.key; this.menu = false; });
+      this.v = window.Lineup.mount({ options: OPTIONS }).key;
       await this.load();
       this.loading = false;
       if (!this.lists.some(l => l.key === this.tab)) this.tab = 'to-do';
       this.sync();
-      // A walkthrough that arrived by link keeps the panel, so a look link
-      // with a step on this page and steps on others runs through; the
-      // options' own steps start only when the address carries none.
-      if (window.Look?.fromHash?.()) return;
-      this.ownPanel = true;
-      addEventListener('look:step', e => { const o = OPTIONS[e.detail?.i]; if (o && o.v !== this.v) { this.v = o.v; this.menu = false; this.sync(); } });
-      window.Look?.start(OPTIONS.map(o => ({ say: o.say, mark: o.mark })), { folded: true, from: this.v === 'b' ? 1 : 0 });
     },
     async load() {
       const reg = new window.GH({ repo: REG });
@@ -133,14 +126,11 @@
     get cur() { return this.lists.find(l => l.key === this.tab) || this.lists[0]; },
     get createdList() { return this.created.find(l => l.path === this.cur.path) || null; },
     pick(key) { this.tab = key; this.menu = false; this.sync(); },
-    choose(v) { const i = OPTIONS.findIndex(o => o.v === v); this.v = v; this.optMenu = false; this.menu = false; this.sync(); if (this.ownPanel) window.Look?.go?.(i); },
     sync() {
-      // Only this page's keys change; a walkthrough's own (steps=, stop=)
-      // stay, and stop= is the options' only while they hold the panel.
+      // Only #tab= is this page's; the kit keeps #v=, and a walkthrough's own
+      // keys stay.
       const h = new URLSearchParams(location.hash.slice(1));
-      h.set('v', this.v);
       if (this.tab !== 'to-do') h.set('tab', this.tab); else h.delete('tab');
-      if (this.ownPanel) h.set('stop', this.v === 'b' ? 2 : 1);
       try { history.replaceState(null, '', '#' + h.toString()); } catch {}
     },
     listUrl(path) { return 'https://github.com/' + REG + '/blob/main/' + path; },
@@ -222,41 +212,7 @@
 </head>
 <body class="flex h-dvh flex-col bg-base-100 text-base-content" x-data="listsLineup()">
 
-  <!-- ── The lineup's strip: its mark opens the options, the pills switch ── -->
-  <div class="relative flex shrink-0 items-center gap-1.5 border-b border-warning/40 bg-warning/10 px-2 py-1.5 text-sm">
-    <button type="button" @click="optMenu = !optMenu" @click.outside="optMenu = false" aria-label="The options"
-            class="shrink-0 rounded-md p-1 text-warning-content/80 hover:bg-warning/30">
-      <!-- The lineup's mark, fanned prints: three photographs, the front one
-           showing a hill under the sun. Drawn to docs/favicons' rules. -->
-      <svg viewBox="1.5 1.75 29 29" class="size-5" fill="currentColor" aria-hidden="true">
-        <desc>Three photographs fanned behind one another, the front one showing a hill under the sun</desc>
-        <mask id="front-gap"><rect width="32" height="32" fill="#fff"/><rect x="8.5" y="6.5" width="15" height="18" rx="2.2" fill="#000"/></mask>
-        <g mask="url(#front-gap)" opacity=".55">
-          <rect x="11" y="9" width="10" height="13" rx="1.3" transform="rotate(-32 16 27)"/>
-          <rect x="11" y="9" width="10" height="13" rx="1.3" transform="rotate(32 16 27)"/>
-        </g>
-        <path fill-rule="evenodd" d="M12.3 9h7.4a1.3 1.3 0 0 1 1.3 1.3v10.4a1.3 1.3 0 0 1-1.3 1.3h-7.4a1.3 1.3 0 0 1-1.3-1.3V10.3A1.3 1.3 0 0 1 12.3 9Zm.2 1.5v10h7v-10Z"/>
-        <path d="M12.5 20.5V18l2.31-3.3 1.82 2.4 1.26-1.5 1.61 2.2v2.7Z"/>
-        <circle cx="17.4" cy="13.1" r=".98"/>
-      </svg>
-    </button>
-    <template x-for="o in OPTIONS" :key="o.v">
-      <button type="button" @click="choose(o.v)"
-              class="shrink-0 rounded-full border px-2.5 py-0.5 transition-colors"
-              :class="v === o.v ? 'border-warning bg-warning/40 font-semibold' : 'border-base-300 bg-base-100 text-base-content/70 hover:text-base-content'"
-              x-text="o.mark + ' · ' + o.title"></button>
-    </template>
-    <div x-show="optMenu" x-transition.opacity.duration.100ms
-         class="absolute left-2 top-full z-30 mt-1 w-[min(24rem,calc(100vw-1rem))] rounded-lg border border-base-300 bg-base-100 py-1 shadow-lg">
-      <template x-for="o in OPTIONS" :key="o.v">
-        <button type="button" @click="choose(o.v)" class="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-base-200"
-                :class="v === o.v && 'bg-warning/15'">
-          <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-warning text-sm font-bold text-warning-content" x-text="o.mark"></span>
-          <span class="text-base" x-text="o.say.slice(4)"></span>
-        </button>
-      </template>
-    </div>
-  </div>
+  <!-- The lineup's strip, its mark and its menu: Lineup.mount in init(). -->
 
   <!-- ── The pane, with the app's estate padding (listsFill) ────────────── -->
   <main class="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-4 lg:px-6 lg:pt-6">

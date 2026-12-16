@@ -39,17 +39,20 @@ test('a bin counts API calls by caller, with 304s and failures, and folds caller
   assert.deepEqual(T.addBins({}, rows, { step: 60, callers: false })['1970-01-01T10'].callers, undefined);
 });
 
-test('callerRows sums a range busiest first, and the hours store drops callers past a week', () => {
+test('callerRows sums a range busiest first, and the hours store prunes past 7 days', () => {
   const h = {};
   const at = (t, caller, status = 200) => ({ t, url: API, status, caller });
-  T.addBins(h, [at(20 * D, 'a.js'), at(20 * D + H, 'b.js'), at(20 * D + H, 'b.js', 304), at(10 * D, 'old.js')], { step: 60 });
+  T.addBins(h, [at(20 * D, 'a.js'), at(20 * D + H, 'b.js'), at(20 * D + H, 'b.js', 304), at(15 * D, 'mid.js'), at(10 * D, 'old.js')], { step: 60 });
   const now = 20 * D + 2 * H;
   assert.deepEqual(T.callerRows(h, now, 'day'), [{ who: 'b.js', calls: 2, n304: 1, failed: 0 }, { who: 'a.js', calls: 1, n304: 0, failed: 0 }]);
-  assert.deepEqual(T.callerRows(h, now, 'week').map(r => r.who), ['b.js', 'a.js'], 'ten days back is outside a week');
+  assert.deepEqual(T.callerRows(h, now, 'week').map(r => r.who), ['b.js', 'a.js', 'mid.js'], 'five days back is within a week');
   T.pruneBins(h, now, { step: 60, keep: T.keepFor('hours'), callersKeep: T.CALLERS_KEEP });
-  assert.equal(h['1970-01-11T00'].callers, undefined, 'the old bin loses its callers');
-  assert.equal(h['1970-01-11T00'].calls, 1, 'and keeps its count');
+  assert.equal(h['1970-01-11T00'], undefined, 'ten days back is pruned from the 7-day hours store');
+  assert.ok(h['1970-01-16T00'].callers, 'five days back keeps its callers');
   assert.ok(h['1970-01-21T00'].callers);
+  T.pruneBins(h, now, { step: 60, keep: T.keepFor('hours'), callersKeep: 3 * D });
+  assert.equal(h['1970-01-16T00'].callers, undefined, 'a bin past callersKeep loses its callers');
+  assert.equal(h['1970-01-16T00'].calls, 1, 'and keeps its count');
 });
 
 test('tripwires flag a repeated URL, a failure streak and a burst, each naming its caller', () => {

@@ -212,17 +212,19 @@ test('a variant with proposals shows a chip per target path, linking the basis',
 
 test('the variants deck reads the filtered rows and keeps its place in the address', async () => {
   const h = harness('?pane=variants&purpose=repair&deck=variants&at=4');
-  const opened = [];
-  h.window.swipeDeck = { open: o => { opened.push(o); return {}; }, h: () => ({}) };
+  const opened = [], heads = [];
+  h.window.swipeDeck = { open: o => { opened.push(o); return { setTitle: t => heads.push(t), setSubtitle: () => {} }; }, h: () => ({}) };
   h.model.home = { repo: 'mehrlander/home', ref: 'main' };
   await h.model.loadVariants();
   await new Promise(r => setTimeout(r, 0));
   assert.equal(opened.length, 1, 'an addressed deck reopens once the collection is read');
   assert.equal(opened[0].count, 1, 'the deck holds the filtered rows, not the collection');
   assert.equal(opened[0].start, 0, 'a slide past the end is clamped to the last one');
-  assert.equal(opened[0].subtitle, 'repair · every author');
+  assert.equal(opened[0].subtitle, 'repair', 'the header names the slide\'s purpose under its author');
+  assert.notEqual(opened[0].title, 'Variants', 'and the slide\'s author, not a fixed title');
   assert.ok(h.loads.includes('kits/swipe-deck.js'));
   opened[0].onSlide(0);
+  assert.deepEqual(heads, [opened[0].title], 'the header follows the reader to each slide');
   assert.equal(new URL(h.location.href).searchParams.get('deck'), 'variants');
   opened[0].onClose();
   const closed = new URL(h.location.href);
