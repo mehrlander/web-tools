@@ -22,10 +22,79 @@ test('publication and incorporation remain independent', () => {
   assert.notEqual(W.preservation({publication:'local-commits'}), W.preservation({publication:'pushed'}));
 });
 test('query includes path associations and session links reject arbitrary destinations', () => {
-  assert.equal(W.rows({checkouts:[{path:'old-thread',sessions:[{title:'Excel assessment'}]}]}, 'excel old').length, 1);
+  assert.equal(W.rows({checkouts:[{scope:'repositories',path:'old-thread',sessions:[{title:'Excel assessment'}]}]}, 'excel old').length, 1);
   assert.equal(W.sessionUrl('javascript:alert(1)'), '');
   assert.ok(W.sessionUrl('aa11bb22').includes('view=sessions&item=aa11bb22'));
   assert.ok(W.sessionUrl('aa11bb22', 'sessions/2026/09/2026-09-19-aa11bb22.json').includes('pages/session.html#gh='), 'older records open without membership in the capped recent-session cache');
+});
+
+test('Checkouts follows the gh layout without treating cached paths as a disk verification', () => {
+  for (const path of ['legacy-clone', 'project/main', 'project/worktrees/fix', '_checks', 'archive/main']) {
+    assert.equal(W.isRepositoryCheckout({scope:'repositories',path}), true, path);
+  }
+  for (const path of ['project/archive/old', '_checks/verify', '_archive', '_Archive/main',
+    'project/worktrees/_archive', '.workspace-migration-project/main', 'project/worktrees/.workspace-migration-task',
+    'project/other', 'project/worktrees/task/extra', '/project', 'project//main', 'project/../main',
+    'C:/project', 'project\\main', 'project./main', 'project/worktrees/task ', 'project\u0000']) {
+    assert.equal(W.isRepositoryCheckout({scope:'repositories',path}), false, path);
+  }
+  for (const scope of ['code', 'threads', undefined]) {
+    assert.equal(W.isRepositoryCheckout({scope,path:'project/main'}), false, String(scope));
+  }
+  assert.equal(W.isRepositoryCheckout(null), false);
+  assert.equal(W.scopeNotice(null), '');
+  assert.equal(W.scopeNotice({coverage:{roots:['repositories']},checkouts:[{scope:'repositories',path:'project/main'}]}), '');
+  assert.match(W.scopeNotice({coverage:{roots:['repositories','code']},checkouts:[]}), /fresh companion observation/);
+  assert.match(W.scopeNotice({coverage:{roots:['repositories']},checkouts:[{scope:'threads',path:'project/main'}]}), /1 saved entry.*omitted/);
+});
+
+test('old observations limit checkout rows and counts while retaining every local conversation', async () => {
+  const {window: browser} = makeWindow({html:'<div id="local" x-data="localWork()"></div><div id="talks" x-data="localWork(\'conversations\')"></div>'});
+  const checkout = (id, path, scope, store, changed = 0) => ({
+    id, path, scope, store, branch:'main', repo:'fixture/' + id,
+    publication:'pushed', integration:'incorporated', changed, untracked:0, ignored:0, state:'ready',
+  });
+  const payload = {
+    schema:1, observedAt:'2026-12-09T12:00:00Z',
+    coverage:{complete:true, roots:['repositories','code','threads'], sessions:[]},
+    checkouts:[
+      checkout('kept', 'project/main', 'repositories', 'shared'),
+      checkout('task', 'project/worktrees/task', 'repositories', 'shared', 1),
+      checkout('code-only', 'experiment', 'code', 'code-store', 3),
+      checkout('thread-only', 'thread', 'threads', 'thread-store', 4),
+      checkout('archive-only', 'project/archive/old', 'repositories', 'archive-store', 5),
+      checkout('check-only', '_checks/verify', 'repositories', 'check-store', 6),
+    ],
+    stores:[{id:'shared',stashes:2},{id:'code-store',stashes:10},{id:'thread-store',stashes:20},
+      {id:'archive-store',stashes:30},{id:'check-store',stashes:40}],
+    standalone:[],
+    sessions:[
+      {id:'aa11bb22',title:'Repository conversation',provider:'Codex',ended:'2026-12-09',capture:{state:'complete',source:'log'}},
+      {id:'cc33dd44',title:'Historical thread conversation',provider:'Gemini',ended:'2026-11-01',capture:{state:'complete',source:'log'}},
+    ],
+  };
+  const original = JSON.stringify(payload);
+  browser.GH = class { async get() { return {text:JSON.stringify(payload)}; } };
+  browser.__app = {REGISTRY_REPO:'fixture/private'};
+  const Alpine = await startAlpine(browser, ['lib/kits/repo-address.js','lib/kits/local-work.js','lib/alpineComponents/local-work.js']);
+  await tick(5);
+  const host = browser.document.getElementById('local'), talks = browser.document.getElementById('talks');
+  const data = Alpine.$data(host), conversations = Alpine.$data(talks);
+  assert.deepEqual(Array.from(data.matched, row => row.id), ['task','kept']);
+  assert.deepEqual(Array.from(data.states, state => [state.key,state.count]), [['changes',1],['current',1]]);
+  assert.equal(data.stashes, 2, 'only Git stores represented by retained checkouts contribute, once per shared store');
+  assert.match(host.querySelector('[data-slot="checkout-coverage"]').textContent, /4 saved entries.*omitted/);
+  assert.doesNotMatch(host.textContent, /fixture\/(code-only|thread-only|archive-only|check-only)/);
+  data.activityQuery = 'thread-only';
+  await tick(2);
+  assert.equal(data.matched.length, 0, 'search cannot bring out-of-scope checkout rows back');
+  assert.match(talks.textContent, /Repository conversation/);
+  assert.match(talks.textContent, /Historical thread conversation/);
+  assert.equal(talks.querySelector('[data-slot="checkout-coverage"]'), null, 'the checkout scope notice does not appear in Conversations');
+  assert.equal(conversations.snapshot.sessions.length, 2);
+  assert.equal(data.snapshot.checkouts.length, 6, 'the complete saved observation remains available without mutation');
+  assert.equal(JSON.stringify(payload), original);
+  browser.close();
 });
 
 test('a loaded observation mounts checkout rows and survives a failed refresh', async () => {

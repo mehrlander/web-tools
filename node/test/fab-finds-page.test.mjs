@@ -1,6 +1,6 @@
 // The floor panel's Finds page: the newest finds of lists/finds.json, newest
-// first. A row's top line is its index (F<n>), its cue linking to the find
-// open in the Search view's Finds tab, and its age; under it the hits as
+// first. A row's top line is its index (F<n>), its cue, which pins the
+// find's panel-tip, and its age; under it the hits as
 // Lists.hitRows draws them (a glyph per kind, five rows, then "+N more");
 // last, apart from the results, the session it was asked in (the owner,
 // 2026-12-15). Read on opening the page, at most once a minute, again on the

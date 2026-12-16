@@ -773,7 +773,7 @@ async function armLists() {
   FILES['lists/to-do.json'] = { items: [{ id: 't1', text: 'renew the peeves page' }] };
   FILES['lists/jot.json'] = { items: [{ id: 'j1', text: 'a jot about nothing' }] };
   FILES['lists/aphorisms.json'] = { title: 'Aphorisms', icon: 'quotes', items: [{ id: 'a1', text: 'Peeves are cheap; fixes are dear' }] };
-  // Finds sits in the folder but the Search view draws it; autocorrect has no title.
+  // Finds sits in the folder but the floor panel's Finds page draws it; autocorrect has no title.
   FILES['lists/finds.json'] = { title: 'Finds', items: [{ id: 'f1', text: 'peeves finds' }] };
   FILES['lists/autocorrect.json'] = { items: [{ id: 'x', text: 'peeves' }] };
   LISTINGS[REGISTRY] = ['to-do.json', 'jot.json', 'aphorisms.json', 'finds.json', 'autocorrect.json'];
