@@ -178,6 +178,9 @@
   // What kind of browser this is, and the reader's name for it: the Here view,
   // the Traffic page and the traffic log name a browser the same way.
   await gh.load('kits/browser-kind.js');
+  // Slow input, long frames and the scripts behind them, kept from boot
+  // for the Traffic page's Browser pill (kits/browser-perf.js).
+  await gh.load('kits/browser-perf.js');
   // The answer to the API's read-after-write lag: what this page last committed,
   // reconciled against what a read hands back. Loaded before the crawls because
   // each one folds a read into a write.

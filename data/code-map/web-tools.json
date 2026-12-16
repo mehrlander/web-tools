@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10674474,
-   "gz": 3107190,
-   "files": 212,
-   "cached": 10626936,
+   "raw": 10692656,
+   "gz": 3112171,
+   "files": 213,
+   "cached": 10645118,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 11915759,
-   "gz": 3500707,
-   "files": 254,
-   "cached": 11867471,
+   "raw": 11933941,
+   "gz": 3505773,
+   "files": 255,
+   "cached": 11885653,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,9 +70,9 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12026,
-   "bytes": 720777,
-   "tests": 102,
+   "lines": 12029,
+   "bytes": 720956,
+   "tests": 103,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3547779,
-    "gz": 1140786,
-    "files": 87
+    "raw": 3565961,
+    "gz": 1146336,
+    "files": 88
    }
   },
   {
@@ -399,12 +399,12 @@
    "family": "pages:loader",
    "lines": 1431,
    "bytes": 60445,
-   "tests": 102,
+   "tests": 103,
    "boot": "loader",
    "reach": {
-    "raw": 3485170,
-    "gz": 1120079,
-    "files": 81
+    "raw": 3503352,
+    "gz": 1125629,
+    "files": 82
    }
   },
   {
@@ -902,9 +902,9 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5392710,
-    "gz": 1728147,
-    "files": 120
+    "raw": 5410892,
+    "gz": 1733697,
+    "files": 121
    },
    "routes": [
     "app"
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15776,
-   "bytes": 1002674,
+   "lines": 15777,
+   "bytes": 1002801,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1025657,
-     "gz": 280043
+     "raw": 1025785,
+     "gz": 280070
     },
     "lib": {
-     "raw": 1025657,
-     "gz": 280043
+     "raw": 1025785,
+     "gz": 280070
     }
    },
    "reads": [
@@ -2301,17 +2301,17 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1341,
-   "bytes": 91013,
+   "lines": 1450,
+   "bytes": 100238,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 93999,
-     "gz": 20639
+     "raw": 103485,
+     "gz": 22833
     },
     "lib": {
-     "raw": 93999,
-     "gz": 20639
+     "raw": 103485,
+     "gz": 22833
     }
    }
   },
@@ -2679,7 +2679,7 @@
   {
    "path": "lib/kits/browser-kind.js",
    "layer": "kit",
-   "family": "shared:app",
+   "family": "kits/browser-*",
    "lines": 58,
    "bytes": 2634,
    "tests": 2,
@@ -2691,6 +2691,24 @@
     "lib": {
      "raw": 2737,
      "gz": 1237
+    }
+   }
+  },
+  {
+   "path": "lib/kits/browser-perf.js",
+   "layer": "kit",
+   "family": "kits/browser-*",
+   "lines": 151,
+   "bytes": 8373,
+   "tests": 1,
+   "bundle": {
+    "app": {
+     "raw": 8568,
+     "gz": 3329
+    },
+    "lib": {
+     "raw": 8568,
+     "gz": 3329
     }
    }
   },
@@ -5317,7 +5335,7 @@
    "family": "kits/traffic-*",
    "lines": 846,
    "bytes": 43387,
-   "tests": 6,
+   "tests": 7,
    "bundle": {
     "app": {
      "raw": 44382,
@@ -6486,7 +6504,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 269,
+   "tests": 270,
    "invocation": "imported"
   },
   {
@@ -8214,6 +8232,17 @@
    "head": ""
   },
   {
+   "key": "kits/browser-*",
+   "title": "browser-*",
+   "kind": "stem",
+   "layer": "kit",
+   "files": [
+    "lib/kits/browser-kind.js",
+    "lib/kits/browser-perf.js"
+   ],
+   "head": ""
+  },
+  {
    "key": "kits/call-*",
    "title": "call-*",
    "kind": "stem",
@@ -8605,7 +8634,6 @@
     "lib/kits/app-views.js",
     "lib/kits/assistant-mark.js",
     "lib/kits/authored-tip.js",
-    "lib/kits/browser-kind.js",
     "lib/kits/claude-mark.js",
     "lib/kits/comment-view.js",
     "lib/kits/crawl-runs.js",
@@ -9157,6 +9185,11 @@
   {
    "from": "app/index.html",
    "to": "lib/kits/browser-kind.js",
+   "kind": "loads"
+  },
+  {
+   "from": "app/index.html",
+   "to": "lib/kits/browser-perf.js",
    "kind": "loads"
   },
   {
@@ -9857,6 +9890,11 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/brief.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/kits/browser-perf.js",
    "kind": "loads"
   },
   {
@@ -14422,9 +14460,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10619540,
-    "gz": 3203190,
-    "files": 211
+    "raw": 10637722,
+    "gz": 3208740,
+    "files": 212
    }
   },
   {
