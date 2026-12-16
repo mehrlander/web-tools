@@ -6561,7 +6561,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 271,
+   "tests": 272,
    "invocation": "imported"
   },
   {
@@ -7238,6 +7238,15 @@
    "bytes": 1317,
    "tests": 1,
    "invocation": "hook:PreToolUse"
+  },
+  {
+   "path": "skills/hooks/board.py",
+   "layer": "script",
+   "family": "scripts:skills/hooks",
+   "lines": 429,
+   "bytes": 16506,
+   "tests": 4,
+   "invocation": "hook:SessionStart"
   },
   {
    "path": "skills/hooks/check-edit-policy.py",
@@ -9099,6 +9108,7 @@
    "files": [
     "skills/hooks/account-skills.py",
     "skills/hooks/ask-question-guard.sh",
+    "skills/hooks/board.py",
     "skills/hooks/check-edit-policy.py",
     "skills/hooks/check-in.py",
     "skills/hooks/commit-consent.py",
