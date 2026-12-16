@@ -425,8 +425,8 @@
    "path": "pages/inspection.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 1012,
-   "bytes": 67444,
+   "lines": 1051,
+   "bytes": 70587,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
