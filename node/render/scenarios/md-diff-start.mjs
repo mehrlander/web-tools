@@ -19,6 +19,9 @@
 //   hidden    built inside display:none, shown 400ms later
 //   detached  built into a node not yet in the document, attached 3 frames later
 //   blink     built in view, its ancestor hidden for 300ms, then shown
+//   moved     built in view, its ancestor taken out and put back in one task,
+//             as a keyed x-for moves a row (owner report, 2026-12-16: the Held
+//             tab's strip, regrouped when the matters arrive)
 //
 // Each must open on `inline`, with the lit stop naming the slide on screen.
 export default async function (page) {
@@ -62,6 +65,12 @@ export default async function (page) {
     await frames(2);
     blink.classList.add('hidden');
     setTimeout(() => blink.classList.remove('hidden'), 300);
+
+    const moved = slot('moved');
+    moved.append(await window.mdDiff.one(OLD, NEW));
+    await frames(3);
+    moved.remove();
+    pane.insertBefore(moved, blink.nextSibling);
 
     const gap = document.createElement('div');
     gap.className = 'h-[3000px]';

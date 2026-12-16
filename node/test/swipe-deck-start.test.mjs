@@ -96,3 +96,48 @@ test('a resize that keeps the width does not move the track', () => {
   resized(deck.track);
   assert.equal((deck.track.__moves || []).length, n, 'a height change alone writes nothing');
 });
+
+// Owner report, 2026-12-16: the Held tab still opened change blocks on `old`
+// with `inline` lit, after the fix above. The tab regroups its list when the
+// matters arrive, and its strip's keyed x-for moves each card element: remove
+// and put back in one task. The engine gives the track a new box, whose
+// scrollLeft is 0, sends no scroll event, and the width is the same before
+// and after, so the observer sees nothing. What the new box does start is the
+// track's CSS animation, so the browser sends `animationstart`; jsdom has no
+// CSS, so this test sends it, as it fires the observer above by hand.
+test('a track moved in the document goes back to its slide', async () => {
+  const host = window.document.createElement('div');
+  window.document.body.append(host);
+  const deck = sd.core(3, () => {}, { slideScroll: false });
+  host.append(deck.track);
+  widths.set(deck.track, 400);
+  resized(deck.track);
+  const seen = [];
+  deck.onSlide((a) => seen.push(a));
+  deck.go(1, 'instant');
+  await frames();
+  assert.deepEqual(seen, [1]);
+
+  // A keyed x-for's move: out of the document and back, the width unchanged.
+  deck.track.remove();
+  Object.defineProperty(deck.track, 'scrollLeft', { value: 0, configurable: true, writable: true });
+  host.append(deck.track);
+  deck.track.dispatchEvent(new window.Event('animationstart', { bubbles: true }));
+  assert.deepEqual(deck.track.__moves.at(-1), { left: 400, behavior: 'instant' }, 'put back on slide 1');
+  await frames();
+  assert.equal(deck.active(), 1);
+  assert.deepEqual(seen, [1, 1], 'and it reports the slide it is on');
+});
+
+test('a nested deck\'s animationstart does not move the deck around it', () => {
+  const outer = sd.core(3, () => {}, { slideScroll: false });
+  const inner = sd.core(3, () => {}, { slideScroll: false });
+  outer.track.firstElementChild.append(inner.track);
+  widths.set(outer.track, 400);
+  resized(outer.track);
+  outer.go(2, 'instant');
+  Object.defineProperty(outer.track, 'scrollLeft', { value: 0, configurable: true, writable: true });
+  const n = outer.track.__moves.length;
+  inner.track.dispatchEvent(new window.Event('animationstart', { bubbles: true }));
+  assert.equal(outer.track.__moves.length, n, 'the event bubbled from the inner track; the outer stays put');
+});
