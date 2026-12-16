@@ -73,7 +73,11 @@
 <link rel="icon" type="image/svg+xml" href="../lib/favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link href="https://cdn.jsdelivr.net/combine/npm/daisyui@5/themes.css,npm/daisyui@5,npm/@tailwindcss/typography/dist/typography.min.css" rel="stylesheet" crossorigin="anonymous" data-prune-root-has />
-<script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
+<!-- The app's Tailwind utilities, compiled ahead of time (node/build/build-app-css.mjs)
+     in place of the in-browser compiler; kits/app-css-probe.js loads that
+     compiler only if a class reaches the page that this stylesheet lacks. -->
+<link href="../dist/app.css" rel="stylesheet" data-app-css />
+<script src="https://cdn.jsdelivr.net/npm/@phosphor-icons/web"></script>
 <!-- Alpine and its collapse plugin, which lib/alpine-bundle.js inserts once
      the bundle has run: fetched from the first byte instead. -->
 <link rel="preload" as="script" href="https://unpkg.com/@alpinejs/collapse@3.17.6/dist/cdn.min.js">
@@ -133,6 +137,17 @@
     const at = sha || ref;
     const src = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/app.js`, sha ? {} : { cache: 'no-store' });
     if (!src.ok) throw new Error(`?use=${ref}: could not fetch the bundle (HTTP ${src.status})`);
+    // The ref's own stylesheet too: raw serves text/plain, which a <link>
+    // refuses, so its text goes into a <style> in the link's place. On a
+    // failure the deployed stylesheet stays, and the class probe covers the gap.
+    const css = await fetch(`https://raw.githubusercontent.com/mehrlander/web-tools/${at}/dist/app.css`, sha ? {} : { cache: 'no-store' }).catch(() => null);
+    const link = document.querySelector('link[data-app-css]');
+    if (css?.ok && link) {
+      const style = document.createElement('style');
+      style.setAttribute('data-app-css', '');
+      style.textContent = await css.text();
+      link.replaceWith(style);
+    }
     const url = URL.createObjectURL(new Blob([await src.text()], { type: 'text/javascript' }));
     try { await import(url); } finally { URL.revokeObjectURL(url); }
   } else {
@@ -143,6 +158,9 @@
   // restyle all of it. kits/root-has-prune.js has the measurement and what
   // the two families of rule did. A failure leaves the stylesheet as it was.
   window.gh?.load?.('kits/root-has-prune.js').then(() => window.RootHasPrune?.run()).catch(() => {});
+  // A Tailwind class dist/app.css lacks, logged, with the browser compiler
+  // loaded in its place (kits/app-css-probe.js).
+  window.gh?.load?.('kits/app-css-probe.js').then(() => window.AppCssProbe?.start({ link: document.querySelector('[data-app-css]'), vocabUrl: '../dist/app-css.json' })).catch(() => {});
   // A 401 or 403 opens the This browser view rather than gh-auth's takeover,
   // registered here because this is the first moment ghAuth exists. Before the
   // shell has mounted there is no view to open, so the takeover still answers
