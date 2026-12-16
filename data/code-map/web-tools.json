@@ -155,8 +155,8 @@
    "path": "lib/alpineComponents/connections-map.js",
    "layer": "component",
    "family": "alpineComponents/connections-map",
-   "lines": 262,
-   "bytes": 17323,
+   "lines": 265,
+   "bytes": 17643,
    "tests": 1,
    "reads": [
     "state/connected-web/explore.json"
@@ -2441,7 +2441,7 @@
    "layer": "script",
    "family": "scripts:.github/workflows",
    "lines": 89,
-   "bytes": 3071,
+   "bytes": 3101,
    "tests": 0,
    "invocation": "ci:workflow_dispatch"
   },
