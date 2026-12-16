@@ -50,7 +50,7 @@
    "key": "app",
    "path": "dist/app.js",
    "raw": 10613910,
-   "gz": 3091316,
+   "gz": 3091313,
    "files": 207,
    "cached": 10566617,
    "label": "The app's pre-build"
@@ -59,7 +59,7 @@
    "key": "lib",
    "path": "dist/web-tools.js",
    "raw": 11855195,
-   "gz": 3484996,
+   "gz": 3484999,
    "files": 249,
    "cached": 11807152,
    "label": "The whole library's pre-build"
@@ -1099,11 +1099,11 @@
    "bundle": {
     "app": {
      "raw": 46338,
-     "gz": 13758
+     "gz": 13760
     },
     "lib": {
      "raw": 46338,
-     "gz": 13758
+     "gz": 13760
     }
    },
    "reads": [
@@ -14207,7 +14207,7 @@
    ],
    "bundle": {
     "raw": 10559221,
-    "gz": 3184211,
+    "gz": 3184213,
     "files": 206
    }
   },
@@ -14385,7 +14385,7 @@
    ],
    "bundle": {
     "raw": 2528492,
-    "gz": 746586,
+    "gz": 746588,
     "files": 44
    }
   },
@@ -14397,7 +14397,7 @@
    ],
    "bundle": {
     "raw": 111995,
-    "gz": 36013,
+    "gz": 36015,
     "files": 4
    }
   },
