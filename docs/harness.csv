@@ -6,6 +6,7 @@ path,role,layer,lines,invocation,callers,emits,named,tested
 .githooks/pre-commit,runs node/build/commit-rules.mjs over a commit's pending changes and passes --all through,.githooks,34,git:pre-commit,,no,yes,yes
 .githooks/pre-merge-commit,runs the ordered refresher over a clean combined merge and pauses for gated continuation when the index tree changes,.githooks,26,git:pre-merge-commit,,no,yes,yes
 .github/workflows/activity-cache.yml,"refreshes the estate activity cache (state/activity.json in web-tools-private) when a merge lands, so the Activity view is current before anyone opens the app rather than after; runs the app's own crawl through node/activity-crawl.mjs, and does nothing until the ESTATE_CRAWL_TOKEN secret exists; the hourly pass also folds the session records into state/sessions.json and the phone's state/session-menu.json through node/sessions-crawl.mjs",.github/workflows,166,ci:push+repository_dispatch+workflow_dispatch,,no,no,yes
+.github/workflows/connected-web.yml,,.github/workflows,89,ci:workflow_dispatch,,yes,no,no
 .github/workflows/desktop.yml,"builds the Windows desktop and companion and checks activity, Git isolation, phone interactions and read-only access",.github/workflows,161,ci:pull_request+push,,no,no,yes
 .github/workflows/doc-route.yml,,.github/workflows,40,ci:pull_request+push,,no,no,no
 .github/workflows/errand-browser.yml,"Runs workflow-run errands: browser checks against live GitHub in WebKit and Chromium on a hosted runner, dispatched by a session, results read from the job log.",.github/workflows,92,ci:workflow_dispatch+pull_request,,no,yes,yes
@@ -22,7 +23,7 @@ node/build/build-app.mjs,"emit dist/app.js, the app's own pre-build: the part of
 node/build/build-lib.mjs,"emit dist/web-tools.js, the pre-build: the whole lib/ as one self-booting offline artifact",node/build,112,npm:build:lib,node/build/commit-rules.mjs;node/test/;python/showing.py,yes,yes,yes
 node/build/build.mjs,"emit dist/<page>.js: a page's gh.load chain frozen offline, through lib/build.js's emitter",node/build,102,npm:build:page,node/render/screenshot.mjs,yes,yes,yes
 node/build/cache-readers.mjs,"derive the cache-to-module half of the cache-to-view relation: for each thing the estate keeps derived, the app files that read it, with the shell and the declaring kit excluded as writers rather than consumers",node/build,125,imported,node/test/,no,no,yes
-node/build/code-map.mjs,,node/build,207,npm:code-map,node/build/commit-rules.mjs,yes,no,no
+node/build/code-map.mjs,,node/build,276,npm:code-map,node/build/commit-rules.mjs,yes,no,no
 node/build/commit-rules.mjs,"runs the rules in docs/commit-rules.csv: rebuilds and stages the generated files a change touches, and prints the checks' warnings",node/build,177,npm:artifacts:refresh,.githooks/pre-commit;.github/workflows/refresh-derived.yml;node/test/,no,yes,yes
 node/build/component-shots.mjs,,node/build,144,npm:component-shots,data/ui-units/README.md,yes,yes,yes
 node/build/components-index.mjs,,node/build,433,npm:components-index,node/build/commit-rules.mjs,yes,no,yes
@@ -197,6 +198,7 @@ node/render/scenarios/docs-held-matters.mjs,,node/render/scenarios,98,driver,,no
 node/render/scenarios/docs-unified.mjs,,node/render/scenarios,51,driver,,no,no,no
 node/render/scenarios/drag-wheel.mjs,,node/render/scenarios,37,driver,,no,no,no
 node/render/scenarios/drop-reception.mjs,,node/render/scenarios,54,driver,,no,no,yes
+node/render/scenarios/drop-targets.mjs,,node/render/scenarios,69,driver,,no,no,yes
 node/render/scenarios/entities-stub.mjs,"pages/entities.html against the committed index, token-free",node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/estate-card-demo.mjs,screenshot driver: render the estate's Repos grid with seeded entries,node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/estate-crawl-progress.mjs,"Branches or Sessions mid-crawl: the pane seeded, then the shell's progress slot written by hand",node/render/scenarios,61,driver,,no,no,no
@@ -357,7 +359,7 @@ node/render/scenarios/tending-findings.mjs,,node/render/scenarios,36,driver,,no,
 node/render/scenarios/tending-stand-in.mjs,,node/render/scenarios,48,driver,,no,no,no
 node/render/scenarios/token-usage-view.mjs,"the Activity row's Token usage tab over stand-in usage extracts, token-free",node/render/scenarios,144,driver,,no,no,no
 node/render/scenarios/toss-fragment.mjs,prove toss-render hands a trailing #frag to the rendered page in both trust postures,node/render/scenarios,96,driver,,no,no,no
-node/render/scenarios/traffic-fit-check.mjs,,node/render/scenarios,72,driver,,no,no,no
+node/render/scenarios/traffic-fit-check.mjs,,node/render/scenarios,84,driver,,no,no,no
 node/render/scenarios/traffic-load-probe.mjs,,node/render/scenarios,190,driver,node/render/scenarios/traffic-fit-check.mjs,no,no,no
 node/render/scenarios/transform-layout-view.mjs,"Drives the Transform page to the Layout view on a small budget extract, through the component's own ingest, run and view switch rather than by planting a model.",node/render/scenarios,72,driver,,no,no,no
 node/render/scenarios/view-search-finder.mjs,,node/render/scenarios,56,driver,,no,no,no
@@ -394,7 +396,7 @@ python/build-tree.py,render a repository file tree as a linked markdown table fo
 python/cite.py,"print the Markdown citation link for a chat, session, turn, inquiry, task, branch, pull request, file, user call, house policy or render link, from the rows of skills/default/cite-kinds.csv",python,111,npm:cite,,no,yes,yes
 python/code-shape.py,"per-file observable properties of lib/: what a file attaches to, boot, hub, DOM, Alpine; the instrument behind docs/code-layers.md and the code-layers gate",python,382,npm:code-shape,,yes,yes,yes
 python/comment-blocks.py,"write every comment block and docstring in the code, with the documents each names, as the payload the Map's Comments tab reads",python,319,npm:comment-blocks,node/build/commit-rules.mjs,yes,no,yes
-python/connected-web.py,derives the connected web: tiers 1 and 2 of the estate's links as an index in web-tools-private state/connected-web/,python,479,argv,,no,no,no
+python/connected-web.py,derives the connected web: tiers 1 and 2 of the estate's links as an index in web-tools-private state/connected-web/,python,512,imported,.github/workflows/connected-web.yml,yes,no,no
 python/conventions-delivery.py,"count how each recorded session took delivery of the conventions: by @-import, by invoking the plugin skill, or not at all. The instrument behind the 2026-09-12 move to plugin-only delivery, since the invoke-default hook's instruction is a request a model can decline",python,167,argv,data/conventions-delivery/README.md,yes,yes,no
 python/css-blocks.py,"report hand-written CSS per file: declarations in <style> blocks, view-module stylesheet constants and static style attributes, the hex colours they use, and exemptions stated as exempt(<kind>) comments from a closed list; --check holds every file to its row in a baseline CSV (docs/css-baseline.csv here, tools/css-baseline.csv in mehrlander/home), a ratchet --write lowers and never raises; --classes counts class tokens as framework, icon, custom or other, asking the installed Tailwind compiler rather than imitating it",python,616,npm:css-scan,,yes,yes,yes
 python/csv-census.py,generate and check a repository's tracked-CSV inventory from its Git index,python,162,imported,docs/csv-census.md;node/build/commit-rules.mjs,no,yes,yes

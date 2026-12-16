@@ -81,6 +81,7 @@ const DOCS_SECTIONS = routeKeys('DOCS_SECTIONS');
 // Data on 2026-10-29, and Programs moved from Harness to Overview on
 // 2026-11-01.
 const GROUPS = [
+  ['Connections', [['connections', 'Graph'], ['links', 'Links'], ['coverage', 'Coverage']]],
   ['Overview', [['structure', 'Structure'], ['repos', 'Repos'], ['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
   ['Reach', [['reach', 'Routes'], ['estate', 'Estate'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts'], ['checkouts', 'Checkouts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
@@ -140,7 +141,7 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // 2026-12-08: Docs, with Growth, Policy, Themes, Glossary, Comments and
   // Categories, leaves for the Docs view (inquiry doc-release-u24wev, phase
   // 3), held there as MAP_STRIP.DOCS; the test after this one holds that list.
-  assert.equal(TABS.length, 7, 'seven top-level tabs, Overview first and Reach second');
+  assert.equal(TABS.length, 8, 'Connections leads the Map strip');
   assert.deepEqual(TABS.map(t => t.n), GROUPS.map(([n]) => n), 'the tabs, by label, in strip order');
   assert.deepEqual(SUBVIEW_GROUPS.map(g => [TABS.find(t => t.k === g.parent)?.n, g.options]), GROUPS,
     'each tab carries exactly its subviews, in order, under their established keys');
