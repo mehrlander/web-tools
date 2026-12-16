@@ -45,7 +45,7 @@
    "family": "app/index",
    "lines": 11913,
    "bytes": 714822,
-   "tests": 101,
+   "tests": 102,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -262,9 +262,9 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15783,
-   "bytes": 1005723,
-   "tests": 56,
+   "lines": 15661,
+   "bytes": 994857,
+   "tests": 57,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -275,7 +275,6 @@
     "docs/tests-authored.csv",
     "docs/vocabularies.csv",
     "lists/finds.json",
-    "lists/questions.json",
     "state/activity.json",
     "state/docs.json",
     "state/sessions.json"
@@ -306,6 +305,25 @@
    "tests": 0,
    "reads": [
     "docs/floor-anatomy.csv"
+   ]
+  },
+  {
+   "path": "lib/alpineComponents/floor-matters.js",
+   "layer": "component",
+   "family": "alpineComponents/floor-matters",
+   "lines": 76,
+   "bytes": 5814,
+   "tests": 1
+  },
+  {
+   "path": "lib/alpineComponents/floor-questions.js",
+   "layer": "component",
+   "family": "alpineComponents/floor-questions",
+   "lines": 130,
+   "bytes": 9369,
+   "tests": 1,
+   "reads": [
+    "lists/questions.json"
    ]
   },
   {
@@ -553,7 +571,7 @@
    "family": "alpineComponents/path-picker",
    "lines": 506,
    "bytes": 27325,
-   "tests": 35
+   "tests": 36
   },
   {
    "path": "lib/alpineComponents/powershell-file.js",
@@ -1072,7 +1090,7 @@
    "family": "shared:both",
    "lines": 68,
    "bytes": 2953,
-   "tests": 66
+   "tests": 67
   },
   {
    "path": "lib/kits/data-payload.js",
@@ -1330,7 +1348,7 @@
    "family": "shared:both",
    "lines": 451,
    "bytes": 25889,
-   "tests": 44
+   "tests": 45
   },
   {
    "path": "lib/kits/gz-payload.js",
@@ -1660,7 +1678,7 @@
    "family": "shared:both",
    "lines": 823,
    "bytes": 41190,
-   "tests": 17
+   "tests": 18
   },
   {
    "path": "lib/kits/persistence.js",
@@ -1823,7 +1841,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 90
+   "tests": 91
   },
   {
    "path": "lib/kits/repo-checks.js",
@@ -1858,7 +1876,7 @@
    "family": "kits/repo-*",
    "lines": 2232,
    "bytes": 126587,
-   "tests": 30,
+   "tests": 31,
    "reads": [
     "state/session-menu.json",
     "state/session-topics.json",
@@ -2075,7 +2093,7 @@
    "family": "shared:both",
    "lines": 2097,
    "bytes": 120618,
-   "tests": 61
+   "tests": 62
   },
   {
    "path": "lib/kits/sync-status.js",
@@ -2243,7 +2261,7 @@
    "family": "alpineComponents/fab",
    "lines": 201,
    "bytes": 10967,
-   "tests": 5
+   "tests": 6
   },
   {
    "path": "lib/kits/word-counts.js",
@@ -2351,7 +2369,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 78
+   "tests": 79
   },
   {
    "path": ".claude/environment-setup.sh",
@@ -2627,9 +2645,9 @@
    "path": "node/build/floor-anatomy.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 76,
-   "bytes": 3820,
-   "tests": 1,
+   "lines": 90,
+   "bytes": 4468,
+   "tests": 3,
    "invocation": "npm:floor-anatomy"
   },
   {
@@ -3115,7 +3133,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 268,
+   "tests": 269,
    "invocation": "imported"
   },
   {
@@ -4360,6 +4378,26 @@
     "lib/alpineComponents/floor-anatomy.js"
    ],
    "head": "lib/alpineComponents/floor-anatomy.js"
+  },
+  {
+   "key": "alpineComponents/floor-matters",
+   "title": "floor-matters",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/floor-matters.js"
+   ],
+   "head": "lib/alpineComponents/floor-matters.js"
+  },
+  {
+   "key": "alpineComponents/floor-questions",
+   "title": "floor-questions",
+   "kind": "household",
+   "layer": "component",
+   "files": [
+    "lib/alpineComponents/floor-questions.js"
+   ],
+   "head": "lib/alpineComponents/floor-questions.js"
   },
   {
    "key": "alpineComponents/held-doc",
@@ -6289,6 +6327,16 @@
   },
   {
    "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/floor-matters.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
+   "to": "lib/alpineComponents/floor-questions.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/fab.js",
    "to": "lib/alpineComponents/path-picker.js",
    "kind": "loads"
   },
@@ -6435,11 +6483,6 @@
   {
    "from": "lib/alpineComponents/fab.js",
    "to": "lib/kits/look.js",
-   "kind": "loads"
-  },
-  {
-   "from": "lib/alpineComponents/fab.js",
-   "to": "lib/kits/matters.js",
    "kind": "loads"
   },
   {
@@ -6595,6 +6638,16 @@
   {
    "from": "lib/alpineComponents/floor-anatomy.js",
    "to": "lib/kits/diagram.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-matters.js",
+   "to": "lib/kits/matters.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/floor-questions.js",
+   "to": "lib/kits/lists.js",
    "kind": "loads"
   },
   {
