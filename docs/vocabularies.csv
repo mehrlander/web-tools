@@ -211,3 +211,7 @@ routes-paste,gesture,drop,Drop,"The surface acts on what a drag carries when it 
 routes-paste,gesture,both,Paste or drop,"The surface reads a paste and a drop through the same rule.",
 figures,interactive,yes,,"A tap or hover on a mark navigates, selects or highlights a linked element.",
 figures,interactive,no,,Marks carry a tooltip or nothing.,
+floor-anatomy,kind,file,,"A file in a repository, read whole or at a JSON key path.",
+floor-anatomy,kind,endpoint,,A GitHub API endpoint the loader calls.,
+floor-anatomy,kind,browser,,"What the browser holds: the page in view, the app's store, the boot ledgers, localStorage or IndexedDB.",
+floor-anatomy,kind,derived,,Computed from another field the tab shows or reads.,
