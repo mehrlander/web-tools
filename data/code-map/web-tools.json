@@ -424,7 +424,7 @@
    "layer": "component",
    "family": "alpineComponents/map",
    "lines": 19503,
-   "bytes": 1347859,
+   "bytes": 1347872,
    "tests": 34,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -3597,7 +3597,7 @@
    "layer": "script",
    "family": "scripts:python",
    "lines": 123,
-   "bytes": 5515,
+   "bytes": 5550,
    "tests": 1,
    "invocation": "argv"
   },
