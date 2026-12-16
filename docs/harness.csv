@@ -225,7 +225,7 @@ node/render/scenarios/fab-hosted-offref.mjs,,node/render/scenarios,54,driver,,no
 node/render/scenarios/fab-item-notes.mjs,Checks item and page note targeting with fixture writes plus failed saves and phone keyboard geometry.,node/render/scenarios,101,driver,,no,no,no
 node/render/scenarios/fab-no-clearance.mjs,,node/render/scenarios,59,driver,,no,no,no
 node/render/scenarios/fab-page-changes.mjs,,node/render/scenarios,46,driver,,no,no,no
-node/render/scenarios/fab-pages-list.mjs,,node/render/scenarios,142,driver,,no,no,no
+node/render/scenarios/fab-pages-list.mjs,,node/render/scenarios,147,driver,,no,no,no
 node/render/scenarios/fab-pages-session.mjs,,node/render/scenarios,96,driver,,no,no,no
 node/render/scenarios/fab-paste-offapp.mjs,"The paste row's other ending, on a page that is not the app: no stage host, both small kits warmed by the press, and the 233K stage component not pulled.",node/render/scenarios,35,driver,,no,no,no
 node/render/scenarios/fab-questions-page.mjs,,node/render/scenarios,40,driver,,no,no,no
@@ -479,3 +479,4 @@ skills/hooks/stat-cards.py,,skills/hooks,86,npm:stat-cards,,no,no,yes
 skills/hooks/topic-context.py,"gives the session its topics as Gemini read them and how fresh that reading is, at session start and at a prompt when the reading changed, and warns when the Gemini daemon has stopped reading sessions or a job it runs is failing",skills/hooks,501,hook:UserPromptSubmit,,no,no,yes
 skills/hooks/wake-quiet-hint.sh,"after ReadNotifications, says whether the PR events read call for a reply; a failing check or unknown kind counts as work",skills/hooks,101,hook:PostToolUse,,no,no,yes
 skills/hooks/warn-governing-docs.sh,"warns the model, right after a documentation edit lands, that governing prose needs specific permission; keyed on the sources registry, and silent on research declared in .web-tools.json; after an edit to a list whose header says critic, names the entries for the peeves critic and when a user call is due",skills/hooks,64,hook:PostToolUse,,yes,no,yes
+skills/hooks/wrapup-guard.sh,,skills/hooks,38,hook:PreToolUse,,no,no,yes
