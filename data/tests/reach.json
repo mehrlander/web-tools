@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "926590d0d2db71d6171ca0ae139f5aeae27464a3",
-    "head_sha": "926590d0d2db71d6171ca0ae139f5aeae27464a3",
+    "checkout_sha": "ecc204b7faa51ca07ba7b868e804c3702e29090c",
+    "head_sha": "ecc204b7faa51ca07ba7b868e804c3702e29090c",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-16T03:37:55.831Z",
+  "finished_at": "2026-12-16T03:41:28.795Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -13862,6 +13862,7 @@
       "files": [
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/path-picker.js",
+        "lib/alpineComponents/viewer.js",
         "lib/gh-api.js",
         "lib/kits/assistant-mark.js",
         "lib/kits/claude-mark.js",
@@ -49006,9 +49007,11 @@
       "exit_code": 0,
       "elapsed_ms": null,
       "files": [
+        "app/index.html",
         "lib/alpineComponents/chats-view.js",
         "lib/alpineComponents/fab.js",
         "lib/alpineComponents/local-work.js",
+        "lib/alpineComponents/map.js",
         "lib/alpineComponents/powershell-outpost-view.js",
         "lib/alpineComponents/program.js",
         "lib/alpineComponents/quick-find.js",
