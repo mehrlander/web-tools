@@ -1,5 +1,5 @@
 {
- "kind": "inspection/1",
+ "schema": "inspection/1",
  "title": "APP.md, opening: first and second chairs at 20 and 50 words",
  "source": {
   "blocks": [
