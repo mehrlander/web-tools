@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10791950,
-   "gz": 3140523,
+   "raw": 10823539,
+   "gz": 3150507,
    "files": 217,
-   "cached": 10744296,
+   "cached": 10775885,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12033378,
-   "gz": 3533908,
+   "raw": 12064967,
+   "gz": 3544154,
    "files": 259,
-   "cached": 11984974,
+   "cached": 12016563,
    "label": "The whole library's pre-build"
   }
  ],
@@ -655,13 +655,13 @@
    "path": "pages/repo-atlas.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1532,
-   "bytes": 76986,
+   "lines": 1238,
+   "bytes": 67282,
    "tests": 3,
    "boot": "loader",
    "reach": {
-    "raw": 14483,
-    "gz": 5490,
+    "raw": 39962,
+    "gz": 13719,
     "files": 2
    },
    "routes": [
@@ -1093,17 +1093,17 @@
    "path": "lib/alpineComponents/code-map.js",
    "layer": "component",
    "family": "alpineComponents/code-map",
-   "lines": 719,
-   "bytes": 54753,
+   "lines": 822,
+   "bytes": 60776,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 56185,
-     "gz": 16316
+     "raw": 62295,
+     "gz": 18514
     },
     "lib": {
-     "raw": 56185,
-     "gz": 16316
+     "raw": 62295,
+     "gz": 18514
     }
    },
    "reads": [
@@ -5405,17 +5405,17 @@
    "path": "lib/kits/treemap.js",
    "layer": "kit",
    "family": "shared:both",
-   "lines": 234,
-   "bytes": 10632,
+   "lines": 740,
+   "bytes": 35594,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10894,
-     "gz": 3762
+     "raw": 36373,
+     "gz": 11991
     },
     "lib": {
-     "raw": 10894,
-     "gz": 3762
+     "raw": 36373,
+     "gz": 11991
     }
    }
   },
@@ -14651,8 +14651,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10736900,
-    "gz": 3238748,
+    "raw": 10768489,
+    "gz": 3249175,
     "files": 216
    }
   },
@@ -14663,8 +14663,8 @@
     "pages/repo-atlas.html"
    ],
    "bundle": {
-    "raw": 10894,
-    "gz": 3762,
+    "raw": 36373,
+    "gz": 11991,
     "files": 1
    }
   },
@@ -14829,8 +14829,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4624685,
-    "gz": 1397574,
+    "raw": 4656274,
+    "gz": 1408001,
     "files": 89
    }
   },
@@ -14841,8 +14841,8 @@
     "node/build/code-map.mjs"
    ],
    "bundle": {
-    "raw": 184127,
-    "gz": 59980,
+    "raw": 215716,
+    "gz": 70407,
     "files": 6
    }
   },
