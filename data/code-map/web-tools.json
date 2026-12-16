@@ -310,8 +310,8 @@
    "path": "lib/alpineComponents/floor-finds.js",
    "layer": "component",
    "family": "alpineComponents/floor-finds",
-   "lines": 169,
-   "bytes": 12568,
+   "lines": 171,
+   "bytes": 12713,
    "tests": 1,
    "reads": [
     "lists/finds.json"
@@ -321,16 +321,16 @@
    "path": "lib/alpineComponents/floor-matters.js",
    "layer": "component",
    "family": "alpineComponents/floor-matters",
-   "lines": 76,
-   "bytes": 5814,
+   "lines": 78,
+   "bytes": 5959,
    "tests": 2
   },
   {
    "path": "lib/alpineComponents/floor-questions.js",
    "layer": "component",
    "family": "alpineComponents/floor-questions",
-   "lines": 130,
-   "bytes": 9369,
+   "lines": 132,
+   "bytes": 9514,
    "tests": 2,
    "reads": [
     "lists/questions.json"
@@ -340,9 +340,9 @@
    "path": "lib/alpineComponents/floor-threads.js",
    "layer": "component",
    "family": "alpineComponents/floor-threads",
-   "lines": 139,
-   "bytes": 10624,
-   "tests": 1
+   "lines": 141,
+   "bytes": 10769,
+   "tests": 2
   },
   {
    "path": "lib/alpineComponents/held-doc.js",

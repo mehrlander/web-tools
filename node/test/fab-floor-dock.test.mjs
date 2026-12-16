@@ -11,7 +11,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js',
   'lib/kits/repo-address.js', 'lib/kits/watch-feed.js', 'lib/kits/repo-sessions-cache.js', 'lib/kits/lists.js',
-  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js',
+  'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-threads.js',
 ]);
 
 const mount = async () => {
@@ -104,7 +104,8 @@ test('a pill tap lands the track at once, and the ring is the refresh', async ()
     assert.ok(asked.every(behavior => behavior === 'instant'), 'initial jump retries and the pill both avoid smooth travel');
     assert.ok(!host.querySelector('[data-fab-bottom-head] .ph-arrow-clockwise'), 'no refresh button on the header');
     let reads = 0;
-    d.loadFloorThreads = async (force) => { if (force) reads++; };
+    // Threads keeps its read in its own component (floor-threads.js).
+    Alpine.$data(host.querySelector('[data-fab-floor-part="threads"]')).loadFloorThreads = async (force) => { if (force) reads++; };
     host.querySelector('[data-fab-recent-ring]').click(); await tick(2);
     assert.equal(reads, 1, 'a tap on the ring reads the page in view again');
     assert.equal(d.bottom, 'threads', 'and does not close the panel');
