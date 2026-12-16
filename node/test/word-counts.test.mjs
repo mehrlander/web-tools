@@ -1,8 +1,7 @@
-// kits/word-counts.js against Python difflib, the rule doc-hold.py stats
-// uses (a word is a run of non-space characters; SequenceMatcher with no
-// junk and autojunk=False; a replaced word counts once on each side): a few
-// fixed pairs, and every edit held in a sibling web-tools-private checkout's
-// doc-releases/ where one is present.
+// kits/word-counts.js against Python difflib, by the rule in the kit's
+// header. The fixed pairs run everywhere. A second check covers every edit in
+// the doc-release records of a web-tools-private checkout beside this one,
+// and skips with its reason when there is none.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -61,7 +60,7 @@ test('a new document counts its content as added, one edit', () => {
 });
 
 const store = join(dirname(repoRoot), 'web-tools-private', 'doc-releases');
-test('every held edit in the sibling store counts as difflib does', { skip: !existsSync(store) && 'no web-tools-private checkout beside this one' }, () => {
+test('every edit in the sibling doc-release records counts as difflib does', { skip: !existsSync(store) && 'no web-tools-private checkout beside this one' }, () => {
   const pairs = [];
   for (const f of readdirSync(store).filter((n) => n.endsWith('.json'))) {
     const r = JSON.parse(readFileSync(join(store, f), 'utf8'));
