@@ -2237,8 +2237,8 @@
    "path": "lib/kits/word-counts.js",
    "layer": "kit",
    "family": "shared:pages",
-   "lines": 78,
-   "bytes": 3498,
+   "lines": 79,
+   "bytes": 3574,
    "tests": 1
   },
   {
