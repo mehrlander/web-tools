@@ -1376,8 +1376,8 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15853,
-   "bytes": 1011068,
+   "lines": 15898,
+   "bytes": 1013540,
    "tests": 56,
    "bundle": {
     "app": {
