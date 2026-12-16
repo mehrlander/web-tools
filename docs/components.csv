@@ -80,7 +80,7 @@ pages/doc-growth.html,growth,page,,296,0,,,0,1,pages/doc-growth.html,web-tools:p
 pages/entities.html,entities,page,,418,0,,,0,1,pages/entities.html,web-tools:pages/entities.html,0,,,,,,,0,,,yes
 pages/flow.html,flow,page,,839,0,,,0,1,pages/flow.html,web-tools:pages/flow.html,0,call-marks;dock-split;gz-payload;md-diff;panel-tip;source-peek;swipe-deck,,,,,,0,,,no
 pages/gist-editor.html,gistApp,page,Browse and edit GitHub gists in the browser.,242,0,,,0,1,pages/gist-editor.html,web-tools:pages/gist-editor.html,0,,,,,,,0,,,no
-pages/index.html,index,page,,1415,0,,,0,1,pages/index.html,web-tools:pages/index.html,0,,,,,,,0,,,yes
+pages/index.html,index,page,,1423,0,,,0,1,pages/index.html,web-tools:pages/index.html,0,,,,,,,0,,,yes
 pages/inquiry.html,inquiryPage,page,,193,0,,,0,1,pages/inquiry.html,web-tools:pages/inquiry.html,0,gz-payload;inquiry-records;title-tip,,,,,,0,,,yes
 pages/launcher.html,launcherSetup,page,"Popup launcher setup — paste a token, copy out the bookmarklet.",238,0,,,0,1,pages/launcher.html,web-tools:pages/launcher.html,0,,,,,,,0,,,yes
 pages/links.html,links,page,"home's bookmarks board: a pinned rail, areas of links, and an area's markdown dossier, all editable in place.",490,0,,,0,1,pages/links.html,web-tools:pages/links.html,1,,,,,list:1,group;item;links;list;meta;title,0,,,yes
