@@ -2824,7 +2824,7 @@
    "family": "scripts:node/build",
    "lines": 52,
    "bytes": 2237,
-   "tests": 2,
+   "tests": 3,
    "invocation": "npm:vendor-docs"
   },
   {
@@ -3875,8 +3875,8 @@
    "path": "skills/hooks/held-edits.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
-   "lines": 193,
-   "bytes": 7790,
+   "lines": 328,
+   "bytes": 14319,
    "tests": 2,
    "invocation": "hook:PreToolUse"
   },
