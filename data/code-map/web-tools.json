@@ -364,10 +364,11 @@
    "path": "lib/alpineComponents/inquiry-brief.js",
    "layer": "component",
    "family": "alpineComponents/inquiry-brief",
-   "lines": 862,
-   "bytes": 56685,
+   "lines": 921,
+   "bytes": 60633,
    "tests": 1,
    "reads": [
+    "state/connected-web/backlinks/inquiry.json",
     "state/session-topics.json",
     "state/sessions.json"
    ]
@@ -3376,6 +3377,15 @@
    "invocation": "npm:comment-blocks"
   },
   {
+   "path": "python/connected-web.py",
+   "layer": "script",
+   "family": "scripts:python",
+   "lines": 479,
+   "bytes": 27357,
+   "tests": 0,
+   "invocation": "argv"
+  },
+  {
    "path": "python/conventions-delivery.py",
    "layer": "script",
    "family": "scripts:python",
@@ -5388,6 +5398,7 @@
     "python/cite.py",
     "python/code-shape.py",
     "python/comment-blocks.py",
+    "python/connected-web.py",
     "python/conventions-delivery.py",
     "python/css-blocks.py",
     "python/csv-census.py",
