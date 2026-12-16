@@ -658,6 +658,7 @@ node/test/warn-governing-docs.test.mjs,behavior,"The critic-list reminder speaki
 node/test/watch-feed.test.mjs,behavior,"The FAB bottom panel's Calls and Topics tabs: open calls newest first, topic companions named once each from the background branch's commit messages newest first, and a companion's headlines, waiting lines, last closing state and flagged preferences."
 node/test/webkit-reload-isolate.mjs,behavior,"Which ingredient of top mode WebKit's page death at a reload after Back needs: the launcher's document.write, the page write, the reload before Back, the app, or the reload itself."
 node/test/windows-names.test.mjs,behavior,"A tracked path Windows refuses (a character in <>:""\\|?*, a trailing dot or space, or a reserved device name), which fails every checkout of this repo on the Lenovo."
+node/test/word-counts.test.mjs,behavior,"Breaks when kits/word-counts.js counts words removed or added differently from Python difflib, the rule doc-hold.py stats uses, on fixed pairs or on any held edit in the sibling store."
 node/test/word-select-touch.mjs,behavior,"Word selection survives touch input, which no jsdom event can reproduce."
 node/test/workbench-storage.test.mjs,behavior,"The transform workbench's saved tabs survive a storage-key rename: formerKey moves them to the new key once and deletes the old entry, and a key already holding tabs is never overwritten."
 node/test/workspace-paths.test.mjs,behavior,Repository lookup preserves nested and legacy checkout precedence without selecting a plain container or accepting path traversal.
