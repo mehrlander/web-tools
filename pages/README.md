@@ -157,6 +157,7 @@ the link-dense text twin of the visual index above.
 | `export` | export — living demo | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/export.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/export.html) |
 | `io` | io — living demo | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/io.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/io.html) |
 | `land` | land — where the reader was just sent | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/land.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/land.html) |
+| `lineup` | lineup — one page drawn several ways | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/lineup.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/lineup.html) |
 | `linked-swiper` | linked-swiper — a list over a strip of cards | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/linked-swiper.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/linked-swiper.html) |
 | `look` | Look Markers | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/look.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/look.html) |
 | `md-diff` | md-diff — a documentation change, read as the document | [view](https://mehrlander.github.io/web-tools/lib/kits/demos/md-diff.html) · [code](https://github.com/mehrlander/web-tools/blob/main/lib/kits/demos/md-diff.html) |

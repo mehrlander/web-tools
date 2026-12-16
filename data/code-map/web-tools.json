@@ -422,8 +422,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19419,
-   "bytes": 1340963,
+   "lines": 19493,
+   "bytes": 1347186,
    "tests": 33,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -1394,6 +1394,14 @@
    "lines": 70,
    "bytes": 3779,
    "tests": 3
+  },
+  {
+   "path": "lib/kits/lineup.js",
+   "layer": "kit",
+   "family": "shared:none",
+   "lines": 175,
+   "bytes": 9303,
+   "tests": 0
   },
   {
    "path": "lib/kits/link-referent.js",
@@ -5158,6 +5166,7 @@
    "kind": "audience",
    "layer": "kit",
    "files": [
+    "lib/kits/lineup.js",
     "lib/kits/reach-figures.js",
     "lib/kits/report-layout.js",
     "lib/kits/surface.js",
