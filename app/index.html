@@ -1003,7 +1003,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 
       <!-- Repos: a compact index of the estate members (repos declaring
            estate:true in their OWN config), grouped and ordered like the Repos
-           grid. The Map's Reach › Estate holds the full grid; this is the one-tap
+           grid. The Map's Estate › Repos holds the full grid; this is the one-tap
            jump list beside it, so the sidebar carries the repos even when no app
            view does. The icon on the right opens that grid. -->
       <div class="flex flex-col gap-0.5" x-show="estateCtx && estateRepos.length">
@@ -2761,7 +2761,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'repos', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -7432,10 +7432,13 @@ function app(){ searchViewRedirect(); return {
     // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,
     // inquiry diagram-kit-o08dnw): ?view=map&tab=figures opens it.
     if (p.get('view') === 'map' && p.get('tab') === 'figures') p.set('tab', 'diagrams');
-    // The Repos view is the Map's Reach › Estate subview since 2026-12-16
+    // The Repos view is the Map's Estate › Repos subview (key estate) since 2026-12-16
     // (inquiry estate-split-qo2am1): ?view=repos, and ?view=estate before it,
     // open it there.
     if (p.get('view') === 'repos' || p.get('view') === 'estate') { p.set('view', 'map'); p.set('tab', 'estate'); }
+    // Overview › Repos (?view=map&tab=repos) folded into that grid on
+    // 2026-12-16, its folder map beside the cards: its address opens the grid.
+    if (p.get('view') === 'map' && p.get('tab') === 'repos') p.set('tab', 'estate');
     // The Map's Code tab is the Code view's alias since 2026-12-14: its
     // address opens the view, keeping &form= and &family=.
     if (p.get('view') === 'map' && p.get('tab') === 'code') { p.set('view', 'code'); p.delete('tab'); }
@@ -8033,7 +8036,7 @@ function app(){ searchViewRedirect(); return {
   // Sessions do. It was once the one estate pane that did not, warmed only at
   // boot and by its own Refresh, so a session that opened elsewhere and walked
   // over to Repos an hour later read whatever the boot had left.
-  // The Repos grid is the Map's Reach › Estate subview since 2026-12-16
+  // The Repos grid is the Map's Estate › Repos subview since 2026-12-16
   // (inquiry estate-split-qo2am1, question 3), so this opens it there;
   // mapArrive mounts the estate it reads and checks the configs cache.
   goRepos(){ this.goMap('estate'); },
@@ -8075,7 +8078,7 @@ function app(){ searchViewRedirect(); return {
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
     this.mapArrive();
   },
-  // Arriving at a Map tab that reads the estate component. Reach › Estate
+  // Arriving at a Map tab that reads the estate component. Estate › Repos
   // (repos-view.js) reads the estate's membership list, activity cache and
   // findings through Alpine.store('estate'), so the estate is mounted, hidden
   // behind the Map, and the configs cache is checked as Repos checked it.

@@ -168,7 +168,7 @@ const Alpine = await startAlpine(window, [
   'lib/alpine-bundle.js',
   'lib/kits/branch-status.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 const data = Alpine.$data(window.document.getElementById('es'));
 // The Repos grid is its own component, mounted inside the estate.

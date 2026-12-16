@@ -78,7 +78,7 @@ const Alpine = await startAlpine(window, [
   'lib/vanilla-bundle.js',
   'lib/alpine-bundle.js',
   'lib/kits/surface.js',
-  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js',
+  'lib/alpineComponents/estate.js', 'lib/alpineComponents/repos-view.js', 'lib/alpineComponents/repo-folders.js',
 ]);
 
 const data = Alpine.$data(window.document.getElementById('es'));
@@ -187,17 +187,14 @@ test('a member holds a card, never also a row', async () => {
   assert.ok(!repos.unfiledRepos.some(r => r.repo === 'me/tools'), 'and is not in the rows');
 });
 
-test('only the undecided group is open; the settled two fold away', async () => {
+test('Unfiled is one list in standing order, each row naming its standing', async () => {
   await loadWith();
-  const [open, aside, retired] = repos.unfiledSections;
-  assert.equal(repos.unfiledShown(open), true);
-  assert.equal(repos.unfiledShown(aside), false);
-  assert.equal(repos.unfiledShown(retired), false);
-  repos.toggleUnfiled(retired);
-  assert.equal(repos.unfiledShown(retired), true);
-  // The always-open group has no toggle to press.
-  repos.toggleUnfiled(open);
-  assert.equal(repos.unfiledShown(open), true);
+  assert.deepEqual(plain_(repos.unfiledList.map(r => [r.repo, repos.standingOf(r).label])), [
+    ['me/recent', 'Undecided'], ['me/older', 'Undecided'], ['me/oldest', 'Undecided'],
+    ['me/aside', 'Set aside'], ['me/retired', 'Retired'],
+  ]);
+  assert.deepEqual(plain_(repos.paneTabs.map(t => [t.k, t.count])),
+    [['members', repos.entries.length], ['unfiled', 5], ['hidden', repos.hiddenEntries.length]]);
 });
 
 test('archived outranks the config read: a repo can be both, and reads as Retired', async () => {
@@ -218,10 +215,10 @@ test('set aside writes conventions:optout to the REPO, and moves the row at once
   assert.equal(cfg.conventions, 'optout');
   assert.match(message, /optout/);
 
-  // Optimism: the row moves before the config cache has heard about it, and the
-  // group it moved into opens so the row is not merely gone.
+  // Optimism: the row's standing changes before the config cache has heard
+  // about it, and the row stays in the one list.
   assert.equal(repos.unfiledState(row), 'aside');
-  assert.equal(repos.unfiledOpen.aside, true);
+  assert.equal(repos.standingOf(row).label, 'Set aside');
   assert.ok(groups().find(([k]) => k === 'aside')[1].includes('me/older'));
 });
 
@@ -328,8 +325,9 @@ test('a satellite folds into Satellites, out of Unfiled, with its parent named a
       ['aside',      ['me/aside']],
       ['retired',    ['me/retired']],
     ], 'a satellite outranks archived, since a store of fetched files may well be archived read-only');
-    const sec = repos.unfiledSections.find(s => s.key === 'satellites');
-    assert.equal(repos.unfiledShown(sec), false, 'the settled group folds');
+    assert.deepEqual(plain_(repos.unfiledList.map(r => repos.standingOf(r).label)),
+      ['Undecided', 'Undecided', 'Satellite', 'Satellite', 'Satellite', 'Set aside', 'Retired'],
+      'one list, each row naming its standing');
     const row = (n) => repos.unfiledRepos.find(r => r.repo === n);
     assert.equal(repos.satelliteOf(row('me/older')), 'tools');
     assert.equal(repos.satelliteOf(row('me/re-pdfs')), 'tools › Re');

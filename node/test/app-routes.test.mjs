@@ -358,7 +358,9 @@ test('the two sub-tab encodings, counted', () => {
   // program's Gemini jobs figure and where the laptop's material is kept.
   // 85 to 86 on 2026-12-16: Sessions › Topics, every session's topics by area
   // and month with their threads (inquiry topics-view-b7jhda).
-  assert.equal(params, 86, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 86 to 85 on 2026-12-16: Map › Overview › Repos folded into the Repos
+  // grid (Estate › Repos, ?tab=estate), which ?tab=repos now opens.
+  assert.equal(params, 85, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that

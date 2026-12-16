@@ -1106,7 +1106,7 @@ test('a deep-linked tab opens on that tab and fetches its manifest', async () =>
   const d3 = Alpine.$data(el3);
   assert.equal(d3.mapTab, 'tests');
   assert.equal(d3.displayTab, 'harness', 'a Tests deep link selects its top-level Harness parent');
-  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'records', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes']),
+  assert.equal(JSON.stringify(d3.subviews.map(s => s.k)), JSON.stringify(['harness', 'tools', 'lenovo', 'checkouts', 'records', 'set', 'tests', 'skills', 'distribution', 'agents', 'peeves', 'context', 'lifetimes']),
     'Harness exposes Automation, Tools, Lenovo, Records, Scheduled, Set, Tests, Skills, Agents, Peeves, Context and Lifetimes');
   assert.ok(d3.testsReg, 'the deep-linked tab loaded without a tap');
   // The comparison-grain reading rides the same load, non-fatally, and joins

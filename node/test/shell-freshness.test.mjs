@@ -50,7 +50,7 @@ const age = (h, by = CHECK + 1000) => {
 // ── When a check runs ───────────────────────────────────────────────────────
 
 test('a cache this tab has never checked is due, on every view whose pills read it', async () => {
-  // The Repos grid is the Map's Reach › Estate subview since 2026-12-16, so
+  // The Repos grid is the Map's Estate › Repos subview since 2026-12-16, so
   // its configs pill is read on that tab, and only there in the Map.
   for (const [view, want, mapTab] of [['sessions', ['activity', 'sessions']],
                               ['branches', ['activity']],
