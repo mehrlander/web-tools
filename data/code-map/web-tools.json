@@ -264,7 +264,7 @@
    "family": "alpineComponents/fab",
    "lines": 15336,
    "bytes": 972357,
-   "tests": 54,
+   "tests": 55,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
