@@ -34,8 +34,11 @@ function lift(signature) {
 }
 
 const splitAddrSrc = lift('splitAddr(addr)');
-// splitAddr reads a pinned ref (@branch@commit) through it.
-const splitPinSrc = lift('splitPin(ref)');
+// splitAddr reads the address, a pinned ref (@branch@commit) included, through
+// the grammar node/build/toss-inline.mjs writes into the page from
+// lib/kits/repo-address.js (ADDR_RE, parse, PIN_RE, splitPin).
+const splitPinSrc = (src.match(/\n {2}\/\/ <toss-inline:address from [^>]+>\n([\s\S]*?)\n {2}\/\/ <\/toss-inline:address>/) || [])[1];
+assert.ok(splitPinSrc, 'the address region not found in ' + PAGE);
 const showRouteSrc = lift('showRoute(key, raw)');
 const setSubjectSrc = lift('setSubject(s)');
 // showRoute resolves the viewer page through the renderer's selection.

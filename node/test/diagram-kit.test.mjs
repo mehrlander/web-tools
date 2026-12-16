@@ -138,3 +138,14 @@ test('a banded flow draws each band once and nests a within node', () => {
   const [hx, hy, hw, hh] = rect('step1'), [ix, iy, iw, ih] = rect('flags');
   assert.ok(ix > hx && iy > hy && ix + iw < hx + hw && iy + ih <= hy + hh, 'the within node sits inside its host');
 });
+
+test('a flow edge that skips a layer runs below a box in its way', () => {
+  const nodes = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B', lines: ['one', 'two', 'three'] }, { key: 'c', title: 'C' }];
+  const edges = [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'a', to: 'c', tip: 'skip' }];
+  const fig = Diagram.flow(nodes, edges, { width: 600 });
+  const d = fig.svg.match(/<title>skip<\/title><path d="([^"]+)"/)[1];
+  const bBottom = Diagram.boxHeight(nodes[1], (600 - 8 - 44 * 2) / 3) + 4;
+  const ys = [...d.matchAll(/V([\d.]+)/g)].map(m => +m[1]);
+  assert.ok(ys.some(y => y > bBottom), 'the skip edge drops below B: ' + d);
+  assert.ok(fig.h >= Math.max(...ys), 'the figure grows to hold the lane');
+});
