@@ -40,6 +40,11 @@ test('dist/dictate.js matches lib/ and the dictation page', () => {
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'build:dictate --check failed');
 });
 
+test('pages/toss-render.html\'s generated copies match their sources', () => {
+  const r = check(['node/build/toss-inline.mjs', '--check']);
+  assert.equal(r.status, 0, (r.stderr || '').trim() || 'toss-inline --check failed');
+});
+
 test('the page catalogs match pages/', () => {
   const r = check(['node/build/pages-index.mjs', '--check']);
   assert.equal(r.status, 0, (r.stderr || '').trim() || 'pages-index --check failed');
