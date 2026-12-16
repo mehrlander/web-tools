@@ -1811,7 +1811,7 @@
    "family": "kits/repo-*",
    "lines": 272,
    "bytes": 14880,
-   "tests": 89
+   "tests": 90
   },
   {
    "path": "lib/kits/repo-checks.js",
@@ -2771,7 +2771,7 @@
    "family": "scripts:node/build",
    "lines": 151,
    "bytes": 6578,
-   "tests": 3,
+   "tests": 9,
    "invocation": "npm:toss-inline"
   },
   {
