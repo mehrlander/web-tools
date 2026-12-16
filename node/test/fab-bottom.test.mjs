@@ -13,7 +13,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 withTraffic(window);
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-matters.js', 'lib/alpineComponents/floor-questions.js',
 ]);
 
 async function mountFab() {
@@ -132,6 +132,8 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
 test('the subjects are pages of one sideways snap track, each scrolling on its own, and a settled swipe names its page', async () => {
   const { d, host } = await mountFab();
   try {
+    // Matters mounts its list once shown (fab.js, FLOOR_PARTS): show it first.
+    d.openFloor('matters'); await tick(4);
     d.openFloor('search'); await tick(3);
     const track = host.querySelector('[data-fab-floor-track]');
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);

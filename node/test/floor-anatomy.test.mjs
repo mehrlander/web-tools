@@ -25,9 +25,10 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { privateRoot, privateSkip } from '../private-root.mjs';
-import { FAB, KINDS, floorViews, readDeclaration } from '../build/floor-anatomy.mjs';
+import { FAB, KINDS, floorViews, readDeclaration, floorSource } from '../build/floor-anatomy.mjs';
 
-const src = readFileSync(path.join(repoRoot, FAB), 'utf8');
+// fab.js and the files its FLOOR_PARTS names.
+const src = floorSource(repoRoot);
 const VIEWS = floorViews(src);
 const DECL = readDeclaration(src);
 const HUB = 'mehrlander/web-tools', PRIVATE = 'mehrlander/web-tools-private';
@@ -68,9 +69,9 @@ test('every pattern a tab names is a Body pattern in the UI codebook', () => {
 
 test('every declared template and loader is in fab.js', () => {
   for (const [k, d] of Object.entries(DECL)) {
-    if (d.template !== 'inline') assert.match(src, new RegExp('^const ' + d.template + ' = ', 'm'), `${k}: template ${d.template} is not a constant in ${FAB}`);
+    if (d.template !== 'inline') assert.match(src, new RegExp('^const ' + d.template + ' = ', 'm'), `${k}: template ${d.template} is not a constant in ${FAB} or its FLOOR_PARTS files`);
     assert.ok((d.loaders || []).length, `${k}: names no loader`);
-    for (const l of d.loaders || []) assert.ok(methodBody(l), `${k}: loader ${l} is not a method in ${FAB}`);
+    for (const l of d.loaders || []) assert.ok(methodBody(l), `${k}: loader ${l} is not a method in ${FAB} or its FLOOR_PARTS files`);
   }
 });
 

@@ -2753,14 +2753,16 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // The Map's Docs group left for the Docs view on 2026-12-08 (DOCS_SECTIONS),
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
-const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['repos', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'repos', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
-// Where a bare ?view=map lands, and so the one address its URL never stamps:
+// Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
 // Reach held it until 2026-10-12, then Contents, every address with its
 // sentence, until Structure took the front of the Overview.
 const MAP_HOME = 'structure';
+const mapLanding = () => window.TOKEN && window.TOKEN !== '🎟️GitHubToken' ? 'connections' : MAP_HOME;
+const mapContextTab = tab => ['links', 'coverage'].includes(tab) ? 'connections' : tab;
 // The Map subviews' own sub-addresses (lib/alpineComponents/map.js,
 // syncCtxAddress, syncSetAddress, syncGrowthAddress, syncPolicyAddress and
 // syncPeeveAddress), each key with the tab it belongs to: Context's grouping,
@@ -2769,7 +2771,7 @@ const MAP_HOME = 'structure';
 // Skills, Agents, Records, Docs and Automation tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
 // `doc` is the documents inventory's, which is the Docs view's Documents tab
 // (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
-const MAP_CTX_TAB = { ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
+const MAP_CTX_TAB = { focus: 'connections', ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
                       growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', agent: 'agents', field: 'records',
                       doc: 'docs', tool: 'harness', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy' };
 // The Map tabs that mark one item by name, and the address key each uses.
@@ -3058,7 +3060,7 @@ function app(){ searchViewRedirect(); return {
   estateSeen: false,      // mount the estate component lazily, on first visit
   configSeen: false,      // mount the config-view component lazily, on first visit
   mapSeen: false,         // mount the map component lazily, on first visit
-  mapTab: MAP_HOME,       // the Map view's open tab, held HERE and not in map() because the URL is the shell's to own (see goMap)
+  mapTab: mapLanding(),       // the Map view's open tab, held HERE and not in map() because the URL is the shell's to own (see goMap)
   listsTab: LISTS_HOME,   // the Lists view's open list, held here for the same reason (see goLists)
   listsSeen: false,       // mount the Lists view's component (lists-view.js) on the first visit and keep it
   // Context's sub-address, held here for the same reason. Seeded only from an
@@ -3066,8 +3068,8 @@ function app(){ searchViewRedirect(); return {
   // value armed from any other address would surface on the next visit.
   // A Map address names no tab when it opens the home tab (syncUrl leaves it
   // out), so a sub-address with no tab belongs to MAP_HOME.
-  mapCtx: (() => { const p = new URLSearchParams(location.search), tab = p.get('tab') || (p.get('view') === 'map' ? MAP_HOME : '');
-    return mapCtxOf(k => tab === MAP_CTX_TAB[k] && p.get(k)); })(),
+  mapCtx: (() => { const p = new URLSearchParams(location.search), tab = p.get('tab') || (p.get('view') === 'map' ? (p.has('node') ? MAP_HOME : mapLanding()) : '');
+    return mapCtxOf(k => mapContextTab(tab) === MAP_CTX_TAB[k] && p.get(k)); })(),
   toolsSeen: false,       // mount the tools component lazily, on first visit
   publicSeen: false,      // mount the public-browse component lazily, on first visit
   publicSeed: '',         // repo the public browser should open; a card sets it, the component watches it
@@ -7114,20 +7116,20 @@ function app(){ searchViewRedirect(); return {
         if (u.tab === 'programs' && u.program) return this.goProgram(u.program);
         // A restore onto Context re-reads its sub-address; onto any other tab
         // the held one stays, as the component's own state does.
-        const tab = u.tab || MAP_HOME;
+        const tab = mapContextTab(u.tab || (u.node ? MAP_HOME : mapLanding()));
         if (Object.values(MAP_CTX_TAB).includes(tab)) this.mapCtx = mapCtxOf(k => tab === MAP_CTX_TAB[k] && u[k]);
-        this.goMap(u.tab);
+        this.goMap(u.tab || tab);
       },
       stamp(p){
         // Same `tab` key the project view stamps, and the same rule: the
         // default stays out of the URL so a plain ?view=map link keeps working.
-        if (this.mapTab && this.mapTab !== MAP_HOME) p.set('tab', this.mapTab);
+        if (this.mapTab && (this.mapTab !== MAP_HOME || mapLanding() !== MAP_HOME)) p.set('tab', this.mapTab);
         // A subview's keys ride with that subview alone: Context's four, Set's
         // one. Written straight onto the address by map.js and cleared by
         // nothing, Context's used to follow a picked question onto every later
         // tab and view.
         for (const [k, tab] of Object.entries(MAP_CTX_TAB))
-          if (tab === this.mapTab && this.mapCtx[k]) p.set(k, this.mapCtx[k]);
+          if (tab === mapContextTab(this.mapTab) && this.mapCtx[k]) p.set(k, this.mapCtx[k]);
       } },
     // A program is estate-level, so its link stands alone, as Waiting's does:
     // the name, a tab other than its first, and on that first tab the area
@@ -7344,7 +7346,7 @@ function app(){ searchViewRedirect(); return {
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
-              'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
+              'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
@@ -8053,7 +8055,7 @@ function app(){ searchViewRedirect(); return {
     if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
     // The Map's Browser › Code tab is an alias of the Code view.
     if (tab === 'code') return this.goCode();
-    if (tab !== undefined) this.mapTab = MAP_ROUTES.includes(tab) ? tab : MAP_HOME;
+    if (tab !== undefined) this.mapTab = MAP_ROUTES.includes(tab) ? tab : mapLanding();
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
     this.mapArrive();
   },
