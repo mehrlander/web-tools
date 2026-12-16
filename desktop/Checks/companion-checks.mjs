@@ -178,6 +178,7 @@ try {
   check((await request('/api/v1/repositories/all/pull',controls,'POST')).status===405 && (await request('/api/v1/repositories',owner,'POST')).status===405,'Repository routes offer no pull or branch integration actions.');
   check((await request('/repositories.js',owner)).ok && repositoryResponse.headers.get('cache-control')==='no-store','Repository assets are explicit and private observations are not HTTP cached.');
   check((await request('/local-files.js',owner)).ok && (await request('/local-files.js')).status===403,'The local-files interface shares the existing private asset boundary.');
+  check((await request('/file-preview.js',owner)).ok && (await request('/file-preview.js')).status===403,'The folder swipe reader shares the existing private asset boundary.');
   check((await request('/vendor/title-tip.js',owner)).ok && (await request('/vendor/title-tip.js')).status===403,'The shared commit tooltip is an explicit private asset.');
   check((await request('/api/v1/files')).status===403&&(await request('/api/v1/files',{'Tailscale-User-Login':'other@example.test'})).status===403,'Folder names require the same owner access as activity.');
   const rootFiles=await request('/api/v1/files',owner);
