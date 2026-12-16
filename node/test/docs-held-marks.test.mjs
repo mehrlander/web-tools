@@ -159,7 +159,7 @@ test('editSpots places each edit main still holds the old text of, by the share 
   assert.ok(data.spots.c1[0][0] > 0.5, 'and it sits past the middle of main\'s text');
 });
 
-test('the size bar: main\'s words on the list\'s scale, a call\'s words out and in at its end', () => {
+test('the size: main\'s words on the list\'s scale, a call\'s words out and in at its end', () => {
   const big = data.barOf(row('c1')), small = data.barOf(row('c4'));
   // c1: 2000 words on main; the widest row is 2000 plus a call's additions.
   assert.ok(big.w > 95 && big.w <= 100, 'the widest row fills the bar');
@@ -168,19 +168,19 @@ test('the size bar: main\'s words on the list\'s scale, a call\'s words out and 
   assert.equal(small.text, '500');
   assert.ok(big.del > 0 && big.add > 0 && Math.abs(big.kept + big.del + big.add - 100) < 0.2, 'kept, out and in fill the document');
   assert.match(big.tip, /^2,000 words on main; this call takes \d+ out and puts \d+ in$/);
-  const seg = rowEl('c1').querySelectorAll('[data-docs-size] .bg-error\\/70, [data-docs-size] .bg-success\\/70');
-  assert.equal(seg.length, 2, 'out and in, at the one edit that has a place');
   assert.deepEqual(Array.from(big.segs, (x) => x.add), [false, true]);
   assert.ok(big.segs[0].l < big.w - big.segs[0].w - big.segs[1].w, 'where the edit sits, not at the bar\'s end');
   assert.equal(window.DocsHeld.compact(15400), '15k');
-  assert.equal(rowEl('c1').querySelector('[data-docs-size] > span:last-child').style.display, 'none', 'a held row\'s count is in the tip');
+  const fig = rowEl('c1').querySelector('[data-docs-size]');
+  assert.equal(fig.textContent.trim(), '2.0k', 'the row shows the size as a figure');
+  assert.equal(fig.getAttribute('data-title-tip'), big.tip, 'the full count and the call\'s words are in its tip');
 });
 
-test('every row draws the same marks once: one size bar, one sessions mark, the name alone, the landed count', async () => {
+test('every row draws the same marks once: one size figure, one sessions mark, the name alone, the landed count', async () => {
   const rows = el.querySelectorAll('[data-docs-row]');
   assert.equal(rows.length, data.shown.length, 'every row');
   for (const r of rows) {
-    assert.equal(r.querySelectorAll('[data-docs-size]').length, 1, 'one size bar a row');
+    assert.equal(r.querySelectorAll('[data-docs-size]').length, 1, 'one size figure a row');
     assert.equal(r.querySelectorAll('[data-docs-sessions]').length, 1, 'one sessions mark a row');
     const t = r.querySelector('[data-part="title"]');
     assert.equal(t.textContent.trim(), t.querySelector('[data-docs-name]').textContent.trim(), 'no branch beside the name');
