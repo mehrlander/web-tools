@@ -2906,6 +2906,15 @@ const FLOOR_ALIAS = { front: 'new', pages: 'new', recent: 'new', renders: 'new',
 // page (SearchGroups.fromSearchView, read on a copy here and in parseUrl).
 // `&floor.q=` and its keys name the Search page's query, group and scope, and
 // `&floor.find=` the find the Finds page opens on.
+// `&floor.repo=`, `&floor.ref=`, `&floor.path=` and `&floor.file=` name the
+// Files page's repository, branch, folder and ringed file; the first three
+// are the keys the Search page's scope uses, read under the tab that shows.
+const FILES_KEYS = ['floor.repo', 'floor.ref', 'floor.path', 'floor.file'];
+const filesSpecOf = (q) => {
+  const g = (k) => (q.get(k) || '').trim();
+  const spec = { repo: g('floor.repo'), ref: g('floor.ref'), path: g('floor.path').replace(/^\/+|\/+$/g, ''), file: g('floor.file') };
+  return Object.values(spec).some(Boolean) ? spec : null;
+};
 const floorSpecOf = (q) => {
   if (q.get('view') === 'search' && window.SearchGroups) { q = new URLSearchParams(q); window.SearchGroups.fromSearchView(q); }
   const raw = (q.get('floor') || (q.get('view') === 'traffic' ? 'traffic' : '')).trim(), session = (q.get('floor.session') || '').trim();
@@ -2913,7 +2922,8 @@ const floorSpecOf = (q) => {
   const at = tab ? (q.get('floor.at') || '').trim() : '';
   const find = tab === 'finds' ? (q.get('floor.find') || '').trim() : '';
   const search = tab === 'search' && window.SearchGroups ? window.SearchGroups.floorSpecOf(q) : null;
-  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(search ? { search } : {}) };
+  const files = tab === 'files' ? filesSpecOf(q) : null;
+  return { tab, session: tab ? session : '', ...(at ? { at } : {}), ...(find ? { find } : {}), ...(search ? { search } : {}), ...(files ? { files } : {}) };
 };
 const framedWindow = () => { try { return !!window.top && window.self !== window.top; } catch { return true; } };
 // On Sessions, `&item=` names the open session on every tab but Repos, where
@@ -7860,7 +7870,17 @@ function app(){ searchViewRedirect(); return {
     const p = String(path || '').replace(/^\/+/, '');
     this.goFiles(p.split('/').slice(0, -1).join('/'), p, at);
   },
-  openFolder(path){ this.goFiles(String(path || '').replace(/^\/+|\/+$/g, ''), ''); },
+  // A folder opens in the floor panel's Files page (inquiry
+  // floor-consolidation-i43015, question 1): the panel lists it and a file
+  // tapped there opens above, so the page in view stays. A framed copy of
+  // the app, or one whose launcher has not mounted, opens the Files view.
+  openFolder(path){
+    const p = String(path || '').replace(/^\/+|\/+$/g, '');
+    const fab = framedWindow() ? null : this._fabData();
+    if (typeof fab?.floorFilesOpen !== 'function') return this.goFiles(p, '');
+    const s = Alpine.store('browser');
+    return fab.floorFilesOpen({ repo: s?.repo || this.DEFAULT_REPO, ref: s?.ref || '', path: p });
+  },
   // The Files view's state is its address: the folder the tree opens on and
   // the file beside it. filesKey remounts the component when either changes,
   // since the component does not follow a scope change on its own.
@@ -7982,7 +8002,7 @@ function app(){ searchViewRedirect(); return {
       { view: 'repos',    icon: 'ph-squares-four', label: 'Repos',    go: () => this.goRepos() },
       // One stop, named Stage, over the two things a surface is for, switched
       { view: 'stage',
-        icon: 'ph-stack',        label: 'Stage',    go: () => this.goStage() },
+        icon: 'ph-stack',        label: 'Stage',    go: () => this.stageFloor() },
       // A program's page lights Map, where every program is listed beside
       // the others, though the page is a view of its own.
       { view: 'map', views: ['map', 'program'], icon: 'ph-compass', label: 'Map', go: () => this.goMap() },
@@ -8075,6 +8095,16 @@ function app(){ searchViewRedirect(); return {
     if (tab === 'code') return this.goCode();
     if (tab !== undefined) this.mapTab = MAP_ROUTES.includes(tab) ? tab : MAP_HOME;
     this.mapSeen = true; this.view = 'map'; this.syncUrl();
+  },
+  // The Map's declared re-read (map.js init): the Map mounted again on the
+  // tab and address it shows, its reads fresh for the next few seconds, since
+  // its tab loaders keep what they hold and take no force flag.
+  async remountMap(){
+    if (!this.mapSeen) return;
+    window.GH?.freshFor?.(8000);
+    this.mapSeen = false;
+    await new Promise(r => requestAnimationFrame(() => r()));
+    this.mapSeen = true;
   },
   // One house policy, by its h: name: the address a `h:name` citation links
   // (?view=map&tab=policy&h=name), reached from inside the app by the finder's
@@ -8674,6 +8704,21 @@ function app(){ searchViewRedirect(); return {
   // routed here (the explorer's "+", a #stage= link, a saved surface's Load),
   // and all of them mean "show me what is staged", which is this pill.
   goStage(tab){ this.estateSeen = true; this.view = 'stage'; this.stageTab = tab || ''; this.syncUrl(); },
+  // THE STAGE IN THE FLOOR PANEL (inquiry floor-consolidation-i43015,
+  // question 4). The header's Stage stop and what a paste, a parked paste or
+  // a drop stages open the floor panel's Stage page, on the one item that
+  // landed, so the page in view stays; the page lists the set, opens a repo
+  // file above it by its kind, and sends to a declared inbox. The Stage view
+  // (?view=stage) stays as the bench, for what the page does not do: compare,
+  // notes, conversions, a git change and a typed destination. A framed copy
+  // of the app, or one whose launcher has not mounted, opens the view.
+  stageFloor(added = []){
+    const fab = framedWindow() ? null : this._fabData();
+    if (typeof fab?.showStaged === 'function') { fab.showStaged(added); return true; }
+    this.goStage();
+    if (added.length === 1) window.StageIntake?.focus?.(added[0]);
+    return false;
+  },
 
   // THE TAP-DRIVEN PASTE, which is the phone's whole intake: iOS Safari raises
   // no paste event without a focused editable, so the window listener above is
@@ -8827,8 +8872,8 @@ function app(){ searchViewRedirect(); return {
       if (!flavors.length) return;
       const { added } = await window.StageIntake.takeFlavors(flavors);
       if (!added.length) return;
-      if (this.view !== 'stage') this.goStage();
-      if (added.length === 1) window.StageIntake.focus(added[0]);
+      if (this.view !== 'stage') this.stageFloor(added);
+      else if (added.length === 1) window.StageIntake.focus(added[0]);
       Alpine.store('toast')?.('clipboard-text', added.length > 1
         ? 'Staged ' + added.length + ' pasted refs' : 'Staged ' + (added[0]?.name || 'the paste'), '', 3000);
     } catch (e) {
@@ -8858,8 +8903,7 @@ function app(){ searchViewRedirect(); return {
         // raise read as a broken button.
         toast('clipboard-text', 'Nothing came off the clipboard', 'alert-info', 2500);
       } else if (this.view !== 'stage') {
-        this.goStage();
-        if (added.length === 1) window.StageIntake.focus(added[0]);
+        this.stageFloor(added);
       } else {
         toast('success', added.length > 1 ? 'Staged ' + added.length + ' refs'
                                           : 'Staged ' + (added[0]?.name || 'the paste'), '', 3000);
@@ -9104,13 +9148,12 @@ function app(){ searchViewRedirect(); return {
     }
     const added = await window.StageIntake.takeDrop(dt);
     if (!added.length) return;
-    const fab = floor ? this._fabData() : null;
-    if (fab?.showStaged) { fab.showStaged(added); return; }
-    this.goStage();
-    // One file opens on itself, since seeing it is the reason to drop it. A
-    // batch lands and stays listed: a modal over a set nobody has seen listed
-    // is the wrong first look at it.
-    if (added.length === 1) window.StageIntake.focus(added[0]);
+    // On the Stage view the bench takes it; anywhere else, on the launcher
+    // or not, the floor panel's Stage page opens on it (stageFloor). One
+    // file opens on itself, since seeing it is the reason to drop it. A
+    // batch lands and stays listed.
+    if (this.view === 'stage') { if (added.length === 1) window.StageIntake.focus(added[0]); return; }
+    this.stageFloor(added);
   },
 
   // A LINK DROPPED ON A FRAMED PAGE. A drag over an iframe is the framed
@@ -9642,10 +9685,8 @@ function app(){ searchViewRedirect(); return {
         last: () => Math.min(...keys.map(k => this.cacheCheck[k]?.at || 0)),
       }] });
     }
-    window.addEventListener('keydown', (e) => {
-      if (window.swipeDeck?.stack?.length || document.querySelector('dialog[open]')) return;
-      D.onKey(e);
-    });
+    // The key itself is the kit's own listener (kits/view-declarations.js),
+    // which leaves it alone under a deck or an open dialog, as here.
   },
 
   wireAppTypeahead(){
@@ -10944,7 +10985,7 @@ function app(){ searchViewRedirect(); return {
       this._fabData().floorAddress(spec);
     } finally { this._floorPending = false; }
     if (spec.at || spec.find) {
-      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.search ? { search: spec.search } : {}) };
+      this.floorSpec = { tab: spec.tab, session: spec.session, ...(spec.search ? { search: spec.search } : {}), ...(spec.files ? { files: spec.files } : {}) };
       try {
         const u = new URL(location.href);
         u.searchParams.delete('floor.at');
@@ -10960,9 +11001,11 @@ function app(){ searchViewRedirect(); return {
     const fab = this._fabData();
     if (!fab) return;
     const tab = (fab.FLOOR_SUBJECTS || []).includes(fab.bottom) ? fab.bottom : '';
-    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}) };
+    const next = { tab, session: tab ? fab.pagesSession || '' : '', ...(tab === 'search' && fab.floorSearchSpec ? { search: { ...fab.floorSearchSpec } } : {}),
+                   ...(tab === 'files' && fab.floorFilesSpec ? { files: { ...fab.floorFilesSpec } } : {}) };
     const was = this.floorSpec;
-    if (was.tab === next.tab && was.session === next.session && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)) return;
+    if (was.tab === next.tab && was.session === next.session && JSON.stringify(was.search || null) === JSON.stringify(next.search || null)
+        && JSON.stringify(was.files || null) === JSON.stringify(next.files || null)) return;
     this.floorSpec = next;
     try {
       const u = new URL(location.href);
@@ -10977,6 +11020,17 @@ function app(){ searchViewRedirect(); return {
     p.delete('floor.at');
     p.delete('floor.find');
     if (window.SearchGroups) window.SearchGroups.floorParams(p, f.tab === 'search' ? f.search : null);
+    // The Files page's keys, set after Search's own (which clears the three
+    // they share), and only under the Files tab.
+    if (f.tab !== 'search') for (const k of FILES_KEYS) p.delete(k);
+    else p.delete('floor.file');
+    if (f.tab === 'files' && f.files) {
+      const { repo, ref, path, file } = f.files;
+      if (repo) p.set('floor.repo', repo);
+      if (ref) p.set('floor.ref', ref);
+      if (path) p.set('floor.path', path);
+      if (file) p.set('floor.file', file);
+    }
     return p;
   },
 
