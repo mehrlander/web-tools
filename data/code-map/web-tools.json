@@ -45,7 +45,7 @@
    "family": "app/index",
    "lines": 11994,
    "bytes": 721652,
-   "tests": 100,
+   "tests": 101,
    "reads": [
     "docs/README.md",
     "docs/app-routes.csv",
@@ -262,9 +262,9 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15602,
-   "bytes": 992043,
-   "tests": 53,
+   "lines": 15686,
+   "bytes": 997183,
+   "tests": 54,
    "reads": [
     "docs/app-routes.csv",
     "docs/components.csv",
@@ -553,7 +553,7 @@
    "family": "alpineComponents/path-picker",
    "lines": 506,
    "bytes": 27325,
-   "tests": 33
+   "tests": 34
   },
   {
    "path": "lib/alpineComponents/powershell-file.js",
@@ -1072,7 +1072,7 @@
    "family": "shared:both",
    "lines": 68,
    "bytes": 2953,
-   "tests": 65
+   "tests": 66
   },
   {
    "path": "lib/kits/data-payload.js",
@@ -1330,7 +1330,7 @@
    "family": "shared:both",
    "lines": 451,
    "bytes": 25889,
-   "tests": 42
+   "tests": 43
   },
   {
    "path": "lib/kits/gz-payload.js",
@@ -2072,7 +2072,7 @@
    "family": "shared:both",
    "lines": 2097,
    "bytes": 120618,
-   "tests": 60
+   "tests": 61
   },
   {
    "path": "lib/kits/sync-status.js",
@@ -2160,7 +2160,7 @@
    "family": "kits/traffic-*",
    "lines": 847,
    "bytes": 43486,
-   "tests": 5
+   "tests": 6
   },
   {
    "path": "lib/kits/treemap.js",
@@ -2348,7 +2348,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 76
+   "tests": 77
   },
   {
    "path": ".claude/environment-setup.sh",

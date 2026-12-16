@@ -1,5 +1,5 @@
 // fab-bottom.test.mjs — the FAB's floor panel: a band along the foot of the
-// window that holds the subjects (New, Branches, Threads, Standing), the tools
+// window that holds the subjects (the page's own, New, Files, Threads, Standing), the tools
 // (the console, the probe, notes) and Peek's readings when the
 // menu's Peek starts it, opened on Front from the sidebar's one footer
 // button. It takes turns with the sidebar on a phone, its header is the
@@ -40,7 +40,7 @@ test('the sidebar has no floor panel footer; opening the panel lands on its firs
       assert.equal(host.querySelector('[data-fab-footer]'), null, 'the footer is gone');
       d.close(); await tick(3);
       d.openPanel(); await tick(3);
-      assert.equal(d.bottom, 'new', 'it opens on the first subject, New');
+      assert.equal(d.bottom, 'branches', 'it opens on the first subject, the page pill\'s page');
       assert.equal(d.open, false);
       const panel = host.querySelector('[data-fab-bottom]');
       assert.ok(panel && !panel.closest('[data-fab-viewport]'), 'the panel is its own surface, outside the sidebar');
@@ -73,12 +73,12 @@ test('the New pill carries no New-badge review chip and no count of waiting head
 test('the bar names the subjects as pills, and the footer carries the tools, Peek always among them', async () => {
   const { d, host } = await mountFab();
   try {
-    d.openFloor('branches'); await tick(3);
+    d.openFloor('search'); await tick(3);
     const head = host.querySelector('[data-fab-bottom-head]');
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Files,Branches,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Search,Files,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -116,10 +116,10 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.equal(d.bottom, 'console', 'a drag into the bottom zone reopens the view shown last');
     d.bottomLast = ''; d.closeFloor(); await tick(2); d.bottomLast = '';
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'new', 'or the first subject, when none has shown');
+    assert.equal(d.bottom, 'branches', 'or the first subject, the page pill\'s, when none has shown');
     d.closeFloor(); await tick(2);
     d.openFloor('front'); await tick(2);
-    assert.equal(d.bottom, 'new', 'Front, a name from before, opens the first subject');
+    assert.equal(d.bottom, 'new', 'Front, a name from before, opens New');
     d.openFloor('comment'); await tick(2);
     assert.equal(d.bottom, 'notes', 'and Comment opens Notes');
     d.openFloor('recent'); await tick(2);
@@ -132,12 +132,12 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
 test('the subjects are pages of one sideways snap track, each scrolling on its own, and a settled swipe names its page', async () => {
   const { d, host } = await mountFab();
   try {
-    d.openFloor('branches'); await tick(3);
+    d.openFloor('search'); await tick(3);
     const track = host.querySelector('[data-fab-floor-track]');
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,files,branches,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'branches,new,search,files,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order, the page\'s own first');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -159,11 +159,11 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
     pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
     const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
-    // Opening Branches asked the strip to jump to its page, and the strip
+    // Opening Search asked the strip to jump to its page, and the strip
     // retries until the track has a width (kits/swipe-deck.js, jump). Wait
     // for that jump to land, or on a slow runner it lands mid-swipe and
-    // scrolls the track back to Branches.
-    await until(() => left === 3 * 390, 'the opening jump to Branches');
+    // scrolls the track back to Search.
+    await until(() => left === 2 * 390, 'the opening jump to Search');
     left = 4 * 390; await settle();
     assert.equal(d.bottom, 'threads', 'a swipe that settles on the fifth page names Threads');
     assert.equal(head(host).querySelector('[data-fab-bottom-threads]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
@@ -324,7 +324,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     assert.ok(head.querySelector('[data-fab-footer-tool="console"]'), 'the console tool stands at the right');
     assert.ok(head.querySelector('[data-fab-footer-tool="notes"]'), 'as does notes');
     head.click(); await tick(2);
-    assert.equal(d.bottom, 'new', 'a tap on the bare footer opens the panel on its first subject');
+    assert.equal(d.bottom, 'branches', 'a tap on the bare footer opens the panel on its first subject, the page pill\'s');
     assert.equal(panel.hasAttribute('data-fab-standing-footer'), false);
     head.click(); await tick(2);
     assert.equal(d.bottom, '', 'and a tap on the open header puts it away, as #1971 made it');
@@ -439,7 +439,7 @@ test('retired floor Calls links and saved state recover on New without a Calls p
     assert.equal(d.bottom, 'new', 'the last-page alias also recovers');
     d.closeFloor(); await tick(2); d.bottomLast = 'missing-page';
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'new', 'an unavailable last page has the same fallback');
+    assert.equal(d.bottom, 'branches', 'an unavailable last page falls back to the landing page, the page pill\'s');
   } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
 });
 
