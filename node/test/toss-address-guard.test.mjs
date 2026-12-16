@@ -38,6 +38,10 @@ function lift(name) {
   throw new Error(`unbalanced braces lifting ${name}`);
 }
 
+// The address grammar node/build/toss-inline.mjs writes into the page.
+const ADDRESS = (SRC.match(/\/\/ <toss-inline:address from [^>]+>\n([\s\S]*?)\n {2}\/\/ <\/toss-inline:address>/) || [])[1];
+assert.ok(ADDRESS, 'the address region not found in toss-render.html');
+
 const repoContentsUrl = new Function(`${lift('repoContentsUrl')}; return repoContentsUrl;`)();
 
 test('ordinary repository paths resolve under the repository contents endpoint', () => {
@@ -82,7 +86,7 @@ test('showAddress refuses a traversal path before calling fetch', async () => {
     function ghHeaders() { return {}; }
     function showEmpty(msg) { empties.push(msg); }
     ${lift('refForIn')}
-    ${lift('splitPin')}
+    ${ADDRESS}
     ${lift('repoContentsUrl')}
     ${lift('showAddress')}
     return showAddress;
