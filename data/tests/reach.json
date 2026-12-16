@@ -2,8 +2,8 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "6c0f60463af09262231c81d8ce45b4e31406ea1e",
-    "head_sha": "6c0f60463af09262231c81d8ce45b4e31406ea1e",
+    "checkout_sha": "aff68e951f07801d930a7f42abf4696be8fa3669",
+    "head_sha": "aff68e951f07801d930a7f42abf4696be8fa3669",
     "base_sha": null,
     "dirty": false
   },
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-16T22:32:03.731Z",
+  "finished_at": "2026-12-16T22:48:44.693Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -15245,8 +15245,7 @@
         "node/build/kit-shim.mjs",
         "node/build/registries-load.mjs",
         "node/repo-root.mjs",
-        "node/test/figures.test.mjs",
-        "pages/repo-atlas.html"
+        "node/test/figures.test.mjs"
       ],
       "directories": [
         "lib",
