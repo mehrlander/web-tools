@@ -220,3 +220,16 @@ test('a compare with nothing ahead says nothing about authorship, so the walk st
   assert.deepEqual(row.sessions, [guess]);
   assert.equal(row.sessionsExact, false);
 });
+
+test('activity-cache skips reach.json pushes and --all gates quiet repos by pushedAt and PR watermark', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { repoRoot } = await import('./bootstrap.mjs');
+  const yml = readFileSync(join(repoRoot, '.github/workflows/activity-cache.yml'), 'utf8');
+  assert.match(yml, /paths-ignore:[\s\S]*data\/tests\/reach\.json/, 'reach.json pushes do not trigger an extra activity crawl');
+
+  const runner = readFileSync(join(repoRoot, 'node/activity-crawl.mjs'), 'utf8');
+  assert.match(runner, /prevMaxPrUpdated/, 'runner computes prior max PR updated timestamp');
+  assert.match(runner, /wantAll\s*&&\s*prevRepo[\s\S]*prevRepo\.pushedAt\s*===\s*pushedAt\s*&&\s*!deep/, 'runner gates quiet repos in --all sweeps');
+  assert.match(runner, /\.prWatermark\(\)/, 'runner verifies PR watermark before carrying a quiet repo');
+});

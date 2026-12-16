@@ -108,7 +108,7 @@ test('multiple declarations require one exact repository file identity', () => {
 
 test('conflicting signatures stop app intake before selecting a repository target', async () => {
   const { shell, saved, unfinished, calls, browserStore, toasts } = harness();
-  shell.view = 'search'; shell.searchOpenFile = target;
+  shell.view = 'files'; shell.filesFile = target.path;
   await shell.takeCorrespondence('# @file ' + target.path + '\n# @file ' + other + '\nfunction F {}');
   assert.equal(saved.length, 0);
   assert.equal(unfinished.length, 0);
@@ -205,7 +205,7 @@ test('repeated checks reuse one staged repository key and keep distinct submitte
 
 test('UTF-16LE BOM saved-file bytes compare through the file picker; alternate encodings are explicit', async () => {
   const { shell, win, saved, toasts } = harness();
-  shell.view = 'search'; shell.searchOpenFile = target;
+  shell.view = 'files'; shell.filesFile = target.path;
   const dir = mkdtempSync(path.join(os.tmpdir(), 'wps-intake-'));
   try {
     const filePath = path.join(dir, 'Forms.psm1');
@@ -227,7 +227,7 @@ test('UTF-16LE BOM saved-file bytes compare through the file picker; alternate e
       '\u201cA\u201d\u20ac\u2013\u0081');
     assert.equal(win.FileCorrespondence.decodeBytes(Uint8Array.from([0xfe, 0xff, 0x00, 0x41])), 'A');
     assert.throws(() => win.FileCorrespondence.decodeBytes(new Uint8Array()), /empty/);
-    shell.view = 'search';
+    shell.view = 'files';
     const bad = { name: 'Forms.psm1', arrayBuffer: async () => ansi.buffer };
     assert.equal(await shell.takeCorrespondenceFile(bad, 'file picker'), true);
     assert.equal(saved.length, 1, 'undecodable bytes do not silently produce a check');
@@ -276,16 +276,16 @@ test('retrying the original address reuses its staged submission and clears pend
   assert.equal(browserStore.stage.filter(it => !it.local).length, 1);
 });
 
-test('a selected Files result supplies context for paste and drop; a conflicting declaration asks', async () => {
+test('the Files view\'s open file supplies context for paste and drop; a conflicting declaration asks', async () => {
   const { shell, win, saved, browserStore } = harness();
-  shell.view = 'search';
-  shell.searchOpenFile = target;
+  shell.view = 'files';
+  shell.filesFile = target.path;
   const cd = text => ({ items: [], files: [], getData: () => text });
   await shell.takeCorrespondence('same\n');
   assert.equal(shell.view, 'stage');
   assert.equal(saved.length, 1);
   assert.equal(saved[0].path, target.path);
-  shell.view = 'search';
+  shell.view = 'files';
   await shell.takeCorrespondence('# @file ' + other + '\nsame\n');
   assert.equal(saved.length, 1);
   assert.equal(shell.correspondencePending.declared.path, other);
@@ -298,7 +298,7 @@ test('a selected Files result supplies context for paste and drop; a conflicting
   const { shell: fieldShell, win: fieldWin } = makeShell({ browserStore, win: { addEventListener: (type, fn) => { handlers[type] = fn; } } });
   fieldWin.StageIntake = win.StageIntake;
   fieldWin.FileCorrespondence = win.FileCorrespondence;
-  fieldShell.view = 'search'; fieldShell.searchOpenFile = target;
+  fieldShell.view = 'files'; fieldShell.filesFile = target.path;
   fieldShell.wireAppPaste();
   await handlers.paste(field);
   assert.equal(field.prevented, undefined);
@@ -309,7 +309,7 @@ test('app-wide desktop drop and phone tap both open the comparison', async () =>
   const { shell, win, saved } = harness();
   const handlers = {};
   win.addEventListener = (type, fn) => { handlers[type] = fn; };
-  shell.view = 'search'; shell.searchOpenFile = target;
+  shell.view = 'files'; shell.filesFile = target.path;
   shell.wireAppDrop();
   const file = { name: 'Forms.psm1', arrayBuffer: async () => new TextEncoder().encode('same\n').buffer };
   const drop = { target: { tagName: 'DIV' }, defaultPrevented: false,
@@ -319,7 +319,7 @@ test('app-wide desktop drop and phone tap both open the comparison', async () =>
   assert.equal(drop.defaultPrevented, true);
   assert.equal(saved.length, 1);
   assert.equal(saved[0].source, 'drop');
-  shell.view = 'search';
+  shell.view = 'files';
   win.io = { pasteItems: async () => [{ kind: 'text', type: 'text/plain', text: 'same\n' }] };
   await shell.pasteAnywhere();
   assert.equal(saved.length, 2);

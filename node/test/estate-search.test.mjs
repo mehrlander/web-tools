@@ -770,6 +770,32 @@ test('contents: the manifest names each repo\'s shards, hits carry their repo, a
   assert.equal(ES.stats().contentShards, 2);
 });
 
+test('contents: each hit says its kind, a kind filter reads only its group\'s shards, and the coverage comes back', async () => {
+  const CI = window.ContentIndex, X = window.SessionIndex;
+  const shard = (docs) => CI.buildShard(Object.fromEntries(Object.entries(docs).map(([p, t]) => [p, { blob: 'b', terms: X.tokens(t) }])));
+  ES.reset();
+  FILES = {
+    [CI.MANIFEST]: { coverage: { statement: 'Searches the words in Markdown and CSV files.' }, repos: {
+      'me/tools': { sha: 's1', rules: CI.RULES, docs: 3, pending: 0, kinds: { md: 1, html: 1, csv: 1 }, shards: [
+        'state/content-index/me.tools.prose.0.json', 'state/content-index/me.tools.code.0.json', 'state/content-index/me.tools.data.0.json'] },
+    } },
+    'state/content-index/me.tools.prose.0.json': shard({ 'notes.md': 'allotment note' }),
+    'state/content-index/me.tools.code.0.json': shard({ 'pages/fund.html': 'allotment page' }),
+    'state/content-index/me.tools.data.0.json': shard({ 'data/a.csv': 'allotment,600' }),
+  };
+  READ_CALLS = [];
+  const md = await ES.contents({ q: 'allotment', repos: ['me/tools'], registry: REGISTRY, token: 'tkn', kinds: ['md'] });
+  assert.deepEqual([...md.hits.map(h => h.path + ':' + h.kind)], ['notes.md:md']);
+  assert.deepEqual(READ_CALLS.filter(p => p.includes('content-index/')), ['state/content-index/me.tools.prose.0.json'],
+    'a Markdown question reads the prose shards alone');
+  assert.equal(md.coverage.statement, 'Searches the words in Markdown and CSV files.');
+  const all = await ES.files({ mode: 'contents', q: 'allotment', repos: ['me/tools'], registry: REGISTRY, token: 'tkn' });
+  assert.deepEqual([...all.hits.map(h => h.path + ':' + h.kind)], ['data/a.csv:csv', 'notes.md:md', 'pages/fund.html:html']);
+  const data = await ES.files({ mode: 'contents', q: 'allotment', repos: ['me/tools'], registry: REGISTRY, token: 'tkn', kinds: ['csv'] });
+  assert.deepEqual([...data.hits.map(h => h.path)], ['data/a.csv'], 'files() passes the filter through');
+  FILES = {};
+});
+
 test('contents: no manifest yet is "not indexed", not an empty answer', async () => {
   ES.reset();
   FILES = {};
@@ -777,7 +803,7 @@ test('contents: no manifest yet is "not indexed", not an empty answer', async ()
   assert.equal(res.indexed, false); assert.deepEqual([...res.missing], ['me/tools']); assert.equal(res.hits.length, 0);
 });
 
-// files(): the Search view's and the floor panel's Search tab's one lane.
+// files(): the lane of the floor panel's Search, Files group.
 test('files: every repo at its default branch reads the index; a single repo reads its tree', async () => {
   ES.reset();
   FILES['state/files.json'] = { repos: {

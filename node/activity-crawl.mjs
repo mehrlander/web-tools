@@ -160,6 +160,13 @@ if (!targets.length) {
 let base = await readCache();
 let prev = base?.doc || null;
 
+const prevMaxPrUpdated = entry => {
+  let max = '';
+  for (const pr of entry?.openPRs || []) if (pr?.updatedAt && pr.updatedAt > max) max = pr.updatedAt;
+  for (const pr of entry?.branchPRs || []) if (pr?.updatedAt && pr.updatedAt > max) max = pr.updatedAt;
+  return max;
+};
+
 const now = Date.now();
 const fetched = {};
 const failed = [];
@@ -169,7 +176,18 @@ for (const repo of targets) {
   // `pushed_at` and `default_branch` are all the crawl wants from it.
   try { meta = await new GH({ token }).req('/repos/' + repo); }
   catch (e) { failed.push(repo); console.warn(`${repo}: cannot read the repo (${e?.message || e})`); continue; }
-  const deep = C.needsScan(prev?.repos?.[repo], meta?.pushed_at || '');
+  const prevRepo = prev?.repos?.[repo];
+  const pushedAt = meta?.pushed_at || '';
+  const deep = C.needsScan(prevRepo, pushedAt);
+  // In an hourly --all sweep, a repo whose pushed_at, branch-scan gate, and
+  // latest PR timestamp all match the stored entry has nothing new to summarize.
+  if (wantAll && prevRepo && pushedAt && prevRepo.pushedAt === pushedAt && !deep) {
+    const mark = await new GH({ token, repo }).prWatermark().catch(() => null);
+    if (mark && mark.updatedAt === prevMaxPrUpdated(prevRepo)) {
+      console.log(`${repo}: unchanged (pushedAt and PR watermark match), carried`);
+      continue;
+    }
+  }
   try {
     fetched[repo] = await C.crawlRepo(repo, meta, now, {
       makeGH: (r, ref) => new GH({ token, repo: r, ref }),
@@ -211,9 +229,10 @@ for (const ix of INDEXES) {
     console.warn(`${ix.label}: ${e?.message || e}`);
   });
 }
-// The Markdown word index (lib/kits/content-index.js), after the documents
-// index because it reads the file list that pass just wrote.
-await crawlContent(targets).catch(e => {
+// The word index over the estate's text files (lib/kits/content-index.js),
+// gated on the same default-branch tips; it lists each moved repo's files
+// itself, since it covers more kinds than the documents index lists.
+await crawlContent(targets, next).catch(e => {
   failed.push(CI.MANIFEST);
   console.warn(`Content index: ${e?.message || e}`);
 });
@@ -291,7 +310,7 @@ async function crawlIndex({ kit, label, about }, repos, act) {
 // Several files rather than one: a manifest, and each repo's shards. A shard
 // is written only when its bytes moved, each as its own commit, then the
 // manifest that names them, then the deletion of each shard it does not name.
-async function crawlContent(repos) {
+async function crawlContent(repos, act) {
   const t1 = Date.now();
   const reads = new Map();
   const readFile = (p) => {
@@ -299,14 +318,14 @@ async function crawlContent(repos) {
       .catch(e => { if (e?.status === 404) return null; throw e; }));
     return reads.get(p);
   };
-  const docs = (await readFile(DI.CACHE_PATH))?.doc;
   const read = await readFile(CI.MANIFEST);
   const prevIdx = read?.doc || null;
   const got = {};
   const writes = [];
   let calls = 0;
   for (const repo of repos) {
-    const e = await CI.crawlRepo(repo, docs?.repos?.[repo], {
+    const head = act?.repos?.[repo]?.recentCommits?.[0]?.sha || '';
+    const e = await CI.crawlRepo(repo, head, {
       makeGH: (r) => new GH({ token, repo: r }),
       prev: prevIdx?.repos?.[repo] || null,
       read: async (p) => (await readFile(p))?.doc || null,
@@ -315,7 +334,8 @@ async function crawlContent(repos) {
     got[repo] = e;
     if (e.carried) continue;
     calls += e.calls || 0;
-    console.log(`${repo}: ${e.docs} documents in ${e.shards.length} content shard(s)${e.pending ? `, ${e.pending} pending` : ''}`);
+    const kinds = Object.entries(e.kinds || {}).map(([k, n]) => `${n} ${k}`).join(', ');
+    console.log(`${repo}: ${e.docs} files (${kinds}) in ${e.shards.length} content shard(s)${e.pending ? `, ${e.pending} pending` : ''}${e.truncated ? ', tree truncated' : ''}`);
     for (const s of e.shards) {
       const text = JSON.stringify(s.doc);
       const before = await readFile(s.path);

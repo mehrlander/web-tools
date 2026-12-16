@@ -613,3 +613,47 @@ test('keepDrawn: a card drawn and still near the selection moves to the new stri
   assert.equal(now.querySelector('p'), p, 'the same element, not a redraw');
   assert.equal(now.querySelectorAll('div').length, 1, 'inside one inner box');
 });
+
+// THE HEADER HANDLE: body gets swipe-deck's setChrome, so a component written
+// for a takeover deck (branchBrief's facts row) mounts in a strip unchanged.
+test('setChrome from body puts the shown card\'s note and actions in the head row, and null withdraws them', async () => {
+  const w = page({ swipe: false });
+  const handles = {};
+  const s = mountList(w, ['a', 'b'], { extra: {
+    body: (id, el, sub, ctx) => { handles[id] = ctx; el.innerHTML = `<p>body ${id}</p>`; },
+  } });
+  await tick();
+  const note = w.document.createElement('span');
+  note.textContent = 'live';
+  let got = null;
+  handles.a.setChrome({ note, actions: [{ icon: 'ph-github-logo', title: 'On GitHub', onClick: (d, b) => { got = [typeof d.menu, d.active(), b.tagName]; } }] });
+  const head = s.card.querySelector('[data-ls="head"]');
+  assert.equal(head.querySelector('[data-ls-note]').textContent, 'live');
+  const btn = head.querySelector('[data-ls-acts] button');
+  assert.equal(btn.getAttribute('aria-label'), 'On GitHub');
+  btn.click();
+  assert.deepEqual(got, ['function', 0, 'BUTTON']);
+  handles.a.setChrome(null);
+  assert.equal(head.querySelector('[data-ls-note]'), null);
+  assert.equal(head.querySelector('[data-ls-acts]'), null);
+});
+
+test('a card\'s chrome shows only while it is the shown card', async () => {
+  const w = page();
+  const handles = {};
+  const s = mountList(w, ['a', 'b', 'c'], { extra: {
+    body: (id, el, sub, ctx) => { handles[id] = ctx; el.innerHTML = `<p>body ${id}</p>`; },
+  } });
+  await tick(3);
+  assert.ok(handles.b, 'the neighbour card was drawn');
+  const note = w.document.createElement('span');
+  note.textContent = 'from b';
+  handles.b.setChrome({ note });
+  assert.equal(s.card.querySelector('[data-ls-note]'), null, 'b is not shown, so its note waits');
+  s.handle.pick('b');
+  await tick(5);
+  assert.equal(s.card.querySelector('[data-ls-note]')?.textContent, 'from b');
+  s.handle.pick('a');
+  await tick(5);
+  assert.equal(s.card.querySelector('[data-ls-note]'), null);
+});

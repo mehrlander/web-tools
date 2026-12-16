@@ -196,9 +196,14 @@ test('brief prints one block per record, then the calls naming none, after the �
   const dir = store({
     listed: call('listed', { inquiry_record: `${RID}#1` }),
     loose: call('loose'),
-    doc: { ...call('doc', { kind: 'documentation' }), file: 'o/r@claude/x:docs/a.md' },
+    doc: { ...call('doc', { kind: 'documentation' }), file: 'o/r@claude/x:docs/b.md' },
     done: { ...call('done', { inquiry_record: RID }), status: 'closed' },
   });
+  // The ✍️ figure counts held doc releases; a documentation call in the
+  // user-call store is listed as a call but not counted.
+  mkdirSync(path.join(dir, 'doc-releases'));
+  writeFileSync(path.join(dir, 'doc-releases', 'a710e806-doc.json'),
+    JSON.stringify({ schema: 'doc-release/1', id: 'a710e806-doc', status: 'held', file: 'o/r:docs/a.md', created: '2026-12-02T00:00:00Z' }));
   const r = run(dir, ['brief', 'a710e806']);
   assert.equal(r.status, 0, r.stderr);
   const out = r.stdout.trim().split('\n');

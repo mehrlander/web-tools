@@ -7,7 +7,8 @@
 // file answering /user/repos, which a cloud session's GitHub scope refuses),
 // BLOB_CACHE (folder keeping blob-by-sha reads across runs, so repeated captures
 // do not spend the account's hourly API limit; a cold capture is ~1,300 calls
-// without it, ~300 with it). Check the remaining limit between runs.
+// without it, ~300 with it). The run reads the proxy credential's limit first
+// and stops relaying below LIVE_FLOOR (default 1,000; ../live-budget.mjs).
 // VIEWS (a JSON file of [{key, to}]) records each view after the shell has
 // booted: once the pass's first load settles, it navigates in the same
 // document to each `to` in turn and writes <pass>/views/<key>/run.json with
@@ -22,6 +23,8 @@
 // network stack via the proxy.
 import { chromium, devices } from 'playwright';
 import { ProxyAgent, fetch } from 'undici';
+import { budgetGuard } from '../live-budget.mjs';
+import { armTally, noteApi, noteRate } from '../api-tally.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -29,6 +32,11 @@ const [label, url, vp = 'desktop', maxS = '60'] = process.argv.slice(2);
 const OUT = path.join(process.env.OUT || '.', label + '-' + vp);
 
 const agent = new ProxyAgent(process.env.HTTPS_PROXY);
+// The relayed reads spend the agent proxy's credential: read its limit first,
+// refuse below LIVE_FLOOR (default 1,000), and stop relaying below it mid-run
+// (node/render/live-budget.mjs).
+const guard = budgetGuard();
+try { await guard.start(); } catch (e) { console.error(e.message); process.exit(2); }
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', proxy: { server: process.env.HTTPS_PROXY } });
 const ctxOpts = vp === 'phone' ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } };
 // iPhone 13 descriptor is webkit-flavored; keep its viewport/UA/touch on chromium
@@ -99,6 +107,10 @@ function localFor(u, hdrs) {
   return { headers: { 'content-type': 'application/json; charset=utf-8', etag: '"' + sha + '"', 'cache-control': 'private, max-age=60' }, body: Buffer.from(JSON.stringify(j)) };
 }
 
+// Each GitHub API request is also counted for the run's tally line
+// (../api-tally.mjs): relayed is live-proxy; cache, disk and checkout answers
+// are local; a dropped write or a read past the budget floor is blocked.
+armTally();
 await ctx.route(/^https?:\/\//, async (route) => {
   const r = route.request();
   const u = r.url();
@@ -110,7 +122,7 @@ await ctx.route(/^https?:\/\//, async (route) => {
   // failed connection: a 403 would send the shell to This browser (?view=here)
   // and take the view being measured with it.
   if (isGh && !['GET', 'HEAD', 'OPTIONS'].includes(r.method()) && !/\/graphql$/.test(u)) {
-    rec.status = 0; rec.blockedWrite = true; rec.end = now(); inflight--;
+    rec.status = 0; rec.blockedWrite = true; rec.end = now(); inflight--; noteApi(u, 'blocked');
     return route.abort('failed').catch(() => {});
   }
   const finish = async (status, headers, body, how) => {
@@ -123,6 +135,7 @@ await ctx.route(/^https?:\/\//, async (route) => {
   if (process.env.USER_REPOS && /^https:\/\/api\.github\.com\/user\/repos/.test(u)) {
     const pg = +(new URL(u).searchParams.get('page') || 1);
     const body = Buffer.from(pg > 1 ? '[]' : fs.readFileSync(process.env.USER_REPOS, 'utf8'));
+    noteApi(u, 'local');
     return finish(200, { 'content-type': 'application/json' }, body, 'stub');
   }
   const h = { ...r.headers() };
@@ -131,14 +144,14 @@ await ctx.route(/^https?:\/\//, async (route) => {
   const noCache = /no-cache|no-store/.test(h['cache-control'] || '') || /no-cache/.test(h.pragma || '');
   const conditional = !!(h['if-none-match'] || h['if-modified-since']);
   const hit = r.method() === 'GET' && !noCache && !conditional ? cache.get(key) : null;
-  if (hit && vnow() - hit.at < hit.maxAge) { stats.fresh++; return finish(hit.status, { ...hit.headers }, hit.body, 'cache'); }
+  if (hit && vnow() - hit.at < hit.maxAge) { stats.fresh++; noteApi(u, 'local'); return finish(hit.status, { ...hit.headers }, hit.body, 'cache'); }
   if (hit && (hit.headers.etag || hit.headers['last-modified'])) {
     if (hit.headers.etag) h['if-none-match'] = hit.headers.etag; else h['if-modified-since'] = hit.headers['last-modified'];
   }
   const local = r.method() === 'GET' ? localFor(u, r.headers()) : null;
   if (local) {
     await new Promise(res => setTimeout(res, isGh ? +(process.env.DELAY_GH || 300) : +(process.env.DELAY_PAGES || 80)));
-    rec.local = true;
+    rec.local = true; noteApi(u, 'local');
     const inm = r.headers()['if-none-match'];
     if (inm && inm === local.headers.etag) { rec.bytes = 0; return finish(304, { ...local.headers }, Buffer.alloc(0), 'net'); }
     if (hit && hit.headers.etag === local.headers.etag) { stats.revalidated++; hit.at = vnow(); rec.bytes = 0; return finish(hit.status, { ...hit.headers }, hit.body, '304'); }
@@ -152,7 +165,7 @@ await ctx.route(/^https?:\/\//, async (route) => {
   const bfile = bm && path.join(process.env.BLOB_CACHE || 'blobcache', bm[1] + '-' + createHash('sha1').update(h.accept || '').digest('hex').slice(0, 8));
   if (bfile && fs.existsSync(bfile + '.body')) {
     const c = JSON.parse(fs.readFileSync(bfile + '.json', 'utf8'));
-    rec.bytes = fs.statSync(bfile + '.body').size; rec.diskBlob = true;
+    rec.bytes = fs.statSync(bfile + '.body').size; rec.diskBlob = true; noteApi(u, 'local');
     await new Promise(res => setTimeout(res, +(process.env.DELAY_GH || 300)));
     stats.network++;
     const body = fs.readFileSync(bfile + '.body');
@@ -161,8 +174,13 @@ await ctx.route(/^https?:\/\//, async (route) => {
     if (r.method() === 'GET' && !noCache) cache.set(key, { status: 200, headers: c, body, at: vnow(), maxAge: /no-cache/.test(c['cache-control'] || '') ? 0 : maxAgeOf(c['cache-control']) });
     return finish(200, { ...c }, body, 'net');
   }
+  if (isGh && guard.tripped) {
+    rec.status = 0; rec.budget = true; rec.end = now(); inflight--; noteApi(u, 'blocked');
+    return route.abort('failed').catch(() => {});
+  }
   try {
     const res = await fetch(u, { method: r.method(), headers: h, body: r.postDataBuffer() || undefined, dispatcher: agent, redirect: 'manual' });
+    if (isGh) { noteApi(u, 'live-proxy'); noteRate(res.headers); guard.note(res.headers); }
     let body = Buffer.from(await res.arrayBuffer());
     rec.bytes = body.length;
     let status = res.status;

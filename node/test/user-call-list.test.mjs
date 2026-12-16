@@ -23,11 +23,12 @@ spec = importlib.util.spec_from_file_location("user_call", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 print(json.dumps([getattr(m, fn)(*a) for fn, a in json.loads(sys.argv[2])]))`;
-const pyMany = (calls) => {
-  const r = spawnSync('python3', ['-B', '-c', HARNESS, SCRIPT, JSON.stringify(calls)], { encoding: 'utf8' });
+const pyAt = (script, calls) => {
+  const r = spawnSync('python3', ['-B', '-c', HARNESS, script, JSON.stringify(calls)], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 };
+const pyMany = (calls) => pyAt(SCRIPT, calls);
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: ENV, encoding: 'utf8' });
 
 const LIST = { title: 'Useful', icon: 'book-open-text', items: [
@@ -47,7 +48,9 @@ const CALL = {
   ],
 };
 
-test('a list call names its entries and gives each before and after', () => {
+// A documentation change is a doc release, held to these limits by
+// doc-release.py's check through this script's entry_errors.
+test('a list release names its entries and gives each before and after', () => {
   const one = { ...CALL, file: 'o/lists:lists/useful.json#fact-strip', edits: [{ from: { text: 'Fact strip' }, to: { text: 'Facts' } }] };
   const rows = [
     ['several entries, each by item', CALL, null],
@@ -62,7 +65,7 @@ test('a list call names its entries and gives each before and after', () => {
     ['a new entry', { ...CALL, new: true }, 'a new entry needs no call'],
     ['a JSON file outside lists/', { ...CALL, file: 'o/lists:data/useful.json' }, 'entries of a list'],
   ];
-  const got = pyMany(rows.map(([, c]) => ['check', [c]]));
+  const got = pyAt(RELEASE_SCRIPT, rows.map(([, c]) => ['check', [c]]));
   rows.forEach(([what, , words], i) => (words === null
     ? assert.deepEqual(got[i], [], what)
     : assert.ok(got[i].some((e) => e.includes(words)), `${what}: ${JSON.stringify(got[i])}`)));
@@ -104,7 +107,7 @@ function project() {
 // A doc release is held with the critic's runs on it, so each draft here carries one passing run.
 const PASS = { verdict: 'pass', trips: [], clear: ['P01'], candidates: [], preexisting: [],
   report: '**Trips** (added or changed text)\nNone.\n\n**Clear**\nP01.\n\n**Candidates**\n- None worth proposing.\n\nVerdict: PASS' };
-const add = (p, call) => spawnSync('python3', ['-B', RELEASE_SCRIPT, 'hold', '--store', path.join(p.store, 'doc-releases')],
+const add = (p, call) => spawnSync('python3', ['-B', RELEASE_SCRIPT, 'hold', '--store', path.join(p.store, 'doc-releases'), '--new-matter', 'Useful sweep', '--matter-why', 'The test holds a list release.'],
   { env: { ...ENV, CLAUDE_PROJECT_DIR: p.dir }, encoding: 'utf8', input: JSON.stringify({ summary: call.brief || call.question, review: { runs: [PASS] }, ...call }) });
 
 test("hold files a list release only when each edit's entry is in the list at the base, as its from reads", () => {
@@ -222,14 +225,14 @@ test("a list call's critic runs: spans are entries, the run reads the entries, a
   assert.match(last.text, /^\*\*Two-way door\*\*\n/);
   assert.equal(last.trips[0].misquoted, undefined, 'the quote is in the entries the run read');
 
-  // Answered: the trip kept, then the call checked as add files it.
+  // Answered: the trip kept, then the draft checked as doc-release.py holds it.
   assert.equal(spawnSync('python3', ['-B', SCRIPT, 'review', draft, '--kept', '1', 'the facts vary by page'], { encoding: 'utf8' }).status, 0);
   const d3 = JSON.parse(readFileSync(draft, 'utf8'));
   const [unread, filed] = pyMany([['unread_edits', [d3]], ['file_edits', [d3]]]);
   assert.deepEqual(unread, [], 'the last run read every edit as filed');
   assert.deepEqual(filed.review.runs[0].edits, [{ item: 'two-way-door', edit: 1 }, { item: 'fact-strip', edit: 2 }]);
   assert.equal(filed.review.runs[0].text, undefined, 'the text the run read is dropped at filing');
-  assert.deepEqual(pyMany([['check', [filed]]])[0], []);
+  assert.deepEqual(pyAt(RELEASE_SCRIPT, [['check', [filed]]])[0], []);
 });
 
 test("a list report's trips grouped under their entry's id take that entry's span", () => {

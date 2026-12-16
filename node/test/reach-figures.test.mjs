@@ -1,4 +1,4 @@
-// kits/reach-figures.js: the Search view's reach figures, as SVG strings.
+// kits/reach-figures.js: the Search dashboard's reach figures, as SVG strings.
 // Pure, so the window here is a stub holding the bundle's esc.
 
 import test from 'node:test';

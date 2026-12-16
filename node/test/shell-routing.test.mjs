@@ -125,7 +125,6 @@ test('every view round-trips: stamped, then parsed back to itself', () => {
 test('the second key rides along, for the views that carry one', () => {
   const cases = [
     ['state', (s) => { s.stateItem = 'sessions'; }, 'item', 'sessions'],
-    ['search', (s) => { s.searchSeed = { q: 'tracker', mode: 'names' }; }, 'sq', 'tracker'],
     ['map', (s) => { s.mapTab = 'showing'; }, 'tab', 'showing'],
     ['branches', (s) => { s.detailSpec = 'mehrlander/web-tools@main'; }, 'item', 'mehrlander/web-tools@main', (r) => r.detailSpec],
     ['branches', (s) => { s.deckSpec = 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'; }, 'branches', 'mehrlander/web-tools@claude/a,mehrlander/home@claude/b'],
@@ -534,25 +533,42 @@ test('the FAB toggle contract is well formed, and its setter is the header sette
   assert.equal(s.headerOn, false, "the toggle's setter did not move the header");
 });
 
-// The repo sidebar's Files row leaves the repo for the central surface, and
-// what it carries is the whole of that hand-off: the repo, and the ref only
-// when it is off the default, since '' means "the default branch" on the other
-// side. A row that dropped the ref would open a listing of main while the
-// shell was browsing a branch, which reads as the branch having no files.
-test('the repo sidebar hands its Files row to the central surface, scoped', () => {
-  const off = makeShell({ browserStore: {
-    repo: 'mehrlander/home', ref: 'claude/topic', defaultRef: 'main', activeFile: null, path: '' } });
-  off.shell.searchRepoFiles();
-  assert.equal(off.shell.view, 'search');
-  assert.equal(off.shell.searchSeed.repo, 'mehrlander/home');
-  assert.equal(off.shell.searchSeed.ref, 'claude/topic');
-  assert.equal(off.shell.searchSeed.mode, 'names');
-  assert.equal(off.shell.searchSeed.q, '', 'no query: the row lists the repo, it does not search it');
+// Search is the floor panel's (inquiry floor-consolidation-i43015, question
+// 2): goSearch hands every caller's request to the panel, a retired lane read
+// as its group, and the floor's search keys ride the address beside any view.
+test('goSearch opens the floor panel on the group a retired lane names, scoped', async () => {
+  const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  const opened = [];
+  shell.floorOpen = async (spec) => { opened.push(spec); };
+  await shell.goSearch({ q: 'tracker', mode: 'contents', repo: 'mehrlander/home', path: 'docs' });
+  await shell.goSearch({ q: 'wayback', mode: 'sessions' });
+  await shell.goSearch({ q: 'plain' });
+  await shell.goSearch({ tab: 'finds', find: 'f1' });
+  assert.equal(JSON.stringify(opened), JSON.stringify([
+    { tab: 'search', search: { q: 'tracker', group: 'files', repo: 'mehrlander/home', ref: '', path: 'docs' } },
+    { tab: 'search', search: { q: 'wayback', group: 'sessions', repo: '', ref: '', path: '' } },
+    { tab: 'search', search: { q: 'plain', group: '', repo: '', ref: '', path: '' } },
+    { tab: 'finds', find: 'f1' },
+  ]));
+});
 
-  const onDefault = makeShell({ browserStore: {
-    repo: 'mehrlander/home', ref: 'main', defaultRef: 'main', activeFile: null, path: '' } });
-  onDefault.shell.searchRepoFiles();
-  assert.equal(onDefault.shell.searchSeed.ref, '', 'the default branch rides as the empty ref, not by name');
+test('the floor\'s search keys round-trip beside a view, and a retired Search view address lands on them', () => {
+  const { shell } = makeShell({ browserStore: { repo: 'mehrlander/home', ref: '', defaultRef: 'main', activeFile: null, path: '' } });
+  shell.view = 'map'; shell.mapTab = 'showing';
+  shell.floorSpec = { tab: 'search', session: '', search: { q: 'tracker', group: 'files', repo: 'me/a', ref: '', path: 'docs' } };
+  const qs = shell.deepLinkParams(new URLSearchParams()).toString();
+  assert.match(qs, /view=map&tab=showing&floor=search&floor\.q=tracker&floor\.repo=me%2Fa&floor\.path=docs$/);
+  const { shell: reopened } = makeShell({ search: '?' + qs, browserStore: { repo: '' } });
+  assert.equal(JSON.stringify(reopened.floorSpec.search), JSON.stringify({ q: 'tracker', group: 'files', repo: 'me/a', ref: '', path: 'docs' }));
+  const { shell: old } = makeShell({ search: '?view=search&sq=tracker&smode=chats', browserStore: { repo: '' } });
+  assert.equal(old.floorSpec.tab, 'search');
+  assert.equal(old.floorSpec.search.group, 'chats');
+  assert.equal(old.parseUrl(), null, 'a search with no file or session opens no view of its own');
+  const { shell: finds } = makeShell({ search: '?view=search&tab=finds&find=f9', browserStore: { repo: '' } });
+  assert.equal(JSON.stringify(finds.floorSpec), JSON.stringify({ tab: 'finds', session: '', find: 'f9' }));
+  const { shell: file } = makeShell({ search: '?view=search&sq=x&sfile=me/a@dev:docs/x.md', browserStore: { repo: '' } });
+  const u = file.parseUrl();
+  assert.equal(u.repo, 'me/a'); assert.equal(u.ref, 'dev'); assert.equal(u.file, 'docs/x.md');
 });
 
 // ?view=files carries a scope of its own: the folder the tree opens on.
@@ -578,6 +594,19 @@ test('opening a file routes to the Files view, scoped to its folder', () => {
   assert.match(qs, /file=docs%2Fenvelopes%2Fsurface\.md/); assert.match(qs, /ref=claude%2Ftopic/);
   s.openFolder('lib/kits/');
   assert.equal(s.view, 'files'); assert.equal(s.filesPath, 'lib/kits'); assert.equal(s.filesFile, '');
+});
+
+// A folder opens on the floor panel's Files page where the launcher is up
+// (inquiry floor-consolidation-i43015, question 1), the view left as it was.
+test('opening a folder lists it on the floor panel\'s Files page when the panel is there', () => {
+  const { shell: s } = makeShell({ browserStore: {
+    repo: 'mehrlander/home', ref: 'claude/topic', defaultRef: 'main', path: '' } });
+  const asked = [];
+  s._fabData = () => ({ floorFilesOpen: (spec) => { asked.push(spec); } });
+  const was = s.view;
+  s.openFolder('/lib/kits/');
+  assert.deepEqual(asked, [{ repo: 'mehrlander/home', ref: 'claude/topic', path: 'lib/kits' }]);
+  assert.equal(s.view, was, 'the page in view stays');
 });
 
 // The browsed ref is repo-scoped state, not a view's. It rode the Files view's
@@ -734,6 +763,7 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
     ['?view=waiting&tab=docs', 'held', {}],
     ['?view=map&tab=docs&doc=docs/APP.md', 'documents', { docsCall: 'doc:mehrlander/web-tools:docs/APP.md' }],
     ['?view=docs&tab=documents', 'documents', {}],
+    ['?view=context&tab=documents&item=d0c5e001-readme', 'documents', { docsCall: 'd0c5e001-readme' }],
   ];
   for (const [search, tab, fields] of cases) {
     const { shell: s } = makeShell({ search });
@@ -745,7 +775,7 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
     assert.equal(s.docsPicks.held, tab === 'documents' ? 'all' : '', search + ' picks Held, or every document for Documents');
     for (const [k, v] of Object.entries(fields)) assert.equal(s[k], v, search + ' keeps ' + k);
     const p = s.deepLinkParams(new URLSearchParams());
-    assert.equal(p.get('view'), 'docs', search + ' leaves as the Docs view');
+    assert.equal(p.get('view'), 'context', search + ' leaves as the Context view (?view=context since 2026-12-14)');
     assert.equal(p.has('tab'), false, search + ' leaves without a tab');
     if (tab === 'documents') assert.equal(p.get('held'), 'all', 'every document rides along as &held=all');
     if (fields.docsCall) assert.equal(p.get('item'), fields.docsCall, 'the marked document rides along as the item');
@@ -760,9 +790,8 @@ test('the old documentation addresses land in the Docs view, keeping their keys'
   s.syncUrl = () => {};
   await s.routeFromUrl(s.parseUrl());
   assert.equal(s.waitingTab, 'decision', 'a bare Calls address opens Decisions');
-  s.userCallIndex = { 'd0c5e001-readme': { id: 'd0c5e001-readme', kind: 'documentation' } };
-  s.goWaiting('d0c5e001-readme');
-  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', '', 'd0c5e001-readme'], 'a documentation call opens in Docs');
+  s.goWaiting('d0c5e001-readme', 'docs');
+  assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', '', 'd0c5e001-readme'], "Calls' old Docs tab opens in Docs");
   s.goMapItem('docs', 'docs/loader.md');
   assert.deepEqual([s.view, s.docsPicks.held, s.docsCall], ['docs', 'all', 'doc:mehrlander/web-tools:docs/loader.md'], 'a document\'s entry opens it among every document');
 });
@@ -793,7 +822,7 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     assert.deepEqual([s.view, s.docsTab, s.docsSectionSeen], ['docs', tab, true], search + ' opens the section');
     for (const [k, v] of Object.entries(keys)) assert.equal(s.mapCtx[k], v, search + ' keeps &' + k + '=');
     const p = s.deepLinkParams(new URLSearchParams());
-    assert.equal(p.get('view'), 'docs', search + ' leaves as the Docs view');
+    assert.equal(p.get('view'), 'context', search + ' leaves as the Context view (?view=context since 2026-12-14)');
     assert.equal(p.get('tab'), tab, search + ' leaves naming its section');
     for (const [k, v] of Object.entries(keys)) assert.equal(p.get(k), v, search + ' leaves with &' + k + '=');
     for (const k of ['held', 'item', 'group', 'session']) assert.equal(p.has(k), false, search + ' stamps nothing of the list\'s (&' + k + '=)');

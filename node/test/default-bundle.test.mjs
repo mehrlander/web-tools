@@ -52,7 +52,7 @@ test('every hook a part names is a plugin hook file', () => {
 
 test('the shell routes Default as a Docs tab of its own, and the Skills card points to it', () => {
   const shell = read('app/index.html');
-  assert.match(shell, /const DOCS_OWN = \['default'\];/);
+  assert.match(shell, /const DOCS_OWN = \['default', 'sources', 'invocations'\];/);
   assert.match(shell, /x-data="defaultBundle\(\)"/);
   assert.match(read('lib/alpineComponents/map.js'), /s\.name === 'default' \? '\?view=docs&tab=default'/);
   assert.match(read('lib/alpineComponents/docs-held.js'), /DefaultBundle\?\.isOriginal\(r\.repo, r\.path\)/);

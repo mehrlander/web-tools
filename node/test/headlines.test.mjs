@@ -193,6 +193,10 @@ test('the New page lists the pages the search\'s merged pull requests changed, c
   try {
     d._savedToken = () => 'tok';
     stubMerged(d);
+    // The fixtures carry fixed merge dates from 2026-12-01 on, and the search
+    // keeps what merged in the last MERGED_DAYS days, so the window reaches
+    // back to the oldest fixture from whatever day the test runs.
+    d.MERGED_DAYS = Math.ceil((Date.now() - Date.parse('2026-12-01T00:00:00Z')) / 86400000) + 1;
     d.openFloor('new'); await tick(3);
     await d.loadPages(true); await tick(3);
     assert.equal(searched.length, 2, 'one search per repo the activity cache covers');
@@ -439,7 +443,8 @@ test('document rows retain held and read-only Docs routing after the floor Calls
   };
   G.FRESH = { cache: 'no-store' };
   window.GH = G;
-  window.UserCalls = { list: async () => [
+  // Held documents come from the doc-release store (kits/doc-releases.js).
+  window.DocReleases = { list: async () => [
     { id: '8263d4f0-fab-new-page-search', kind: 'documentation', open: true, file: 'mehrlander/web-tools@docs/docs:docs/fab.md' },
     { id: 'old-closed', kind: 'documentation', open: false, file: 'mehrlander/web-tools@docs/docs:docs/APP.md',
       closed: { at: new Date(Date.now() - 2 * 86400000).toISOString(), answer: 'Applied' }, question: 'APP?', session: 's1' },
@@ -459,15 +464,15 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     const plan = (repo, path, branch = 'main') => d._planOf({ key: 'k', repo, branch, path });
     const held = await plan('mehrlander/web-tools', 'docs/fab.md', 'docs/docs');
     assert.equal(held.open, 'docs');
-    assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its call');
+    assert.equal(held.item, '8263d4f0-fab-new-page-search', 'a held document opens at its release');
     assert.match(held.where, /held reader/);
     const listed = await plan('mehrlander/web-tools', 'docs/APP.md');
-    assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed call or another kind does not hold it');
+    assert.equal(listed.item, 'doc:mehrlander/web-tools:docs/APP.md', 'a closed release or another kind does not hold it');
     assert.equal(listed.where, 'the Docs view, read only');
     assert.equal((await plan('mehrlander/budget-drs', 'docs/plan.md')).item, 'doc:mehrlander/budget-drs:docs/plan.md', 'another repo by the document index');
     const branch = await plan('mehrlander/web-tools', 'docs/APP.md', 'claude/x');
     assert.equal(branch.open, 'file', 'an unheld document on an open branch shows the branch\'s change, in the file view');
-    assert.equal(branch.where, "the app's file view at claude/x");
+    assert.equal(branch.where, "the app's file view at claude/x, as preview", 'the file view names the kind\'s resting view (FLOOR_HOMES)');
     assert.equal((await plan('mehrlander/web-tools', 'notes/scratch.md')).open, 'file', 'a document the list lacks falls to the file view');
     assert.equal((await plan('mehrlander/web-tools', 'data/b.csv')).open, 'file', 'a data file is not a document');
     // The New list's shared document routing still opens the held reader,
@@ -485,5 +490,5 @@ test('document rows retain held and read-only Docs routing after the floor Calls
     // New lists no documents: a merged PR's documents make no targets.
     const targets = d._mergedTargets('mehrlander/web-tools', ['docs/APP.md', 'notes/scratch.md', 'pages/branch.html'], { routes: [] }, window.RecentRenders);
     assert.deepEqual([...targets.map(t => t.kind + ':' + t.path)], ['page:pages/branch.html']);
-  } finally { host.remove(); delete window.__app; delete window.UserCalls; window.history.pushState = push; }
+  } finally { host.remove(); delete window.__app; delete window.DocReleases; window.history.pushState = push; }
 });

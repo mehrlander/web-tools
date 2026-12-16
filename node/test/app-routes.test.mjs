@@ -250,7 +250,11 @@ test('the two sub-tab encodings, counted', () => {
   // 13 to 11 on 2026-12-09 (owner): Compactions (?view=compactions) became a
   // tab of Sessions and Local work (?view=local) split into a Sessions tab and
   // the Map's Checkouts tab; both old addresses redirect (parseUrl).
-  assert.equal(flattened, 11, 'sub-tabs addressed as their own ?view= key');
+  //
+  // 11 to 10 on 2026-12-15 (owner): Traffic (?view=traffic) left Activity for
+  // the floor panel's Traffic page; the old address opens State with the
+  // floor up on Traffic (parseUrl, floorSpecOf).
+  assert.equal(flattened, 10, 'sub-tabs addressed as their own ?view= key');
   // 13 to 14 on 2026-08-29: the Map view gained an Aims tab. 14 to 15 on
   // 2026-09-05: it gained a Kits tab. 15 to 16 on 2026-09-08: it gained a Views
   // tab, which is the Routes pane arriving from Activity. 16 to 17 on
@@ -335,7 +339,16 @@ test('the two sub-tab encodings, counted', () => {
   // default skill as one bundle.
   // 74 to 75 on 2026-12-14: Map › Browser › Code, the browser code as
   // families (inquiry code-map in web-tools-private).
-  assert.equal(params, 75, 'sub-tabs addressed as ?view=<parent>&tab=');
+  // 75 to 77 on 2026-12-14: the Docs view, renamed Context, took Sources
+  // (docs/context-sources.csv) and Invocations (the registry's
+  // lists/invocations.json).
+  // 77 to 78 on 2026-12-14: the Map's Overview took Repos, every estate
+  // repository beside a radial map of one's folders.
+  // 78 to 79 on 2026-12-15: Map › Harness › Records, the session-record
+  // crosswalk from web-tools-private.
+  // 79 to 80 on 2026-12-15: Map › Browser › Anatomy, each floor panel tab's
+  // parts, fields and bindings (inquiry ui-anatomy-25hs9f).
+  assert.equal(params, 80, 'sub-tabs addressed as ?view=<parent>&tab=');
 });
 
 // The Map's row is a copy of the shell's address list, and it is a copy that
