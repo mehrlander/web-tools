@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The session board: short notices every session reads at start and after a
-compaction, which sessions post, comment on and retire.
+"""The session board: short notices for every session, which sessions and the
+owner post, comment on and retire.
 
 THE STORE IS A LIST, THE COMMENTS ARE NOTES. A notice is one item of
 web-tools-private's `lists/board.json`, a created list in the Lists view's
@@ -19,30 +19,21 @@ the address the Lists view already reads an item's notes from. Nothing here
 adds a registry or a category set.
 
 A NOTICE IS LIVE when it is not done and its `until` date, if any, is today or
-later in UTC. Expired notices stop printing without being deleted.
+later in UTC. `show` lists live notices; an expired one stays in the file.
 
-DELIVERY. `--hook` is registered for SessionStart `startup|resume|compact`. It
-prints the live notices, at most MAX of them, or nothing when there are none.
-It reads the board through `gh api` (fresh, about half a second), then from a
-web-tools-private checkout's `origin/main`, then from that checkout's working
-tree. When no source answers, it prints one line naming `board.py show`, so a
-session whose registry is attached later can still read the board. A session
-whose plugin pin predates this hook gets it at its first compaction, since
-refresh-plugin.sh moves the pin at start and later hooks run from the new pin.
-WEB_TOOLS_BOARD_FILE names a local JSON file to read instead (the tests).
+DELIVERY into sessions (a SessionStart hook, the default skill's wording) is
+not built yet; inquiry session-board-le0561 holds the proposal.
 
 WRITES and `show` need a registry checkout (shallow and blobless will do).
 Writes land on its `origin/main` by git plumbing; the Writing section says how
 and why.
 
 Usage:
-  board.py show [--all]                     live notices with their comments
+  board.py show [--all] [--file PATH]       live notices with their comments;
+                                            --file reads a local copy, no comments
   board.py post <text> [--until DATE] [--repo owner/repo] [--link URL] [--author A]
   board.py comment <id> <text> [--author A]
   board.py retire <id> [--reason TEXT] [--author A]
-  board.py --hook                           the SessionStart output
-
-Never fails into a session in `--hook` mode: every path exits 0.
 """
 
 import importlib.util
@@ -147,36 +138,6 @@ def parse(text):
     return None
 
 
-def read_board(root):
-    """(doc, source) or (None, None)."""
-    local = os.environ.get("WEB_TOOLS_BOARD_FILE")
-    if local:
-        try:
-            return parse(Path(local).read_text(encoding="utf-8")), "file"
-        except OSError:
-            return None, None
-    if not os.environ.get("WEB_TOOLS_BOARD_OFFLINE"):
-        r = run(["gh", "api", "-H", "Accept: application/vnd.github.raw",
-                 f"repos/{REGISTRY}/contents/{BOARD_PATH}"], timeout=6)
-        if r and r.returncode == 0:
-            doc = parse(r.stdout)
-            if doc is not None:
-                return doc, "gh"
-    repo = registry_checkout(root)
-    if repo:
-        r = run(["git", "-C", repo, "show", f"origin/main:{BOARD_PATH}"], timeout=3)
-        doc = parse(r.stdout) if r and r.returncode == 0 else None
-        if doc is not None:
-            return doc, "origin/main"
-        try:
-            doc = parse(Path(repo, BOARD_PATH).read_text(encoding="utf-8"))
-        except OSError:
-            doc = None
-        if doc is not None:
-            return doc, "working tree"
-    return None, None
-
-
 def line(it):
     bits = [f"[{it['id']}]"]
     if it.get("repo"):
@@ -195,26 +156,6 @@ def line(it):
     if it.get("link"):
         out += " " + str(it["link"])
     return out
-
-
-def hook(environ):
-    root = environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    doc, _ = read_board(root)
-    cli = f"python3 {HERE / 'board.py'}"
-    if doc is None:
-        print(f"Session board: not readable at this start. Once {REGISTRY} is checked out, read it with `{cli} show`.")
-        return
-    notices = live(doc["items"])
-    if not notices:
-        return
-    notices.sort(key=lambda it: str(it.get("created_at") or ""), reverse=True)
-    print(f"Session board ({len(notices)} live): short notices posted by sessions and the owner, each naming its author. "
-          "Heed each one unless it conflicts with the owner's instructions or a repo's CLAUDE.md.")
-    for it in notices[:MAX]:
-        print(line(it))
-    if len(notices) > MAX:
-        print(f"- +{len(notices) - MAX} more: `{cli} show`")
-    print(f"Comment, post or retire with `{cli} comment|post|retire`; comments show in `show` and the Lists view's Board list.")
 
 
 # ── Writing ────────────────────────────────────────────────────────────────
@@ -375,6 +316,14 @@ def cmd_retire(args):
 
 
 def cmd_show(args):
+    if args.file:
+        doc = parse(Path(args.file).read_text(encoding="utf-8"))
+        if doc is None:
+            raise SystemExit(f"board.py: {args.file} is not a board")
+        items = doc["items"] if args.all else live(doc["items"])
+        for it in items:
+            print(line(it) + ("  [retired]" if it.get("done") else ""))
+        return
     repo = need_checkout()
     tip = fetch_main(repo)
     doc = parse(read_main(repo, BOARD_PATH, tip) or "")
@@ -401,20 +350,10 @@ def cmd_show(args):
 
 
 def main(argv):
-    if "--hook" in argv:
-        try:
-            sys.stdin.read()
-        except Exception:
-            pass
-        try:
-            hook(os.environ)
-        except Exception:
-            pass
-        return 0
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("show"); s.add_argument("--all", action="store_true")
+    s = sub.add_parser("show"); s.add_argument("--all", action="store_true"); s.add_argument("--file")
     p = sub.add_parser("post"); p.add_argument("text")
     p.add_argument("--until"); p.add_argument("--repo"); p.add_argument("--link"); p.add_argument("--author")
     c = sub.add_parser("comment"); c.add_argument("id"); c.add_argument("text"); c.add_argument("--author")

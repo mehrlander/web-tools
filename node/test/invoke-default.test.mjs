@@ -162,7 +162,7 @@ test('the plugin registers it as its OWN SessionStart entries, not inside the di
   assert.deepEqual(parts.map(e => e.hooks[0].command.match(/--part (\d+)$/)[1]), ['1', '2', '3'],
     'one entry per part, numbered from 1, matching PARTS in the script');
   for (const e of parts) assert.equal(e.matcher, 'compact', 'the parts fire only after a compaction');
-  const again = entries.filter(e => e.hooks.some(h => /topic-context\.py|inquiry-pending\.py|board\.py/.test(h.command)));
+  const again = entries.filter(e => e.hooks.some(h => /topic-context\.py|inquiry-pending\.py/.test(h.command)));
   for (const e of entries.filter(e => !mine.includes(e) && !again.includes(e))) assert.equal(e.matcher, 'startup|resume', 'the other session-start hooks fire on the same two events');
 });
 

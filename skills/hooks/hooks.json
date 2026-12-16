@@ -113,16 +113,6 @@
         ]
       },
       {
-        "matcher": "startup|resume|compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/board.py\" --hook",
-            "timeout": 10
-          }
-        ]
-      },
-      {
         "matcher": "startup|resume",
         "hooks": [
           {

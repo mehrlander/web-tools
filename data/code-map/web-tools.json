@@ -7240,15 +7240,6 @@
    "invocation": "hook:PreToolUse"
   },
   {
-   "path": "skills/hooks/board.py",
-   "layer": "script",
-   "family": "scripts:skills/hooks",
-   "lines": 429,
-   "bytes": 16506,
-   "tests": 5,
-   "invocation": "hook:SessionStart"
-  },
-  {
    "path": "skills/hooks/check-edit-policy.py",
    "layer": "script",
    "family": "scripts:skills/hooks",
@@ -9108,7 +9099,6 @@
    "files": [
     "skills/hooks/account-skills.py",
     "skills/hooks/ask-question-guard.sh",
-    "skills/hooks/board.py",
     "skills/hooks/check-edit-policy.py",
     "skills/hooks/check-in.py",
     "skills/hooks/commit-consent.py",
