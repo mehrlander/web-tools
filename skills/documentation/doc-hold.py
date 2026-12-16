@@ -23,6 +23,7 @@ shared id); new holds are written to the folder .web-tools.json declares
     doc-hold.py closure <id_or_draft> <matter> [--json] [--store D]
     doc-hold.py patch <id> [--store D]
     doc-hold.py stats <id_or_draft> [--doc FILE] [--json] [--store D]
+    doc-hold.py check [ID ...] [--repos DIR] [--json] [--store D]
 """
 import importlib.util
 import io
@@ -696,6 +697,10 @@ def cmd_hold(argv, store_dir):
         r["about"] = about.strip()
     if not (r.get("review") or {}).get("runs"):
         sys.exit("doc-hold: run peeves-critic and record review DRAFT FILE REPORT before holding")
+    last = r["review"]["runs"][-1]
+    if last.get("verdict") == "fail" and not str(last.get("note") or "").strip():
+        sys.exit("doc-hold: the latest peeves-critic run failed. Fix the trips and record a passing run, "
+                 "or say why the release stands as it is with review DRAFT --note TEXT")
     unread = UC.unread_edits(r)
     if unread:
         sys.exit(f"doc-hold: critic last run did not read edit(s) {', '.join(map(str, unread))}")
@@ -1085,6 +1090,110 @@ def cmd_stats(argv, store_dir):
     print("\n".join(stats_lines(st)))
 
 
+HEADING = re.compile(r"^(#{1,6} .+|\*\*[^*\n]{2,60}\.\*\*)", re.M)
+
+
+def find_checkout(slug, roots):
+    """A local checkout whose origin is `slug`, searched one and two levels
+    under each root; None when there is none."""
+    name = slug.split("/")[-1]
+    for root in roots:
+        for d in (Path(root) / name, Path(root) / slug.split("/")[0] / name):
+            if (d / ".git").exists():
+                url = git(d, "remote", "get-url", "origin", check=False).stdout.decode().strip()
+                if url.rstrip("/").removesuffix(".git").lower().endswith(slug.lower()):
+                    return d
+    return None
+
+
+def release_findings(r, main_text, store_cover=None):
+    """What a reviewer should know about a held release before reading it:
+    its critic verdict, matter coverage, whether it still applies to main,
+    and whether it removes headings or much of the document. `main_text` is
+    the document on main, None when unread, or "" when absent."""
+    out = []
+    runs = (r.get("review") or {}).get("runs") or []
+    v = runs[-1].get("verdict") if runs else None
+    if not runs:
+        out.append("critic: no run recorded")
+    elif v != "pass":
+        out.append(f"critic: the latest of {len(runs)} runs is {v}" + (" (with a note)" if runs[-1].get("note") else ""))
+    edits = r.get("edits") or []
+    covered = {c.get("edit") for m in r.get("matters") or [] for c in m.get("covers") or []}
+    covered |= set(store_cover or ())
+    if not r.get("matters") and not store_cover:
+        out.append("matter: none named")
+    elif edits and covered and not all(k in covered for k in range(1, len(edits) + 1)):
+        out.append("matter: edits " + ", ".join(str(k) for k in range(1, len(edits) + 1) if k not in covered) + " under none")
+    if main_text is None:
+        out.append("main: no local checkout to compare")
+    elif r.get("new"):
+        if main_text:
+            out.append("main: the new document already exists there")
+    elif not main_text:
+        out.append("main: the document is gone")
+    else:
+        gone = [k for k, e in enumerate(edits, 1) if (e.get("from") or "") not in main_text]
+        if gone:
+            out.append("main: edits " + ", ".join(map(str, gone)) + " no longer match the text")
+    lost = []
+    for e in edits:
+        to = e.get("to") or ""
+        lost += [h for h in HEADING.findall(e.get("from") or "") if h not in to]
+    if lost:
+        out.append(f"scope: changes or removes {len(lost)} heading(s): " + "; ".join(h.strip()[:40] for h in lost[:6])
+                   + (" …" if len(lost) > 6 else ""))
+    st = release_stats(r, main_text if main_text and not r.get("new") else None)
+    if st["net"] < 0 and (st["net"] <= -100 or ("before" in st and st["before"] and -st["net"] / st["before"] >= 0.15)):
+        out.append(f"scope: removes {-st['net']} words net" + (f" of {st['before']}" if st.get("before") else ""))
+    return out
+
+
+def cmd_check(argv, store_dir):
+    """Flag held releases a reviewer should look at first: a failing critic,
+    an edit under no matter, text main no longer has, removed headings, a
+    large net cut. Reads each document from a local checkout's origin/main."""
+    as_json = "--json" in argv
+    argv = [a for a in argv if a != "--json"]
+    argv, repos = UC.flag(argv, "--repos")
+    store = HoldStore(store_dir)
+    ids = argv[2:]
+    roots = [repos] if repos else [Path(store.repo).resolve().parent, Path.cwd().parent]
+    cover = {}
+    for m in store.matters().values():
+        for rel in m.get("releases") or []:
+            got = cover.setdefault(rel.get("id"), set())
+            got |= set(rel["edits"]) if "edits" in rel else {0}
+    rows = []
+    for rid, raw in sorted(store.releases("").items()):
+        try:
+            r = json.loads(raw)
+        except ValueError:
+            continue
+        if (ids and rid not in ids) or (not ids and r.get("status") != "held"):
+            continue
+        t = target_key(r)
+        main_text = None
+        d = find_checkout(t[0], roots) if t else None
+        if d:
+            ref = resolve_ref(str(d), "main")
+            got = git(d, "show", f"{ref}:{t[2]}", check=False)
+            main_text = got.stdout.decode("utf-8", "replace") if got.returncode == 0 else ""
+        sc = cover.get(rid)
+        if sc and 0 in sc:
+            sc = set(range(0, len(r.get("edits") or []) + 1))
+        rows.append({"id": rid, "file": r.get("file"), "findings": release_findings(r, main_text, sc)})
+    if as_json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return
+    flagged = [x for x in rows if x["findings"]]
+    for x in flagged:
+        print(f"{x['id']}  ({x['file']})")
+        for f in x["findings"]:
+            print(f"    {f}")
+    print(f"{len(flagged)} of {len(rows)} held release(s) flagged")
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -1092,7 +1201,7 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
@@ -1117,6 +1226,8 @@ def main(argv):
         return cmd_matters(argv, store_dir)
     if cmd == "stats":
         return cmd_stats(argv, store_dir)
+    if cmd == "check":
+        return cmd_check(argv, store_dir)
 
 
 if __name__ == "__main__":

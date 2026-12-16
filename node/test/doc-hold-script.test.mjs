@@ -352,3 +352,39 @@ test('stats counts words removed, added and net per edit, by matter, with the do
     rmSync(box, { recursive: true, force: true });
   }
 });
+
+test('check flags a failing critic, an edit under no matter, stale text and removed headings; hold refuses a failing run without a note', () => {
+  const { box, store, storeDir, repo, run } = sandbox();
+  try {
+    const held = (id, extra) => ({
+      schema: 'doc-release/1', id, status: 'held', session: id.slice(0, 8), slug: id.slice(9),
+      file: 'acme/widget:docs/guide.md', summary: 's', created: '2026-12-16T00:00:00+00:00',
+      review: { runs: [{ verdict: 'pass', trips: [] }] }, ...extra,
+    });
+    writeFileSync(join(storeDir, 'aaaa0000-clean.json'), JSON.stringify(held('aaaa0000-clean', {
+      edits: [{ from: 'First sentence.', to: 'First line.' }], matters: [{ id: 'm-x', covers: [{ edit: 1 }] }],
+    })));
+    writeFileSync(join(storeDir, 'bbbb0000-shaky.json'), JSON.stringify(held('bbbb0000-shaky', {
+      edits: [{ from: '# Guide\n\nFirst sentence.', to: 'First.' }, { from: 'Gone sentence.', to: 'New.' }],
+      review: { runs: [{ verdict: 'fail', trips: [] }] },
+    })));
+    git(store, 'add', '-A'); git(store, 'commit', '-qm', 'holds'); git(store, 'push', '-q', 'origin', 'main');
+    const r = run(repo, ['check', '--store', storeDir, '--repos', join(box, 'acme', '..'), '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    const rows = Object.fromEntries(JSON.parse(r.stdout).map(x => [x.id, x.findings]));
+    assert.deepEqual(rows['aaaa0000-clean'], []);
+    const f = rows['bbbb0000-shaky'].join('\n');
+    assert.match(f, /critic: the latest of 1 runs is fail/);
+    assert.match(f, /matter: none named/);
+    assert.match(f, /main: edits 2 no longer match the text/);
+    assert.match(f, /heading\(s\): # Guide/);
+    const draft = join(box, 'fail-draft.json');
+    writeFileSync(draft, JSON.stringify({ ...held('cccc0000-fail', { edits: [{ from: 'Second sentence.', to: 'Second.' }] }),
+      status: undefined, review: { runs: [{ verdict: 'fail', trips: [] }] } }));
+    const h = run(repo, ['hold', draft, '--store', storeDir, '--new-matter', 'T', '--matter-why', 'W']);
+    assert.notEqual(h.status, 0);
+    assert.match(h.stderr, /latest peeves-critic run failed/);
+  } finally {
+    rmSync(box, { recursive: true, force: true });
+  }
+});
