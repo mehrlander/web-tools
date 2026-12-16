@@ -351,10 +351,10 @@
     const hash=folderRoute(path,root,filter);
     history.pushState({localFiles:true,filesBack:location.hash},'',hash);route();
   }
-  function openFile(path){
+  function openFile(path,replace=false){
     if(!path||!validPath(path))return;
     const params=new URLSearchParams({view:'files',root:selectedRoot});params.set('file',path);
-    history.pushState({localFiles:true,filesBack:location.hash},'','#'+params);route();
+    history[replace?'replaceState':'pushState'](replace?history.state:{localFiles:true,filesBack:location.hash},'','#'+params);route();
   }
   function rememberLocation(verified=false){
     if(!active||!locationRoots.includes(selectedRoot))return;
@@ -441,5 +441,5 @@
     const trackedPath=!path||!localOnly&&comparison.ahead===0&&checkout.changed===0&&checkout.branch===ref&&window.NowLocalFiles.gitState?.(selected)==='tracked';
     return {repo:new URL(url).pathname.slice(1),ref,path:trackedPath?path:null};
   }
-  window.NowRepositories={syncStrip,syncSignal,connection,comparison,branchControl,tools,rootTools,positionPanels,context,rememberLocation,clearLocations,fileLayout,version:()=>JSON.stringify([popup,sending,message,data,apiConnected(),progress,popup?.type==='sync'&&progress?.active?elapsed(progress.active.startedAt):null,popup?.type==='sync'&&progress?.scanning?elapsed(progress.scanStartedAt):null]),setActive:value=>{const prior=active;if(prior!==value)suspendProgress();if(prior&&!value)positions.set(routeKey(),scrollPosition());active=value;clearTimeout(timer);clearTimeout(staleTimer);if(active){route(!prior);poll();}else {popup=null;window.TitleTip?.close();window.NowLocalFiles.stop();window.NowLocalFiles.header(false,false);}}};
+  window.NowRepositories={back,selectFile:path=>openFile(path,true),syncStrip,syncSignal,connection,comparison,branchControl,tools,rootTools,positionPanels,context,rememberLocation,clearLocations,fileLayout,version:()=>JSON.stringify([popup,sending,message,data,apiConnected(),progress,popup?.type==='sync'&&progress?.active?elapsed(progress.active.startedAt):null,popup?.type==='sync'&&progress?.scanning?elapsed(progress.scanStartedAt):null]),setActive:value=>{const prior=active;if(prior!==value)suspendProgress();if(prior&&!value)positions.set(routeKey(),scrollPosition());active=value;clearTimeout(timer);clearTimeout(staleTimer);if(active){route(!prior);poll();}else {popup=null;window.TitleTip?.close();window.NowLocalFiles.stop();window.NowLocalFiles.header(false,false);}}};
 })();

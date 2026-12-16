@@ -414,12 +414,6 @@ harness-limits,retired,recorded,,counted,column,yes,,,value,the date the limit w
 harness-limits,basis,recorded,,counted,column,yes,observed;documented,,label,"how the limit is known: measured in a session, or stated by the platform documentation"
 harness-limits,evidence,recorded,,value,column,yes,,,locator,where the observation is recorded
 harness-limits,prose,recorded,,counted,column,yes,,,locator,"the document that keeps the reasoning, workaround or incident a row cannot hold"
-new-material,merged,recorded,,value,column,yes,,,value,"the date the pull request merged, YYYY-MM-DD, from GitHub"
-new-material,line,recorded,,value,column,yes,,,value,"the pull request guide's ""What this PR does"" sentence, copied at merge; the same on every row of one pull request"
-new-material,inquiry,recorded,,counted,column,yes,,,label,the id of the inquiry record in web-tools-private inquiries/ the change answers; blank where none does
-new-material,look,recorded,,counted,column,yes,,,locator,"a look link to the unit in the app, where one was made; blank otherwise"
-new-material,session,recorded,,value,column,yes,,,label,the Claude Code session id of the pull request's newest Claude-Session trailer
-new-material,confirmed,recorded,,value,column,yes,,,label,the id of the session that kept the row after reading the derived candidates
 hop-addresses,address,recorded,,value,column,yes,,,locator,"a representative address of the shape, relative to the site root: path, query and fragment as handed over, with fixture values that resolve from this checkout and a web-tools-private checkout beside it"
 hop-addresses,provenance,recorded,,value,column,yes,,,value,"what hands the address over: its glyph, the caption or skill that writes it, and whether it is still written or only still lands"
 hop-addresses,redirect,recorded,,value,column,yes,,,label,"when the page leaves its own address: none, never; load, before drawing, from the address alone; data, after reading data the address names; close, only when the reader closes the page's deck"
@@ -436,3 +430,15 @@ figures,interactive,recorded,,value,column,yes,yes;no,,label,"yes where a tap or
 apps,name,recorded,,value,column,yes,,,value,"the app's name, as the switcher's row shows it"
 apps,mark,recorded,,value,column,yes,,,locator,"the app's mark, an SVG path in this repository, which the switcher draws from the deployed site"
 apps,address,recorded,,value,column,yes,,,locator,"the absolute address of the app's home, which the switcher's row opens"
+floor-anatomy,label,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the tab's name on the floor panel's strip, from FLOOR_VIEWS"
+floor-anatomy,template,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the constant in lib/alpineComponents/fab.js that holds the tab's markup, or inline where the page holds it directly"
+floor-anatomy,pattern,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook Body pattern the tab's template is closest to
+floor-anatomy,departs,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,how the tab departs from its Body pattern; blank where it does not
+floor-anatomy,loaders,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,"the component methods in fab.js that read the tab's data, `;`-joined"
+floor-anatomy,kind,computed,node/build/floor-anatomy.mjs,value,column,yes,file;endpoint;browser;derived,,label,"what the field's binding is: a file in a repository, a GitHub endpoint, what the browser holds, or another field it is derived from"
+floor-anatomy,from,computed,node/build/floor-anatomy.mjs,value,column,yes,,,locator,"the binding's source: repo:path for a file, the method and path for an endpoint, what the browser holds, or the field a derived value is computed from"
+floor-anatomy,key,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,the JSON key path read within a file source; blank where the field reads the whole source or is derived
+floor-anatomy,note,computed,node/build/floor-anatomy.mjs,counted,column,yes,,,value,"a remark the declaration makes on the field, such as a source not written yet; blank where none"
+floor-anatomy,tab,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,"the floor tab's key in FLOOR_VIEWS, which openFloor takes"
+floor-anatomy,part,computed,node/build/floor-anatomy.mjs,value,column,yes,,,label,the UI codebook part that shows the field (data/ui-units/parts.csv names)
+floor-anatomy,field,computed,node/build/floor-anatomy.mjs,value,column,yes,,,value,one value the reader sees in the part

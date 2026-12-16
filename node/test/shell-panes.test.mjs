@@ -28,7 +28,7 @@ const estateSrc = readFileSync(
 
 // The estate's sub-views share one container, so they all name it; every other
 // stop names itself.
-const ESTATE_VIEWS = ['branches', 'activity', 'lists', 'repos', 'stage'];
+const ESTATE_VIEWS = ['branches', 'activity', 'lists', 'stage'];
 
 // Literal attributes only: the pager's own lookup builds the selector from a
 // template, and matching that string back would be circular.
@@ -144,15 +144,18 @@ test('the Activity nav and the signed-in front door both open Sessions', () => {
   activity.go();
   assert.equal(shell.view, 'inquiries', 'tapping Activity lands on Inquiries');
 
-  shell.view = 'repos';
+  shell.view = 'map';
   shell.hasToken = () => true;
   shell.goDashboard();
   assert.equal(shell.view, 'inquiries', 'and so does the signed-in front door');
 
-  shell.view = 'repos';
+  shell.view = 'inquiries';
   shell.hasToken = () => false;
   shell.goDashboard();
-  assert.equal(shell.view, 'repos', 'a signed-out viewer still lands on Repos');
+  // The Repos grid is the Map's Reach › Estate subview since 2026-12-16.
+  assert.equal(shell.view, 'map', 'a signed-out viewer still lands on the Repos grid');
+  assert.equal(shell.mapTab, 'estate', 'in Map › Reach › Estate');
+  assert.equal(shell.estateSeen, true, 'with the estate it reads mounted');
 });
 
 // The pane draws session rows AND a branch tile under each, so arriving on it

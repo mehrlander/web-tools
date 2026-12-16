@@ -92,6 +92,18 @@ const drag = (frame, types, url, sel = '') => frame.evaluate(({ types, url, sel 
   return out;
 }, { types, url, sel });
 const lit = (page) => page.evaluate(() => document.querySelector('[data-link-drop]')?.getAttribute('data-link-drop') || '');
+// The reception card as a reader meets it: the referent's noun, title and
+// sub line, and its actions (the primary first, then the corner icons) by
+// label, read from the FAB's own state so a markup change cannot hide a
+// change of behavior. `source` is the muted foot line (host and path).
+const cardOf = (page) => page.evaluate(() => {
+  const fab = Alpine.$data(document.querySelector('[data-fab-wrap]'));
+  const q = (s) => document.querySelector(s)?.textContent.trim() || '';
+  const acts = fab.dropCardActions || [];
+  return { shown: !!document.querySelector('[data-fab-floor-drop]'), noun: q('[data-fab-drop-noun]'), title: q('[data-fab-drop-title]'),
+    sub: q('[data-fab-drop-sub]'), source: q('[data-fab-drop-uri]'), primary: acts[0]?.label || '', more: acts.slice(1).map(a => a.label),
+    lookup: !!document.querySelector('[data-fab-drop-lookup]')?.checkVisibility?.(), href: location.href, view: window.__app?.view };
+});
 const subjectFrame = (page) => page.frames().find(f => f !== page.mainFrame() && /^blob:/.test(f.url()));
 
 try {
@@ -112,23 +124,18 @@ try {
     ok('the open floor panel is lit as a target while the link is dragged', panelLit === 'info', panelLit);
     const onPanel = await drag(page, ['dragover', 'drop'], link, '[data-fab-floor-page="new"]');
     ok('a drop on the panel is taken', onPanel.drop === true, JSON.stringify(onPanel));
-    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-primary]'), { timeout: 10000 }).catch(() => {});
-    const card = await page.evaluate(() => ({
-      kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
-      primary: document.querySelector('[data-fab-drop-primary]')?.textContent.trim() || '',
-      lookup: !!document.querySelector('[data-fab-drop-lookup]')?.checkVisibility?.(),
-      opens: [...document.querySelectorAll('[data-fab-drop-rows] dd')].map(d => d.textContent).join(' | '),
-      view: window.__app.view }));
-    ok('the panel opens the reception card, as the disc does', card.kind === 'Web Tools app link' && card.view === 'sessions', JSON.stringify(card));
-    ok('an app link\'s primary is Open here, with no lookup line', card.primary === 'Open here' && !card.lookup, JSON.stringify(card));
-    ok('the card names the destination in words', card.opens === 'Program view, Content', card.opens);
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const card = await cardOf(page);
+    ok('the panel opens the reception card, as the disc does', card.noun === 'View' && card.view === 'sessions', JSON.stringify(card));
+    ok('an app link\'s primary is Open here, Stage beside it, with no lookup line', card.primary === 'Open here' && card.more.join() === 'Stage' && !card.lookup, JSON.stringify(card));
+    ok('the card names the view it opens, not the link', card.title === 'Program view' && card.sub === 'Content', JSON.stringify(card));
     // #info=<link> opens the card for a link, as a drop on the disc does, and
     // leaves the fragment's other keys (a walkthrough's) where they were.
     await page.goto(`${APP}?view=lists#info=${encodeURIComponent('https://example.com/a')}&keep=1`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-primary]'), { timeout: 30000 }).catch(() => {});
-    const handed = await page.evaluate(() => ({ kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
-      uri: document.querySelector('[data-fab-drop-uri]')?.textContent || '', hash: location.hash, view: window.__app?.view }));
-    ok('#info= opens the reception card for the link it carries', handed.kind === 'Link the app does not place' && handed.uri === 'https://example.com/a' && handed.view === 'lists', JSON.stringify(handed));
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), { timeout: 30000 }).catch(() => {});
+    const handed = { ...(await cardOf(page)), hash: await page.evaluate(() => location.hash) };
+    ok('#info= opens the reception card for the link it carries', handed.noun === 'Web page' && handed.title === 'example.com' && handed.source === 'example.com/a' && handed.view === 'lists', JSON.stringify(handed));
     ok('and the fragment keeps its other keys', /&keep=1$/.test(handed.hash), handed.hash);
     await page.close();
   }
@@ -155,18 +162,12 @@ try {
     ok('the ears open around it', await page.evaluate(() => [...document.querySelectorAll('[data-fab-drop-wheel] [data-fab-drop]')].filter(e => e.offsetParent && e.getAttribute('data-fab-drop')).length) === 3);
     if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`  shot  ${shotPath}`); }
     await drag(page, ['drop'], link, '[data-link-drop]');
-    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop]'), { timeout: 10000 }).catch(() => {});
-    const card = await page.evaluate(() => ({
-      kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
-      uri: document.querySelector('[data-fab-drop-uri]')?.textContent || '',
-      cue: document.querySelector('[role="button"][data-link-drop]') ? 'still lit' : 'cleared' }));
-    ok('a drop on the disc opens the reception card, read by LinkRoute', card.kind === 'Repository file link' && card.uri === link, JSON.stringify(card));
-    const acts = await page.evaluate(() => ({
-      primary: document.querySelector('[data-fab-drop-primary]')?.textContent.trim() || '',
-      menu: [...document.querySelectorAll('[data-fab-drop-menu] li a')].map(a => a.textContent.trim()),
-      lookup: !!document.querySelector('[data-fab-drop-lookup]')?.checkVisibility?.() }));
-    ok('its primary is named for what Go does, the rest in the menu', acts.primary === 'Open in Repos' && acts.menu.join() === 'Stage,Open on GitHub', JSON.stringify(acts));
-    ok('a kind with no lookup shows no lookup line', !acts.lookup, JSON.stringify(acts));
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const card = { ...(await cardOf(page)), cue: await page.evaluate(() => document.querySelector('[role="button"][data-link-drop]') ? 'still lit' : 'cleared') };
+    ok('a drop on the disc opens the reception card for the file it names', card.noun === 'File' && card.title === 'link-route.js' && card.source === link.replace(/^https:\/\//, ''), JSON.stringify(card));
+    ok('its primary is named for what Go does, the rest as corner icons', card.primary === 'Open in Repos' && card.more.join() === 'Stage,Open on GitHub', JSON.stringify(card));
+    ok('a kind with no lookup shows no lookup line', !card.lookup, JSON.stringify(card));
     ok('the FAB goes back to rest', card.cue === 'cleared', card.cue);
     await page.evaluate(() => document.querySelector('[data-fab-drop-close]')?.click());
 
@@ -245,15 +246,12 @@ try {
     if (shotPath) { const p = shotPath.replace(/\.png$/, '') + '-floor.png'; await page.screenshot({ path: p }); console.log(`  shot  ${p}`); }
     const onPanel = await drag(page, ['dragover', 'drop'], link, '[data-fab-floor-page="new"]');
     ok('the launcher takes a drop on the panel', onPanel.drop === true, JSON.stringify(onPanel));
-    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-primary]'), { timeout: 10000 }).catch(() => {});
-    const card = await page.evaluate(() => ({
-      kind: document.querySelector('[data-fab-drop-kind]')?.textContent || '',
-      primary: document.querySelector('[data-fab-drop-primary]')?.textContent.trim() || '',
-      menu: [...document.querySelectorAll('[data-fab-drop-menu] li a')].map(a => a.getAttribute('href') || a.textContent.trim()),
-      href: location.href }));
-    ok('the reception card opens, and the tab stays', card.kind === 'Claude Code session link' && card.href.startsWith(TOSS), JSON.stringify(card));
-    ok('a session link\'s primary is Open deck, with Stage and claude.ai in the menu',
-      card.primary === 'Open deck' && card.menu.join() === 'Stage,' + link, JSON.stringify(card));
+    await page.waitForFunction(() => !!document.querySelector('[data-fab-floor-drop] [data-fab-drop-title]'), { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const card = await cardOf(page);
+    ok('the reception card opens, and the tab stays', card.noun === 'Claude Code session' && card.href.startsWith(TOSS), JSON.stringify(card));
+    ok('a session link\'s primary is Open deck, with Stage and claude.ai beside it',
+      card.primary === 'Open deck' && card.more.join() === 'Stage,Open on claude.ai', JSON.stringify(card));
     await page.close();
   }
 } catch (e) {
