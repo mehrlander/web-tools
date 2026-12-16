@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10674682,
-   "gz": 3107282,
+   "raw": 10704796,
+   "gz": 3116087,
    "files": 212,
-   "cached": 10627144,
+   "cached": 10657258,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 11915967,
-   "gz": 3500800,
+   "raw": 11946081,
+   "gz": 3509559,
    "files": 254,
-   "cached": 11867679,
+   "cached": 11897793,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3547974,
-    "gz": 1140870,
+    "raw": 3559314,
+    "gz": 1145048,
     "files": 87
    }
   },
@@ -402,8 +402,8 @@
    "tests": 102,
    "boot": "loader",
    "reach": {
-    "raw": 3485365,
-    "gz": 1120163,
+    "raw": 3496705,
+    "gz": 1124341,
     "files": 81
    }
   },
@@ -711,8 +711,8 @@
    "tests": 33,
    "boot": "prebuild",
    "reach": {
-    "raw": 1981294,
-    "gz": 664768,
+    "raw": 1992634,
+    "gz": 668946,
     "files": 48
    }
   },
@@ -840,8 +840,8 @@
    "tests": 4,
    "boot": "prebuild",
    "reach": {
-    "raw": 1957591,
-    "gz": 655369,
+    "raw": 1968931,
+    "gz": 659547,
     "files": 46
    },
    "reads": [
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5392905,
-    "gz": 1728231,
+    "raw": 5404245,
+    "gz": 1732409,
     "files": 120
    },
    "routes": [
@@ -1371,17 +1371,17 @@
    "path": "lib/alpineComponents/estate.js",
    "layer": "component",
    "family": "alpineComponents/estate",
-   "lines": 12525,
-   "bytes": 798658,
+   "lines": 12772,
+   "bytes": 816867,
    "tests": 48,
    "bundle": {
     "app": {
-     "raw": 815661,
-     "gz": 233758
+     "raw": 834435,
+     "gz": 238449
     },
     "lib": {
-     "raw": 815661,
-     "gz": 233758
+     "raw": 834435,
+     "gz": 238449
     }
    },
    "reads": [
@@ -4666,17 +4666,17 @@
    "path": "lib/kits/repo-sessions-cache.js",
    "layer": "kit",
    "family": "kits/repo-*",
-   "lines": 2232,
-   "bytes": 126587,
+   "lines": 2417,
+   "bytes": 137612,
    "tests": 31,
    "bundle": {
     "app": {
-     "raw": 129089,
-     "gz": 45294
+     "raw": 140429,
+     "gz": 49472
     },
     "lib": {
-     "raw": 129089,
-     "gz": 45294
+     "raw": 140429,
+     "gz": 49472
     }
    },
    "reads": [
@@ -14422,8 +14422,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10619748,
-    "gz": 3203282,
+    "raw": 10649862,
+    "gz": 3212151,
     "files": 211
    }
   },
@@ -14501,8 +14501,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5596240,
-    "gz": 1744681,
+    "raw": 5626354,
+    "gz": 1753550,
     "files": 104
    }
   },
@@ -14526,8 +14526,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5596240,
-    "gz": 1744681,
+    "raw": 5626354,
+    "gz": 1753550,
     "files": 104
    }
   },
