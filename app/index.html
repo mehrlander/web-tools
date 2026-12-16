@@ -2806,7 +2806,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['repos', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'figures', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['repos', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Where a bare ?view=map lands, and so the one address its URL never stamps:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -7501,6 +7501,9 @@ function app(){ searchViewRedirect(); return {
       if (t === 'docs' || (!t && g && g !== 'inquiry')) { p.set('view', 'docs'); p.set('tab', 'held'); }
     }
     if (p.get('view') === 'map' && p.get('tab') === 'docs') { p.set('view', 'docs'); p.set('tab', 'documents'); }
+    // The Map's Figures tab is Diagrams since 2026-12-16 (the owner's term,
+    // inquiry diagram-kit-o08dnw): ?view=map&tab=figures opens it.
+    if (p.get('view') === 'map' && p.get('tab') === 'figures') p.set('tab', 'diagrams');
     // The Map's Code tab is the Code view's alias since 2026-12-14: its
     // address opens the view, keeping &form= and &family=.
     if (p.get('view') === 'map' && p.get('tab') === 'code') { p.set('view', 'code'); p.delete('tab'); }

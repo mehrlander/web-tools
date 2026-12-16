@@ -43,8 +43,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 11937,
-   "bytes": 718215,
+   "lines": 11940,
+   "bytes": 718450,
    "tests": 99,
    "reads": [
     "docs/README.md",
@@ -422,8 +422,8 @@
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19443,
-   "bytes": 1342799,
+   "lines": 19419,
+   "bytes": 1340916,
    "tests": 33,
    "reads": [
     "data/checks-reading/explanations.csv",
@@ -1109,8 +1109,8 @@
    "path": "lib/kits/diagram.js",
    "layer": "kit",
    "family": "shared:app",
-   "lines": 434,
-   "bytes": 25725,
+   "lines": 445,
+   "bytes": 26406,
    "tests": 1
   },
   {
@@ -1838,7 +1838,7 @@
    "family": "alpineComponents/fab",
    "lines": 220,
    "bytes": 11854,
-   "tests": 5
+   "tests": 6
   },
   {
    "path": "lib/kits/repo-sessions-cache.js",
@@ -2271,7 +2271,7 @@
    "family": "alpineComponents/viewer",
    "lines": 548,
    "bytes": 29011,
-   "tests": 0
+   "tests": 1
   },
   {
    "path": "lib/kits/xlsx-extract.js",
