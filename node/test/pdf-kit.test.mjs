@@ -805,3 +805,32 @@ test('stream and lattice agree on a fully ruled table', () => {
   const str = pdf.stream.split(text, pdf.stream.columns(text).map(c => c.x1)).map(r => r.cells);
   assert.deepEqual(plain(lat), plain(str));
 });
+
+test('lookAt.destroy clears cached text and destroys the backing pdf.js document', async () => {
+  const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>' });
+  window.HTMLCanvasElement.prototype.getContext = () => ({ font: '', measureText: (s) => ({ width: s.length * 6 }) });
+  window.eval(KIT);
+  let textReads = 0, destroyed = 0;
+  const fakeDoc = {
+    numPages: 1,
+    async getPage() {
+      return {
+        async getTextContent() {
+          textReads++;
+          return { items: [{ str: 'DRS', transform: [1, 0, 0, 1, 10, 20], width: 18, height: 10 }], styles: {} };
+        },
+      };
+    },
+    destroy() { destroyed++; return 'closed'; },
+  };
+  const look = window.pdf.lookAt(fakeDoc);
+  const first = await look.items(1);
+  assert.equal(first.length, 1);
+  assert.equal(textReads, 1);
+  await look.items(1);
+  assert.equal(textReads, 1, 'second read on same page hits textCache');
+  assert.equal(look.destroy(), 'closed');
+  assert.equal(destroyed, 1);
+  await look.items(1);
+  assert.equal(textReads, 2, 'textCache is cleared by destroy()');
+});
