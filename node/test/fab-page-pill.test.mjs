@@ -91,6 +91,42 @@ test('an app view names its route and the tab selected in its first strip', asyn
   } finally { host.remove(); strip.remove(); delete window.__app; }
 });
 
+test('a hosted app (?app=) is named by its own route after its mark, the file kept in the tip', async () => {
+  const ident = window.FabParts.pageIdent;
+  const hosted = { label: 'Budget lens', file: 'mehrlander/budget-drs:app/view/app.html', icon: 'ph-scales', img: '' };
+  const r = ident({ hosted: { ...hosted, route: 'view=submittal&tab=overview' } });
+  assert.equal(r.full, 'submittal › overview', 'the route\'s values in order, as Map › Overview reads');
+  assert.equal(r.short, 'overview');
+  assert.equal(r.icon, 'ph-scales', 'the manifest glyph when no mark has arrived');
+  assert.match(r.tip, /mehrlander\/budget-drs:app\/view\/app\.html\?view=submittal&tab=overview/, 'the file and the route in the tip');
+  const front = ident({ hosted: { ...hosted, route: '' } });
+  assert.deepEqual([front.full, front.short], ['Budget lens', 'Budget lens'], 'at the front, the app\'s label');
+  const marked = ident({ hosted: { ...hosted, route: '#view=bills', img: 'data:image/png;base64,AA' } });
+  assert.deepEqual([marked.full, marked.img, marked.icon], ['bills', 'data:image/png;base64,AA', ''], 'the page\'s own mark wins over the glyph');
+  assert.equal(ident({ hosted: { label: '', file: 'o/r:x/app.html', route: '' } }).icon, 'ph-app-window', 'a generic glyph when the manifest names none');
+
+  window.__app = { view: 'app', SHELL_FRAGMENT_KEYS: ['stage', 'prompts', 'mode'], LOOK_FRAGMENT_KEYS: ['look', 'stop'],
+    appView: { repo: 'mehrlander/budget-drs', path: 'app/view/app.html', label: 'Budget lens', icon: 'ph-scales', query: '' } };
+  window.history.replaceState(null, '', '/web-tools/app/?app=budget-drs#view=submittal&tab=overview&look=abc');
+  const { d, host } = await mountFab('app/index.html');
+  try {
+    d.viaToss = true; d.repo = 'mehrlander/budget-drs'; d.path = 'app/view/app.html';
+    d._pageIdentRead(); await tick(2);
+    assert.deepEqual(faces(host), ['submittal › overview', 'overview'], 'the fragment\'s route, less a walkthrough\'s keys, not the file');
+    assert.ok(pill(host).querySelector('i.ph-scales[data-fab-page-ident-mark]'), 'the mark leads the pill');
+    window.history.replaceState(null, '', '/web-tools/app/?app=budget-drs#view=bills');
+    window.__tossSubjectMark = { icon: 'data:image/png;base64,AA', title: '' };
+    window.dispatchEvent(new window.CustomEvent('toss-subject-route'));
+    await new Promise(r => setTimeout(r, 200)); await tick(2);
+    assert.equal(faces(host)[0], 'bills', 'a route write in the frame moves the pill');
+    assert.equal(pill(host).querySelector('img[data-fab-page-ident-mark]')?.getAttribute('src'), 'data:image/png;base64,AA', 'and the announced mark replaces the glyph');
+    window.history.replaceState(null, '', '/web-tools/app/?app=budget-drs');
+    window.__app.appView.query = 'view=session';
+    d._pageIdentRead(); await tick(2);
+    assert.equal(faces(host)[0], 'session', 'before the first stamp, the view\'s query');
+  } finally { host.remove(); delete window.__app; delete window.__tossSubjectMark; window.history.replaceState(null, '', '/'); }
+});
+
 test('the page\'s page carries no traffic line: the floor\'s own Traffic pill holds this load\'s calls', async () => {
   const { d, host } = await mountFab();
   try {
