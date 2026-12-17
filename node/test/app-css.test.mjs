@@ -87,6 +87,12 @@ test('the probe counts Tailwind classes and passes daisyUI, Phosphor, plugin var
   for (const t of ['btn', 'btn-primary', 'badge', 'ph', 'ph-bold', 'ph-x', 'prose', 'language-js', 'menu', 'card-body', 'prose-pre:bg-base-200']) assert.ok(!tw(t), t);
 });
 
+test('prebuilt stylesheets contain no [class*= attribute selectors inside :has()', () => {
+  assert.ok(!css.includes('[class*="'), 'dist/app.css must rewrite daisyUI [class*=] selectors');
+  const pagesCss = read('dist/pages.css');
+  assert.ok(!pagesCss.includes('[class*="'), 'dist/pages.css must rewrite daisyUI [class*=] selectors');
+});
+
 // CSS.escape as the CSSOM defines it, for the characters Tailwind's classes use.
 function cssEscape(s) {
   let out = '';
