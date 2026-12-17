@@ -234,7 +234,7 @@ test('the scan leaves sessions and ahead/behind to the ref menu, and one compare
 test('opened on the Page tab, the panel holds the other subjects\' read until the reader moves on', async () => {
   const { d } = await mountFab();
   const calls = [];
-  d.loadFront = async () => { calls.push('front'); };
+  d.loadSubjects = async () => { calls.push('front'); };
   d.loadFloorBranches = async () => { calls.push('page'); };
   d.loadPages = async () => { calls.push('new'); };
   d.openFloor('branches'); await tick(3);

@@ -23,7 +23,7 @@ async function mountFab(path = 'pages/branch.html') {
   Alpine.initTree(host);
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
-  for (const k of ['loadPages', 'loadTopics', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches', 'loadFront']) d[k] = async () => {};
+  for (const k of ['loadPages', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches']) d[k] = async () => {};
   return { d, host };
 }
 const pill = (host) => host.querySelector('[data-fab-bottom-tabs] [role="tab"]');
