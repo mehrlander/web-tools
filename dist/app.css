@@ -6732,12 +6732,6 @@
   .transform {
     transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
   }
-  .animate-\[spin_1s_linear_infinite\] {
-    animation: spin 1s linear infinite;
-  }
-  .animate-\[spin_5s_linear_infinite\] {
-    animation: spin 5s linear infinite;
-  }
   .animate-pulse {
     animation: var(--animate-pulse);
   }
