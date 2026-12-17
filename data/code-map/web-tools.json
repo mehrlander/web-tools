@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10901842,
-   "gz": 3172012,
+   "raw": 10904732,
+   "gz": 3172616,
    "files": 219,
-   "cached": 10854068,
+   "cached": 10856958,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12143285,
-   "gz": 3565690,
+   "raw": 12146175,
+   "gz": 3566312,
    "files": 261,
-   "cached": 12094761,
+   "cached": 12097651,
    "label": "The whole library's pre-build"
   }
  ],
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3593677,
-    "gz": 1160019,
+    "raw": 3593944,
+    "gz": 1160068,
     "files": 91
    }
   },
@@ -402,8 +402,8 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3531068,
-    "gz": 1139312,
+    "raw": 3531335,
+    "gz": 1139361,
     "files": 85
    }
   },
@@ -468,7 +468,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 441,
-   "bytes": 27437,
+   "bytes": 27484,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5471043,
-    "gz": 1756981,
+    "raw": 5471310,
+    "gz": 1757030,
     "files": 125
    },
    "routes": [
@@ -1000,7 +1000,7 @@
    "family": "loader",
    "lines": 403,
    "bytes": 21106,
-   "tests": 98,
+   "tests": 99,
    "bundle": {
     "app": {
      "raw": 21581,
@@ -1315,17 +1315,17 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1604,
-   "bytes": 107191,
+   "lines": 1624,
+   "bytes": 108926,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 109800,
-     "gz": 33518
+     "raw": 111594,
+     "gz": 33795
     },
     "lib": {
-     "raw": 109800,
-     "gz": 33518
+     "raw": 111594,
+     "gz": 33795
     }
    },
    "reads": [
@@ -1506,17 +1506,17 @@
    "path": "lib/alpineComponents/floor-matters.js",
    "layer": "component",
    "family": "alpineComponents/floor-matters",
-   "lines": 78,
-   "bytes": 5959,
+   "lines": 82,
+   "bytes": 6216,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 6191,
-     "gz": 2343
+     "raw": 6458,
+     "gz": 2392
     },
     "lib": {
-     "raw": 6191,
-     "gz": 2343
+     "raw": 6458,
+     "gz": 2392
     }
    }
   },
@@ -1563,17 +1563,17 @@
    "path": "lib/alpineComponents/held-doc.js",
    "layer": "component",
    "family": "alpineComponents/held-doc",
-   "lines": 234,
-   "bytes": 14748,
-   "tests": 2,
+   "lines": 244,
+   "bytes": 15565,
+   "tests": 3,
    "bundle": {
     "app": {
-     "raw": 15169,
-     "gz": 5239
+     "raw": 15998,
+     "gz": 5528
     },
     "lib": {
-     "raw": 15169,
-     "gz": 5239
+     "raw": 15998,
+     "gz": 5528
     }
    }
   },
@@ -5837,7 +5837,7 @@
    "family": "loader",
    "lines": 226,
    "bytes": 10367,
-   "tests": 79,
+   "tests": 80,
    "bundle": {
     "app": {
      "raw": 10654,
@@ -14762,8 +14762,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10846672,
-    "gz": 3273751,
+    "raw": 10849562,
+    "gz": 3274366,
     "files": 218
    }
   },
@@ -15000,8 +15000,8 @@
     "lib/kits/user-calls.js"
    ],
    "bundle": {
-    "raw": 2115222,
-    "gz": 689715,
+    "raw": 2117845,
+    "gz": 690281,
     "files": 57
    }
   },
@@ -15021,8 +15021,8 @@
     "docs/docs.csv"
    ],
    "bundle": {
-    "raw": 2967000,
-    "gz": 958653,
+    "raw": 2969623,
+    "gz": 959219,
     "files": 77
    }
   },
