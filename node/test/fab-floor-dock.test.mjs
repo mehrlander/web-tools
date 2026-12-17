@@ -22,7 +22,7 @@ const mount = async () => {
   await tick(3);
   const d = Alpine.$data(host.firstElementChild);
   // No network: every subject's reader is a no-op here.
-  for (const k of ['loadPages', 'loadTopics', 'loadFloorThreads', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches', 'loadFront']) d[k] = async () => {};
+  for (const k of ['loadPages', 'loadFloorThreads', 'loadStanding', 'loadRecent', 'loadFloorFinds', 'loadFloorBranches']) d[k] = async () => {};
   return { host, d };
 };
 const pointer = (type, y, x = 100) => {

@@ -448,8 +448,7 @@ test('retired floor Calls links and saved state recover on New without a Calls p
 // THE STANDING TAB is the tab, so it carries no section head and no count
 // (the owner, 2026-12-15). Its list takes the Finds page's two columns from
 // @2xl and scrolls inside the page, with the link to each session's workers
-// under it. The dock's Front keeps the head, where it names one section
-// among others.
+// under it.
 test('the Standing tab has no count badge or section head, lists in two columns, and scrolls its list', async () => {
   const { d, host } = await mountFab();
   try {
