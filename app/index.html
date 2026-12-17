@@ -7115,6 +7115,8 @@ function app(){ searchViewRedirect(); return {
         // `item` is the open session, but on the Repos tab the tab's repo
         // (sessionOf); `session` is the session's key before 2026-12-04.
         this.sessionReposItem = tab === 'repos' ? (u.item || '') : '';
+        // The Gemini tab's ordering (estate.js GEMINI_ORDERS), Latest when absent.
+        this.sessionOrder = tab === 'gemini' ? (u.order || '') : '';
         // On the Compactions tab `item` is the open summary (goCompactions).
         if (tab === 'compactions') { this.compactionsSeen = true; this.compactionsItem = u.item || ''; }
         this.sessionSpec = (!SESSION_TAB_ITEM.includes(tab) && u.item) || u.session || '';
@@ -7170,6 +7172,8 @@ function app(){ searchViewRedirect(); return {
         if (this.sessionTab === 'repos' && this.sessionReposItem) p.set('item', this.sessionReposItem);
         // The summary open on the Compactions tab (lib/alpineComponents/compactions.js).
         if (this.sessionTab === 'compactions' && this.compactionsItem) p.set('item', this.compactionsItem);
+        // The Gemini tab's ordering; Latest, the default, stays silent.
+        if (this.sessionTab === 'gemini' && this.sessionOrder && this.sessionOrder !== 'latest') p.set('order', this.sessionOrder);
       } },
     { key: 'writes',   open(){ this.goWrites(); } },
     { key: 'chats',    open(){ this.goChats(); } },
@@ -7426,7 +7430,7 @@ function app(){ searchViewRedirect(); return {
   // each other, so a stamp added without its key fails rather than drifts.
   VIEW_KEYS: ['file', 'col', 'row', 'view', 'path', 'ref', 'project', 'tab', 'detail', 'branches', 'item', 'itemtab', 'at', 'call', 'window',
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
-              'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
+              'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'order', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
               'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
@@ -7539,7 +7543,7 @@ function app(){ searchViewRedirect(); return {
              alaunched: p.get('alaunched') || '',
              session: p.get('session') || '', group: p.get('group') || '', find: p.get('find') || '', hit: p.get('hit') || '',
              matter: p.get('matter') || '',
-             lens: p.get('lens') || '', grain: p.get('grain') || '',
+             lens: p.get('lens') || '', grain: p.get('grain') || '', order: p.get('order') || '',
              next: p.get('next') || '',
              program: p.get('program') || '', area: p.get('area') || '',
              subject: p.get('subject') || '',
@@ -7640,6 +7644,7 @@ function app(){ searchViewRedirect(); return {
   sessionTab: sessionTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
   sessionGrain: sessionGrainOf(new URLSearchParams(location.search)),
   sessionReposItem: (p => sessionTabOf(p) === 'repos' ? p.get('item') || '' : '')(new URLSearchParams(location.search)),
+  sessionOrder: (p => sessionTabOf(p) === 'gemini' ? p.get('order') || '' : '')(new URLSearchParams(location.search)),
   // The Branches view's layout, held here for the reason sessionTab is.
   branchesTab: branchesTabOf(branchGrainRedirect(new URLSearchParams(location.search))),
   goBranchesTab(tab){
@@ -7659,6 +7664,12 @@ function app(){ searchViewRedirect(); return {
     const restoring = this._restoring;
     this._restoring = restoring || !push;
     try { this.syncUrl(); } finally { this._restoring = restoring; }
+  },
+  // The Gemini tab's ordering switch: an address of its own, in place, as
+  // the layout switch's tab is.
+  goSessionOrder(order){
+    this.sessionOrder = order === 'latest' ? '' : order || '';
+    this.syncUrl();
   },
   goSessionTab(tab, grain){
     if (tab !== undefined) this.sessionTab = tab || '';
