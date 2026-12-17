@@ -10,6 +10,7 @@ dist/*
 !dist/dictate.js
 !dist/app.css
 !dist/app-css.json
+!dist/pages.css
 package-lock.json
 
 # bake-page scratch (skills/bake-page/scripts/bake.js cleans these up; belt and braces)
