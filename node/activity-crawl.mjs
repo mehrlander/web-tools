@@ -74,7 +74,7 @@ if (!token) {
 const { default: GH } = await import(pathToFileURL(path.join(root, 'lib/gh-api.js')).href);
 const win = { GH };
 globalThis.window = win;
-for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/kits/csv.js',
+for (const file of ['lib/gh-fetch.js', 'lib/gh-store.js', 'lib/gh-transfer.js', 'lib/kits/csv.js',
                     'lib/kits/crawl-runs.js', 'lib/kits/branch-status.js',
                     'lib/kits/repo-checks.js', 'lib/kits/repo-config-cache.js',
                     'lib/kits/repo-activity-cache.js', 'lib/kits/activity-crawl.js',
@@ -239,10 +239,14 @@ await crawlContent(targets, next).catch(e => {
 
 if (!changed.length) {
   console.log(`No material change across ${targets.length} repo(s); nothing to commit.`);
+  // The shards can still be behind the whole file (a first pass, a repo that
+  // left the estate), and that is checked on every pass, not only a changed one.
+  await syncShards(prev, next);
   process.exit(failed.length ? 1 : 0);
 }
 console.log('Changed: ' + changed.join(', '));
 if (dryRun) {
+  await syncShards(prev, next);
   console.log('Dry run: not committing.');
   process.exit(0);
 }
@@ -260,7 +264,24 @@ next.runs = CrawlRuns.push(prev?.runs, {
 // a commit by its subject line, and this IS the crawl, whatever ran it.
 await reg.save(A.CACHE_PATH, next, 'Update activity cache (state/activity.json)' + VIA, { sha: base?.sha });
 console.log(`Committed ${A.CACHE_PATH} (${changed.length} repo(s) changed, ${Date.now() - t0}ms).`);
+await syncShards(prev, next);
 process.exit(failed.length ? 1 : 0);
+
+// The per-repo files beside the whole (RepoActivityCache.saveShards), in one
+// commit after it. A failure here costs the shards a pass, not the whole file,
+// so it counts as a failed leg rather than stopping the run.
+async function syncShards(before, after) {
+  try {
+    const plan = await A.saveShards(reg, before, after, { via: VIA, dryRun });
+    if (!plan) { console.log('Activity shards: level with the whole file.'); return; }
+    console.log(`Activity shards ${dryRun ? 'would write' : 'wrote'} ${plan.write.length}`
+      + (plan.remove.length ? `, ${dryRun ? 'would delete' : 'deleted'} ${plan.remove.length}` : '')
+      + ` under ${A.SHARD_DIR}/.`);
+  } catch (e) {
+    failed.push(A.SHARD_DIR);
+    console.warn(`Activity shards: ${e?.message || e}`);
+  }
+}
 
 function authorRefs(activity) {
   const refs = Object.fromEntries((activity?.scan?.branches || [])
