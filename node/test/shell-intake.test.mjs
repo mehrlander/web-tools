@@ -365,8 +365,8 @@ test('a link dropped on a page\'s ear goes to that page, and an unknown one is a
 // (node/render/scenarios/drop-targets.mjs) at 1280x800 and 390x844.
 const keepAt = (cx, cy, ears) => [{ l: cx - 31, t: cy - 31, r: cx + 31, b: cy + 31 },
   ...ears.map(([x, y]) => ({ l: x - 44, t: y - 44, r: x + 44, b: y + 44 }))];
-const WIDE = keepAt(640, 400, [[554, 342], [640, 296], [726, 342]]);
-const PHONE = keepAt(195, 422, [[109, 364], [195, 318], [281, 364]]);
+const WIDE = keepAt(640, 400, [[591, 308], [689, 308]]);
+const PHONE = keepAt(195, 422, [[146, 330], [244, 330]]);
 const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r + gap > b.l && a.t < b.b + gap && a.b + gap > b.t;
 
 test('the dock pads sit above the floor targets, clear of the wheel and of each other', () => {
@@ -376,19 +376,19 @@ test('the dock pads sit above the floor targets, clear of the wheel and of each 
   const open = { W: 1280, H: 800, top: 58, floorTop: 576, keep: WIDE };
   assert.deepEqual(box(open, 'below'), { l: 584, t: 484, r: 696, b: 564 });
   assert.deepEqual(box(open, 'side'), { l: 1156, t: 277, r: 1268, b: 357 });
-  // Shut: the floor box's top (706) is the line, so below stands over the box.
-  const shut = { ...open, floorTop: 706 };
-  assert.deepEqual(box(shut, 'below'), { l: 584, t: 614, r: 696, b: 694 });
-  assert.deepEqual(box(shut, 'side'), { l: 1156, t: 342, r: 1268, b: 422 });
+  // Shut: the floor box's top (734) is the line, so below stands over the box.
+  const shut = { ...open, floorTop: 734 };
+  assert.deepEqual(box(shut, 'below'), { l: 584, t: 642, r: 696, b: 722 });
+  assert.deepEqual(box(shut, 'side'), { l: 1156, t: 356, r: 1268, b: 436 });
   // A phone: no beside. Shut, below over the floor box; open, the disc is in
   // the way at the centre, so below moves left along the same row.
-  const phone = { W: 390, H: 844, top: 56, floorTop: 750, keep: PHONE };
+  const phone = { W: 390, H: 844, top: 56, floorTop: 778, keep: PHONE };
   assert.equal(box(phone, 'side'), undefined, 'beside needs sm');
-  assert.deepEqual(box(phone, 'below'), { l: 139, t: 658, r: 251, b: 738 });
+  assert.deepEqual(box(phone, 'below'), { l: 139, t: 686, r: 251, b: 766 });
   assert.deepEqual(box({ ...phone, floorTop: 523 }, 'below'), { l: 35, t: 431, r: 147, b: 511 });
   // The FAB at home in the corner, no wheel centred: below stays centred.
   const home = keepAt(1228, 748, [[1124, 748], [1154, 674], [1228, 644]]);
-  assert.deepEqual(box({ ...shut, keep: home }, 'below'), { l: 584, t: 614, r: 696, b: 694 });
+  assert.deepEqual(box({ ...shut, keep: home }, 'below'), { l: 584, t: 642, r: 696, b: 722 });
   for (const z of shell.dropPads(open)) assert.match(z.style, /^left:\d+px;top:\d+px;width:112px;height:80px$/);
   // No room at all: a pad with no clear place is left out.
   assert.deepEqual(shell.dropPads({ W: 300, H: 200, top: 56, floorTop: 150, keep: [] }), []);
