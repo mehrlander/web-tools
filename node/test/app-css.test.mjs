@@ -50,8 +50,8 @@ test('every Phosphor weight the app names has its stylesheet in the page', () =>
   const text = page + '\n' + read('dist/app.js');
   const named = new Set(['regular']);
   for (const [cls, w] of Object.entries(AppCssProbe.WEIGHT)) if (new RegExp(`\\b${cls}\\b`).test(text)) named.add(w);
-  const linked = new Set([...page.matchAll(/data-ph-weight="([a-z]+)"/g)].map((m) => m[1]));
-  assert.deepEqual([...named].filter((w) => !linked.has(w)), [], 'add a <link data-ph-weight> for each weight the app names');
+  const linked = new Set([...page.matchAll(/data-phosphor-weight="([a-z]+)"/g)].map((m) => m[1]));
+  assert.deepEqual([...named].filter((w) => !linked.has(w)), [], 'add a <link data-phosphor-weight> for each weight the app names');
 });
 
 test('the build registers the colours lib/gh-boot.js registers', () => {

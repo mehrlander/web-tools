@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10824955,
-   "gz": 3150988,
+   "raw": 10824973,
+   "gz": 3150990,
    "files": 217,
-   "cached": 10777301,
+   "cached": 10777319,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12066383,
+   "raw": 12066401,
    "gz": 3544622,
    "files": 259,
-   "cached": 12017979,
+   "cached": 12017997,
    "label": "The whole library's pre-build"
   }
  ],
@@ -71,7 +71,7 @@
    "layer": "entry",
    "family": "app/index",
    "lines": 12069,
-   "bytes": 723456,
+   "bytes": 723480,
    "tests": 104,
    "reads": [
     "docs/README.md",
@@ -2609,15 +2609,15 @@
    "layer": "kit",
    "family": "kits/app-*",
    "lines": 206,
-   "bytes": 9856,
+   "bytes": 9874,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 10108,
+     "raw": 10126,
      "gz": 3729
     },
     "lib": {
-     "raw": 10108,
+     "raw": 10126,
      "gz": 3729
     }
    }
@@ -14651,7 +14651,7 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10769905,
+    "raw": 10769923,
     "gz": 3249686,
     "files": 216
    }
