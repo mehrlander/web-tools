@@ -113,15 +113,15 @@ test('every web-tools-private source path exists', (t) => {
   for (const [k, d] of Object.entries(DECL)) for (const f of fields(d).filter(f => f.kind === 'file' && !f.note)) {
     const s = f.from, [repo, p] = s.split(':');
     if (repo !== PRIVATE) continue;
+    // A glob or a {placeholder} names a family of files: its folder must exist.
+    const real = /[*{]/.test(p) ? p.slice(0, p.search(/[*{]/)).replace(/[^/]*$/, '') : p;
     const branch = onBranch.get(s);
     if (branch) {
       const ref = `refs/remotes/origin/${branch}`;
       if (git('rev-parse', '--verify', '-q', ref).status !== 0) { t.diagnostic(`${s}: no origin/${branch} in the checkout, so it is not checked`); continue; }
-      assert.ok(git('ls-tree', '--name-only', ref, '--', p).stdout.trim(), `${k}: ${s} is not on origin/${branch} in the web-tools-private checkout`);
+      assert.ok(git('ls-tree', '--name-only', ref, '--', real).stdout.trim(), `${k}: ${s} is not on origin/${branch} in the web-tools-private checkout`);
       continue;
     }
-    // A glob or a {placeholder} names a family of files: its folder must exist.
-    const real = /[*{]/.test(p) ? p.slice(0, p.search(/[*{]/)).replace(/[^/]*$/, '') : p;
     assert.ok(existsSync(path.join(privateRoot, real)), `${k}: ${s} is not in the web-tools-private checkout`);
   }
 });
