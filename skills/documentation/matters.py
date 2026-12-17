@@ -2,7 +2,7 @@
 web-tools-private's matters/ folder on main. doc-release.py loads it.
 
 A matter is why a set of held documentation edits was made. It covers edits
-in one or more held releases (doc-releases/<id>.json), and one release can
+in one or more held releases (doc-holds/<id>.json, or doc-releases/ until the move), and one release can
 hold edits under several matters. Every held edit belongs to at least one
 matter (owner, 2026-12-15, inquiry matters-gz4meg question 1).
 

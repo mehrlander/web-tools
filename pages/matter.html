@@ -316,7 +316,7 @@
         const held = [], history = [], extra = [], code = new Map();
         for (const x of m.releases) {
           const r = this.rels.get(x.id);
-          if (!r) { history.push({ at: '', id: x.id, icon: 'ph-question text-base-content/50', text: 'not in doc-releases/' }); continue; }
+          if (!r) { history.push({ at: '', id: x.id, icon: 'ph-question text-base-content/50', text: 'not in doc-holds/ or doc-releases/' }); continue; }
           const which = M.edits(m, r.id);
           const rows = W.edits(r), covered = which ? rows.filter((e) => which.includes(e.edit)) : rows;
           const last = (r.decisions || []).at(-1);
