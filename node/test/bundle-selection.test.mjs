@@ -113,7 +113,7 @@ test('a build GitHub Pages served is main\'s, whatever was asked (an importer\'s
 });
 
 test('the committed builds carry the rule', () => {
-  for (const f of ['dist/app.js', 'dist/web-tools.js', 'dist/dictate.js']) {
+  for (const f of ['dist/app.js', 'dist/web-tools.js', 'dist/dictate.js', 'dist/budget-lens.js']) {
     assert.match(read(f), /const __servesFromBuild = \(gh, p, opts\) =>/, f + ' predates the rule; rebuild it');
     assert.match(read(f), /const deployed = String\(import\.meta\.url\)/, f + ' predates the Pages rule; rebuild it');
   }
