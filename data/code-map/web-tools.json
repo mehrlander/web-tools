@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10866796,
-   "gz": 3162001,
+   "raw": 10868986,
+   "gz": 3162759,
    "files": 219,
-   "cached": 10819022,
+   "cached": 10821212,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12108224,
-   "gz": 3555827,
+   "raw": 12110414,
+   "gz": 3556463,
    "files": 261,
-   "cached": 12059700,
+   "cached": 12061890,
    "label": "The whole library's pre-build"
   }
  ],
@@ -105,7 +105,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 371,
-   "bytes": 20122,
+   "bytes": 20069,
    "tests": 2,
    "boot": "prebuild",
    "reach": {
@@ -150,7 +150,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 449,
-   "bytes": 23625,
+   "bytes": 23572,
    "tests": 39,
    "boot": "prebuild",
    "reach": {
@@ -164,7 +164,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 169,
-   "bytes": 9944,
+   "bytes": 9891,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -209,7 +209,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 46,
-   "bytes": 2265,
+   "bytes": 2212,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -227,9 +227,9 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3580914,
-    "gz": 1155308,
-    "files": 90
+    "raw": 3593230,
+    "gz": 1159832,
+    "files": 91
    }
   },
   {
@@ -279,7 +279,7 @@
    "layer": "page",
    "family": "pages:standalone",
    "lines": 5409,
-   "bytes": 329278,
+   "bytes": 329227,
    "tests": 9,
    "boot": "standalone",
    "reach": {
@@ -341,8 +341,8 @@
    "path": "pages/flow.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 839,
-   "bytes": 51021,
+   "lines": 840,
+   "bytes": 51026,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -370,7 +370,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 37,
-   "bytes": 1790,
+   "bytes": 1737,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
@@ -384,7 +384,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 339,
-   "bytes": 22026,
+   "bytes": 21975,
    "tests": 2,
    "boot": "prebuild",
    "reach": {
@@ -402,17 +402,17 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3518305,
-    "gz": 1134601,
-    "files": 84
+    "raw": 3530621,
+    "gz": 1139125,
+    "files": 85
    }
   },
   {
    "path": "pages/inquiry.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 193,
-   "bytes": 9207,
+   "lines": 194,
+   "bytes": 9212,
    "tests": 4,
    "boot": "prebuild",
    "reach": {
@@ -426,7 +426,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 912,
-   "bytes": 59831,
+   "bytes": 59780,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
@@ -468,7 +468,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 441,
-   "bytes": 27476,
+   "bytes": 27423,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -482,7 +482,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 927,
-   "bytes": 65967,
+   "bytes": 65914,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -496,7 +496,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 81,
-   "bytes": 3720,
+   "bytes": 3667,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
@@ -513,7 +513,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 911,
-   "bytes": 61623,
+   "bytes": 61570,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -600,7 +600,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 193,
-   "bytes": 9829,
+   "bytes": 9778,
    "tests": 2,
    "boot": "prebuild",
    "reach": {
@@ -628,7 +628,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 55,
-   "bytes": 2448,
+   "bytes": 2395,
    "tests": 12,
    "boot": "prebuild",
    "reach": {
@@ -676,7 +676,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 570,
-   "bytes": 28808,
+   "bytes": 28755,
    "tests": 2,
    "boot": "prebuild",
    "reach": {
@@ -690,7 +690,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 436,
-   "bytes": 26606,
+   "bytes": 26553,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
@@ -706,8 +706,8 @@
    "path": "pages/session.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 475,
-   "bytes": 25967,
+   "lines": 476,
+   "bytes": 25972,
    "tests": 33,
    "boot": "prebuild",
    "reach": {
@@ -735,7 +735,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 297,
-   "bytes": 15852,
+   "bytes": 15799,
    "tests": 1,
    "boot": "prebuild",
    "reach": {
@@ -805,7 +805,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 328,
-   "bytes": 17982,
+   "bytes": 17929,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -835,8 +835,8 @@
    "path": "pages/standing.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 402,
-   "bytes": 22058,
+   "lines": 403,
+   "bytes": 22063,
    "tests": 4,
    "boot": "prebuild",
    "reach": {
@@ -852,8 +852,8 @@
    "path": "pages/stepwise.html",
    "layer": "page",
    "family": "pages:prebuild",
-   "lines": 866,
-   "bytes": 47847,
+   "lines": 867,
+   "bytes": 47852,
    "tests": 0,
    "boot": "prebuild",
    "reach": {
@@ -897,14 +897,14 @@
    "path": "pages/toss-render.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 2152,
-   "bytes": 119101,
+   "lines": 2156,
+   "bytes": 119477,
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5458269,
-    "gz": 1752263,
-    "files": 124
+    "raw": 5470585,
+    "gz": 1756787,
+    "files": 125
    },
    "routes": [
     "app"
@@ -929,7 +929,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 346,
-   "bytes": 18656,
+   "bytes": 18603,
    "tests": 10,
    "boot": "prebuild",
    "reach": {
@@ -943,7 +943,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 95,
-   "bytes": 4026,
+   "bytes": 3973,
    "tests": 5,
    "boot": "prebuild",
    "reach": {
@@ -957,7 +957,7 @@
    "layer": "page",
    "family": "pages:prebuild",
    "lines": 643,
-   "bytes": 39018,
+   "bytes": 38965,
    "tests": 2,
    "boot": "prebuild",
    "reach": {
@@ -2542,17 +2542,17 @@
    "path": "lib/gh-boot.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 1087,
-   "bytes": 58003,
+   "lines": 1127,
+   "bytes": 60147,
    "tests": 22,
    "bundle": {
     "app": {
-     "raw": 59212,
-     "gz": 20587
+     "raw": 61402,
+     "gz": 21382
     },
     "lib": {
-     "raw": 59212,
-     "gz": 20587
+     "raw": 61402,
+     "gz": 21382
     }
    }
   },
@@ -6033,8 +6033,8 @@
    "path": "node/build/build-app-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 206,
-   "bytes": 12107,
+   "lines": 209,
+   "bytes": 12286,
    "tests": 2,
    "invocation": "npm:build:app-css"
   },
@@ -6055,6 +6055,15 @@
    "bytes": 5253,
    "tests": 3,
    "invocation": "npm:build:lib"
+  },
+  {
+   "path": "node/build/build-pages-css.mjs",
+   "layer": "script",
+   "family": "scripts:node/build",
+   "lines": 84,
+   "bytes": 4843,
+   "tests": 1,
+   "invocation": "npm:build:pages-css"
   },
   {
    "path": "node/build/build.mjs",
@@ -9016,6 +9025,7 @@
     "node/build/build-app-css.mjs",
     "node/build/build-app.mjs",
     "node/build/build-lib.mjs",
+    "node/build/build-pages-css.mjs",
     "node/build/build.mjs",
     "node/build/cache-readers.mjs",
     "node/build/code-map.mjs",
@@ -11636,6 +11646,11 @@
   },
   {
    "from": "lib/gh-boot.js",
+   "to": "lib/kits/app-css-probe.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/gh-boot.js",
    "to": "lib/kits/assistant-mark.js",
    "kind": "loads"
   },
@@ -13791,6 +13806,11 @@
   },
   {
    "from": "node/build/commit-rules.mjs",
+   "to": "node/build/build-pages-css.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/build/commit-rules.mjs",
    "to": "node/build/code-map.mjs",
    "kind": "calls"
   },
@@ -14742,8 +14762,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10811626,
-    "gz": 3264001,
+    "raw": 10813816,
+    "gz": 3264796,
     "files": 218
    }
   },

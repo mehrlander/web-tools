@@ -131,15 +131,18 @@ export const derived = () => DERIVED.flatMap(([f, fn]) => fn(readFileSync(path.j
 // Tailwind's preflight (it gives a bare input, select or textarea its 1px
 // border), so the reset is imported first; the layer order is declared before
 // it, or its `@layer base` would put the base layer ahead of the theme layer.
-export const INPUT = '@layer theme, base, components, utilities;\n@import "daisyui/base/reset.css";\n@import "tailwindcss";\n@plugin "daisyui" {\n  themes: winter --default;\n}\n@theme inline {\n'
+// `themes` is daisyUI's option as written (build-pages-css.mjs passes the
+// three themes the pages set).
+export const input = (themes) => '@layer theme, base, components, utilities;\n@import "daisyui/base/reset.css";\n@import "tailwindcss";\n@plugin "daisyui" {\n  themes: ' + themes + ';\n}\n@theme inline {\n'
   + THEME_NAMES.map((n) => `  --color-${n}: var(--color-${n});`).join('\n') + '\n}\n';
+export const INPUT = input('winter --default');
 
-const loadModule = async (id) => {
+export const loadModule = async (id) => {
   const file = require.resolve(id);
   return { path: file, base: path.dirname(file), module: (await import(file)).default };
 };
 
-const loadStylesheet = async (id, base) => {
+export const loadStylesheet = async (id, base) => {
   const file = id === 'tailwindcss' ? require.resolve('tailwindcss/index.css')
     : require.resolve(id.startsWith('tailwindcss/') && !id.endsWith('.css') ? `${id}.css` : id, { paths: [base] });
   return { path: file, base: path.dirname(file), content: readFileSync(file, 'utf8') };
