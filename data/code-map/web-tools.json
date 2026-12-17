@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10863658,
-   "gz": 3161955,
-   "files": 219,
-   "cached": 10815884,
+   "raw": 10885163,
+   "gz": 3167998,
+   "files": 220,
+   "cached": 10837389,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12105101,
-   "gz": 3555885,
-   "files": 261,
-   "cached": 12056577,
+   "raw": 12126606,
+   "gz": 3561692,
+   "files": 262,
+   "cached": 12078082,
    "label": "The whole library's pre-build"
   }
  ],
@@ -708,7 +708,7 @@
    "family": "pages:prebuild",
    "lines": 476,
    "bytes": 25972,
-   "tests": 33,
+   "tests": 34,
    "boot": "prebuild",
    "reach": {
     "raw": 1989158,
@@ -1711,20 +1711,21 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 3762,
-   "bytes": 241687,
+   "lines": 3985,
+   "bytes": 257346,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 248153,
-     "gz": 63866
+     "raw": 264319,
+     "gz": 67969
     },
     "lib": {
-     "raw": 248153,
-     "gz": 63866
+     "raw": 264319,
+     "gz": 67969
     }
    },
    "reads": [
+    "lists/board.json",
     "lists/jot.json",
     "lists/pin.json",
     "lists/snag.json",
@@ -2716,6 +2717,27 @@
      "gz": 1676
     }
    }
+  },
+  {
+   "path": "lib/kits/board.js",
+   "layer": "kit",
+   "family": "alpineComponents/lists-view",
+   "lines": 93,
+   "bytes": 5220,
+   "tests": 3,
+   "bundle": {
+    "app": {
+     "raw": 5339,
+     "gz": 2237
+    },
+    "lib": {
+     "raw": 5339,
+     "gz": 2237
+    }
+   },
+   "reads": [
+    "lists/board.json"
+   ]
   },
   {
    "path": "lib/kits/branch-brief.js",
@@ -6638,7 +6660,7 @@
    "family": "scripts:node",
    "lines": 21,
    "bytes": 1146,
-   "tests": 274,
+   "tests": 275,
    "invocation": "imported"
   },
   {
@@ -8040,7 +8062,8 @@
    "kind": "household",
    "layer": "component",
    "files": [
-    "lib/alpineComponents/lists-view.js"
+    "lib/alpineComponents/lists-view.js",
+    "lib/kits/board.js"
    ],
    "head": "lib/alpineComponents/lists-view.js"
   },
@@ -10592,6 +10615,16 @@
   {
    "from": "lib/alpineComponents/lists-view.js",
    "to": "lib/gh-store.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/lists-view.js",
+   "to": "lib/kits/board.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/lists-view.js",
+   "to": "lib/kits/chat-render.js",
    "kind": "loads"
   },
   {
@@ -14777,9 +14810,9 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10808488,
-    "gz": 3263968,
-    "files": 218
+    "raw": 10829993,
+    "gz": 3270308,
+    "files": 219
    }
   },
   {
@@ -14856,9 +14889,9 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5694421,
-    "gz": 1774516,
-    "files": 108
+    "raw": 5715926,
+    "gz": 1780856,
+    "files": 109
    }
   },
   {
@@ -14881,9 +14914,9 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5694421,
-    "gz": 1774516,
-    "files": 108
+    "raw": 5715926,
+    "gz": 1780856,
+    "files": 109
    }
   },
   {
@@ -14918,9 +14951,9 @@
     "lib/kits/lists.js"
    ],
    "bundle": {
-    "raw": 558041,
-    "gz": 170756,
-    "files": 10
+    "raw": 668341,
+    "gz": 208546,
+    "files": 14
    }
   },
   {
