@@ -8,7 +8,8 @@
 // under schema, kind, format, profile or envelope must have a row, with that
 // key as its id_key, so a new format written into code without a row fails
 // here. A path in another repository (owner/repo:path) is checked where that
-// checkout sits beside this one, and skipped where it does not (CI).
+// checkout sits beside this one and holds its own origin/main, and skipped
+// where it does not (CI), a stale checkout named in a skipped test.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { parseCsv } from '../build/registries-load.mjs';
+import { sibling, reportStale } from '../sibling-checkout.mjs';
 
 const read = (p) => readFileSync(path.join(repoRoot, p), 'utf8');
 const rows = parseCsv(read('docs/formats.csv'));
@@ -29,9 +31,11 @@ const CROSS = /^[\w.-]+\/([\w.-]+):(.+)$/;
 function where(p) {
   const m = CROSS.exec(p);
   if (!m) return { file: path.join(repoRoot, p), here: true };
-  const checkout = path.join(repoRoot, '..', m[1]);
-  return { file: existsSync(checkout) ? path.join(checkout, m[2]) : null, here: false };
+  const { root } = sibling(m[1]);
+  return { file: root ? path.join(root, m[2]) : null, here: false };
 }
+reportStale(test, [...new Set(rows.flatMap(r => [r.contract, r.schema]).map(p => CROSS.exec(p || '')?.[1]).filter(Boolean))],
+  'contracts and schemas');
 
 test('every contract and schema exists, here or in a sibling checkout that is present', () => {
   for (const r of rows) {
