@@ -91,15 +91,9 @@ test('a pill drop groups by a dropped label and ungroups a level dropped away, a
   assert.deepEqual(L.tag(['status', 'program'], { key: 'lead', from: 'row', zone: 'list' }, label), { text: 'group by status › lead in place of program', away: false });
   assert.deepEqual(L.tag(keys, { key: 'status', from: 'group', zone: '' }, label), { text: 'ungroup', away: true });
   assert.equal(L.tag(keys, { key: 'program', from: 'row', zone: '' }, label), null);
-  assert.match(L.groupRow({ slot: 'data-x' }), /data-pill-zone="group"[\s\S]*data-pill-from="group"/);
   assert.deepEqual(L.drop(keys, { key: 'program', from: 'add', zone: 'list' }), ['status', 'program'], 'a Group row facet not in force, dragged into the list, groups');
   assert.equal(L.drop(keys, { key: 'program', from: 'add', zone: '' }), keys, 'and dropped elsewhere changes nothing');
   assert.deepEqual(L.tag(keys, { key: 'program', from: 'add', zone: 'list' }, label), { text: 'group by status › program', away: false });
-  const off = L.groupRow().match(/<button[^>]*data-group-off[\s\S]*?<\/button>/)[0];
-  assert.match(off, /:data-pill-drag="k" data-pill-from="add" :data-pill-scope="dragScope"/, 'an off pill drags');
-  assert.match(off, /select-none/, 'and lifts on a long press rather than selecting its text');
-  assert.doesNotMatch(off, /ph-plus/, 'without a plus');
-  assert.match(L.groupRow().match(/<button[^>]*data-group-on[\s\S]*?<\/button>/)[0], /ph-x/, 'an on pill keeps its x');
 });
 
 test("a facet's values come with their counts, in its groups' order", () => {
@@ -149,8 +143,8 @@ test('a drop on the Group row between its levels sets the level, and says which'
   assert.equal(L.tag(two, { key: 'lead', from: 'group', zone: 'group', at: 1 }, label), null, 'no tag where the drop changes nothing');
 });
 
-test('both grouping markups mark their levels as slots and their pills for the values panel', () => {
-  for (const html of [L.groupRow(), L.crumbs()]) {
+test('the grouping line marks its levels as slots and its pills for the values panel', () => {
+  for (const html of [L.crumbs(), L.crumbs({ label: 'Group' })]) {
     assert.match(html, /data-pill-zone="group" data-pill-slots/, 'the zone reports a slot');
     assert.match(html, /data-pill-slot[ >]/, 'each level is a slot');
     assert.match(html, /:data-facet-peek="k"/, 'each pill opens its values');

@@ -2,8 +2,9 @@
 // list-grouping-crz1pn), with Alpine stood in for by a plain object: a second
 // level's headings and rows are indented under the first's, every heading
 // keeps its classes, and taking a level away redraws the list even when the
-// pill that did it has left the page, as a Group row pill does once its own
-// level is gone and its $refs come back empty.
+// pill that did it has left the page, as a grouping line's pill does once its
+// own level is gone and its $refs come back empty; the grouping line's swap
+// sets a level and stamps the address.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -74,6 +75,17 @@ test('taking every level away redraws the list flat, though $refs is empty', () 
   assert.match(list.innerHTML, /data-inq="a"[\s\S]*data-inq="b"[\s\S]*data-inq="c"/, 'every row, by latest action');
   c.readGroup('none');
   assert.deepEqual([...c.by], [], 'the address read back keeps it flat');
+});
+
+test("the grouping line's swap sets the level, stamps the address and redraws", () => {
+  const { c, list } = mount(['status']);
+  c.redraw();
+  c.swapGroup(0, 'program');
+  assert.deepEqual([...c.by], ['program']);
+  assert.equal(window.__app.inquiriesGroup, 'program');
+  assert.equal(heads(list.innerHTML).length, 2, 'one heading per program');
+  c.swapGroup(0, 'status');
+  assert.equal(window.__app.inquiriesGroup, '', 'back to the default');
 });
 
 test("a facet's values panel lists each value with its count, no title-tips inside", () => {
