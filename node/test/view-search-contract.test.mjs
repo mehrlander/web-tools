@@ -60,8 +60,12 @@ const REGION = {
   'view/docs': { file: 'app/index.html', at: `<div x-show="!docsTab"` },
   'map/registries': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
   'map/data': { file: MAP, at: `<section x-show="mapTab==='data' || mapTab==='registries'"` },
-  ...Object.fromEntries(['table', 'compactions', 'repos', 'programs', 'topics', 'topic-map', 'counts']
+  ...Object.fromEntries(['table', 'compactions', 'repos', 'programs', 'gemini', 'counts']
     .map(t => [`view/sessions/${t}`, { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionTab === '${t}'"` }])),
+  // Areas and Topics are drawn wherever sessionPane names them: their own
+  // tabs, and the Gemini tab's By area and By topic orderings.
+  ...Object.fromEntries(['topics', 'topic-map']
+    .map(t => [`view/sessions/${t}`, { file: 'lib/alpineComponents/estate.js', at: `<div x-show="authed && sessionPane === '${t}'"` }])),
 };
 const regionOf = (unit) => REGION[unit]
   || (/^map\//.test(unit) ? mapTab(unit.slice(4)) : null)
