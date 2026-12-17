@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10824973,
-   "gz": 3150990,
+   "raw": 10834716,
+   "gz": 3153992,
    "files": 217,
-   "cached": 10777319,
+   "cached": 10787062,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12066401,
-   "gz": 3544622,
+   "raw": 12076144,
+   "gz": 3547751,
    "files": 259,
-   "cached": 12017997,
+   "cached": 12027740,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12069,
-   "bytes": 723480,
+   "lines": 12078,
+   "bytes": 724033,
    "tests": 104,
    "reads": [
     "docs/README.md",
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3576570,
-    "gz": 1151207,
+    "raw": 3577026,
+    "gz": 1151428,
     "files": 88
    }
   },
@@ -402,8 +402,8 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3513961,
-    "gz": 1130500,
+    "raw": 3514417,
+    "gz": 1130721,
     "files": 82
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5421607,
-    "gz": 1738598,
+    "raw": 5422063,
+    "gz": 1738819,
     "files": 121
    },
    "routes": [
@@ -1160,17 +1160,17 @@
    "path": "lib/alpineComponents/config.js",
    "layer": "component",
    "family": "alpineComponents/config",
-   "lines": 841,
-   "bytes": 52315,
+   "lines": 844,
+   "bytes": 52577,
    "tests": 2,
    "bundle": {
     "app": {
-     "raw": 53966,
-     "gz": 13399
+     "raw": 54233,
+     "gz": 13548
     },
     "lib": {
-     "raw": 53966,
-     "gz": 13399
+     "raw": 54233,
+     "gz": 13548
     }
    },
    "reads": [
@@ -1741,35 +1741,38 @@
    "path": "lib/alpineComponents/map-repos.js",
    "layer": "component",
    "family": "alpineComponents/map-repos",
-   "lines": 207,
-   "bytes": 11375,
+   "lines": 276,
+   "bytes": 15831,
    "tests": 0,
    "bundle": {
     "app": {
-     "raw": 11803,
-     "gz": 4366
+     "raw": 16394,
+     "gz": 5842
     },
     "lib": {
-     "raw": 11803,
-     "gz": 4366
+     "raw": 16394,
+     "gz": 5842
     }
-   }
+   },
+   "reads": [
+    "docs/glossary/senses.csv"
+   ]
   },
   {
    "path": "lib/alpineComponents/map.js",
    "layer": "component",
    "family": "alpineComponents/map",
-   "lines": 19477,
-   "bytes": 1344449,
+   "lines": 19479,
+   "bytes": 1344584,
    "tests": 34,
    "bundle": {
     "app": {
-     "raw": 1379908,
-     "gz": 357374
+     "raw": 1380045,
+     "gz": 357422
     },
     "lib": {
-     "raw": 1379908,
-     "gz": 357374
+     "raw": 1380045,
+     "gz": 357422
     }
    },
    "reads": [
@@ -2316,17 +2319,17 @@
    "path": "lib/alpineComponents/tools.js",
    "layer": "component",
    "family": "alpineComponents/tools",
-   "lines": 343,
-   "bytes": 20727,
+   "lines": 398,
+   "bytes": 24915,
    "tests": 83,
    "bundle": {
     "app": {
-     "raw": 21383,
-     "gz": 6839
+     "raw": 25675,
+     "gz": 8024
     },
     "lib": {
-     "raw": 21383,
-     "gz": 6839
+     "raw": 25675,
+     "gz": 8024
     }
    },
    "reads": [
@@ -2337,17 +2340,17 @@
    "path": "lib/alpineComponents/traffic-view.js",
    "layer": "component",
    "family": "alpineComponents/traffic-view",
-   "lines": 1450,
-   "bytes": 100221,
+   "lines": 1455,
+   "bytes": 100672,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 103468,
-     "gz": 22826
+     "raw": 103924,
+     "gz": 23047
     },
     "lib": {
-     "raw": 103468,
-     "gz": 22826
+     "raw": 103924,
+     "gz": 23047
     }
    }
   },
@@ -14651,8 +14654,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10769923,
-    "gz": 3249686,
+    "raw": 10779666,
+    "gz": 3252765,
     "files": 216
    }
   },
@@ -14674,8 +14677,8 @@
     "lib/alpineComponents/config.js"
    ],
    "bundle": {
-    "raw": 62809,
-    "gz": 17062,
+    "raw": 63076,
+    "gz": 17211,
     "files": 2
    }
   },
@@ -14829,8 +14832,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4656274,
-    "gz": 1408001,
+    "raw": 4661002,
+    "gz": 1409525,
     "files": 89
    }
   },
@@ -14865,8 +14868,8 @@
     "lib/alpineComponents/tools.js"
    ],
    "bundle": {
-    "raw": 21383,
-    "gz": 6839,
+    "raw": 25675,
+    "gz": 8024,
     "files": 1
    }
   },
