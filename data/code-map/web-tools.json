@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10904732,
-   "gz": 3172616,
+   "raw": 10904687,
+   "gz": 3172588,
    "files": 219,
-   "cached": 10856958,
+   "cached": 10856913,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12146175,
-   "gz": 3566312,
+   "raw": 12146130,
+   "gz": 3566283,
    "files": 261,
-   "cached": 12097651,
+   "cached": 12097606,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1182,16 +1182,16 @@
    "layer": "component",
    "family": "alpineComponents/connections-map",
    "lines": 600,
-   "bytes": 42117,
+   "bytes": 42072,
    "tests": 1,
    "bundle": {
     "app": {
-     "raw": 43636,
-     "gz": 12293
+     "raw": 43591,
+     "gz": 12272
     },
     "lib": {
-     "raw": 43636,
-     "gz": 12293
+     "raw": 43591,
+     "gz": 12272
     }
    },
    "reads": [
@@ -14762,8 +14762,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10849562,
-    "gz": 3274366,
+    "raw": 10849517,
+    "gz": 3274345,
     "files": 218
    }
   },
@@ -14940,8 +14940,8 @@
     "lib/kits/repo-config-cache.js"
    ],
    "bundle": {
-    "raw": 4725806,
-    "gz": 1427865,
+    "raw": 4725761,
+    "gz": 1427844,
     "files": 90
    }
   },
