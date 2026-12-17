@@ -1,5 +1,5 @@
 // fab-bottom.test.mjs — the FAB's floor panel: a band along the foot of the
-// window that holds the subjects (New, Branches, Threads, Standing), the tools
+// window that holds the subjects (the page's own, New, Files, Threads, Standing), the tools
 // (the console, the probe, notes) and Peek's readings when the
 // menu's Peek starts it, opened on Front from the sidebar's one footer
 // button. It takes turns with the sidebar on a phone, its header is the
@@ -13,7 +13,7 @@ const { window } = makeWindow({ html: '<!doctype html><html><body></body></html>
 const doc = window.document;
 withTraffic(window);
 const Alpine = await startAlpine(window, [
-  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js',
+  'lib/vanilla-bundle.js', 'lib/kits/csv.js', 'lib/kits/guide-render.js', 'lib/kits/peek.js', 'lib/kits/swipe-deck.js', 'lib/kits/traffic-log.js', 'lib/alpineComponents/path-picker.js', 'lib/alpineComponents/traffic-view.js', 'lib/alpineComponents/fab.js', 'lib/alpineComponents/floor-matters.js', 'lib/alpineComponents/floor-questions.js',
 ]);
 
 async function mountFab() {
@@ -40,7 +40,7 @@ test('the sidebar has no floor panel footer; opening the panel lands on its firs
       assert.equal(host.querySelector('[data-fab-footer]'), null, 'the footer is gone');
       d.close(); await tick(3);
       d.openPanel(); await tick(3);
-      assert.equal(d.bottom, 'new', 'it opens on the first subject, New');
+      assert.equal(d.bottom, 'branches', 'it opens on the first subject, the page pill\'s page');
       assert.equal(d.open, false);
       const panel = host.querySelector('[data-fab-bottom]');
       assert.ok(panel && !panel.closest('[data-fab-viewport]'), 'the panel is its own surface, outside the sidebar');
@@ -55,8 +55,8 @@ test('the sidebar has no floor panel footer; opening the panel lands on its firs
 });
 
 test('the New pill carries no New-badge review chip and no count of waiting headlines', async () => {
-  // Every unit marked new, as the app's newMark would answer while
-  // data/new-material.csv's #1760 row (web-tools:fab/recent) waits for review.
+  // Every unit marked new, as the app's retired newMark answered while a
+  // data/new-material.csv row waited for review (retired 2026-12-16).
   window.__app = { newMark: () => 'new', newShow() {} };
   const { d, host } = await mountFab();
   try {
@@ -73,12 +73,12 @@ test('the New pill carries no New-badge review chip and no count of waiting head
 test('the bar names the subjects as pills, and the footer carries the tools, Peek always among them', async () => {
   const { d, host } = await mountFab();
   try {
-    d.openFloor('branches'); await tick(3);
+    d.openFloor('search'); await tick(3);
     const head = host.querySelector('[data-fab-bottom-head]');
     assert.match(head.className, /\bbg-blue-900\b/);
     assert.match(head.className, /\btext-blue-50\b/);
     const pills = [...head.querySelectorAll('[data-fab-bottom-tabs] [role="tab"]')];
-    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'New,Search,Branches,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the subjects, and nothing else');
+    assert.equal(pills.map(p => p.querySelector('span').textContent).join(), 'index.html,New,Files,Threads,Matters,Standing,Finds,Questions,Stage,Traffic', 'the page pill, named for the page in view, then the subjects, and nothing else');
     for (const p of pills) assert.doesNotMatch(p.innerHTML, /sr-only/, 'no pill hides its name');
     assert.ok(head.querySelector('[data-fab-floor-time]'), 'the time is in the header');
     assert.ok(head.firstElementChild.nextElementSibling, 'and leads it, after the grip');
@@ -116,10 +116,10 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
     assert.equal(d.bottom, 'console', 'a drag into the bottom zone reopens the view shown last');
     d.bottomLast = ''; d.closeFloor(); await tick(2); d.bottomLast = '';
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'new', 'or the first subject, when none has shown');
+    assert.equal(d.bottom, 'branches', 'or the first subject, the page pill\'s, when none has shown');
     d.closeFloor(); await tick(2);
     d.openFloor('front'); await tick(2);
-    assert.equal(d.bottom, 'new', 'Front, a name from before, opens the first subject');
+    assert.equal(d.bottom, 'new', 'Front, a name from before, opens New');
     d.openFloor('comment'); await tick(2);
     assert.equal(d.bottom, 'notes', 'and Comment opens Notes');
     d.openFloor('recent'); await tick(2);
@@ -132,12 +132,14 @@ test('the bar names the subjects as pills, and the footer carries the tools, Pee
 test('the subjects are pages of one sideways snap track, each scrolling on its own, and a settled swipe names its page', async () => {
   const { d, host } = await mountFab();
   try {
-    d.openFloor('branches'); await tick(3);
+    // Matters mounts its list once shown (fab.js, FLOOR_PARTS): show it first.
+    d.openFloor('matters'); await tick(4);
+    d.openFloor('search'); await tick(3);
     const track = host.querySelector('[data-fab-floor-track]');
     assert.match(track.className, /\bsnap-x\b/); assert.match(track.className, /\bsnap-mandatory\b/);
     assert.match(track.className, /\boverflow-x-auto\b/);
     const pages = [...track.querySelectorAll(':scope > [data-fab-floor-page]')];
-    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'new,search,branches,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order');
+    assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), 'branches,new,search,threads,matters,standing,finds,questions,stage,traffic', 'one page per pill, in the bar\'s order, the page\'s own first');
     assert.equal(pages.map(p => p.dataset.fabFloorPage).join(), d.FLOOR_SUBJECTS.join(), 'the track is FLOOR_SUBJECTS');
     for (const p of pages) assert.ok(p.hasAttribute('data-slide'), 'each page is a slide of the strip driver (kits/swipe-deck.js)');
     for (const p of pages) {
@@ -159,11 +161,11 @@ test('the subjects are pages of one sideways snap track, each scrolling on its o
     track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 300, right: 390, bottom: 300 });
     pages.forEach((p, i) => { p.getBoundingClientRect = () => ({ left: i * 390 - left, top: 0, width: 390, height: 300, right: (i + 1) * 390 - left, bottom: 300 }); });
     const settle = async () => { track.dispatchEvent(new window.Event('scroll')); await new Promise(r => window.setTimeout(r, 60)); await tick(2); };
-    // Opening Branches asked the strip to jump to its page, and the strip
+    // Opening Search asked the strip to jump to its page, and the strip
     // retries until the track has a width (kits/swipe-deck.js, jump). Wait
     // for that jump to land, or on a slow runner it lands mid-swipe and
-    // scrolls the track back to Branches.
-    await until(() => left === 2 * 390, 'the opening jump to Branches');
+    // scrolls the track back to Search.
+    await until(() => left === 2 * 390, 'the opening jump to Search');
     left = 3 * 390; await settle();
     assert.equal(d.bottom, 'threads', 'a swipe that settles on the fourth page names Threads');
     assert.equal(head(host).querySelector('[data-fab-bottom-threads]').getAttribute('aria-selected'), 'true', 'and its pill is marked');
@@ -324,7 +326,7 @@ test('put away, the header stands as the footer: a tap or a drag up opens the pa
     assert.ok(head.querySelector('[data-fab-footer-tool="console"]'), 'the console tool stands at the right');
     assert.ok(head.querySelector('[data-fab-footer-tool="notes"]'), 'as does notes');
     head.click(); await tick(2);
-    assert.equal(d.bottom, 'new', 'a tap on the bare footer opens the panel on its first subject');
+    assert.equal(d.bottom, 'branches', 'a tap on the bare footer opens the panel on its first subject, the page pill\'s');
     assert.equal(panel.hasAttribute('data-fab-standing-footer'), false);
     head.click(); await tick(2);
     assert.equal(d.bottom, '', 'and a tap on the open header puts it away, as #1971 made it');
@@ -439,7 +441,7 @@ test('retired floor Calls links and saved state recover on New without a Calls p
     assert.equal(d.bottom, 'new', 'the last-page alias also recovers');
     d.closeFloor(); await tick(2); d.bottomLast = 'missing-page';
     d.openPanel(); await tick(2);
-    assert.equal(d.bottom, 'new', 'an unavailable last page has the same fallback');
+    assert.equal(d.bottom, 'branches', 'an unavailable last page falls back to the landing page, the page pill\'s');
   } finally { window.localStorage.removeItem('fab-floor-dock'); host.remove(); }
 });
 
@@ -520,10 +522,23 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     // store, not the network.
     assert.match(view.querySelector('[data-budget]').textContent, /140 of 5,000/);
     assert.match(strip.textContent, /40 charged · 25 sent from this browser/);
-    // This tab's pill: the jobs, and the calls no job made, under the view
+    // Four pills: Now, History, Live, Routes; wide short hosts stay side by side.
+    const pillKeys = [...view.querySelectorAll('[data-traffic-pill]')].map(b => b.dataset.trafficPill);
+    assert.deepEqual(pillKeys, ['now', 'history', 'live', 'routes', 'browser']);
+    const tv = Alpine.$data(view.querySelector('[data-traffic-root]'));
+    tv.narrow = false; tv.compact = true; tv.tall = false;
+    assert.equal(tv.mode, 'side');
+    assert.equal(tv.split, false);
+    // History shows 24 hours and 7 days only (no 30 days).
+    view.querySelector('[data-traffic-pill="history"]').click();
+    await until(() => view.querySelector('[data-traffic-page="history"]'), 'the History page');
+    const rangeLabels = [...view.querySelectorAll('[data-traffic-page="history"] [role="group"][aria-label="Range"] button')].map(b => b.textContent.trim());
+    assert.deepEqual(rangeLabels, ['24 hours', '7 days']);
+    assert.ok(view.querySelector('[data-lane]') && view.querySelector('[data-callers]'), 'History draws the lane and callers');
+    // Live's pill: the jobs, and the calls no job made, under the view
     // that made them.
-    view.querySelector('[data-traffic-pill="tab"]').click();
-    await until(() => view.querySelector('[data-part="list"]'), 'the This tab page');
+    view.querySelector('[data-traffic-pill="live"]').click();
+    await until(() => view.querySelector('[data-part="list"]'), 'the Live page');
     const items = () => [...view.querySelectorAll('[data-part="list"] [data-part="item"]')].map(b => b.querySelector('[data-part="title"]').textContent.trim());
     assert.deepEqual(items(), ['Sessions crawl', 'Page load', 'sessions'], 'a job row, the page load, then a view row');
     assert.match(view.querySelector('[data-part="detail"]').textContent, /3 calls/, 'every call is listed under the rows');
@@ -533,6 +548,16 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     window.dispatchEvent(new window.Event('traffic'));
     await until(() => items().includes('map'), 'the new view row');
     assert.equal(fetched, 0, 'a redraw fetched');
+    // Routes' pill: navigation history entries open via __app.openNavHref.
+    let navigatedTo = '';
+    window.__app = { openNavHref(h) { navigatedTo = h; } };
+    window.localStorage.setItem('wt:navHistory', JSON.stringify([
+      { t: Date.now(), href: '/web-tools/app/?view=sessions', label: 'Sessions', view: 'sessions', repo: 'mehrlander/web-tools', ref: '' },
+    ]));
+    view.querySelector('[data-traffic-pill="routes"]').click();
+    await until(() => view.querySelector('[data-route-item]'), 'the Routes list');
+    view.querySelector('[data-route-item]').click();
+    assert.equal(navigatedTo, '/web-tools/app/?view=sessions');
     // Another page puts the view away, and its clock with it.
     assert.ok(live.size > 0, 'the open view runs its clock');
     d.openFloor('threads'); await tick(3);
@@ -546,8 +571,9 @@ test('the Traffic page mounts the Traffic view, fetches nothing, and leaves no t
     for (const k of left) (k[0] === 'i' ? ci : ct)(Number(k.slice(1)));
     window.setInterval = si; window.clearInterval = ci; window.setTimeout = st; window.clearTimeout = ct;
     window.fetch = fetch0;
-    delete window.__jobs; delete window.__traffic; delete window.__trafficTotals;
+    delete window.__jobs; delete window.__traffic; delete window.__trafficTotals; delete window.__app;
     window.localStorage.removeItem('traffic:counter');
+    window.localStorage.removeItem('wt:navHistory');
     assert.deepEqual(left, [], 'no interval or long timeout outlives the panel');
   }
 });

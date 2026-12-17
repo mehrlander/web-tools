@@ -206,7 +206,9 @@ def append(repo, store, note, attempts=5):
             env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
             git(repo, "read-tree", tip, env=env)
             git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
-            tree = git(repo, "write-tree", env=env).stdout.strip()
+            # --missing-ok: without it, write-tree checks every blob in the tree,
+            # and a --filter=blob:none clone fetches each one it lacks.
+            tree = git(repo, "write-tree", "--missing-ok", env=env).stdout.strip()
         msg = f"note: {note['about']}\n\n{note['text'][:200]}"
         commit = git(repo, "commit-tree", tree, "-p", tip, "-m", msg).stdout.strip()
         if git(repo, "push", "-q", "origin", f"{commit}:refs/heads/main", check=False).returncode == 0:

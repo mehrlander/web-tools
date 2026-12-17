@@ -320,12 +320,12 @@ test('a circle runs its surface and puts the ring away', async () => {
     assert.equal(probed, 1, 'the footer\'s Probe button arms the probe');
     d.closeFloor(); d.closeRadial(); await tick(2);
     d.openRadial(); await tick(2);
-    // The floor panel's circle opens the panel on the view shown last, New
-    // when none has shown, and puts an open panel away.
+    // The floor panel's circle opens the panel on the view shown last, the
+    // page pill's when none has shown, and puts an open panel away.
     d.bottomLast = '';
     item(host, 'floor').click(); await tick(2);
     assert.equal(d.radial, false, 'the floor circle puts the ring away');
-    assert.equal(d.bottom, 'new', 'and opens the panel on New when no view has shown');
+    assert.equal(d.bottom, 'branches', 'and opens the panel on the page pill\'s page when no view has shown');
     d.openRadial(); await tick(2);
     assert.equal(item(host, 'floor').getAttribute('aria-pressed'), 'true', 'pressed while the panel is up');
     item(host, 'floor').click(); await tick(2);

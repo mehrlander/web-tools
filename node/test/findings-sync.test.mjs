@@ -31,7 +31,7 @@ class StubGH {
 }
 
 const { window } = makeWindow({
-  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div id="t" x-data="tending()"></div></body></html>`,
+  html: `<!doctype html><html><body><div id="es" x-data="estate()"></div><div x-data="reposView()"></div><div id="t" x-data="tending()"></div></body></html>`,
 });
 window.TOKEN = 'tkn';
 window.GH = StubGH;

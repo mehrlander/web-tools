@@ -57,6 +57,17 @@ test('the org layout draws every node once, wide and phone', () => {
   }
 });
 
+// The phone variant is one stack, but a caller that passes splitMin keeps a
+// cols: 2 node's children side by side inside it (the Map's Model tree).
+test('the stacked org splits a cols: 2 node only when splitMin is passed', () => {
+  const tree = { title: 'Root', children: [{ title: 'Pair', cols: 2, children: [{ title: 'Left' }, { title: 'Right' }] }] };
+  const xOf = (svg, t) => +svg.match(new RegExp(`<rect x="([\\d.]+)"[^>]*/><text[^>]*>${t}<`))[1];
+  const one = Diagram.org(tree, { width: 360, columns: false }).svg;
+  assert.equal(xOf(one, 'Left'), xOf(one, 'Right'));
+  const two = Diagram.org(tree, { width: 360, columns: false, splitMin: 240 }).svg;
+  assert.ok(xOf(two, 'Right') > xOf(two, 'Left') + 100, 'the second child sits in its own column');
+});
+
 test('elbow and rail draw orthogonal paths', () => {
   assert.equal(Diagram.elbow(0, 0, 10, 20), 'M0 0V10H10V20');
   assert.equal(Diagram.rail(5, 0, 20, 30), 'M5 0V30H20');
@@ -137,4 +148,15 @@ test('a banded flow draws each band once and nests a within node', () => {
   const rect = k => wide.svg.split(`data-node="${k}"`)[1].match(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/).slice(1).map(Number);
   const [hx, hy, hw, hh] = rect('step1'), [ix, iy, iw, ih] = rect('flags');
   assert.ok(ix > hx && iy > hy && ix + iw < hx + hw && iy + ih <= hy + hh, 'the within node sits inside its host');
+});
+
+test('a flow edge that skips a layer runs below a box in its way', () => {
+  const nodes = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B', lines: ['one', 'two', 'three'] }, { key: 'c', title: 'C' }];
+  const edges = [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'a', to: 'c', tip: 'skip' }];
+  const fig = Diagram.flow(nodes, edges, { width: 600 });
+  const d = fig.svg.match(/<title>skip<\/title><path d="([^"]+)"/)[1];
+  const bBottom = Diagram.boxHeight(nodes[1], (600 - 8 - 44 * 2) / 3) + 4;
+  const ys = [...d.matchAll(/V([\d.]+)/g)].map(m => +m[1]);
+  assert.ok(ys.some(y => y > bBottom), 'the skip edge drops below B: ' + d);
+  assert.ok(fig.h >= Math.max(...ys), 'the figure grows to hold the lane');
 });

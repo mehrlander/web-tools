@@ -60,7 +60,7 @@ class FakeGH {
 
 const { window, problems } = makeWindow({
   html: `<!doctype html><html><body>
-    <div id="es" x-data="estate()"></div>
+    <div id="es" x-data="estate()"></div><div x-data="reposView()"></div>
   </body></html>`,
 });
 window.TOKEN = 'tkn';

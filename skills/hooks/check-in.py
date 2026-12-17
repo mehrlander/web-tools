@@ -55,7 +55,7 @@ result, or else the run_once_at it was given. A time that names no zone is
 passed over, so a local time is never read as UTC.
 
 WHEN A CHECK-IN IS READ, in a ReadNotifications result, the hook prints one of
-four instructions. The newest id in the batch is the one judged.
+five instructions. The newest id in the batch is the one judged.
 
     duplicate   The state holds a later id. The turn ends with no text.
     early       The session's last main-conversation response before the wake
@@ -70,6 +70,27 @@ four instructions. The newest id in the batch is the one judged.
     second      Due, and the first has run since the owner last typed, so the
                 last: a recap for a reader coming back cold, the session closed
                 out with no further check-in armed, and the caption.
+    onward      Due, and the owner's latest standing instruction asks for work
+                to go on: the first's steps without its close-out, the next
+                check-in armed only where a step was taken, up to ONWARD
+                check-ins; then the second.
+
+A STANDING INSTRUCTION is the sentence of the newest message the owner typed
+in the last ORDER_HOURS hours that asks for work to go on while the owner is
+away ("overnight", "push forward", "keep going", "while I am away"), unless a
+later message of the owner's says stop, pause, hold off or wrap up. Under one,
+a closed last reply does not close the session out. The case that led here:
+on 2026-12-08 the owner wrote "Please use your judgment and push forward what
+you can over night", the session merged two pull requests and closed on
+🟣, and the first check-in closed it out an hour later.
+
+STEP 2 FOR A PROGRAM'S STANDING SESSION lists the open inquiry records whose
+Next: names that session or its program, as `inquiry_check.py pending` finds
+them (skills/inquiries, loaded from beside this hook's folder), those whose
+Next: opens on the owner last, and asks the session to take the next step of
+one of them. Where none is found, or the
+store cannot be read, step 2 reads as for any session: where there is no such
+work, do none.
 
 The lines the hook supplies give times in the owner's zone, by
 session-detail-caption.py's clock, which this hook loads from beside it; where
@@ -123,10 +144,14 @@ practice. A check-in already armed then arrives with no instruction after it,
 and the turn ends with no text. send-later-guard.sh still lets the message
 through; restoring its refusal is a separate edit there.
 
-A PROGRAM'S STANDING SESSION is never armed: it is meant to stay open between
-the owner's visits, and the second check-in would close it out.
-session-detail-caption.py's standing() names such a session, and this hook loads
-it from beside it.
+A PROGRAM'S STANDING SESSION is armed like any other, and a due check-in it
+reads is always onward, with no cap: it is meant to stay open between the
+owner's visits, so no check-in closes it out. Its step 1 says so in place of
+the owner's instruction, and its step 3 arms the next check-in only where step
+2 took a step; where it took none, the session replies with one line and arms
+no further check-in until the owner's next prompt arms one.
+session-detail-caption.py's standing() names such a session, and this hook
+loads it from beside it.
 
 A subagent's prompt or tool call is passed over. Silent and exit 0 on anything
 else: another event or tool, an unparseable payload, no session id, a transcript
@@ -144,6 +169,9 @@ DELAY = 55       # minutes from a session's last response to its check-in
 DUE = 50         # minutes of idleness from which a check-in read counts as due
 GRACE = 10       # minutes past its time that an unread check-in still counts as pending
 SLACK = 5        # minutes a turn told to end at once may take to do so
+ORDER_HOURS = 16 # hours an owner's instruction to keep working stands
+ONWARD = 8       # check-ins a standing instruction carries before the recap
+WORK_ROWS = 3    # inquiry steps a standing session's check-in lists
 TAIL = 400_000
 WAKE_TAIL = 4_000_000
 USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -154,6 +182,13 @@ NOT_OWNER = ("<task-notification", "<agent-message", "[SYSTEM", "<system", "Anot
 SENT = re.compile("\\s*\u23f1\ufe0f? check-in ([\\w:-]+)\\.")
 READ = re.compile("^[ \\t]*\u23f1\ufe0f? check-in ([\\w:-]+)\\.", re.M)
 TRIGGER = re.compile(r"trigger_id\W+(trig_[\w-]+)")
+# An owner's message that asks for work to go on while the owner is away, and
+# one that stops it.
+CONTINUE = re.compile(r"\bover ?night\b|\bpush (?:forward|ahead|on)\b|\bkeep (?:going|working|at it)\b"
+                      r"|\bwhile I(?:'m|\u2019m| am) (?:away|out|asleep|gone|sleeping)\b"
+                      r"|\buntil I(?:'m|\u2019m| am)? (?:back|return)", re.I)
+OWNER_FIRST = re.compile(r"\s*(?:the )?owner\b", re.I)
+HALT = re.compile(r"\b(?:stop|pause|hold off|wrap (?:it )?up|stand down|that(?:'s|\u2019s| is) all)\b", re.I)
 
 MESSAGE = ("\u23f1 check-in {id}. The check-in hook says what to do with this when it is read; "
            "if no such instruction follows, end the turn with no text.")
@@ -169,22 +204,59 @@ EARLY = ("This check-in is early: the session's last response was {ago} ago. Cal
          "with delay_minutes {d} and exactly this message: \u00ab{msg}\u00bb. Then reply with exactly "
          "this line, below any reply that other work in this turn calls for, with no caption and "
          "no closing state: \u00abCache check-in fired while we were talking; moved to {at}.\u00bb")
+CLOSE_STEP = ("1. If the session's work is closed (its last reply closed on \u26ab, \u26aa, \U0001f7e3 or "
+              "\U0001f534), close the session out now: unsubscribe from every pull request this session is "
+              "subscribed to, arm no further check-in, and reply with one line saying so. Steps 2 to 4 "
+              "then do not apply.")
+ORDER_STEP = ("1. The owner's latest standing instruction asks for continued work: \u201c{order}\u201d. Do not "
+              "close the session out because its last reply closed; go on to step 2.")
+WORK_STEP = ("2. Do work that needs no directional commitment, meaning no choice that is the owner's to "
+             "make, such as the tend skill's Prod list. Hand anything longer than two calls to a "
+             "subagent.")
+NO_WORK = " Where there is no such work, do none."
+INQUIRY_WORK = (" As a program's standing session, take the next step of one open inquiry whose Next: "
+                "names this session or its program: the first listed whose step does not wait on the owner, "
+                "by the inquiries skill, with a log entry that ends with Next:. `inquiry_check.py pending "
+                "{sid}` in skills/inquiries lists them all.\n{rows}\n   Where none of them has a step that "
+                "is this session's to take now, do none.")
 FIRST = "\n".join((
     "Check-in, first of two. The session has been idle for {n} minutes and its prompt cache "
     "lapses at 60. This turn is automatic: the owner has not written. Spend at most four model "
     "calls on it.",
-    "1. If the session's work is closed (its last reply closed on \u26ab, \u26aa, \U0001f7e3 or "
-    "\U0001f534), close the session out now: unsubscribe from every pull request this session is "
-    "subscribed to, arm no further check-in, and reply with one line saying so. Steps 2 to 4 "
-    "then do not apply.",
-    "2. Do work that needs no directional commitment, meaning no choice that is the owner's to "
-    "make, such as the tend skill's Prod list. Hand anything longer than two calls to a "
-    "subagent. Where there is no such work, do "
-    "none.",
+    "{close}",
+    "{work}",
     "3. Arm the second check-in: call send_later with delay_minutes {delay} and exactly this "
     "message: \u00ab{msg}\u00bb.",
     "4. Reply with exactly this line, with no caption and no closing state: \u00abQuiet check-in "
     "at {at}: the cache is warm, and a recap follows at {then} if the session stays idle.\u00bb",
+))
+STANDING_STEP = ("1. This is a program's standing session, which stays open between the owner's "
+                 "visits. Do not close it out; go on to step 2.")
+STANDING_TEXT = "\n".join((
+    "Check-in {k} of this program's standing session. The session has been idle for {n} minutes "
+    "and its prompt cache lapses at 60. This turn is automatic: the owner has not written. Spend "
+    "at most four model calls on it.",
+    STANDING_STEP,
+    "{work}",
+    "3. If step 2 took a step, arm the next check-in: call send_later with delay_minutes {delay} and "
+    "exactly this message: \u00ab{msg}\u00bb, and reply with exactly this line, with no caption and no "
+    "closing state: \u00abCheck-in at {at}: took a step; the next one is at {then}.\u00bb",
+    "4. If it took none, arm no further check-in and reply with exactly this line, with no caption "
+    "and no closing state: \u00abCheck-in at {at}: no step waits on this session; the next prompt "
+    "re-arms the check-in.\u00bb",
+))
+ONWARD_TEXT = "\n".join((
+    "Check-in {k} of at most {cap}, under the owner's standing instruction. The session has been "
+    "idle for {n} minutes and its prompt cache lapses at 60. This turn is automatic: the owner has "
+    "not written since the instruction. Spend at most four model calls on it.",
+    "{close}",
+    "{work}",
+    "3. If step 2 took a step, arm the next check-in: call send_later with delay_minutes {delay} and "
+    "exactly this message: \u00ab{msg}\u00bb. If it took none, write a recap for a reader coming back "
+    "cold, close the session out (unsubscribe from every pull request this session is subscribed to, "
+    "arm no further check-in), close with the caption and one closing state, and skip step 4.",
+    "4. Reply with exactly this line, with no caption and no closing state: \u00abCheck-in at {at}: "
+    "working on under your standing instruction; the next one is at {then}.\u00bb",
 ))
 SECOND = "\n".join((
     "Check-in, second of two, and the last. The owner has not written since the first. This "
@@ -267,12 +339,30 @@ def moving(trigger, due, now):
     return MOVE.format(trigger=trigger, delay=DELAY, at=at)
 
 
-def decide(read, latest, minutes, ran, fresh, now):
+def work_step(work=None, sid=""):
+    """Step 2: the general step, then, for a program's standing session, the
+    open inquiries whose Next: names it, as `work` rows {id, next}."""
+    if not work:
+        return WORK_STEP + NO_WORK
+    rows = "\n".join(f"   - {row['id']}: {shorten(row['next'], 300)}" for row in work[:WORK_ROWS])
+    return WORK_STEP + INQUIRY_WORK.format(sid=sid or "<session>", rows=rows)
+
+
+def shorten(text, n):
+    text = " ".join(str(text).split())
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
+
+
+def decide(read, latest, minutes, ran, fresh, now, order=None, work=None, sid="", standing=False):
     """What a check-in that was just read calls for: its kind and the
     instruction. `read` is its id and `latest` the newest id the state holds;
     `minutes` is how long ago the session last responded before the wake; `ran`
     counts the check-ins run since the owner last typed; `now` is when it was
-    read."""
+    read. `order` is the owner's standing instruction to keep working, as
+    standing_order() finds it, or None; `work` the inquiry steps naming a
+    standing session, as inquiry_work() finds them, and `sid` its id.
+    `standing` says this is a program's standing session, which a check-in
+    never closes out."""
     if latest and read < latest:
         return "duplicate", DUPLICATE
     minutes = max(0, minutes)
@@ -280,9 +370,20 @@ def decide(read, latest, minutes, ran, fresh, now):
         ago = "1 minute" if minutes == 1 else f"{minutes} minutes"
         d = max(1, DELAY - minutes)
         return "early", EARLY.format(ago=ago, d=d, msg=message(fresh), at=owner_clock(now + d * 60))
+    work_text = work_step(work, sid)
+    if standing:
+        return "onward", STANDING_TEXT.format(
+            k=ran + 1, n=minutes, delay=DELAY, msg=message(fresh), work=work_text,
+            at=owner_clock(now), then=owner_clock(now + DELAY * 60))
+    if order and ran < ONWARD:
+        return "onward", ONWARD_TEXT.format(
+            k=ran + 1, cap=ONWARD, n=minutes, delay=DELAY, msg=message(fresh),
+            close=ORDER_STEP.format(order=order), work=work_text,
+            at=owner_clock(now), then=owner_clock(now + DELAY * 60))
     if not ran:
-        return "first", FIRST.format(n=minutes, delay=DELAY, msg=message(fresh),
-                                     at=owner_clock(now), then=owner_clock(now + DELAY * 60))
+        return "first", FIRST.format(n=minutes, delay=DELAY, msg=message(fresh), close=CLOSE_STEP,
+                                     work=work_text, at=owner_clock(now),
+                                     then=owner_clock(now + DELAY * 60))
     return "second", SECOND
 
 
@@ -488,6 +589,72 @@ def owner_since(transcript, mark):
     return False
 
 
+def said(entry):
+    """The text of a message the owner typed, between turns or mid-turn."""
+    if entry.get("type") == "attachment":
+        prompt = (entry.get("attachment") or {}).get("prompt")
+        return prompt if isinstance(prompt, str) else ""
+    content = (entry.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(b.get("text", "") for b in content
+                         if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
+    return ""
+
+
+def standing_order(transcript, now):
+    """The owner's latest standing instruction to keep working: the sentence of
+    the newest message the owner typed in the last ORDER_HOURS hours that asks
+    for work to go on (overnight, push forward, keep going, while I am away),
+    unless a later message of the owner's says stop, pause, hold off or wrap up.
+    None where there is no such message."""
+    order = None
+    with open(transcript, "rb") as fh:
+        for raw in fh:
+            if b'"human"' not in raw:
+                continue
+            try:
+                entry = json.loads(raw)
+            except ValueError:
+                continue
+            if not owner_entry(entry):
+                continue
+            text = said(entry)
+            at = epoch(entry.get("timestamp"))
+            found = CONTINUE.search(text)
+            if found and (at is None or now - at <= ORDER_HOURS * 3600):
+                start = max(text.rfind(c, 0, found.start()) for c in ".!?\n") + 1
+                ends = [i for i in (text.find(c, found.end()) for c in ".!?\n") if i >= 0]
+                order = shorten(text[start:min(ends) + 1 if ends else len(text)].strip(), 200)
+                order = order.replace("\u201c", "'").replace("\u201d", "'")
+            elif HALT.search(text):
+                order = None
+    return order
+
+
+def inquiry_work(environ):
+    """For a program's standing session, the open inquiry records whose Next:
+    names it or its program, as inquiry_check.py's `pending` finds them: rows
+    of {id, next}. [] for any other session, or where no store is found."""
+    sid = str(environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "").strip()
+    if not sid or not program_session(environ):
+        return []
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("inquiry_check", os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "inquiries", "inquiry_check.py"))
+    ic = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ic)
+    root = Path(environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    rows = []
+    for repo in ic.tracker_checkouts(root):
+        rows += ic.nexts(ic.records(repo), sid, ic.programs(environ, repo))
+    # A step that waits first on the owner goes after one the session can take now.
+    rows.sort(key=lambda r: bool(OWNER_FIRST.match(r["next"])))
+    return [{"id": r["id"], "next": r["next"]} for r in rows]
+
+
 def strings(value):
     """Every string in a tool's response, whose shape is not guaranteed."""
     if isinstance(value, str):
@@ -515,7 +682,7 @@ def on_prompt(payload, path, now):
     text = None
     if cloud(os.environ) and waiting(state, now):
         text = moving(state.get("trigger"), state.get("due"), now)
-    elif cloud(os.environ) and not program_session(os.environ):
+    elif cloud(os.environ):
         transcript = payload.get("transcript_path")
         found = isinstance(transcript, str) and os.path.isfile(transcript)
         fresh = new_id(now, state.get("latest") if isinstance(state.get("latest"), str) else None)
@@ -594,7 +761,19 @@ def on_read(payload, path, now):
     if ran and found and owner_since(transcript, state.get("mark")):
         ran = 0
     fresh = new_id(now, max(read, latest or ""))
-    kind, text = decide(read, latest, minutes, ran, fresh, now)
+    order = work = None
+    if not duplicate and minutes >= DUE:
+        try:
+            order = standing_order(transcript, now) if found else None
+        except OSError:
+            order = None
+        try:
+            work = inquiry_work(os.environ)
+        except Exception:
+            work = None
+    sid = str(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "")
+    standing = not duplicate and minutes >= DUE and program_session(os.environ)
+    kind, text = decide(read, latest, minutes, ran, fresh, now, order, work, sid, standing)
     if kind in ("duplicate", "early"):
         if last is not None:
             state["quiet"] = {"until": now + SLACK * 60, "since": last}
@@ -604,8 +783,10 @@ def on_read(payload, path, now):
         settled(state)
     if kind == "early":
         state["latest"] = fresh
-    elif kind == "first":
+    elif kind == "first" or (kind == "onward" and not ran):
         state.update(latest=fresh, ran=1, mark=os.path.getsize(transcript))
+    elif kind == "onward":
+        state.update(latest=fresh, ran=ran + 1)
     elif kind == "second":
         state["ran"] = ran + 1
     save(path, state)

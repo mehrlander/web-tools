@@ -2,11 +2,10 @@
 // "Title-tips and panel-tips"), held at the edges that decide whether a reader can get
 // out of one.
 //
-// What is checked here is the dismissal contract, which is the half that was
-// written five times across the estate and written differently each time: the
-// ✕ shows when the panel-tip is pinned AND on any screen with no hover, every way
-// out reaches the same callback, and a press outside is not swallowed. Plus
-// the check that catches a ✕ that is drawn and cannot be pressed.
+// What is checked here is the dismissal contract: there is no close control
+// and no room kept for one, every way out the kit owns (Escape, a press
+// outside, the staleness guards) reaches the same callback, a press outside is
+// not swallowed, and the anchor a caller toggles on is not "outside".
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,54 +43,43 @@ test('the kit registers window.PanelTip beside TitleTip, the other half of one r
   assert.equal(typeof PanelTip.wire, 'function');
 });
 
-test('the ✕ shows when pinned, and on any screen with no hover', () => {
-  // The second half is the one that keeps being missed: a touch synthesizes
-  // the hover that opens a panel-tip and never sends the leave that would close it,
-  // so a hover-opened panel-tip on a phone is pinned in all but name.
+test('there is no close control, pinned or not, with hover or without', () => {
+  // The owner's rule (2026-12-16): no ✕ on a panel-tip, and no empty right
+  // column kept for one. closeHTML stays, empty, so callers still run.
+  for (const has of [true, false]) {
+    setHover(has);
+    assert.equal(PanelTip.closeHTML(false), '');
+    assert.equal(PanelTip.closeHTML(true), '');
+  }
   setHover(true);
-  assert.equal(PanelTip.closeHTML(false), '', 'unpinned, hover available: the panel-tip closes on leaving');
-  assert.match(PanelTip.closeHTML(true), /wt-panel-tip-close/, 'pinned: nothing else closes it');
-  setHover(false);
-  assert.match(PanelTip.closeHTML(false), /wt-panel-tip-close/, 'no hover: there is no leave to wait for');
-  assert.match(PanelTip.closeHTML(true), /wt-panel-tip-close/);
-  setHover(true);
+  assert.equal(PanelTip.CSS, undefined, 'and no stylesheet for one');
+  assert.equal(window.document.getElementById('wt-panel-tip-css'), null);
 });
 
-test('the ✕ is a ghost: no border, no fill', () => {
-  // A bordered button reads as an action the panel-tip offers. This is the rule the
-  // first draft got wrong, so it is held rather than left to taste.
-  assert.match(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*border:0/s);
-  assert.match(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*background:none/s);
-  assert.doesNotMatch(PanelTip.CSS, /\.wt-panel-tip-close\{[^}]*border:1px/s);
-});
-
-test('every way out reaches the same callback: the ✕, Escape, and a press outside', () => {
+test('every way out the kit owns reaches the same callback: Escape and a press outside', () => {
   const pop = $('#pop');
   let closed = 0;
   const w = PanelTip.wire(pop, { onClose: () => { closed += 1; } });
 
-  pop.innerHTML = PanelTip.closeHTML(true) + '<p>a panel-tip</p>';
-  pop.querySelector('[data-wt-panel-tip-close]').dispatchEvent(
-    new window.Event('click', { bubbles: true }));
-  assert.equal(closed, 1, 'the ✕');
-
   window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-  assert.equal(closed, 2, 'Escape');
+  assert.equal(closed, 1, 'Escape');
 
   press($('#under'));
-  assert.equal(closed, 3, 'a press outside');
+  assert.equal(closed, 2, 'a press outside');
 
   press(pop.querySelector('p'));
-  assert.equal(closed, 3, 'a press inside the panel-tip is not a dismissal');
+  assert.equal(closed, 2, 'a press inside the panel-tip is not a dismissal');
+
+  pop.querySelector('p').dispatchEvent(new window.Event('click', { bubbles: true }));
+  assert.equal(closed, 2, 'nor is a click inside it');
 
   w.detach();
   press($('#under'));
-  assert.equal(closed, 3, 'detach removes the document listeners');
+  assert.equal(closed, 2, 'detach removes the document listeners');
 });
 
 test('a press outside is not swallowed, which is why it cannot be the only way out', () => {
-  // What was pressed still acts. That is correct, and it is exactly why a
-  // dense page needs the ✕: every point outside the panel-tip is a control.
+  // What was pressed still acts: dismissing never costs the press.
   const pop = $('#pop');
   const w = PanelTip.wire(pop, { onClose: () => {} });
   const ev = press($('#under'));
@@ -100,8 +88,9 @@ test('a press outside is not swallowed, which is why it cannot be the only way o
 });
 
 test('the control that toggles a panel-tip is not "outside" it', () => {
-  // Without this the press closes the panel-tip and the toggle immediately reopens
-  // it, or the reverse, and which one you get depends on listener order.
+  // A second tap on the anchor is the caller's way out, so the kit must leave
+  // it alone. Without this the press closes the panel-tip and the toggle
+  // immediately reopens it, or the reverse, depending on listener order.
   const pop = $('#pop');
   let closed = 0;
   const w = PanelTip.wire(pop, { onClose: () => { closed += 1; }, except: ['#toggle'] });
@@ -112,10 +101,7 @@ test('the control that toggles a panel-tip is not "outside" it', () => {
   w.detach();
 });
 
-test('a ✕ that cannot be pressed is reported, since nothing else would notice', () => {
-  // A shell that is pointer-events:none unless pinned draws a ✕ and lets the
-  // tap through it. It looks right in a screenshot and fails only under a
-  // finger.
+test('wire warns about nothing on a screen with no hover, since it draws nothing to press', () => {
   setHover(false);
   const pop = $('#pop');
   pop.style.pointerEvents = 'none';
@@ -129,8 +115,7 @@ test('a ✕ that cannot be pressed is reported, since nothing else would notice'
     pop.style.pointerEvents = '';
     setHover(true);
   }
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /cannot be pressed/);
+  assert.equal(warnings.length, 0);
 });
 
 // ── The staleness guards ───────────────────────────────────────────────────

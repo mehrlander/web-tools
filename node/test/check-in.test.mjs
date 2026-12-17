@@ -779,15 +779,131 @@ test('it is registered on its four entries, each of its own, through the plugin 
     tool_input: { trigger_id: TRIG, run_once_at: '2026-11-16T21:10:00Z' } }), encoding: 'utf8' }).trim(), '');
 });
 
-test('a program\'s standing session is never armed', () => {
+test('a program\'s standing session is armed, and its due check-ins go onward without closing it out', () => {
   const s = scratch();
   try {
     const programs = path.join(s.dir, 'programs.json');
     writeFileSync(programs, JSON.stringify({ programs: [{ name: 'testing', emoji: '🛡️', session: 'session_01Abc' }] }));
-    const ask = (remote) => s.run([typed('one'), reply(ago(MIN), 815_600)],
-      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true',
-      { CLAUDE_CODE_REMOTE_SESSION_ID: remote, WEB_TOOLS_PROGRAMS: programs });
-    assert.equal(ask('cse_01Abc'), '', 'the program session is asked for nothing');
-    assert.match(ask('cse_01Xyz'), /^No check-in is pending/, 'another session is armed as before');
+    const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: s.dir };
+    const asked = s.run([typed('one'), reply(ago(MIN), 815_600)],
+      { hook_event_name: 'UserPromptSubmit', prompt: 'What next?' }, 'true', env);
+    assert.equal(asked, ARM(idOf(asked)), 'the program session is armed');
+    assert.equal(s.sent(quoted(asked)), '');
+    const due = () => s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+      tool_response: batch(scheduled(MSG(s.state().latest))) }, 'true', env);
+    for (let k = 1; k <= 10; k++) {
+      const said = due();
+      assert.match(said, new RegExp(`^Check-in ${k} of this program's standing session\\.`), `check-in ${k} is onward, past the cap`);
+      assert.match(said, /\n1\. This is a program's standing session, which stays open between the owner's visits\. Do not close it out/);
+      assert.doesNotMatch(said, /close the session out|second of two/);
+      assert.match(said, /«Check-in at \d{1,2}:\d\d[ap]m: no step waits on this session; the next prompt re-arms the check-in\.»$/);
+      assert.equal(s.sent(quoted(said)), '');
+    }
+  } finally { s.done(); }
+});
+
+// ── A standing instruction, and a standing session's inquiry steps ─────────
+// The owner's words of 2026-12-08 that the first check-in then closed out on.
+const OVERNIGHT = 'Thanks. Please use your judgment and push forward what you can over night. I will look in the morning.';
+const ORDER = 'Please use your judgment and push forward what you can over night.';
+
+test('the decision under a standing instruction: onward, up to its cap, then the second', () => {
+  const A = '20261113T100000Z';
+  const NOW = Date.parse('2026-11-16T20:15:00Z') / 1000;
+  const decide = (minutes, ran, order, work = null) => ['decide', ['A', 'A', minutes, ran, 'NEW', NOW, order, work, 'cse_01Abc']];
+  const [one, three, capped, early, plain] = rules([decide(55, 0, ORDER), decide(55, 2, ORDER),
+    decide(55, 8, ORDER), decide(20, 0, ORDER), decide(55, 0, null)]);
+  assert.equal(one[0], 'onward');
+  assert.match(one[1], /^Check-in 1 of at most 8, under the owner's standing instruction\./);
+  assert.match(one[1], /\n1\. The owner's latest standing instruction asks for continued work: “Please use your judgment and push forward what you can over night\.”\. Do not close the session out/);
+  assert.doesNotMatch(one[1], /close the session out now/, 'the close-out step is gone');
+  assert.equal(quoted(one[1]), MSG('NEW'), 'the first quoted text is the message to send');
+  assert.match(one[1], /«Check-in at 12:15pm: working on under your standing instruction; the next one is at 1:10pm\.»$/);
+  assert.match(three[1], /^Check-in 3 of at most 8/);
+  assert.deepEqual(capped, ['second', SECOND], 'past the cap the second recaps and closes out');
+  assert.equal(early[0], 'early', 'an early check-in is early whatever the instruction');
+  assert.equal(plain[0], 'first');
+  [one, three].forEach(([, text]) => assert.doesNotMatch(text, /[{}]/));
+
+  // A standing session's step 2 names the inquiry steps that name it.
+  const work = [{ id: 'alpha-aaaaaa', next: 'the Testing standing session runs the trial.' },
+    { id: 'beta-bbbbbb', next: 'the owner answers; the Testing standing session then builds it.' },
+    { id: 'gamma-cccccc', next: 'x' }, { id: 'delta-dddddd', next: 'y' }];
+  const [[, first], [, onward]] = rules([decide(55, 0, null, work), decide(55, 0, ORDER, work)]);
+  for (const text of [first, onward]) {
+    assert.match(text, /take the next step of one open inquiry whose Next: names this session or its program/);
+    assert.match(text, /`inquiry_check\.py pending cse_01Abc`/);
+    assert.match(text, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- beta-bbbbbb: /);
+    assert.doesNotMatch(text, /delta-dddddd/, 'three rows at most');
+    assert.doesNotMatch(text, /Where there is no such work, do none\./);
+  }
+});
+
+test('the standing instruction is the owner\'s newest, within sixteen hours, unless a later message stops it', () => {
+  const s = scratch();
+  try {
+    const find = (entries) => {
+      writeFileSync(s.transcript, entries.join('\n') + '\n');
+      return rules([['standing_order', [s.transcript, Date.now() / 1000]]])[0];
+    };
+    assert.equal(find([typed(OVERNIGHT, ago(90 * MIN)), reply(ago(80 * MIN))]), ORDER);
+    assert.equal(find([typed(OVERNIGHT, ago(90 * MIN)), typed('Looks good.', ago(70 * MIN))]), ORDER,
+      'a later message that is not an instruction leaves it standing');
+    assert.equal(find([typed(OVERNIGHT, ago(90 * MIN)), typed('Please hold off on the rest.', ago(70 * MIN))]), null);
+    assert.equal(find([typed(OVERNIGHT, ago(17 * 60 * MIN))]), null, 'older than sixteen hours');
+    assert.equal(find([typed('Thanks, carry on.')]), null);
+    assert.equal(find([queued('Keep going while I am away', { kind: 'human' })]), 'Keep going while I am away', 'queued mid-turn');
+    assert.equal(find([queued('push forward overnight', { kind: 'peer', from: 'a1' })]), null, 'not the owner');
+    assert.equal(find([line({ type: 'user', origin: { kind: 'human' }, timestamp: ago(MIN),
+      message: { role: 'user', content: [{ type: 'text', text: 'Keep working on it.' }] } })]), 'Keep working on it.');
+  } finally { s.done(); }
+});
+
+test('under the owner\'s instruction to push forward, a closed session reads check-ins onward', () => {
+  const s = scratch();
+  try {
+    const one = s.armed();
+    const asleep = (between = []) => [typed(OVERNIGHT, ago(3 * 60 * MIN)), reply(ago(55 * MIN + 30_000)), ...between, ...woken()];
+    const first = s.read(asleep(), batch(scheduled(MSG(one))));
+    assert.match(first, /^Check-in 1 of at most 8/);
+    assert.deepEqual(s.state(), { latest: idOf(first), pending: false, ran: 1, mark: readFileSync(s.transcript).length });
+    assert.equal(s.sent(quoted(first)), '');
+    const next = s.read(asleep(), batch(scheduled(MSG(idOf(first)))));
+    assert.match(next, /^Check-in 2 of at most 8/);
+    assert.equal(s.state().ran, 2);
+    assert.ok(idOf(first) < idOf(next));
+  } finally { s.done(); }
+});
+
+test('a standing session\'s check-in lists the open inquiry steps naming its program', () => {
+  const s = scratch();
+  try {
+    const store = path.join(s.dir, 'store');
+    execFileSync('mkdir', ['-p', path.join(store, 'inquiries'), path.dirname(s.file())]);
+    const record = (id, status, next) => writeFileSync(path.join(store, 'inquiries', `${id}.md`), [
+      '---', `id: ${id}`, `title: Record ${id}`, `status: ${status}`, 'program: testing', 'opened: 2026-12-01', '---',
+      `# Record ${id}`, '', 'Goal: a goal.', '', '## Progress log', '',
+      `- 2026-12-01: Opened. Next: ${next}`, ''].join('\n'));
+    record('aardvark-zzzzzz', 'open', 'the owner answers the call; the Testing standing session then builds it.');
+    record('alpha-aaaaaa', 'open', 'the Testing standing session runs the trial.');
+    record('beta-bbbbbb', 'open', 'the Content standing session drafts it.');
+    record('gamma-cccccc', 'closed', 'the Testing standing session runs it.');
+    const programs = path.join(s.dir, 'programs.json');
+    writeFileSync(programs, JSON.stringify({ programs: [{ name: 'testing', session: 'session_01Abc' }] }));
+    writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
+    const env = { CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_01Abc', WEB_TOOLS_PROGRAMS: programs, CLAUDE_PROJECT_DIR: store };
+    const said = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    assert.match(said, /^Check-in 1 of this program's standing session\./);
+    assert.match(said, /\n {3}- alpha-aaaaaa: the Testing standing session runs the trial\.\n {3}- aardvark-zzzzzz: the owner answers/,
+      'a step that waits on the owner first is listed after one the session can take');
+    assert.doesNotMatch(said, /beta-bbbbbb|gamma-cccccc/, 'only open records naming this program');
+    // Another session, or a standing session with no step waiting, reads step 2 as before.
+    for (const id of ['alpha-aaaaaa', 'aardvark-zzzzzz']) rmSync(path.join(store, 'inquiries', `${id}.md`));
+    writeFileSync(s.file(), JSON.stringify({ latest: '20261113T100000Z', pending: true }));
+    const none = s.run(idle(55 * MIN + 30_000), { hook_event_name: 'PostToolUse', tool_name: 'ReadNotifications',
+      tool_response: batch(scheduled(MSG('20261113T100000Z'))) }, 'true', env);
+    assert.match(none, /subagent\. Where there is no such work, do none\.\n3\. /, 'with no step waiting, step 2 reads as for any session');
+    assert.doesNotMatch(none, /open inquiry/);
   } finally { s.done(); }
 });

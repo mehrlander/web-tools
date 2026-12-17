@@ -559,7 +559,11 @@ test('the floor\'s search keys round-trip beside a view, and a retired Search vi
   const qs = shell.deepLinkParams(new URLSearchParams()).toString();
   assert.match(qs, /view=map&tab=showing&floor=search&floor\.q=tracker&floor\.repo=me%2Fa&floor\.path=docs$/);
   const { shell: reopened } = makeShell({ search: '?' + qs, browserStore: { repo: '' } });
-  assert.equal(JSON.stringify(reopened.floorSpec.search), JSON.stringify({ q: 'tracker', group: 'files', repo: 'me/a', ref: '', path: 'docs' }));
+  assert.equal(JSON.stringify(reopened.floorSpec.search), JSON.stringify({ q: 'tracker', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: '' }));
+  // The retired Files page's address lands on the same page and scope.
+  const { shell: files } = makeShell({ search: '?floor=files&floor.repo=me/a&floor.path=docs&floor.file=docs/x.md', browserStore: { repo: '' } });
+  assert.equal(files.floorSpec.tab, 'search');
+  assert.equal(JSON.stringify(files.floorSpec.search), JSON.stringify({ q: '', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: 'docs/x.md' }));
   const { shell: old } = makeShell({ search: '?view=search&sq=tracker&smode=chats', browserStore: { repo: '' } });
   assert.equal(old.floorSpec.tab, 'search');
   assert.equal(old.floorSpec.search.group, 'chats');
@@ -594,6 +598,19 @@ test('opening a file routes to the Files view, scoped to its folder', () => {
   assert.match(qs, /file=docs%2Fenvelopes%2Fsurface\.md/); assert.match(qs, /ref=claude%2Ftopic/);
   s.openFolder('lib/kits/');
   assert.equal(s.view, 'files'); assert.equal(s.filesPath, 'lib/kits'); assert.equal(s.filesFile, '');
+});
+
+// A folder opens on the floor panel's Files page where the launcher is up
+// (inquiry floor-consolidation-i43015, question 1), the view left as it was.
+test('opening a folder lists it on the floor panel\'s Files page when the panel is there', () => {
+  const { shell: s } = makeShell({ browserStore: {
+    repo: 'mehrlander/home', ref: 'claude/topic', defaultRef: 'main', path: '' } });
+  const asked = [];
+  s._fabData = () => ({ floorFilesOpen: (spec) => { asked.push(spec); } });
+  const was = s.view;
+  s.openFolder('/lib/kits/');
+  assert.deepEqual(asked, [{ repo: 'mehrlander/home', ref: 'claude/topic', path: 'lib/kits' }]);
+  assert.equal(s.view, was, 'the page in view stays');
 });
 
 // The browsed ref is repo-scoped state, not a view's. It rode the Files view's

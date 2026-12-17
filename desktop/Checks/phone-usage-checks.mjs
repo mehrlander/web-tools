@@ -54,12 +54,12 @@ try{
   'Vendor details preserve every reported window, including short and model-specific limits.');
  check(detail.querySelector('[data-usage-trend]')&&detail.querySelector('[data-usage-link]').href==='https://antigravity.google.com/',
   'Within-period trends and the provider usage destination survive consolidation.');
- detail.querySelector('[data-wt-panel-tip-close]').click();
- check(!doc.querySelector('#phone-info-card'),'Allowance details have an explicit close control without obscuring the page.');
+ doc.activeElement.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ check(!doc.querySelector('#phone-info-card'),'Allowance details close on Escape, with no close control taking a corner of the card.');
  doc.querySelector('[data-cache-info="window"]').click();
  check(doc.querySelector('#phone-info-card').textContent.includes('Recent activity does not confirm that a cache remains available'),
   'The cache-window limitation is available with a tap, rather than only mouse hover.');
- doc.querySelector('#phone-info-card [data-wt-panel-tip-close]').click();
+ doc.activeElement.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
  const account=doc.querySelector('[data-allowance-provider="codex"]');account.focus();
  snapshot.usage[0].windows[0].usedPercent=25;U.update(snapshot);
  check(scroll===127&&doc.activeElement.dataset.allowanceProvider==='codex',

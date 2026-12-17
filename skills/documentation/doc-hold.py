@@ -8,10 +8,21 @@ The store is read from both doc-holds/ and doc-releases/ (doc-holds/ wins on a
 shared id); new holds are written to the folder .web-tools.json declares
 ("doc-holds", else "doc-releases"), and a held record is updated where it lies.
 
+A draft under review is committed too (critic-runs-fxddkn): each recorded run
+names the version it read (`source`: repository, path, checkout HEAD, the
+text's git blob id and whether the file differed from HEAD), and `review`
+commits the draft, every run's text in it, to `doc-drafts/<id>.json` beside
+the store, which `list` and the Docs view do not read. A worker running the
+critic for another session's draft starts from `pull <id>`; `review` refuses
+to overwrite a committed draft holding runs the local one lacks. `hold`
+removes the committed draft in the commit that holds the release. `--local`,
+or DOC_DRAFTS_LOCAL=1 in the environment, records without committing.
+
     doc-hold.py draft PATH [--session S] [--slug SLUG] [--summary TEXT] [--why TEXT]
                           [--about TEXT] [--base REF] [--branch B] [--pr OWNER/REPO#N] [--new] [-o FILE]
     doc-hold.py review DRAFT FILE --spans [OUT]
-    doc-hold.py review DRAFT FILE [REPORT]
+    doc-hold.py review DRAFT FILE [REPORT] [--local] [--store D]
+    doc-hold.py pull <id> [-o FILE] [--store D]
     doc-hold.py review DRAFT --answers [RUN.]cN T[,T] | --kept [RUN.]N WHY | --note TEXT
     doc-hold.py hold [DRAFT] (--matter ID[,ID] | --new-matter TITLE --matter-why WHY)
                     [--replaces ID[,ID]] [--about TEXT] [--store D]
@@ -23,6 +34,7 @@ shared id); new holds are written to the folder .web-tools.json declares
     doc-hold.py closure <id_or_draft> <matter> [--json] [--store D]
     doc-hold.py patch <id> [--store D]
     doc-hold.py stats <id_or_draft> [--doc FILE] [--json] [--store D]
+    doc-hold.py check [ID ...] [--repos DIR] [--json] [--store D]
 """
 import importlib.util
 import io
@@ -224,7 +236,8 @@ def tree_entries(repo, tree):
 
 
 def put_blobs(repo, tree, files):
-    """A new tree: `tree` with each `{path: blob_sha}` in `files` set.
+    """A new tree: `tree` with each `{path: blob_sha}` in `files` set, and each
+    path whose blob is None removed (a folder left empty goes with it).
     It reads and writes tree objects only, along the paths it changes, so a
     `--filter=blob:none` clone fetches no blob (write-tree on a full index
     would check, and lazily fetch, every blob in the tree)."""
@@ -234,11 +247,19 @@ def put_blobs(repo, tree, files):
         head, _, rest = path.partition("/")
         if rest:
             sub.setdefault(head, {})[rest] = blob
+        elif blob is None:
+            ents.pop(head, None)
         else:
             ents[head] = ("100644", "blob", blob)
     for head, kids in sub.items():
         cur = ents.get(head)
-        ents[head] = ("040000", "tree", put_blobs(repo, cur[2] if cur and cur[1] == "tree" else None, kids))
+        if cur is None and all(b is None for b in kids.values()):
+            continue
+        t = put_blobs(repo, cur[2] if cur and cur[1] == "tree" else None, kids)
+        if tree_entries(repo, t):
+            ents[head] = ("040000", "tree", t)
+        else:
+            ents.pop(head, None)
     data = b"".join(f"{m} {t} {s}\t{n}".encode("utf-8") + b"\0" for n, (m, t, s) in sorted(ents.items()))
     return git(repo, "mktree", "-z", "--missing", data=data).stdout.decode().strip()
 
@@ -334,6 +355,18 @@ class HoldStore:
             return fallback
         sys.exit('doc-hold: no checkout declares a store (.web-tools.json "doc-holds", "doc-releases" or "user-calls"); pass --store')
 
+    @property
+    def drafts_path(self):
+        """Where drafts under review are committed: doc-drafts/ beside the store."""
+        return posixpath.join(posixpath.dirname(self.path), "doc-drafts")
+
+    def draft_at(self, rid):
+        return f"{self.drafts_path}/{rid}.json"
+
+    def draft(self, rid):
+        r = git(self.repo, "show", f"origin/main:{self.draft_at(rid)}", check=False)
+        return json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else None
+
     def _has(self, rel):
         # rev-parse resolves the path through tree objects alone: no blob fetch.
         return git(self.repo, "rev-parse", "-q", "--verify", f"origin/main:{rel}", check=False).returncode == 0
@@ -418,7 +451,8 @@ class HoldStore:
         """Commit `{repo path: text}` onto origin/main and push it."""
         paths = list(files)
         blobs = {
-            p: git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
+            p: None if text is None else
+            git(self.repo, "hash-object", "-w", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
             for p, text in files.items()
         }
         for _ in range(attempts):
@@ -560,8 +594,71 @@ def cmd_draft(argv):
         sys.stdout.write(text_out)
 
 
-def cmd_review(argv):
+def source_of(file_path, text):
+    """The version a critic run read: the file's repository and path, the
+    checkout's HEAD, the git blob id of the text read, and whether the file
+    differed from HEAD. The blob id names the revision whatever is committed
+    where; the committed draft holds the text under it."""
+    top, slug_repo, rel = repo_info(file_path)
+    head = git(top, "rev-parse", "HEAD", check=False).stdout.decode().strip()
+    blob = git(top, "hash-object", "--stdin", data=text.encode("utf-8")).stdout.decode().strip()
+    at_head = git(top, "rev-parse", "-q", "--verify", f"HEAD:{rel}", check=False).stdout.decode().strip()
+    branch = git(top, "rev-parse", "--abbrev-ref", "HEAD", check=False).stdout.decode().strip()
+    out = {"repo": slug_repo or "", "path": rel, "head": head, "blob": blob, "dirty": at_head != blob}
+    if branch and branch != "HEAD":
+        out["branch"] = branch
+    return out
+
+
+def draft_id(draft):
+    session, slug = draft.get("session"), draft.get("slug")
+    return f"{session}-{slug}" if session and slug else None
+
+
+def commit_draft(draft, runs_before, store_dir):
+    """Commit the draft to doc-drafts/<id>.json on the store's main. Refuses,
+    writing nothing, when the committed draft holds runs this one lacks: a
+    second session recorded since this draft was pulled."""
+    rid = draft_id(draft)
+    if not rid:
+        print("warning: draft has no session and slug; not committed", file=sys.stderr)
+        return None
+    try:
+        store = HoldStore(store_dir)
+    except SystemExit as e:
+        print(f"warning: draft not committed: {e}", file=sys.stderr)
+        return None
+    there = store.draft(rid)
+    n_there = len(((there or {}).get("review") or {}).get("runs") or [])
+    if n_there > runs_before:
+        sys.exit(f"doc-hold: {store.draft_at(rid)} holds {n_there} run(s) and this draft held {runs_before}; "
+                 f"run pull {rid} and record the run again")
+    n = len(draft["review"]["runs"])
+    store.write(store.draft_at(rid), json.dumps(draft, indent=2, ensure_ascii=False) + "\n",
+                f"doc draft {rid}: run {n}")
+    print(f"committed: {store.draft_at(rid)} (run {n})")
+    return store.draft_at(rid)
+
+
+def cmd_pull(argv, store_dir):
+    argv, out_file = UC.flag(argv, "-o")
+    if len(argv) < 3:
+        sys.exit("doc-hold: pull <id> [-o FILE]")
+    rid = argv[2]
+    store = HoldStore(store_dir)
+    d = store.draft(rid)
+    if d is None:
+        sys.exit(f"doc-hold: no committed draft {store.draft_at(rid)}")
+    out = Path(out_file or f"{rid}.json")
+    out.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    runs = (d.get("review") or {}).get("runs") or []
+    print(f"wrote {out} ({len(runs)} run(s), last {runs[-1].get('verdict') if runs else 'none'})")
+
+
+def cmd_review(argv, store_dir=None):
     argv, base_ref = UC.flag(argv, "--base")
+    local = "--local" in argv or os.environ.get("DOC_DRAFTS_LOCAL") == "1"
+    argv = [a for a in argv if a != "--local"]
     out_path, want_spans = None, "--spans" in argv
     if want_spans:
         k = argv.index("--spans")
@@ -572,6 +669,7 @@ def cmd_review(argv):
     draft_path = Path(argv[2])
     draft = json.loads(draft_path.read_text(encoding="utf-8")) if draft_path.exists() else {}
     runs = (draft.get("review") or {}).get("runs") or []
+    recorded, runs_before = False, len(runs)
     warn = lambda lines: [print("warning: " + x, file=sys.stderr) for x in lines]
 
     if argv[3] == "--kept":
@@ -622,8 +720,11 @@ def cmd_review(argv):
                 print(block)
             return
         report = Path(argv[4]).read_text(encoding="utf-8") if len(argv) > 4 else sys.stdin.read()
+        runs_before = len(runs)
         UC.add_run(draft, text, report, spans=None if missing or not ids else spans)
         runs = draft["review"]["runs"]
+        runs[-1]["source"] = source_of(argv[3], raw)
+        recorded = True
         shown = [(n, r) for n, r in enumerate(runs, 1)][-2:]
     else:
         text = Path(argv[3]).read_text(encoding="utf-8").replace("\r\n", "\n")
@@ -661,11 +762,16 @@ def cmd_review(argv):
         report = Path(argv[4]).read_text(encoding="utf-8") if len(argv) > 4 else sys.stdin.read()
         if not runs:
             warn(UC.wrap_warnings(draft, text, spans))
+        runs_before = len(runs)
         UC.add_run(draft, text, report, spans=None if missing or not spans else spans)
         runs = draft["review"]["runs"]
+        runs[-1]["source"] = source_of(argv[3], text)
+        recorded = True
         warn(UC.tag_warnings(runs[-1], len(runs), text))
         shown = [(n, r) for n, r in enumerate(runs, 1)][-2:]
 
+    if recorded and not local:
+        commit_draft(draft, runs_before, store_dir)
     draft_path.write_text(json.dumps(draft, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for n, r in shown:
         print("\n".join(UC.run_lines(r, n)))
@@ -696,6 +802,10 @@ def cmd_hold(argv, store_dir):
         r["about"] = about.strip()
     if not (r.get("review") or {}).get("runs"):
         sys.exit("doc-hold: run peeves-critic and record review DRAFT FILE REPORT before holding")
+    last = r["review"]["runs"][-1]
+    if last.get("verdict") == "fail" and not str(last.get("note") or "").strip():
+        sys.exit("doc-hold: the latest peeves-critic run failed. Fix the trips and record a passing run, "
+                 "or say why the release stands as it is with review DRAFT --note TEXT")
     unread = UC.unread_edits(r)
     if unread:
         sys.exit(f"doc-hold: critic last run did not read edit(s) {', '.join(map(str, unread))}")
@@ -762,9 +872,12 @@ def cmd_hold(argv, store_dir):
             if st != m.get("status"):
                 touched[mid] = {**m, "status": st, "updated": UC.stamp()}
     msg += "; matter " + ", ".join(sorted(touched))
+    drafted = {store.draft_at(rid): None} if store.draft(rid) is not None else {}
+    if drafted:
+        msg += f"; draft {store.draft_at(rid)} removed"
     msg += about_trailer(r)
     written = store.write_many({store.at(rid): json.dumps(r, indent=2, ensure_ascii=False) + "\n", **closing,
-                                **store.matter_files(touched.values())}, msg)[0]
+                                **store.matter_files(touched.values()), **drafted}, msg)[0]
     print(written)
     for mid in touched:
         print(f"Matter: {mid} ({touched[mid]['status']}): {touched[mid]['title']}")
@@ -1085,6 +1198,110 @@ def cmd_stats(argv, store_dir):
     print("\n".join(stats_lines(st)))
 
 
+HEADING = re.compile(r"^(#{1,6} .+|\*\*[^*\n]{2,60}\.\*\*)", re.M)
+
+
+def find_checkout(slug, roots):
+    """A local checkout whose origin is `slug`, searched one and two levels
+    under each root; None when there is none."""
+    name = slug.split("/")[-1]
+    for root in roots:
+        for d in (Path(root) / name, Path(root) / slug.split("/")[0] / name):
+            if (d / ".git").exists():
+                url = git(d, "remote", "get-url", "origin", check=False).stdout.decode().strip()
+                if url.rstrip("/").removesuffix(".git").lower().endswith(slug.lower()):
+                    return d
+    return None
+
+
+def release_findings(r, main_text, store_cover=None):
+    """What a reviewer should know about a held release before reading it:
+    its critic verdict, matter coverage, whether it still applies to main,
+    and whether it removes headings or much of the document. `main_text` is
+    the document on main, None when unread, or "" when absent."""
+    out = []
+    runs = (r.get("review") or {}).get("runs") or []
+    v = runs[-1].get("verdict") if runs else None
+    if not runs:
+        out.append("critic: no run recorded")
+    elif v != "pass":
+        out.append(f"critic: the latest of {len(runs)} runs is {v}" + (" (with a note)" if runs[-1].get("note") else ""))
+    edits = r.get("edits") or []
+    covered = {c.get("edit") for m in r.get("matters") or [] for c in m.get("covers") or []}
+    covered |= set(store_cover or ())
+    if not r.get("matters") and not store_cover:
+        out.append("matter: none named")
+    elif edits and covered and not all(k in covered for k in range(1, len(edits) + 1)):
+        out.append("matter: edits " + ", ".join(str(k) for k in range(1, len(edits) + 1) if k not in covered) + " under none")
+    if main_text is None:
+        out.append("main: no local checkout to compare")
+    elif r.get("new"):
+        if main_text:
+            out.append("main: the new document already exists there")
+    elif not main_text:
+        out.append("main: the document is gone")
+    else:
+        gone = [k for k, e in enumerate(edits, 1) if (e.get("from") or "") not in main_text]
+        if gone:
+            out.append("main: edits " + ", ".join(map(str, gone)) + " no longer match the text")
+    lost = []
+    for e in edits:
+        to = e.get("to") or ""
+        lost += [h for h in HEADING.findall(e.get("from") or "") if h not in to]
+    if lost:
+        out.append(f"scope: changes or removes {len(lost)} heading(s): " + "; ".join(h.strip()[:40] for h in lost[:6])
+                   + (" …" if len(lost) > 6 else ""))
+    st = release_stats(r, main_text if main_text and not r.get("new") else None)
+    if st["net"] < 0 and (st["net"] <= -100 or ("before" in st and st["before"] and -st["net"] / st["before"] >= 0.15)):
+        out.append(f"scope: removes {-st['net']} words net" + (f" of {st['before']}" if st.get("before") else ""))
+    return out
+
+
+def cmd_check(argv, store_dir):
+    """Flag held releases a reviewer should look at first: a failing critic,
+    an edit under no matter, text main no longer has, removed headings, a
+    large net cut. Reads each document from a local checkout's origin/main."""
+    as_json = "--json" in argv
+    argv = [a for a in argv if a != "--json"]
+    argv, repos = UC.flag(argv, "--repos")
+    store = HoldStore(store_dir)
+    ids = argv[2:]
+    roots = [repos] if repos else [Path(store.repo).resolve().parent, Path.cwd().parent]
+    cover = {}
+    for m in store.matters().values():
+        for rel in m.get("releases") or []:
+            got = cover.setdefault(rel.get("id"), set())
+            got |= set(rel["edits"]) if "edits" in rel else {0}
+    rows = []
+    for rid, raw in sorted(store.releases("").items()):
+        try:
+            r = json.loads(raw)
+        except ValueError:
+            continue
+        if (ids and rid not in ids) or (not ids and r.get("status") != "held"):
+            continue
+        t = target_key(r)
+        main_text = None
+        d = find_checkout(t[0], roots) if t else None
+        if d:
+            ref = resolve_ref(str(d), "main")
+            got = git(d, "show", f"{ref}:{t[2]}", check=False)
+            main_text = got.stdout.decode("utf-8", "replace") if got.returncode == 0 else ""
+        sc = cover.get(rid)
+        if sc and 0 in sc:
+            sc = set(range(0, len(r.get("edits") or []) + 1))
+        rows.append({"id": rid, "file": r.get("file"), "findings": release_findings(r, main_text, sc)})
+    if as_json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return
+    flagged = [x for x in rows if x["findings"]]
+    for x in flagged:
+        print(f"{x['id']}  ({x['file']})")
+        for f in x["findings"]:
+            print(f"    {f}")
+    print(f"{len(flagged)} of {len(rows)} held release(s) flagged")
+
+
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -1092,13 +1309,15 @@ def main(argv):
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
     argv, store_dir = UC.flag(argv, "--store")
-    if len(argv) < 2 or argv[1] not in {"draft", "review", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats"}:
+    if len(argv) < 2 or argv[1] not in {"draft", "review", "pull", "hold", "list", "decisions", "apply", "close", "closure", "patch", "matters", "stats", "check"}:
         sys.exit(__doc__)
     cmd = argv[1]
     if cmd == "draft":
         return cmd_draft(argv)
     if cmd == "review":
-        return cmd_review(argv)
+        return cmd_review(argv, store_dir)
+    if cmd == "pull":
+        return cmd_pull(argv, store_dir)
     if cmd == "hold":
         return cmd_hold(argv, store_dir)
     if cmd == "list":
@@ -1117,6 +1336,8 @@ def main(argv):
         return cmd_matters(argv, store_dir)
     if cmd == "stats":
         return cmd_stats(argv, store_dir)
+    if cmd == "check":
+        return cmd_check(argv, store_dir)
 
 
 if __name__ == "__main__":

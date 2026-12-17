@@ -13,6 +13,7 @@ const SCRIPT = join(repoRoot, 'skills/documentation/doc-hold.py');
 const ALIAS = join(repoRoot, 'skills/documentation/doc-release.py');
 const ENV = {
   ...process.env,
+  DOC_DRAFTS_LOCAL: '1',
   GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t',
   GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   GIT_CONFIG_GLOBAL: '/dev/null',
@@ -350,5 +351,94 @@ test('stats counts words removed, added and net per edit, by matter, with the do
     assert.match(t.stdout, /- trim-y: 2 removed, 1 added, net -1/);
   } finally {
     rmSync(box, { recursive: true, force: true });
+  }
+});
+
+test('check flags a failing critic, an edit under no matter, stale text and removed headings; hold refuses a failing run without a note', () => {
+  const { box, store, storeDir, repo, run } = sandbox();
+  try {
+    const held = (id, extra) => ({
+      schema: 'doc-release/1', id, status: 'held', session: id.slice(0, 8), slug: id.slice(9),
+      file: 'acme/widget:docs/guide.md', summary: 's', created: '2026-12-16T00:00:00+00:00',
+      review: { runs: [{ verdict: 'pass', trips: [] }] }, ...extra,
+    });
+    writeFileSync(join(storeDir, 'aaaa0000-clean.json'), JSON.stringify(held('aaaa0000-clean', {
+      edits: [{ from: 'First sentence.', to: 'First line.' }], matters: [{ id: 'm-x', covers: [{ edit: 1 }] }],
+    })));
+    writeFileSync(join(storeDir, 'bbbb0000-shaky.json'), JSON.stringify(held('bbbb0000-shaky', {
+      edits: [{ from: '# Guide\n\nFirst sentence.', to: 'First.' }, { from: 'Gone sentence.', to: 'New.' }],
+      review: { runs: [{ verdict: 'fail', trips: [] }] },
+    })));
+    git(store, 'add', '-A'); git(store, 'commit', '-qm', 'holds'); git(store, 'push', '-q', 'origin', 'main');
+    const r = run(repo, ['check', '--store', storeDir, '--repos', join(box, 'acme', '..'), '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    const rows = Object.fromEntries(JSON.parse(r.stdout).map(x => [x.id, x.findings]));
+    assert.deepEqual(rows['aaaa0000-clean'], []);
+    const f = rows['bbbb0000-shaky'].join('\n');
+    assert.match(f, /critic: the latest of 1 runs is fail/);
+    assert.match(f, /matter: none named/);
+    assert.match(f, /main: edits 2 no longer match the text/);
+    assert.match(f, /heading\(s\): # Guide/);
+    const draft = join(box, 'fail-draft.json');
+    writeFileSync(draft, JSON.stringify({ ...held('cccc0000-fail', { edits: [{ from: 'Second sentence.', to: 'Second.' }] }),
+      status: undefined, review: { runs: [{ verdict: 'fail', trips: [] }] } }));
+    const h = run(repo, ['hold', draft, '--store', storeDir, '--new-matter', 'T', '--matter-why', 'W']);
+    assert.notEqual(h.status, 0);
+    assert.match(h.stderr, /latest peeves-critic run failed/);
+  } finally {
+    rmSync(box, { recursive: true, force: true });
+  }
+});
+
+test('review commits the draft to doc-drafts/ with each run naming its source; pull hands it to a worker; hold removes it', () => {
+  const s = sandbox();
+  const COMMIT = { DOC_DRAFTS_LOCAL: '0' };
+  try {
+    const guide = join(s.repo, 'docs/guide.md');
+    writeFileSync(guide, '# Guide\n\nClear first sentence.\n\nSecond sentence.\n');
+    const lead = join(s.box, 'lead.json');
+    assert.equal(s.run(s.repo, ['draft', guide, '--session', 'feed1234', '--slug', 'guide-runs', '-o', lead]).status, 0);
+    const report = join(s.box, 'fail.txt');
+    writeFileSync(report, 'VERDICT: FAIL\n- 1. vague: "Clear first sentence." says nothing\n');
+    const r1 = s.run(s.repo, ['review', lead, guide, report, '--store', s.storeDir], COMMIT);
+    assert.equal(r1.status, 0, r1.stderr);
+    assert.match(r1.stdout, /committed: doc-drafts\/feed1234-guide-runs\.json \(run 1\)/);
+
+    // The run names the version it read: the text's blob id, HEAD, and that the file differs from HEAD.
+    git(s.store, 'fetch', '-q', 'origin');
+    const there = JSON.parse(git(s.store, 'show', 'origin/main:doc-drafts/feed1234-guide-runs.json'));
+    const src = there.review.runs[0].source;
+    assert.equal(src.path, 'docs/guide.md');
+    assert.equal(src.dirty, true);
+    assert.equal(src.head, git(s.repo, 'rev-parse', 'HEAD').trim());
+    assert.equal(src.blob, execFileSync('git', ['hash-object', guide], { encoding: 'utf8' }).trim());
+    // Drafts stay out of the held list.
+    assert.deepEqual(JSON.parse(s.run(s.repo, ['list', '--json', '--store', s.storeDir]).stdout), []);
+
+    // A worker pulls the committed draft and records the next run into it.
+    const worker = join(s.box, 'worker.json');
+    const pulled = s.run(s.repo, ['pull', 'feed1234-guide-runs', '-o', worker, '--store', s.storeDir]);
+    assert.equal(pulled.status, 0, pulled.stderr);
+    assert.match(pulled.stdout, /1 run\(s\)/);
+    writeFileSync(guide, '# Guide\n\nThe guide covers setup.\n\nSecond sentence.\n');
+    s.passReport.call(null, worker, guide);
+    const w2 = s.run(s.repo, ['review', worker, guide, join(s.box, 'critic.txt'), '--store', s.storeDir], COMMIT);
+    assert.equal(w2.status, 0, w2.stderr);
+
+    // The lead's copy is now behind: its run is refused until it pulls.
+    const stale = s.run(s.repo, ['review', lead, guide, join(s.box, 'critic.txt'), '--store', s.storeDir], COMMIT);
+    assert.equal(stale.status, 1);
+    assert.match(stale.stderr, /run pull feed1234-guide-runs/);
+    assert.equal(s.run(s.repo, ['pull', 'feed1234-guide-runs', '-o', lead, '--store', s.storeDir]).status, 0);
+
+    const h = s.run(s.repo, ['hold', lead, '--store', s.storeDir, ...M]);
+    assert.equal(h.status, 0, h.stderr);
+    git(s.store, 'fetch', '-q', 'origin');
+    const tree = git(s.store, 'ls-tree', '-r', '--name-only', 'origin/main');
+    assert.match(tree, /doc-releases\/feed1234-guide-runs\.json/);
+    assert.doesNotMatch(tree, /doc-drafts\//);
+    assert.match(git(s.store, 'log', '-1', '--format=%s', 'origin/main'), /draft doc-drafts\/feed1234-guide-runs\.json removed/);
+  } finally {
+    s.done();
   }
 });

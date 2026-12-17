@@ -189,6 +189,9 @@
   // inherited, and this query wins over it. SELECTED holds only what a link
   // asked for; it is stamped into the page as window.__refs and is what a
   // page forwards to the views it opens.
+  // The parser and the resolver below are lib/gh-api.js's, written in by
+  // node/build/toss-inline.mjs (a commit rule); edit them there.
+  // <toss-inline:refs from lib/gh-api.js>
   const parseRefs = (values, into) => {
     for (const v of values) {
       const m = String(v).match(/^([^/@:\s]+\/[^/@:\s]+)@([^:]+?)(?::(.+))?$/);
@@ -196,6 +199,21 @@
     }
     return into;
   };
+  function refForIn(E, I, repo, path, pathOnly) {
+    var own = Object.prototype.hasOwnProperty;
+    repo = String(repo || ''); path = String(path == null ? '' : path).replace(/^\/+/, '');
+    var best = '', n = -1;
+    for (var k in E) {
+      if (!own.call(E, k)) continue;
+      var i = k.indexOf(':');
+      if (i < 0 || k.slice(0, i) !== repo) continue;
+      var p = k.slice(i + 1);
+      if (p.length > n && (p === path || (p.charAt(p.length - 1) === '/' && path.slice(0, p.length) === p))) { best = E[k]; n = p.length; }
+    }
+    if (best || pathOnly) return best;
+    return (own.call(E, repo) && E[repo]) || (own.call(I, repo) && I[repo]) || '';
+  }
+  // </toss-inline:refs>
   const SELECTED = (() => {
     const E = Object.assign({}, window.__refs || {});
     parseRefs(queryParams.getAll('refs'), E);
@@ -222,25 +240,11 @@
   // never reaches showAddress.
   const TOP = queryParams.has('top') && !queryParams.has('w');
   window.__tossTopMode = TOP;
-  // The resolver, one function for this renderer and for the page it mounts,
-  // whose prelude receives its source (refForSource). Path entries first,
-  // longest match wins, then the repository's entry, then what the page
-  // implies. gh-api.js and the launcher carry the same function;
+  // The resolver (refForIn, above), one function for this renderer and for
+  // the page it mounts, whose prelude receives its source (refForSource).
+  // Path entries first, longest match wins, then the repository's entry, then
+  // what the page implies. gh-api.js and the launcher carry the same function;
   // node/test/refs-select.test.mjs holds the copies to one behaviour.
-  function refForIn(E, I, repo, path, pathOnly) {
-    var own = Object.prototype.hasOwnProperty;
-    repo = String(repo || ''); path = String(path == null ? '' : path).replace(/^\/+/, '');
-    var best = '', n = -1;
-    for (var k in E) {
-      if (!own.call(E, k)) continue;
-      var i = k.indexOf(':');
-      if (i < 0 || k.slice(0, i) !== repo) continue;
-      var p = k.slice(i + 1);
-      if (p.length > n && (p === path || (p.charAt(p.length - 1) === '/' && path.slice(0, p.length) === p))) { best = E[k]; n = p.length; }
-    }
-    if (best || pathOnly) return best;
-    return (own.call(E, repo) && E[repo]) || (own.call(I, repo) && I[repo]) || '';
-  }
   const refForSource = 'function(repo,path,pathOnly){return (' + refForIn.toString() +
     ')(window.__refs||{},window.__refsImplied||{},repo,path,pathOnly);}';
   const param = k => (k === hashKey ? hashValue : null) ?? queryParams.get(k);
@@ -1225,12 +1229,25 @@ document.addEventListener('click',function(e){
 
   // A github.com (or raw.githubusercontent.com) file URL -> owner/repo@ref:path,
   // so a pasted blob link routes through trusted address mode. null if not one.
+  // The URL writes the ref and the path with one slash between, so where a
+  // slashed branch name ends is a guess. lib/kits/link-route.js's splitRef
+  // guesses this way when it knows no branch names: a ref with an assistant
+  // prefix (claude/, codex/, …) takes two segments and any other ref one. A
+  // raw URL may spell the branch refs/heads/<name>.
+  // <toss-inline:prefix from lib/kits/assistant-mark.js>
+  const PREFIX_RE = /^(?:claude|codex|chatgpt|gemini|antigravity|grok|copilot|agent)\//i;
+  // </toss-inline:prefix>
   function blobUrlToAddr(s) {
-    let m = s.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+?)(?:[?#].*)?$/i);
-    if (m) return m[1] + '/' + m[2] + '@' + decodeURIComponent(m[3]) + ':' + m[4];
-    m = s.match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+?)(?:[?#].*)?$/i);
-    if (m) return m[1] + '/' + m[2] + '@' + decodeURIComponent(m[3]) + ':' + m[4];
-    return null;
+    const m = String(s || '').match(/^https?:\/\/(github\.com|raw\.githubusercontent\.com)\/([^/]+)\/([^/]+)\/(.+?)(?:[?#].*)?$/i);
+    if (!m) return null;
+    let segs = m[4].split('/');
+    if (/^github\.com$/i.test(m[1])) { if (segs[0] !== 'blob') return null; segs = segs.slice(1); }
+    else if (segs[0] === 'refs' && segs[1] === 'heads') segs = segs.slice(2);
+    const n = segs.length > 2 && PREFIX_RE.test(segs[0] + '/') ? 2 : 1;
+    if (segs.length <= n) return null;
+    let ref = segs.slice(0, n).join('/');
+    try { ref = decodeURIComponent(ref); } catch (e) {}
+    return m[2] + '/' + m[3] + '@' + ref + ':' + segs.slice(n).join('/');
   }
 
   // Auth headers for the contents API: the stored token (skipping the 🎟
@@ -1572,14 +1589,22 @@ document.addEventListener('click',function(e){
     return { why: 'GitHub error ' + res.status, tokenHint: false };
   }
 
-  // A pinned address names the branch beside the commit it was read at,
-  // @branch@commit, the commit 7 to 40 hex characters. The commit is what is
-  // read; the branch is a label. lib/kits/repo-address.js splitPin, copied
-  // because this render path loads no lib.
-  function splitPin(ref) {
-    const m = /^(.+)@([0-9a-f]{7,40})$/.exec(ref || '');
-    return m ? { ref: m[2], branch: m[1] } : { ref: ref || '', branch: '' };
+  // The address grammar, owner/repo[@ref]:path, and the pinned form
+  // @branch@commit, whose commit (7 to 40 hex characters) is what is read and
+  // whose branch is a label. lib/kits/repo-address.js owns both; this render
+  // path loads no lib, so node/build/toss-inline.mjs writes them in here.
+  // <toss-inline:address from lib/kits/repo-address.js>
+  const ADDR_RE = /^([\w.-]+\/[\w.-]+?)(?:@([^:]+))?:(.+)$/;
+  function parse(spec) {
+    const m = String(spec == null ? '' : spec).trim().match(ADDR_RE);
+    return m ? { repo: m[1], ...splitPin(m[2]), path: m[3] } : null;
   }
+  const PIN_RE = /^(.+)@([0-9a-f]{7,40})$/;
+  function splitPin(ref) {
+    const m = PIN_RE.exec(ref || '');
+    return m ? { ref: m[2], branch: m[1] } : { ref: ref || '' };
+  }
+  // </toss-inline:address>
 
   async function showAddress(addr) {
     // <owner>/<repo>[@<ref>]:<path>[?<query>][#<frag>] — ':' can't appear in a
@@ -1588,12 +1613,11 @@ document.addEventListener('click',function(e){
     // location.search of its own), and the #frag rides on the frame's blob:
     // URL, so a page that routes on its own hash opens where the link says.
     // Split the fragment first, since it is last in the string.
-    const m = addr.match(/^([^/@:]+)\/([^/@:]+)(?:@([^:]+))?:(.+)$/);
-    if (!m) return showEmpty('Could not parse the gh address. Expected owner/repo[@ref]:path[?query][#frag], e.g. ' +
+    const a = parse(addr);
+    if (!a) return showEmpty('Could not parse the gh address. Expected owner/repo[@ref]:path[?query][#frag], e.g. ' +
       'gh=mehrlander/web-tools@main:pages/index.html');
-    let [, owner, name, ref, path] = m;
-    let branch;
-    ({ ref, branch } = splitPin(ref));
+    const [owner, name] = a.repo.split('/');
+    let { ref, branch, path } = a;
     let pageQuery = '', pageFrag = '';
     const hi = path.indexOf('#');
     if (hi !== -1) { pageFrag = path.slice(hi + 1); path = path.slice(0, hi); }
@@ -1742,14 +1766,10 @@ document.addEventListener('click',function(e){
                  via: { repo: r.repo, ref: viewerRef, path: r.path } });
   }
 
-  // owner/repo[@ref]:path, with any ?query and #frag trimmed off. The address
-  // regex lives in showAddress, which needs the pieces in flight; this is the
-  // same grammar read for its parts alone.
+  // owner/repo[@ref]:path, with any ?query and #frag trimmed off.
   function splitAddr(addr) {
-    const m = String(addr || '').match(/^([^/@:]+\/[^/@:]+)(?:@([^:]+))?:(.+)$/);
-    if (!m) return null;
-    const p = splitPin(m[2]);
-    return { repo: m[1], ref: p.ref, ...(p.branch ? { branch: p.branch } : {}), path: m[3].split(/[?#]/)[0] };
+    const a = parse(addr);
+    return a && { ...a, path: a.path.split(/[?#]/)[0] };
   }
 
   // File payloads use the shared viewer in this document.
@@ -2051,7 +2071,9 @@ document.addEventListener('click',function(e){
   };
 
   // File content mounts directly; specialized routes mount their reader page.
-  // docs/routes-routes.csv owns the table, checked by routes-manifest.test.mjs.
+  // docs/routes-routes.csv owns the table; node/build/toss-inline.mjs writes it
+  // in here, and routes-manifest.test.mjs checks the two agree.
+  // <toss-inline:routes from docs/routes-routes.csv>
   const TOSS_ROUTES = {
     'audit':        { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/audit-render.html' },
     'chat-results': { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/chat-results.html' },
@@ -2061,6 +2083,7 @@ document.addEventListener('click',function(e){
     'pdf':          { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/pdf-inspect.html' },
     'shorter':      { repo: 'mehrlander/web-tools', ref: 'main', path: 'pages/shorter.html' },
   };
+  // </toss-inline:routes>
   const routeKey = Object.keys(TOSS_ROUTES).find(k => param(k));
 
   const gh   = param('gh');

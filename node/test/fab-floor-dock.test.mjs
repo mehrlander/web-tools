@@ -69,7 +69,7 @@ test('a pill pulled down into the body docks its page beside the track, and the 
     assert.equal(dockHost.firstElementChild.dataset.marker, 'same-element', 'the same element, not a copy');
     assert.ok(!keysOn(track).includes('branches'), 'and off the track');
     assert.deepEqual([...d._floorKeys()], keysOn(track), 'the strip reads the track it has');
-    assert.equal(host.querySelector('[data-fab-floor-dock-label]').textContent, 'Branches');
+    assert.equal(host.querySelector('[data-fab-floor-dock-label]').textContent, 'index.html', 'the docked page pill\'s column is named for the page, as its pill is');
     assert.match(branches.getAttribute('class'), /ring-blue-200/, 'the docked pill is marked');
     // Docking the page in view puts the track on its neighbour.
     d.floorDockSet('new'); await tick(4);
