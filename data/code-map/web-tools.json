@@ -6022,8 +6022,8 @@
    "path": "node/build/build-pages-css.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 65,
-   "bytes": 3640,
+   "lines": 84,
+   "bytes": 4843,
    "tests": 1,
    "invocation": "npm:build:pages-css"
   },
