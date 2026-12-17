@@ -79,7 +79,7 @@ pages/approve.html,approveApp,page,,371,0,,,0,1,pages/approve.html,web-tools:pag
 pages/audit-render.html,auditPage,page,,2597,0,,,0,1,pages/audit-render.html,web-tools:pages/audit-render.html,0,dictate;guide-render;gz-payload;md-doc;page-report;standoff;swipe-deck;title-tip,,,,,,0,,,yes
 pages/branch.html,branchPage,page,,449,0,,,0,1,pages/branch.html,web-tools:pages/branch.html,0,branch-brief;branch-status;cm6-merge;content-registry;csv;guide-render;gz-payload;review-target;route-activity;swipe-deck,,,,,,0,,,yes
 pages/cat-map.html,catMap,page,What kind of thing is it?,169,0,,,0,1,pages/cat-map.html,web-tools:pages/cat-map.html,0,gz-payload,,,,,,0,,,no
-pages/chat-results.html,app,page,,393,0,,,0,1,pages/chat-results.html,web-tools:pages/chat-results.html,0,chat-render;gz-payload;proof;swipe-deck;url-params,,,,,,0,,,yes
+pages/chat-results.html,app,page,,394,0,,,0,1,pages/chat-results.html,web-tools:pages/chat-results.html,0,chat-render;gz-payload;proof;swipe-deck;url-params,,,,,,0,,,yes
 pages/citations.html,citations,page,,273,0,,,0,1,pages/citations.html,web-tools:pages/citations.html,0,,,,,,,0,,,no
 pages/delivery.html,delivery,page,,473,0,,,0,1,pages/delivery.html,web-tools:pages/delivery.html,0,,,,,,,0,,,yes
 pages/dictate.html,dictate,page,"The blank page you talk at: a full-viewport voice buffer with the mark pad under your thumb, and Copy, Send, Jot or Drop at the end of it.",5409,0,,,0,1,pages/dictate.html,web-tools:pages/dictate.html,0,dictate;dictate-handoff;dictate-record;guide-render;lists;md-diff;md-doc;md-surface;md-unwrap;md-variants;panel-tip;prompt-link;row-menu;standoff;title-tip,,,md-card-reading,,,0,,,yes
@@ -95,7 +95,7 @@ pages/links.html,links,page,"home's bookmarks board: a pinned rail, areas of lin
 pages/matter.html,matterPage,page,,441,0,,,0,1,pages/matter.html,web-tools:pages/matter.html,0,doc-releases;matters;title-tip;user-calls;word-counts,,,,,approve;code;doc;drafted;edit;edits;event;extra-edit;history;landing;matter;matter-page;need;origin;quote;session;status;totals;why,0,,,no
 pages/naming-study.html,namingStudy,page,,927,0,,,0,1,pages/naming-study.html,web-tools:pages/naming-study.html,0,gz-payload;panel-tip;title-tip,,,,,,0,,,no
 pages/passage-reader.html,passageReader,page,,911,0,,,0,1,pages/passage-reader.html,web-tools:pages/passage-reader.html,1,gz-payload;repo-address;swipe-deck;title-tip;url-params,,,,linked-swiper:1,detail;item;list,0,,,no
-pages/pdf-inspect.html,pdfInspect,page,,1553,0,,,0,1,pages/pdf-inspect.html,web-tools:pages/pdf-inspect.html,0,pdf;persistence;repo-address,,,,,,0,,,yes
+pages/pdf-inspect.html,pdfInspect,page,,1552,0,,,0,1,pages/pdf-inspect.html,web-tools:pages/pdf-inspect.html,0,pdf;persistence;repo-address,,,,,,0,,,yes
 pages/pip-steps.html,pip,page,"Steps that float over another app, through iOS Picture-in-Picture.",149,0,,,0,1,pages/pip-steps.html,web-tools:pages/pip-steps.html,0,,,,,,,0,,,no
 pages/probe-window.html,probeWindow,page,,198,0,,,0,1,pages/probe-window.html,web-tools:pages/probe-window.html,0,probe,,,,,,0,,,yes
 pages/reception.html,reception,page,,182,0,,,0,1,pages/reception.html,web-tools:pages/reception.html,0,,,,,,,0,,,yes

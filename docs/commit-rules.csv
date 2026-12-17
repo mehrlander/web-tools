@@ -3,7 +3,7 @@ order,rule,kind,sources,command,outputs,repair,description
 2,pre-build,build,lib/,npm run build:lib,dist/web-tools.js,yes,"the pre-build: all of lib/ in one self-booting file"
 3,dictate-build,build,lib/;pages/dictate.html,npm run build:dictate,dist/dictate.js,yes,the dictation page's own build
 4,app-build,build,lib/;app/index.html,npm run build:app,dist/app.js,yes,"the app's pre-build: only what app/index.html reaches"
-5,app-css,build,lib/;app/index.html;dist/app.js;package.json;node/build/build-app-css.mjs,npm run build:app-css,dist/app.css;dist/app-css.json,yes,"the app's Tailwind utilities, compiled ahead of time"
+5,app-css,build,lib/;app/index.html;dist/app.js;pages/branch.html;package.json;node/build/build-app-css.mjs,npm run build:app-css,dist/app.css;dist/app-css.json,yes,"the app's Tailwind utilities, compiled ahead of time"
 6,console-suite,build,console/base.js;console/mods/,npm run build:console,console/suite.js,yes,"the console base and its mods, as one paste"
 7,pages-catalogs,generate,pages/*.html;lib/kits/demos/*.html;skills/*/demo.html,npm run pages-index,pages/README.md;pages/index.html;pages/pages.csv,yes,the three page catalogs
 8,pages-css,build,lib/;pages/*.html;dist/web-tools.js;package.json;node/build/build-app-css.mjs;node/build/build-pages-css.mjs,npm run build:pages-css,dist/pages.css,yes,"the pages' shared Tailwind utilities and daisyUI components, compiled ahead of time"
