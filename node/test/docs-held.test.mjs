@@ -75,8 +75,8 @@ test('the list opens grouped by matter: the why heads each group, its documents 
   await tick();
   const head = el.querySelector('[data-docs-matter="forms-wording-aaaaaa"]');
   assert.ok(head.querySelector('[data-docs-matter-drafted]'), 'a drafted matter is marked');
-  assert.equal(data.matterEdits('forms-wording-aaaaaa', data.rows.find((r) => r.id === 'c1')).head, 'Its one edit');
-  assert.equal(data.matterEdits('skill-x-bbbbbb', data.rows.find((r) => r.id === 'c4')).head, 'Every edit', 'a matter over the whole release');
+  assert.equal(data.matterEdits('forms-wording-aaaaaa', data.rows.find((r) => r.id === 'c1')).head, '', 'no head when the matter takes every edit: the numbered lines say so');
+  assert.equal(data.matterEdits('skill-x-bbbbbb', data.rows.find((r) => r.id === 'c4')).head, '', 'nor over the whole release');
   assert.ok(el.querySelector('[data-docs-row="c1"] [data-docs-matter-edits]'), 'the row names the edits its matter covers');
   assert.deepEqual(Array.from(data.groups[2].rows, (r) => r.id).sort(), ['c3', 'c5']);
 });
