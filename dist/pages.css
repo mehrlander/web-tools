@@ -4291,9 +4291,6 @@
   .bottom-\[calc\(1\.625rem\+env\(safe-area-inset-bottom\)\)\] {
     bottom: calc(1.625rem + env(safe-area-inset-bottom));
   }
-  .bottom-\[calc\(1\.625rem\+env\(safe-area-inset-bottom\)\+0\.75rem\)\] {
-    bottom: calc(1.625rem + env(safe-area-inset-bottom) + 0.75rem);
-  }
   .bottom-\[max\(\.75rem\,env\(safe-area-inset-bottom\)\)\] {
     bottom: max(.75rem, env(safe-area-inset-bottom));
   }
@@ -6718,9 +6715,6 @@
   }
   .w-\[calc\(100\%-22px\)\] {
     width: calc(100% - 22px);
-  }
-  .w-\[min\(20rem\,calc\(100\%-1\.5rem\)\)\] {
-    width: min(20rem, calc(100% - 1.5rem));
   }
   .w-\[min\(22rem\,calc\(100vw-1\.5rem\)\)\] {
     width: min(22rem, calc(100vw - 1.5rem));
@@ -17111,9 +17105,6 @@
   @media (pointer: coarse) {
     .pointer-coarse\:bottom-\[calc\(1\.875rem\+env\(safe-area-inset-bottom\)\)\] {
       bottom: calc(1.875rem + env(safe-area-inset-bottom));
-    }
-    .pointer-coarse\:bottom-\[calc\(1\.875rem\+env\(safe-area-inset-bottom\)\+0\.75rem\)\] {
-      bottom: calc(1.875rem + env(safe-area-inset-bottom) + 0.75rem);
     }
     .pointer-coarse\:-my-2\.5 {
       margin-block: calc(var(--spacing) * -2.5);
