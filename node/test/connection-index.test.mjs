@@ -76,3 +76,22 @@ test('Subjects can share a source. Expansion takes one step, independent of refe
   assert.equal(g.role,'Decisions');
   assert.equal(m.partition(m.scope(a.key).items,'role').pairs[0].count,1);
 });
+
+test('Shared subjects count distinct items per unordered pair, keeping thread pages and excluding missing or inferred matches', () => {
+  const t = 'thread manifest link';
+  const m = read({schema:'connected-web-map/1',nodes:[
+    ['a','thread','A'],['b','thread','B'],['c','thread','C'],['d','thread','D'],
+    ['doc','file:md','Shared'],['absent','file:md','Missing'],['unrelated','file:md','A and B']],
+    links:[[1,4,2,t,'direct'],[0,4,2,t,'direct'],[0,4,2,t,'moved'],[2,4,2,t,'direct'],
+      [1,0,2,t,'direct'],[1,5,2,t,'missing'],[0,5,2,t,'missing'],[3,4,2,'Markdown link','direct'],
+      [0,6,2,'Markdown link','direct'],[1,6,2,'Markdown link','direct']],isolated:[]});
+  const {pairs,subjects,shared} = m.overlap;
+  assert.deepEqual(shared.map(i => i.node.key),['doc','a']);
+  assert.deepEqual(shared[0].parents.map(t => t.key),['a','b','c']);
+  assert.deepEqual(pairs.map(p => [p.a.key,p.b.key,p.items.length]),[['a','b',2],['a','c',1],['b','c',1]]);
+  assert.equal(subjects.get('c').items.length,1);
+  assert.equal(subjects.get('d').pairs.length,0);
+  assert.equal(subjects.get('a').pairs[0],subjects.get('b').pairs[0]);
+  assert.equal(m.scope('a','',true).members.has(m.nodes[6]),true);
+  assert.equal(m.scope('','unrelated').direct,1);
+});

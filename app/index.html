@@ -77,6 +77,17 @@
      time (node/build/build-app-css.mjs) in place of the in-browser compiler
      and daisyUI's whole stylesheet; kits/app-css-probe.js loads either only if
      a class reaches the page that this stylesheet lacks. -->
+<script>
+  // Start the main import during parsing. A preview fetches its own bundle.
+  {
+    const params = new URLSearchParams(location.search);
+    if (!params.get('use') && !params.getAll('refs').some(v => /^mehrlander\/web-tools@[^:]+$/.test(v))) {
+      document.head.append(Object.assign(document.createElement('link'), {
+        rel: 'modulepreload', href: '../dist/app.js'
+      }));
+    }
+  }
+</script>
 <link href="../dist/app.css" rel="stylesheet" data-app-css data-prune-root-has />
 <!-- Phosphor's weights the app names, as stylesheets: its script loads all six
      (10,684 rules), and the app uses no thin or light icon.
