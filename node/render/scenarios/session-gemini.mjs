@@ -16,6 +16,8 @@
 // topic writes (git fetch --depth=40 origin background:refs/remotes/origin/background)
 // and origin/main deep enough to reach back past the last of them.
 // NOW=<iso> sets the clock the health line reads against (default: now).
+// KEEP_TAB=1 leaves the tab the address opened, for a shot of a redirect such
+// as ?dock=front, rather than opening the Gemini tab itself.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +49,7 @@ export default async (page) => {
   }
   const cache = JSON.parse(git('show', MAIN + ':state/sessions.json'));
   const rollup = JSON.parse(git('show', BG + ':state/session-topics.json'));
-  await page.evaluate(({ topicCommits, daemon, records, files, cache, rollup, now }) => {
+  await page.evaluate(({ topicCommits, daemon, records, files, cache, rollup, now, keep }) => {
     if (now) { const t = Date.parse(now), D = Date; window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } }; }
     const st = window.Alpine.$data(document.querySelector('[x-data^="estate"]'));
     st.regGH = (ref) => ({
@@ -69,7 +71,7 @@ export default async (page) => {
     st.takeSessions(cache);
     st.sessionTopicsDoc = window.RepoSessionsCache?.slimTopics ? window.RepoSessionsCache.slimTopics(rollup) : rollup;
     st.sessionRows_ = st.joinSessionTopics(st.sessionRows_);
-    st.setSessionTab('gemini');
-  }, { topicCommits, daemon, records, files, cache, rollup, now: process.env.NOW || '' });
+    if (!keep) st.setSessionTab('gemini');
+  }, { topicCommits, daemon, records, files, cache, rollup, now: process.env.NOW || '', keep: !!process.env.KEEP_TAB });
   await page.waitForTimeout(2500);
 };
