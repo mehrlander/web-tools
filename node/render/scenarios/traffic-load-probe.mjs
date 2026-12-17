@@ -71,6 +71,16 @@ export default async (page) => {
     window.__jobs = jobs;
     window.__traffic = ledger;
     window.__trafficTotals = { calls: 999, wire: 4e6, unknown: 40, errors: 12, ms: 90000, trimmed: 599, writes: 8, sent: 0 };
+    // Slow frames and input for the Browser pill (kits/browser-perf.js):
+    // a frame a few seconds, some of them long, each with the scripts behind it.
+    if (window.BrowserPerf) {
+      const S = window.BrowserPerf.state;
+      for (let i = 0; i < 80; i++) S.frames.push({ t: now - i * 3500, dur: 60 + (i * 37) % 700, blocking: 40,
+        scripts: [{ url: 'https://mehrlander.github.io/web-tools/lib/' + files[i % 12], fn: ['draw', 'read', 'tick', 'render'][i % 4], invoker: '', dur: 40 + (i * 23) % 400 }],
+        job: i % 3 ? 'Poll sessions' : '', view: views[i % views.length] });
+      for (let i = 0; i < 120; i++) S.events.push({ t: now - i * 2000, name: ['pointerdown', 'dragover', 'drop', 'keydown'][i % 4], dur: 40 + (i * 29) % 320 });
+      S.supported = true;
+    }
 
     // Stored files: twenty listed; a tap reads 6,000 calls and a week of minutes.
     if (window.TrafficLog && window.TrafficStore) {

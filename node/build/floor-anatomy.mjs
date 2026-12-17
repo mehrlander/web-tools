@@ -26,6 +26,20 @@ export const OUT = 'docs/floor-anatomy.csv';
 export const COLS = ['id', 'tab', 'label', 'template', 'pattern', 'departs', 'loaders', 'part', 'field', 'kind', 'from', 'key', 'note'];
 export const KINDS = ['file', 'endpoint', 'browser', 'derived'];
 
+// The floor's code: fab.js, then each file its FLOOR_PARTS table names (a
+// tab moved into a file of its own), so a check that looks for a tab's
+// template or loader finds it wherever the tab lives.
+export function floorPartFiles(src) {
+  const a = src.indexOf('const FLOOR_PARTS = {');
+  if (a < 0) return [];
+  const b = src.indexOf('\n};', a);
+  return [...src.slice(a, b).matchAll(/file:\s*'([^']+)'/g)].map(m => 'lib/' + m[1]);
+}
+export function floorSource(root = repoRoot) {
+  const src = readFileSync(path.join(root, FAB), 'utf8');
+  return [src, ...floorPartFiles(src).map(f => readFileSync(path.join(root, f), 'utf8'))].join('\n');
+}
+
 const START = 'const FLOOR_ANATOMY = ';
 const END = '}; // FLOOR_ANATOMY end';
 

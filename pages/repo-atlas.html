@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Repo Atlas</title>
 <!-- Zoomable treemap of a repo's git tree; also maps dropped folders/zips.
-     Kernels live in lib/kits/treemap.js; colors are the dataviz reference
-     palette's light categorical slots. -->
+     Kernels and the canvas renderer (treemap.view) live in lib/kits/treemap.js;
+     colors are the dataviz reference palette's light categorical slots. -->
 
 <meta name="shot-query" content="repo=mehrlander/web-tools">
 <script src="https://cdn.jsdelivr.net/combine/npm/@tailwindcss/browser@4,npm/@phosphor-icons/web"></script>
@@ -57,7 +57,7 @@
   .filerow { cursor: pointer; border-radius: 6px; }
   .filerow:hover { background: rgba(0,0,0,0.05); }
   #tooltip {
-    position: fixed; pointer-events: none; z-index: 50;
+    position: fixed; pointer-events: none; z-index: 50; color: var(--ink);
     background: rgba(252,252,251,0.96); border: 1px solid rgba(11,11,11,0.16);
     border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 340px;
     box-shadow: 0 4px 24px rgba(0,0,0,0.18);
@@ -114,12 +114,13 @@
         Every file is a tile — area is its share of the view (bytes, or file count via the <b>area</b> toggle). Color is the file's type; directories are the darker frames.
         <div class="font-semibold mt-2 mb-1.5" style="color:var(--ink)">Getting around</div>
         <table class="w-full" style="color:var(--ink-2)">
-          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click dir</td><td>zoom in (breadcrumbs / Backspace to go up)</td></tr>
+          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click dir</td><td>zoom in (breadcrumbs, Back or Backspace to go up)</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">click tile</td><td>select, details in the sidebar</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">dbl-click</td><td>open file on GitHub (or live repo in Constellation)</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">type rows</td><td>hover to preview, click to isolate a type</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap text-[var(--ink-3)]">Constellation</td><td>estate map + packfile, duplicate &amp; index hygiene</td></tr>
           <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Esc</td><td>clear search / filter / selection</td></tr>
+          <tr><td class="pr-2 align-top whitespace-nowrap" style="color:var(--ink-3)">Tab, arrows</td><td>focus the map, move between tiles; Enter zooms in or selects</td></tr>
         </table>
         <div class="mt-2" style="color:var(--ink-3)">Any public repo works — paste <b>owner/name</b> above. For private repos, Constellation mode, or higher API limits, store a token as <code>localStorage.ghToken</code>. The URL tracks the view, so it's shareable.</div>
         <div class="mt-2" style="color:var(--ink-3)">Local files map too: drop a <b>folder or .zip</b> on the map, or use the <i class="ph ph-folder-open"></i> picker. Nothing uploads — it all stays in this tab.</div>
@@ -151,10 +152,15 @@
     <span id="upBtn" class="chip cursor-pointer hover:border-black/20 hidden" data-title-tip="Up one level (Backspace)">
       <i class="ph ph-arrow-elbow-left-up"></i> up
     </span>
+    <button type="button" id="railBtn" class="chip cursor-pointer hover:border-black/20 md:hidden inline-flex items-center gap-1" aria-expanded="false" aria-controls="rail" data-title-tip="This view, file types and the largest files">
+      <i class="ph ph-sidebar-simple"></i> details
+    </button>
   </div>
 
   <!-- Main -->
-  <div id="mapPane" role="tabpanel" aria-labelledby="tabMap" class="flex gap-2 grow min-h-0">
+  <!-- On a phone the rail folds away so the map takes the full width; the
+       details chip lays it over the map's right side. -->
+  <div id="mapPane" role="tabpanel" aria-labelledby="tabMap" class="relative flex gap-2 grow min-h-0">
     <div id="mapWrap" class="panel rounded-lg grow relative overflow-hidden" data-pattern="figure" data-own-drop="files">
       <!-- Lit while a file drag is over the map (dropHot, below). -->
       <div id="dropHot" class="hidden absolute inset-3 z-30 rounded-lg border-2 border-dashed border-blue-500 bg-blue-500/10 items-center justify-center pointer-events-none">
@@ -164,7 +170,7 @@
       <div id="overlayMsg" class="absolute inset-0 hidden items-center justify-center flex-col gap-2 text-sm" style="color:var(--ink-3)"></div>
     </div>
 
-    <div class="w-72 shrink-0 flex flex-col gap-2 min-h-0" data-slot="frame:rail-filter">
+    <div id="rail" class="w-72 shrink-0 flex flex-col gap-2 min-h-0 max-md:hidden max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(18rem,88%)] max-md:overflow-y-auto max-md:rounded-lg max-md:shadow-xl" data-slot="frame:rail-filter">
       <div class="panel rounded-lg p-3">
         <div class="text-[11px] uppercase tracking-wider mb-2" style="color:var(--ink-3)">This view</div>
         <div id="viewStats" class="text-[13px] flex flex-col gap-1 num"></div>
@@ -241,16 +247,10 @@ const S = {
   constellationTab: 'map', // 'map' | 'hygiene'
   root: null,        // full tree root node
   viewRoot: null,    // node currently mapped
-  hover: null,       // { node, rect }
   selected: null,    // file node
   search: '',
   catFilter: null,   // category key or null
   weightMode: 'bytes', // 'bytes' | 'files' — what tile area encodes
-  hitFiles: [],      // { x, y, w, h, node }
-  hitZoom: [],       // dir headers + tiny dirs → click zooms: { x, y, w, h, node }
-  dirRects: new Map(), // node → rect in the current scene (zoom animation anchors)
-  base: null,        // offscreen base render
-  animating: false,
   matchCount: 0,
   catHover: null,    // category key under the pointer in the sidebar (paint-level preview)
 };
@@ -344,18 +344,12 @@ function countMatches(node) {
 }
 
 // ── Layout + render ──────────────────────────────────────────────────────────
-const PAD = 2, HEADER = 17, GAP = 1;
+// The canvas renderer is the kit's (treemap.view): nested layout, cushion
+// tiles, group headers, hover ring and tooltip, and the cross-zoom on drill.
+// This page supplies the adapter (sizes, files mode, category colours,
+// filters) and the sidebar's paint-level preview.
 const MAP = $('map');
-const ctx = MAP.getContext('2d');
-
-function relLum(hex) {
-  const v = parseInt(hex.slice(1), 16);
-  const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f(v >> 16 & 255) + 0.7152 * f(v >> 8 & 255) + 0.0722 * f(v & 255);
-}
-const LABEL_INK = {}; // filled by bindKit
-
-const CAT_SHADE = {}; // per-category cushion gradient stops, precomputed
+let VIEW = null; // treemap.view, made once the kit lands (bindKit)
 
 function bindKit() {
   const T = window.treemap;
@@ -363,241 +357,58 @@ function bindKit() {
   CATS = Object.fromEntries(Object.entries(T.CATS).map(([k, label]) =>
     [k, { label, color: CAT_COLORS[k] ?? CAT_COLORS.other }]));
   fmtBytes = T.fmtBytes;
-  for (const [k, v] of Object.entries(CATS)) {
-    LABEL_INK[k] = relLum(v.color) > 0.3 ? '#0b0b0b' : '#ffffff';
-    CAT_SHADE[k] = { light: shade(v.color, 0.10), dark: shade(v.color, -0.22) };
-  }
+  VIEW = T.view(MAP, {
+    wrap: $('mapWrap'),
+    ariaLabel: 'Repository treemap: arrow keys move between tiles and folders, Enter zooms in or selects, Backspace goes up',
+    weight: nodeWeight,
+    isGroup: n => n.isDir,
+    children: n => n.children,
+    name: n => n.name,
+    size: d => S.weightMode === 'files' ? d.fileCount.toLocaleString() + ' files' : fmtBytes(d.size),
+    color: n => CATS[n.cat].color,
+    sub: n => S.weightMode === 'files' && Number.isFinite(n.fileCount) ? n.fileCount.toLocaleString() + ' files' : fmtBytes(n.size),
+    visible: nodeVisible,
+    selected: () => S.selected,
+    // sidebar type-row hover: recede every other category (paint-level, no rebuild)
+    overlay: c => {
+      if (!S.catHover) return;
+      c.fillStyle = 'rgba(255,255,255,0.72)';
+      for (const f of VIEW.scene.leaves) {
+        if (f.node.cat === S.catHover) continue;
+        T.roundRect(c, f.x, f.y, f.w, f.h, 2.5);
+        c.fill();
+      }
+    },
+    tip: { el: $('tooltip'), html: n => tipHtml(n) },
+    tipOnTap: true,
+    onClick: hit => {
+      if (hit.kind === 'group') setViewRoot(hit.node);
+      else {
+        // selection is a paint-level overlay — no scene rebuild needed
+        S.selected = hit.node === S.selected ? null : hit.node;
+        paint(); renderSelection();
+      }
+    },
+    onDblClick: hit => {
+      if (S.source === 'constellation' && hit.kind === 'leaf' && hit.node.isFolderSlice) {
+        loadRepo(hit.node.repoFullName, '', hit.node.folderPath);
+        return;
+      }
+      if (S.source === 'github' && hit.kind === 'leaf') {
+        window.open(ghUrl('blob', hit.node.path), '_blank');
+      }
+    },
+  });
 }
-
-const depthFill = d => {
-  // nested directory frames: light grays that darken subtly per level, staying
-  // just under the surface (#fcfcfb) so structure reads without going dark
-  const v = Math.max(247 - d * 6, 225);
-  return `rgb(${v},${v},${v - 1})`;
-};
-
-// mix a hex toward white (f>0) or black (f<0)
-function shade(hex, f) {
-  const v = parseInt(hex.slice(1), 16);
-  const t = f < 0 ? 0 : 255, p = Math.abs(f);
-  const ch = c => Math.round(c + (t - c) * p);
-  return `rgb(${ch(v >> 16 & 255)},${ch(v >> 8 & 255)},${ch(v & 255)})`;
-}
-
 function nodeVisible(n) {
   // search / category filters — a file "matches" if it passes both
   if (S.catFilter && n.cat !== S.catFilter) return false;
   if (S.search && !n.path.toLowerCase().includes(S.search)) return false;
   return true;
 }
-
-// Two scene buffers, alternated per build: reusing canvases avoids a fresh
-// multi-MB allocation per rebuild, and TWO of them keep the previous scene
-// intact for animateZoom's crossfade (S.base must not be redrawn in place).
-const SCENE_BUFS = [document.createElement('canvas'), document.createElement('canvas')];
-let sceneBufIdx = 0;
-
-function buildScene() {
-  const wrap = $('mapWrap');
-  const cssW = wrap.clientWidth, cssH = wrap.clientHeight;
-  if (cssW <= 0 || cssH <= 0) { S.base = null; return; }
-  const dpr = window.devicePixelRatio || 1;
-  MAP.width = Math.round(cssW * dpr);
-  MAP.height = Math.round(cssH * dpr);
-
-  sceneBufIdx ^= 1;
-  const off = SCENE_BUFS[sceneBufIdx];
-  off.width = MAP.width; off.height = MAP.height; // setting size also clears
-  const c = off.getContext('2d');
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.textBaseline = 'middle';
-
-  S.hitFiles = []; S.hitZoom = []; S.dirRects = new Map();
-
-  c.fillStyle = '#fcfcfb';
-  c.fillRect(0, 0, cssW, cssH);
-
-  if (S.viewRoot && nodeWeight(S.viewRoot) > 0) {
-    layoutDir(c, S.viewRoot, 1, 1, cssW - 2, cssH - 2, 0);
-  }
-
-  S.base = off;
-  paint();
-}
-
-function layoutDir(c, dir, x, y, w, h, depth) {
-  if (w < 1 || h < 1) return;
-  S.dirRects.set(dir, { x, y, w, h });
-
-  if (depth > 0) {
-    // frame
-    c.fillStyle = depthFill(depth);
-    roundRect(c, x, y, w, h, 3);
-    c.fill();
-    c.strokeStyle = 'rgba(0,0,0,0.08)';
-    c.lineWidth = 1;
-    roundRect(c, x + 0.5, y + 0.5, w - 1, h - 1, 3);
-    c.stroke();
-  }
-
-  let ix = x, iy = y, iw = w, ih = h;
-  if (depth > 0) {
-    const showHeader = h >= HEADER + 14 && w >= 44;
-    if (showHeader) {
-      // header label, with size right-aligned when there's room
-      c.font = '600 10.5px system-ui, sans-serif';
-      c.fillStyle = '#52514e';
-      let labelMax = w - 12;
-      if (w >= 110) {
-        const sz = S.weightMode === 'files' ? dir.fileCount.toLocaleString() + ' files' : fmtBytes(dir.size);
-        c.save();
-        c.font = '10px system-ui, sans-serif';
-        const szW = c.measureText(sz).width;
-        c.fillStyle = '#898781';
-        c.fillText(sz, x + w - szW - 5, y + HEADER / 2 + 0.5);
-        c.restore();
-        labelMax = w - szW - 18;
-      }
-      const label = fitText(c, dir.name, labelMax);
-      c.fillText(label, x + 5, y + HEADER / 2 + 0.5);
-      S.hitZoom.push({ x, y, w, h: HEADER, node: dir });
-      iy += HEADER; ih -= HEADER;
-      ix += PAD; iw -= PAD * 2; ih -= PAD;
-    } else {
-      // whole tiny dir is a zoom target
-      S.hitZoom.push({ x, y, w, h, node: dir });
-      if (w < 8 || h < 8) return; // too small to subdivide
-      ix += PAD; iy += PAD; iw -= PAD * 2; ih -= PAD * 2;
-    }
-  }
-  if (iw < 2 || ih < 2) return;
-
-  const items = dir.children.map(n => ({ weight: nodeWeight(n), node: n })).filter(i => i.weight > 0);
-  if (!items.length) return;
-  items.sort((a, b) => b.weight - a.weight);
-  const rects = window.treemap.squarify(items, ix, iy, iw, ih);
-
-  for (let i = 0; i < items.length; i++) {
-    const n = items[i].node;
-    let { x: rx, y: ry, w: rw, h: rh } = rects[i];
-    rx += GAP / 2; ry += GAP / 2; rw -= GAP; rh -= GAP;
-    if (rw < 0.5 || rh < 0.5) continue;
-    if (n.isDir) {
-      layoutDir(c, n, rx, ry, rw, rh, depth + 1);
-    } else {
-      drawFile(c, n, rx, ry, rw, rh);
-      S.hitFiles.push({ x: rx, y: ry, w: rw, h: rh, node: n });
-    }
-  }
-}
-
-function drawFile(c, n, x, y, w, h) {
-  const visible = nodeVisible(n);
-  const col = CATS[n.cat].color;
-  const r = Math.min(2.5, w / 4, h / 4);
-  // cushion shading: light falls from the top-left, so large tiles read as
-  // surfaces instead of flat neon fields; hue (the identity channel) unchanged
-  if (w > 6 && h > 6) {
-    const g = c.createLinearGradient(x, y, x + w, y + h);
-    g.addColorStop(0, CAT_SHADE[n.cat].light);
-    g.addColorStop(1, CAT_SHADE[n.cat].dark);
-    c.fillStyle = g;
-  } else {
-    c.fillStyle = col;
-  }
-  roundRect(c, x, y, w, h, r);
-  c.fill();
-  if (!visible) {
-    c.fillStyle = 'rgba(255,255,255,0.82)';
-    roundRect(c, x, y, w, h, r);
-    c.fill();
-    return;
-  }
-  // labels: centered pair on big tiles, corner label on small ones
-  const ink = LABEL_INK[n.cat];
-  const sub = S.weightMode === 'files' && Number.isFinite(n.fileCount)
-    ? n.fileCount.toLocaleString() + ' files'
-    : fmtBytes(n.size);
-  if (w >= 90 && h >= 46) {
-    c.textAlign = 'center';
-    c.fillStyle = ink;
-    c.font = '600 12.5px system-ui, sans-serif';
-    c.fillText(fitText(c, n.name, w - 14), x + w / 2, y + h / 2 - 7);
-    c.globalAlpha = 0.78;
-    c.font = '11px system-ui, sans-serif';
-    c.fillText(sub, x + w / 2, y + h / 2 + 9);
-    c.globalAlpha = 1;
-    c.textAlign = 'left';
-  } else if (w >= 36 && h >= 13) {
-    c.fillStyle = ink;
-    c.font = '600 10.5px system-ui, sans-serif';
-    const name = fitText(c, n.name, w - 8);
-    if (name) c.fillText(name, x + 4, y + (h >= 26 ? 10 : h / 2) + 0.5);
-    if (h >= 26) {
-      c.globalAlpha = 0.75;
-      c.font = '10px system-ui, sans-serif';
-      c.fillText(fitText(c, sub, w - 8), x + 4, y + 22);
-      c.globalAlpha = 1;
-    }
-  }
-}
-
-function fitText(c, text, maxW) {
-  if (maxW <= 4) return '';
-  if (c.measureText(text).width <= maxW) return text;
-  let lo = 0, hi = text.length;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (c.measureText(text.slice(0, mid) + '…').width <= maxW) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo ? text.slice(0, lo) + '…' : '';
-}
-
-function roundRect(c, x, y, w, h, r) {
-  r = Math.max(0, Math.min(r, w / 2, h / 2));
-  c.beginPath();
-  c.moveTo(x + r, y);
-  c.arcTo(x + w, y, x + w, y + h, r);
-  c.arcTo(x + w, y + h, x, y + h, r);
-  c.arcTo(x, y + h, x, y, r);
-  c.arcTo(x, y, x + w, y, r);
-  c.closePath();
-}
-
-function paint() {
-  if (!S.base || S.animating) return;
-  const dpr = window.devicePixelRatio || 1;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(S.base, 0, 0);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const ring = (r, color, lw) => {
-    ctx.strokeStyle = color; ctx.lineWidth = lw;
-    roundRect(ctx, r.x + lw / 2, r.y + lw / 2, r.w - lw, r.h - lw, 2.5);
-    ctx.stroke();
-  };
-  // sidebar type-row hover: recede every other category (paint-level, no rebuild)
-  if (S.catHover) {
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    for (const f of S.hitFiles) {
-      if (f.node.cat === S.catHover) continue;
-      roundRect(ctx, f.x, f.y, f.w, f.h, 2.5);
-      ctx.fill();
-    }
-  }
-  if (S.selected) {
-    const hit = S.hitFiles.find(f => f.node === S.selected);
-    if (hit) ring(hit, '#1a1a19', 2);
-  }
-  if (S.hover) {
-    ctx.fillStyle = 'rgba(0,0,0,0.10)';
-    const r = S.hover;
-    roundRect(ctx, r.x, r.y, r.w, r.h, 2.5);
-    ctx.fill();
-    ring(r, 'rgba(0,0,0,0.6)', 1.5);
-  }
-}
+const buildScene = () => VIEW?.build(S.viewRoot);
+const paint = () => VIEW?.paint();
+const hideTip = () => VIEW?.hideTip();
 
 // ── Sidebar / chrome ────────────────────────────────────────────────────────
 function renderCrumbs() {
@@ -753,10 +564,10 @@ function renderBigFiles() {
       const repo = repos[+el.dataset.i];
       el.onclick = () => setViewRoot(repo);
       el.onmouseenter = () => {
-        const rect = S.dirRects.get(repo);
-        if (rect) { S.hover = { node: repo, ...rect }; paint(); }
+        const rect = VIEW.scene.rects.get(repo);
+        if (rect) { VIEW.hover = { node: repo, ...rect }; paint(); }
       };
-      el.onmouseleave = () => { S.hover = null; paint(); };
+      el.onmouseleave = () => { VIEW.hover = null; paint(); };
     });
     return;
   }
@@ -773,10 +584,10 @@ function renderBigFiles() {
     el.onclick = () => selectFile(files[+el.dataset.i]);
     // locate on hover: ride the hover ring the map already paints
     el.onmouseenter = () => {
-      const hit = S.hitFiles.find(f => f.node === files[+el.dataset.i]);
-      if (hit) { S.hover = hit; paint(); }
+      const hit = VIEW.scene.leaves.find(f => f.node === files[+el.dataset.i]);
+      if (hit) { VIEW.hover = hit; paint(); }
     };
-    el.onmouseleave = () => { S.hover = null; paint(); };
+    el.onmouseleave = () => { VIEW.hover = null; paint(); };
   });
 }
 
@@ -845,76 +656,20 @@ function refresh() {
 }
 
 // ── Interactions ─────────────────────────────────────────────────────────────
-function hitTest(mx, my) {
-  // files first (they're the leaves, drawn on top of dir frames)
-  for (const f of S.hitFiles) {
-    if (mx >= f.x && mx < f.x + f.w && my >= f.y && my < f.y + f.h) return { kind: 'file', ...f };
-  }
-  // deepest zoom target (headers / tiny dirs) — later entries are deeper
-  let best = null;
-  for (const z of S.hitZoom) {
-    if (mx >= z.x && mx < z.x + z.w && my >= z.y && my < z.y + z.h) best = z;
-  }
-  return best ? { kind: 'dir', ...best } : null;
-}
+const isInside = (node, maybeAncestor) => window.treemap.isInside(node, maybeAncestor);
 
-const isInside = (node, maybeAncestor) => {
-  for (let n = node; n; n = n.parent) if (n === maybeAncestor) return true;
-  return false;
-};
-
-function setViewRoot(node) {
-  const oldRoot = S.viewRoot, oldBase = S.base, oldRects = S.dirRects;
+// A drill is a history entry, so Back steps up a level (?path= carries the
+// level; a local folder's has no address, so it is not pushed).
+function setViewRoot(node, push = true) {
+  const snap = VIEW.snapshot();
+  if (push && node !== S.viewRoot && S.source !== 'local' && location.protocol !== 'blob:') {
+    try { history.pushState(null, '', location.href); } catch {}
+  }
   S.viewRoot = node;
-  S.hover = null; S.selected = null;
+  VIEW.hover = null; S.selected = null;
   hideTip();
   refresh();
-  if (!oldBase || !oldRoot || oldRoot === node) return;
-  if (isInside(node, oldRoot) && oldRects.get(node)) {
-    animateZoom(oldBase, S.base, oldRects.get(node), 'in');
-  } else if (isInside(oldRoot, node) && S.dirRects.get(oldRoot)) {
-    animateZoom(oldBase, S.base, S.dirRects.get(oldRoot), 'out');
-  }
-}
-
-// Cross-zoom between two rendered scenes. `r` is the anchor rect: for 'in' it's
-// the target dir's rect in the OLD scene; for 'out' the old view's rect in the
-// NEW scene. The camera window W animates between the viewport V and r; the
-// nested scene rides the same transform and crossfades.
-function animateZoom(oldBase, newBase, r, dir) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const wrap = $('mapWrap');
-  const V = { x: 0, y: 0, w: wrap.clientWidth, h: wrap.clientHeight };
-  if (r.w < 2 || r.h < 2) return;
-  const dpr = window.devicePixelRatio || 1;
-  const DUR = 280, t0 = performance.now();
-  const outer = dir === 'in' ? oldBase : newBase;
-  const inner = dir === 'in' ? newBase : oldBase;
-  S.animating = true;
-  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  const lerp = (a, b, t) => a + (b - a) * t;
-  function frame(now) {
-    const t = Math.min(1, (now - t0) / DUR);
-    const e = ease(t);
-    // camera window over the outer scene
-    const k = dir === 'in' ? e : 1 - e;
-    const W = { x: lerp(V.x, r.x, k), y: lerp(V.y, r.y, k), w: lerp(V.w, r.w, k), h: lerp(V.h, r.h, k) };
-    const sx = V.w / W.w, sy = V.h / W.h;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, MAP.width, MAP.height);
-    ctx.globalAlpha = 1;
-    ctx.setTransform(dpr * sx, 0, 0, dpr * sy, -W.x * sx * dpr, -W.y * sy * dpr);
-    ctx.drawImage(outer, 0, 0, outer.width, outer.height, 0, 0, V.w, V.h);
-    // nested scene occupies region r of the outer scene
-    ctx.globalAlpha = dir === 'in' ? e : 1 - e;
-    ctx.setTransform(dpr * sx * (r.w / V.w), 0, 0, dpr * sy * (r.h / V.h),
-      (r.x - W.x) * sx * dpr, (r.y - W.y) * sy * dpr);
-    ctx.drawImage(inner, 0, 0, inner.width, inner.height, 0, 0, V.w, V.h);
-    ctx.globalAlpha = 1;
-    if (t < 1) requestAnimationFrame(frame);
-    else { S.animating = false; paint(); }
-  }
-  requestAnimationFrame(frame);
+  VIEW.animateFrom(snap);
 }
 
 function selectFile(f) {
@@ -925,82 +680,33 @@ function selectFile(f) {
   refresh();
 }
 
-const tip = $('tooltip');
-let tipNode = null;
-
+// The hover card's fields are the kit's (treemap.tipHTML), shared with the
+// Code view: name, path, size, share of view, kind, hint.
 function tipHtml(n) {
   const pct = S.weightMode === 'files'
     ? (n.isDir ? fmtPct(n.fileCount, S.viewRoot.fileCount) : fmtPct(Number.isFinite(n.fileCount) ? n.fileCount : 1, S.viewRoot.fileCount))
     : fmtPct(n.size, S.viewRoot.size);
+  const tipHTML = window.treemap.tipHTML;
   if (n.isDir) {
-    return `<div style="color:var(--ink)" class="font-semibold mb-0.5">${esc(n.name)}/</div>
-       <div class="num">${fmtBytes(n.size)} · ${n.fileCount.toLocaleString()} files · ${pct} of view</div>
-       <div style="color:var(--ink-3)" class="mt-0.5">click to zoom in</div>`;
+    return tipHTML({ name: n.name + '/', path: n.path, size: fmtBytes(n.size), extra: n.fileCount.toLocaleString() + ' files', share: pct, hint: 'click to zoom in' }, esc);
   }
+  const kind = { kind: CATS[n.cat].label, kindColor: CATS[n.cat].color };
   if (n.isFolderSlice) {
-    return `<div class="font-semibold mb-0.5 text-[var(--ink)]">${esc(n.name)}</div>
-       <div class="break-all text-[var(--ink-3)]">${esc(n.path)}</div>
-       <div class="num mt-0.5">${fmtBytes(n.size)} · ${(n.fileCount || 0).toLocaleString()} files · ${pct} of view ·
-         <span style="color:${CATS[n.cat].color}">${CATS[n.cat].label}</span></div>
-       <div class="mt-0.5 text-[var(--ink-3)]">click to select · dbl-click for live Repo Atlas</div>`;
+    return tipHTML({ name: n.name, path: n.path, size: fmtBytes(n.size), extra: (n.fileCount || 0).toLocaleString() + ' files', share: pct, ...kind, hint: 'click to select · dbl-click for live Repo Atlas' }, esc);
   }
-  return `<div style="color:var(--ink)" class="font-semibold mb-0.5">${esc(n.name)}</div>
-       <div class="break-all" style="color:var(--ink-3)">${esc(n.path)}</div>
-       <div class="num mt-0.5">${fmtBytes(n.size)} · ${pct} of view ·
-         <span style="color:${CATS[n.cat].color}">${CATS[n.cat].label}</span></div>`;
+  return tipHTML({ name: n.name, path: n.path, size: fmtBytes(n.size), share: pct, ...kind }, esc);
 }
 
-function showTip(n, ev) {
-  if (tipNode !== n) { tipNode = n; tip.innerHTML = tipHtml(n); } // rebuild only on node change
-  tip.classList.remove('hidden');
-  const pad = 14;
-  let x = ev.clientX + pad, y = ev.clientY + pad;
-  const r = tip.getBoundingClientRect();
-  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - pad;
-  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - pad;
-  tip.style.left = x + 'px'; tip.style.top = y + 'px';
-}
-const hideTip = () => { tipNode = null; tip.classList.add('hidden'); };
-
-let rafPending = false;
-MAP.addEventListener('mousemove', ev => {
-  const box = MAP.getBoundingClientRect();
-  const hit = hitTest(ev.clientX - box.left, ev.clientY - box.top);
-  MAP.style.cursor = hit ? 'pointer' : 'default';
-  const prev = S.hover;
-  S.hover = hit; // hitTest returns a file hit, a dir hit, or null — no re-branching
-  if (prev?.node !== hit?.node && !rafPending) {
-    rafPending = true;
-    requestAnimationFrame(() => { rafPending = false; paint(); });
-  }
-  if (hit) showTip(hit.node, ev);
-  else hideTip();
-});
-MAP.addEventListener('mouseleave', () => { S.hover = null; hideTip(); paint(); });
-MAP.addEventListener('click', ev => {
-  const box = MAP.getBoundingClientRect();
-  const hit = hitTest(ev.clientX - box.left, ev.clientY - box.top);
-  if (!hit) return;
-  if (hit.kind === 'dir') setViewRoot(hit.node);
-  else {
-    // selection is a paint-level overlay — no scene rebuild needed
-    S.selected = hit.node === S.selected ? null : hit.node;
-    paint(); renderSelection();
-  }
-});
-MAP.addEventListener('dblclick', ev => {
-  const box = MAP.getBoundingClientRect();
-  const hit = hitTest(ev.clientX - box.left, ev.clientY - box.top);
-  if (!hit) return;
-  if (S.source === 'constellation' && hit.kind === 'file' && hit.node.isFolderSlice) {
-    loadRepo(hit.node.repoFullName, '', hit.node.folderPath);
-    return;
-  }
-  if (S.source === 'github' && hit.kind === 'file') {
-    window.open(ghUrl('blob', hit.node.path), '_blank');
-  }
-});
 $('upBtn').onclick = () => S.viewRoot?.parent && setViewRoot(S.viewRoot.parent);
+addEventListener('popstate', () => {
+  if (!S.root || S.source === 'local') return;
+  const n = dirByPath(new URLSearchParams(location.search).get('path') || '');
+  if (n && n !== S.viewRoot) setViewRoot(n, false);
+});
+$('railBtn').onclick = () => {
+  const open = $('rail').classList.toggle('max-md:hidden') === false;
+  $('railBtn').setAttribute('aria-expanded', String(open));
+};
 function setWeightMode(m) {
   S.weightMode = m;
   $('wBytes').style.color = m === 'bytes' ? 'var(--ink)' : 'var(--ink-3)';
