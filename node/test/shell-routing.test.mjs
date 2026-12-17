@@ -814,7 +814,10 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
     ['?view=map&tab=themes', 'themes', {}],
     ['?view=map&tab=glossary', 'glossary', {}],
     ['?view=map&tab=comments&about=loader', 'comments', { about: 'loader' }],
-    ['?view=map&tab=categories', 'categories', {}],
+    ['?view=map&tab=zoning', 'zoning', {}],
+    // Categories became Zoning on 2026-12-17; its old address still opens it.
+    ['?view=map&tab=categories', 'zoning', {}],
+    ['?view=context&tab=categories', 'zoning', {}],
     ['?view=docs&tab=policy&h=bold', 'policy', { h: 'bold' }],
     // Skills left Map › Harness for the Context view on 2026-12-16.
     ['?view=map&tab=skills', 'skills', {}],
@@ -854,8 +857,10 @@ test('the Map\'s old Docs addresses land on the same section in the Docs view, k
   s.goDocs('themes'); s.goDocs();
   assert.equal(s.docsTab, 'themes', 'the Docs entry keeps the section in view');
   // In-app callers that named the Map land in the Docs view too.
+  s.goMap('zoning');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'zoning'], 'goMap of a moved tab opens it in the Docs view');
   s.goMap('categories');
-  assert.deepEqual([s.view, s.docsTab], ['docs', 'categories'], 'goMap of a moved tab opens it in the Docs view');
+  assert.deepEqual([s.view, s.docsTab], ['docs', 'zoning'], 'goMap of a retired section key opens the section it became');
   s.goMapTab('comments');
   assert.deepEqual([s.view, s.docsTab], ['docs', 'comments'], 'goMapTab of a moved tab opens it in the Docs view');
   s.goPolicy('bold');

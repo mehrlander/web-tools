@@ -2485,7 +2485,7 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
         <div class="shrink-0 px-4 pt-3 lg:px-6 lg:pt-6">
           <div class="flex overflow-x-auto [scrollbar-width:none] items-center gap-0.5 rounded-lg bg-base-200/40 p-0.5 w-fit max-w-full"
                role="tablist" aria-label="Context sections" data-docs-sections data-slot="frame:tabs">
-            <template x-for="s in [{ k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, { k: 'sources', n: 'Sources', i: 'ph-circles-three' }, { k: 'invocations', n: 'Invocations', i: 'ph-megaphone' }, ...docsSections.map(k => window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' })]" :key="s.k">
+            <template x-for="s in [...docsLead.map(docsSectionTab), { k: '', n: 'Documents', i: 'ph-files' }, { k: 'default', n: 'Default', i: 'ph-package' }, { k: 'sources', n: 'Sources', i: 'ph-circles-three' }, { k: 'invocations', n: 'Invocations', i: 'ph-megaphone' }, ...docsSections.filter(k => !docsLead.includes(k)).map(docsSectionTab)]" :key="s.k">
               <button role="tab" @click="goDocs(s.k || 'list')" :aria-selected="docsTab === s.k"
                       class="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-colors"
                       :class="docsTab === s.k ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/50 hover:text-base-content'">
@@ -2826,7 +2826,13 @@ const DOCS_TABS = ['held', 'documents'];
 // Skills joined them on 2026-12-16 from Map › Harness (inquiry
 // top-level-views-f4ii4j, question 3): ?view=map&tab=skills&skill=<name>
 // still opens it, here.
-const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'categories'];
+const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'zoning'];
+// A section's retired key and the key it answers to now: Categories became
+// Zoning on 2026-12-17, and ?tab=categories still opens it.
+const DOCS_ALIAS = { categories: 'zoning' };
+const docsKey = t => DOCS_ALIAS[t] || t;
+// The sections the Docs view's row draws before Documents, its list.
+const DOCS_LEAD = ['zoning'];
 // The Docs view's tabs drawn by a component of their own rather than the Map:
 // Default, the portable default skill as one bundle
 // (lib/alpineComponents/default-bundle.js), its selected part as `item`.
@@ -3229,7 +3235,8 @@ function app(){ searchViewRedirect(); return {
   // grouping (the Docs list's, in kits/list-facets.js's form: folder,
   // branch,folder, none; '' leaves it to the browser's last choice). Kept
   // apart from Calls' so a call picked in one view does not move the other.
-  docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS,
+  docsSeen: false, docsTab: '', docsSectionSeen: false, docsSections: DOCS_SECTIONS, docsLead: DOCS_LEAD,
+  docsSectionTab(k){ return window.MapTabs?.find?.(k) || { k, n: k, i: 'ph-file-text' }; },
   docsDefaultSeen: false, docsDefaultItem: '',
   docsCall: recordOf(new URLSearchParams(location.search), 'docs', 'call'),
   docsSession: '', docsGroup: '', docsMatter: '',
@@ -7478,6 +7485,7 @@ function app(){ searchViewRedirect(); return {
     // Categories) left for the Docs view on 2026-12-08, keeping its keys: the
     // same &tab= and the sub-addresses MAP_CTX_TAB gives each (growthrepo, h,
     // about). The group's tab, Docs, was ?view=map&tab=growth.
+    if (['map', 'docs', 'context'].includes(p.get('view')) && DOCS_ALIAS[p.get('tab')]) p.set('tab', DOCS_ALIAS[p.get('tab')]);
     if (p.get('view') === 'map' && DOCS_SECTIONS.includes(p.get('tab'))) p.set('view', 'docs');
     return { repo: p.get('repo') || this.DEFAULT_REPO, ref: p.get('ref') || '',
              file: p.get('file'),
@@ -8109,7 +8117,7 @@ function app(){ searchViewRedirect(); return {
   goCode(){ this.codeSeen = true; this.view = 'code'; this.syncUrl(); },
   goMap(tab){
     // A section that left for the Docs view (DOCS_SECTIONS) opens there.
-    if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
+    if (DOCS_SECTIONS.includes(docsKey(tab))) return this.goDocs(docsKey(tab));
     // The Map's Browser › Code tab is an alias of the Code view.
     if (tab === 'code') return this.goCode();
     if (tab !== undefined) this.mapTab = MAP_ROUTES.includes(tab) ? tab : mapLanding();
@@ -8160,7 +8168,7 @@ function app(){ searchViewRedirect(); return {
   // A tab tap from inside map(): stamp the URL so back and forward walk the
   // tabs. The component holds its own copy for rendering and watches this one.
   goMapTab(tab){
-    if (DOCS_SECTIONS.includes(tab)) return this.goDocs(tab);
+    if (DOCS_SECTIONS.includes(docsKey(tab))) return this.goDocs(docsKey(tab));
     if (!MAP_ROUTES.includes(tab) || tab === this.mapTab) return;
     this.mapTab = tab; this.syncUrl();
     this.mapArrive();
@@ -8253,6 +8261,7 @@ function app(){ searchViewRedirect(); return {
   // with opts.item as its selection, and any other tab given opens the list;
   // no tab, as the nav's call, keeps the section or list in view.
   goDocs(tab, opts = {}){
+    tab = docsKey(tab);
     if (DOCS_SECTIONS.includes(tab)) {
       this.docsTab = tab; this.docsSectionSeen = true;
       this.docsSeen = true; this.view = 'docs'; this.syncUrl();
