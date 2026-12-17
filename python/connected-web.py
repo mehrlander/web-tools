@@ -84,6 +84,7 @@ class Estate:
                     dirs.add(d); d = os.path.dirname(d)
             self.folders[r] = dirs
         self.edges = []
+        self.subjects = {}
         self.labels = {}                        # node id -> label
 
     # ---------- nodes ----------
@@ -258,6 +259,12 @@ class Estate:
                 if src not in self.labels:
                     hm = re.search(r'^#\s+(.+)$', body, re.M)
                     if hm: self.labels[src] = hm[1].strip()
+                if skind == 'thread':
+                    # A short introduction belongs to its thread. Do not infer
+                    # subject memberships from words in the introduction.
+                    intro = re.sub(r'^# [^\n]*\n', '', body.lstrip()).strip().split('\n\n', 1)[0]
+                    if intro and not intro.startswith(('#', '-', '*', '[', '<', '`')):
+                        self.subjects[src] = clip(intro, 320)
                 srcdir, section, fence = os.path.dirname(path), '', False
                 for line in body.split('\n'):
                     if line.lstrip().startswith('```'): fence = not fence; continue
@@ -435,7 +442,7 @@ def explorer(est, edges, refs, skipped):
     dates = {r: subprocess.check_output(['git', '-C', p, 'log', '-1', '--format=%ct'],
                                         text=True).strip() for r, p in sorted(est.repos.items())}
     return dict(schema='connected-web-map/1', refs=refs, skipped=skipped, dates=dates,
-                nodes=nodes, links=links, isolated=isolated)
+                nodes=nodes, links=links, isolated=isolated, subjects=est.subjects)
 
 
 def write(out, est, edges, refs, skipped):
