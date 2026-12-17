@@ -4246,6 +4246,9 @@
   .right-\[24px\] {
     right: 24px;
   }
+  .right-\[31\%\] {
+    right: 31%;
+  }
   .right-full {
     right: 100%;
   }
@@ -4356,6 +4359,9 @@
   }
   .left-\[22px\] {
     left: 22px;
+  }
+  .left-\[31\%\] {
+    left: 31%;
   }
   .left-\[36\%\] {
     left: 36%;
@@ -6668,6 +6674,9 @@
   .w-\[30rem\] {
     width: 30rem;
   }
+  .w-\[31\%\] {
+    width: 31%;
+  }
   .w-\[32\%\] {
     width: 32%;
   }
@@ -7166,6 +7175,10 @@
   }
   .translate-x-0 {
     --tw-translate-x: 0px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  .translate-x-1\/2 {
+    --tw-translate-x: calc(1 / 2 * 100%);
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
   .translate-x-full {
@@ -14356,6 +14369,9 @@
         background-color: color-mix(in oklab, var(--color-warning) 30%, transparent);
       }
     }
+    .hover\:stroke-current:hover {
+      stroke: currentcolor;
+    }
     .hover\:text-\[var\(--ink\)\]:hover {
       color: var(--ink);
     }
@@ -16520,6 +16536,10 @@
     .\@xl\:text-center {
       text-align: center;
     }
+    .\@xl\:text-sm {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
+    }
   }
   @container (width >= 42rem) {
     .\@2xl\:order-1 {
@@ -16932,6 +16952,9 @@
     .\@4xl\:top-2 {
       top: calc(var(--spacing) * 2);
     }
+    .\@4xl\:order-last {
+      order: 9999;
+    }
     .\@4xl\:col-span-2 {
       grid-column: span 2 / span 2;
     }
@@ -16949,6 +16972,9 @@
     }
     .\@4xl\:row-start-2 {
       grid-row-start: 2;
+    }
+    .\@4xl\:hidden {
+      display: none;
     }
     .\@4xl\:columns-2 {
       columns: 2;
