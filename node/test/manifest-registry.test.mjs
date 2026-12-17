@@ -24,6 +24,8 @@
 // still gets the local check, and one with the estate beside it gets the whole
 // picture. A missing sibling is not evidence of anything, so it is skipped
 // rather than failed, the same posture dead-links.py takes on an absent store.
+// A sibling behind its own origin/main is left out the same way, and named in
+// a skipped test, since its manifest may hold keys its main no longer has.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,6 +33,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
 import { loadRegistries, parseCsv } from '../build/registries-load.mjs';
+import { sibling, reportStale } from '../sibling-checkout.mjs';
 
 const rowsAll = parseCsv(readFileSync(path.join(repoRoot, 'docs', 'manifest-fields.csv'), 'utf8'));
 // A member row carries its parent in its key; a top-level row does not.
@@ -63,14 +66,16 @@ function manifests() {
   const own = path.join(repoRoot, MANIFEST);
   if (existsSync(own)) found.push(['mehrlander/web-tools', JSON.parse(readFileSync(own, 'utf8'))]);
   for (const name of SIBLINGS) {
-    const p = path.join(repoRoot, '..', name, MANIFEST);
-    if (existsSync(p)) {
+    const { root } = sibling(name);
+    const p = root && path.join(root, MANIFEST);
+    if (p && existsSync(p)) {
       try { found.push([`mehrlander/${name}`, JSON.parse(readFileSync(p, 'utf8'))]); }
       catch (e) { found.push([`mehrlander/${name}`, { __unparsable: e.message }]); }
     }
   }
   return found;
 }
+reportStale(test, SIBLINGS, MANIFEST);
 
 test('every registry row is typed, and names a consumer the registry declares', () => {
   assert.ok(topRows.length > 10, 'the registry has fields');
@@ -143,7 +148,7 @@ test('every project names an icon, and an icon file exists', () => {
   const gaps = [];
   for (const [repo, m] of manifests()) {
     if (m.__unparsable) continue;
-    const root = repo === 'mehrlander/web-tools' ? repoRoot : path.join(repoRoot, '..', repo.split('/')[1]);
+    const root = repo === 'mehrlander/web-tools' ? repoRoot : sibling(repo.split('/')[1]).root;
     for (const e of Array.isArray(m.projects) ? m.projects : []) {
       const o = typeof e === 'string' ? { path: e } : e;
       if (!o || typeof o !== 'object' || !o.path) continue;

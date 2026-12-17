@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { makeWindow } from './bootstrap.mjs';
 import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 
 const { window } = makeWindow();
 window.eval(readFileSync(join(repoRoot, 'lib/kits/matters.js'), 'utf8'));
@@ -66,15 +67,17 @@ test('byRelease and edits read which edits of a release each matter covers', () 
 });
 
 // The live store, where this workspace has the registry checked out beside
-// this repo; skipped elsewhere (CI has no private checkout).
-const LIVE = join(dirname(repoRoot), 'web-tools-private', 'matters');
-test('every matter in the sibling web-tools-private checkout is valid and names a release that exists', { skip: !existsSync(LIVE) && 'no sibling web-tools-private/matters' }, () => {
-  const rels = join(dirname(LIVE), 'doc-releases');
+// this repo and current; skipped elsewhere (CI has no private checkout). A
+// release is read from doc-holds/ and from doc-releases/, its folder before
+// the move, in doc-hold.py's order.
+const LIVE = privateDir('matters');
+const HOLDS = ['doc-holds', 'doc-releases'].map(privateDir).filter(Boolean);
+test('every matter in the sibling web-tools-private checkout is valid and names a release that exists', { skip: !LIVE && privateSkip('matters') }, () => {
   for (const f of readdirSync(LIVE).filter((n) => n.endsWith('.json'))) {
     const m = JSON.parse(readFileSync(join(LIVE, f), 'utf8'));
     assert.deepEqual(M.check(m), [], f);
     assert.equal(m.id + '.json', f, `${f}: the file is named by its id`);
-    for (const x of m.releases) assert.ok(existsSync(join(rels, x.id + '.json')), `${f}: release ${x.id} exists`);
+    for (const x of m.releases) assert.ok(HOLDS.some((d) => existsSync(join(d, x.id + '.json'))), `${f}: release ${x.id} exists`);
   }
 });
 
