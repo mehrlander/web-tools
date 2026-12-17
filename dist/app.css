@@ -2,7 +2,7 @@
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 @layer properties;
 @layer theme, base, components, utilities;
-/*! 🌼 daisyUI 5.8.2 - MIT License */
+/*! 🌼 daisyUI 5.8.3 - MIT License */
 @layer base {
   *,:after,::backdrop,:before,::file-selector-button {
     box-sizing: border-box;
@@ -2123,6 +2123,7 @@
       background-color: transparent;
       vertical-align: middle;
       box-sizing: content-box;
+      print-color-adjust: exact;
       --value: 0;
       --size: 5rem;
       --thickness: calc(var(--size) / 10);
@@ -6727,12 +6728,6 @@
   }
   .transform {
     transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
-  }
-  .animate-\[spin_1s_linear_infinite\] {
-    animation: spin 1s linear infinite;
-  }
-  .animate-\[spin_5s_linear_infinite\] {
-    animation: spin 5s linear infinite;
   }
   .animate-pulse {
     animation: var(--animate-pulse);
