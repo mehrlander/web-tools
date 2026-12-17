@@ -88,7 +88,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 181,
-   "bytes": 8298,
+   "bytes": 8247,
    "tests": 0,
    "boot": "loader",
    "reach": {
@@ -119,7 +119,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 2597,
-   "bytes": 140483,
+   "bytes": 140432,
    "tests": 2,
    "boot": "loader",
    "reach": {
@@ -177,8 +177,8 @@
    "path": "pages/chat-results.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 393,
-   "bytes": 22095,
+   "lines": 394,
+   "bytes": 22102,
    "tests": 5,
    "boot": "loader",
    "reach": {
@@ -192,7 +192,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 273,
-   "bytes": 12944,
+   "bytes": 12891,
    "tests": 0,
    "boot": "loader",
    "reach": {
@@ -223,7 +223,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 89,
-   "bytes": 3975,
+   "bytes": 3922,
    "tests": 0,
    "boot": "loader",
    "reach": {
@@ -297,7 +297,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 1477,
-   "bytes": 73676,
+   "bytes": 73625,
    "tests": 8,
    "boot": "loader",
    "reach": {
@@ -325,7 +325,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 418,
-   "bytes": 22588,
+   "bytes": 22535,
    "tests": 0,
    "boot": "loader",
    "reach": {
@@ -398,7 +398,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 1431,
-   "bytes": 60445,
+   "bytes": 60392,
    "tests": 104,
    "boot": "loader",
    "reach": {
@@ -454,7 +454,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 490,
-   "bytes": 28328,
+   "bytes": 28275,
    "tests": 2,
    "boot": "loader",
    "reach": {
@@ -529,8 +529,8 @@
    "path": "pages/pdf-inspect.html",
    "layer": "page",
    "family": "pages:loader",
-   "lines": 1553,
-   "bytes": 77536,
+   "lines": 1552,
+   "bytes": 77443,
    "tests": 2,
    "boot": "loader",
    "reach": {
@@ -544,7 +544,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 118,
-   "bytes": 4917,
+   "bytes": 4864,
    "tests": 1,
    "boot": "loader",
    "reach": {
@@ -749,7 +749,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 643,
-   "bytes": 35335,
+   "bytes": 35284,
    "tests": 1,
    "boot": "loader",
    "reach": {
@@ -777,7 +777,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 810,
-   "bytes": 39053,
+   "bytes": 39002,
    "tests": 0,
    "boot": "loader",
    "reach": {
@@ -791,7 +791,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 589,
-   "bytes": 32270,
+   "bytes": 32219,
    "tests": 4,
    "boot": "loader",
    "reach": {
@@ -822,7 +822,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 1113,
-   "bytes": 65301,
+   "bytes": 65248,
    "tests": 1,
    "boot": "loader",
    "reach": {
@@ -870,7 +870,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 791,
-   "bytes": 49351,
+   "bytes": 49300,
    "tests": 1,
    "boot": "loader",
    "reach": {
@@ -884,7 +884,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 1656,
-   "bytes": 91426,
+   "bytes": 91373,
    "tests": 3,
    "boot": "loader",
    "reach": {
@@ -985,7 +985,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 290,
-   "bytes": 15067,
+   "bytes": 15016,
    "tests": 0,
    "boot": "loader",
    "reach": {
@@ -6214,7 +6214,7 @@
    "layer": "script",
    "family": "scripts:node/build",
    "lines": 505,
-   "bytes": 25837,
+   "bytes": 25784,
    "tests": 2,
    "invocation": "npm:pages-index"
   },
