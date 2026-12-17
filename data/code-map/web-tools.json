@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10872151,
-   "gz": 3163490,
+   "raw": 10872326,
+   "gz": 3163546,
    "files": 219,
-   "cached": 10824377,
+   "cached": 10824552,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12113579,
-   "gz": 3557115,
+   "raw": 12113754,
+   "gz": 3557164,
    "files": 261,
-   "cached": 12065055,
+   "cached": 12065230,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1315,17 +1315,17 @@
    "path": "lib/alpineComponents/docs-held.js",
    "layer": "component",
    "family": "alpineComponents/docs-held",
-   "lines": 1622,
-   "bytes": 108746,
+   "lines": 1624,
+   "bytes": 108917,
    "tests": 5,
    "bundle": {
     "app": {
-     "raw": 111410,
-     "gz": 33749
+     "raw": 111585,
+     "gz": 33795
     },
     "lib": {
-     "raw": 111410,
-     "gz": 33749
+     "raw": 111585,
+     "gz": 33795
     }
    },
    "reads": [
@@ -14762,8 +14762,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10816981,
-    "gz": 3265553,
+    "raw": 10817156,
+    "gz": 3265599,
     "files": 218
    }
   },
@@ -15000,8 +15000,8 @@
     "lib/kits/user-calls.js"
    ],
    "bundle": {
-    "raw": 2117653,
-    "gz": 690227,
+    "raw": 2117828,
+    "gz": 690273,
     "files": 57
    }
   },
@@ -15021,8 +15021,8 @@
     "docs/docs.csv"
    ],
    "bundle": {
-    "raw": 2969431,
-    "gz": 959165,
+    "raw": 2969606,
+    "gz": 959211,
     "files": 77
    }
   },
