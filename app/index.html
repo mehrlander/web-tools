@@ -451,8 +451,8 @@ html.drag-splitter-dragging main[data-pattern="host"]{transition:none !important
 <body class="h-dvh flex flex-col overflow-hidden bg-base-100 text-base-content [&_*::highlight(find-pill)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find)]:bg-[rgb(250_204_21/0.45)] [&_*::highlight(deck-find-at)]:bg-[rgb(249_115_22/0.6)]" x-data="app()" x-cloak :aria-busy="_booted ? 'false' : 'true'">
 
 <!-- NO WHOLE-PAGE CUE. A link drag lights only what takes it: the two dock
-     pads below, the FAB, whose drop wheel offers open, stage and a new tab,
-     and the floor panel, open or shut (lib/alpineComponents/fab.js, the
+     pads below, the FAB, whose drop wheel offers Go and Open, and the floor
+     panel, open or shut, which stages (lib/alpineComponents/fab.js, the
      floor panel's drop face and the floor box). The rest of the page stays
      quiet, and a link dropped on it is taken without acting, so a missed
      drop never navigates the tab (wireAppDrop, missedLinkDrop). The owner,
@@ -9184,8 +9184,9 @@ function app(){ searchViewRedirect(); return {
   // (fabDropChoice). 'go', the default, is the link rules: a Web Tools
   // address opens here (inquiries/app-link-drop-jur75f.md), anything
   // else stages. 'stage' skips the rules, so even a Web Tools link stages.
-  // 'open' leaves the app for the link itself (navigateAway). 'info', the
-  // launcher's disc or the open floor panel, opens the FAB's reception card in the floor panel with
+  // 'open' leaves the app for the link itself (navigateAway); the floor
+  // panel, open or shut, drops as 'stage'. 'info', the
+  // launcher's disc, opens the FAB's reception card in the floor panel with
   // what the address alone says (LinkRoute.describe, over the same route
   // 'go' would take) and what the estate holds for it (dropLookup), and the
   // card's buttons come back here
@@ -9409,9 +9410,9 @@ function app(){ searchViewRedirect(); return {
     this._linkDragQuiet = false;
     window.dispatchEvent(new CustomEvent('web-tools:link-drag', { detail: { active: false } }));
   },
-  // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc and the open
-  // floor panel carry `data-fab-drop` 'info', the ears 'stage', 'go' and
-  // 'open', and a page's own ear 'page:<id>'; the hit area between the ears
+  // WHICH FAB TARGET A LINK WAS DROPPED ON: the launcher's disc carries
+  // `data-fab-drop` 'info', the floor panel and its box 'stage', the ears
+  // 'go' and 'open', and a page's own ear 'page:<id>'; the hit area between the ears
   // carries it empty, a miss. Null off the FAB.
   fabDropChoice(t){
     const el = t?.closest?.('[data-fab-drop]');
@@ -11138,7 +11139,7 @@ function app(){ searchViewRedirect(); return {
   //                      viewport's centre when the launcher glides there for
   //                      this drag (its dropShift), else about the disc where
   //                      it stands. Empty where no FAB shows.
-  FLOOR_BOX: { h: 56, lift: 12 },
+  FLOOR_BOX: { h: 40, lift: 0 },
   _fabKeep: [],
   _floorTop: 0,
   _dockVw: 0,
