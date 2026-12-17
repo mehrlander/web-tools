@@ -131,6 +131,8 @@ test('workthreads() reads sessions/workthreads/current.json as Threads rows, new
   const rows = R.workthreads(doc);
   assert.deepEqual(rows.map((r) => r.id), ['wt-b', 'wt-a', 'wt-d'], 'a row without a title is left out');
   assert.equal(rows[2].href, 'pages/session.html#id=bbbb2222', 'no record or pull request: the latest session');
+  assert.deepEqual(rows[2].sessions, ['bbbb2222', 'aaaa1111']);
+  assert.deepEqual(rows[0].sessions, [], 'no sessions field reads as none');
   assert.equal(rows[0].href, 'pages/inquiry.html#id=workthreads-15tb14');
   assert.equal(rows[0].milestones, 1);
   assert.equal(rows[0].waitsOn, 'owner');
