@@ -244,3 +244,80 @@ test('opened on the Page tab, the panel holds the other subjects\' read until th
   d.openFloor('branches'); await tick(3);
   assert.equal(calls.filter(c => c === 'front').length, 1, 'once per opening');
 });
+
+// ── The activity cache answers first ───────────────────────────────────────
+//
+// The crawl stores, per branch and per open PR, the paths it changes against
+// the default branch, with the tip it read them at. Where that tip is the one
+// the page sees now, the touch read takes the cache's answer and asks GitHub
+// nothing; a moved tip, a branch the crawl never read, or a capped list that
+// does not name the page falls back to the PR's file list or a compare.
+
+// A cold Page-tab open's touch read, sized like the #2259 brief: `prs` open
+// PRs and `fresh` PR-less differing tips inside the cutoff. `cache` decides
+// which of them the activity entry holds paths for. Returns the request counts.
+async function touchCounts({ prs, fresh, cache, tag }) {
+  // `tag` keeps each case's tips apart: compares are remembered per tip pair.
+  const { d } = await mountFab();
+  const asked = { compare: 0, files: 0 };
+  const prev = window.GH;
+  const page = 'app/index.html';
+  const open = Array.from({ length: prs }, (_, i) => ({ number: i + 1, head: 'pr' + i, headSha: 'p' + i, updatedAt: iso(1) }));
+  window.GH = class {
+    async pulls() { return open; }
+    async req(url) { asked.files++; return [{ filename: url.includes('/1/') ? page : 'x.js', status: 'modified' }]; }
+    async compare() { asked.compare++; return { ahead_by: 1, behind_by: 0, files: [{ filename: 'x.js' }] }; }
+  };
+  try {
+    d.pageBranches = [{ name: 'main', status: 'baseline', date: iso(0), sha: 'm0' },
+      ...open.map((p, i) => ({ name: p.head, status: 'differs', date: iso(1), sha: 'p' + i })),
+      ...Array.from({ length: fresh }, (_, i) => ({ name: 'b' + i, status: 'differs', date: iso(2), sha: tag + i }))];
+    d.pageBranchesLoaded = true;
+    d.floorAct = cache ? {
+      scan: { branches: Array.from({ length: fresh }, (_, i) => ({ name: 'b' + i, sha: tag + i, group: 'active', paths: i === 0 ? [page] : ['x.js'] })) },
+      openPRs: open.map(p => ({ number: p.number, head: p.head, headSha: p.headSha, paths: p.number === 1 ? [page] : ['x.js'] })),
+    } : { scan: { branches: [] } };
+    d.floorActFor = 'o/r';
+    d._recentFiles = {};
+    await d._floorTouchRead(true, 'o/r', page, 'tok');
+    return { ...asked, pending: plain(d.floorBranches.map(b => b.name)) };
+  } finally { window.GH = prev; }
+}
+
+test('a warm activity cache answers the touch read with no compare and no PR file list', async () => {
+  for (const [label, prs, fresh] of [['Budget Lens', 7, 30], ['web-tools app/index.html', 23, 100]]) {
+    const cold = await touchCounts({ prs, fresh, cache: false, tag: label + ':cold:' });
+    const warm = await touchCounts({ prs, fresh, cache: true, tag: label + ':warm:' });
+    assert.deepEqual({ compare: cold.compare, files: cold.files }, { compare: 20, files: prs }, `${label}: without paths`);
+    assert.deepEqual({ compare: warm.compare, files: warm.files }, { compare: 0, files: 0 }, `${label}: with paths`);
+    assert.deepEqual(warm.pending, ['pr0', 'b0'], `${label}: the cache's answer decides Pending`);
+  }
+});
+
+test('a moved tip, an unread branch or a capped list that misses the page still asks GitHub', async () => {
+  const { d } = await mountFab();
+  const asked = [];
+  const prev = window.GH;
+  window.GH = class {
+    async pulls() { return []; }
+    async compare(base, head) { asked.push(head); return { files: [{ filename: head === 'capped-hit' ? 'app/index.html' : 'x.js' }] }; }
+  };
+  try {
+    d.pageBranches = [{ name: 'main', status: 'baseline', date: iso(0), sha: 'm0' },
+      ...['moved', 'unread', 'capped-miss', 'capped-hit', 'cached'].map((name, i) => ({ name, status: 'differs', date: iso(1), sha: name + '-now' }))];
+    d.pageBranchesLoaded = true;
+    d.floorAct = { scan: { branches: [
+      { name: 'moved', sha: 'moved-then', paths: ['app/index.html'] },
+      { name: 'capped-miss', sha: 'capped-miss-now', paths: ['a.js'], pathsCapped: true },
+      { name: 'capped-hit', sha: 'capped-hit-now', paths: ['app/index.html'], pathsCapped: true },
+      { name: 'cached', sha: 'cached-now', paths: ['b.js'] },
+    ] } };
+    d.floorActFor = 'o/r';
+    await d._floorTouchRead(true, 'o/r', 'app/index.html', 'tok');
+    assert.deepEqual(asked.sort(), ['capped-miss', 'moved', 'unread']);
+    assert.deepEqual(plain(d.floorTouch), {
+      'capped-hit': { via: 'cache', touches: true }, cached: { via: 'cache', touches: false },
+      'capped-miss': { via: 'compare', touches: false }, moved: { via: 'compare', touches: false }, unread: { via: 'compare', touches: false },
+    });
+  } finally { window.GH = prev; }
+});
