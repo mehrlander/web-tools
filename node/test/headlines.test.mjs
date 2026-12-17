@@ -11,9 +11,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
+import { privateDir, privateSkip } from '../private-root.mjs';
 import { makeWindow, startAlpine, tick } from './bootstrap.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -79,8 +80,8 @@ test('load reads the newest week files from the registry folder, and a missing f
   assert.deepEqual(await H.load({}), []);
 });
 
-const SIBLING = path.join(repoRoot, '..', 'web-tools-private', 'progress', 'headlines');
-test('each week file in a web-tools-private checkout beside this one is sound', { skip: !existsSync(SIBLING) && 'no web-tools-private checkout beside this one' }, () => {
+const SIBLING = privateDir('progress/headlines');
+test('each week file in a web-tools-private checkout beside this one is sound', { skip: !SIBLING && privateSkip('progress/headlines') }, () => {
   const names = readdirSync(SIBLING).filter(n => /^\d{4}-W\d{2}\.json$/.test(n));
   assert.ok(names.length);
   for (const n of names) {

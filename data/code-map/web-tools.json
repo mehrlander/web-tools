@@ -6456,9 +6456,9 @@
    "path": "node/private-root.mjs",
    "layer": "script",
    "family": "scripts:node",
-   "lines": 22,
-   "bytes": 1303,
-   "tests": 9,
+   "lines": 25,
+   "bytes": 1262,
+   "tests": 13,
    "invocation": "imported"
   },
   {
@@ -6651,6 +6651,15 @@
    "invocation": "npm:sessions-refresh"
   },
   {
+   "path": "node/sibling-checkout.mjs",
+   "layer": "script",
+   "family": "scripts:node",
+   "lines": 60,
+   "bytes": 3159,
+   "tests": 4,
+   "invocation": "imported"
+  },
+  {
    "path": "node/stage-link.mjs",
    "layer": "script",
    "family": "scripts:node",
@@ -6764,7 +6773,7 @@
    "family": "scripts:node",
    "lines": 50,
    "bytes": 2144,
-   "tests": 2,
+   "tests": 1,
    "invocation": "imported"
   },
   {
@@ -9006,6 +9015,7 @@
     "node/reception-link.mjs",
     "node/repo-root.mjs",
     "node/sessions-crawl.mjs",
+    "node/sibling-checkout.mjs",
     "node/stage-link.mjs",
     "node/ui-units-surfaces.mjs",
     "node/ui-units.mjs",
@@ -14261,12 +14271,7 @@
   },
   {
    "from": "node/private-root.mjs",
-   "to": "node/repo-root.mjs",
-   "kind": "calls"
-  },
-  {
-   "from": "node/private-root.mjs",
-   "to": "node/workspace-paths.mjs",
+   "to": "node/sibling-checkout.mjs",
    "kind": "calls"
   },
   {
@@ -14457,6 +14462,16 @@
   {
    "from": "node/sessions-crawl.mjs",
    "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/sibling-checkout.mjs",
+   "to": "node/repo-root.mjs",
+   "kind": "calls"
+  },
+  {
+   "from": "node/sibling-checkout.mjs",
+   "to": "node/workspace-paths.mjs",
    "kind": "calls"
   },
   {
