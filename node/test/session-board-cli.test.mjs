@@ -18,13 +18,18 @@ writeFileSync(file, JSON.stringify({ title: 'Board', capabilities: ['done'], ite
   item('b2', { until: '2026-12-16', repo: 'mehrlander/web-tools', link: 'https://example.org/x' }),
   item('b3', { done: true, done_at: '2026-12-15T00:00:00Z' }),
   item('b4', { until: '2026-12-15' }),
+  { id: 'b5', title: 'A titled post', body: 'Line one\nLine two', images: ['lists/board/b5/1-a.png'], pinned: true, author: { persona: 'sessions', short: '0a1b2c3d' }, created_at: '2026-12-12T00:00:00Z' },
 ] }));
 const show = (...extra) => execFileSync('python3', [CLI, 'show', '--file', file, ...extra], {
   env: { ...process.env, WEB_TOOLS_BOARD_TODAY: '2026-12-16' }, encoding: 'utf8',
 }).replace(/\r\n/g, '\n').trim().split('\n');
 
-test('show lists live notices only, with until, repo, author, date and link', () => {
+test('show lists live posts only, pinned first, with until, repo, author, date, link, body and images', () => {
   assert.deepEqual(show(), [
+    '- [b5] 📌 A titled post (by sessions, 2026-12-12)',
+    '    Line one',
+    '    Line two',
+    '    [image] lists/board/b5/1-a.png',
     '- [b1] Notice b1 (by claude:test, 2026-12-11)',
     '- [b2] (mehrlander/web-tools) Notice b2 (until 2026-12-16, by claude:test, 2026-12-11) https://example.org/x',
   ]);
@@ -32,7 +37,7 @@ test('show lists live notices only, with until, repo, author, date and link', ()
 
 test('show --all adds the expired and retired notices, marking the retired one', () => {
   const lines = show('--all');
-  assert.equal(lines.length, 4);
-  assert.match(lines[2], /^- \[b3\] .*\[retired\]$/);
-  assert.match(lines[3], /^- \[b4\] Notice b4 \(until 2026-12-15/);
+  assert.equal(lines.filter(l => l.startsWith('- [')).length, 5);
+  assert.ok(lines.some(l => /^- \[b3\] .*\[retired\]$/.test(l)));
+  assert.ok(lines.some(l => /^- \[b4\] Notice b4 \(until 2026-12-15/.test(l)));
 });

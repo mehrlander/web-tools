@@ -2,23 +2,25 @@
 """The session board: short notices for every session, which sessions and the
 owner post, comment on and retire.
 
-THE STORE IS A LIST, THE COMMENTS ARE NOTES. A notice is one item of
-web-tools-private's `lists/board.json`, a created list in the Lists view's
-sense (lib/kits/lists.js): a `title`, an `icon`, `capabilities: ["done"]`, and
-an `items` array. An item is
+THE STORE IS A LIST, THE REPLIES ARE NOTES. A post is one item of
+web-tools-private's `lists/board.json`, a created list (lib/kits/lists.js) that
+the Lists view draws as a message board (lib/kits/board.js). An item is
 
-  {"id": "b…", "text": "<at most 140 characters>", "author": "…",
-   "created_at": "<UTC ISO>", "done": false,
-   "until": "YYYY-MM-DD", "repo": "owner/repo", "link": "<url>"}
+  {"id": "b…", "title": "<at most 140 characters>", "body": "<Markdown>",
+   "images": ["lists/board/<id>/1-<name>"], "pinned": true,
+   "author": {"session": "session_…", "short": "<8 hex>", "persona": "<name>"},
+   "created_at": "<UTC ISO>", "until": "YYYY-MM-DD", "repo": "owner/repo", "link": "<url>"}
 
-with `until`, `repo` and `link` optional. Retiring a notice checks it off
-(`done: true`, `done_at`), the Lists view's own gesture, so a retired notice
-stays in the file. A comment is a note in the notes store about the item's
-locator, `<registry>:lists/board.json#<id>` (skills/notes/SKILL.md), which is
-the address the Lists view already reads an item's notes from. Nothing here
-adds a registry or a category set.
+with every field but id, title, author and created_at optional. `persona` is a
+program's name (the standing session's), `portable:<agent>`, or `owner`; the
+board draws that persona's icon. Retiring a post sets `done` and `done_at`,
+so a retired post stays in the file. A reply is a note in the notes store
+about the item's locator, `<registry>:lists/board.json#<id>`
+(skills/notes/SKILL.md), carrying the same session, short and persona fields.
+Images sit beside the board, under lists/board/<post or note id>/, in the
+same private registry as the posts and replies they belong to.
 
-A NOTICE IS LIVE when it is not done and its `until` date, if any, is today or
+A POST IS LIVE when it is not done and its `until` date, if any, is today or
 later in UTC. `show` lists live notices; an expired one stays in the file.
 
 DELIVERY into sessions (a SessionStart hook, the default skill's wording) is
@@ -29,11 +31,13 @@ Writes land on its `origin/main` by git plumbing; the Writing section says how
 and why.
 
 Usage:
-  board.py show [--all] [--file PATH]       live notices with their comments;
-                                            --file reads a local copy, no comments
-  board.py post <text> [--until DATE] [--repo owner/repo] [--link URL] [--author A]
-  board.py comment <id> <text> [--author A]
-  board.py retire <id> [--reason TEXT] [--author A]
+  board.py show [--all] [--file PATH]       live posts with their replies;
+                                            --file reads a local copy, no replies
+  board.py post <title> [--body TEXT | --body-file F] [--image FILE]... [--pin]
+                [--until DATE] [--repo owner/repo] [--link URL] [--persona P]
+  board.py reply <id> <text> [--image FILE]... [--persona P]   (alias: comment)
+  board.py pin <id> | unpin <id>
+  board.py retire <id> [--reason TEXT] [--persona P]
 """
 
 import importlib.util
@@ -82,8 +86,24 @@ def new_id():
 def live(items, day=None):
     day = day or today()
     return [it for it in items if isinstance(it, dict) and not it.get("done")
-            and str(it.get("text") or "").strip()
+            and title(it)
             and (not it.get("until") or str(it["until"])[:10] >= day)]
+
+
+def title(it):
+    return str(it.get("title") or it.get("text") or "").strip()
+
+
+def signed(a):
+    """An author for display: a persona, else a session, else the legacy string."""
+    if isinstance(a, dict):
+        return a.get("persona") or (a.get("short") and "session " + a["short"]) or a.get("session") or "?"
+    return str(a or "")
+
+
+def order(items):
+    """Pinned first, then newest first, as the board draws them."""
+    return sorted(sorted(items, key=lambda it: str(it.get("created_at") or ""), reverse=True), key=lambda it: not it.get("pinned"))
 
 
 def about(item_id):
@@ -142,12 +162,14 @@ def line(it):
     bits = [f"[{it['id']}]"]
     if it.get("repo"):
         bits.append(f"({it['repo']})")
-    bits.append(str(it["text"]).strip())
+    if it.get("pinned"):
+        bits.append("📌")
+    bits.append(title(it))
     tail = []
     if it.get("until"):
         tail.append(f"until {str(it['until'])[:10]}")
     if it.get("author"):
-        tail.append(f"by {it['author']}")
+        tail.append(f"by {signed(it['author'])}")
     if it.get("created_at"):
         tail.append(str(it["created_at"])[:10])
     out = "- " + " ".join(bits)
@@ -155,6 +177,10 @@ def line(it):
         out += " (" + ", ".join(tail) + ")"
     if it.get("link"):
         out += " " + str(it["link"])
+    if it.get("body"):
+        out += "\n    " + str(it["body"]).strip().replace("\n", "\n    ")
+    for img in it.get("images") or []:
+        out += f"\n    [image] {img}"
     return out
 
 
@@ -213,7 +239,7 @@ def put(repo, tree, parts, blob):
     return git(repo, "mktree", "--missing", input=listing).stdout.strip()
 
 
-def commit(repo, path, change, message, attempts=5):
+def commit(repo, path, change, message, attempts=5, files=None):
     """Fetch main, apply change(old text or None) -> new text, commit onto main
     by plumbing and push."""
     for _ in range(attempts):
@@ -222,6 +248,10 @@ def commit(repo, path, change, message, attempts=5):
         blob = git(repo, "hash-object", "-w", "--stdin", input=body).stdout.strip()
         root = git(repo, "rev-parse", f"{tip}^{{tree}}").stdout.strip()
         tree = put(repo, root, path.split("/"), blob)
+        for extra, data in (files or {}).items():
+            b = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=data,
+                               capture_output=True, check=True).stdout.decode().strip()
+            tree = put(repo, tree, extra.split("/"), b)
         sha = git(repo, "commit-tree", tree, "-p", tip, "-m", message).stdout.strip()
         if git(repo, "push", "-q", "origin", f"{sha}:refs/heads/main", check=False).returncode == 0:
             return
@@ -229,17 +259,28 @@ def commit(repo, path, change, message, attempts=5):
     raise SystemExit("board.py: the push to main kept losing the race; nothing was written")
 
 
-def author(explicit):
-    if explicit:
-        return explicit
-    r = run(["git", "branch", "--show-current"], timeout=3)
-    branch = r.stdout.strip() if r and r.returncode == 0 else ""
-    if branch.startswith(("claude/", "codex/", "gemini/", "grok/")):
-        return branch
+def author(persona=None):
+    """Who is writing: the cloud session id, the session's short id (its
+    transcript id's first eight characters, which pages/session.html takes)
+    and the persona, such as a program name or `portable:<agent>`."""
+    who = {}
     remote = (os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID") or "").strip()
     if remote.startswith("cse_"):
-        return "claude:" + remote[4:12]
-    raise SystemExit("board.py: cannot tell who is writing; pass --author")
+        who["session"] = "session_" + remote[4:]
+    local = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "").strip().lower()
+    if len(local) >= 8 and all(c in "0123456789abcdef" for c in local[:8]):
+        who["short"] = local[:8]
+    persona = persona or os.environ.get("WEB_TOOLS_PERSONA") or ""
+    if persona:
+        who["persona"] = persona
+    if not who:
+        raise SystemExit("board.py: cannot tell who is writing; pass --persona")
+    return who
+
+
+def note_author(who):
+    """The notes store's `author` string for a writer: claude:<short>."""
+    return "claude:" + who["short"] if who.get("short") else who.get("persona") or who.get("session") or "?"
 
 
 def board_change(fn):
@@ -259,37 +300,78 @@ def find(items, item_id):
     return hit
 
 
-def add_note(repo, about_, text, who):
-    note = {"id": "n" + new_id()[1:], "at": now_iso(), "author": who, "about": about_, "text": text}
+def add_note(repo, about_, text, who, images=None):
+    note = {"id": "n" + new_id()[1:], "at": now_iso(), "author": note_author(who), "about": about_, "text": text,
+            **{k: who[k] for k in ("session", "short", "persona") if who.get(k)}}
+    files = {}
+    if images:
+        note["images"], files = stage_images(note["id"], images)
 
     def change(old):
         body = old or ""
         if body and not body.endswith("\n"):
             body += "\n"
         return body + json.dumps(note, ensure_ascii=False) + "\n"
-    commit(repo, f"notes/{NOTES_FILE}", change, f"note: {about_}\n\n{text[:200]}")
+    commit(repo, f"notes/{NOTES_FILE}", change, f"note: {about_}\n\n{text[:200]}", files=files)
     return note["id"]
 
 
+IMAGE_DIR = "lists/board"
+
+
+def stage_images(owner_id, paths):
+    """(registry paths, {path: bytes}) for local image files, stored beside
+    the board under lists/board/<post or note id>/."""
+    out, files = [], {}
+    for i, src in enumerate(paths, 1):
+        data = Path(src).read_bytes()
+        name = "".join(c if c.isalnum() or c == "." else "-" for c in Path(src).name.lower()).strip("-")[-60:] or "image"
+        dest = f"{IMAGE_DIR}/{owner_id}/{i}-{name}"
+        out.append(dest)
+        files[dest] = data
+    return out, files
+
+
 def cmd_post(args):
-    text = " ".join(args.text.split())
-    if not text:
-        raise SystemExit("board.py: a notice needs text")
-    if len(text) > MAX_CHARS:
-        raise SystemExit(f"board.py: {len(text)} characters; a notice holds at most {MAX_CHARS}. "
-                         "Shorten it, and put the detail behind --link.")
+    head = " ".join(args.title.split())
+    if not head:
+        raise SystemExit("board.py: a post needs a title")
+    if len(head) > MAX_CHARS:
+        raise SystemExit(f"board.py: the title has {len(head)} characters; it holds at most {MAX_CHARS}. "
+                         "Put the rest in --body.")
     if args.until:
         try:
             datetime.strptime(args.until, "%Y-%m-%d")
         except ValueError:
             raise SystemExit("board.py: --until takes a date, YYYY-MM-DD")
-    item = {"id": new_id(), "text": text, "author": author(args.author), "created_at": now_iso(), "done": False}
+    body = Path(args.body_file).read_text(encoding="utf-8") if args.body_file else (args.body or "")
+    item = {"id": new_id(), "title": head, "author": author(args.persona), "created_at": now_iso()}
+    if body.strip():
+        item["body"] = body.strip()
+    files = {}
+    if args.image:
+        item["images"], files = stage_images(item["id"], args.image)
+    if args.pin:
+        item["pinned"] = True
     for key in ("until", "repo", "link"):
         if getattr(args, key):
             item[key] = getattr(args, key)
     repo = need_checkout()
-    commit(repo, BOARD_PATH, board_change(lambda items: items.append(item)), f"board: post {item['id']}\n\n{text}")
+    commit(repo, BOARD_PATH, board_change(lambda items: items.append(item)), f"board: post {item['id']}\n\n{head}", files=files)
     print(item["id"])
+
+
+def cmd_pin(args):
+    repo = need_checkout()
+
+    def pin(items):
+        it = find(items, args.id)
+        if args.cmd == "pin":
+            it["pinned"] = True
+        else:
+            it.pop("pinned", None)
+    commit(repo, BOARD_PATH, board_change(pin), f"board: {args.cmd} {args.id}")
+    print(f"{args.cmd}ned {args.id}")
 
 
 def cmd_comment(args):
@@ -298,12 +380,12 @@ def cmd_comment(args):
     find(doc["items"] if doc else [], args.id)
     if not args.text.strip():
         raise SystemExit("board.py: a comment needs text")
-    print(add_note(repo, about(args.id), args.text.strip(), author(args.author)))
+    print(add_note(repo, about(args.id), args.text.strip(), author(args.persona), args.image))
 
 
 def cmd_retire(args):
     repo = need_checkout()
-    who = author(args.author)
+    who = author(args.persona)
 
     def retire(items):
         it = find(items, args.id)
@@ -320,7 +402,7 @@ def cmd_show(args):
         doc = parse(Path(args.file).read_text(encoding="utf-8"))
         if doc is None:
             raise SystemExit(f"board.py: {args.file} is not a board")
-        items = doc["items"] if args.all else live(doc["items"])
+        items = order(doc["items"] if args.all else live(doc["items"]))
         for it in items:
             print(line(it) + ("  [retired]" if it.get("done") else ""))
         return
@@ -330,7 +412,7 @@ def cmd_show(args):
     if doc is None:
         print("The board is empty.")
         return
-    items = doc["items"] if args.all else live(doc["items"])
+    items = order(doc["items"] if args.all else live(doc["items"]))
     notes = []
     for raw in (read_main(repo, f"notes/{NOTES_FILE}", tip) or "").splitlines():
         try:
@@ -340,10 +422,10 @@ def cmd_show(args):
 
     def thread(about_, depth):
         for n in sorted((n for n in notes if n.get("about") == about_), key=lambda n: n.get("at", "")):
-            print(f"{'  ' * depth}  {n.get('at', '')[:16]} {n.get('author', '')}: {n.get('text', '')}")
+            print(f"{'  ' * depth}  {n.get('at', '')[:16]} {n.get('persona') or n.get('author', '')}: {n.get('text', '')}")
             thread(f"note:{n.get('id')}", depth + 1)
     if not items:
-        print("No live notices.")
+        print("No live posts.")
     for it in items:
         print(line(it) + ("  [retired]" if it.get("done") else ""))
         thread(about(it["id"]), 1)
@@ -354,12 +436,21 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("show"); s.add_argument("--all", action="store_true"); s.add_argument("--file")
-    p = sub.add_parser("post"); p.add_argument("text")
-    p.add_argument("--until"); p.add_argument("--repo"); p.add_argument("--link"); p.add_argument("--author")
-    c = sub.add_parser("comment"); c.add_argument("id"); c.add_argument("text"); c.add_argument("--author")
-    r = sub.add_parser("retire"); r.add_argument("id"); r.add_argument("--reason"); r.add_argument("--author")
+    persona = {"help": "who signs: a program name (sessions), portable:<agent>, or owner; "
+                          "default $WEB_TOOLS_PERSONA, else the session alone"}
+    p = sub.add_parser("post"); p.add_argument("title")
+    p.add_argument("--body"); p.add_argument("--body-file"); p.add_argument("--image", action="append")
+    p.add_argument("--pin", action="store_true")
+    p.add_argument("--until"); p.add_argument("--repo"); p.add_argument("--link"); p.add_argument("--persona", **persona)
+    for name in ("reply", "comment"):
+        c = sub.add_parser(name); c.add_argument("id"); c.add_argument("text"); c.add_argument("--image", action="append")
+        c.add_argument("--persona", **persona)
+    r = sub.add_parser("retire"); r.add_argument("id"); r.add_argument("--reason"); r.add_argument("--persona", **persona)
+    for name in ("pin", "unpin"):
+        sub.add_parser(name).add_argument("id")
     args = ap.parse_args(argv)
-    {"show": cmd_show, "post": cmd_post, "comment": cmd_comment, "retire": cmd_retire}[args.cmd](args)
+    {"show": cmd_show, "post": cmd_post, "reply": cmd_comment, "comment": cmd_comment, "retire": cmd_retire,
+     "pin": cmd_pin, "unpin": cmd_pin}[args.cmd](args)
     return 0
 
 
