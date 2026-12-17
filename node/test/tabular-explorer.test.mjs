@@ -127,7 +127,7 @@ test('TabularExplorer.mount builds navigation, columns schema matrix, and pivot 
 
   assert.ok(container.querySelector('.tabular-explorer'));
   assert.ok(container.querySelector('button i.ph-table'));
-  assert.ok(container.querySelector('button i.ph-columns'));
+  assert.ok(container.querySelector('[role=tab] i.ph-columns'));
   assert.ok(container.querySelector('button i.ph-square-split-horizontal'));
 
   // Card button is icon-only (no text label)
@@ -153,4 +153,103 @@ test('TabularExplorer.mount builds navigation, columns schema matrix, and pivot 
 
   explorer.destroy();
   assert.equal(container.children.length, 0);
+});
+
+test('PivotFields places a field in one role, lets a filter ride beside, and counts a non-number value', () => {
+  const F = TabularExplorer.PivotFields;
+  let s = F.blank();
+  assert.ok(F.isEmpty(s));
+  s = F.place(s, 'program', 'rows');
+  s = F.place(s, 'year', 'cols');
+  assert.deepEqual([...s.rows], ['program']);
+  assert.deepEqual([...s.cols], ['year']);
+  // Rows to across: one role at a time.
+  s = F.place(s, 'program', 'cols');
+  assert.deepEqual([...s.rows], []);
+  assert.deepEqual([...s.cols], ['year', 'program']);
+  // A number as the value sums; a non-number counts.
+  s = F.place(s, 'amount', 'value', true);
+  assert.equal(s.value, 'amount');
+  assert.equal(s.agg, 'sum');
+  assert.deepEqual(JSON.parse(JSON.stringify(F.cfg(s))), { rows: [], cols: ['year', 'program'], measure: 'amount', agg: 'sum' });
+  s = F.place(s, 'program', 'value', false);
+  assert.equal(s.agg, 'count');
+  assert.equal(F.cfg(s).measure, null);
+  assert.deepEqual([...s.cols], ['year']);
+  // A filter rides beside a role; a move out of the filter zone drops the filter.
+  s = F.place(s, 'year', 'filters');
+  assert.deepEqual([...s.cols], ['year']);
+  assert.equal(F.roleOf(s, 'year'), 'cols');
+  s.pick.year = '2028';
+  const rows = [{ year: '2028' }, { year: '2029' }, { year: 2028 }];
+  assert.equal(F.keep(s, rows).length, 2);
+  s.pick.year = '';
+  assert.equal(F.keep(s, [...rows, { year: '' }, {}]).length, 2, 'a blank pick keeps the blank rows');
+  s.pick.year = '2028';
+  s = F.move(s, 'year', 'filters', 'rows');
+  assert.deepEqual([...s.filters], []);
+  assert.equal(s.pick.year, undefined);
+  assert.deepEqual([...s.rows], ['year']);
+  // Removing every field empties the state, which closes the pane.
+  s = F.remove(F.remove(s, 'year', 'rows'), 'program', 'value');
+  assert.ok(F.isEmpty(s));
+  // An unknown zone places nothing.
+  assert.ok(F.isEmpty(F.place(F.blank(), 'x', 'tray')));
+});
+
+test('Columns docks beside the table, returns to a tab, and stays a tab below the sm width', () => {
+  window.localStorage.removeItem('tabular-explorer.dock');
+  const container = window.document.createElement('div');
+  window.document.body.append(container);
+  const explorer = TabularExplorer.mount(container, {
+    rows: [{ program: 'A', amount: '10' }, { program: 'A', amount: '20' }, { program: 'B', amount: '30' }],
+    name: 'test.csv',
+  });
+  const side = container.querySelector('[data-pane="columns"]');
+  const tab = container.querySelector('[role=tab][data-pill-drag="columns"]');
+  assert.equal(explorer.state().docked, false);
+  assert.ok(side.classList.contains('hidden'));
+
+  // The dock button on the tab docks it.
+  explorer.setView('columns');
+  tab.querySelector('button').click();
+  assert.equal(explorer.state().docked, true);
+  assert.ok(!side.classList.contains('hidden'));
+  assert.ok(tab.classList.contains('hidden'));
+  assert.equal(side.querySelectorAll('li[data-pill-from="list"]').length, 2);
+  assert.ok(side.textContent.includes('program'), 'the short card names the selected column');
+  assert.equal(window.localStorage.getItem('tabular-explorer.dock'), 'columns');
+
+  // Below the sm width the pane hides and the tab, undraggable, is back.
+  explorer.fit(TabularExplorer.NARROW_PX - 1);
+  assert.equal(explorer.state().docked, false);
+  assert.ok(side.classList.contains('hidden'));
+  assert.ok(!tab.classList.contains('hidden'));
+  assert.equal(tab.getAttribute('data-pill-drag'), null);
+  explorer.dock(true);
+  assert.equal(explorer.state().docked, false, 'docking is unavailable while narrow');
+  explorer.fit(1000);
+  assert.equal(explorer.state().docked, true, 'the dock returns with the width');
+
+  // The pivot pane opens with a field and closes with the last one.
+  const pane = container.querySelector('[data-pane="pivot"]');
+  explorer.place('program', 'rows');
+  assert.equal(explorer.state().pivotOpen, true);
+  assert.ok(!pane.classList.contains('hidden'));
+  assert.deepEqual(Array.from(pane.querySelectorAll('[data-pill-zone]'), z => z.dataset.pillZone), ['rows', 'cols', 'value', 'filters']);
+  assert.ok(pane.querySelector('table'), 'the pane draws the pivot');
+  assert.ok(pane.textContent.includes('Grand Total'));
+  explorer.place('amount', 'value');
+  assert.ok(pane.textContent.includes('SUM of amount'));
+  explorer.remove('program', 'rows');
+  explorer.remove('amount', 'value');
+  assert.equal(explorer.state().pivotOpen, false);
+  assert.ok(pane.classList.contains('hidden'));
+
+  // The return control undocks.
+  side.querySelector('button[aria-label="Return Columns to a tab"]').click();
+  assert.equal(explorer.state().docked, false);
+  assert.ok(!tab.classList.contains('hidden'));
+  window.localStorage.removeItem('tabular-explorer.dock');
+  explorer.destroy();
 });
