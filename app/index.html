@@ -2810,7 +2810,7 @@ const mapContextTab = tab => ['links', 'coverage'].includes(tab) ? 'connections'
 // Skills, Agents, Records, Docs and Automation tabs mark (goMapItem; kits/link-route.js's mapSearch writes the last two).
 // `doc` is the documents inventory's, which is the Docs view's Documents tab
 // (map({ only: 'docs' })): the Map never stamps it, and the docs row does.
-const MAP_CTX_TAB = { focus: 'connections', ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
+const MAP_CTX_TAB = { groupby: 'connections', subjectkey: 'connections', matchwords: 'connections', nearby: 'connections', bucket: 'connections', focus: 'connections', ctxlens: 'context', ctxsort: 'context', ctxtopic: 'context', ctxsource: 'context', setintent: 'set',
                       growthrepo: 'growth', h: 'policy', form: 'forms', peeve: 'peeves', about: 'comments', skill: 'skills', agent: 'agents', field: 'records',
                       doc: 'docs', tool: 'harness', node: 'structure', term: 'model', component: 'components', floortab: 'anatomy' };
 // The Map tabs that mark one item by name, and the address key each uses.
@@ -7397,7 +7397,7 @@ function app(){ searchViewRedirect(); return {
               'sq', 'smode', 'srepo', 'sref', 'spath', 'sfile', 'skind', 'sitem', 'sset', 'sscope', 'sextra',
               'session', 'group', 'matter', 'rows', 'list', 'topic', 'lens', 'grain', 'find', 'hit', 'next',
               'aq', 'discussion', 'ascope', 'arepo', 'astate', 'alaunched',
-              'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
+              'groupby', 'subjectkey', 'matchwords', 'nearby', 'bucket', 'focus', 'ctxlens', 'ctxsort', 'ctxtopic', 'ctxsource', 'setintent', 'h', 'skill', 'agent', 'doc', 'program', 'area', 'board', 'pick',
               'app', 'on', 'appRepo', 'appPath', 'appRef', 'appLabel', 'appIcon'],
 
   routeFor(view){ return this.VIEWS.find(r => r.key === view); },
