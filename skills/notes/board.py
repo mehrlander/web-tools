@@ -259,7 +259,7 @@ def commit(repo, path, change, message, attempts=5, files=None):
     raise SystemExit("board.py: the push to main kept losing the race; nothing was written")
 
 
-def author(persona=None):
+def author(persona=None, session_title=None):
     """Who is writing: the cloud session id, the session's short id (its
     transcript id's first eight characters, which pages/session.html takes)
     and the persona, such as a program name or `portable:<agent>`."""
@@ -273,6 +273,8 @@ def author(persona=None):
     persona = persona or os.environ.get("WEB_TOOLS_PERSONA") or ""
     if persona:
         who["persona"] = persona
+    if session_title:
+        who["title"] = session_title
     if not who:
         raise SystemExit("board.py: cannot tell who is writing; pass --persona")
     return who
@@ -302,7 +304,7 @@ def find(items, item_id):
 
 def add_note(repo, about_, text, who, images=None):
     note = {"id": "n" + new_id()[1:], "at": now_iso(), "author": note_author(who), "about": about_, "text": text,
-            **{k: who[k] for k in ("session", "short", "persona") if who.get(k)}}
+            **{k: who[k] for k in ("session", "short", "persona", "title") if who.get(k)}}
     files = {}
     if images:
         note["images"], files = stage_images(note["id"], images)
@@ -345,7 +347,7 @@ def cmd_post(args):
         except ValueError:
             raise SystemExit("board.py: --until takes a date, YYYY-MM-DD")
     body = Path(args.body_file).read_text(encoding="utf-8") if args.body_file else (args.body or "")
-    item = {"id": new_id(), "title": head, "author": author(args.persona), "created_at": now_iso()}
+    item = {"id": new_id(), "title": head, "author": author(args.persona, args.session_title), "created_at": now_iso()}
     if body.strip():
         item["body"] = body.strip()
     files = {}
@@ -380,7 +382,7 @@ def cmd_comment(args):
     find(doc["items"] if doc else [], args.id)
     if not args.text.strip():
         raise SystemExit("board.py: a comment needs text")
-    print(add_note(repo, about(args.id), args.text.strip(), author(args.persona), args.image))
+    print(add_note(repo, about(args.id), args.text.strip(), author(args.persona, args.session_title), args.image))
 
 
 def cmd_retire(args):
@@ -441,10 +443,12 @@ def main(argv):
     p = sub.add_parser("post"); p.add_argument("title")
     p.add_argument("--body"); p.add_argument("--body-file"); p.add_argument("--image", action="append")
     p.add_argument("--pin", action="store_true")
+    title = {"help": "the session's title, shown as a worker session's name"}
     p.add_argument("--until"); p.add_argument("--repo"); p.add_argument("--link"); p.add_argument("--persona", **persona)
+    p.add_argument("--session-title", **title)
     for name in ("reply", "comment"):
         c = sub.add_parser(name); c.add_argument("id"); c.add_argument("text"); c.add_argument("--image", action="append")
-        c.add_argument("--persona", **persona)
+        c.add_argument("--persona", **persona); c.add_argument("--session-title", **title)
     r = sub.add_parser("retire"); r.add_argument("id"); r.add_argument("--reason"); r.add_argument("--persona", **persona)
     for name in ("pin", "unpin"):
         sub.add_parser(name).add_argument("id")
