@@ -2,13 +2,13 @@
   "schema": "web-tools-test-run/1",
   "source": {
     "repo": "mehrlander/web-tools",
-    "checkout_sha": "19212c1c0def2ed16c6ed2f561a08bd6302a8120",
-    "head_sha": "19212c1c0def2ed16c6ed2f561a08bd6302a8120",
+    "checkout_sha": "9cb5453bc8e11106d747154e7d591aeec34b9b3e",
+    "head_sha": "9cb5453bc8e11106d747154e7d591aeec34b9b3e",
     "base_sha": null,
     "dirty": false
   },
   "runtime": {
-    "node": "22.23.5",
+    "node": "22.24.0",
     "platform": "linux",
     "arch": "x64",
     "concurrency": 3,
@@ -17,7 +17,7 @@
   "mode": "full",
   "complete": true,
   "exit_code": 0,
-  "finished_at": "2026-12-17T01:05:04.948Z",
+  "finished_at": "2026-12-17T01:25:50.958Z",
   "tests": [
     {
       "path": "node/test/activity-crawl.test.mjs",
@@ -15470,6 +15470,7 @@
       "files": [
         ".git",
         "data/ui-units/codes.csv",
+        "data/ui-units/parts.csv",
         "docs/app-routes.csv",
         "docs/vocabularies.csv",
         "lib/alpineComponents/fab.js",

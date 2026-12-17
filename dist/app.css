@@ -4967,6 +4967,9 @@
   .-mr-1 {
     margin-right: calc(var(--spacing) * -1);
   }
+  .-mr-1\.5 {
+    margin-right: calc(var(--spacing) * -1.5);
+  }
   .mr-0\.5 {
     margin-right: calc(var(--spacing) * 0.5);
   }
@@ -5967,6 +5970,9 @@
   .min-h-0 {
     min-height: 0px;
   }
+  .min-h-5 {
+    min-height: calc(var(--spacing) * 5);
+  }
   .min-h-6 {
     min-height: calc(var(--spacing) * 6);
   }
@@ -5993,6 +5999,9 @@
   }
   .min-h-20 {
     min-height: calc(var(--spacing) * 20);
+  }
+  .min-h-28 {
+    min-height: calc(var(--spacing) * 28);
   }
   .min-h-30 {
     min-height: calc(var(--spacing) * 30);
@@ -6299,6 +6308,9 @@
   .max-w-28 {
     max-width: calc(var(--spacing) * 28);
   }
+  .max-w-40 {
+    max-width: calc(var(--spacing) * 40);
+  }
   .max-w-56 {
     max-width: calc(var(--spacing) * 56);
   }
@@ -6484,6 +6496,9 @@
   }
   .min-w-40 {
     min-width: calc(var(--spacing) * 40);
+  }
+  .min-w-44 {
+    min-width: calc(var(--spacing) * 44);
   }
   .min-w-48 {
     min-width: calc(var(--spacing) * 48);
@@ -12945,6 +12960,9 @@
   .data-\[more\]\:\[mask-image\:linear-gradient\(to_bottom\,black_calc\(100\%-2rem\)\,transparent\)\][data-more] {
     mask-image: linear-gradient(to bottom,black calc(100% - 2rem),transparent);
   }
+  .data-\[pill-armed\]\:flex[data-pill-armed] {
+    display: flex;
+  }
   .data-\[pill-armed\]\:outline-2[data-pill-armed] {
     outline-style: var(--tw-outline-style);
     outline-width: 2px;
@@ -12962,10 +12980,20 @@
     --tw-outline-style: dashed;
     outline-style: dashed;
   }
+  .data-\[pill-over\]\:border-solid[data-pill-over] {
+    --tw-border-style: solid;
+    border-style: solid;
+  }
   .data-\[pill-over\]\:bg-primary\/10[data-pill-over] {
     background-color: var(--color-primary);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    }
+  }
+  .data-\[pill-over\]\:bg-primary\/25[data-pill-over] {
+    background-color: var(--color-primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-primary) 25%, transparent);
     }
   }
   .data-\[pill-over\]\:outline-\[var\(--color-primary\)\][data-pill-over] {
