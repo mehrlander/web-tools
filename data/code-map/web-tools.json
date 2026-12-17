@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10896257,
-   "gz": 3172313,
+   "raw": 10899768,
+   "gz": 3173213,
    "files": 220,
-   "cached": 10848483,
+   "cached": 10851994,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12137700,
-   "gz": 3565873,
+   "raw": 12141211,
+   "gz": 3566828,
    "files": 262,
-   "cached": 12089176,
+   "cached": 12092687,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1711,17 +1711,17 @@
    "path": "lib/alpineComponents/lists-view.js",
    "layer": "component",
    "family": "alpineComponents/lists-view",
-   "lines": 3985,
-   "bytes": 257334,
+   "lines": 4008,
+   "bytes": 259926,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 264307,
-     "gz": 67964
+     "raw": 266962,
+     "gz": 68625
     },
     "lib": {
-     "raw": 264307,
-     "gz": 67964
+     "raw": 266962,
+     "gz": 68625
     }
    },
    "reads": [
@@ -2722,17 +2722,17 @@
    "path": "lib/kits/board.js",
    "layer": "kit",
    "family": "alpineComponents/lists-view",
-   "lines": 93,
-   "bytes": 5198,
+   "lines": 101,
+   "bytes": 6046,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 5317,
-     "gz": 2224
+     "raw": 6173,
+     "gz": 2496
     },
     "lib": {
-     "raw": 5317,
-     "gz": 2224
+     "raw": 6173,
+     "gz": 2496
     }
    },
    "reads": [
@@ -10639,6 +10639,11 @@
   },
   {
    "from": "lib/alpineComponents/lists-view.js",
+   "to": "lib/kits/estate-search.js",
+   "kind": "loads"
+  },
+  {
+   "from": "lib/alpineComponents/lists-view.js",
    "to": "lib/kits/linked-swiper.js",
    "kind": "loads"
   },
@@ -14810,8 +14815,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10841087,
-    "gz": 3274417,
+    "raw": 10844598,
+    "gz": 3275350,
     "files": 219
    }
   },
@@ -14889,8 +14894,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5746669,
-    "gz": 1790691,
+    "raw": 5750180,
+    "gz": 1791624,
     "files": 110
    }
   },
@@ -14914,8 +14919,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5746669,
-    "gz": 1790691,
+    "raw": 5750180,
+    "gz": 1791624,
     "files": 110
    }
   },
@@ -14951,9 +14956,9 @@
     "lib/kits/lists.js"
    ],
    "bundle": {
-    "raw": 668307,
-    "gz": 208528,
-    "files": 14
+    "raw": 718483,
+    "gz": 225079,
+    "files": 15
    }
   },
   {
