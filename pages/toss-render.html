@@ -1385,9 +1385,9 @@ document.addEventListener('click',function(e){
         try {
           const css = await ghText(owner, name, at(p), p);
           const st = doc.createElement('style');
-          // The link's other attributes ride along: media, and a prebuilt
-          // stylesheet's data-app-css, which the class probe looks for.
-          for (const a of el.attributes) if (a.name !== 'href' && a.name !== 'rel') st.setAttribute(a.name, a.value);
+          // Its media and data- attributes ride along: a prebuilt
+          // stylesheet's data-app-css is what the class probe looks for.
+          for (const a of el.attributes) if (a.name === 'media' || a.name.startsWith('data-')) st.setAttribute(a.name, a.value);
           st.textContent = escapeClose(css, 'style');
           el.replaceWith(st);
         } catch (e) { el.setAttribute('data-inline-error', (e && e.message) || String(e)); }

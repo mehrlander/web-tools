@@ -898,7 +898,7 @@
    "layer": "page",
    "family": "pages:loader",
    "lines": 2156,
-   "bytes": 119473,
+   "bytes": 119477,
    "tests": 57,
    "boot": "loader",
    "reach": {
