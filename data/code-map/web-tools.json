@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10908836,
-   "gz": 3175846,
+   "raw": 10911567,
+   "gz": 3176736,
    "files": 220,
-   "cached": 10861062,
+   "cached": 10863793,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12150279,
-   "gz": 3569458,
+   "raw": 12153010,
+   "gz": 3570351,
    "files": 262,
-   "cached": 12101755,
+   "cached": 12104486,
    "label": "The whole library's pre-build"
   }
  ],
@@ -70,8 +70,8 @@
    "path": "app/index.html",
    "layer": "entry",
    "family": "app/index",
-   "lines": 12134,
-   "bytes": 728128,
+   "lines": 12136,
+   "bytes": 728281,
    "tests": 104,
    "reads": [
     "docs/README.md",
@@ -227,8 +227,8 @@
    "tests": 0,
    "boot": "loader",
    "reach": {
-    "raw": 3449114,
-    "gz": 1109814,
+    "raw": 3451845,
+    "gz": 1110685,
     "files": 89
    }
   },
@@ -402,8 +402,8 @@
    "tests": 104,
    "boot": "loader",
    "reach": {
-    "raw": 3386505,
-    "gz": 1089107,
+    "raw": 3389236,
+    "gz": 1089978,
     "files": 83
    }
   },
@@ -902,8 +902,8 @@
    "tests": 57,
    "boot": "loader",
    "reach": {
-    "raw": 5327946,
-    "gz": 1707199,
+    "raw": 5330677,
+    "gz": 1708070,
     "files": 123
    },
    "routes": [
@@ -1397,17 +1397,17 @@
    "path": "lib/alpineComponents/fab.js",
    "layer": "component",
    "family": "alpineComponents/fab",
-   "lines": 15572,
-   "bytes": 981941,
+   "lines": 15612,
+   "bytes": 983573,
    "tests": 57,
    "bundle": {
     "app": {
-     "raw": 1004101,
-     "gz": 277837
+     "raw": 1005773,
+     "gz": 278367
     },
     "lib": {
-     "raw": 1004101,
-     "gz": 277837
+     "raw": 1005773,
+     "gz": 278367
     }
    },
    "reads": [
@@ -2561,17 +2561,17 @@
    "path": "lib/gh-fetch.js",
    "layer": "scaffolding",
    "family": "loader",
-   "lines": 693,
-   "bytes": 34822,
-   "tests": 15,
+   "lines": 715,
+   "bytes": 35859,
+   "tests": 16,
    "bundle": {
     "app": {
-     "raw": 35601,
-     "gz": 11762
+     "raw": 36660,
+     "gz": 12103
     },
     "lib": {
-     "raw": 35601,
-     "gz": 11762
+     "raw": 36660,
+     "gz": 12103
     }
    }
   },
@@ -6190,8 +6190,8 @@
    "path": "node/build/graphql-schema.mjs",
    "layer": "script",
    "family": "scripts:node/build",
-   "lines": 229,
-   "bytes": 10231,
+   "lines": 230,
+   "bytes": 10300,
    "tests": 0,
    "invocation": "npm:graphql-schema"
   },
@@ -14815,8 +14815,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10853666,
-    "gz": 3278031,
+    "raw": 10856397,
+    "gz": 3278902,
     "files": 219
    }
   },
