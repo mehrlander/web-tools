@@ -2787,7 +2787,7 @@ const RAIL_KIND = { link: 'ph-arrow-up-right', action: 'ph-lightning', repo: 'ph
 // as its Inventory, once ?tab=docs, did on 2026-12-06; parseUrl sends an old
 // Map address for any of them to the Docs view.
 const MAP_TABS = ['connections', 'structure', 'reach', 'research', 'harness', 'model', 'data', 'watch'];
-const MAP_SUBVIEWS = ['links', 'coverage', 'repos', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'programs', 'set', 'tests', 'skills', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
+const MAP_SUBVIEWS = ['links', 'coverage', 'repos', 'estate', 'overview', 'aims', 'icons', 'projects', 'distribution', 'outposts', 'checkouts', 'exploration', 'events', 'scheduled', 'tools', 'lenovo', 'records', 'programs', 'set', 'tests', 'agents', 'peeves', 'context', 'lifetimes', 'units', 'forms', 'patterns', 'diagrams', 'dimensions', 'views', 'kits', 'components', 'code', 'showing', 'fab', 'anatomy', 'registries', 'relations', 'attributes', 'public', 'names'];
 const MAP_ROUTES = [...MAP_TABS, ...MAP_SUBVIEWS];
 // Public landing page and fallback for legacy Structure links with &node=:
 // the Overview's Structure chart since 2026-12-08 (inquiry app-structure-089kht).
@@ -2817,7 +2817,10 @@ const DOCS_TABS = ['held', 'documents'];
 // component mounted in the Docs view (map({ host: 'docs' })) under its Map
 // key, so &tab= and the sub-addresses in MAP_CTX_TAB (growthrepo, h, about)
 // read as they did. The list is the view's home and has no section key.
-const DOCS_SECTIONS = ['growth', 'policy', 'themes', 'glossary', 'comments', 'categories'];
+// Skills joined them on 2026-12-16 from Map › Harness (inquiry
+// top-level-views-f4ii4j, question 3): ?view=map&tab=skills&skill=<name>
+// still opens it, here.
+const DOCS_SECTIONS = ['skills', 'growth', 'policy', 'themes', 'glossary', 'comments', 'categories'];
 // The Docs view's tabs drawn by a component of their own rather than the Map:
 // Default, the portable default skill as one bundle
 // (lib/alpineComponents/default-bundle.js), its selected part as `item`.
@@ -7973,7 +7976,11 @@ function app(){ searchViewRedirect(); return {
   // existed. Splitting them also gives each of the two remaining panes the
   // full column, which a cross-repo branch row and a session row both want.
   get estateNav(){
-    return [
+    // ?nav=four labels Map Structure, so the header reads Code, Context,
+    // Content and Structure (inquiry top-level-views-f4ii4j, question 2;
+    // the Repos entry left for Map › Reach › Estate on main).
+    const navTrial = new URLSearchParams(location.search).get('nav');
+    const nav = [
       // `views` is the set that keeps this entry lit and `view` is only its
       // identity, so moving the door is the `go` and the `view`; each pane
       // keeps its own ?view= key. The door is Inquiries since 2026-12-02
@@ -8012,6 +8019,8 @@ function app(){ searchViewRedirect(); return {
       // reachable before you know you need it, which is the failure the four
       // scattered Refresh buttons had.
     ];
+    if (navTrial === 'four') nav.find(n => n.view === 'map').label = 'Structure';
+    return nav;
   },
   // The header's second nav group: the repo-sponsored views, the same list the
   // sidebar shows (sidebarAppViews, so a deep-linked view whose config has not
