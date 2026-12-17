@@ -49,19 +49,19 @@
   {
    "key": "app",
    "path": "dist/app.js",
-   "raw": 10885143,
-   "gz": 3167992,
+   "raw": 10885129,
+   "gz": 3167991,
    "files": 220,
-   "cached": 10837369,
+   "cached": 10837355,
    "label": "The app's pre-build"
   },
   {
    "key": "lib",
    "path": "dist/web-tools.js",
-   "raw": 12126586,
+   "raw": 12126572,
    "gz": 3561686,
    "files": 262,
-   "cached": 12078062,
+   "cached": 12078048,
    "label": "The whole library's pre-build"
   }
  ],
@@ -1712,16 +1712,16 @@
    "layer": "component",
    "family": "alpineComponents/lists-view",
    "lines": 3985,
-   "bytes": 257326,
+   "bytes": 257334,
    "tests": 17,
    "bundle": {
     "app": {
-     "raw": 264299,
-     "gz": 67963
+     "raw": 264307,
+     "gz": 67964
     },
     "lib": {
-     "raw": 264299,
-     "gz": 67963
+     "raw": 264307,
+     "gz": 67964
     }
    },
    "reads": [
@@ -2723,16 +2723,16 @@
    "layer": "kit",
    "family": "alpineComponents/lists-view",
    "lines": 93,
-   "bytes": 5220,
+   "bytes": 5198,
    "tests": 3,
    "bundle": {
     "app": {
-     "raw": 5339,
-     "gz": 2237
+     "raw": 5317,
+     "gz": 2224
     },
     "lib": {
-     "raw": 5339,
-     "gz": 2237
+     "raw": 5317,
+     "gz": 2224
     }
    },
    "reads": [
@@ -14810,8 +14810,8 @@
     "app/index.html"
    ],
    "bundle": {
-    "raw": 10829973,
-    "gz": 3270302,
+    "raw": 10829959,
+    "gz": 3270290,
     "files": 219
    }
   },
@@ -14889,8 +14889,8 @@
     "lib/kits/repo-activity-cache.js"
    ],
    "bundle": {
-    "raw": 5715906,
-    "gz": 1780850,
+    "raw": 5715892,
+    "gz": 1780838,
     "files": 109
    }
   },
@@ -14914,8 +14914,8 @@
     "desktop/worker/local_sessions.py"
    ],
    "bundle": {
-    "raw": 5715906,
-    "gz": 1780850,
+    "raw": 5715892,
+    "gz": 1780838,
     "files": 109
    }
   },
@@ -14951,8 +14951,8 @@
     "lib/kits/lists.js"
    ],
    "bundle": {
-    "raw": 668321,
-    "gz": 208540,
+    "raw": 668307,
+    "gz": 208528,
     "files": 14
    }
   },
