@@ -1357,7 +1357,7 @@
       display: inline-block;
       position-area: var(--anchor-v, block-end) var(--anchor-h, span-inline-end);
     }
-    .dropdown > :not(:has( ~ [class*="dropdown-content"])):focus {
+    .dropdown > :not(:has( ~ .dropdown-content)):focus {
       --tw-outline-style: none;
       outline-style: none;
       @media (forced-colors: active) {
@@ -5300,7 +5300,7 @@
       }
       &:has( > :nth-child(2)) {
         grid-template-columns: auto minmax(auto, 1fr);
-        &:not(:has( > :nth-child(3),  > :is(svg, img, i))):has( > :last-child:is(button, .btn, [class*="btn"]),  > :last-child > :is(button, .btn, [class*="btn"]) ) {
+        &:not(:has( > :nth-child(3),  > :is(svg, img, i))):has( > :last-child:is(button, .btn, .btn),  > :last-child > :is(button, .btn, .btn) ) {
           grid-template-columns: minmax(auto, 1fr) auto;
         }
       }
