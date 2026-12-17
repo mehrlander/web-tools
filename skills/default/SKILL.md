@@ -47,6 +47,6 @@ Reserve these decisions for the owner, and bring each as a prepared proposal wit
 
 Merge any other pull request once its checks pass. Use a merge commit, and name the merge in the reply. Close another session's pull request only on the owner's word. Squash or rebase only with the owner's permission, quoted in the merge command. In the reply, also list each technical decision you made that touches a reserved decision.
 
-An approval that leaves the question open, such as "keep going", is a `Go-ahead`. Quote it in the user call, the commit and the `## Decisions` of any [inquiry record](https://github.com/mehrlander/web-tools/blob/main/skills/inquiries/SKILL.md) the call serves. Proceed on the recommendation until evidence reopens the question. While a reserved decision waits, continue the work it does not block.
+While a reserved decision waits, continue the work it does not block.
 
 Delegate work that runs independently or reads many files. [review-panel](https://github.com/mehrlander/web-tools/blob/main/skills/review-panel/SKILL.md#cost-and-fit) weighs the cost of several agents at once.

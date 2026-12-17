@@ -81,10 +81,11 @@ const DOCS_SECTIONS = routeKeys('DOCS_SECTIONS');
 // Data on 2026-10-29, and Programs moved from Harness to Overview on
 // 2026-11-01.
 const GROUPS = [
+  ['Connections', [['connections', 'Graph'], ['links', 'Links'], ['coverage', 'Coverage']]],
   ['Overview', [['structure', 'Structure'], ['repos', 'Repos'], ['overview', 'Contents'], ['aims', 'Purpose'], ['programs', 'Programs'], ['icons', 'Icons']]],
-  ['Reach', [['reach', 'Routes'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts'], ['checkouts', 'Checkouts']]],
+  ['Reach', [['reach', 'Routes'], ['estate', 'Estate'], ['projects', 'Projects'], ['distribution', 'Distribution'], ['outposts', 'Outposts'], ['checkouts', 'Checkouts']]],
   ['Research', [['research', 'Probes'], ['exploration', 'Exploration']]],
-  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['records', 'Records'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
+  ['Harness', [['harness', 'Automation'], ['tools', 'Tools'], ['lenovo', 'Lenovo'], ['records', 'Records'], ['set', 'Set'], ['tests', 'Tests'], ['skills', 'Skills'], ['agents', 'Agents'], ['peeves', 'Peeves'], ['context', 'Context'], ['lifetimes', 'Lifetimes']]],
   ['Browser', [['model', 'Model'], ['units', 'Pages'], ['forms', 'Forms'], ['patterns', 'Patterns'], ['diagrams', 'Diagrams'], ['dimensions', 'Dimensions'], ['views', 'Views'], ['kits', 'Kits'], ['components', 'Components'], ['code', 'Code'], ['showing', 'Showing'], ['fab', 'FAB'], ['anatomy', 'Anatomy']]],
   ['Data', [['data', 'Tables'], ['relations', 'Relations'], ['attributes', 'Attributes']]],
   ['Watch', [['watch', 'Triggers'], ['public', 'Public'], ['names', 'Names']]],
@@ -126,6 +127,9 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // crosswalk from web-tools-private, at the owner's request.
   // 2026-12-15: Anatomy joins Browser after FAB, each floor panel tab's
   // parts, fields and bindings, for inquiry ui-anatomy-25hs9f.
+  // 2026-12-16: Lenovo joins Harness beside Tools, the Background program's
+  // Gemini jobs figure and where the laptop's material is kept, at the owner's
+  // request.
   // 2026-12-02: Categories joins Docs, the documentation catalog's
   // dimensions as facets, at the owner's request.
   // 2026-12-06: Inventory leaves Docs for the Docs view's Documents tab
@@ -140,7 +144,7 @@ test('every tab in the strip is one entry in the array that generates it', () =>
   // 2026-12-08: Docs, with Growth, Policy, Themes, Glossary, Comments and
   // Categories, leaves for the Docs view (inquiry doc-release-u24wev, phase
   // 3), held there as MAP_STRIP.DOCS; the test after this one holds that list.
-  assert.equal(TABS.length, 7, 'seven top-level tabs, Overview first and Reach second');
+  assert.equal(TABS.length, 8, 'Connections leads the Map strip');
   assert.deepEqual(TABS.map(t => t.n), GROUPS.map(([n]) => n), 'the tabs, by label, in strip order');
   assert.deepEqual(SUBVIEW_GROUPS.map(g => [TABS.find(t => t.k === g.parent)?.n, g.options]), GROUPS,
     'each tab carries exactly its subviews, in order, under their established keys');

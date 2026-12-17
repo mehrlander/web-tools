@@ -76,6 +76,8 @@ docs/prototypes/traffic-ideas.json edit=write-once
 # cells beside computed ones, such as docs/docs.csv, is in place.
 dist/web-tools.js                     edit=regenerated linguist-generated
 dist/app.js                           edit=regenerated linguist-generated
+dist/app.css                          edit=regenerated linguist-generated
+dist/app-css.json                     edit=regenerated linguist-generated
 dist/dictate.js                       edit=regenerated linguist-generated
 console/suite.js                      edit=regenerated linguist-generated
 pages/index.html                      edit=regenerated linguist-generated

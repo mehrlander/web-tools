@@ -358,27 +358,62 @@ test('a link dropped on a page\'s ear goes to that page, and an unknown one is a
   assert.match(toasts.at(-1)?.msg || '', /Drop a link on the button/);
 });
 
-// The bands: beside down the right edge, below along the bottom, each 15%
-// of the window, below stopping short of beside, and both short of the FAB.
-test('the dock bands stop short of each other and of the FAB', () => {
+// THE DOCK PADS (dropPads): two 112 by 80 pads, Dock below centred just
+// above the floor panel's targets and Dock beside at the right edge, each
+// 12px clear of the FAB's disc and ears, of the floor targets and of each
+// other. The keeps are the wheel as it stands centred in the shots
+// (node/render/scenarios/drop-targets.mjs) at 1280x800 and 390x844.
+const keepAt = (cx, cy, ears) => [{ l: cx - 31, t: cy - 31, r: cx + 31, b: cy + 31 },
+  ...ears.map(([x, y]) => ({ l: x - 44, t: y - 44, r: x + 44, b: y + 44 }))];
+const WIDE = keepAt(640, 400, [[554, 342], [640, 296], [726, 342]]);
+const PHONE = keepAt(195, 422, [[109, 364], [195, 318], [281, 364]]);
+const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r + gap > b.l && a.t < b.b + gap && a.b + gap > b.t;
+
+test('the dock pads sit above the floor targets, clear of the wheel and of each other', () => {
   const { shell } = makeShell({ browserStore: { repo: '' } });
-  shell._dockZoneTop = 48;
-  Object.assign(shell, { _dockVw: 1280, _dockVh: 800, _fabKeep: null });
-  const box = (at) => shell.dockBands.find(z => z.at === at)?.box;
-  assert.deepEqual(box('side'), { l: 1076, t: 60, r: 1268, b: 788 });
-  assert.deepEqual(box('below'), { l: 12, t: 668, r: 1064, b: 788 });
-  // The FAB at home, bottom right (centre 1228,748), its wheel reaching 128.
-  shell._fabKeep = { l: 1100, t: 620, r: 1356, b: 876 };
-  assert.deepEqual(box('side'), { l: 1076, t: 60, r: 1268, b: 608 }, 'beside ends above the FAB');
-  assert.deepEqual(box('below'), { l: 12, t: 668, r: 1064, b: 788 }, 'below already clears it');
-  // The FAB dragged to the bottom middle: below keeps the longer side.
-  shell._fabKeep = { l: 300, t: 620, r: 556, b: 876 };
-  assert.deepEqual(box('below'), { l: 568, t: 668, r: 1064, b: 788 });
-  // A phone: no beside, below the full width but for the FAB.
-  Object.assign(shell, { _dockVw: 390, _dockVh: 844, _fabKeep: { l: 210, t: 664, r: 466, b: 920 } });
-  assert.equal(box('side'), undefined, 'beside needs sm');
-  assert.deepEqual(box('below'), { l: 12, t: 705, r: 198, b: 832 });
-  for (const z of shell.dockBands) assert.match(z.style, /^left:\d+px;top:\d+px;width:\d+px;height:\d+px$/);
+  const box = (m, at) => shell.dropPads(m).find(z => z.at === at)?.box;
+  // Wide, the floor panel open (its top at 576): below centred over it.
+  const open = { W: 1280, H: 800, top: 58, floorTop: 576, keep: WIDE };
+  assert.deepEqual(box(open, 'below'), { l: 584, t: 484, r: 696, b: 564 });
+  assert.deepEqual(box(open, 'side'), { l: 1156, t: 277, r: 1268, b: 357 });
+  // Shut: the floor box's top (706) is the line, so below stands over the box.
+  const shut = { ...open, floorTop: 706 };
+  assert.deepEqual(box(shut, 'below'), { l: 584, t: 614, r: 696, b: 694 });
+  assert.deepEqual(box(shut, 'side'), { l: 1156, t: 342, r: 1268, b: 422 });
+  // A phone: no beside. Shut, below over the floor box; open, the disc is in
+  // the way at the centre, so below moves left along the same row.
+  const phone = { W: 390, H: 844, top: 56, floorTop: 750, keep: PHONE };
+  assert.equal(box(phone, 'side'), undefined, 'beside needs sm');
+  assert.deepEqual(box(phone, 'below'), { l: 139, t: 658, r: 251, b: 738 });
+  assert.deepEqual(box({ ...phone, floorTop: 523 }, 'below'), { l: 35, t: 431, r: 147, b: 511 });
+  // The FAB at home in the corner, no wheel centred: below stays centred.
+  const home = keepAt(1228, 748, [[1124, 748], [1154, 674], [1228, 644]]);
+  assert.deepEqual(box({ ...shut, keep: home }, 'below'), { l: 584, t: 614, r: 696, b: 694 });
+  for (const z of shell.dropPads(open)) assert.match(z.style, /^left:\d+px;top:\d+px;width:112px;height:80px$/);
+  // No room at all: a pad with no clear place is left out.
+  assert.deepEqual(shell.dropPads({ W: 300, H: 200, top: 56, floorTop: 150, keep: [] }), []);
+});
+
+test('across window sizes and panel heights no pad meets the wheel, the floor targets or the other pad', () => {
+  const { shell } = makeShell({ browserStore: { repo: '' } });
+  let seen = 0;
+  for (const W of [360, 390, 640, 768, 1024, 1280, 1440, 1920])
+    for (const H of [390, 600, 700, 844, 900, 1080])
+      for (const frac of [1, 0.85, 0.72, 0.62, 0.5]) {
+        const top = 56, floorTop = Math.round(H * frac) - (frac === 1 ? 94 : 0);
+        const cx = W / 2, cy = H / 2;
+        const keep = keepAt(cx, cy, [[cx - 86, cy - 58], [cx, cy - 104], [cx + 86, cy - 58]]);
+        const pads = shell.dropPads({ W, H, top, floorTop, keep });
+        for (const p of pads) {
+          seen++;
+          const b = p.box;
+          assert.ok(b.l >= 12 && b.r <= W - 12 && b.t >= top + 12 && b.b <= floorTop - 12, `${p.at} inside the room at ${W}x${H}, floor ${floorTop}`);
+          for (const k of keep) assert.ok(!overlaps(b, k, 12), `${p.at} clear of the wheel at ${W}x${H}, floor ${floorTop}`);
+        }
+        if (pads.length === 2) assert.ok(!overlaps(pads[0].box, pads[1].box, 12), `the pads apart at ${W}x${H}`);
+        if (W >= 640 && H >= 700) assert.equal(pads.length, 2, `both pads find room at ${W}x${H}, floor ${floorTop}`);
+      }
+  assert.ok(seen > 300);
 });
 
 test('dropping an app address pushes it and routes there, staging nothing', async () => {

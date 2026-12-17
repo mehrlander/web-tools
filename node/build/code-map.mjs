@@ -21,9 +21,27 @@
 // files bound by the data they share as well as by code. A path assembled at
 // runtime is invisible here too.
 //
-// PAGES are scanned but not drawn: the owner counts source code and how it
-// loads, not the page catalog (2026-12-14). A page's loads still decide which
-// audience a shared kit falls in, so "Page kits" means kits only pages use.
+// PAGES (pages/*.html) are drawn as their own layer since 2026-12-16, when the
+// owner asked to see "the overall structure of the code and pages and so on
+// in app". A page's family is how it boots, read from its import: prebuild
+// (dist/web-tools.js), loader (lib/entry.js, which adds an `imports` edge to
+// it) or standalone (neither). A page a route in docs/app-routes.csv lists
+// gets a `frames` edge from the shell and the route's key in files[].routes.
+// A page's loads also decide which audience a shared kit falls in, so "Page
+// kits" means kits only pages use.
+//
+// BUNDLE BYTES are measured from the built files, dist/app.js (the app's
+// pre-build) and dist/web-tools.js (the whole library's), which the commit
+// hook rebuilds before this rule runs (docs/commit-rules.csv orders them).
+// Each cache entry is one line of the build; files[].bundle gives that line's
+// bytes, raw and gzipped on its own, per build. A file gzipped alone
+// compresses worse than inside the whole build, so per-file gz values sum to
+// more than bundles[].gz, which gzips each build whole at zlib's default
+// level, as a static host would serve it. routes[].bundle sums the app build's
+// bytes over the files a route's files reach through loads and mounts, and
+// files[].reach does the same for a page over the whole library's build.
+// Gzipped sizes depend on the zlib build Node ships, so --check compares the
+// payload with every gz value blanked; a changed source changes the raw bytes.
 //
 // LAYER is the folder, as docs/code-layers.md admits files: entry (the shell,
 // app/index.html), component, kit, op, scaffolding (lib/ root).
@@ -43,6 +61,7 @@
 //
 // Deterministic: sorted keys, no timestamp. Held fresh by the commit hook
 // (docs/commit-rules.csv, rule code-map) and node/test/derived-artifacts.test.mjs.
+import { gzipSync } from 'node:zlib';
 import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '../repo-root.mjs';
@@ -75,6 +94,9 @@ const DATA_RE = /['"`]((?:docs|data|state|lists|environment|inquiries|programs|s
 const XDATA_RE = /x-data(?:=|['"]\s*,\s*)[`'"]\s*([A-Za-z_$][\w$]*)/g;
 
 const src = new Map(files.map(f => [f, text(f)]));
+// How a page boots: the import its code makes.
+const bootOf = f => { const c = code(src.get(f)); return /import\([^)]*dist\/web-tools\.js/.test(c) ? 'prebuild' : /import\([^)]*lib\/entry\.js/.test(c) ? 'loader' : 'standalone'; };
+const BOOT_TITLE = { prebuild: 'Pre-build pages', loader: 'Loader pages', standalone: 'Standalone pages' };
 const edges = [], reads = new Map();
 for (const f of files) {
   const c = code(src.get(f)), seen = new Set();
@@ -82,6 +104,7 @@ for (const f of files) {
   const add = (to, kind) => { const k = to + '|' + kind; if (to !== f && !seen.has(k)) { seen.add(k); edges.push({ from: f, to, kind }); } };
   for (const m of c.matchAll(PATH_RE)) if (libSet.has(m[1])) add('lib/' + m[1], 'loads');
   for (const m of c.matchAll(XDATA_RE)) { const to = componentByName.get(m[1]); if (to) add(to, 'mounts'); }
+  if (f.startsWith('pages/') && bootOf(f) === 'loader') add('lib/entry.js', 'imports');
 }
 edges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.kind.localeCompare(b.kind));
 
@@ -104,7 +127,8 @@ const famKey = h => h.replace(/^lib\//, '').replace(/\.(js|html)$/, '');
 const assign = new Map();   // file -> { key, kind, title }
 for (const f of files) {
   const L = layerOf(f);
-  if (L === 'entry') assign.set(f, { key: famKey(f), kind: 'entry', title: f === 'app/index.html' ? 'App shell' : base(f) });
+  if (f.startsWith('pages/')) assign.set(f, { key: 'pages:' + bootOf(f), kind: 'pages', title: BOOT_TITLE[bootOf(f)] });
+  else if (L === 'entry') assign.set(f, { key: famKey(f), kind: 'entry', title: 'App shell' });
   else if (L === 'component') assign.set(f, { key: famKey(f), kind: 'household', title: base(f) });
   else if (L === 'scaffolding') assign.set(f, { key: 'loader', kind: 'loader', title: 'Loader and boot' });
   else if (L === 'op') assign.set(f, { key: 'ops', kind: 'loader', title: 'Ops' });
@@ -162,8 +186,7 @@ const testSrc = testFiles.map(f => text(f));
 const testsOf = f => { const b = path.basename(f); return testSrc.filter(t => t.includes(b)).length; };
 
 const isPage = f => f.startsWith('pages/');
-const shown = files.filter(f => !isPage(f));
-const onMap = new Set([...shown, ...scripts.map(s => s.path)]);
+const onMap = new Set([...files, ...scripts.map(s => s.path)]);
 const scriptEdges = [];
 for (const s of scripts) for (const c of s.callers) if (onMap.has(c) && c !== s.path) scriptEdges.push({ from: c, to: s.path, kind: 'calls' });
 scriptEdges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
@@ -173,32 +196,78 @@ const scriptFamilies = folders.map(d => ({ key: 'scripts:' + d, title: d + '/', 
 // The app's views and the files each declares (docs/app-routes.csv), so a
 // view's measured draw time can be laid on its files.
 const routes = csv('docs/app-routes.csv').map(r => ({ key: r.key, files: split(r.files) })).filter(r => r.files.length);
+const framedBy = new Map();
+for (const r of routes) for (const f of r.files) if (isPage(f) && src.has(f)) framedBy.set(f, [...(framedBy.get(f) || []), r.key]);
+const frameEdges = [...framedBy.keys()].sort().map(p => ({ from: 'app/index.html', to: p, kind: 'frames' }));
+
+// BUNDLE BYTES: each cache entry's line in each build, raw and gzipped alone.
+const BUILDS = [['app', 'dist/app.js'], ['lib', 'dist/web-tools.js']];
+const gz = b => gzipSync(b).length;
+const contrib = new Map(), bundles = [];
+for (const [key, out] of BUILDS) {
+  if (!existsSync(path.join(repoRoot, out))) continue;
+  const whole = readFileSync(path.join(repoRoot, out));
+  let n = 0, cached = 0;
+  for (const line of whole.toString('utf8').split('\n')) {
+    const m = line.match(/^  ("lib\/(?:[^"\\]|\\.)*"): /);
+    if (!m) continue;
+    const f = JSON.parse(m[1]), b = Buffer.from(line + '\n');
+    if (!contrib.has(f)) contrib.set(f, {});
+    contrib.get(f)[key] = { raw: b.length, gz: gz(b) };
+    n++; cached += b.length;
+  }
+  bundles.push({ key, path: out, raw: whole.length, gz: gz(whole), files: n, cached, label: key === 'app' ? 'The app\'s pre-build' : 'The whole library\'s pre-build' });
+}
+// What a set of files reaches through loads, mounts and imports, and the
+// bytes those files add to one build.
+const codeOut = new Map();
+for (const e of edges) if (e.kind !== 'calls') { if (!codeOut.has(e.from)) codeOut.set(e.from, []); codeOut.get(e.from).push(e.to); }
+const reachOf = starts => {
+  const seen = new Set(), q = [...starts];
+  while (q.length) { const f = q.pop(); if (seen.has(f)) continue; seen.add(f); for (const t of codeOut.get(f) || []) if (!isPage(t)) q.push(t); }
+  return seen;
+};
+const sumOver = (set, key) => {
+  let raw = 0, z = 0, n = 0;
+  for (const f of set) { const c = contrib.get(f)?.[key]; if (c) { raw += c.raw; z += c.gz; n++; } }
+  return { raw, gz: z, files: n };
+};
+for (const r of routes) r.bundle = sumOver(reachOf(r.files.filter(f => !isPage(f) && src.has(f))), 'app');
+
 const payload = {
-  about: 'Generated by node/build/code-map.mjs from lib/, app/index.html, pages/, docs/harness.csv and docs/app-routes.csv. Do not edit.',
+  about: 'Generated by node/build/code-map.mjs from lib/, app/index.html, pages/, dist/app.js, dist/web-tools.js, docs/harness.csv and docs/app-routes.csv. Do not edit.',
   layers: [
     { key: 'entry', label: 'Shell', note: 'app/index.html: the page every view runs in' },
     { key: 'component', label: 'Components', note: 'lib/alpineComponents/: render and hold state' },
     { key: 'kit', label: 'Kits', note: 'lib/kits/: a window namespace' },
     { key: 'scaffolding', label: 'Scaffolding', note: 'lib/ root: the loader and boot bundles' },
     { key: 'op', label: 'Ops', note: 'lib/ops/: one function expression' },
+    { key: 'page', label: 'Pages', note: 'pages/*.html: standalone pages, by how each boots' },
     { key: 'script', label: 'Scripts', note: 'node/, python/ and hooks, from docs/harness.csv' },
   ],
-  edge_kinds: { loads: 'names the file as a lib path', mounts: 'names the component in x-data', reads: 'names a repo data file (files[].reads)', calls: 'invokes or imports the script, per docs/harness.csv callers' },
+  edge_kinds: { loads: 'names the file as a lib path', mounts: 'names the component in x-data', imports: 'a page imports the loader, lib/entry.js', frames: 'the shell frames the page in a route (docs/app-routes.csv)', reads: 'names a repo data file (files[].reads)', calls: 'invokes or imports the script, per docs/harness.csv callers' },
+  bundles,
   files: [
-    ...shown.map(f => ({ path: f, layer: layerOf(f), family: famOf.get(f), lines: lines(f), bytes: bytes(f), tests: testsOf(f),
-      ...(reads.get(f).length ? { reads: reads.get(f) } : {}) })),
+    ...files.map(f => {
+      const b = contrib.get(f), page = isPage(f);
+      return { path: f, layer: page ? 'page' : layerOf(f), family: famOf.get(f), lines: lines(f), bytes: bytes(f), tests: testsOf(f),
+        ...(page ? { boot: bootOf(f), reach: sumOver(reachOf([f]), 'lib'), ...(framedBy.has(f) ? { routes: framedBy.get(f) } : {}) } : {}),
+        ...(b ? { bundle: b } : {}),
+        ...(reads.get(f).length ? { reads: reads.get(f) } : {}) };
+    }),
     ...scripts.map(s => ({ path: s.path, layer: 'script', family: 'scripts:' + s.folder, lines: lines(s.path), bytes: bytes(s.path),
       tests: testsOf(s.path), invocation: s.invocation })),
   ],
-  families: [...families.filter(F => F.files.some(f => !isPage(f))), ...scriptFamilies],
-  edges: [...edges.filter(e => !isPage(e.from)), ...scriptEdges],
+  families: [...families.map(F => isPage(F.files[0]) ? { ...F, layer: 'page' } : F), ...scriptFamilies],
+  edges: [...edges, ...frameEdges, ...scriptEdges],
   routes,
 };
 const out = JSON.stringify(payload, null, 1) + '\n';
 
 if (process.argv.includes('--check')) {
   const cur = existsSync(path.join(repoRoot, OUT)) ? readFileSync(path.join(repoRoot, OUT), 'utf8') : '';
-  if (cur !== out) { console.error(`${OUT} is stale: run npm run code-map`); process.exit(1); }
+  const blank = t => t.replace(/"gz": \d+/g, '"gz": 0');
+  if (blank(cur) !== blank(out)) { console.error(`${OUT} is stale: run npm run code-map`); process.exit(1); }
 } else {
   mkdirSync(path.join(repoRoot, path.dirname(OUT)), { recursive: true });
   writeFileSync(path.join(repoRoot, OUT), out);

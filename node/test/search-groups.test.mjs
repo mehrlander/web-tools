@@ -60,6 +60,9 @@ test('a session open in the Sessions lane opens in the Sessions view, a set as i
 test('the floor keys read back, and a group other than Files drops the scope', () => {
   const p = G.floorParams(new URLSearchParams('floor=search&floor.repo=old'), { q: 'a b', group: 'sessions', repo: 'me/a', ref: 'x', path: 'p' });
   assert.equal(p.toString(), 'floor=search&floor.q=a+b&floor.group=sessions');
-  assert.deepEqual(G.floorSpecOf(p), { q: 'a b', group: 'sessions', repo: '', ref: '', path: '' });
+  assert.deepEqual(G.floorSpecOf(p), { q: 'a b', group: 'sessions', repo: '', ref: '', path: '', file: '' });
+  const f = G.floorParams(new URLSearchParams('floor=search'), { q: '', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: 'docs/x.md' });
+  assert.equal(f.toString(), 'floor=search&floor.repo=me%2Fa&floor.path=docs&floor.file=docs%2Fx.md');
+  assert.deepEqual(G.floorSpecOf(f), { q: '', group: 'files', repo: 'me/a', ref: '', path: 'docs', file: 'docs/x.md' });
   assert.deepEqual(G.floorSpecOf(new URLSearchParams('floor.group=bogus')).group, 'files');
 });
